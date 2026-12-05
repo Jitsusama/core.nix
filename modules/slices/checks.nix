@@ -104,13 +104,15 @@
   # hold them: the text of every unit it writes, each file it puts where
   # a manager reads units, in /etc or an account's home, and the units an
   # account declares. A unit's files are those systemd reads for it: its
-  # own, its template's and each prefix's up to a dash. A unit counts when
-  # it's agents.slice or a slice inside it, any of its files names one as
-  # its slice, it names no slice and is a scope or written whole nowhere
-  # the check reads (its slice is then given as it starts), or it's
-  # user.slice, a user's slice or manager; a drop-in for every unit of a
-  # type counts too. A file there that only a build could read is refused
-  # by name, home-manager's own files for the units it declares aside.
+  # own, its template's, each prefix's up to a dash, and its type's. A
+  # unit counts when it's agents.slice or a slice inside it, any of its
+  # files names one as its slice or can't be read, it names no slice and
+  # is a scope or written whole nowhere the check reads (its slice is then
+  # given as it starts), or it's user.slice, a user's slice or manager; a
+  # drop-in for every unit of a type counts too. Lines are read as systemd
+  # reads them, comments dropped before continuations. A file there that
+  # only a build could read is refused by name, home-manager's own files
+  # for the units it declares aside.
   # What no evaluation reads stays outside: a unit a package ships, a file
   # written outside Nix, and a property set as a unit runs, as the job
   # sorter sets writeback, never a ceiling. The message names each clause
@@ -122,11 +124,14 @@
       # backslash joined to the next, then a key and a value either side of
       # the first =, each trimmed, with the section it sits under. A
       # comment's key starts with its mark, so none is taken for a setting.
+      blind = "which can't be read: give it as text";
+      # As systemd reads a unit file: a comment line is dropped before
+      # anything else, even inside a continued line, and a line ending in
+      # a backslash no other backslash escapes goes on to the next.
       settingsIn =
         text:
         let
-          lines = lib.splitString "\n" (lib.replaceStrings [ "\\\n" ] [ " " ] text);
-          step =
+          parse =
             read: line:
             let
               trimmed = lib.trim line;
@@ -144,15 +149,35 @@
               read // { settings = read.settings ++ [ setting ]; }
             else
               read;
+          ending = line: lib.stringLength (lib.last (builtins.match "(.*[^\\\\])?(\\\\*)" line));
+          step =
+            read: raw:
+            let
+              lead = lib.trim raw;
+              comment = lib.elem (lib.substring 0 1 lead) [
+                "#"
+                ";"
+              ];
+              line = "${read.pending or ""}${raw}";
+              cut = lib.substring 0 (lib.stringLength line - 1) line;
+            in
+            if comment then
+              read
+            else if lib.mod (ending line) 2 == 1 then
+              read // { pending = "${cut} "; }
+            else
+              removeAttrs (parse read line) [ "pending" ];
+          read = lib.foldl' step {
+            section = "";
+            settings = [ ];
+          } (lib.splitString "\n" text);
         in
-        (lib.foldl' step {
-          section = "";
-          settings = [ ];
-        } lines).settings;
+        (if read ? pending then parse read read.pending else read).settings;
       # Each compressed pool ceiling a machine declares on agents.slice, a
       # unit above it or one in it, said once for each place it's written,
-      # and each file there that can't be read.
-      ceilingsOf =
+      # and each file there that can't be read; with what was read, for
+      # the reader to be held to what the machine is known to write.
+      readOf =
         machine:
         let
           inherit (machine) systemd;
@@ -290,23 +315,35 @@
               ];
             in
             userUnits ++ own ++ fromFiles user "~/" folders spared (home.home.file or { });
-          # The units whose files systemd reads for a unit: its own, its
-          # template's for an instance, and each prefix's up to a dash. Its
-          # type's drop-ins are judged on their own, as every unit's.
-          reach =
+          # The units whose files systemd reads for a unit, as its
+          # unit_file_expand_dropin_names builds them: its own, its
+          # template's for an instance, and its prefix's up to the last
+          # dash, keeping the instance, each in turn the same way; then its
+          # type's, which reach every unit of it.
+          expand =
             unit:
             let
               type = lib.last (lib.splitString "." unit);
-              halves = lib.splitString "@" (lib.removeSuffix ".${type}" unit);
-              named = lib.head halves;
-              instance = lib.length halves > 1 && lib.last halves != "";
-              template = lib.optional instance "${named}@.${type}";
-              words = lib.splitString "-" named;
-              prefix = count: "${lib.concatStringsSep "-" (lib.take count words)}-.${type}";
-              prefixes = map prefix (lib.range 1 (lib.length words - 1));
-              reached = lib.unique ([ unit ] ++ template ++ prefixes);
+              halves = lib.splitString "@" unit;
+              split = lib.length halves > 1;
+              stem = if split then lib.head halves else lib.removeSuffix ".${type}" unit;
+              given = lib.removeSuffix ".${type}" (lib.concatStringsSep "@" (lib.tail halves));
+              instance = split && given != "";
+              chopped = if lib.hasSuffix "-" stem then lib.removeSuffix "-" stem else stem;
+              before = builtins.match "(.*)-[^-]*" chopped;
+              dash = if before == null then 0 else lib.stringLength (lib.head before);
+              kept = lib.optionalString instance "@${given}";
+              prefix = "${lib.substring 0 (dash + 1) chopped}${kept}";
             in
-            if lib.hasInfix "." unit then reached else [ unit ];
+            [ unit ]
+            ++ lib.optionals instance (expand "${stem}@.${type}")
+            ++ lib.optionals (dash > 0) (expand "${prefix}.${type}");
+          reach =
+            unit:
+            if lib.hasInfix "." unit then
+              lib.unique (expand unit ++ [ (lib.last (lib.splitString "." unit)) ])
+            else
+              [ unit ];
           inner = unit: lib.hasPrefix "agents-" unit && lib.hasSuffix ".slice" unit;
           agentsNamed = unit: unit == "agents.slice" || inner unit;
           # A unit is in agents.slice when it is it or one inside it, or
@@ -314,7 +351,8 @@
           # slice, which errs toward refusing when another file names
           # another. One whose files name no slice counts too when it's a
           # scope, or nothing the check read writes it whole, since its
-          # slice is then given as it starts.
+          # slice is then given as it starts; and so does one with a file
+          # that can't be read, which might name agents.slice.
           inAgents =
             unit: reached:
             let
@@ -334,6 +372,7 @@
             in
             agentsNamed unit
             || lib.any agentsNamed named
+            || lib.any (entry: entry.unread) reached
             || named == [ ] && (lib.hasSuffix ".scope" unit || !written);
           above =
             unit: _:
@@ -348,6 +387,9 @@
             scope = "every scope";
           };
           everySystem = removeAttrs everyUser [ "scope" ];
+          # Every assignment is judged, not only the last systemd keeps: a
+          # wrong guess at its order would pass a ceiling, where refusing
+          # one put back to infinity after errs safe.
           judged =
             counts: every: entries:
             let
@@ -374,7 +416,7 @@
                       ])
                     ) "${name} at ${setting.value}${starting}, in ${entry.from}";
                 in
-                lib.optional entry.unread "${name} in ${entry.from}, which can't be read"
+                lib.optional entry.unread "${name} in ${entry.from}, ${blind}"
                 ++ lib.concatMap ceiling entry.settings;
               one =
                 unit:
@@ -384,16 +426,17 @@
                 lib.optionals (every ? ${unit} || counts unit reached) (lib.concatMap said reached);
             in
             lib.concatMap one (lib.attrNames groups);
+          accounts = lib.mapAttrs accountUnits (machine.home-manager.users or { });
         in
-        lib.unique (
-          judged inAgents everyUser userUnits
-          ++ judged above everySystem systemUnits
-          ++ lib.concatLists (
-            lib.mapAttrsToList (user: home: judged inAgents everyUser (accountUnits user home)) (
-              machine.home-manager.users or { }
-            )
-          )
-        );
+        {
+          said = lib.unique (
+            judged inAgents everyUser userUnits
+            ++ judged above everySystem systemUnits
+            ++ lib.concatMap (judged inAgents everyUser) (lib.attrValues accounts)
+          );
+          inherit userUnits systemUnits accounts;
+        };
+      ceilingsOf = machine: (readOf machine).said;
       # What fails in a machine's settings, each clause said.
       failing =
         machine:
@@ -477,6 +520,7 @@
       nested = "[Service]\nSlice = agents-x.slice\n";
       elsewhere = "[Service]\nSlice=app.slice\n";
       manager = "user@1000.service.d/ceiling.conf";
+      conversations = "pi-conversation-@b.service.d/pool.conf";
       config = ".config/systemd/user";
       units = "systemd.user.units";
       sections = "home-manager's systemd.user";
@@ -631,7 +675,7 @@
               source = "/nix/store/agents.slice.d";
             })
           ];
-          said = "agents.slice in /etc/systemd/user/agents.slice.d, which can't be read";
+          said = "agents.slice in /etc/systemd/user/agents.slice.d, ${blind}";
         }
         {
           puts = [ (homeFile "${config}/run-.service.d/pool.conf" (service "24G")) ];
@@ -649,7 +693,63 @@
               source = "/nix/store/built.conf";
             })
           ];
-          said = "agents.slice in /etc/systemd/user/agents.slice.d/built.conf, which can't be read";
+          said = "agents.slice in /etc/systemd/user/agents.slice.d/built.conf, ${blind}";
+        }
+        {
+          puts = [ (someone [ "home" "file" "${config}/blind.service" ] { source = "/b"; }) ];
+          said = "someone's blind.service in ~/${config}/blind.service, ${blind}";
+        }
+        {
+          puts = [
+            (userUnit "probe.service" "[Service]\nExecStart=probe\n")
+            (lib.setAttrByPath [ "environment" "etc" "systemd/user/probe.service.d/built.conf" ] {
+              source = "/nix/store/built.conf";
+            })
+          ];
+          said = "probe.service in /etc/systemd/user/probe.service.d/built.conf, ${blind}";
+        }
+        {
+          puts = [
+            (lib.setAttrByPath [ "environment" "etc" "systemd/user/agents.slice.d/flake.conf" ] {
+              source = ./pool-ceiling-test.conf;
+            })
+          ];
+          said = "agents.slice at 30G, in /etc/systemd/user/agents.slice.d/flake.conf";
+        }
+        {
+          puts = [ (userUnit "agents.slice" "[Slice]\n# a note \\\n${ceiling "27G"}") ];
+          said = "agents.slice at 27G, in ${units}";
+        }
+        {
+          puts = [ (userUnit "agents.slice" "[Slice]\nDescription=a\\\\\n${ceiling "28G"}") ];
+          said = "agents.slice at 28G, in ${units}";
+        }
+        {
+          puts = [ (userUnit "agents.slice" "[Slice]\nMemoryZSwapMax=34G\\") ];
+          said = "agents.slice at 34G, in ${units}";
+        }
+        {
+          puts = [
+            (lib.setAttrByPath [ "systemd" "user" "units" "niri-probe.service" ] {
+              overrideStrategy = "asDropin";
+              text = service "31G";
+            })
+          ];
+          said = "niri-probe.service at 31G, in ${units}";
+        }
+        {
+          puts = [
+            (userUnit "pi-conversation-a@b.service" placed)
+            (homeFile "${config}/${conversations}" "${elsewhere}${ceiling "32G"}")
+          ];
+          said = "someone's pi-conversation-@b.service at 32G, in ~/${config}/${conversations}";
+        }
+        {
+          puts = [
+            (etcFile "systemd/user/service.d/slice.conf" placed)
+            (userUnit "probe.service" (service "33G"))
+          ];
+          said = "probe.service at 33G, in ${units}";
         }
       ];
       # Each case is ceilings the check must pass over, and what they are:
@@ -743,11 +843,21 @@
       refusing = lib.any (
         said: lib.hasPrefix ceilingClause said && lib.hasInfix "agents.slice at 1G" said
       ) (failing (planted [ (userUnit "agents.slice" (slice "1G")) ]));
-      # What the machine is known to write where the reader reads.
-      written = unit: key: lib.any (setting: setting.key == key) (settingsIn (unit.text or ""));
+      # What the machine is known to write, found through the reader in
+      # each half it reads: its own units, its system's and an account's.
+      read = readOf machine;
+      written =
+        entries: from: unit: key:
+        lib.any (
+          entry:
+          entry.unit == unit
+          && lib.hasPrefix from entry.from
+          && lib.any (setting: setting.key == key) entry.settings
+        ) entries;
       known =
-        written machine.systemd.user.units."agents.slice" or { } "MemoryZSwapWriteback"
-        && written machine.systemd.units."user.slice" or { } "MemoryMin";
+        written read.userUnits units "agents.slice" "MemoryZSwapWriteback"
+        && written read.systemUnits "systemd.units" "user.slice" "MemoryMin"
+        && written (read.accounts.someone or [ ]) sections "quickshell.service" "CPUWeight";
       failed =
         failing machine
         ++ map (case: "a ceiling put in to test the check went unseen: ${case.said}") unseen
