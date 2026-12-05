@@ -193,8 +193,9 @@ pub const ANSWER_HOLDS_FOR: Duration = Duration::from_secs(15);
 /// unsaid, where the settings weren't told again between and no ask
 /// answered in time: a mark that takes a little too long at every ask
 /// would otherwise fill a journal. It bounds a way that answers late
-/// each time, to 24 lines a day, and one that never answers again,
-/// which is said anew each hour that a send still finds it out.
+/// each time, to 24 lines a day and as many saying it answered, and
+/// one that never answers again, which is said anew each hour that a
+/// send still finds it out.
 const GIVEN_UP_SAID_EVERY: Duration = Duration::from_secs(60 * 60);
 
 /// The least between two such lines where an ask answered in time
@@ -977,6 +978,8 @@ impl Pace {
     /// again ([`Self::retold`]) the way asked is no longer the pace's,
     /// so it is not asked, or what it answers says nothing. `clock`
     /// says how long since the pace began it is once the ask answers.
+    /// One said late while it was out says in the log that it
+    /// answered, how long it took and what it answered.
     fn ask(
         &self,
         presence: &mut dyn Presence,
@@ -1005,6 +1008,20 @@ impl Pace {
         // as it answered, was late all the same.
         if !std::mem::take(&mut state.late) && took < ANSWER_HOLDS_FOR {
             state.worked_since = true;
+        }
+        // One said late since it began says that it answered, so the
+        // line no longer coming isn't left to mean either that or
+        // that nothing was sent: once an ask, so no oftener than the
+        // late lines are.
+        let said_late = state.said_given_up.is_some_and(|said| said >= now);
+        drop(state);
+        if said_late {
+            said!(
+                "the node's ask after the person answered after {}s, having been said to be \
+                 out: they are {}, so every link of this node sends files at that rate again",
+                took.as_secs(),
+                if here { "there" } else { "away" }
+            );
         }
         Some(here)
     }
