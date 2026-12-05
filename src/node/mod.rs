@@ -6107,6 +6107,7 @@ impl<S: Store> Shared<S> {
         let launches_as = worker
             .map(|worker| worker.uid)
             .filter(|uid| *uid != rustix::process::geteuid().as_raw());
+        let (unattended, apart) = (processes.is_unattended(), launches_as.is_some());
         let said = Arc::<Said>::default();
         let inner = Arc::new(Mutex::new(Inner {
             kits: placement::Kits::at(runs.journal.with_file_name("kits.tsv")),
@@ -6215,7 +6216,7 @@ impl<S: Store> Shared<S> {
                 crate::lend::lender::feeds::Writing::to,
             )),
             lender,
-            handed: Arc::new(crate::lend::lender::Lender::handed()),
+            handed: Arc::new(crate::lend::lender::Lender::handed(unattended, apart)),
             relays,
             gates,
             builds,
@@ -8680,9 +8681,12 @@ impl<S: Store> Shared<S> {
             } else {
                 std::collections::BTreeSet::new()
             };
+            // An ask of where naming cores, a run's need alone, asks
+            // where a run would go, so it is weighed as that run is.
+            let run = counts == Counts::Run || (counts == Counts::Never && names_cores(work));
             // The most sessions a machine holds guards its workers' homes,
             // which a run takes none of; its load still weighs it.
-            if counts != Counts::Run {
+            if !run {
                 refused.extend(placement::full_keeping(
                     &machines,
                     &holding(&sessions),
@@ -8693,7 +8697,7 @@ impl<S: Store> Shared<S> {
             }
             let unkept = inner.kits.hear(&machines, now);
             // A run is no start kept, so it fills no room.
-            let decide = if counts == Counts::Run {
+            let decide = if run {
                 placement::decide_run
             } else {
                 placement::decide_newest
@@ -16732,14 +16736,20 @@ fn refused_named(work: &Work, misses: &[Miss], key: &str) -> Option<String> {
         })
 }
 
+/// Whether `work` names cores, needed or preferred: a run's need alone,
+/// so work naming them is a run's.
+fn names_cores(work: &Work) -> bool {
+    let mut named = work.needs.iter().chain(&work.prefers);
+    named.any(|need| matches!(need, Need::Cores(_)))
+}
+
 /// The refusal of `work` that starts a session and names cores, needed
 /// or preferred, at every door that places one: asked, placed for an
 /// asker that starts it itself, relayed, or weighed ahead. Cores are
 /// read of the runs a queue says it has in hand, a record a session
 /// writes, which may move a run and never where a session starts.
 fn start_names_cores(work: &Work) -> Option<String> {
-    let mut named = work.needs.iter().chain(&work.prefers);
-    named.any(|need| matches!(need, Need::Cores(_))).then(|| {
+    names_cores(work).then(|| {
         "cores are a run's need, read of what a machine's queue says it has in hand: a \
              start names none"
             .to_owned()
@@ -40691,6 +40701,65 @@ exec sleep 30 >/dev/null 2>&1
         );
     }
 
+    // KP0L6A c793b113: cores are a run's need alone, so an ask of where
+    // naming them asks where a run would go. It was weighed as a start
+    // is: refused a full machine the run reaches, and sent to fill the
+    // tightest room where the run goes to the one with the most.
+    #[tokio::test]
+    async fn an_ask_of_where_naming_cores_is_weighed_as_the_run_it_is() {
+        use placement::Because;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = made_for(dir.path(), &[("wren", made::PERSON)]);
+        let person = Admits::Asker(made::PERSON.to_owned());
+        let four = Need::Cores(std::num::NonZeroU32::new(4).expect("more than none"));
+        let wren = || vec![Need::Machine("wren".to_owned())];
+        let needed = work([wren(), vec![four.clone()]].concat());
+        let preferred = Work {
+            prefers: vec![four],
+            ..work(wren())
+        };
+        shared.lock().promised.insert("wren".to_owned(), 0);
+        // Whether it keeps to a room being filled, and whether wren is
+        // passed for holding all the sessions it holds.
+        let asked = |work: &Work, counts: Counts| {
+            let (decision, _) = shared.decided(work, counts, None, Screen::Ground, &person);
+            let misses = match decision.placement {
+                Placement::Placed { passed, .. } => passed,
+                Placement::Pending { misses } | Placement::Refused { misses } => misses,
+            };
+            let full = |miss: &Miss| {
+                let full = |because: &Because| matches!(because, Because::Full(_));
+                miss.machine == "wren" && miss.because.iter().any(full)
+            };
+            (decision.weights.keeps.is_some(), misses.iter().any(full))
+        };
+        assert_eq!(
+            asked(&work(wren()), Counts::Never),
+            (true, true),
+            "an ask of where a start would go fills the tightest room, and is refused a full one"
+        );
+        for (what, work) in [("needed", &needed), ("preferred", &preferred)] {
+            assert_eq!(
+                asked(work, Counts::Never),
+                (false, false),
+                "cores {what}: weighed to fill no room, and refused no machine for its sessions"
+            );
+            assert_eq!(
+                asked(work, Counts::Never),
+                asked(work, Counts::Run),
+                "cores {what}: as the run of that work is"
+            );
+            // Our council's round on this rule: every door refuses a
+            // start naming cores, and one that reached the weighing
+            // all the same is still weighed as the start it is.
+            assert_eq!(
+                asked(work, Counts::Always),
+                (true, true),
+                "cores {what}: only an ask of where is weighed as a run"
+            );
+        }
+    }
+
     // A machine holding all the sessions it says it holds still runs what
     // is asked of it, as a run through the node finds, so a filled room
     // still builds and tests. Followup 555: where work would go is asked
@@ -40721,6 +40790,20 @@ exec sleep 30 >/dev/null 2>&1
                 Placement::Refused { .. }
             ),
             "where work would go is refused a machine holding all it holds, as a spawn's start is"
+        );
+        // Our council's round on asks naming cores: the rule was shown
+        // of the weighing alone, never at the door an ask arrives by.
+        let four = Need::Cores(std::num::NonZeroU32::new(4).expect("more than none"));
+        let by_cores = Work {
+            prefers: vec![four],
+            ..run_of("skiff", "").work
+        };
+        assert!(
+            matches!(
+                placement_through(socket.clone(), Request::Place(by_cores)).await,
+                Placement::Placed { ref machine, .. } if machine == "skiff"
+            ),
+            "but one naming cores asks of a run, so it is told the machine the run reaches"
         );
         let came = run_through(socket.clone(), run_of("skiff", "echo ran"))
             .await

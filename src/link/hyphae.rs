@@ -25,6 +25,19 @@
 //! quest given, a ledger's file, a share stopped) says nothing of
 //! why it couldn't be looked at: it reads as the share reads it.
 //!
+//! A machine beside this one, neither its worker nor made by it, is
+//! given nothing by this machine, so no mark of this machine's own
+//! says what it may read. It is answered by the word of the machine
+//! that made this one ([`reaches_beside`]): for a quest this machine
+//! shares still which that maker said the asker was given too, kept
+//! on this machine's disk as the maker last said it, and never by
+//! the asker's word of itself. So one room reads from another a
+//! quest both hold while the machine that made them can't be
+//! reached, and the record is as fresh as the maker's last word.
+//! Unlike the marks above, this one says why it couldn't be looked
+//! at, and one this machine last kept with a fault, or whose maker's
+//! name it can't read, is no yes either.
+//!
 //! An answer is one line, sent straight: it waits behind no share and
 //! no pace holds it, so a link answers [`AT_ONCE`] at a time and
 //! refuses an ask past them rather than keep it waiting, and writes no
@@ -159,6 +172,32 @@ impl Answering {
         asked: Asked,
         reply: impl FnOnce(Reply) + Send + 'static,
     ) {
+        self.answer_by(Reach::Given, hands, between, asked, reply);
+    }
+
+    /// Answers `asked` as [`Self::answer`] does, for an end that is a
+    /// machine beside this one, neither its worker nor made by it:
+    /// for a quest it reaches by what the machine that made this one
+    /// said both were given ([`reaches_beside`]), and no other.
+    pub(super) fn answer_beside(
+        &self,
+        hands: Result<(PathBuf, Places), String>,
+        between: Between,
+        asked: Asked,
+        reply: impl FnOnce(Reply) + Send + 'static,
+    ) {
+        self.answer_by(Reach::Beside, hands, between, asked, reply);
+    }
+
+    /// Answers `asked` for a quest the other end reaches by `reach`.
+    fn answer_by(
+        &self,
+        reach: Reach,
+        hands: Result<(PathBuf, Places), String>,
+        between: Between,
+        asked: Asked,
+        reply: impl FnOnce(Reply) + Send + 'static,
+    ) {
         let held = hands.and_then(|hands| {
             let turn = Arc::clone(&self.turns).try_acquire_owned();
             turn.map(|turn| (hands, turn)).map_err(|_| {
@@ -180,7 +219,7 @@ impl Answering {
             let (quest, document) = (asked.quest.clone(), asked.document.clone());
             let end = between.other.clone();
             let mut read = tokio::task::spawn_blocking(move || {
-                if let Err(unreached) = reaches(&places, &end, &quest) {
+                if let Err(unreached) = reach.judge(&places, &end, &quest) {
                     return Ok(Err(unreached));
                 }
                 Client::connect_within(&node, NODE_WITHIN)?
@@ -189,7 +228,7 @@ impl Answering {
             });
             let (answer, went) =
                 if let Ok(read) = tokio::time::timeout(telling.within, &mut read).await {
-                    let answered = answered(read, &between);
+                    let answered = answered(read, &between, reach);
                     if answered.0.is_ok() {
                         // Its line is the link's to write, and its turn is
                         // held until that is done.
@@ -311,9 +350,9 @@ enum Went {
     /// The other end doesn't reach the quest.
     Unreached,
     /// This machine can't say whether the other end reaches the
-    /// quest, and why, as the log says it: a ledger or a README of
-    /// its own it couldn't read, or a worker's mark of a quest it
-    /// began that it couldn't look at.
+    /// quest, and why, as the log says it: a ledger, a README or a
+    /// record of its own it couldn't read, or a worker's mark of a
+    /// quest it began that it couldn't look at.
     Unread(String),
     /// This machine's node answered it.
     Answered,
@@ -363,6 +402,7 @@ fn said(between: &Between, asked: &Asked, went: &Went) -> String {
 fn answered(
     read: Result<std::io::Result<Result<Reply, Unreached>>, tokio::task::JoinError>,
     between: &Between,
+    reach: Reach,
 ) -> (Reply, Went) {
     let Between { here, other } = between;
     match read {
@@ -382,10 +422,10 @@ fn answered(
         // The end is told the same of a quest it doesn't reach and of
         // one this machine can't say it reaches, so the refusal tells
         // nothing of what is held here; the log says which it was.
-        Ok(Ok(Err(Unreached::ByMarks))) => (Err(unreached(here, other)), Went::Unreached),
+        Ok(Ok(Err(Unreached::ByMarks))) => (Err(reach.refusal(here, other)), Went::Unreached),
         Ok(Ok(Err(Unreached::Unread(why)))) => {
             let why = forage::one_line(&why).chars().take(WHY_SAID).collect();
-            (Err(unreached(here, other)), Went::Unread(why))
+            (Err(reach.refusal(here, other)), Went::Unread(why))
         }
         Ok(Err(error)) => (
             Err(format!(
@@ -435,13 +475,92 @@ fn written(response: Response) -> Result<Response, String> {
 /// refused with.
 const LONG: &str = "the quest's record is past what a link answers in one line";
 
+/// By which of this machine's records an end reaches a quest.
+#[derive(Clone, Copy)]
+enum Reach {
+    /// By what this machine gave it ([`reaches`]): its worker, or a
+    /// machine it made.
+    Given,
+    /// By what the machine that made this one said both were given
+    /// ([`reaches_beside`]): a machine beside it.
+    Beside,
+}
+
+impl Reach {
+    /// Whether `other` reaches `quest` by it.
+    fn judge(self, places: &Places, other: &str, quest: &str) -> Result<(), Unreached> {
+        match self {
+            Self::Given => reaches(places, other, quest),
+            Self::Beside => reaches_beside(places, other, quest),
+        }
+    }
+
+    /// Why `other` is answered nothing of a quest it doesn't reach
+    /// by it, in words that name no quest and are the same whether
+    /// this machine holds the quest or not.
+    fn refusal(self, here: &str, other: &str) -> String {
+        match self {
+            Self::Given => unreached(here, other),
+            Self::Beside => format!(
+                "{here} answers {other}, a machine beside it, for a quest the machine that \
+                 made {here} said {other} was given too and {here} shares still, and this \
+                 is none. Ask the machine that gave it"
+            ),
+        }
+    }
+}
+
+/// Whether `other`, a machine beside this one, reaches the quest
+/// `quest`: one this machine shares still in its own right, as
+/// [`reaches`] reads that of a quest given, which the machine that
+/// made this one said `other` was given too
+/// ([`Places::sibling_given`]). That record is the maker's word, kept
+/// on this machine's disk, and never the asker's: a machine named in
+/// it for no quest, or for another, reaches nothing, and nothing
+/// under or above the quest is reached through it. A room given a
+/// quest holds it whole, so the record that the asker was given it
+/// too is all that is weighed; a quest that keeps its documents home
+/// is answered by its record alone, as its node answers any.
+///
+/// # Errors
+///
+/// When `other` doesn't reach `quest`, or this machine can't say:
+/// the record, or the quest's ledger, couldn't be looked at, said as
+/// [`Unreached::Unread`] for the log.
+pub(super) fn reaches_beside(places: &Places, other: &str, quest: &str) -> Result<(), Unreached> {
+    if !is_quest(quest) {
+        return Err(Unreached::ByMarks);
+    }
+    match places.sibling_given(other, quest) {
+        Ok(true) => {}
+        Ok(false) => return Err(Unreached::ByMarks),
+        Err(error) => {
+            return Err(Unreached::Unread(format!(
+                "the record of which machines were given a quest can't be looked at: {error}"
+            )));
+        }
+    }
+    let ledgers = places.ledgers();
+    if ledgers.unshared(quest) || !ledgers.shares(quest) {
+        return Err(Unreached::ByMarks);
+    }
+    match ledgers.look(quest) {
+        Ok(ledger) if !ledger.above => Ok(()),
+        Ok(_) => Err(Unreached::ByMarks),
+        Err(error) => Err(Unreached::Unread(format!(
+            "{quest}'s ledger can't be read: {error}"
+        ))),
+    }
+}
+
 /// Why an end is answered nothing of a quest before any node is asked.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Unreached {
     /// By this machine's marks, each read, it doesn't reach the quest.
     ByMarks,
-    /// A ledger or a README on the way couldn't be read, or a
-    /// worker's mark of a quest it began couldn't be looked at, so
+    /// A ledger or a README on the way couldn't be read, a worker's
+    /// mark of a quest it began couldn't be looked at, or, of a
+    /// machine beside this one, the record of what it was given, so
     /// this machine can't say that it reaches the quest: which, and
     /// why.
     Unread(String),
