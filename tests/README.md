@@ -111,6 +111,11 @@ The rest of the tests sit beside the code they prove, in `src/`.
   only once a link stands again; and one whose unit's own build is
   newer than the build its link names letting the link go and ending
   badly
+- `tray.rs`: `mycelium receptors found` handing a node its input's
+  lines, as many at once as a node takes, printing what became of
+  them and ending 1 where any was refused, and `mycelium sensed`
+  printing a cell's records a line each, ending 77 where its asker
+  isn't the cell and 69 where no node, or an older one, answers
 - `unanswered.rs`: what waits on the mesh into a pipe, text for a person
   with nothing cut and each time stamped with its date and zone, and as
   JSON lines with `-o json` or `--json`

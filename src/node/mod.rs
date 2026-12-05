@@ -91,6 +91,7 @@ mod network;
 mod once;
 pub use network::{Holding, Standing, records as network_records};
 mod secret_asks;
+mod sensed;
 mod sensing;
 mod signals;
 mod spares;
@@ -7502,6 +7503,8 @@ impl<S: Store> Shared<S> {
             Request::Carry { .. } => Err("carrying is answered by `carried`".to_owned()),
             Request::Health => Err("health is answered by `own_health::tell`".to_owned()),
             Request::Turn { .. } => Err("a turn is answered by `take_turn`".to_owned()),
+            Request::Found { .. } => Err("what a receptor found is answered by `found`".to_owned()),
+            Request::Sensed { .. } => Err("what a cell senses is answered by `sensed`".to_owned()),
         }
     }
 
@@ -14059,6 +14062,8 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
             shared.take_build(&machine, take, from).await.into()
         }
         Ok(Request::Offers) => Answer::Ok(Response::Offers(shared.offers().await)),
+        Ok(Request::Found { source, lines }) => shared.found(source, lines).await.into(),
+        Ok(Request::Sensed { cell, after }) => shared.sensed(cell, after).await.into(),
         // A receptor's cell is named `<source>@<machine>`, and only the
         // node holding it speaks as it, so no client is a name with @.
         Ok(Request::Send(draft)) if draft.from.contains('@') => Answer::Err(
