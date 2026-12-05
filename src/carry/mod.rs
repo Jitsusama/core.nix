@@ -1767,7 +1767,8 @@ pub(crate) fn sibling_arrival<'a>(
         && start.title.is_none()
         && start.owner.is_none()
         && start.folder.is_none()
-        && start.zone.is_none();
+        && start.zone.is_none()
+        && start.made_by.is_none();
     if !plain {
         return Err("it says more of its start than a carry's arrival does".to_owned());
     }

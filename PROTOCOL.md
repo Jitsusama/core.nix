@@ -4874,7 +4874,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `"Offers"` | `{"Offers": {"offers", "unanswered"}}`, asked of each provider now |
 | `{"Place": work}` | `{"Placement": placement}`, where the work goes |
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
-| `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner"}}` | `{"Started": {"machine", "held", "folder", "attach"}}` |
+| `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach"}}` |
 | `{"Takes": {"starts", "ordered"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
 | `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs"}}` | `{"Started": {"machine", "held", "folder", "attach"}}`, as for `"Start"`, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut"}]}`, where work can begin, as the asker sees the disk |
@@ -6733,7 +6733,7 @@ refused ones too, is kept in `starts.jsonl` beside `runs.jsonl` as a
 JSON line, `{"at", "by", "started_by", "folder", "program",
 "resumes", "reopens", "carried", "machine", "held",
 "relayed_from", "failed", "refused", "title", "owner", "quest",
-"sprouted_from"}`: `at` in milliseconds, `sprouted_from` the hold
+"sprouted_from", "made_by"}`: `at` in milliseconds, `sprouted_from` the hold
 here whose session sprouted it through the worker socket (The Worker
 Socket),
 `started_by` null for the person's, `relayed_from` the machine whose
@@ -6844,6 +6844,28 @@ whole; the quest is not carried, since the node it lands on judges its
 own asker the same way. Each node names a session's `owner` and
 `starter_quest` from its own book as it names its `title`, and a third
 machine names neither. A node older than `owner` passes over it.
+
+A start may carry `made_by`, who asked for its cell: `{"cell": ADDRESS}`
+or `"person"`. It is apart from `started_by`, the hand the node found
+asking, since a cell that starts cells for others is the hand of each
+and the maker of none. It is the asker's word alone, so it proves
+nothing, and nothing weighs it: no start is taken, counted or ended by
+it, and it is only drawn. A start that is relayed carries it as said,
+and each node that books the start, the one asked and the one it lands
+on, keeps it on its line as `"made_by"`, a refused start's too, for as
+long as its book holds the line; a start the node makes itself, as a
+carry's arrival, names none, and a sibling room's arrival that names one
+says more than a carry does and is refused as such. A `made_by` that
+isn't one of the two shapes as written here, one that says `cell` twice
+among them, or whose cell could be no address, is read as none, on a
+start and on a line alike, where an owner that could be no address is
+refused: a start that didn't read would end the link it came over, for a
+word nothing rests on. Only one a line's read holds as nothing at all is
+a start that doesn't read: said twice, nested deeper than a line is read
+to, a number past any kept, or a string that is no text. One left out
+names none, and a node older than `made_by` passes over it, and writes a
+book it keeps without it. Nothing but the book says it yet: no record of
+a session names its maker.
 
 A start may carry `zone`, where within the checkout it was asked in its
 work lies, as `home/someone/dotfiles`: a sprout a `prefers_in` rule

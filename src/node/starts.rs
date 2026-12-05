@@ -9,7 +9,8 @@
 //! the node.
 //!
 //! The book is kept in `starts.jsonl` beside the node's runs, a line a
-//! start: `{"at", "by", "started_by", "folder", "program"}`, `"resumes"`
+//! start: `{"at", "by", "started_by", "folder", "program"}`, `"made_by"`
+//! where its ask said who asked for the cell, `"resumes"`
 //! with the session's id when it brings one back uncounted, `"reopens"`
 //! with it when it brings one back counted or not, then where it
 //! started (`"machine"` and `"held"`), or why it didn't (`"failed"`), or
@@ -219,6 +220,18 @@ pub struct Kept {
     /// sprouted in turn ([`Starts::sprouted`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sprouted_from: Option<String>,
+    /// Who its asker said asked for the cell, a cell or the person,
+    /// their word alone: apart from [`Kept::started_by`], the hand the
+    /// node found asking, which for a cell started through another is
+    /// that other. Nothing weighs it. One this build can't read, or
+    /// whose cell could be no address, is none, costing the line only
+    /// that.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::wire::Maker::or_none"
+    )]
+    pub made_by: Option<crate::wire::Maker>,
 }
 
 /// Whether no ask joined a start, so its line says nothing of it.
@@ -258,6 +271,7 @@ impl Kept {
             owner: asked.owner.clone(),
             quest: None,
             sprouted_from: None,
+            made_by: asked.made_by.clone(),
         }
     }
 
@@ -672,6 +686,10 @@ fn bounded(mut asked: Kept) -> Kept {
     // An owner and a quest only as they read, since either is the
     // asker's or a presence's word and would otherwise grow the book.
     asked.owner = asked.owner.filter(|owner| forage::is_address(owner));
+    // A maker likewise, though one unfit is left out where an owner
+    // unfit is refused: an owner is whom the work answers to, and a
+    // maker is only drawn.
+    asked.made_by = asked.made_by.and_then(crate::wire::Maker::fit);
     asked.quest = asked
         .quest
         .filter(|quest| crate::wire::title_refused(quest).is_none());
@@ -1116,7 +1134,7 @@ impl Starts {
                 title: one.title.clone(),
                 owner: one.owner.clone(),
                 quest: one.quest.clone(),
-                made_by: None,
+                made_by: one.made_by.clone(),
             };
             named.insert((machine.clone(), held.clone()), naming);
         }
@@ -1665,6 +1683,7 @@ mod tests {
             owner: None,
             quest: None,
             sprouted_from: None,
+            made_by: None,
         }
     }
 
@@ -2830,7 +2849,11 @@ mod tests {
         started(&starts, saying(serde_json::json!("person")), "h-5");
         started(&starts, agent("OSPREY", NOW), "h-5");
         let named = starts.named();
-        let maker = |held: &str| named.of("kestrel", held).and_then(|one| one.made_by.clone());
+        let maker = |held: &str| {
+            named
+                .of("kestrel", held)
+                .and_then(|one| one.made_by.clone())
+        };
         assert_eq!(
             (maker("h-1"), maker("h-2"), maker("h-3")),
             (
