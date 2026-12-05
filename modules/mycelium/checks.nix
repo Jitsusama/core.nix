@@ -5560,10 +5560,11 @@ onLinux {
         "frame Lend"
         "frame Lent"
         "frame Unlend"
-        # A linked end asking for a quest this machine's node holds, and one
-        # document its hypha names, answered only to a worker of this
-        # machine or a machine its node made, reaching the quest by this
-        # machine's own marks.
+        # A linked machine asking for one hypha this node holds, and one
+        # document the hypha's record names. Its link end judges the ask
+        # before any node is asked: only a hypha given to the machine the
+        # key line names, or one under it, is answered; mycelium's own
+        # tests hold that, and core holds nothing of it.
         "frame Hypha"
         "frame Hands"
         "frame Started"

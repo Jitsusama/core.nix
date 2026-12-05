@@ -117,6 +117,10 @@ in
         ExecStart = "/run/current-system/sw/bin/update-to-main follow";
         Restart = "always";
         RestartSec = 30;
+        # Its looks, and the copies a build elsewhere makes, are the
+        # machine's own work, so they yield to the person's programs
+        # rather than share app.slice's weight with them.
+        Slice = "background.slice";
       };
     };
 
