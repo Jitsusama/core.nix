@@ -790,13 +790,18 @@ fn a_run_moves_a_miss_to_the_address_its_cell_has_now() {
         {"id":"s-live","address":"DEF456","state":"busy",
          "presence":{"addresses":["DEF456","ABC123"]}},
         {"id":"s-void","address":"VOID01","state":"idle"}]}}"#;
-    hear(&place.ears(), moved, &mut |_, _| true).expect("a second run");
+    let hour = hear(&place.ears(), moved, &mut |_, _| true).expect("a second run");
     let written = fs::read_to_string(&misses).expect("its miss");
     let line: Value = serde_json::from_str(written.trim()).expect("one line");
     assert_eq!(
         (&line["owner"], &line["owned_before"]),
         (&json!("DEF456"), &json!(["ABC123"])),
         "a run left a miss with the address its cell went by: {written}"
+    );
+    assert_eq!(
+        hour.sent_to.keys().map(String::as_str).collect::<Vec<_>>(),
+        ["DEF456"],
+        "the hour named the cell its pain went to by an address it has no longer: {hour:?}"
     );
 }
 
