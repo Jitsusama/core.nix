@@ -1362,8 +1362,8 @@ fn the_count_says_no_sender_is_asked_only_when_asks_are_off() {
     );
     // Another measure beside it says nothing of the asks.
     let other = Measure {
-        key: "slips".to_owned(),
-        says: "slips".to_owned(),
+        key: "drift".to_owned(),
+        says: "drift".to_owned(),
         ..count.clone()
     };
     let mut spared = vec![count, other];
@@ -1374,7 +1374,7 @@ fn the_count_says_no_sender_is_asked_only_when_asks_are_off() {
         "asks off, the count didn't say no sender is asked"
     );
     assert_eq!(
-        spared[1].says, "slips",
+        spared[1].says, "drift",
         "asks off, a measure other than the count said no sender is asked"
     );
 }

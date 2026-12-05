@@ -88,9 +88,10 @@ pub struct Kept {
     /// them, by id, so a move spares a quest one read and no more.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cell_less: Vec<String>,
-    /// Why what the last hour kept couldn't be read, so this hour says the
-    /// asks list unread rather than read against nothing seen of it. Never
-    /// kept: the hour after reads what this one saw.
+    /// Why what the last hour kept couldn't be read, so this hour says
+    /// its hold unread, and Asked For the asks list unread rather than
+    /// read against nothing seen of it. Never kept: the hour after reads
+    /// what this one saw.
     #[serde(skip)]
     pub unread: Option<String>,
     /// Whether what the last hour kept is left as it stands: the disk
@@ -103,11 +104,11 @@ pub struct Kept {
 impl Kept {
     /// What the last hour kept at `path`, or nothing kept when it isn't
     /// there. One there that won't read is said, as starting from nothing
-    /// kept forgets what the hour saw of the asks list and so reads one
-    /// written over as whole, and leaves this hour's asks unread; one the
-    /// disk wouldn't give is [`left`](Self::left) as it stands. One that
-    /// isn't text won't parse, so this hour writes over it and it mends
-    /// (#7554's second round, F42).
+    /// kept forgets what the hour saw of the asks list, so Asked For would
+    /// read one written over as whole; one the disk wouldn't give is
+    /// [`left`](Self::left) as it stands. One that isn't text won't
+    /// parse, so this hour writes over it and it mends (#7554's second
+    /// round, F42).
     pub fn last(path: &Path) -> Self {
         let (read, left) = match fs::read_to_string(path) {
             Err(err) if err.kind() == io::ErrorKind::NotFound => return Self::default(),
@@ -635,8 +636,8 @@ mod tests {
 
     #[test]
     fn a_drag_unmoved_two_hours_asks_the_orchestrator_to_steer_it() {
-        let measures = [measure("slips", Class::Slip, 3.0, Some(0.0))];
-        let (card, next) = compose("19:10", &measures, &held("slips", 3.0, 1), &none());
+        let measures = [measure("drift", Class::Slip, 3.0, Some(0.0))];
+        let (card, next) = compose("19:10", &measures, &held("drift", 3.0, 1), &none());
         assert!(card.contains("hasn't moved in 2 hours"), "{card}");
         assert!(card.contains("Orchestrator: please steer it."), "{card}");
         assert_eq!(next.drag.map(|d| d.unmoved), Some(2), "it counts on");
@@ -644,10 +645,10 @@ mod tests {
 
     #[test]
     fn a_drag_that_grew_says_so_and_counts_as_unmoved() {
-        let grew = [measure("slips", Class::Slip, 5.0, Some(0.0))];
-        let (card, next) = compose("01:10", &grew, &held("slips", 3.0, 0), &none());
+        let grew = [measure("drift", Class::Slip, 5.0, Some(0.0))];
+        let (card, next) = compose("01:10", &grew, &held("drift", 3.0, 0), &none());
         assert!(
-            card.contains("Last hour's drag, slips said, grew from 3 to 5, with OWNER."),
+            card.contains("Last hour's drag, drift said, grew from 3 to 5, with OWNER."),
             "a drag that got worse was said to hold still: {card}"
         );
         assert_eq!(
@@ -659,22 +660,22 @@ mod tests {
 
     #[test]
     fn a_drag_that_moved_or_came_back_in_starts_over() {
-        let moved = [measure("slips", Class::Slip, 2.0, Some(0.0))];
-        let (card, next) = compose("19:10", &moved, &held("slips", 3.0, 1), &none());
+        let moved = [measure("drift", Class::Slip, 2.0, Some(0.0))];
+        let (card, next) = compose("19:10", &moved, &held("drift", 3.0, 1), &none());
         assert!(card.contains("moved from 3 to 2"), "{card}");
         assert_eq!(
             next.drag.map(|d| d.unmoved),
             Some(0),
             "moving starts it over"
         );
-        let back = [measure("slips", Class::Slip, 0.0, Some(0.0))];
-        let (card, next) = compose("20:10", &back, &held("slips", 2.0, 0), &none());
+        let back = [measure("drift", Class::Slip, 0.0, Some(0.0))];
+        let (card, next) = compose("20:10", &back, &held("drift", 2.0, 0), &none());
         assert!(card.contains("is back in"), "{card}");
         assert_eq!(next.drag, None, "nothing past its target is no drag");
-        let unread = [measure("slips", Class::Slip, 0.0, None)];
-        let (card, _) = compose("21:10", &unread, &held("slips", 2.0, 0), &none());
+        let unread = [measure("drift", Class::Slip, 0.0, None)];
+        let (card, _) = compose("21:10", &unread, &held("drift", 2.0, 0), &none());
         assert!(
-            card.contains("Last hour's drag, slips said, wasn't read this hour."),
+            card.contains("Last hour's drag, drift said, wasn't read this hour."),
             "a drag its hour couldn't read was said to be back in: {card}"
         );
     }

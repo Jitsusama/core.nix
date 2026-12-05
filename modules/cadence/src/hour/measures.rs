@@ -229,7 +229,7 @@ pub(super) fn count(n: usize) -> f64 {
 }
 
 /// The orchestrator, whom each measure with no owner of its own falls to.
-pub const ASKS: &str = "WCJQSG";
+pub const ORCHESTRATOR: &str = "WCJQSG";
 
 #[expect(clippy::cast_precision_loss, reason = "seconds stay far below 2^52")]
 fn hours_of(seconds: i64) -> f64 {

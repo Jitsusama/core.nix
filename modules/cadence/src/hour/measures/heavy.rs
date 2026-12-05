@@ -140,8 +140,8 @@ fn addresses(sessions: &[(String, String)]) -> BTreeMap<String, String> {
 /// runs that ended in the last hour, held to none, each laid to the cell
 /// that started it, with the orchestrator, `fallback`, told of a cell
 /// that also had one in the hour before and of a run whose session is
-/// known by no address. A record unread is unjudged, since none counted would read as
-/// none started.
+/// known by no address. A record unread is unjudged, since none
+/// counted would read as none started.
 #[must_use]
 pub fn heavy(
     outcomes: Option<&str>,

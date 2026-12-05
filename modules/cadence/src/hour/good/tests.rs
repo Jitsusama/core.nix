@@ -185,6 +185,33 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
     );
 }
 
+/// The hour closes every ask filed for a measure cadence makes no more,
+/// by its name, so a measure the page gives one of those names, or a
+/// family that takes one in, would have each ask it files closed.
+#[test]
+fn no_measure_on_the_page_takes_the_name_of_one_cadence_makes_no_more() {
+    let taken: Vec<String> = sections(PAGE)
+        .iter()
+        .flat_map(|section| section.keys.clone())
+        .filter(|pattern| {
+            let stem = pattern.strip_suffix('*').unwrap_or(pattern);
+            crate::hour::withdrawn(&format!("hour:{stem}"))
+                || super::super::owing::RETIRED
+                    .iter()
+                    .any(|gone| names(pattern, gone))
+        })
+        .collect();
+    assert_eq!(
+        taken,
+        Vec::<String>::new(),
+        "the page names a measure the hour closes every ask of"
+    );
+    assert!(
+        crate::hour::withdrawn("hour:slips:CELL:0000000a") && !crate::hour::withdrawn("slips"),
+        "a withdrawn measure's ask isn't known by the key the ledger files it as"
+    );
+}
+
 /// A measure the hour never judges can't differ from its page's target,
 /// as `unheld` reads it, so the page's own words are read for one that
 /// once was judged, lest it still give a target the hour dropped.

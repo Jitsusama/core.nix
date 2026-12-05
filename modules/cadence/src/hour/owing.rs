@@ -11,6 +11,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::DAY;
+use crate::card::one_line;
 use crate::findings::Entry;
 use crate::owe::{self, Owed};
 
@@ -1185,8 +1186,12 @@ fn waiting(
 
 /// The measures cadence made from the asks list until nobody kept it:
 /// its slips, its dates at risk and told late, its undated holds, the
-/// time from an ask to its first slice and the asks unproven.
-const RETIRED: [&str; 6] = [
+/// time from an ask to its first slice and the asks unproven. The list,
+/// [`retired`] and what reads it may go once no ledger on any machine
+/// holds one of these keys open; until then no measure takes one of
+/// these names, alone or before a `:` or a `-`, or the hour would close
+/// each ask it filed, which a test of the keys its page names keeps.
+pub(super) const RETIRED: [&str; 6] = [
     "slips",
     "dates-at-risk",
     "dates-told-late",
@@ -1204,6 +1209,14 @@ fn retired(key: &str) -> bool {
         key.strip_prefix(gone)
             .is_some_and(|rest| rest.is_empty() || rest.starts_with([':', '-']))
     })
+}
+
+/// Whether `key`, as the ledger files it, asks of a measure cadence
+/// retired, so its owner's word on it after the hour closed it is told
+/// so (see `owe::done`), and no measure the hour holds is keyed so.
+#[must_use]
+pub fn withdrawn(key: &str) -> bool {
+    key.strip_prefix("hour:").is_some_and(retired)
 }
 
 /// Closes each ask of the hour's in `ledger` that is answered at `now`. A
@@ -1226,7 +1239,7 @@ fn close_the_answered(
             Some(key) if retired(key) => {
                 eprintln!(
                     "cadence: {} asks of a measure cadence makes no more, so it is closed",
-                    e.key
+                    one_line(&e.key)
                 );
                 e.open = false;
             }

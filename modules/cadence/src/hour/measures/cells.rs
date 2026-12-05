@@ -1941,6 +1941,50 @@ pub(super) mod tests {
         );
     }
 
+    /// Only a quest whose cells all parked is left out of those no cell
+    /// ran: one with a cell ended beside one parked is kept, or, written
+    /// before each read, it would be spared at every one and never said.
+    #[test]
+    fn a_quest_with_a_cell_ended_beside_one_parked_is_spared_once_and_then_said() {
+        let mut quest = quest_of("AAAAAA", "active", "driving", None);
+        quest.written = Some(NOW - 60);
+        let quests = [quest];
+        let parked = |address: &str| {
+            let mut c = cell(address, "ended", "AAAAAA");
+            c["presence"]["state"] = json!("parked");
+            c["doing"] = json!({"next": null});
+            c["orchestrated_by"] = json!("ORCH");
+            c
+        };
+        let read = |cells: &[Value], cell_less: &mut Vec<String>| {
+            let answers = [answer(cells)];
+            let all = cells_since(&answers, Some(&quests), HERE, &zone(), NOW, "F", cell_less);
+            measure(&all, "quests-cells-ended").behind.clone()
+        };
+        let mut cell_less = Vec::new();
+        assert_eq!(
+            (
+                read(&[parked("AAAAA1"), parked("AAAAA2")], &mut cell_less),
+                cell_less.clone()
+            ),
+            (Vec::new(), Vec::new()),
+            "a quest whose two cells parked was said ended, or kept as one no cell ran"
+        );
+        let mixed = [parked("AAAAA1"), cell("AAAAA2", "ended", "AAAAAA")];
+        assert_eq!(
+            (read(&mixed, &mut cell_less), cell_less.clone()),
+            (Vec::new(), vec!["QEST-20261116-AAAAAA".to_owned()]),
+            "a quest in a move with one cell ended beside one parked wasn't spared its \
+             first read, or wasn't kept for the next"
+        );
+        assert_eq!(
+            read(&mixed, &mut cell_less),
+            ["AAAAAA driving, every cell ended · AAAAA1"],
+            "a quest with a cell ended beside one parked was spared again, or its line \
+             left the parked cell"
+        );
+    }
+
     #[test]
     fn a_quest_parked_counts_only_once_a_step_it_dated_has_started() {
         let parked = |address: &str, quest: &str, next: Option<&str>| {
