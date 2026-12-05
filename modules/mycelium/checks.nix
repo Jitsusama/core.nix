@@ -1406,16 +1406,33 @@ onLinux {
         awayBytesPerMinute = 7000000;
       };
       # A machine that set only an away rate, under the default pace, as
-      # the one that met this did: the switch itself warns it, once
-      # though it runs two nodes.
-      awayOnly = ofThePace (linux (both // { paceShares.awayBytesPerMinute = 10000000; })).warnings;
+      # the one that met this did: the system's own warnings, which are
+      # what a switch prints, say it once though it runs two nodes.
+      awayOnly =
+        ofThePace
+          (bareNixos [
+            self.nixosModules.workstation
+            {
+              home-manager.users.someone.jitsusama.mycelium = both // {
+                paceShares.awayBytesPerMinute = 10000000;
+              };
+            }
+          ]).config.warnings;
       once = says: warned: lib.length warned == 1 && lib.all (lib.hasInfix says) warned;
+      warnedBackwards = warnedFor true "home" backwards;
       # Each way the warning could be wrong, and whether it is.
       wrongly = {
         "a Linux machine paced faster while he's there isn't warned once, naming both rates" =
-          !once "bytesPerMinute (9000000) is above awayBytesPerMinute (7000000)" (
-            warnedFor true "home" backwards
-          );
+          !once "bytesPerMinute (9000000) is above awayBytesPerMinute (7000000)" warnedBackwards;
+        "the warning doesn't say which rate to move, or which units keep their pace until restarted" =
+          !once "lower bytesPerMinute" warnedBackwards
+          || !once "systemctl --user restart mycelium" warnedBackwards
+          || !once "mycelium-<realm>" warnedBackwards;
+        "one paced slower while he's there is warned" =
+          warnedFor true "home" {
+            bytesPerMinute = 7000000;
+            awayBytesPerMinute = 9000000;
+          } != [ ];
         "one paced the same either way is warned" =
           warnedFor true "home" (backwards // { awayBytesPerMinute = 9000000; }) != [ ];
         "one with no away rate is warned" =
