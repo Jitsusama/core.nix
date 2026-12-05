@@ -2279,7 +2279,7 @@ fn records(remote: &str, branch: &str, line: Option<&str>, into: PathBuf) -> io:
     use mycelium::follow::laid;
     let own = place::state().join("records");
     let mut published =
-        laid::Branch::fetched(&own, remote, branch, line).map_err(io::Error::other)?;
+        laid::Branch::fetched(&own, remote, branch, line, None).map_err(io::Error::other)?;
     let given = laid::Given {
         into,
         staged: own.join("staged"),

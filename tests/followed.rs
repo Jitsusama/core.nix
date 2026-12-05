@@ -11,8 +11,9 @@
 //! remote the test makes: only the command names the store it fetches
 //! into and chooses how it ends, so only this shows that what it lays
 //! is what `follow` asks its node to take, that a record off the
-//! builds' line ends it badly with what is laid left, and that a
-//! branch it can't fetch ends it badly with nothing laid.
+//! builds' line ends it badly with what is laid left, that a branch
+//! it can't fetch ends it badly with nothing laid, and that a tip no
+//! signer it is given signed is laid from no more than one unfetched.
 
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::UnixListener;
@@ -623,6 +624,61 @@ fn a_record_of_mycelium_off_its_line_ends_the_command_badly_and_leaves_what_is_l
         Some(1),
         "a refusal ends it badly with its lines unread: {}",
         String::from_utf8_lossy(&unread.stderr)
+    );
+}
+
+// HBZALA 28e1a0f7: a run given its builder's signers lays nothing a
+// hand that only pushes the branch published.
+#[test]
+fn a_tip_no_signer_signed_ends_the_command_badly_and_lays_nothing() {
+    let home = tempfile::tempdir().expect("a temporary folder");
+    let home = home.path();
+    let on_line = remote(home);
+    let key = home.join("builder");
+    let made = Command::new("ssh-keygen")
+        .args(["-q", "-t", "ed25519", "-N", "", "-f"])
+        .arg(&key)
+        .output()
+        .expect("ssh-keygen runs");
+    assert!(made.status.success(), "a key is made");
+    let public = std::fs::read_to_string(key.with_extension("pub")).expect("its public half");
+    let named = public.split_whitespace().take(2).collect::<Vec<_>>();
+    let signers = home.join("signers");
+    std::fs::write(&signers, format!("builder {}\n", named.join(" "))).expect("written");
+    let mine = std::os::unix::fs::PermissionsExt::from_mode(0o644);
+    std::fs::set_permissions(&signers, mine).expect("set");
+    let signed = |home: &Path| {
+        let mut records = records_of(home, "records");
+        records.arg("--signers").arg(&signers);
+        records.output().expect("mycelium runs")
+    };
+    publishes(home, "mycelium", &on_line, MYCELIUM);
+    let ran = signed(home);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        ran.status.code() == Some(1) && said.contains("signed by no signer"),
+        "a tip nobody signed ends it badly, saying so: {said}"
+    );
+    assert!(ran.stdout.is_empty(), "no line is printed of it");
+    assert!(!home.join("records").exists(), "and nothing is laid");
+    // The same record, published by its builder, is laid.
+    let at = home.join("remote");
+    let key = format!("user.signingkey={}", key.display());
+    let ssh = ["-c", "gpg.format=ssh", "-c", "gpg.ssh.program=ssh-keygen"];
+    let amend = ["commit", "--quiet", "--amend", "--gpg-sign", "--no-edit"];
+    git(&at, &[&ssh[..], &["-c", &key], &amend[..]].concat());
+    let ran = signed(home);
+    assert_eq!(
+        laid(&ran),
+        (
+            Some(0),
+            vec![
+                (json!("mycelium"), json!("laid"), json!(on_line)),
+                (json!("harness"), json!("nothing"), Value::Null),
+            ]
+        ),
+        "{}",
+        String::from_utf8_lossy(&ran.stderr)
     );
 }
 

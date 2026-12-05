@@ -43,8 +43,9 @@ reader.
   remote the test makes: laying a record its branch holds where
   `follow` reads it, so the node is asked to take the path laid;
   refusing a record of mycelium that names a commit off the builds'
-  line, ending badly with what is laid left; and ending badly with
-  nothing laid where its branch isn't fetched
+  line, ending badly with what is laid left; ending badly with
+  nothing laid where its branch isn't fetched; and, given signers,
+  laying only from a tip one of them signed
 - `forages.rs`: the node's forage records made for ten thousand cells
   within 64 MB, what was read for them included, in time that grows
   with the cells; short of the 30 MB target while each record carries

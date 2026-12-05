@@ -259,6 +259,7 @@ impl Branch {
         remote: &str,
         branch: &str,
         line: Option<&str>,
+        signers: Option<&Path>,
     ) -> Result<Self, String> {
         let named = |what: &str, name: &str| {
             let plain = !name.is_empty()
@@ -276,6 +277,7 @@ impl Branch {
         if remote.is_empty() || remote.starts_with('-') {
             return Err(format!("{remote:?} is no remote to fetch from"));
         }
+        let signers = signers.map(kept).transpose()?;
         let held = alone(own)?;
         let fetched = Self {
             tip: own.join("tip"),
@@ -291,6 +293,9 @@ impl Branch {
         let tip = format!("refs/heads/{branch}:{TIP}");
         fetch(&fetched.tip, &["--depth", "1", remote, &tip])
             .map_err(|why| unfetched(branch, why))?;
+        if let Some(signers) = &signers {
+            fetched.signed_by(signers)?;
+        }
         if let (Some(store), Some(line)) = (&fetched.line, line) {
             let its_line = format!("+refs/heads/{line}:{LINE}");
             fetch(store, &[remote, &its_line]).map_err(|why| {
@@ -302,6 +307,36 @@ impl Branch {
         }
         Ok(fetched)
     }
+
+    /// Holds the tip to the signers the file `signers` names. A stub
+    /// that takes every tip, until the change after this writes it.
+    fn signed_by(&self, signers: &str) -> Result<(), String> {
+        let _ = &self.tip;
+        if signers.is_empty() {
+            return Err(String::new());
+        }
+        Ok(())
+    }
+}
+
+/// Whether another account could put another name in place of one. A
+/// stub that says none could.
+fn moved_by_others(held: (u32, u32), owner: u32, me: u32) -> bool {
+    let _ = (held, owner, me);
+    false
+}
+
+/// Whether another account may write a file. A stub that says none
+/// may.
+fn written_by_others(mode: u32, owner: u32, me: u32) -> bool {
+    let _ = (mode, owner, me);
+    false
+}
+
+/// The file of signers `path` names. A stub that takes every file.
+fn kept(path: &Path) -> Result<String, String> {
+    let _ = (moved_by_others((0, 0), 0, 0), written_by_others(0, 0, 0));
+    path.to_str().map(str::to_owned).ok_or_else(String::new)
 }
 
 /// `remote` as it may be said: without the name and password a URL
