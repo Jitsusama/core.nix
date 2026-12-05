@@ -315,6 +315,19 @@ enum Action {
         after_help = "Example:\n  mycelium receptors say slack --state quiet \\\n    --every 300 --pid 4242"
     )]
     Receptors(ReceptorsAsked),
+    /// Prints what a cell is told of what it senses.
+    ///
+    /// A JSON line for each sense of the cell: the sense as it was
+    /// said, whether it is taken, refused or ended, the count it last
+    /// moved at as `seq`, and for each unit it was told of, what moved
+    /// and what the unit holds now. `--after` leaves out those that
+    /// haven't moved since a count read before, and `--wait` waits for
+    /// one to move, so a cell that waits needn't ask again and again.
+    /// Answered only to the
+    /// session that is that cell: any other asker ends 77, as one asking
+    /// where no node answers, or a node too old to, ends 69.
+    #[command(after_help = "Example:\n  mycelium sensed --cell 5GV2AH --after 12")]
+    Sensed(SensedAsked),
     /// Prints how the realm's network stands, for a daily read.
     ///
     /// One JSON line says each link, `up` or `unreachable`, with how many
@@ -1790,6 +1803,163 @@ enum ReceptorAct {
     /// of a word no unit opens with, since no list of sources is kept.
     #[command(after_help = "Example:\n  mycelium receptors wants changes")]
     Wants(ReceptorWants),
+    /// Hands the node what a reader found a source's units hold now.
+    ///
+    /// Reads its input, a line a unit as the source says one, such as
+    /// `{"unit": "changes/git.example/jsama/tern/12", "fields":
+    /// {"checks": "passing"}, "ends": false}` for `changes`. The node
+    /// keeps what each wanted unit holds and tells each cell that
+    /// senses it what moved. A line of a unit no cell senses is
+    /// dropped. One that is none of its source's is refused whole, the
+    /// rest are still taken, and the run then ends 1. Prints how many
+    /// units moved, held what they held, weren't wanted or were
+    /// refused. Taken only from the person's own login, never a cell.
+    #[command(
+        after_help = "Example:\n  mycelium receptors wants changes | a-reader | mycelium receptors found changes"
+    )]
+    Found(ReceptorFound),
+}
+
+/// Which cell's senses to read.
+#[derive(clap::Args)]
+struct SensedAsked {
+    /// The cell's address, which is the asking session's own.
+    #[arg(long)]
+    cell: String,
+    /// Only what moved after this count, a `seq` read before.
+    #[arg(long, default_value_t = 0)]
+    after: u64,
+    /// Waits up to this many seconds, an hour at most, for one to move
+    /// after that count, and prints nothing where none did.
+    #[arg(long, value_name = "SECONDS")]
+    wait: Option<u32>,
+}
+
+/// Prints what the node at `socket` holds for the cell asked of, a
+/// record a line. A node that won't tell the asker to be that cell, and
+/// one that isn't there to ask or doesn't know the ask, each end by a
+/// code of their own with why on stderr, so a caller tells them from a
+/// run that failed.
+fn sensed(socket: &Path, asked: SensedAsked) -> io::Result<ExitCode> {
+    let ended = |exit: Exit, why: &str| {
+        tell!("mycelium: {why}");
+        Ok(ExitCode::from(exit.code()))
+    };
+    let mut client = match Client::connect(socket) {
+        Ok(client) => client,
+        Err(error) => return ended(Exit::Unavailable, &error.to_string()),
+    };
+    let (cell, after) = (asked.cell, asked.after);
+    // A wait is an ask of its own, so a node that can't wait refuses
+    // it: one that answered at once would read as nothing having
+    // moved, and a caller that waits again would ask on and on.
+    let request = match asked.wait {
+        Some(within) => Request::SensedWithin {
+            cell,
+            after,
+            within,
+        },
+        None => Request::Sensed { cell, after },
+    };
+    match client.ask(&request)? {
+        Ok(Response::Sensed(records)) => {
+            let mut lines = Vec::new();
+            for record in &records {
+                writeln!(lines, "{record}")?;
+            }
+            io::stdout().lock().write_all(&lines)?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Ok(Response::Unheld(why)) => ended(Exit::Refused, &why),
+        Err(why) if why.starts_with("not a request") => ended(
+            Exit::Unavailable,
+            if asked.wait.is_some() {
+                "this machine's node is of a build that can't wait on what a cell senses"
+            } else {
+                "this machine's node is of a build that keeps nothing for a cell's senses"
+            },
+        ),
+        Err(why) => Err(io::Error::other(why)),
+        Ok(other) => Err(io::Error::other(format!(
+            "the node answered what a cell senses with {other:?}"
+        ))),
+    }
+}
+
+/// Which source's units a reader hands over.
+#[derive(clap::Args)]
+struct ReceptorFound {
+    /// The source, as a sense's unit opens with it, such as `changes`.
+    source: String,
+}
+
+/// The most of a reader's input that is read, in bytes.
+const FOUND_AT_MOST: u64 = 64 << 20;
+
+/// Hands the node at `socket` what the lines of `input` say the units
+/// of `source` hold, as many at once as a node takes, and prints what
+/// became of them. A line that is no JSON is counted refused here and
+/// the rest still go; any refused, here or by the node, fails the run
+/// once all were handed over, each reason said once.
+fn receptor_found(socket: &Path, source: &str, input: impl io::Read) -> io::Result<()> {
+    use std::io::BufRead as _;
+    let source = mycelium::sense::source(source).map_err(asked_wrongly_by)?;
+    let mut lines = Vec::new();
+    let mut unread = 0;
+    for line in io::BufReader::new(input.take(FOUND_AT_MOST)).lines() {
+        let line = line?;
+        if line.trim().is_empty() {
+            continue;
+        }
+        match serde_json::from_str::<serde_json::Value>(&line) {
+            Ok(line) => lines.push(line),
+            Err(_) => unread += 1,
+        }
+    }
+    let (mut moved, mut same, mut unwanted, mut refused) = (0, 0, 0, unread);
+    let mut reasons = BTreeSet::new();
+    if unread > 0 {
+        reasons.insert("a line is one JSON object".to_owned());
+    }
+    let mut client = Client::connect(socket)?;
+    for lines in lines.chunks(mycelium::sense::changes::MOST_AT_ONCE) {
+        let found = Request::Found {
+            source: source.to_owned(),
+            lines: lines.to_vec(),
+        };
+        match client.ask(&found)?.map_err(io::Error::other)? {
+            Response::Found {
+                moved: more,
+                same: as_before,
+                unwanted: dropped,
+                refused: turned_back,
+                why,
+            } => {
+                moved += more;
+                same += as_before;
+                unwanted += dropped;
+                refused += turned_back;
+                reasons.extend(why);
+            }
+            other => {
+                return Err(io::Error::other(format!(
+                    "the node answered what was found with {other:?}"
+                )));
+            }
+        }
+    }
+    writeln!(
+        io::stdout().lock(),
+        "moved {moved}, same {same}, unwanted {unwanted}, refused {refused}"
+    )?;
+    if refused == 0 {
+        return Ok(());
+    }
+    let reasons: Vec<String> = reasons.into_iter().collect();
+    Err(io::Error::other(format!(
+        "{refused} of what was found was refused: {}",
+        reasons.join("; ")
+    )))
 }
 
 /// Which source's cover a receptor asks.
@@ -2584,7 +2754,9 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Receptors(ReceptorsAsked { act }) => match act {
             ReceptorAct::Say(said) => receptor_said(said, realm),
             ReceptorAct::Wants(asked) => receptor_wants(&socket, &asked.source),
+            ReceptorAct::Found(found) => receptor_found(&socket, &found.source, io::stdin().lock()),
         },
+        Action::Sensed(asked) => return sensed(&socket, asked),
         Action::Web(asked) => web(asked),
         Action::Offers => print_reply(&socket, &Request::Offers),
         Action::Place(asked) => print_read(reads, &Request::Place(asked.into())),
@@ -4487,9 +4659,19 @@ fn steer_swarm(
     writeln!(io::stdout().lock(), "{said}")
 }
 
+/// How long past its bound a share told to wait may take to say what it
+/// found: whoever runs it under a time of their own, as the harness's
+/// spawn does, is answered before that time ends it having said nothing.
+/// Longer than the wait's own last looks take where this machine's node
+/// answers none of them, two asks of two seconds a look, so what those
+/// find is still what is said.
+const SHARE_SAYS_PAST: std::time::Duration = std::time::Duration::from_secs(10);
+
 /// Shares `quest`, and if told `to`, waits as long as `within` seconds for
 /// that machine to hold it, printing what it found as a JSON line whatever
-/// it was, and failing with why unless held.
+/// it was, and failing with why unless held. The seconds count from
+/// before the quest is offered, and one still held up
+/// [`SHARE_SAYS_PAST`] them is said refused ([`shared_within`]).
 fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
     let Sharing {
         here,
@@ -4500,42 +4682,101 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
         write,
         ..
     } = sharing;
-    let (quest, scratch) = (quest.as_str(), scratch.as_slice());
     let (_, membership, shares) = open(here, realm)?;
-    let Some(to) = to.as_deref() else {
-        return writeln!(io::stdout().lock(), "{}", shares.offer(quest, scratch)?);
+    let Some(to) = to else {
+        return writeln!(io::stdout().lock(), "{}", shares.offer(&quest, &scratch)?);
     };
     let machine = membership.machine;
     let reached = if to == machine {
         Ok(Reached::refused(
-            quest,
-            to,
+            &quest,
+            &to,
             format!("{to} is this machine, so {quest} is there already"),
         ))
     } else {
-        let given = shares.offer_to(to, quest, scratch).and_then(|_| {
-            if write {
-                shares.give_to_write(to, quest)
-            } else {
-                Ok(())
-            }
-        });
-        given.and_then(|()| {
-            reached::reach(
-                &shares,
-                quest,
-                (&machine, to),
-                std::time::Duration::from_secs(within),
-                &mut reached::Node::new(socket.to_owned()),
-            )
-        })
+        let within = std::time::Duration::from_secs(within);
+        let what = (quest.clone(), scratch, write);
+        shared_within(shares, what, (machine, to.clone()), within, socket)
     };
-    let reached = reached.unwrap_or_else(|error| Reached::refused(quest, to, error.to_string()));
+    let reached = reached.unwrap_or_else(|error| Reached::refused(&quest, &to, error.to_string()));
     print_line(&reached)?;
     match reached.why {
         Some(why) if !reached.held => Err(io::Error::other(why)),
         _ => Ok(()),
     }
+}
+
+/// Offers `quest` and its `scratch` to the machine `to`, to write as well
+/// where `write`, and waits for it to hold them, all `within` its bound,
+/// answering what [`reached::reach`] found. Each waits for whoever on
+/// this machine holds the quest's ledger, as the node's link does while
+/// it reads a handover's bundles, so they run apart from the wait for
+/// them, which ends [`SHARE_SAYS_PAST`] the bound saying which of them
+/// it still waited on. The bound counts from before the offer, so the
+/// wait is given what the offer left of it, its own clock and bounds
+/// counting from where it began, and its usual bounds judged by what
+/// was left; an offer that left none is given one look, which says
+/// what stands then. The run left behind ends
+/// with the process, as it would had its caller ended it, and what it
+/// did of the sharing by then stands.
+fn shared_within(
+    shares: Places,
+    (quest, scratch, write): (String, Vec<String>, bool),
+    (machine, to): (String, String),
+    within: std::time::Duration,
+    socket: &Path,
+) -> io::Result<Reached> {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::mpsc::RecvTimeoutError;
+    let began = std::time::Instant::now();
+    let offered = Arc::new(AtomicBool::new(false));
+    let (tell, told) = std::sync::mpsc::channel();
+    let run = (quest.clone(), to.clone(), Arc::clone(&offered));
+    let socket = socket.to_owned();
+    std::thread::spawn(move || {
+        let (quest, to, offered) = run;
+        let given = shares.offer_to(&to, &quest, &scratch).and_then(|_| {
+            if write {
+                shares.give_to_write(&to, &quest)
+            } else {
+                Ok(())
+            }
+        });
+        offered.store(given.is_ok(), Ordering::Relaxed);
+        let left = within.saturating_sub(began.elapsed());
+        let reached = given.and_then(|()| {
+            let mut node = reached::Node::new(socket);
+            reached::reach(&shares, &quest, (&machine, &to), left, &mut node)
+        });
+        // Nobody hears it once the wait for it ended.
+        let _ = tell.send(reached);
+    });
+    told.recv_timeout(within.saturating_add(SHARE_SAYS_PAST))
+        .unwrap_or_else(|ended| {
+            let secs = within.as_secs();
+            let why = if ended == RecvTimeoutError::Disconnected {
+                format!("the sharing of {quest} with {to} ended without saying what it found")
+            } else if offered.load(Ordering::Relaxed) {
+                format!(
+                    "{quest} is shared with {to}, but the wait for {to} to hold it hadn't \
+                 ended {} seconds past the {secs} it was given: it still waited on this \
+                 machine's node to answer a look, or on the quest's ledger",
+                    SHARE_SAYS_PAST.as_secs()
+                )
+            } else {
+                format!(
+                    "{quest} wasn't yet shared whole with {to} {} seconds past the {secs} \
+                 it was given: it still waited on this machine, as it does while \
+                 another here holds its ledger, which the node's link does while it \
+                 reads the quest's files. What was done of it stands",
+                    SHARE_SAYS_PAST.as_secs()
+                )
+            };
+            Ok(Reached {
+                waited: (began.elapsed().as_secs_f64() * 10.0).round() / 10.0,
+                ..Reached::refused(&quest, &to, why)
+            })
+        })
 }
 
 /// Stops sending a quest: to the one machine `--from` names, or to every

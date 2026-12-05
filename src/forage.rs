@@ -4,9 +4,9 @@
 //! A forage belongs to its cell and goes with it: a cell of this machine
 //! that works on a quest has one, keyed by the cell's address, and it is
 //! gone when the cell is. Each node serves its own cells' forages, read
-//! from this machine's quest store, so nothing new crosses a link; a quest
-//! is never a record of its own, since it isn't a network or a lasting
-//! unit but what one cell's purpose is written in.
+//! from this machine's quest store, so nothing new crosses a link. A
+//! forage is no record of its quest, only what one cell's purpose is
+//! written in; the quest's own record is its hypha (`node::hyphae`).
 //!
 //! A quest's record is a folder: its `README.md`, whose front matter says
 //! its parent and status and whose Summary's first sentence of its own
@@ -629,7 +629,7 @@ impl Shelf {
 pub type Held = Arc<Mutex<Shelf>>;
 
 /// Whether `id` can name a quest's folder: one plain name, no path.
-fn is_quest_id(id: &str) -> bool {
+pub(crate) fn is_quest_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 64
         && id
@@ -642,7 +642,7 @@ fn is_quest_id(id: &str) -> bool {
 /// null, a bare `null`, `Null`, `NULL` or `~`, says nothing, as one left empty does; a
 /// quoted `"null"` is the word. A ` #` after an unquoted value starts a
 /// comment, which is no part of it.
-fn front_matter(lines: &mut impl Iterator<Item = String>) -> HashMap<String, String> {
+pub(crate) fn front_matter(lines: &mut impl Iterator<Item = String>) -> HashMap<String, String> {
     let mut said = HashMap::new();
     if lines.next().as_deref().map(str::trim_end) != Some("---") {
         return said;
