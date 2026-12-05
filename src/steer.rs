@@ -866,6 +866,105 @@ mod tests {
         assert!(ends(&more), "a reply ends the talk");
     }
 
+    /// The most bytes of a talk one read of it hands back.
+    const MOST: usize = 4 * 1024 * 1024;
+
+    // Our council on the most a line of a link may be, second round
+    // (F68): a talk was read from where the other end's copy ends to
+    // its own end, however much it had grown, and said in one line of
+    // a link, which nothing bounded.
+    #[test]
+    fn a_read_of_a_talk_hands_back_no_more_than_a_look_carries() {
+        let inboxes = inboxes();
+        let far = inboxes.path().join("far.jsonl");
+        let near = inboxes.path().join("near.jsonl");
+        // Six thousand lines of a kibibyte and a little: under six
+        // mebibytes.
+        let line = format!(
+            "{{\"stage\":\"delivered\",\"text\":\"{}\"}}\n",
+            "a".repeat(1000)
+        );
+        let written = line.repeat(6000);
+        fs::write(&far, &written).expect("written");
+        let mut from = 0;
+        let mut reads = 0;
+        loop {
+            let (lines, next) = lines_from(&far, from).expect("read");
+            if lines.is_empty() {
+                break;
+            }
+            assert!(
+                lines.len() <= MOST,
+                "one read hands back {} bytes, past the most a look carries",
+                lines.len()
+            );
+            assert!(lines.ends_with('\n'), "and whole lines");
+            append(&near, from, &lines).expect("appended");
+            from = next;
+            reads += 1;
+        }
+        assert_eq!(reads, 2, "the rest comes at the next read");
+        // Matched rather than compared, which would print the talk.
+        assert!(
+            fs::read(&near).expect("read") == written.as_bytes(),
+            "all of it crosses, in order"
+        );
+    }
+
+    // The same finding: a line longer than a look carries can't wait
+    // for its end, or nothing after it would ever cross.
+    #[test]
+    fn a_line_longer_than_a_look_carries_crosses_in_parts_that_end_with_a_character() {
+        let inboxes = inboxes();
+        let far = inboxes.path().join("far.jsonl");
+        let near = inboxes.path().join("near.jsonl");
+        // Ten mebibytes of characters two bytes each, begun at an odd
+        // byte, so a part cut at the most's own byte would cut one.
+        let written = format!(
+            "{{\"stage\":\"replied\",\"text\":\"{}\"}}\n{{\"stage\":\"failed\"}}\n",
+            "\u{e9}".repeat(5 * 1024 * 1024)
+        );
+        fs::write(&far, &written).expect("written");
+        let mut from = 0;
+        let mut reads = 0;
+        loop {
+            let (lines, next) = lines_from(&far, from).expect("read");
+            if lines.is_empty() {
+                break;
+            }
+            assert!(
+                lines.len() <= MOST,
+                "one read hands back {} bytes, past the most a look carries",
+                lines.len()
+            );
+            append(&near, from, &lines).expect("appended");
+            from = next;
+            reads += 1;
+        }
+        assert_eq!(reads, 3, "the line crosses in parts, and what follows it");
+        assert!(
+            fs::read(&near).expect("read") == written.as_bytes(),
+            "all of it crosses, in order, no character cut"
+        );
+
+        // What stays as it was rides here, since alone it would pass
+        // without the most: a talk that isn't UTF-8 is read as none,
+        // wherever in a read that falls. Among whole lines, at the start
+        // of a line longer than a look carries, and where the first
+        // part of such a line would end.
+        let mut at_its_start = vec![0xff];
+        at_its_start.resize(MOST + 1, b'a');
+        let mut at_its_cut = vec![b'a'; MOST - 1];
+        at_its_cut.extend_from_slice(b"\xffaaaa");
+        for written in [b"{}\n\xff\n{}\n".to_vec(), at_its_start, at_its_cut] {
+            fs::write(&far, written).expect("written");
+            assert!(
+                matches!(lines_from(&far, 0), Err(error) if error.kind() == io::ErrorKind::InvalidData),
+                "a talk that isn't UTF-8 is read as none"
+            );
+        }
+    }
+
     // The council on #721 (fix-afters D and E): what may go with a
     // talk was a second list beside the acts, and only an answer was
     // driven.
