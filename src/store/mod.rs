@@ -96,16 +96,33 @@ pub struct Reading {
     pub id: u64,
     /// Every presence held, this machine's and others'.
     pub presences: Vec<Presence>,
+    /// Whether it holds every presence there was to read. One that
+    /// came up short, as where a disk refused a file or the folder's
+    /// listing for a while, says nothing of the sessions it leaves out:
+    /// each may stand as it did. Not yet said by the folders.
+    pub whole: bool,
 }
 
 impl Reading {
-    /// A reading of `presences`, numbered apart from every other.
+    /// A reading of `presences`, all there were to read, numbered apart
+    /// from every other.
     #[must_use]
     pub fn new(presences: Vec<Presence>) -> Self {
         static READ: AtomicU64 = AtomicU64::new(0);
         Self {
             id: READ.fetch_add(1, Ordering::Relaxed),
             presences,
+            whole: true,
+        }
+    }
+
+    /// A reading of `presences` that came up short of what there was to
+    /// read, numbered as [`Self::new`] numbers one.
+    #[must_use]
+    pub fn short(presences: Vec<Presence>) -> Self {
+        Self {
+            whole: false,
+            ..Self::new(presences)
         }
     }
 }

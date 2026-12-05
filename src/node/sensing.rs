@@ -2180,6 +2180,79 @@ mod tests {
         assert_eq!(said_stopped(), 2, "and the next to stop is said anew");
     }
 
+    // The review seat's read of the gathering: a reading of the store
+    // that came up short was judged as all there was, so a disk that
+    // refused one presence for a moment lowered that cell's senses, and
+    // one that refused the folder lowered every cell's.
+    #[tokio::test]
+    async fn a_reading_that_came_up_short_stops_the_gathering_and_lowers_nothing() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = sensing_node(dir.path());
+        let (open, _) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        let (one, two) = (format!("{TERN}/1"), format!("{TERN}/2"));
+        let store = &shared.store;
+        store.start_here("aaaaaa", presence("AAAAAA", None, &[&one]), true);
+        store.start_here("bbbbbb", presence("BBBBBB", None, &[&two]), true);
+        shared.gather_senses_once(&open).await;
+        let held = [format!("wanted:{one}"), format!("wanted:{two}")];
+        assert_eq!(covered(&shared.sensing), held, "each cell's sense is held");
+        // BBBBBB's presence can't be read for a while, and AAAAAA says
+        // another sense meanwhile.
+        store.refuse_presences(&["bbbbbb"]);
+        let three = format!("{TERN}/3");
+        store.start_here("aaaaaa", presence("AAAAAA", None, &[&three]), true);
+        let said = crate::lines::said().len();
+        shared.gather_senses_once(&open).await;
+        assert_eq!(
+            covered(&shared.sensing),
+            held,
+            "a cell the reading left out senses as it did, and nothing is taken of a \
+             reading that came up short"
+        );
+        assert_eq!(
+            crate::lines::said().get(said..),
+            Some(
+                &[
+                    "mycelium: a gathering of senses stopped, so they stand as they were for \
+                   up to a minute: its reading of the presences came up short"
+                        .to_owned()
+                ][..]
+            ),
+            "the gathering stopped, and said why"
+        );
+        assert!(shared.sensing.behind(), "and is to be made again");
+        shared.gather_senses_once(&open).await;
+        assert_eq!(
+            (crate::lines::said().len(), covered(&shared.sensing)),
+            (said + 1, held.to_vec()),
+            "one short again says nothing more and lowers nothing"
+        );
+        // Every presence reads again.
+        store.refuse_presences(&[]);
+        shared.gather_senses_once(&open).await;
+        assert_eq!(
+            covered(&shared.sensing),
+            [format!("wanted:{two}"), format!("wanted:{three}")],
+            "a whole reading is judged: the cell left out never lowered its sense, and \
+             the other's change is taken"
+        );
+        assert!(!shared.sensing.behind(), "after which nothing waits");
+        let lowered = format!("mycelium: BBBBBB no longer senses {two} (sense@0)");
+        assert!(
+            !crate::lines::said().contains(&lowered),
+            "so it was never said lowered: {:?}",
+            crate::lines::said()
+        );
+        // A folder that can't be opened reads as holding none.
+        store.refuse_presences(&["aaaaaa", "bbbbbb"]);
+        shared.gather_senses_once(&open).await;
+        assert_eq!(
+            (said_stopped(), covered(&shared.sensing).len()),
+            (2, 2),
+            "a reading short of every cell lowers none either, and is said anew"
+        );
+    }
+
     #[tokio::test]
     async fn no_look_is_made_until_a_cell_says_a_sense_and_a_fence_it_shows_is_told() {
         let dir = tempfile::tempdir().expect("a temporary folder");

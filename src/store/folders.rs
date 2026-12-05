@@ -3039,6 +3039,61 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_reading_that_missed_a_presence_for_a_while_says_it_came_up_short() {
+        // Proves a reading made while a presence, the folder's listing or
+        // the folder itself is refused, for a cause that may pass, says it
+        // isn't whole, so whoever reads it takes no session it leaves out
+        // as gone; and that the next to ask is given a whole one.
+        let (_dir, store) = store();
+        let _changes = store.changes().expect("the store tells its changes");
+        let holds = |reading: &Reading| -> Vec<String> {
+            let mut sessions: Vec<String> = reading
+                .presences
+                .iter()
+                .map(|one| one.session.clone())
+                .collect();
+            sessions.sort();
+            sessions
+        };
+        let put = |session: &str| {
+            store
+                .put_presence(session, "tern", &json!({"session": session}))
+                .expect("kept");
+        };
+        put("s-one");
+        let read = store.reading();
+        assert!(read.whole, "whole while every presence reads");
+        assert_eq!(holds(&read), ["s-one"]);
+        // Each put moves the folder's generation, so the reading after
+        // it is made afresh.
+        put("s-two");
+        store.counted.refusing.store(true, Ordering::Release);
+        let short = store.reading();
+        assert_eq!(holds(&short), ["s-one"], "the presence refused is left out");
+        assert!(!short.whole, "and the reading says it came up short");
+        let read = store.reading();
+        assert_eq!(holds(&read), ["s-one", "s-two"], "the next reads it");
+        assert!(read.whole, "and is whole");
+        put("s-three");
+        store
+            .counted
+            .refusing_listing
+            .store(true, Ordering::Release);
+        let short = store.reading();
+        assert_eq!(holds(&short), ["s-one", "s-two"], "as last read");
+        assert!(!short.whole, "a listing refused left out what it never saw");
+        assert!(store.reading().whole, "and the next is whole");
+        put("s-four");
+        store.counted.refusing_folder.store(true, Ordering::Release);
+        let short = store.reading();
+        assert_eq!(holds(&short), [""; 0], "a folder refused reads as none");
+        assert!(!short.whole, "which says nothing of what it holds");
+        let read = store.reading();
+        assert_eq!(holds(&read).len(), 4, "the next opens it again");
+        assert!(read.whole, "and is whole");
+    }
+
+    #[tokio::test]
     async fn a_process_said_ended_holds_no_reading_to_its_verdict() {
         // Proves a session whose process was said ended, its presence still
         // standing, doesn't hold the shared reading to the age of its last
