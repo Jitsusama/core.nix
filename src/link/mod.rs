@@ -10953,52 +10953,84 @@ mod tests {
         skiff
             .mark_linked("kestrel", now() - 60 * 60_000)
             .expect("a memory store marks");
-        let (messages, _, said) = opens_with(skiff).await;
-        (messages, said)
+        let opened = opens_with(skiff, 0).await;
+        (opened.messages, opened.said)
     }
 
     /// What skiff, with a session of each of `ids` living on it, names
     /// as living in the `Have` it opens a link to kestrel with, and
     /// what its log says of those it left unnamed.
     async fn living_in_a_have(ids: &[String]) -> (Vec<String>, Vec<String>) {
+        let opened = opens_with(skiff_running(ids), 0).await;
+        (opened.living, opened.said)
+    }
+
+    /// A skiff with a session of each of `ids` living on it.
+    fn skiff_running(ids: &[String]) -> Memory {
         let skiff = Memory::default();
         for id in ids {
             skiff.start_here(id, json!({"session": id}), true);
         }
-        let (_, living, said) = opens_with(skiff).await;
-        (living, said)
+        skiff
     }
 
-    /// The messages and the living sessions that skiff, on `skiff`,
-    /// names in the `Have` it opens a link to kestrel with, and what
-    /// its log says of any it left unnamed.
-    async fn opens_with(skiff: Memory) -> (Vec<String>, Vec<String>, Vec<String>) {
+    /// What skiff said as it opened a link to kestrel.
+    struct Opened {
+        /// The messages its `Have` named.
+        messages: Vec<String>,
+        /// The sessions its `Have` named as living.
+        living: Vec<String>,
+        /// How long the `Have`'s line was, in bytes.
+        long: usize,
+        /// The sessions whose presences followed the `Have`, the first
+        /// asked for, as they came.
+        told: Vec<String>,
+        /// What its log said of any it left unnamed.
+        said: Vec<String>,
+    }
+
+    /// What skiff, on `skiff`, says as it opens a link to kestrel: its
+    /// `Have`, and the first `told` presences after it.
+    async fn opens_with(skiff: Memory, told: usize) -> Opened {
         let before = crate::lines::said().len();
         let (_skiff_end, far_reading, mut far_writing) = skiff_over(skiff, |c| c, None);
         says(&mut far_writing, &[Frame::Hello(realm("kestrel").hello())]).await;
         let mut lines = BufReader::new(far_reading).lines();
-        // A Have at its most is 48 MiB through a small pipe, so it is
-        // given longer than a line is elsewhere: two minutes. In a
-        // dev build, on a machine of 96 cores at a load of 35, the
-        // three tests of 48 MiB took 5.4 s, 3.1 s and 3.6 s each, two
-        // such Haves apiece, and the one of 8 MiB of sessions 0.8 s.
+        // A Have at its most is 56 MiB through a small pipe, so it and
+        // the presences after it are each given longer than a line is
+        // elsewhere, two minutes, which only bounds how long a failure
+        // takes to say so: each is a matter of seconds in a dev build.
         let have = tokio::time::timeout(PATIENCE * 4, async {
             loop {
                 let line = lines.next_line().await.expect("the pipe reads");
                 let line = line.expect("skiff says its Have");
                 if let Ok(Frame::Have { messages, living }) = serde_json::from_str(&line) {
-                    return (messages, living.unwrap_or_default());
+                    return (messages, living.unwrap_or_default(), line.len());
                 }
             }
         })
         .await;
-        let (messages, living) = have.expect("skiff says its Have in time");
+        let (messages, living, long) = have.expect("skiff says its Have in time");
+        let presences = tokio::time::timeout(PATIENCE * 4, async {
+            let mut sessions = Vec::new();
+            while sessions.len() < told {
+                let line = lines.next_line().await.expect("the pipe reads");
+                let line = line.expect("skiff says its sessions");
+                if let Ok(Frame::Presence { session, .. }) = serde_json::from_str(&line) {
+                    sessions.push(session);
+                }
+            }
+            sessions
+        })
+        .await;
         let said = crate::lines::said().into_iter().skip(before);
-        (
+        Opened {
             messages,
             living,
-            said.filter(|line| line.contains("left unnamed")).collect(),
-        )
+            long,
+            told: presences.expect("skiff says its sessions in time"),
+            said: said.filter(|line| line.contains("left unnamed")).collect(),
+        }
     }
 
     /// A message id stamped `at`, `long` bytes in all, with `tag` after
@@ -11129,6 +11161,23 @@ mod tests {
             said[0].contains("ahead of this clock: 2"),
             "two of them for their stamps, so a clock that is wrong shows: {said:?}"
         );
+
+        // The twenty minutes above hold the ten from far off, for the
+        // stall. Given the clock, they are held to the millisecond:
+        // of three ids where two fit, the one stamped ten minutes
+        // ahead is the newest, and the one a millisecond past it is
+        // the oldest, and counted as ahead.
+        let at = 1_700_000_000_000;
+        let on = format!("{}-on", at + store::NOTED_WITHIN);
+        let past = format!("{}-past", at + store::NOTED_WITHIN + 1);
+        let sent = format!("{at}-sent");
+        let most = counted(on.len()) + counted(sent.len());
+        let edge = vec![past, sent.clone(), on.clone()];
+        assert_eq!(
+            newest_that_fit(edge, most, at),
+            (vec![on, sent], 1, 1),
+            "a stamp ten minutes ahead is the newest, and a millisecond more the oldest"
+        );
     }
 
     // The same round: nothing held that an id written escaped is
@@ -11187,39 +11236,152 @@ mod tests {
     // The same ruling, for the rest of a Have: the sessions it names
     // as living had no most, so its line grew with all its machine
     // ran. The most is 8 MiB of their ids, counted as a message's
-    // are and held here to the byte: eight ids counted a MiB each are
-    // all named, and one more is one too many.
+    // are and held here to the byte from both sides: eight ids counted
+    // a MiB each are all named, in the order of their ids however
+    // they started, and of nine as long the first eight are, as a
+    // worker telling few tells the first by their ids. The one left
+    // unnamed, which the other end takes as ended, is the first it
+    // is told lives.
     #[tokio::test]
-    async fn a_have_names_the_living_that_fit_its_most_and_past_it_leaves_the_last() {
+    async fn a_have_names_the_living_that_fit_its_most_and_of_ids_as_long_the_first() {
         let mut ids: Vec<String> = (1..=8).map(|n| long_id(n, "s", MIB - 3)).collect();
         assert_eq!(
             ids.iter().map(|id| counted(id.len())).sum::<usize>(),
             8 * MIB
         );
-        let (named, said) = living_in_a_have(&ids).await;
+        let started: Vec<String> = ids.iter().rev().cloned().collect();
+        let (named, said) = living_in_a_have(&started).await;
         assert!(
             named == ids,
-            "sessions that fit the most are all named: {} of {}",
+            "sessions that fit the most are all named, by their ids: {} of {}",
             named.len(),
             ids.len()
         );
         assert_eq!(said, Vec::<String>::new(), "and nothing is said of it");
 
-        // Two more, a few bytes long: one whose id sorts first, which
-        // takes the place of the last, and one whose id sorts last.
-        ids.insert(0, "0-s".to_owned());
-        ids.push("9-s".to_owned());
-        let (named, said) = living_in_a_have(&ids).await;
+        ids.push(long_id(9, "s", MIB - 3));
+        let started: Vec<String> = ids.iter().rev().cloned().collect();
+        let opened = opens_with(skiff_running(&started), 1).await;
         assert!(
-            named == ids[..8],
-            "past the most the first by their ids are named, until one doesn't fit: {} of {}",
-            named.len(),
-            ids.len()
+            opened.living == ids[..8],
+            "of nine as long the first eight by their ids are named: {} named",
+            opened.living.len()
         );
+        let said = opened.said;
         assert_eq!(said.len(), 1, "which the log says once: {said:?}");
         assert!(
-            said[0].contains("8 sessions living here") && said[0].contains("left unnamed: 2,"),
-            "with how many it named and how many it left, the short last one too: {said:?}"
+            said[0].contains("8 sessions living here") && said[0].contains("left unnamed: 1,"),
+            "with how many it named and how many it left: {} bytes",
+            said[0].len()
+        );
+        assert!(
+            opened.told == ids[8..],
+            "the one left unnamed is the first whose presence follows the Have"
+        );
+    }
+
+    // Which are left is a matter of how long their ids are, never of
+    // where they sort: taken in the order of their ids until one
+    // didn't fit, one long id left out every session after it, and
+    // taken from the last back, every one before it. With seven ids
+    // counted a MiB each, one a byte longer that sorts before them
+    // and one two bytes longer that sorts after, the seven are named
+    // and the two longest left, and their presences are the first
+    // two sent. The log says how many and the longest id among them,
+    // cut, so an id of a MiB, which no mesh writes, is seen for what
+    // it is.
+    #[tokio::test]
+    async fn a_have_leaves_the_longest_ids_unnamed_and_tells_of_them_first() {
+        let fitting: Vec<String> = (1..=7).map(|n| long_id(n, "s", MIB - 3)).collect();
+        let longer = long_id(0, "s", MIB - 2);
+        let longest = long_id(9, "s", MIB - 1);
+        let mut started = fitting.clone();
+        started.extend([longest.clone(), longer.clone()]);
+        let opened = opens_with(skiff_running(&started), 2).await;
+        assert!(
+            opened.living == fitting,
+            "the seven that fit are named, by their ids: {} named",
+            opened.living.len()
+        );
+        assert!(
+            opened.told == [longer, longest.clone()],
+            "the two left are the first told, by their ids: {} told",
+            opened.told.len()
+        );
+        let said = opened.said;
+        assert_eq!(
+            said.len(),
+            1,
+            "which the log says once: {} lines",
+            said.len()
+        );
+        assert!(
+            said[0].contains("7 sessions living here") && said[0].contains("left unnamed: 2,"),
+            "with how many it named and how many it left: {} bytes",
+            said[0].len()
+        );
+        let cut = format!("{} (cut from {} bytes)", &longest[..40], longest.len());
+        assert!(
+            said[0].contains(&cut) && said[0].len() < 1024,
+            "and the longest id among them, cut, in a line of no MiB: {} bytes",
+            said[0].len()
+        );
+    }
+
+    // An id is whatever a presence's file says, so one can be too
+    // long to fit a Have at all: here 2 MiB of quotes, each counted
+    // the six bytes it could be written as. It leaves out only
+    // itself, is told first, and the log says how long it is.
+    #[tokio::test]
+    async fn a_session_too_long_for_a_have_leaves_out_only_itself() {
+        let ids = [
+            "a-s".to_owned(),
+            format!("m-{}", "\"".repeat(2 * MIB)),
+            "z-s".to_owned(),
+        ];
+        let opened = opens_with(skiff_running(&ids), 1).await;
+        assert_eq!(
+            opened.living,
+            [ids[0].clone(), ids[2].clone()],
+            "those either side of it by their ids are named"
+        );
+        assert!(
+            opened.told == ids[1..2],
+            "and its presence is the first to follow the Have"
+        );
+        let said = opened.said;
+        let long = format!("(cut from {} bytes)", ids[1].len());
+        assert!(
+            said.len() == 1 && said[0].contains("left unnamed: 1,") && said[0].contains(&long),
+            "and the log says the one left and how long its id is: {} lines",
+            said.len()
+        );
+    }
+
+    // The two mosts and what wraps them are the length PROTOCOL.md
+    // states of a Have's line: with a MiB more than the most of each
+    // to name, it is under 57 MiB.
+    #[tokio::test]
+    async fn a_have_at_both_its_mosts_is_a_line_under_57_mib() {
+        let at = now() - 60_000;
+        let sessions: Vec<String> = (1..=9).map(|n| long_id(n, "s", MIB - 3)).collect();
+        let skiff = skiff_running(&sessions);
+        for n in 0..49 {
+            skiff.send_here(&long_id(at + n, "m", MIB - 3), json!({"text": "said"}));
+        }
+        skiff
+            .mark_linked("kestrel", now() - 60 * 60_000)
+            .expect("a memory store marks");
+        let opened = opens_with(skiff, 0).await;
+        assert_eq!(
+            (opened.messages.len(), opened.living.len()),
+            (48, 8),
+            "each is named to its most"
+        );
+        assert!(
+            opened.long < 57 * MIB && opened.long > 56 * MIB,
+            "and the line is the 56 MiB of them and what wraps them: {}",
+            opened.long
         );
     }
 
