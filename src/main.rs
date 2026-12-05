@@ -610,9 +610,9 @@ enum Action {
     /// once: where it ends 75, as a machine's queue turns away a run past
     /// its cores, it is asked of the next machine that says them free,
     /// and this ends 75 once none is left. Name a machine to be asked
-    /// once. Asked on a machine lent for work, a run stays there unless
-    /// it names a machine, needs a network only another reaches, or
-    /// needs `cloud`, which sends it to the paid machines alone.
+    /// once. Asked on a machine lent or paid for, a run stays there
+    /// unless it needs another such machine by name, a network only
+    /// such machines reach, or `cloud`, which holds it to the paid ones.
     #[command(after_help = "Example:\n  mycelium run --need machine=kestrel -- nix flake check")]
     Run(Running),
     /// Steers a session by its address, from standard input.

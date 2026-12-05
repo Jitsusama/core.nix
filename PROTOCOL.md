@@ -6993,11 +6993,11 @@ output nobody reads any more, as `| head` leaves it, ends as any such
 command. A run asked on a worker that names no worker is held to that
 worker, as any work asked there is, so its asking again is refused for
 needing another machine than the one it is held to. Such a run goes to
-another only where it names a machine, needs a network no machine of
-the person's reaches, or needs `"cloud"`, which holds it to the paid
-machines. A run the node never sent anywhere still ends 255, and one
-whose first asking no node could be reached for fails as any command
-its node doesn't answer.
+another only where it needs another worker by name, a network no
+machine of the person's own reaches, or `"cloud"`, which holds it to
+the paid machines. A run the node never sent anywhere still ends 255,
+and one whose first asking no node could be reached for fails as any
+command its node doesn't answer.
 
 A watch sends the whole state first, `SessionsChanged` and
 `MessagesChanged`, then each change: `SessionChanged`, `SessionForgotten`
