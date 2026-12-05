@@ -23,6 +23,9 @@ pub mod folders;
 #[cfg(test)]
 pub mod memory;
 mod reading;
+mod waited;
+
+pub use waited::Waited;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
@@ -271,6 +274,22 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// message for a peer not there yet, or one sent as a link dropped, is
     /// judged again once a link stands, however long ago it was sent.
     fn keep_held_back(&self, machine: &str, ids: &BTreeSet<String>, since: i64) -> io::Result<()>;
+
+    /// Keeps `waited`, a worker's messages that waited for their
+    /// sender's presence as its link ended, for `machine`'s next link,
+    /// in place of any kept for it before. They are kept in memory
+    /// alone, so a node that stops keeps none ([`waited`]), and by
+    /// this store as it was opened and each copy of it: a store
+    /// opened again over the same folders finds none of them, so the
+    /// next link must run over a copy of the one that kept them, as
+    /// every link of a node does.
+    fn keep_waited(&self, machine: &str, waited: Vec<Waited>);
+
+    /// Takes what is kept for `machine` ([`Self::keep_waited`]) that
+    /// has waited `at_least` so long since it came, or all of it
+    /// where none is given. What is taken is kept no more, so each is
+    /// judged by one taker.
+    fn take_waited(&self, machine: &str, at_least: Option<std::time::Duration>) -> Vec<Waited>;
 
     /// Records that a link with `machine` ended at `at`, in milliseconds
     /// since the epoch, for counting how often it drops.
