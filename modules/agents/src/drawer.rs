@@ -671,7 +671,7 @@ mod tests {
         let mut presence = busy();
         presence["wants"] = json!({"kind": "secret-ask", "said": "a secret for gh"});
         assert!(
-            !crate::joels::asks_joel(&presence, &crate::joels::JoelCan::default()),
+            !crate::joels::asks_joel(Some(&presence), &crate::joels::JoelCan::default()),
             "the want this case draws is one of Joel's, so it shows nothing of a secret ask"
         );
         let drawn = drawer(
