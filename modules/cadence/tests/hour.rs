@@ -496,36 +496,6 @@ fn a_last_hour_that_wont_read_is_said() {
     }
 }
 
-/// The hour makes no measure of the asks list, yet the run that sends
-/// its card keeps the most ask records it has read in it, afresh after a
-/// last hour that won't read, since Asked For reads the list against
-/// that: a list written over then leaves what was kept as it was, and
-/// neither card says a word of the list.
-#[test]
-fn the_hour_keeps_what_it_read_of_the_asks_and_says_nothing_of_them() {
-    let account = account();
-    let kept = account.path().join("state/cadence");
-    fs::create_dir_all(&kept).expect("cadence's folder");
-    fs::write(kept.join("hour.json"), "{\"asks\":").expect("last hour");
-    let asks = account.path().join("state/mission/asks.jsonl");
-    let records = [1, 2, 3, 4]
-        .map(|day| format!(r#"{{"at":"2026-11-1{day}T10:00:00-05:00","words":"ask {day}"}}"#))
-        .join("\n");
-    for list in [records + "\n", "{\"ts\": 1}\n".to_owned()] {
-        fs::write(&asks, &list).expect("the asks list");
-        let ran = hour(account.path(), &["--to", "WCJQSG"]);
-        let said = String::from_utf8_lossy(&ran.stderr);
-        assert!(ran.status.success(), "cadence failed: {said}");
-        let card = String::from_utf8_lossy(&ran.stdout);
-        let kept = fs::read_to_string(kept.join("hour.json")).expect("the hour kept");
-        assert!(
-            kept.contains(r#""asks":{"most":4"#) && !card.contains("asks list"),
-            "the hour lost what it read of the asks, or its card spoke of the list, over \
-             {list:?}: {kept} {card}"
-        );
-    }
-}
-
 /// A last hour left as it stands, as the disk won't give it, isn't
 /// written over by an hour whose ledger can't be read either (#7554's
 /// round, F5).

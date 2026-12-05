@@ -16,7 +16,7 @@ use serde_json::Value;
 use super::messages::{self, Note};
 use super::{Axis, Bar, Reading, shown};
 use super::{
-    asks, counted, faults, kept, landings, launcher, measure, network, plans, repository, responds,
+    counted, faults, kept, landings, launcher, measure, network, plans, repository, responds,
 };
 use crate::day::Day;
 use crate::mesh::{self, Mesh};
@@ -42,10 +42,6 @@ pub struct Sources {
     pub quests: String,
     /// Each file under `mission/waiting/`.
     pub waiting: Vec<String>,
-    /// `mission/asks.jsonl`, the orchestrator's record of his asks.
-    pub asks: String,
-    /// Why the asks list was left unread, when it was.
-    pub asks_unread: Option<String>,
     /// `niri msg -j windows`, when niri answered.
     pub windows: Option<String>,
     /// `notices/notices.json`.
@@ -189,10 +185,10 @@ fn time(s: &Sources) -> Axis {
         // merge to on is running.
         waiting.iter().copied().reduce(f64::max)
     });
-    // His asks first, read from his words to his laptop; the card's
-    // three follow, each starting at a merge he never sees.
-    let mut readings = asks::readings(&s.asks, s.asks_unread.as_deref(), s.now);
-    readings.extend([
+    // The card's three, each starting at a merge he never sees. His asks
+    // were read here from the orchestrator's list, by the dates their
+    // owners gave, until that list stopped and he ruled dates out.
+    let readings = vec![
         Reading::new("merge to on {}", on, " min", "80ECO2")
             .bar(Bar::AtMost(18.0))
             .detail((!waiting.is_empty()).then(|| match waiting.len() {
@@ -216,7 +212,7 @@ fn time(s: &Sources) -> Axis {
         )
         .bar(Bar::AtMost(2.0))
         .from("cadence's card"),
-    ]);
+    ];
     axis("time to done", readings)
 }
 
@@ -665,7 +661,6 @@ pub fn gather(folder: &Path, state_home: &Path, now: i64) -> Sources {
         )
     });
     let days = kept_days(folder);
-    let gathered = asks::gather(state_home);
     Sources {
         often: often_on(state_home, &days),
         measures,
@@ -685,8 +680,6 @@ pub fn gather(folder: &Path, state_home: &Path, now: i64) -> Sources {
             .flatten()
             .map(|e| text(e.path()))
             .collect(),
-        asks: gathered.0,
-        asks_unread: gathered.1,
         windows: command("niri", &["msg", "-j", "windows"]).ok(),
         notices: text(state_home.join("notices/notices.json")),
         pressure: text(PathBuf::from("/proc/pressure/cpu")),
@@ -696,7 +689,7 @@ pub fn gather(folder: &Path, state_home: &Path, now: i64) -> Sources {
         machine,
         plans,
         counted,
-        ledger: text(folder.join("findings.jsonl")),
+        ledger: text(folder.join(crate::findings::KEPT)),
         faults: faults::gather(state_home, now),
         network: network::gather(
             state_home,
@@ -760,8 +753,7 @@ The net tests 6f8501688 (9 merges behind main), merged 28 min ago.
             card: CARD.into(),
             ..Sources::default()
         };
-        // His asks' two come first, and the card's merge to on after them.
-        let on = &time(&s).readings[2];
+        let on = &time(&s).readings[0];
         assert_eq!(on.now, Some(177.0));
         assert_eq!(on.detail.as_deref(), Some("3 merges not on yet"));
         assert!(on.out(), "a merge waiting 177 min was in spec");

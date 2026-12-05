@@ -99,7 +99,8 @@
 # and only while Spec is watched, so the launcher rereads no file (Joel,
 # 2026-11-10: "the daemons need to be the data layer"). Spec.qml is that
 # place, inside the launcher's Agents after Budgets, saying how many axes
-# are out.
+# are out. It serves Asked For beside it, from `cadence axes --asked`: what
+# he asked for that is still open, a row a seat, in his order.
 { quickshell }:
 {
   config,
@@ -144,12 +145,13 @@ let
       line
     ]) ownerLines
   );
-  # Joel's order, highest rank first, as the day reads it, each rank
-  # `NAME=COVER,COVER`.
+  # Joel's order, highest rank first, as the day and Asked For read it,
+  # each rank `NAME=COVER,COVER`.
+  ranks = map (rank: "${rank.name}=${lib.concatStringsSep "," rank.covers}") cfg.order;
   ranking = lib.concatMap (rank: [
     "--rank"
-    "${rank.name}=${lib.concatStringsSep "," rank.covers}"
-  ]) cfg.order;
+    rank
+  ]) ranks;
   asking = lib.optionals (cfg.watcher != null && cfg.orchestrator != null) [
     "--watcher"
     cfg.watcher
@@ -317,7 +319,8 @@ in
         shows eight lines in all, these first, so on a day with more of
         them than that it cuts those no rank covers before any other. The
         hour ranks nothing by this order: the first work it names each
-        owner is the line furthest past its target.
+        owner is the line furthest past its target. The launcher's Asked
+        For lists its seats by it too, each by its address alone.
       '';
     };
     checkouts = lib.mkOption {
@@ -586,13 +589,17 @@ in
         After = [ "cadence-spec.socket" ];
       };
       Service = {
-        ExecStart = lib.concatStringsSep " " [
-          "@${lib.getExe spec}"
-          "cadence-spec"
-          "%t/daemons/cadence-spec.sock"
-          (lib.getExe package)
-          "${(import ../quickshell/launcher/words.nix).file}"
-        ];
+        # Each rank of Joel's order follows the words, quoted, for Asked For.
+        ExecStart = lib.concatStringsSep " " (
+          [
+            "@${lib.getExe spec}"
+            "cadence-spec"
+            "%t/daemons/cadence-spec.sock"
+            (lib.getExe package)
+            "${(import ../quickshell/launcher/words.nix).file}"
+          ]
+          ++ map lib.escapeShellArg ranks
+        );
         # git, systemctl and niri for the axes cadence reads, as the review
         # has.
         Environment = [
@@ -616,8 +623,8 @@ in
       order = 54;
       source = ./Spec.qml;
     };
-    # Asked For, answering "asked" or "promised": what Joel asked for that
-    # hasn't landed, served by the same daemon as Spec.
+    # Asked For, answering "asked" or "asked for": what Joel asked for that
+    # is still open, a row a seat, served by the same daemon as Spec.
     jitsusama.quickshell.launcher.providers.asked = {
       order = 55;
       source = ./Asked.qml;

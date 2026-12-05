@@ -466,7 +466,7 @@ pub fn run(args: impl Iterator<Item = String>, now: i64) -> Result<(), Failure> 
     let zone = TimeZone::system();
     let asked = parse(args, &zone).map_err(|why| wrongly("owe", why))?;
     let (_, _, folder) = folders().map_err(failed)?;
-    let kept_at = folder.join("findings.jsonl");
+    let kept_at = folder.join(findings::KEPT);
     let _held = findings::lock(&kept_at).map_err(|err| {
         Failure::new(Exit::Failed, format!("locking {}", kept_at.display()))
             .because(err.to_string())

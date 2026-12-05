@@ -13,7 +13,6 @@ use jiff::Timestamp;
 use serde_json::Value;
 
 pub(crate) use owner::first_owner;
-pub(crate) use promised::promised;
 
 use crate::card::one_line;
 
@@ -31,8 +30,6 @@ pub mod locked;
 mod misses;
 mod owner;
 mod pains;
-pub mod parked;
-pub mod promised;
 pub mod queues;
 mod reports;
 pub mod rounds;
@@ -57,8 +54,9 @@ pub use cells::cells;
 pub use cells::{Quest, cells_since, handed_on, mapped, mid_resume, quest, resuming};
 pub(super) use cells::{UNTAKEN, childless_of};
 pub use locked::read as unlocked;
+pub use misses::asked;
 pub use misses::{
-    BLIND, FINDINGS, HELD, Lives, SAID_FIXED, SAID_NONE, UNREAD, UNRUN, UNSEEN, UNTESTED,
+    BLIND, FINDINGS, HELD, Lives, MISSES, SAID_FIXED, SAID_NONE, UNREAD, UNRUN, UNSEEN, UNTESTED,
     checked_beside, findings, forget_unfixed, held, held_for_good, held_unseen, hosts_resumed,
     hosts_started, ledger, live, said, said_fixed, said_none, spared, untested,
 };

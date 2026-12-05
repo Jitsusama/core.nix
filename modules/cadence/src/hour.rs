@@ -25,11 +25,8 @@
 mod card;
 mod falling;
 mod good;
-// The day's axes read the asks list whole, and judge each of its lines a
-// record, by this rule; the hour reads it only to keep what it holds.
-pub(crate) mod ledger;
 mod lines;
-// The axes read an ask's dates by the reader kept here (promised.rs).
+// Asked For reads his open pains by the hour's own rule (misses/asked.rs).
 pub(crate) mod measures;
 mod met;
 mod moved;
@@ -56,13 +53,10 @@ use crate::findings;
 use crate::mesh::{Mesh, Message, Presence, Rosters, running};
 use crate::paused::Pause;
 use crate::{DAY, axes, clock, command, failed, folders, message, now_ms, write_whole, wrongly};
-// Asked For reads the asks list against what the hour saw of it, and
-// names an ask's owner and reads its dates by the readers kept here
-// (axes/asked.rs).
+// Asked For reads the open misses the hour last kept (axes/asked.rs).
 pub(crate) use card::Kept;
 use card::{FOR_JOEL, compose, own_lines};
 use measures::{Class, Measure};
-pub(crate) use measures::{first_owner, promised};
 use moved::{HARNESS, moved};
 use owing::{ask_claims, file_asking};
 pub use owing::{
@@ -189,13 +183,12 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     // from the same ledger; one not read whole leaves the misses unjudged.
     // A miss gone from it isn't carried, so the hour after judges the
     // ledger as it then stands rather than finding it gone again for good.
-    let (misses, gone) = measures::ledger(&state_home.join("mission/misses.jsonl"), &kept.open);
+    let (misses, gone) = measures::ledger(&state_home.join(measures::MISSES), &kept.open);
     let whole = gone.as_ref().is_some_and(Vec::is_empty);
     kept.open
         .retain(|open| !gone.as_ref().is_some_and(|gone| gone.contains(open)));
-    // A miss its owner said was none isn't fixed, nor one carried into the
-    // asks, so each leaves without Joel being told it is; the card shows a
-    // none's why for a day, and the asks track a carried one's fix. One
+    // A miss its owner said was none isn't fixed, so it leaves without
+    // Joel being told it is; the card shows a none's why for a day. One
     // said fixed with no check isn't told as a check catching it either:
     // the card shows how for a day.
     measures::forget_unfixed(&misses, &mut kept.open);
@@ -252,7 +245,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     // owner's passed on.
     let reading = Reading::of(&mesh);
     let reached = reaching(&mesh, &reading);
-    let ledger_at = folder.join("findings.jsonl");
+    let ledger_at = folder.join(findings::KEPT);
     // Judged from the ledger as it stands before the lock, since judging
     // runs git and systemctl, and `cadence owe --done` waits on the lock
     // (#7315's round, F84). A peek sets nothing aside, which only a read
@@ -893,11 +886,6 @@ fn gather(
     let quarantine = quarantine(&core);
     let card_text = fresh_card(folder, now);
     let [core_log, harness_log, machine_log] = axes::repository::mains(folder, now);
-    // Read for what it holds alone, even when what the last hour kept of
-    // it is lost: the hour makes no measure of the asks list, yet Asked
-    // For reads the list against what this keeps of it, which no other
-    // run writes.
-    let _ = ledger::whole(&axes::asks::list(state_home), &mut kept.asks, now);
     let switches = text(&state_home.join(SWITCHES));
     // The work system's findings count against their owners, and one
     // naming none is the orchestrator's to assign.

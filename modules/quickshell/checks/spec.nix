@@ -80,11 +80,13 @@ in
 
   # Asked For reads what the cadence-spec daemon itself serves, run here over
   # a stand-in for cadence (modules/cadence/tests/asked-stand-in.sh), twice:
-  # once printing two asks, one late, which it gives as served, warning; and
-  # once failing, as cadence does with the asks list unreadable, which it
-  # gives as the daemon's unread head with no rows. Both times it says it's
-  # still asking before the daemon answers, and gives no answer of its own
-  # once the daemon stops (modules/quickshell/tests/asked-served.qml).
+  # once printing two sessions' rows with what each has open inside, which it
+  # gives as served, warning, Return on one talking to its session only
+  # where Agents holds it and copying his words where not; and once
+  # failing, as cadence does when it can't run, which it gives as the
+  # daemon's unread head with no rows. Both times it says it's still asking
+  # before the daemon answers, and gives no answer of its own once the
+  # daemon stops (modules/quickshell/tests/asked-served.qml).
   the-launcher-says-what-you-asked-for = servedOver {
     name = "the-launcher-says-what-you-asked-for";
     standIn = ../../cadence/tests/asked-stand-in.sh;

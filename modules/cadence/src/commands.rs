@@ -108,6 +108,10 @@ fn axes() -> Help {
     .argument("[axis]", "the one to step into")
     .option("--served WORDS", "Spec's rows, in the launcher's words")
     .option("--asked WORDS", "Asked For's rows, in the launcher's words")
+    .option(
+        "--rank NAME=COVER,COVER",
+        "after --asked, a rank of Joel's order, highest first, by a seat's address",
+    )
     .exit(Exit::NotFound, "no axis goes by that name")
     .exit(
         Exit::Failed,
@@ -261,7 +265,13 @@ mod tests {
             "work",
         ],
         &["axes", "--served", "/run/words.json"],
-        &["axes", "--asked", "/run/words.json"],
+        &[
+            "axes",
+            "--asked",
+            "/run/words.json",
+            "--rank",
+            "keep what he's typing in working=A",
+        ],
     ];
 
     #[test]
