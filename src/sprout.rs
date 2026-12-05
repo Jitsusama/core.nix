@@ -3396,6 +3396,76 @@ pub(crate) mod tests {
         );
     }
 
+    /// A sprout of `tidy the rows` in `src/rows` naming `model`, read as
+    /// its asker says it.
+    fn naming(model: &str) -> Sprout {
+        serde_json::from_value(serde_json::json!({
+            "words": ["tidy", "the", "rows"],
+            "folder": "src/rows",
+            "model": model,
+        }))
+        .expect("a sprout may name its model")
+    }
+
+    #[test]
+    fn a_sprout_naming_a_model_tells_pi_it_last() {
+        let disk = Held::of(&["/home/kestrel/src/rows"], &[]);
+        let home = Path::new("/home/kestrel");
+        let named = starting(
+            &naming("anthropic/claude-fable-5-2"),
+            home,
+            home,
+            "osprey",
+            &disk,
+        )
+        .expect("it starts")
+        .start;
+        assert_eq!(
+            named.command[named.command.len() - 3..],
+            ["pi", "--model", "anthropic/claude-fable-5-2"]
+        );
+        assert!(is_a_sprouts(&named.command), "a sprout's own still");
+        let plain = starting(
+            &sprouting("tidy the rows", Some("src/rows"), None),
+            home,
+            home,
+            "osprey",
+            &disk,
+        )
+        .expect("it starts")
+        .start;
+        assert_eq!(
+            plain.command.last().map(String::as_str),
+            Some("pi"),
+            "one naming none tells pi none"
+        );
+    }
+
+    #[test]
+    fn a_sprouts_command_naming_a_model_is_its_own_and_nothing_else_past_pi_is() {
+        let past_pi = |words: &[&str]| {
+            let mut said = command("hello", Some(r#"{"v":1}"#));
+            said.extend(words.iter().map(|&word| word.to_owned()));
+            is_a_sprouts(&said)
+        };
+        assert!(past_pi(&["--model", "anthropic/claude-fable-5-2"]));
+        assert!(past_pi(&["--model", "fable_5.2:high"]));
+        for (words, why) in [
+            (&["--model"][..], "a flag with no model"),
+            (&["--model", "-p"], "a flag in a model's place"),
+            (&["--model", "/tmp/model"], "a path"),
+            (&["--model", "./model"], "a path from here"),
+            (&["--model", "x/../../model"], "a path climbing"),
+            (&["--model", "a b"], "two words as one"),
+            (&["--model", ""], "no name"),
+            (&["--model", "m", "--continue"], "a word past the model"),
+            (&["--provider", "anthropic"], "another flag"),
+            (&["--extension", "x"], "what loads code"),
+        ] {
+            assert!(!past_pi(words), "{why}: {words:?}");
+        }
+    }
+
     // A harness writes a seeded session's first words from its seed
     // alone, so what the first words are told goes in the seed too.
     #[test]

@@ -1201,6 +1201,41 @@ mod tests {
     }
 
     #[test]
+    fn a_sprout_says_the_model_it_names_and_reads_no_other_word_as_one() {
+        let named = r#"{"Sprout":{"words":["fix it"],"model":"anthropic/claude-fable-5-2"}}"#;
+        let read = serde_json::from_str::<Request>(named).expect("a sprout may name its model");
+        assert_eq!(
+            serde_json::to_string(&read).expect("it writes"),
+            named,
+            "said again as it was read"
+        );
+        let plain = r#"{"Sprout":{"words":["fix it"]}}"#;
+        let read = serde_json::from_str::<Request>(plain).expect("it reads");
+        assert_eq!(
+            serde_json::to_string(&read).expect("it writes"),
+            plain,
+            "one naming none says none, so a node from before reads it"
+        );
+        for (model, why) in [
+            ("-p", "a flag"),
+            ("--session", "a flag that reopens"),
+            ("/tmp/model", "a path"),
+            ("./model", "a path from here"),
+            ("x/../../model", "a path climbing"),
+            ("a b", "two words"),
+            ("m;sh", "a shell's words"),
+            ("", "no name"),
+        ] {
+            let asked = serde_json::json!({"Sprout": {"words": ["fix it"], "model": model}});
+            let refused = serde_json::from_value::<Request>(asked).expect_err(why);
+            assert!(
+                refused.to_string().contains("names no model"),
+                "{why}: {refused}"
+            );
+        }
+    }
+
+    #[test]
     fn the_needs_a_node_places_by_are_said_with_its_offers_and_an_older_node_says_none() {
         let placed = Offers {
             needs: vec![Need::Cloud],

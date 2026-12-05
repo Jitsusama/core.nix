@@ -6627,6 +6627,35 @@ mod tests {
     }
 
     #[test]
+    fn a_sprout_names_its_model_by_a_models_name_alone() {
+        let sprouting = |words: &[&str]| {
+            Command::try_parse_from(
+                ["mycelium", "--realm", "work", "sprout"]
+                    .into_iter()
+                    .chain(words.iter().copied()),
+            )
+        };
+        let named = sprouting(&["--model", "anthropic/claude-fable-5-2", "make", "tea"])
+            .expect("a sprout may name its model");
+        let Some(Action::Sprout(asked)) = named.action else {
+            panic!("it is a sprout");
+        };
+        assert_eq!(
+            asked.words,
+            ["make", "tea"],
+            "the model is none of its words"
+        );
+        for model in ["/tmp/model", "./model", "x/../../model", "a b", ""] {
+            let refused = sprouting(&["--model", model, "make", "tea"]);
+            assert_eq!(
+                refused.err().map(|error| error.kind()),
+                Some(clap::error::ErrorKind::ValueValidation),
+                "{model:?} names no model"
+            );
+        }
+    }
+
+    #[test]
     fn a_fork_names_its_session_and_takes_its_prompt_after_two_dashes() {
         let forking = |words: &str| {
             let parsed = Command::try_parse_from(
