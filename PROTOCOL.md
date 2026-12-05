@@ -812,38 +812,51 @@ same code, each line a JSON value:
     says and nothing weighs.
     The other end answers only where this end is its worker, or a
     machine its node made which its way in releases, as for a lend;
-    any other end is refused, as is one that has yet to say what it
-    declares. And it answers only for a quest this end reaches by the
-    answering machine's own marks, never by the id it asks with
-    alone: a quest it was given, one under such a quest as the READMEs
-    there name each one's parent, and one above a quest it was given
-    and may not write. An end given a quest to write writes that
-    quest's README, so the parent it names is the end's own word, and
-    nothing is answered above it: the quests above a carried quest are
-    answered only through one given to read, as the parent of a start
-    is. Any other quest, held there or not, is refused in one line
-    that names no quest and says to ask for a share of it, and the
-    answering machine's node never hears of it. That bound is where
-    the first ruling stands (KP0L6A, 5 December 2026) and not where
-    the design ends: any quest of the realm is a wider reach, a rule
-    to loosen by a ruling of its own.
-    What its node refuses is answered in the node's words. The
-    answering end's log says which end asked for which quest, for
-    whom and how it went, never a document's name or what was
-    answered: a quest by its id only where that is shaped as one,
-    `by` as one line of at most 64 letters, the same line once a
-    minute, and no more than 30 lines a minute a link, the rest
-    counted and the count said.
+    any other end is refused. A machine that declares itself a worker
+    refuses it too, as it does whatever else is asked, of an end that
+    didn't make it and has yet to say what its machine declares.
+    And it answers only for a quest this end reaches by the answering
+    machine's own marks, never by the id it asks with alone: a quest
+    it was given that is shared still, and one under such a quest
+    that no worker began, as the READMEs there name each one's
+    parent. A quest a person stopped sharing is answered nothing,
+    whatever mark stands, and nor is what hangs under it. The walk up
+    from a quest reads no README that may be a worker's word: none of
+    a quest this end was given, and none of a quest any worker began.
+    Nothing above a quest is answered yet: a parent is a README's
+    word, the store keeps no record of whose word a README is, and a
+    worker that once wrote one could name any quest above it. The
+    quests above come back once the store keeps that record.
+    Any other quest, held there or not, is refused in one line that
+    names no quest, the same for one held and one not, and says to
+    ask for a share of it, and the answering machine's node never
+    hears of it. That bound is where the rulings stand (KP0L6A, 5
+    December 2026) and not where the design ends: any quest of the
+    realm is a wider reach, a rule to loosen by a ruling of its own.
+    What its node refuses is answered in the node's words; a node
+    that gives no answer, or none in time, is said so in words that
+    tell nothing of where it is. The answering end's log says, of
+    each ask it judges, which end asked for which quest, for whom and
+    how it went, never a document's name or what was answered: a
+    quest by its id only where that is shaped as one, `by` as one
+    line of at most 64 letters, the same line once a minute, and no
+    more than 30 lines a minute a link of the asks its node heard and
+    10 of those refused before it, the rest counted and the count
+    said with the next line of its kind, or as the link ends. An ask
+    refused for who asks before it is judged, as that of an end yet
+    to declare is, is answered and not said.
     An answer is one line, sent straight: it waits behind no share
-    and no pace holds it. So an end answers two at a time a link and
-    refuses a third, as one to ask again, rather than keep it
-    waiting, and two such lines may cross at the wire's speed whatever
-    the pace says. No answer is written past 320 KiB: a document that
-    would write a longer line is answered `{"Kept": "Long"}` with its
-    record, and a record past it alone is refused. The answering end
-    waits 25 seconds on its node. It is sent only to an end saying
-    `hyphae`, so an end too old to know that word is never sent the
-    frame.
+    and no pace holds it. So an end answers two at a time a link,
+    each from its ask until its line is written, and refuses a third
+    as one to ask again rather than keep it waiting; two such lines
+    may cross at the wire's speed whatever the pace says. No reply is
+    written past 320 KiB, the frame's own few words over that: a
+    document whose reply would be longer is answered
+    `{"Kept": "Long"}` with its record, and a record past it alone
+    is refused. The answering end waits 25 seconds on its node, and
+    an ask the node holds past that keeps its turn until the node
+    lets go. It is sent only to an end saying `hyphae`, so an end too
+    old to know that word is never sent the frame.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so

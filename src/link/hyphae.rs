@@ -7,50 +7,64 @@
 //!
 //! A room's lanes run unfenced, so what the other end may read is
 //! judged by this machine's own marks of what it gave that end, never
-//! by the id it asks with alone ([`reaches`]): a quest it was given,
-//! one under such a quest, and one above a quest it was given and may
-//! not write. A quest it may write names its own parent, so nothing is
-//! answered above one. Any quest of the realm is a wider reach, a rule
-//! to loosen by its own ruling and not where this one ends.
+//! by the id it asks with alone ([`reaches`]): a quest it was given
+//! that is shared still, and one under such a quest. Nothing above a
+//! quest is answered yet: a quest's parent is its README's word, and
+//! the store keeps no record of whose word a README is, so a worker
+//! that once wrote one could name any quest above it. Any quest of
+//! the realm is a wider reach still, a rule to loosen by its own
+//! ruling and not where this one ends.
 //!
 //! An answer is one line, sent straight: it waits behind no share and
 //! no pace holds it, so a link answers [`AT_ONCE`] at a time and
 //! refuses an ask past them rather than keep it waiting, and writes no
-//! line longer than [`MOST_WRITTEN`].
+//! reply longer than [`MOST_WRITTEN`].
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use tokio::sync::Semaphore;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio::time::Instant;
 
 use crate::client::Client;
 use crate::forage;
 use crate::share::exchange::Places;
+use crate::share::ledger::is_quest;
 use crate::wire::{Document, Kept, Reply, Request, Response};
 
-/// How many quests a link answers at once. Each answer holds the
-/// link's one writer for as long as its line takes to cross, so two
-/// lines of [`MOST_WRITTEN`] are the most a link is ever behind by.
+/// How many quests a link answers at once. A turn is held from the ask
+/// until the answer's line is written ([`Answering::crossed`]), or
+/// until the node lets go of an ask it was slow to answer, so two
+/// replies of [`MOST_WRITTEN`] are the most a link holds to write, and
+/// two asks the most it holds at its node.
 pub(super) const AT_ONCE: usize = 2;
 
-/// The longest line an answer is written as, in bytes: the most a
+/// The longest reply an answer is written as, in bytes: the most a
 /// document is sent whole at, 256 KiB, and a quarter again for its
 /// quest's record and what JSON's escapes add to both. A document
-/// that would write a longer line is kept, as one too long is.
+/// that would write a longer one is kept, as one too long is. The
+/// frame's own few words, its kind and the ask's number, go over it.
 pub(super) const MOST_WRITTEN: usize = 320 * 1024;
 
-/// How long this end waits on its node for one answer: past the
-/// node's own waits, ten seconds for a turn and ten for the read, and
-/// inside the half minute the asking end waits.
+/// How long this end waits on its node for one answer, the reach's
+/// judging and the connecting counted: past the node's own waits, ten
+/// seconds for a turn and ten for the read, and inside the half minute
+/// the asking end waits.
 const NODE_WITHIN: Duration = Duration::from_secs(25);
 
-/// How many lines a link's asks for quests write to the log a minute.
-/// The other end chooses what it asks for and for whom, so what it
-/// can have written here is bounded by count, not by what it names.
+/// How many lines a minute a link's log says of the asks its node
+/// heard. The other end chooses what it asks for and for whom, so
+/// what it can have written here is bounded by count, not by what it
+/// names.
 const SAID_A_MINUTE: usize = 30;
+
+/// How many lines a minute a link's log says of the asks refused
+/// before its node heard them, which cost their asker nothing: a
+/// count of their own, so none of them takes a line from an ask that
+/// was answered.
+const REFUSED_A_MINUTE: usize = 10;
 
 /// How long a line said is remembered, so the same ask is said once.
 const SAID_AGAIN: Duration = Duration::from_secs(60);
@@ -78,11 +92,15 @@ pub(super) struct Between {
 }
 
 /// What a link holds of the quests asked over it: the turns its answers
-/// take, and what its log said of them lately.
+/// take, those of the answers it has yet to write, and what its log
+/// said of them lately.
 #[derive(Clone)]
 pub(super) struct Answering {
     turns: Arc<Semaphore>,
+    crossing: Arc<Mutex<Vec<OwnedSemaphorePermit>>>,
     told: Arc<Mutex<Told>>,
+    /// How long its node is waited on for one answer.
+    within: Duration,
 }
 
 impl Answering {
@@ -90,8 +108,16 @@ impl Answering {
     pub(super) fn new() -> Self {
         Self {
             turns: Arc::new(Semaphore::new(AT_ONCE)),
+            crossing: Arc::new(Mutex::new(Vec::new())),
             told: Arc::new(Mutex::new(Told::default())),
+            within: NODE_WITHIN,
         }
+    }
+
+    /// It, waiting on its node no longer than `within` for an answer.
+    #[cfg(test)]
+    fn within(self, within: Duration) -> Self {
+        Self { within, ..self }
     }
 
     /// Answers `asked` through `reply`, away from the link's own work:
@@ -100,7 +126,8 @@ impl Answering {
     /// at the socket `hands` names, for a quest the other end reaches
     /// by the marks in its places ([`reaches`]). The log says which
     /// end asked for which quest, for whom and how it went, never what
-    /// was answered.
+    /// was answered. An answer the node gave keeps its turn until the
+    /// link says its line is written ([`Self::crossed`]).
     pub(super) fn answer(
         &self,
         hands: Result<(PathBuf, Places), String>,
@@ -120,50 +147,118 @@ impl Answering {
         let ((node, places), turn) = match held {
             Ok(held) => held,
             Err(why) => {
-                self.tell(said(&between, &asked, &Went::Refused));
+                self.tell(said(&between, &asked, &Went::Refused), false);
                 return reply(Err(why));
             }
         };
         let telling = self.clone();
         tokio::spawn(async move {
-            let (answer, went) = answered(node, places, &between, &asked).await;
-            telling.tell(said(&between, &asked, &went));
+            let (quest, document) = (asked.quest.clone(), asked.document.clone());
+            let end = between.other.clone();
+            let mut read = tokio::task::spawn_blocking(move || {
+                if !reaches(&places, &end, &quest) {
+                    return Ok(None);
+                }
+                Client::connect_within(&node, NODE_WITHIN)?
+                    .ask(&Request::Hypha { quest, document })
+                    .map(Some)
+            });
+            let (answer, went) =
+                if let Ok(read) = tokio::time::timeout(telling.within, &mut read).await {
+                    let answered = answered(read, &between);
+                    if answered.0.is_ok() {
+                        // Its line is the link's to write, and its turn is
+                        // held until that is done.
+                        let mut crossing =
+                            (telling.crossing.lock()).unwrap_or_else(PoisonError::into_inner);
+                        crossing.push(turn);
+                    }
+                    answered
+                } else {
+                    // The ask is still with the node, which is waited on
+                    // no longer: its turn is let go only once the node
+                    // does, so a node that hangs is asked no more than
+                    // the turns there are.
+                    tokio::spawn(async move {
+                        let _ = read.await;
+                        drop(turn);
+                    });
+                    (
+                        Err(format!(
+                            "{}'s node gave no answer for the quest in time; ask again",
+                            between.here
+                        )),
+                        Went::Late,
+                    )
+                };
+            telling.tell(said(&between, &asked, &went), went.heard());
             // A link that dropped meanwhile has nobody to answer.
             reply(answer);
-            drop(turn);
         });
     }
 
+    /// Lets go of the turn of an answer the link has now written: the
+    /// link calls it once for each answer of a quest it writes.
+    pub(super) fn crossed(&self) {
+        let mut crossing = (self.crossing.lock()).unwrap_or_else(PoisonError::into_inner);
+        drop(crossing.pop());
+    }
+
     /// Says `line` on the log unless it said the same within the last
-    /// minute, or has said [`SAID_A_MINUTE`] lines within it: what it
-    /// left unsaid is counted, and the count said once a line is said
-    /// again.
-    fn tell(&self, line: String) {
+    /// minute, or has said its most within it: [`SAID_A_MINUTE`] of
+    /// the asks the node `heard`, [`REFUSED_A_MINUTE`] of the others.
+    /// What it left unsaid is counted, and the count said with the
+    /// next line of its kind, or as the link ends.
+    fn tell(&self, line: String, heard: bool) {
         let mut told = self.told.lock().unwrap_or_else(PoisonError::into_inner);
-        told.recent.retain(|(_, at)| at.elapsed() < SAID_AGAIN);
-        if told.recent.iter().any(|(said, _)| *said == line) {
+        let (lately, most) = if heard {
+            (&mut told.heard, SAID_A_MINUTE)
+        } else {
+            (&mut told.refused, REFUSED_A_MINUTE)
+        };
+        lately.recent.retain(|(_, at)| at.elapsed() < SAID_AGAIN);
+        if lately.recent.iter().any(|(said, _)| *said == line) {
             return;
         }
-        if told.recent.len() >= SAID_A_MINUTE {
-            told.unsaid += 1;
+        if lately.recent.len() >= most {
+            lately.unsaid += 1;
             return;
         }
-        if told.unsaid > 0 {
+        if lately.unsaid > 0 {
             said!(
-                "mycelium: {} more asks for quests over this link went unsaid, past \
-                 {SAID_A_MINUTE} lines a minute",
-                told.unsaid
+                "{line}; {} more such asks went unsaid before it, past {most} lines a minute",
+                lately.unsaid
             );
-            told.unsaid = 0;
+            lately.unsaid = 0;
+        } else {
+            said!("{line}");
         }
-        said!("{line}");
-        told.recent.push_back((line, Instant::now()));
+        lately.recent.push_back((line, Instant::now()));
     }
 }
 
-/// What a link's log said of the quests asked over it lately.
+/// What a link's log said of the quests asked over it lately: of the
+/// asks its node heard, and of those refused before it.
 #[derive(Default)]
 struct Told {
+    heard: Lately,
+    refused: Lately,
+}
+
+impl Drop for Told {
+    /// A link that ends with asks unsaid says how many, so none goes
+    /// uncounted.
+    fn drop(&mut self) {
+        let unsaid = self.heard.unsaid + self.refused.unsaid;
+        if unsaid > 0 {
+            said!("mycelium: {unsaid} asks for quests over a link went unsaid as it ended");
+        }
+    }
+}
+
+/// The lines of one kind a link's log said lately.
+#[derive(Default)]
+struct Lately {
     /// Each line said within the last minute, and when.
     recent: VecDeque<(String, Instant)>,
     /// How many lines went unsaid since the last one said.
@@ -181,8 +276,19 @@ enum Went {
     Answered,
     /// This machine's node refused it, in words of its own.
     Kept,
-    /// This machine's node gave no answer, or one too long to cross.
-    Unanswered,
+    /// This machine's node answered it past what a link writes.
+    Long,
+    /// This machine's node gave no answer, and why.
+    Gone(String),
+    /// This machine's node gave no answer in the time it has.
+    Late,
+}
+
+impl Went {
+    /// Whether the node heard the ask, or was meant to.
+    const fn heard(&self) -> bool {
+        !matches!(self, Self::Refused | Self::Unreached)
+    }
 }
 
 /// The log's line for `asked`, which went as `went`. A quest is named
@@ -190,7 +296,7 @@ enum Went {
 /// only as a quote cut short.
 fn said(between: &Between, asked: &Asked, went: &Went) -> String {
     let Between { here, other } = between;
-    let quest = if forage::is_quest_id(&asked.quest) {
+    let quest = if is_quest(&asked.quest) {
         asked.quest.as_str()
     } else {
         "a quest named as none is"
@@ -202,70 +308,61 @@ fn said(between: &Between, asked: &Asked, went: &Went) -> String {
     };
     let by: String = forage::one_line(&asked.by).chars().take(BY_SAID).collect();
     let went = match went {
-        Went::Refused => "and was refused",
-        Went::Unreached => "which it doesn't reach, and was refused",
-        Went::Answered => "which its node answered",
-        Went::Kept => "which its node refused",
-        Went::Unanswered => "which its node didn't answer",
+        Went::Refused => "and was refused".to_owned(),
+        Went::Unreached => "which it doesn't reach, and was refused".to_owned(),
+        Went::Answered => "which its node answered".to_owned(),
+        Went::Kept => "which its node refused".to_owned(),
+        Went::Long => "which its node answered past what a link writes".to_owned(),
+        Went::Gone(why) => format!("which its node didn't answer: {}", forage::one_line(why)),
+        Went::Late => "which its node didn't answer in time".to_owned(),
     };
     format!("mycelium: {other} asked {here} for {which}, for {by:?}, {went}")
 }
 
-/// This machine's node's answer to `asked`, bounded to the line a link
-/// writes, or why there is none; and how it went, for the log.
-async fn answered(
-    node: PathBuf,
-    places: Places,
+/// What `read`, the ask of this machine's node, came to: the node's
+/// answer bounded to the reply a link writes, or why there is none,
+/// in words that say nothing of where the node is; and how it went,
+/// for the log.
+fn answered(
+    read: Result<std::io::Result<Option<Reply>>, tokio::task::JoinError>,
     between: &Between,
-    asked: &Asked,
 ) -> (Reply, Went) {
     let Between { here, other } = between;
-    let (quest, document, end) = (asked.quest.clone(), asked.document.clone(), other.clone());
-    let read = tokio::task::spawn_blocking(move || {
-        if !reaches(&places, &end, &quest) {
-            return Ok(None);
-        }
-        Client::connect_within(&node, NODE_WITHIN)?
-            .ask(&Request::Hypha { quest, document })
-            .map(Some)
-    })
-    .await;
     match read {
         Ok(Ok(Some(Ok(response)))) => match written(response) {
             Ok(response) => (Ok(response), Went::Answered),
-            Err(why) => (Err(why), Went::Unanswered),
+            Err(why) => (Err(why), Went::Long),
         },
         Ok(Ok(Some(Err(why)))) => (Err(why), Went::Kept),
         Ok(Ok(None)) => (Err(unreached(here, other)), Went::Unreached),
         Ok(Err(error)) => (
             Err(format!(
-                "{here}'s node gave no answer for the quest: {error}; ask again"
+                "{here}'s node gave no answer for the quest; ask again"
             )),
-            Went::Unanswered,
+            Went::Gone(error.to_string()),
         ),
         Err(error) => (
-            Err(format!(
-                "{here}'s answer for the quest stopped: {error}; ask again"
-            )),
-            Went::Unanswered,
+            Err(format!("{here}'s answer for the quest stopped; ask again")),
+            Went::Gone(error.to_string()),
         ),
     }
 }
 
 /// Why `other` is answered nothing of a quest it doesn't reach, in
-/// words that name no quest: which quests it reaches, and how it comes
+/// words that name no quest and are the same whether this machine
+/// holds the quest or not: which quests it reaches, and how it comes
 /// by another.
 fn unreached(here: &str, other: &str) -> String {
     format!(
-        "{here} answers {other} for a quest it was given, one under such a quest, and one \
-         above a quest it was given and may not write, and this is none of them: what a \
-         quest {other} may write names above it is {other}'s own word. Ask for a share of it"
+        "{here} answers {other} for a quest it was given that is shared still, and for one \
+         under such a quest, and this is neither. Nothing above a quest is answered yet. Ask \
+         for a share of it"
     )
 }
 
 /// The node's `response` as a link writes it: one written past
 /// [`MOST_WRITTEN`] keeps its document, as one too long, and one past
-/// it still is refused. The frame's own few words aren't counted.
+/// it still is refused.
 fn written(response: Response) -> Result<Response, String> {
     let fits = |response: &Response| {
         serde_json::to_vec(response).is_ok_and(|line| line.len() <= MOST_WRITTEN)
@@ -287,47 +384,45 @@ fn written(response: Response) -> Result<Response, String> {
 const LONG: &str = "the quest's record is past what a link answers in one line";
 
 /// Whether the end `other` reaches the quest `quest`, by this machine's
-/// own marks in `places`: one it was given ([`Places::given`]), one
-/// under such a quest, as the READMEs here name each one's parent
-/// ([`Places::above`]), and one above a quest it was given and may not
-/// write. A quest `other` may write ([`Places::given_to_write`]), as
-/// one it began is, carries a README of `other`'s own writing, so the
-/// parent it names is `other`'s word and nothing is reached through
-/// it. The chain from a quest up to one given is read from READMEs
-/// `other` can't write unless a quest on the chain is itself given.
-/// An id that is no quest's reaches nothing, and is never looked for.
+/// own marks in `places`:
+///
+/// - a quest it was given ([`Places::given`]) that this machine shares
+///   still, so one a person stopped sharing is answered nothing,
+///   whatever mark stands;
+/// - one under such a quest that no worker began ([`Places::begun`]),
+///   as the READMEs here name each one's parent ([`Places::above`]).
+///   A quest a worker began is here by that worker's word alone, so it
+///   anchors nothing under it. The walk up reads no README that may be
+///   a worker's word: none of a quest `other` was given, which it may
+///   write, none of a quest any worker began, and none of a quest a
+///   person stopped sharing here.
+///
+/// Nothing above a quest is reached: its parent is its README's word,
+/// and nothing here says whose word a README is. An id that is no
+/// quest's reaches nothing, and is never looked for.
 pub(super) fn reaches(places: &Places, other: &str, quest: &str) -> bool {
-    if !forage::is_quest_id(quest) {
+    if !is_quest(quest) {
         return false;
     }
-    if places.given(other, quest) {
+    let ledgers = places.ledgers();
+    let given = |id: &str| places.given(other, id) && ledgers.shares(id);
+    if given(quest) {
         return true;
     }
-    if (places.above(quest).iter()).any(|above| places.given(other, above)) {
-        return true;
+    let walked = |id: &str| !places.given(other, id) && !places.begun(id) && !ledgers.unshared(id);
+    if !walked(quest) {
+        return false;
     }
-    let read_alone =
-        |given: &&String| places.given(other, given) && !places.given_to_write(other, given);
-    let shared = places.ledgers().quests().unwrap_or_default();
-    (shared.iter().filter(read_alone)).any(|given| places.above(given).iter().any(|a| a == quest))
+    for above in places.above(quest) {
+        if given(&above) && !places.begun(&above) {
+            return true;
+        }
+        if !walked(&above) {
+            return false;
+        }
+    }
+    false
 }
 
 #[cfg(test)]
 mod tests;
-
-/// What the tests of a turn held until its line is written, and of a
-/// node waited on no longer than a time, are written against: neither
-/// does anything yet.
-impl Answering {
-    /// Lets go of the turn of an answer the link has now written.
-    pub(super) fn crossed(&self) {
-        let _ = self;
-    }
-
-    /// It, waiting on its node no longer than `within` for an answer.
-    #[cfg(test)]
-    fn within(self, within: Duration) -> Self {
-        let _ = within;
-        self
-    }
-}

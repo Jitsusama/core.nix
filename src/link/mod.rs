@@ -1543,7 +1543,11 @@ fn next_waiting(queued: &mut VecDeque<io::Result<Frame>>) -> Option<io::Result<F
 /// scratch waited behind every share said before it. A steer, an end,
 /// an update or a take, a lend and what a machine hands another, and
 /// what stops a run or a lend find nothing in a share, nor do the
-/// talks the other end follows and the carries it tells of.
+/// talks the other end follows and the carries it tells of. A quest
+/// asked is judged by this machine's own marks and the READMEs here,
+/// and the one mark a share of the other end's writes, that it began a
+/// quest, only adds to what it reaches: heard ahead of that share, the
+/// ask is refused and asked again, never answered more.
 ///
 /// A start keeps its place, since a carried session's start must find
 /// the shares said before it written, and a carry, which hands a quest
@@ -4535,7 +4539,13 @@ impl<S: Store> End<S> {
         // Work started here has reached this machine, however soon it
         // ends: a minute's keep may never see it running.
         self.handover.ran |= matches!(reply, Ok(Response::Started(_)));
-        send(writing, &Frame::Started { ask, reply }).await
+        let quest = matches!(reply, Ok(Response::Hypha(_)));
+        send(writing, &Frame::Started { ask, reply }).await?;
+        if quest {
+            // Its line is written, so the turn its answer held is let go.
+            self.hyphae.crossed();
+        }
+        Ok(())
     }
 
     /// Sends the other end what a run said.
