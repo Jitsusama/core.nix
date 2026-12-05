@@ -23,6 +23,13 @@ pub(super) struct Following {
     talks: HashMap<(String, String), Carried>,
 }
 
+/// How many looks in a row a talk's read fails between two lines that
+/// say so: a look comes each second, so an hour of them. A talk whose
+/// bytes are no text fails every look for as long as it is written to,
+/// each look reading the same bytes again, so it is said 24 times a
+/// day and not 86,400.
+const UNREAD_SAID_EVERY: u64 = 3_600;
+
 /// How far a talk has been carried.
 struct Carried {
     /// The bytes of its file carried.
@@ -30,9 +37,17 @@ struct Carried {
     /// Whether a stage carried has ended it, so it is followed only until
     /// all its file holds is carried.
     ended: bool,
-    /// Whether its last read failed, which was said then, so a read
-    /// that fails at each look is said once until one works.
-    unread: bool,
+    /// How its reads have failed since one last worked, where the last
+    /// did.
+    unread: Option<Unread>,
+}
+
+/// A talk's reads failing, look after look.
+struct Unread {
+    /// The way the last failed: one failing another way is news.
+    kind: io::ErrorKind,
+    /// How many looks in a row have failed.
+    looks: u64,
 }
 
 impl Carried {
@@ -42,8 +57,53 @@ impl Carried {
         Self {
             bytes,
             ended: false,
-            unread: false,
+            unread: None,
         }
+    }
+
+    /// Counts a read of it that failed as `error` says, and answers how
+    /// many looks in a row have failed where that is to be said: at the
+    /// first, at each [`UNREAD_SAID_EVERY`] after it, and as the read
+    /// fails another way than the look before.
+    fn unread_as(&mut self, error: &io::Error) -> Option<u64> {
+        let kind = error.kind();
+        let was = self.unread.take();
+        let looks = was.as_ref().map_or(1, |was| was.looks.saturating_add(1));
+        let news =
+            was.is_none_or(|was| was.kind != kind) || (looks - 1).is_multiple_of(UNREAD_SAID_EVERY);
+        self.unread = Some(Unread { kind, looks });
+        news.then_some(looks)
+    }
+
+    /// Takes a read of the talk, `named` by its address and id, as
+    /// failed with `error`, and answers whether it is still followed:
+    /// not once a stage has ended it or nothing has been written to
+    /// the file at `path` for [`steer::FOLLOWED_FOR`]. It is said where
+    /// [`Self::unread_as`] says, and as the talk is let go, with how
+    /// much of its file was carried.
+    fn failed(&mut self, named: (&str, &str), path: &std::path::Path, error: &io::Error) -> bool {
+        let (address, id) = named;
+        let failed = self.unread_as(error);
+        let why = if self.ended {
+            "a stage ended it"
+        } else if stale(path) {
+            "nothing was written to it for a day"
+        } else {
+            if let Some(looks) = failed {
+                said!(
+                    "reading the talk {id} for {address}: {error}; that is failed look {looks} \
+                     in a row, one a second, so nothing it wrote since is carried, and it is \
+                     said again only after an hour more of them or as it fails another way"
+                );
+            }
+            return true;
+        };
+        said!(
+            "the talk {id} for {address} is followed no more, since {why}, with its last read \
+             failing: {error}; what its file holds past {} bytes was never carried",
+            self.bytes
+        );
+        false
     }
 }
 
@@ -107,10 +167,21 @@ impl Following {
             .deliver(&self.inboxes)
             .map_err(|error| format!("its inbox refused it: {error}"))?;
         if let Some(talk) = steer.talk() {
-            self.talks
-                .insert((steer.address.clone(), talk.to_owned()), Carried::to(0));
+            self.carry_from((steer.address.clone(), talk.to_owned()), 0);
         }
         Ok(())
+    }
+
+    /// Follows `talk`, its address and id, from `bytes` of its file. One
+    /// followed already keeps how its reads have failed, so a talk
+    /// named again says nothing a look of it wouldn't have.
+    fn carry_from(&mut self, talk: (String, String), bytes: u64) {
+        let unread = self.talks.remove(&talk).and_then(|was| was.unread);
+        let carried = Carried {
+            unread,
+            ..Carried::to(bytes)
+        };
+        self.talks.insert(talk, carried);
     }
 
     /// Carries on with the talks the other end still follows, from where
@@ -120,8 +191,7 @@ impl Following {
         for talk in talks {
             let here = steer::replies(&self.inboxes, &talk.address, &talk.id);
             if here.is_some_and(|path| path.is_file()) {
-                self.talks
-                    .insert((talk.address, talk.id), Carried::to(talk.has));
+                self.carry_from((talk.address, talk.id), talk.has);
             }
         }
     }
@@ -131,9 +201,10 @@ impl Following {
     /// after. No more of a talk is looked for once a stage has ended it
     /// and a look finds all its file holds carried, or once nothing has
     /// been written to it for [`steer::FOLLOWED_FOR`]. A file that can't be
-    /// read is looked at again next time, until then too, and said once
-    /// until a read of it works: a look comes each second, and a talk
-    /// whose bytes are no text fails each for as long as a day.
+    /// read is looked at again next time, until then too, with nothing
+    /// of it carried meanwhile. That is said as it first fails, each
+    /// hour of looks it still does and as it fails another way
+    /// ([`Carried::unread_as`]), and once more as the talk is let go.
     pub(super) fn look(&mut self) -> Vec<Replies> {
         let mut carried = Vec::new();
         let inboxes = &self.inboxes;
@@ -143,15 +214,10 @@ impl Following {
             };
             let (lines, next) = match steer::lines_from(&path, talk.bytes) {
                 Ok(read) => read,
-                Err(error) => {
-                    if !talk.unread {
-                        said!("reading the talk {id} for {address}: {error}");
-                    }
-                    talk.unread = true;
-                    return !(talk.ended || stale(&path));
-                }
+                Err(error) => return talk.failed((address, id), &path, &error),
             };
-            talk.unread = false;
+            // A read that works, whatever it carries.
+            talk.unread = None;
             if lines.is_empty() {
                 // An ended talk whose file holds more is in the midst
                 // of a line, which is carried once it ends.
