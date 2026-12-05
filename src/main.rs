@@ -1130,13 +1130,16 @@ struct Node {
     /// of any other is refused.
     #[arg(long, requires = "worker_socket")]
     worker_uid: Option<u32>,
-    /// Lets `--worker-socket` say what this machine's cells want of
-    /// outside sources: the units, and nothing of which cell wants
-    /// one, to any process of the worker's account, as a room's
-    /// reader asks them with `receptors wants`. Given only where
-    /// every session of that account may know them, as on a room;
-    /// without it the worker socket refuses the ask, whatever is said
-    /// to it.
+    /// Opens `--worker-socket` to what this machine's cells sense of
+    /// outside sources, as a room needs, where nothing but the node
+    /// opens the node's own socket. It says the units they want, and
+    /// nothing of which cell wants one, to any process of the
+    /// worker's account, as a room's reader asks them with
+    /// `receptors wants`; takes what that reader found, marked as
+    /// that account's word; and says a lane what its own cell was
+    /// told. Given only where every session of that account may know
+    /// and say them, as on a room; without it the worker socket
+    /// refuses each, whatever is said to it.
     #[arg(long, requires = "worker_socket")]
     worker_senses: bool,
     /// The program, by its absolute path, that answers the gates the
