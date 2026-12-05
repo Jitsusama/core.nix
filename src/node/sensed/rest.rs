@@ -24,6 +24,12 @@ use crate::sense::changes;
 /// The name the file is written under before it is moved over [`FILE`].
 const STAGED: &str = "sensed.json.new";
 
+/// The largest count taken up again: half the most a count read as a
+/// number holds whole, which no node counting its records reaches, so
+/// none counted on from it is past what a number holds. One past it is
+/// no node's.
+const MOST_COUNT: u64 = 1 << 52;
+
 /// Writes `resting` whole to `file`, for this account alone: beside it
 /// first, made new there and never through what stands at that name,
 /// then moved over it.
@@ -102,8 +108,8 @@ fn read(file: &Path) -> Result<Option<Vec<u8>>, String> {
 /// # Errors
 ///
 /// When the file can't be read, is no file of its own, is larger than
-/// [`LARGEST`], or isn't the object a tray rests as. Why names the
-/// file and nothing in it.
+/// [`LARGEST`], isn't the object a tray rests as, or counts past
+/// [`MOST_COUNT`]. Why names the file and nothing in it.
 pub(super) fn rested(file: &Path) -> Result<Option<Held>, String> {
     let unread = |why: &str| {
         format!(
@@ -127,6 +133,9 @@ pub(super) fn rested(file: &Path) -> Result<Option<Held>, String> {
     ) else {
         return Err(unread("isn't what a node rests there"));
     };
+    if seq > MOST_COUNT {
+        return Err(unread("counts past what a node reaches"));
+    }
     // Each is a receptor's line, with when it was said and whether it
     // ended beside it: a change may have ended by a line that said no
     // state, so that isn't judged again by the state it holds. One

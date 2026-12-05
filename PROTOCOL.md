@@ -10007,8 +10007,17 @@ clears and which goes only as the file does
 ([The Worker Socket](#the-worker-socket)). A node
 that starts again counts on from it, takes what it holds as known, and
 tells each sense afresh how things stand. It reads what rests as a
-receptor's lines, so nothing else is taken from that file. Nothing of
-the tray is served by the daemon interface or crosses a link.
+receptor's lines, so nothing else is taken from that file. A count
+past 2^52 is no node's, so nothing of a file holding one is taken, the
+node says so and counts from none, as with a file that is no tray's;
+one counted on from 2^52 is still a count a number holds whole. A
+change held as said after now, as a planted file or a clock since set
+back has it, is held as said now, so it stands a day from then and no
+longer. A node started before its clock is set so holds all that
+rested to that early time, and lets it go once the clock is set over a
+day ahead, each change then told as new when its receptor next says
+it. Nothing of the tray is served by the daemon interface or crosses a
+link.
 
 ### Forages
 

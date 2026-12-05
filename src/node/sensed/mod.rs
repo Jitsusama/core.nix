@@ -88,6 +88,21 @@ struct Kept {
     said: i64,
 }
 
+/// Lets go of each of `units` no receptor said within a [`SAID_WITHIN`]
+/// before `now`, first holding one said after `now` as said at it:
+/// only a planted file or a clock since set back says so, and neither
+/// keeps it longer than a saying now would. Whether any moved.
+fn let_go(units: &mut BTreeMap<Unit, Kept>, now: i64) -> bool {
+    let mut moved = false;
+    for kept in units.values_mut().filter(|kept| kept.said > now) {
+        kept.said = now;
+        moved = true;
+    }
+    let known = units.len();
+    units.retain(|_, kept| now.saturating_sub(kept.said) < SAID_WITHIN);
+    moved || units.len() != known
+}
+
 /// How a sense stands: taken, as the sense it is, or refused, and why.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Stands {
@@ -390,9 +405,7 @@ impl Tray {
             unrested,
             ..
         } = &mut *held;
-        let known = units.len();
-        units.retain(|_, kept| now.saturating_sub(kept.said) < SAID_WITHIN);
-        *unrested |= units.len() != known;
+        *unrested |= let_go(units, now);
         let before = (*seq, records.len());
         let mut standing = BTreeSet::new();
         for (session, cell) in cells {
@@ -525,9 +538,7 @@ impl Tray {
             units.insert(said.unit, kept);
             *unrested = true;
         }
-        let known = units.len();
-        units.retain(|_, kept| now.saturating_sub(kept.said) < SAID_WITHIN);
-        *unrested |= units.len() != known;
+        *unrested |= let_go(units, now);
         let moved = *seq != before;
         drop(held);
         if moved {
