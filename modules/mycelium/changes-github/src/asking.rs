@@ -14,8 +14,8 @@
 //! refused the broker: the journal keeps this program's errors.
 
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::sync::mpsc;
+use std::sync::{Arc, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -37,6 +37,10 @@ pub const OUT_OF_TIME: &str = "the reading's time ran out before GitHub was aske
 /// Why a query that was asked has no answer.
 pub const NO_ANSWER_IN_TIME: &str = "GitHub didn't answer in the reading's time";
 
+/// Why a query has no answer where the broker hadn't yet given the
+/// token to ask it with.
+pub const NO_TOKEN_IN_TIME: &str = "the GitHub broker gave no token in the reading's time";
+
 /// What gives a token, as the machine's broker does.
 type Mint = Arc<dyn Fn() -> Result<Token, NoToken> + Send + Sync>;
 
@@ -48,8 +52,9 @@ type Post = Arc<dyn Fn(&Token, &str) -> Result<Value, Failed> + Send + Sync>;
 pub struct Asker {
     mint: Mint,
     post: Post,
-    /// The broker's token, once an asking has needed one.
-    token: Option<Arc<Token>>,
+    /// The broker's token, from when the broker gives it: an asking
+    /// left at its time may have had it and been waiting on GitHub.
+    token: Arc<OnceLock<Arc<Token>>>,
     began: Instant,
     time: Duration,
     least: Duration,
@@ -80,7 +85,7 @@ impl Asker {
         Self {
             mint: Arc::new(mint),
             post: Arc::new(post),
-            token: None,
+            token: Arc::default(),
             began: Instant::now(),
             time,
             least,
@@ -90,7 +95,7 @@ impl Asker {
     /// Whether the broker has given a token, so what failed since is
     /// GitHub's and not the broker's.
     pub fn reached(&self) -> bool {
-        self.token.is_some()
+        self.token.get().is_some()
     }
 
     /// GitHub's answer to `query`, or why there is none. The broker is
@@ -103,18 +108,26 @@ impl Asker {
             .filter(|left| *left >= self.least)
             .ok_or(OUT_OF_TIME)?;
         let (mint, post) = (Arc::clone(&self.mint), Arc::clone(&self.post));
-        let (held, query) = (self.token.clone(), query.to_owned());
+        let (held, query) = (Arc::clone(&self.token), query.to_owned());
         let answered = within(left, move || {
-            let token = match held {
-                Some(token) => token,
-                None => Arc::new(mint().map_err(|none| none.plainly().to_owned())?),
+            let token = if let Some(token) = held.get() {
+                Arc::clone(token)
+            } else {
+                let minted = mint().map_err(|none| none.plainly().to_owned())?;
+                Arc::clone(held.get_or_init(|| Arc::new(minted)))
             };
-            let answer = post(&token, &query).map_err(|failed| failed.plainly().to_owned());
-            Ok::<_, String>((token, answer))
+            post(&token, &query).map_err(|failed| failed.plainly().to_owned())
         });
-        let (token, answer) = answered.ok_or(NO_ANSWER_IN_TIME)??;
-        self.token = Some(token);
-        answer
+        // What wasn't answered in time is the broker's to say where it
+        // hadn't given its token, and GitHub's where it had.
+        let slow = || {
+            if self.reached() {
+                NO_ANSWER_IN_TIME
+            } else {
+                NO_TOKEN_IN_TIME
+            }
+        };
+        answered.ok_or_else(slow)?
     }
 }
 
@@ -199,14 +212,35 @@ mod tests {
 
         assert_eq!(
             asker.ask("query { viewer { login } }"),
-            Err(NO_ANSWER_IN_TIME.to_owned()),
+            Err(NO_TOKEN_IN_TIME.to_owned()),
             "the broker's own forty seconds were waited out"
         );
+        assert!(!asker.reached(), "the broker gave no token");
         assert_eq!(
             asker.ask("query { viewer { login } }"),
             Err(OUT_OF_TIME.to_owned()),
             "an asking was begun with no time to go"
         );
+    }
+
+    #[test]
+    fn a_github_slower_than_the_reading_s_time_is_left_and_the_broker_not_blamed() {
+        let (_folder, socket, _) = giving_broker();
+        let mint = move || broker::minted(&socket);
+        // A GitHub that takes the query and never answers it.
+        let silent = |_: &Token, _: &str| loop {
+            thread::park();
+        };
+        // Five seconds, so a broker on a loaded machine has given its
+        // token well before they are up.
+        let mut asker =
+            Asker::through(mint, silent, Duration::from_secs(5), Duration::from_secs(1));
+
+        assert_eq!(
+            asker.ask("query { viewer { login } }"),
+            Err(NO_ANSWER_IN_TIME.to_owned())
+        );
+        assert!(asker.reached(), "the broker did give its token");
     }
 
     #[test]

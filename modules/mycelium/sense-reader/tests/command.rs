@@ -152,7 +152,7 @@ fn no_state_folder_or_no_hosts_file_ends_it_as_misconfigured() {
 }
 
 #[test]
-fn a_line_it_can_t_read_ends_it_as_misused() {
+fn a_command_line_it_can_t_read_ends_it_as_misused() {
     let machine = Machine::new(0, 0);
     let (code, said) = ends(machine.command().arg("--often"));
     assert_eq!(code, Some(64), "{said}");

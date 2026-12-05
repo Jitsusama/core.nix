@@ -18,8 +18,9 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use changes_github::asking::{Asker, LEAST, TIME};
+use changes_github::ending::ending;
 use changes_github::open::Open;
-use changes_github::read::{Ended, read};
+use changes_github::read::read;
 use sense_reader::line::Line;
 use sense_reader::unit::Unit;
 use terminal_kit::{Exit, Failure, Help, flags};
@@ -105,28 +106,7 @@ fn reading() -> Result<(), Failure> {
     if let Err(why) = open.keep(&kept) {
         eprintln!("changes-github: {} couldn't be kept: {why}", kept.display());
     }
-    let refused = reading.refused;
-    let short = format!("{refused} refused, {unread} lines naming no unit");
-    match (reading.ended(unread), reading.unasked) {
-        (Ended::Whole, _) => Ok(()),
-        (Ended::Short, None) => {
-            Err(Failure::new(Exit::Failed, "some units weren't read").because(short))
-        }
-        // Why the reading was cut short is said wherever it was, since
-        // each line says only that GitHub couldn't be asked.
-        (Ended::Short, Some(why)) => Err(Failure::new(Exit::Failed, "some units weren't read")
-            .because(format!("{short}, since {why}"))),
-        (Ended::Unasked, why) => {
-            let failure = Failure::new(Exit::Unavailable, "GitHub couldn't be asked")
-                .because(why.unwrap_or_default());
-            // A broker that gave its token isn't what failed.
-            Err(if asker.reached() {
-                failure
-            } else {
-                failure.try_this("systemctl --user status github-broker.socket")
-            })
-        }
-    }
+    ending(&reading, unread, asker.reached())
 }
 
 fn main() -> ExitCode {

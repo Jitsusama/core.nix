@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 
+use changes_github::ending::ending;
 use changes_github::open::{Kept, Open, SAID_ENDED};
 use changes_github::read::{Ended, Reading, read};
 use sense_reader::line::Line;
@@ -648,6 +649,54 @@ fn a_reading_ends_as_what_it_read_says() {
     ] {
         assert_eq!(reading.ended(unread), ended, "{reading:?}, {unread} unread");
     }
+}
+
+/// How the program ends after `reading`: its exit code, why, and what
+/// it says to try.
+fn ends(reading: &Reading, unread: usize, reached: bool) -> (u8, String, Option<String>) {
+    match ending(reading, unread, reached) {
+        Ok(()) => (0, String::new(), None),
+        Err(failure) => {
+            let said = failure.json(false);
+            let text = |held: &Value| held.as_str().map(str::to_owned);
+            (
+                failure.code(),
+                text(&said["why"]).unwrap_or_default(),
+                text(&said["try"]),
+            )
+        }
+    }
+}
+
+#[test]
+fn a_reading_cut_short_ends_failed_with_why_and_one_unanswered_as_unavailable() {
+    let listing = || Ok(json!({"data": {"u0": {"pullRequests": {"nodes": [node(13, "OPEN")]}}}}));
+    let slow = || Err("GitHub didn't answer in the reading's time".to_owned());
+    let mut open = Open::default();
+    open.add(TERN, [12, 13]);
+
+    let whole = GitHub::answering(vec![listing()]).read(&[TERN], &mut Open::default());
+    assert_eq!(ends(&whole, 0, true), (0, String::new(), None));
+    assert_eq!(
+        ends(&whole, 1, true),
+        (1, "0 refused, 1 lines naming no unit".to_owned(), None)
+    );
+
+    // Cut short in asking after 12, with 13 said: the reader takes the
+    // lines of a program that ended 1, and none of one that ended 69.
+    let cut = GitHub::answering(vec![listing(), slow()]).read(&[TERN], &mut open);
+    assert_eq!(cut.lines.len(), 1, "13 was said");
+    let why = "0 refused, 0 lines naming no unit, \
+               since GitHub didn't answer in the reading's time";
+    assert_eq!(ends(&cut, 0, true), (1, why.to_owned(), None));
+
+    // GitHub answered nothing: unavailable, and only a broker that gave
+    // no token is where to look.
+    let none = GitHub::answering(vec![slow()]).read(&[TERN], &mut open);
+    let why = "GitHub didn't answer in the reading's time".to_owned();
+    assert_eq!(ends(&none, 0, true), (69, why.clone(), None));
+    let broker = "systemctl --user status github-broker.socket".to_owned();
+    assert_eq!(ends(&none, 0, false), (69, why, Some(broker)));
 }
 
 #[test]

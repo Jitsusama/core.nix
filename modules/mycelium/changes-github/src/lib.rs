@@ -30,6 +30,7 @@
 pub mod asked;
 pub mod asking;
 pub mod change;
+pub mod ending;
 pub mod open;
 pub mod query;
 pub mod read;

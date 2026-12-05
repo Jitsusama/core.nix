@@ -2,7 +2,8 @@
 //! which is all the reader goes by in taking or leaving what it said,
 //! and that each line it says is one the reader takes. No GitHub is
 //! asked here: every case ends before a query, or at a broker that gives
-//! no token.
+//! no token. How a reading GitHub answered some of ends is held over the
+//! library's `ending`, which the command ends by (tests/read.rs).
 
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
@@ -175,7 +176,7 @@ fn no_state_folder_or_runtime_folder_ends_it_as_misconfigured() {
 }
 
 #[test]
-fn a_line_it_can_t_read_ends_it_as_misused() {
+fn a_command_line_it_can_t_read_ends_it_as_misused() {
     let machine = Machine::new();
     for more in ["again", "--often"] {
         let ran = run(machine.command().arg(more), "");
