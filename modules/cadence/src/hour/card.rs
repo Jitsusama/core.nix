@@ -197,8 +197,6 @@ fn to_whom(m: &Measure) -> &str {
     } else if !by_owner(m).is_empty() {
         if m.class == Class::Cells {
             "each cell's owner"
-        } else if m.class == Class::Slip {
-            "each one's owner"
         } else {
             "each file's owner"
         }
@@ -952,22 +950,6 @@ mod tests {
         assert!(
             card.contains("to each file's owner."),
             "a clean drag whose files have owners named one owner: {card}"
-        );
-    }
-
-    /// Slipped dates and holds aren't files, so their drag names each
-    /// one's owner (#7532's whole round, F74, F83).
-    #[test]
-    fn a_slip_drag_with_owners_named_names_each_ones_owner() {
-        let mut slips = measure("slips-derived", Class::Slip, 2.0, Some(0.0));
-        slips.behind = vec![
-            "merge the fix · PN2VZC".to_owned(),
-            "land the guard · Y2YBTS".to_owned(),
-        ];
-        let (card, _) = compose("03:10", &[slips], &Kept::default(), &none());
-        assert!(
-            card.contains("to each one's owner."),
-            "a slip drag whose dates have owners named them as files' or one owner: {card}"
         );
     }
 

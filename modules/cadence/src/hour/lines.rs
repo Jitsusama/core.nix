@@ -7,8 +7,7 @@
 use std::collections::BTreeSet;
 
 use super::measures::{
-    Class, HELD_BY_A_HOLD, Measure, SAID_FIXED, SAID_NONE, parked, queues, rounds, ruled, spent,
-    unproven, wear, wifi,
+    Class, HELD_BY_A_HOLD, Measure, SAID_FIXED, SAID_NONE, queues, rounds, ruled, spent, wear, wifi,
 };
 use super::owing::RULED_HOURLY;
 
@@ -61,26 +60,18 @@ fn line(m: &Measure) -> String {
 /// order, and are named though it is never judged, since they are what
 /// it is for; so are the misses said none, each with its owner's reason,
 /// and those said fixed with no check, each with how, since the card shows
-/// them for that to be read, and the asks
-/// parked on each ruling, so a parking is read while it stands. The merges past
-/// five rounds are named whatever the median reads, each with what its
-/// rounds past five caught, as WCJQSG asked, and so are the asks unproven
-/// that only cadence's sight leaves unjudged, as each stays on the card,
-/// and the access points the Wi-Fi held its video class on, never judged,
-/// since which radio held it is what that measure is shown for.
+/// them for that to be read. The merges past five rounds are named
+/// whatever the median reads, each with what its rounds past five caught,
+/// as WCJQSG asked, and so are the access points the Wi-Fi held its video
+/// class on, never judged, since which radio held it is what that measure
+/// is shown for.
 /// The claims of his rule are one a message, not one a cell, so only some
 /// senders are named, as [`ruled_named`] picks them, and the rest counted.
 fn behind(m: &Measure) -> Vec<String> {
-    if m.key == spent::KEY
-        || m.key == SAID_NONE
-        || m.key == SAID_FIXED
-        || m.key.starts_with(parked::KEY)
-    {
+    if m.key == spent::KEY || m.key == SAID_NONE || m.key == SAID_FIXED {
         return m.behind.iter().map(|line| format!("  {line}")).collect();
     }
-    let named_within = m.key == rounds::KEY
-        || m.key == wifi::KEY
-        || (m.key == unproven::KEY && unproven::sightless(m));
+    let named_within = m.key == rounds::KEY || m.key == wifi::KEY;
     if matches!(m.class, Class::Miss | Class::Clean)
         || (m.past().is_none() && !named_within)
         || m.behind.is_empty()
@@ -274,21 +265,6 @@ mod tests {
     }
 
     #[test]
-    fn asks_only_cadences_sight_leaves_unjudged_are_named_on_the_card() {
-        let mut blind = measure(Class::Functional, 0.0, &["show the card · A"]);
-        blind.key = unproven::KEY.to_owned();
-        blind.target = None;
-        blind.says = "his asks (cadence can't tell whether 1 of them are live)".to_owned();
-        assert_eq!(
-            shown_lines(Class::Functional, &[&blind])
-                .get(1)
-                .map(String::as_str),
-            Some("  show the card · A"),
-            "an ask only cadence's sight holds went off the card"
-        );
-    }
-
-    #[test]
     fn the_access_points_holding_wifis_video_class_are_named_unjudged() {
         let mut held = measure(Class::Apps, 2.0, &["on a, 2 of 3 minutes held", "on b"]);
         held.key = wifi::KEY.to_owned();
@@ -467,20 +443,6 @@ mod tests {
             shown_lines(Class::Cells, &[&said])[1..],
             ["  stuck · IKQ63G: asks go through a look"],
             "a miss said fixed was shown without how its owner mended it"
-        );
-    }
-
-    #[test]
-    fn the_asks_parked_are_named_by_ruling_unjudged() {
-        let held = Measure {
-            key: format!("{}-derived", parked::KEY),
-            target: None,
-            ..measure(Class::Slip, 3.0, &["b95ea57b: 2 asks", "1885d8c5: 1 ask"])
-        };
-        assert_eq!(
-            shown_lines(Class::Slip, &[&held])[1..],
-            ["  b95ea57b: 2 asks", "  1885d8c5: 1 ask"],
-            "the asks parked were counted without naming the rulings they wait on"
         );
     }
 

@@ -4668,6 +4668,9 @@ fn a_refused_thaw_keeps_a_writer_still_frozen_and_lets_one_gone_go() {
     roomy_stepped(&home, &manager);
     let frozen = &home.memory()["frozen"];
     assert_eq!(frozen[0]["pid"], 700, "let go though frozen: {frozen}");
+    let thawed = last_thaw(&home);
+    let outcome = &thawed["outcome"];
+    assert_eq!(outcome, "failed", "a refused thaw said to work: {thawed}");
     // A bus that's down refuses the thaw and the question alike, and one
     // let go then would be frozen for good.
     let unanswering = &manager.unanswering;
@@ -4684,6 +4687,20 @@ fn a_refused_thaw_keeps_a_writer_still_frozen_and_lets_one_gone_go() {
     roomy_stepped(&home, &manager);
     let frozen = &home.memory()["frozen"];
     assert_eq!(frozen, &serde_json::json!([]), "kept though gone: {frozen}");
+    // The refusal is the only sign a thaw was tried, if systemd is wrong.
+    let thawed = last_thaw(&home);
+    let outcome = &thawed["outcome"];
+    assert_eq!(outcome, "kept", "a refused thaw said to work: {thawed}");
+    let reason = thawed["reason"].as_str().unwrap_or_default();
+    let refusal = "its thaw was refused: Unit disk-guard-freeze-700.scope not loaded.";
+    assert!(reason.ends_with(refusal), "the refusal unsaid: {thawed}");
+}
+
+/// The last thaw `home`'s journal holds.
+fn last_thaw(home: &Home) -> serde_json::Value {
+    let journal = home.journal();
+    let mut thaws = journal.into_iter().filter(|line| line["kind"] == "thaw");
+    thaws.next_back().expect("no thaw journalled")
 }
 
 #[test]
@@ -4730,17 +4747,24 @@ fn a_thaw_refused_of_a_writer_still_frozen_is_tried_a_minute_on() {
     assert_eq!(frozen, &serde_json::json!([]), "kept once thawed: {frozen}");
 }
 
-/// The guard of `home`, its memory holding pids 800 and 900 frozen in
-/// scopes of their own beside the 700 `froze_a_writer` left, all three
-/// held by `manager`, and their units, in order.
-fn three_frozen(home: &Home, manager: &Manager, critically_full: bool) -> (Guard, [String; 3]) {
+/// The guard of `home`, its memory holding `count` writers frozen in
+/// scopes of their own, the 700 `froze_a_writer` left and then 800, 900
+/// and on, all held by `manager`, and their units, in order.
+fn frozen_writers(
+    home: &Home,
+    manager: &Manager,
+    critically_full: bool,
+    count: u32,
+) -> (Guard, Vec<String>) {
     drop(froze_a_writer(home, manager));
-    let units = [700, 800, 900].map(|pid| format!("disk-guard-freeze-{pid}.scope"));
+    let pids: Vec<u32> = (0..count).map(|nth| 700 + 100 * nth).collect();
+    let scope_of = |pid: &u32| format!("disk-guard-freeze-{pid}.scope");
+    let units: Vec<_> = pids.iter().map(scope_of).collect();
     memory_rewritten(home, |saved| {
         let first = saved["frozen"][0].clone();
-        for (pid, unit) in [800, 900].into_iter().zip(&units[1..]) {
+        for (pid, unit) in pids.iter().zip(&units).skip(1) {
             let mut writer = first.clone();
-            writer["pid"] = pid.into();
+            writer["pid"] = (*pid).into();
             writer["unit"] = unit.as_str().into();
             saved["frozen"].as_array_mut().unwrap().push(writer);
         }
@@ -4760,7 +4784,7 @@ fn two_unanswered_asks_in_a_step_spare_the_writers_after_them_the_wait() {
     for critically_full in [true, false] {
         let home = Home::new();
         let manager = Manager::default();
-        let (mut guard, units) = three_frozen(&home, &manager, critically_full);
+        let (mut guard, units) = frozen_writers(&home, &manager, critically_full, 3);
         let relaxed = std::sync::atomic::Ordering::Relaxed;
         manager.thaw_fails.store(true, relaxed);
         manager.unanswering.store(2, relaxed);
@@ -4774,9 +4798,11 @@ fn two_unanswered_asks_in_a_step_spare_the_writers_after_them_the_wait() {
         assert!(!thawed, "thawed past the silence");
         let frozen = &home.status()["frozen"];
         assert_eq!(frozen[2]["pid"], 900, "let go though unasked: {frozen}");
-        assert_eq!(asks_by(69.0), 2, "asked again within the minute");
+        assert_eq!(asks_by(69.0), 2, "asked again before its half minute");
         // The one put off is asked half a minute on, on its own.
         assert_eq!(asks_by(70.0), 3, "not asked half a minute on");
+        let last = asked.lock().unwrap().last().cloned();
+        assert_eq!(last.as_ref(), Some(&units[2]), "asked after another");
         assert_eq!(asks_by(100.0), 6, "not all asked a minute on");
     }
 }
@@ -4789,7 +4815,7 @@ fn writers_never_answered_hold_none_after_them_for_good() {
     for silent in [1, 2] {
         let home = Home::new();
         let manager = Manager::default();
-        let (mut guard, units) = three_frozen(&home, &manager, false);
+        let (mut guard, units) = frozen_writers(&home, &manager, false, 3);
         let never_answering = &manager.silent;
         let quiet = units[..silent].iter().cloned();
         never_answering.lock().unwrap().extend(quiet);
@@ -4807,6 +4833,37 @@ fn writers_never_answered_hold_none_after_them_for_good() {
         let pids: Vec<_> = writers.iter().map(|writer| &writer["pid"]).collect();
         let held = &[700, 800][..silent];
         assert_eq!(pids, held, "not thawed after the silent: {frozen}");
+    }
+}
+
+#[test]
+fn a_writer_put_off_is_asked_at_its_next_turn_however_many_never_answer() {
+    // Four units that never answer make two silent pairs, half a minute
+    // apart, and a writer after them put off by each in turn would never
+    // be asked, and so never thawed, room or not.
+    for critically_full in [true, false] {
+        let home = Home::new();
+        let manager = Manager::default();
+        let (mut guard, units) = frozen_writers(&home, &manager, critically_full, 5);
+        let never_answering = &manager.silent;
+        let quiet = units[..4].iter().cloned();
+        never_answering.lock().unwrap().extend(quiet);
+        let relaxed = std::sync::atomic::Ordering::Relaxed;
+        manager.thaw_fails.store(true, relaxed);
+        let asked = &manager.asked;
+        let mut asks_by = |seconds: f64| {
+            guard.step(&resting(seconds), &CALM).unwrap();
+            let fifth = |unit: &&String| **unit == units[4];
+            asked.lock().unwrap().iter().filter(fifth).count()
+        };
+        assert_eq!(asks_by(40.0), 0, "asked past the silence");
+        assert_eq!(asks_by(70.0), 1, "not asked at its next turn");
+        // Asked, it may be put off again, and is asked at the turn after.
+        assert_eq!(asks_by(100.0), 1, "asked past the silence again");
+        assert_eq!(asks_by(130.0), 2, "not asked at its next turn again");
+        let asks = asked.lock().unwrap();
+        let last = &asks[asks.len() - 3..];
+        assert_eq!(last, &units[2..], "asked other than after the second pair");
     }
 }
 

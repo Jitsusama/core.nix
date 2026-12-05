@@ -3,9 +3,9 @@
 //! Every target is a most: lower is better for each of them.
 //!
 //! Long because the rules every measure shares (which leads the hour,
-//! which is held by a miss, how the asks list is read) sit with their
-//! cases, as do the measures too small for a file of their own, and
-//! splitting them would part each rule from its tests.
+//! which is held by a miss) sit with their cases, as do the measures too
+//! small for a file of their own, and splitting them would part each
+//! rule from its tests.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -16,10 +16,8 @@ pub(crate) use owner::first_owner;
 pub(crate) use promised::promised;
 
 use crate::card::one_line;
-use crate::tracking::{self, Tracking};
 
 pub mod apps;
-pub mod at_risk;
 mod balanced;
 mod broken;
 mod card;
@@ -27,7 +25,6 @@ mod carried;
 pub mod causes;
 mod cells;
 pub mod cited;
-pub mod holds;
 pub mod load;
 pub mod locked;
 mod misses;
@@ -40,15 +37,8 @@ mod reports;
 pub mod rounds;
 pub mod ruled;
 pub mod site;
-#[cfg(test)]
-mod slipped;
-mod slips;
 pub mod spent;
-pub mod told_late;
-#[cfg(test)]
-mod tracked;
 pub mod unbilled;
-pub mod unproven;
 pub mod unresolved;
 pub mod way_out;
 pub mod wear;
@@ -72,10 +62,7 @@ pub use misses::{
     hosts_started, ledger, live, said, said_fixed, said_none, spared, untested,
 };
 pub use pains::{keeper, pains, summary};
-pub use parked::parked;
 pub use reports::{REPORTS_SINCE, Report, report, unasked};
-pub use slips::{SLIPS, slips};
-pub use told_late::told_late;
 
 const DAY: i64 = 86_400;
 
@@ -174,21 +161,17 @@ pub fn unread(mut measure: Measure, why: &str) -> Measure {
 /// The measure to move this hour: the first class with one past its
 /// target, and within it the one furthest past. A merge's rounds past five
 /// can't move, so they are filed to its owner apart and never lead; nor
-/// can a date already told late, which stays on the card for its day and
-/// is filed to each owner apart, but never leads, since asking its owner
-/// to steer it each hour moves nothing; nor do the queues, whose worst is
-/// asked apart once a day, nor a cause found again and again, each class
-/// of which is filed with its own owner apart; nor his asks unproven, each
-/// asked of its own cell apart, so a week's backlog of them can't hold
-/// every later class's drag unfiled. A claim of Joel's rule with nothing
+/// do the queues, whose worst is asked apart once a day, nor a cause
+/// found again and again, each class of which is filed with its own
+/// owner apart. A claim of Joel's rule with nothing
 /// behind it is asked of its sender apart, and never leads: only its
 /// sender's answer, its sender replacing it, or its day passing, moves it.
 /// Nor does the loop's own count of red lines, which only sums the others:
 /// leading, it would hide the line that moves it. Nor does a count of the
 /// way the calls go out (the relay, pi's calls and the path), filed to its
 /// keeper apart each hour it is past, so it never takes the place of what
-/// else drags. Nor does a count the card marks as asked of no one, slipped
-/// dates or dates at risk or misses while their asks are off: leading, it
+/// else drags. Nor does a count the card marks as asked of no one, the
+/// misses or the cites while their asks are off: leading, it
 /// would name an owner and ask the orchestrator to steer a line no one is
 /// asked of. Nor does a drive worn past its target: the share used only
 /// rises, so it stays red on the card until the drive is replaced, months
@@ -208,13 +191,13 @@ pub const FIRST_WORK: usize = 3;
 /// November: the card's top three reds are their owners' first work).
 #[must_use]
 pub fn worst(measures: &[Measure], most: usize) -> Vec<&Measure> {
-    let apart = [rounds::FRUITLESS, told_late::KEY, ruled::KEY];
+    let apart = [rounds::FRUITLESS, ruled::KEY];
     let mut past: Vec<(&Measure, f64)> = measures
         .iter()
         .filter(|m| !apart.iter().any(|key| m.key.starts_with(key)))
         .filter(|m| m.key != super::falling::KEY && m.key != causes::KEY)
         .filter(|m| m.key != super::stuck::A_WEEK_KEY && m.key != wear::WORN)
-        .filter(|m| m.key != unproven::KEY && !way_out::on_the_way(&m.key))
+        .filter(|m| !way_out::on_the_way(&m.key))
         .filter(|m| m.class != Class::Queues)
         .filter(|m| !spared::unasked(m))
         .filter_map(|m| m.past().map(|past| (m, past)))
@@ -224,29 +207,9 @@ pub fn worst(measures: &[Measure], most: usize) -> Vec<&Measure> {
     past.into_iter().take(most).map(|(m, _)| m).collect()
 }
 
-/// The measures read from the mesh's messages under `state_home`: the
-/// holds no ask in `asks` dates, over the last two hours, and the claims
-/// of Joel's rule with no word of his, judged over the last day from two
-/// days read. Each reads the messages itself, since each reads a
-/// different span; they're gathered in one call so the hour's gather
-/// stays within clippy's hundred.
-#[must_use]
-pub fn from_mesh(state_home: &std::path::Path, asks: &str, now: i64) -> [Measure; 2] {
-    [
-        holds::read(state_home, asks, now),
-        ruled::read(state_home, now),
-    ]
-}
-
 fn lines(text: &str) -> impl Iterator<Item = Value> + '_ {
     text.lines()
         .filter_map(|line| serde_json::from_str(line).ok())
-}
-
-/// The asks list's lines, each read as its ask, but for a twin beside the
-/// ask it copies, as `tracking::untwinned` leaves out.
-fn asks(text: &str) -> impl Iterator<Item = Value> {
-    tracking::untwinned(lines(text).collect()).into_iter()
 }
 
 fn seconds(value: &Value) -> Option<i64> {
@@ -264,87 +227,7 @@ pub(super) fn count(n: usize) -> f64 {
     f64::from(u32::try_from(n).unwrap_or(u32::MAX))
 }
 
-/// How long Joel's asks in the orchestrator's `asks.jsonl` took to put a
-/// first piece he can use in front of him, as the median in hours over
-/// every ask still open or first reached in the day before `now`. An
-/// open ask counts the hours it has waited so far, so one can't hide by
-/// staying open. A date moved is a new line for the same ask, known by
-/// when it was asked and its words, so each ask counts once. Its first
-/// slice is `first` where the orchestrator wrote one, else `landed`. Only
-/// asks of the kind `which` count, and only his own are held to a target.
-#[must_use]
-pub fn to_first_slice(text: &str, now: i64, which: Tracking) -> Measure {
-    // Each ask, by when and what was asked: its owner, first reaching, and
-    // how its latest line tracks it, since the list re-marks or puts down
-    // an ask by writing it again.
-    type Ask = (String, Option<i64>, Option<Tracking>);
-    let mut by_ask: BTreeMap<(i64, String), Ask> = BTreeMap::new();
-    for ask in asks(text) {
-        let Some(asked) = seconds(&ask["at"]) else {
-            continue;
-        };
-        let reached = seconds(&ask["first"]).or_else(|| seconds(&ask["landed"]));
-        let words = ask["words"].as_str().unwrap_or_default().to_owned();
-        let owner = first_owner(ask["owner"].as_str().unwrap_or_default());
-        let entry = by_ask.entry((asked, words)).or_insert((owner, None, None));
-        entry.1 = match (entry.1, reached) {
-            (Some(a), Some(b)) => Some(a.min(b)),
-            (a, b) => a.or(b),
-        };
-        entry.2 = tracking::of(&ask);
-    }
-    let counted: Vec<(i64, &str, &str, bool)> = by_ask
-        .iter()
-        .filter(|(_, (.., latest))| *latest == Some(which))
-        .filter(|((asked, _), (_, reached, _))| {
-            *asked <= now && reached.is_none_or(|reached| reached > now - DAY)
-        })
-        .map(|((asked, words), (owner, reached, _))| {
-            let until = reached.map_or(now, |reached| reached.min(now));
-            (
-                until - asked,
-                words.as_str(),
-                owner.as_str(),
-                reached.is_none(),
-            )
-        })
-        .collect();
-    let mut hours: Vec<f64> = counted
-        .iter()
-        .map(|(waited, ..)| hours_of(*waited))
-        .collect();
-    hours.sort_by(f64::total_cmp);
-    let mut open: Vec<&(i64, &str, &str, bool)> =
-        counted.iter().filter(|(.., open)| *open).collect();
-    open.sort_by_key(|(waited, ..)| std::cmp::Reverse(*waited));
-    let his = which == Tracking::His;
-    Measure {
-        key: which.key("ask-to-first-slice"),
-        class: Class::Ship,
-        says: if his {
-            "median hours from his ask to a first piece he can use"
-        } else {
-            "median hours from an ask the list set itself to its first piece"
-        }
-        .to_owned(),
-        now: median(&hours),
-        target: his.then_some(4.0),
-        owner: ASKS.to_owned(),
-        behind: open
-            .iter()
-            .take(3)
-            .map(|(waited, words, owner, _)| {
-                format!(
-                    "{} · {owner}, open {:.0} h",
-                    short(words),
-                    hours_of(*waited)
-                )
-            })
-            .collect(),
-    }
-}
-
-/// Who keeps the asks ledger, and so steers how fast asks reach him.
+/// The orchestrator, whom each measure with no owner of its own falls to.
 pub const ASKS: &str = "WCJQSG";
 
 #[expect(clippy::cast_precision_loss, reason = "seconds stay far below 2^52")]
@@ -621,11 +504,6 @@ mod tests {
 
     const NOW: i64 = 1_794_700_000;
 
-    fn open_ask() -> Value {
-        serde_json::json!({"id": "0a1b2c3d", "at": super::slipped::at(NOW - 3 * 3600),
-            "words": "fold", "owner": "F"})
-    }
-
     #[test]
     fn a_long_note_is_cut_short_and_says_so() {
         let long = "held ".repeat(100);
@@ -640,36 +518,6 @@ mod tests {
                 && cut.ends_with(" (cut short)")
                 && notes["lints-off in core"].as_deref() == Some("held"),
             "a long note wasn't cut short, or a short one was: {notes:?}"
-        );
-    }
-
-    #[test]
-    fn a_twin_folded_into_an_ask_doesnt_take_its_wait_off_the_median() {
-        use super::slipped::{list, twin};
-        let open = open_ask();
-        let waited = to_first_slice(
-            &list(&[open.clone(), twin(&open, NOW - 60)]),
-            NOW,
-            Tracking::His,
-        );
-        assert!(
-            (waited.now - 3.0).abs() < 0.01,
-            "a twin closing an open ask took its wait off the median: {waited:?}"
-        );
-    }
-
-    #[test]
-    fn a_twin_folded_into_a_parked_ask_doesnt_unpark_it() {
-        use super::slipped::{list, twin};
-        let mut ruled = open_ask();
-        ruled["parked"] = "a ruling".into();
-        let held = parked(
-            &list(&[ruled.clone(), twin(&ruled, NOW - 60)]),
-            Tracking::His,
-        );
-        assert!(
-            (held.now - 1.0).abs() < 0.01,
-            "a twin closing a parked ask took it off the parked: {held:?}"
         );
     }
 
@@ -705,12 +553,6 @@ mod tests {
             m.says,
             m.target
         );
-    }
-
-    fn at(seconds: i64) -> String {
-        Timestamp::from_second(seconds)
-            .map(|t| t.to_string())
-            .unwrap_or_default()
     }
 
     fn measure(key: &str, class: Class, now: f64, target: Option<f64>) -> Measure {
@@ -822,33 +664,6 @@ mod tests {
     }
 
     #[test]
-    fn a_date_told_late_never_leads_however_far_past_it_is() {
-        let measures = [
-            measure(told_late::KEY, Class::Slip, 3.0, Some(0.0)),
-            measure("dates-told-late-derived", Class::Slip, 5.0, Some(0.0)),
-            measure("far", Class::Clean, 30.0, Some(10.0)),
-        ];
-        assert_eq!(
-            drag(&measures).map(|m| m.key.as_str()),
-            Some("far"),
-            "a date told late, which no one can move now, led the hour"
-        );
-    }
-
-    #[test]
-    fn his_asks_unproven_never_lead_so_a_broken_main_is_still_filed() {
-        let measures = [
-            measure(unproven::KEY, Class::Functional, 300.0, Some(0.0)),
-            measure("broken-on-main", Class::Functional, 1.0, Some(0.0)),
-        ];
-        assert_eq!(
-            drag(&measures).map(|m| m.key.as_str()),
-            Some("broken-on-main"),
-            "his asks unproven, filed apart already, took the drag from a broken main"
-        );
-    }
-
-    #[test]
     fn the_count_of_red_lines_never_leads_over_the_lines_it_counts() {
         let measures = [
             measure(
@@ -877,45 +692,6 @@ mod tests {
             drag(&measures).map(|m| m.key.as_str()),
             Some("broken"),
             "the relay, filed apart, took broken main's place as the lead"
-        );
-    }
-
-    #[test]
-    fn an_ask_counts_until_its_first_slice_and_an_open_one_counts_its_age() {
-        let ask = |words: &str, asked: i64, first: Option<i64>, landed: Option<i64>| {
-            serde_json::json!({
-                "at": at(asked), "words": words, "owner": "Y2YBTS (H6EDLC)",
-                "expected": at(NOW + 3600), "first": first.map(at),
-                "landed": landed.map(at),
-            })
-            .to_string()
-        };
-        let text = [
-            ask("landed whole", NOW - 2 * 3600, None, Some(NOW - 3600)),
-            ask(
-                "a slice first",
-                NOW - 10 * 3600,
-                Some(NOW - 7 * 3600),
-                Some(NOW - 60),
-            ),
-            ask("still open", NOW - 30 * 3600, None, None),
-            ask("still open", NOW - 30 * 3600, None, None), // its date moved
-            ask("long done", NOW - 3 * DAY, None, Some(NOW - 2 * DAY)),
-        ]
-        .join("\n");
-        let m = to_first_slice(&text, NOW, Tracking::His);
-        assert!(
-            (m.now - 3.0).abs() < 0.01,
-            "the median of 1, 3 and 30 hours, got {}",
-            m.now
-        );
-        assert_eq!(m.target, Some(4.0), "within hours");
-        assert_eq!(m.class, Class::Ship, "it's how fast things ship");
-        assert_eq!(m.owner, "WCJQSG", "the asks ledger's keeper steers it");
-        assert_eq!(
-            m.behind,
-            ["still open · Y2YBTS, open 30 h"],
-            "the oldest open asks, each once"
         );
     }
 

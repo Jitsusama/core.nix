@@ -23,19 +23,6 @@ pub enum Tracking {
     Carried,
 }
 
-impl Tracking {
-    /// A measure's key for this kind, from its key for his own asks, so
-    /// his keep the keys they had before the list told kinds apart.
-    #[must_use]
-    pub fn key(self, his: &str) -> String {
-        match self {
-            Self::His => his.to_owned(),
-            Self::Derived => format!("{his}-derived"),
-            Self::Carried => format!("{his}-carried"),
-        }
-    }
-}
-
 /// The kind `ask` is, or none when it was closed without landing, which
 /// the list does to an ask it put down, so it neither waits nor slips. A
 /// kind the list doesn't name is taken as carried, outside his own.

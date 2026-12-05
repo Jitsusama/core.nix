@@ -65,14 +65,20 @@ pub struct Memory {
     /// taken as frozen.
     #[serde(default)]
     pub unfrozen: Vec<(u32, u64, f64)>,
-    /// The frozen writers systemd last didn't say were frozen or not, or
-    /// that weren't asked as two others went unanswered, by unit, with the
-    /// monotonic time it was asked (half a minute earlier for one not
-    /// asked) and why: each is asked again a minute on, not at every step,
-    /// and told of once for each reason. Never saved, as a guard started
-    /// asks afresh.
+    /// The frozen writers systemd last didn't say were frozen or not, by
+    /// unit, with the monotonic time it was asked and why: each is asked
+    /// again a minute on, not at every step, and told of once for each
+    /// reason. Never saved, as a guard started asks afresh.
     #[serde(skip)]
     pub unanswered: std::collections::BTreeMap<String, (f64, String)>,
+    /// The frozen writers put off since they were frozen, as two asks
+    /// before them went unanswered, by unit, with the monotonic time half
+    /// a minute before the last, while that put-off is still to be asked
+    /// after: each is asked half a minute on, whatever else goes
+    /// unanswered then, and told of only once. Never saved, as a guard
+    /// started asks afresh.
+    #[serde(skip)]
+    pub put_off: std::collections::BTreeMap<String, Option<f64>>,
     /// The frozen writers whose thaw systemd refused while calling them
     /// frozen still, by unit, with the monotonic time of the last refusal
     /// and how many there have been: one refused twice or more is tried
@@ -156,6 +162,7 @@ impl Default for Memory {
             spared: Vec::new(),
             unfrozen: Vec::new(),
             unanswered: std::collections::BTreeMap::new(),
+            put_off: std::collections::BTreeMap::new(),
             thaws_refused: std::collections::BTreeMap::new(),
             owners: None,
             emptied: std::collections::BTreeMap::new(),
