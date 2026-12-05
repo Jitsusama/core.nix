@@ -1758,16 +1758,23 @@ Three seams shape a link:
   so how many start on one told carry is the two nodes' to bound,
   not this rule's. Such a start is handed to this machine's node
   as one relayed from that room, and the log names the room that
-  asked and the end whose word let it. Before it is, this end
-  marks that quest as taken from that room for a carry (see A
-  Shared Quest), so that room's handover of it crosses their own
-  link; the mark stands though the start then fails. One that
+  asked and the end whose word let it. Before it is, an end
+  whose link shares quests marks that quest as taken from that
+  room for a carry (see A Shared Quest), so that room's handover
+  of it crosses their own link; one whose link shares none marks
+  nothing and hands the start on all the same. The mark is made
+  again at each such start let, so within the told carry's hour
+  the room's ask puts back one taken away, and it stands though
+  the start then fails. One that
   misses any of these, or whose mark can't be made, is refused
   saying which, and none is started narrower. No
   end writes the mark `maker` yet, so until one does every such start is
   refused, but where an older build kept a line so marked: that
-  stands until its teller tells again or a day passes with no link
-  to it, and may be dated ahead. A carry is told only by
+  stands until a later telling of its teller's is kept in its
+  place or refused for its mark, or a day passes with no link to
+  it, and may be dated ahead; a telling refused for another
+  reason, and one of an end heard as a worker, leave it standing.
+  A carry is told only by
   a node that runs, so with
   the machine that made two rooms asleep no new carry between them
   starts, while one told before it slept still arrives within its
