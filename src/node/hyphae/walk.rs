@@ -57,9 +57,12 @@ const LOOK_READS: u64 = 64 * 1024 * 1024;
 /// under them ([`of_one_quest`]). One more is no one quest's fault
 /// but the store's, which stops the look: a disk that fails under
 /// every quest says nothing of which there are, and each fault may
-/// be one the disk was slow to say. It bounds what a look spends
-/// on quests it then leaves out and charges to no most, too: a
-/// README each, and the entries of each one's folders.
+/// be one the disk was slow to say. So is a look that left any out
+/// and read no quest, however few its store holds ([`none_read`]).
+/// It bounds what a look spends on folders it leaves out and
+/// charges to no most, too: a README whose read failed part way
+/// and the entries walked before a fault, of these and of the one
+/// more that stops it. A README read whole is charged as any is.
 const MOST_LEFT_OUT: usize = 8;
 
 /// What a look is held to, each a most of its own, so a test can hold
@@ -544,19 +547,36 @@ impl Disk for OnDisk {
 }
 
 /// `error` as what stopped a look at the quest `id`, so the log names
-/// where it stopped, and that it was past the folders a look leaves
-/// out where it is a fault that would have left one more.
-fn stopped_at(id: &str, error: Errno) -> io::Error {
+/// where it stopped. Where it is a fault that would have left one
+/// more folder out than a look does, it names those `left_out`
+/// before it too, since that is where the disk is failing.
+fn stopped_at(id: &str, error: Errno, left_out: &[(String, Errno)]) -> io::Error {
     let past = if of_one_quest(error) {
+        let ids: Vec<&str> = left_out.iter().map(|(id, _)| id.as_str()).collect();
         format!(
             ", past the {MOST_LEFT_OUT} folders a look leaves out for a fault of the disk under \
-             them"
+             them ({})",
+            ids.join(", ")
         )
     } else {
         String::new()
     };
     let error = io::Error::from(error);
     io::Error::new(error.kind(), format!("at {id}{past}: {error}"))
+}
+
+/// What stopped a look that left each of `left_out` out and read no
+/// quest: nothing then tells one bad folder from a bad disk, so it
+/// is the store's own fault, each folder named with its own.
+fn none_read(left_out: &[(String, Errno)]) -> io::Error {
+    let named: Vec<String> = left_out
+        .iter()
+        .map(|(id, fault)| format!("{id} ({})", io::Error::from(*fault)))
+        .collect();
+    io::Error::other(format!(
+        "no quest was read, each folder left out for a fault of the disk under it: {}",
+        named.join(", ")
+    ))
 }
 
 /// The record of each quest `store` holds, held to `most`. `read` is
@@ -568,9 +588,9 @@ fn stopped_at(id: &str, error: Errno) -> io::Error {
 /// When the store is there and can't be read now, which says nothing
 /// of what it holds: `read` is then left as it was. A fault of the
 /// disk under one quest leaves its folder out and stops no look, as
-/// far as [`MOST_LEFT_OUT`] of them ([`of_one_quest`]); where any
-/// other fault met at a quest stopped the look, the error names the
-/// quest.
+/// far as [`MOST_LEFT_OUT`] of them ([`of_one_quest`]) and where the
+/// look read a quest beside them ([`none_read`]); where any other
+/// fault met at a quest stopped the look, the error names the quest.
 pub(super) fn index(store: &Path, read: &mut Read, most: &Most) -> io::Result<Indexed> {
     index_by(&OnDisk, store, read, most)
 }
@@ -616,8 +636,11 @@ pub(super) fn index_by(
             Err(fault) if of_one_quest(fault) && look.found.left_out.len() < MOST_LEFT_OUT => {
                 look.leave_out(id, fault);
             }
-            Err(error) => return Err(stopped_at(&id, error)),
+            Err(error) => return Err(stopped_at(&id, error, &look.found.left_out)),
         }
+    }
+    if look.found.records.is_empty() && !look.found.left_out.is_empty() {
+        return Err(none_read(&look.found.left_out));
     }
     let Look { found, kept, .. } = look;
     *read = kept;

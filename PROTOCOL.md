@@ -7893,8 +7893,9 @@ last look couldn't read it, as
 earlier look found: never answered as a store that holds none, nor
 with what it held before. Why it can't goes to the node's log alone.
 A quest whose folder the last look left out for a fault of the disk
-under it ([Hyphae](#hyphae)) is refused in those last words too,
-since nothing then says whether the store holds it.
+under it ([Hyphae](#hyphae)) is refused in those last words too, its
+record and a document of it alike, since nothing then says whether
+the store holds it.
 
 A node that hangs from a machine (`--lends-from`), as a room's does,
 holds the quests its room was given and no others. A quest its index
@@ -10222,12 +10223,21 @@ and `ENOMEM`, and any fault not yet named in either list, as
 names no fault of the system's is taken as `EIO`.
 
 One look leaves out 8 folders. A ninth such fault is the store's own
-and stops the look: a disk that fails under every quest, while the
-store's own folder still lists, says nothing of which quests there
-are, and each fault may be one the disk was slow to say, so a look
-waits on nine at most. What a look reads and walks of a quest it
-then leaves out is charged to no most above, and the 8 bound that
-too: 8 MiB of READMEs and 32,768 entries past them.
+and stops the look, the log naming the eight before it: a disk that
+fails under every quest, while the store's own folder still lists,
+says nothing of which quests there are, and each fault may be one
+the disk was slow to say, so a look waits on nine at most. A look
+that left a folder out and read no quest is the store's own fault
+too, however few folders the store holds, and stops, the log naming
+each folder with its fault: where nothing reads, nothing tells one
+bad folder from a bad disk, so a store of one quest whose folder
+faults is refused whole. A look that left no folder out is read as
+it stands, whatever it found. A README read whole is charged to the
+64 MiB above though its quest is then left out for a fault at its
+documents. What is charged to no most is a README whose read failed
+part way and the entries walked before a fault, of the folders left
+out and of the one more that stops a look: 9 MiB of READMEs and
+36,864 entries at most.
 
 The store's own path is the node's to say and is followed as any
 path the node is given, and a file with two names is the file
@@ -10258,9 +10268,10 @@ there was none. A look under way a minute is a store that stopped
 answering: until it ends, what is held reads as a store that can't
 be read. A look that stops short is one too, and the next is made.
 A store that is there and can't be read, as one whose own folder
-can't be listed or whose disk fails under more folders than a look
-leaves out, leaves the index as it stood and is said in the log once
-while it stays so: only a store that isn't there holds no quest.
+can't be listed, or whose disk fails under more folders than a look
+leaves out or under every quest a look reached, leaves the index as
+it stood and is said in the log once while it stays so: only a store
+that isn't there holds no quest.
 
 The kind is the node's own socket's. The worker socket lists it to
 nobody as a kind, and answers a session that reads the realm by an
