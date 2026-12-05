@@ -76,6 +76,8 @@ enum Asked {
     /// be a connection's first and only ask, so a command a session runs
     /// ends the hold it runs in though it holds no presence.
     EndOwn {},
+    /// The program the asker's own hold starts next ([`own::Naming`]).
+    AgainOwn(own::Naming),
     /// A lane sprouted below the hold the asking process runs in, as the
     /// kernel names it, on a connection of its own: its words, and at most
     /// a folder within that hold's tree.
@@ -136,6 +138,8 @@ enum Said {
     /// The hold it runs in is ending, as it asked: its program is told
     /// to end next.
     Ending,
+    /// The hold it runs in, `held`, starts next with what it named.
+    Named { held: String },
     /// The lane it sprouted started, held on `machine` as `held`.
     Sprouted { machine: String, held: String },
     /// The builder it borrows is being lent, as the machine it borrows
@@ -381,6 +385,12 @@ pub(super) async fn serve<S: Store>(
                 own::end(&shared.held, held).await;
             }
         }
+        Ok(Asked::AgainOwn(naming)) => {
+            let apart = shared.starts_apart;
+            let said = |held: &str| reads::nodes_word(&shared, held);
+            let reply = naming.name(&shared.held, client, &shared.processes, apart, &said);
+            let _ = write(&mut writing, &reply).await;
+        }
         Ok(Asked::Sprout(asked)) => {
             let reply = sprout::sprout(&shared, pid, &asked)
                 .await
@@ -460,8 +470,8 @@ impl<S: Store> Present<'_, S> {
                     Ok(Asked::Watch { .. } | Asked::Cells(_) | Asked::Wanted(_)) => {
                         Err("a watch or a read is asked on a connection of its own".to_owned())
                     }
-                    Ok(Asked::Sprout(_) | Asked::Lend(_)) => {
-                        Err("a sprout or a lend is asked on a connection of its own".to_owned())
+                    Ok(Asked::Sprout(_) | Asked::Lend(_) | Asked::AgainOwn(_)) => {
+                        Err("a sprout, lend or naming asks a connection of its own".to_owned())
                     }
                     Err(_) if reads::First::of(&line).is_some() => {
                         Err("a watch or a read is asked on a connection of its own".to_owned())
