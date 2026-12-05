@@ -4942,11 +4942,26 @@ node next answers. A record that read out of reach and is put back
 as ready when a new link is let in says neither it nor
 `arrives_as_declared` until its node says the machine again,
 however long that node stays silent: what was said before the link
-dropped may be another run's. The node logs the drop, as `tern is
-back in reach: who works there, and whether it keeps the fence an
-arrival declares, go unsaid until its node says its machine again`,
-and a carry there is judged meanwhile as to a node too old to say
-either. What `attended` says tells a node carrying a session there
+dropped may be another run's. A carry there is judged meanwhile as
+to a node too old to say either, so one of a session that didn't run
+strictly fenced is refused where the strict fence there holds no
+agent's session. Where the record had said either word and its node
+has said neither by the link's first keep, a minute on, the node
+logs it once, as `tern is back in reach: who works there, and
+whether it keeps the fence an arrival declares, go unsaid until its
+node says its machine again`; a link that ends within that minute,
+left or dropped by its node, logs it as it ends, since no later
+link finds a word dropped, whether or not the far node had the time
+to answer. A process killed outright within that minute loses the
+line, and so does a link another machine dialled whose way went
+before it ended, since its log crosses that way. The record is put
+back only once a dialled link's wait for its node to take its asks
+is over, so a link dropped while it waits has dropped no word. A
+link made again with a node that answers as it opens and
+stands logs nothing of it; one whose node is slow to answer then,
+as while it restarts, may be logged a moment before its words
+cross.
+What `attended` says tells a node carrying a session there
 whose the arrival is judged to be: the person's where one works, and an
 agent's where none does. It says how the node was started, not what
 it will make of an arrival: a node a person works at still refuses
@@ -5545,9 +5560,9 @@ or preferred, is refused as its node reads it, saying so, at each door
 that places one, a `Start`, one relayed, one weighed ahead by `Takes`
 and a `PlaceToStart`, since the runs in hand are a record a session
 writes, which may move a run and never where a session starts. `Place`
-still answers work naming them, weighed in all else as a start is
-(below), so it may pass a machine full of sessions that a run would be
-sent to.
+still answers work naming them, and weighs it as the run of that work
+is (below), since no start may name them; so an asker that starts
+where `Place` tells it names none.
 
 The runs in hand are a record's word: as old as its harness's last
 write and the link that carried it, and for a record a node is told
@@ -5673,7 +5688,16 @@ start is kept for a run, so nothing would move a burst of them on from
 the tightest room, and its decision's weights say no `keeps`. A
 `"Place"` is weighed as a start is, as it is refused a full machine as
 one is, so among rooms being filled it may name a tighter room than the
-run of that work goes to. A `"PlaceToStart"` answered with another
+run of that work goes to; but one whose work names `cores`, needed or
+preferred, asks where a run would go, since a start is refused for
+naming them, so it is weighed as that run is: it fills nothing, is
+refused no machine for the sessions it holds, and is drawn among the
+machines the run of that work would be. The run is weighed again as it
+arrives, by a draw of its own, and nothing holds the cores between the
+two, so the ask says where a run would go now and promises the run
+nothing. A node older than this weighs such an ask as a start, which
+shows as a `full` miss, one a run is never given. A `"PlaceToStart"`
+answered with another
 machine counts nothing until its `"Start"` arrives, so asks answered
 before the first of their starts arrives are all told the same room,
 past the four. A node
@@ -5724,7 +5748,8 @@ made of promised, judged under the same lock as the starts it counts so
 a burst can't overfill it; never a run's, since a run starts no session
 and takes no worker home, so a full machine still takes one as its
 load allows, though a `"Place"` is refused it as a start is, since a
-spawn starts where `"Place"` tells it; so a run may go to a machine
+spawn starts where `"Place"` tells it, unless its work names `cores`,
+which only a run may; so a run naming none may go to a machine
 `"Place"` said was full) or, for an offer, `{"lives_only": duration}`.
 Placement only
 chooses: a machine says whether work starts there when asked, by its

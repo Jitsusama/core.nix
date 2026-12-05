@@ -1346,9 +1346,13 @@ async fn run_paced(
     // the machine, so a worker's first asks would otherwise be judged as
     // a peer's.
     let began = admitted(&store, &other.machine, worker)?;
-    store::reached(&store, &other.machine);
     let (handed_on, handed) = watch::channel(None);
     let (mut asked, _reaching) = asked_of(starting.as_ref(), &other.machine, handed).await;
+    // Only once that wait is over, with nothing awaited from here to
+    // the end's making: a word it drops is owed a line by that end
+    // alone, so a run dropped while it waited on its node, as for a
+    // new build, has dropped none (round 000015).
+    let unsaid = store::reached(&store, &other.machine);
     let (answering, mut answered) = mpsc::unbounded_channel();
     let (runs, mut run_said) = Runs::new();
     let (starters, mut learned) = started::Starters::new();
@@ -1393,6 +1397,7 @@ async fn run_paced(
         health: health_of(starting.as_ref()),
         declared: declared_of(starting.as_ref()),
         heard_declared: declared_heard::DeclaredHeard::default(),
+        unsaid,
         homed: Homed::new(
             shares.is_some(),
             Here::opening(starting.is_some(), other.releases),
@@ -3226,6 +3231,12 @@ struct End<S: Store> {
     /// What the other machine last declared, kept through a short silence
     /// about it.
     heard_declared: declared_heard::DeclaredHeard,
+    /// Whether the other machine's record was put back as ready with a
+    /// word of its node's dropped ([`store::reached`]), until the first
+    /// keep, which logs it where that node has said neither since, as
+    /// does the link's end where it comes first, left or dropped
+    /// ([`Drop`]), whether or not its node had the time to answer.
+    unsaid: store::Revived,
     /// Whether this end carries quests with the other now.
     homed: Homed,
     _claim: Claim,
@@ -3650,8 +3661,17 @@ impl Handover {
 /// be kept for its time, with nothing to let it go. A node drops its
 /// links on its own runtime, as it stops too, where the watch is
 /// started and ends with the runtime.
+///
+/// It says a node's silence too where the link ended, left or dropped,
+/// before its first keep ([`store::unsaid_still`]): the record keeps
+/// no word by then, so no later link finds one dropped, and it is said
+/// here or never. A link that leaves is dropped as it returns, so this
+/// is every end but a node killed outright, whose line is lost.
 impl<S: Store> Drop for End<S> {
     fn drop(&mut self) {
+        if std::mem::take(&mut self.unsaid) == store::Revived::Unsaid {
+            store::unsaid_still(&self.store, &self.other);
+        }
         if self.waiting.is_empty() || tokio::runtime::Handle::try_current().is_err() {
             return;
         }
@@ -7320,6 +7340,11 @@ impl<S: Store> End<S> {
                 io::ErrorKind::TimedOut,
                 format!("{} has said nothing for {SILENT_AFTER:?}", self.other),
             ));
+        }
+        // A node that answered as the link opened has said its machine
+        // by now; one slow to answer then may be said a moment early.
+        if std::mem::take(&mut self.unsaid) == store::Revived::Unsaid {
+            store::unsaid_still(&self.store, &self.other);
         }
         // A message is sent as the store's watch tells of it, and a watch
         // can miss one and say nothing: a Mac's messages stopped crossing
@@ -15376,6 +15401,10 @@ mod tests {
         let path = dir.path().join("node.sock");
         let listener = tokio::net::UnixListener::bind(&path).expect("the node binds");
         let (skiff, kestrel) = (Memory::default(), Memory::default());
+        let mut before = facts::measure("skiff", &facts::Sources::nowhere());
+        before.state = Readiness::Unreachable;
+        before.attended = facts::Attended::ByAPerson;
+        kestrel.put_machine(&before).expect("a record from before");
         let (near, far) = tokio::io::duplex(1 << 16);
         let _near_end = end(&skiff, "skiff", near);
         let starting = dialled_starting(dir.path(), path);
@@ -15408,6 +15437,21 @@ mod tests {
         assert!(
             kestrel.is_worker("skiff"),
             "skiff is marked a worker before kestrel's node can ask anything of it"
+        );
+        // Round 000015 (F1, F6, F12, F15): skiff's record is put back
+        // as ready, its node's words dropped, only once the wait on
+        // kestrel's node is over, so a link dropped while it waits has
+        // dropped no word that nothing is left to say unsaid.
+        let words: Vec<_> = kestrel
+            .machines()
+            .into_iter()
+            .filter(|one| one.name == "skiff")
+            .map(|one| (one.state, one.attended))
+            .collect();
+        assert_eq!(
+            words,
+            [(Readiness::Unreachable, facts::Attended::ByAPerson)],
+            "its record keeps its node's words while the link waits on the node"
         );
     }
 
@@ -16465,6 +16509,126 @@ mod tests {
             [(facts::Attended::Untold, facts::ArrivalFence::Strict)],
             "ready, it says neither word of its node's until that node says it again"
         );
+    }
+
+    // Round 000057 (F1, F2, F6): the line saying a machine back in
+    // reach has its node's words unsaid was logged as its link was let
+    // in, before its node could say anything, so every link made again
+    // with a current node said it, and no test read it.
+    #[tokio::test(start_paused = true)]
+    async fn a_machine_back_in_reach_is_logged_unsaid_only_where_its_node_stays_silent() {
+        use facts::{ArrivalFence, Attended};
+        const EACH: [&str; 7] = [
+            "kestrel", "tern", "heron", "plover", "osprey", "wren", "gull",
+        ];
+        let skiff = Memory::default();
+        // Osprey, a node too old to say either word, said neither
+        // before its link dropped; kestrel said only who works there,
+        // gull only that it keeps an arrival's fence, the others both.
+        for name in EACH {
+            let mut kept = facts::measure(name, &facts::Sources::nowhere());
+            kept.state = Readiness::Unreachable;
+            if !matches!(name, "osprey" | "gull") {
+                kept.attended = Attended::ByAPerson;
+            }
+            if !matches!(name, "osprey" | "kestrel") {
+                kept.arrival_fence = ArrivalFence::AsDeclared;
+            }
+            skiff.put_machine(&kept).expect("a record from before");
+        }
+        let unsaid = || -> Vec<String> {
+            let said = crate::lines::said().into_iter();
+            said.filter(|line| line.contains("back in reach")).collect()
+        };
+        let words = |store: &Memory, name: &str| {
+            let all = store.machines().into_iter();
+            let one = all.filter(|one| one.name == name);
+            one.map(|one| (one.state, one.attended, one.arrival_fence))
+                .collect::<Vec<_>>()
+        };
+        // Each links again, as far as this end saying its machine.
+        let mut ends = Vec::new();
+        for name in EACH {
+            let (end, far_reading, mut far_writing) = skiff_over(skiff.clone(), |c| c, None);
+            says(&mut far_writing, &opening(name)).await;
+            let mut lines = BufReader::new(far_reading).lines();
+            heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+            ends.push((end, far_writing, lines));
+        }
+        assert_eq!(
+            unsaid(),
+            Vec::<String>::new(),
+            "whether a node stays silent isn't known as its link is let in"
+        );
+        let silent = |name: &str| {
+            format!(
+                "{name} is back in reach: who works there, and whether it keeps the fence an \
+                 arrival declares, go unsaid until its node says its machine again"
+            )
+        };
+        // Gull's link ends within its first minute, its node silent:
+        // its record keeps no word for a later link to find dropped,
+        // so the line is said as the link ends, or never (round
+        // 000013: F1, F7, F10, F13).
+        gone(ends.pop().expect("gull's end")).await;
+        assert_eq!(unsaid(), [silent("gull")], "said as its link ends");
+        // Wren's, silent too, is dropped where it stood, as a node that
+        // stops drops its links, and osprey's ends having never said a
+        // word (round 000014: F1, F2, F5, F8, F11, F13).
+        let (wren, _far_writing, _lines) = ends.pop().expect("wren's end");
+        wren.abort();
+        let _ = wren.await;
+        gone(ends.pop().expect("osprey's end")).await;
+        let ended = [silent("gull"), silent("wren")];
+        assert_eq!(unsaid(), ended, "said of a link dropped, never of no word");
+        // Tern's node says its machine again, both words with it, and
+        // they stand; heron's says only who works there and plover's
+        // only that it keeps an arrival's fence, and a node that says
+        // either speaks. Kestrel's stays silent, as one that has
+        // stopped measuring does.
+        for (at, attended, fence) in [
+            (1, Attended::ByNone, ArrivalFence::AsDeclared),
+            (2, Attended::ByAPerson, ArrivalFence::Strict),
+            (3, Attended::Untold, ArrivalFence::AsDeclared),
+        ] {
+            let mut said = facts::measure(EACH[at], &facts::Sources::nowhere());
+            said.attended = attended;
+            said.arrival_fence = fence;
+            says(&mut ends[at].1, &[Frame::Machine(Box::new(said))]).await;
+            let again = [(Readiness::Ready, attended, fence)];
+            until(&skiff, |store| words(store, EACH[at]) == again).await;
+        }
+        // Tern's link ends within its minute too, its node having
+        // spoken: nothing is said of a node that answered (F4).
+        gone(ends.remove(1)).await;
+        assert_eq!(unsaid(), ended, "no line of a node that answered");
+        // The line is said at the link's first keep, of the one whose
+        // node said a word before and has said none since, and once.
+        for minute in 1..=2 {
+            tokio::time::advance(KEEP_EVERY).await;
+            for (_, _, lines) in &mut ends {
+                heard_until(lines, |frame| matches!(frame, Frame::Machine(_))).await;
+            }
+            assert_eq!(
+                unsaid(),
+                [silent("gull"), silent("wren"), silent("kestrel")],
+                "only a silent node that had said a word, and once (minute {minute})"
+            );
+        }
+        assert_eq!(
+            words(&skiff, "kestrel"),
+            [(Readiness::Ready, Attended::Untold, ArrivalFence::Strict)],
+            "and its words stay unsaid for as long as it is silent"
+        );
+        // Said at its keep, it isn't said again as its link ends.
+        gone(ends.remove(0)).await;
+        assert_eq!(unsaid().len(), 3, "once, at its keep or its end");
+    }
+
+    /// Ends a link as its far end goes, and waits until it has left.
+    async fn gone<T, W, L>((end, writing, lines): (tokio::task::JoinHandle<T>, W, L)) {
+        drop((writing, lines));
+        let _ = end.await;
     }
 
     #[tokio::test]

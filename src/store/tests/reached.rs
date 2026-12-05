@@ -25,7 +25,7 @@ fn a_record_reached_again_says_no_word_of_its_nodes_until_said_again() {
     tern.arrival_fence = ArrivalFence::AsDeclared;
     tern.fences_held = true;
     store.put_machine(&tern).expect("kept");
-    reached(&store, "tern");
+    let _ = reached(&store, "tern");
     assert_eq!(
         words(&store),
         Some((
@@ -37,7 +37,20 @@ fn a_record_reached_again_says_no_word_of_its_nodes_until_said_again() {
         "one that stood ready is left as its node said it"
     );
     out_of_reach(&store, "tern", 7, None);
-    reached(&store, "tern");
+    let _ = reached(&store, "tern");
+    // The whole record, so no other word of it goes by a slip (round
+    // 000057, F5): what it declares is kept, without which no carry
+    // lands there at all.
+    let back = crate::facts::Machine {
+        attended: Attended::Untold,
+        arrival_fence: ArrivalFence::Strict,
+        ..tern.clone()
+    };
+    assert_eq!(
+        store.machines().into_iter().find(|one| one.name == "tern"),
+        Some(back),
+        "back in reach it says all it said but those two words"
+    );
     assert_eq!(
         words(&store),
         Some((
@@ -53,5 +66,29 @@ fn a_record_reached_again_says_no_word_of_its_nodes_until_said_again() {
         words(&store).map(|(_, attended, arrival, _)| (attended, arrival)),
         Some((Attended::ByAPerson, ArrivalFence::AsDeclared)),
         "its node's next word of it stands"
+    );
+}
+
+/// Round 000057 (F1, F2): putting a record back said a line of the
+/// words it dropped, as its link was let in and before its node could
+/// say anything, so every link made again with a current node said
+/// it. The link says it, once it knows its node stays silent.
+#[test]
+fn a_record_put_back_says_no_line_of_the_words_it_drops() {
+    let store = memory::Memory::default();
+    let mut tern = crate::placement::tests::machine("tern", "linux", 32, &[]);
+    tern.attended = Attended::ByNone;
+    tern.arrival_fence = ArrivalFence::AsDeclared;
+    store.put_machine(&tern).expect("kept");
+    out_of_reach(&store, "tern", 7, None);
+    let _ = reached(&store, "tern");
+    let said: Vec<String> = crate::lines::said()
+        .into_iter()
+        .filter(|line| line.contains("back in reach"))
+        .collect();
+    assert_eq!(
+        said,
+        Vec::<String>::new(),
+        "whether its node stays silent isn't known as its link is let in"
     );
 }
