@@ -4947,6 +4947,10 @@ struct Judgements {
     ended: watch::Sender<u64>,
 }
 
+/// The longest an orphan's end waits for a judgement of the sessions
+/// begun once its lane's jobs were read.
+const ORPHAN_JUDGED_WITHIN: Duration = Duration::from_secs(10);
+
 /// The longest an ask that weighs a reopening waits for a judgement of
 /// the sessions begun after it ([`Shared::judged_since_asked`]): the
 /// presence folder waited on a contended disk for seconds on 29
@@ -21760,6 +21764,240 @@ esac
             !runs(holder) && !runs(program),
             "its holder and program are gone"
         );
+    }
+
+    /// HARBOR's presence, held as `e0d4` in `held` and idle, its last
+    /// turn ended at `turned`.
+    fn harbour_says(held: &Path, turned: &str) -> Value {
+        json!({
+            "session": "s-harbour", "addresses": ["HARBOR"],
+            "groups": ["#orchestration/wcjqsg", "#repo/mycelium"],
+            "busy": false, "state": "listening",
+            "at": jiff::Timestamp::now().to_string(),
+            "usage": {"turns": {"last": {"at": turned}}},
+            "quest": "QEST-20261115-HARBOR", "orchestratedBy": "WCJQSG",
+            "fence": "strict", "wake": held.join("e0d4.wake"),
+            "owner": {"pid": 7003, "startTicks": started_at(7003)},
+        })
+    }
+
+    /// Has HARBOR, held as `e0d4` in `held`, end a turn at `turned` and
+    /// idle again, the store told of it, and answers once the node at
+    /// `socket` has judged it so.
+    async fn harbour_turns(store: &Memory, socket: &Path, held: &Path, turned: &'static str) {
+        store.start_here("s-harbour", harbour_says(held, turned), true);
+        let listing = socket.to_path_buf();
+        let seen = tokio::task::spawn_blocking(move || {
+            let mut client = Client::connect(&listing).expect("the client connects");
+            // Nothing tells a client when the node has read a presence, so
+            // it asks again every few milliseconds until it has.
+            loop {
+                let Ok(Ok(Response::Sessions(all))) = client.ask(&Request::Sessions) else {
+                    panic!("the node lists its sessions");
+                };
+                let judged = all.iter().any(|one| {
+                    one.held.as_deref() == Some("e0d4")
+                        && one.presence["usage"]["turns"]["last"]["at"] == turned
+                });
+                if judged {
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        });
+        tokio::time::timeout(PATIENCE, seen)
+            .await
+            .expect("the node judges HARBOR's turn in time")
+            .expect("the client asks");
+    }
+
+    // KP0L6A (494baa94): the jobs are the older of an orphan's end's two
+    // reads, so a session that took up a job while their read waited
+    // was in the sessions and not in the jobs, and read as free.
+    #[tokio::test]
+    async fn an_orphans_end_asked_here_isnt_taken_for_a_lane_that_turned_as_its_jobs_were_read() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let (_node, held, holder, program) = kestrels_start_held(&store, &socket, &[], true).await;
+        let _let_go = LetGo(vec![holder, program]);
+        let (begins, letting_go, lapsed, holding) = leases_held(&store);
+
+        let ending = tokio::spawn({
+            let socket = socket.clone();
+            async move { ends_e0d4_saying(&socket, 7002, Some(hold::end::Tree::Drop)).await }
+        });
+        begun(begins).await.expect("its lane's leases are read");
+        // HARBOR runs a turn and idles again while that read is held,
+        // leaving no lease the read finds, and the node judges it so
+        // meanwhile, as a watch tells it: what the node holds of its
+        // sessions past the read shows an idle lane. The node's own
+        // minute reads the leases too; were the read held here its
+        // own, and the end not yet looked, the end would be taken and
+        // this fail, never pass.
+        harbour_turns(&store, &socket, &held, "2026-11-28T20:05:00Z").await;
+        assert!(
+            !lapsed.load(std::sync::atomic::Ordering::SeqCst),
+            "it turns while the leases' read is held"
+        );
+        letting_go.send(()).expect("the reads are still held");
+        holding.join().expect("the reads are let go");
+
+        let barred = ending.await.expect("its end runs whole");
+        let changed = "busy: HARBOR came or changed in e0d4 since skiff judged its sessions";
+        assert!(
+            barred.as_ref().is_err_and(|why| why.starts_with(changed)),
+            "what it took up meanwhile the read may have missed: {barred:?}"
+        );
+        assert!(runs(holder) && runs(program), "so its hold stands");
+        let ended = ends_e0d4_saying(&socket, 7002, Some(hold::end::Tree::Drop)).await;
+        assert!(
+            ended.is_ok(),
+            "asked again, it standing as it did: {ended:?}"
+        );
+        assert!(
+            !runs(holder) && !runs(program),
+            "its holder and program are gone"
+        );
+    }
+
+    /// Skiff's node, run by no loop, holding HARBOR for real as `e0d4`,
+    /// a start its book says wren's link asked for, its sessions judged
+    /// once as a running node's are: the node, its store, where it
+    /// holds, and the hold's holder and program.
+    fn harbour_held_by_skiff(dir: &Path) -> (Shared<Memory>, Memory, PathBuf, (u32, u32)) {
+        let at = jiff::Timestamp::now().as_millisecond();
+        let started = json!({"at": at, "by": {"Agent": "fence"}, "started_by": "HARBOR",
+                             "machine": "skiff", "held": "e0d4", "relayed_from": "wren"});
+        fs::write(dir.join("starts.jsonl"), format!("{started}\n")).expect("a book");
+        let store = Memory::default();
+        let processes = Processes::Folder("/nowhere/proc".into()).unattended();
+        let mut skiff = holding_skiff(dir, store.clone(), None, processes);
+        skiff.client = Some(1);
+        skiff.held = dir.join("held");
+        let held = skiff.held.clone();
+        let running = holds_for_real(&held, "e0d4");
+        store.start_here(
+            "s-harbour",
+            harbour_says(&held, "2026-11-28T20:00:00Z"),
+            true,
+        );
+        skiff.read_sessions();
+        let listed = skiff.lock().state.sessions();
+        assert!(
+            listed.iter().any(|one| one.held.as_deref() == Some("e0d4")),
+            "skiff sees HARBOR in its hold: {listed:?}"
+        );
+        (skiff, store, held, running)
+    }
+
+    /// What `skiff` answers the end of `e0d4` relayed from wren for
+    /// KESTRL, its starter, as ended.
+    async fn ends_e0d4_from_afar(skiff: Shared<Memory>) -> Reply {
+        let orphaned = hold::end::Orphaned {
+            starter: "KESTRL".to_owned(),
+            ender: "OSPHT4".to_owned(),
+            hypha: "QEST-20261120-KESTRL".to_owned(),
+            tree: hold::end::Tree::Pushed,
+        };
+        skiff
+            .end_start("e0d4", "wren", "HARBOR", Some(&orphaned))
+            .await
+    }
+
+    #[tokio::test]
+    async fn an_orphans_end_from_afar_isnt_taken_for_a_lane_whose_turn_wasnt_judged_yet() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, store, held, (holder, program)) = harbour_held_by_skiff(dir.path());
+        let _let_go = LetGo(vec![holder, program]);
+        let (begins, letting_go, lapsed, holding) = leases_held(&store);
+
+        let ending = tokio::spawn(ends_e0d4_from_afar(skiff.clone()));
+        begun(begins).await.expect("its lane's leases are read");
+        // Its lane runs a turn and idles again while that read is held.
+        // The store is told of it, and no judgement of the node's has
+        // taken it up: what the node holds of its sessions past the
+        // read is as it was before it.
+        store.start_here(
+            "s-harbour",
+            harbour_says(&held, "2026-11-28T20:05:00Z"),
+            true,
+        );
+        assert!(
+            !lapsed.load(std::sync::atomic::Ordering::SeqCst),
+            "it turns while the leases' read is held"
+        );
+        letting_go.send(()).expect("the reads are still held");
+        holding.join().expect("the reads are let go");
+
+        let barred = ending.await.expect("its end runs whole");
+        let changed = "busy: HARBOR came or changed in e0d4 since skiff judged its sessions";
+        assert!(
+            barred.as_ref().is_err_and(|why| why.starts_with(changed)),
+            "what it took up meanwhile the read may have missed: {barred:?}"
+        );
+        assert!(runs(holder) && runs(program), "so its hold stands");
+        // Asked again, a beat of its presence and a session outside the
+        // hold that ran a turn come between the looks, and bar nothing.
+        store.start_here(
+            "s-harbour",
+            harbour_says(&held, "2026-11-28T20:05:00Z"),
+            true,
+        );
+        let gull = json!({
+            "session": "s-gull", "addresses": ["GULLXX"], "busy": false, "state": "listening",
+            "at": jiff::Timestamp::now().to_string(),
+            "usage": {"turns": {"last": {"at": "2026-11-28T20:06:00Z"}}},
+        });
+        store.start_here("s-gull", gull, true);
+        let ended = ends_e0d4_from_afar(skiff).await;
+        assert!(ended.is_ok(), "it standing as it did: {ended:?}");
+        assert!(
+            !runs(holder) && !runs(program),
+            "its holder and program are gone"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_orphans_end_isnt_taken_while_its_sessions_arent_judged_past_its_jobs_read() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, store, _held, (holder, program)) = harbour_held_by_skiff(dir.path());
+        let _let_go = LetGo(vec![holder, program]);
+        let (begins, letting_go, _lapsed, holding) = leases_held(&store);
+        let ending = tokio::spawn(ends_e0d4_from_afar(skiff));
+        begun(begins).await.expect("its lane's leases are read");
+        // From here on a disk too busy to open the presences holds every
+        // judgement, until the end has answered or a while has passed,
+        // so nothing waits on it for good.
+        let (begin, judging) = std::sync::mpsc::channel();
+        let reads = store.hold_presences(begin);
+        let (answered, answers) = std::sync::mpsc::channel::<()>();
+        let releasing = std::thread::spawn(move || {
+            let _ = answers.recv_timeout(2 * PATIENCE);
+            drop(reads);
+        });
+        letting_go.send(()).expect("the reads are still held");
+        holding.join().expect("the reads are let go");
+        begun(judging)
+            .await
+            .expect("its sessions are judged again past the jobs' read");
+        // As long passes as an orphan's end waits for a judgement, and
+        // no longer: less than a relaying node waits for its answer.
+        tokio::time::pause();
+        tokio::time::advance(ORPHAN_JUDGED_WITHIN + Duration::from_millis(1)).await;
+        tokio::time::resume();
+
+        let barred = ending.await.expect("its end runs whole");
+        answered
+            .send(())
+            .expect("it answered while the judgement was held");
+        releasing.join().expect("the judgement is let go");
+        let unjudged = "unreachable: the sessions on skiff weren't judged again within 10 s";
+        assert!(
+            barred.as_ref().is_err_and(|why| why.starts_with(unjudged)),
+            "whether its lane turned meanwhile can't be told: {barred:?}"
+        );
+        assert!(runs(holder) && runs(program), "so its hold stands");
     }
 
     /// A node on `socket` as [`orchestrated_in`] runs it, keeping its
