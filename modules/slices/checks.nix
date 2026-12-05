@@ -93,32 +93,86 @@
   # app.slice and agents.slice swap out stays compressed in memory, never
   # on the disk, so what Joel comes back to faults back without waiting
   # on it, and the sessions don't fill the disk's queue with their swap.
-  # agents.slice's share of that pool keeps no ceiling of its own, since
-  # one costs a statistics flush on every page it stores (nixos.nix).
+  # agents.slice's share of that pool keeps no ceiling, of its own or from
+  # a slice above it, since the kernel checks every ceiling from a slice
+  # up to the root and one finite anywhere costs a statistics flush on
+  # every folio it stores (nixos.nix). Only a ceiling of infinity is the
+  # same as none: one of 0 flushes nothing but turns every page away,
+  # which with writeback off leaves the sessions nothing to swap to. The
+  # message names each clause that failed, since one line covers nine.
   session-memory-is-protected =
     let
+      ceilingSaid = "agents.slice, or a slice above it, holds the compressed pool to a ceiling";
+      # What fails in a machine's systemd settings, each clause said.
+      failing =
+        systemd:
+        let
+          above = kind: [
+            systemd.slices.user.sliceConfig.${kind} or null
+            systemd.slices."user-".sliceConfig.${kind} or null
+            systemd.services."user@".serviceConfig.${kind} or null
+          ];
+          same = floors: lib.all (floor: floor != null && floor == lib.head floors) floors;
+          unbounded = ceiling: ceiling == null || ceiling == "infinity";
+          inherit (systemd.user.slices) session app;
+          agents = systemd.user.slices.agents.sliceConfig;
+          keeps = slice: (slice.MemoryZSwapWriteback or true) == false;
+          ceilings = [ (agents.MemoryZSwapMax or null) ] ++ above "MemoryZSwapMax";
+          clauses = [
+            {
+              held = same (above "MemoryMin");
+              said = "the slices above lack one hard floor, the same at each";
+            }
+            {
+              held = same (above "MemoryLow");
+              said = "the slices above lack one soft floor, the same at each";
+            }
+            {
+              held = session.sliceConfig ? MemoryMin;
+              said = "session.slice has no hard floor";
+            }
+            {
+              held = app.sliceConfig ? MemoryMin;
+              said = "app.slice has no hard floor";
+            }
+            {
+              held = agents ? MemoryLow;
+              said = "agents.slice has no soft floor";
+            }
+            {
+              held = keeps session.sliceConfig;
+              said = "session.slice writes its swap to the disk";
+            }
+            {
+              held = keeps app.sliceConfig;
+              said = "app.slice writes its swap to the disk";
+            }
+            {
+              held = keeps agents;
+              said = "agents.slice writes its swap to the disk";
+            }
+            {
+              held = lib.all unbounded ceilings;
+              said = ceilingSaid;
+            }
+          ];
+        in
+        map (clause: clause.said) (lib.filter (clause: !clause.held) clauses);
       inherit (graphical.config) systemd;
-      above = kind: [
-        systemd.slices.user.sliceConfig.${kind} or null
-        systemd.slices."user-".sliceConfig.${kind} or null
-        systemd.services."user@".serviceConfig.${kind} or null
-      ];
-      same = floors: lib.all (floor: floor != null && floor == lib.head floors) floors;
-      agents = systemd.user.slices.agents.sliceConfig;
+      # The machine's own settings with one ceiling put in, so the clause
+      # is seen refusing a ceiling above agents.slice and taking infinity.
+      given = path: value: failing (lib.recursiveUpdate systemd (lib.setAttrByPath path value));
+      refused =
+        given [ "slices" "user" "sliceConfig" "MemoryZSwapMax" ] "1G" == [ ceilingSaid ]
+        && given [ "services" "user@" "serviceConfig" "MemoryZSwapMax" ] 0 == [ ceilingSaid ]
+        && given [ "user" "slices" "agents" "sliceConfig" "MemoryZSwapMax" ] "infinity" == [ ];
+      failed =
+        failing systemd
+        ++ lib.optional (!refused) "the ceiling clause misjudges a ceiling put in to test it";
     in
     holds "session-memory-is-protected"
-      "A slice above session.slice, app.slice or agents.slice lacks its memory floor, so they have none, or session.slice, app.slice or agents.slice writes what it swaps out to the disk, or agents.slice holds its share of the compressed pool to a ceiling."
-      (
-        same (above "MemoryMin")
-        && same (above "MemoryLow")
-        && systemd.user.slices.session.sliceConfig ? MemoryMin
-        && systemd.user.slices.app.sliceConfig ? MemoryMin
-        && agents ? MemoryLow
-        && (systemd.user.slices.session.sliceConfig.MemoryZSwapWriteback or true) == false
-        && (systemd.user.slices.app.sliceConfig.MemoryZSwapWriteback or true) == false
-        && (agents.MemoryZSwapWriteback or true) == false
-        && !(agents ? MemoryZSwapMax)
-      );
+      "Session, app and agents memory isn't protected as declared: ${lib.concatStringsSep "; " failed}."
+      (failed == [ ]);
 
   # The compositor and the shell are how Joel drives the machine, so inside
   # session.slice they come first and keep hard floors of their own. A floor
