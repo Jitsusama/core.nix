@@ -963,11 +963,11 @@ Three seams shape a link:
   comes for in its own time is let go then, and this
   node's log names it. A home node that ends the link itself, as
   when its line leaves the links file, keeps what waits as a link
-  that drops does, for a line put back. It keeps it so as it lets
-  go a machine it made, too, which no link comes for, so each is
-  let go at its own time and named; a machine made under that name
-  within that time is linked as the worker's next link is, and
-  takes it up. What is kept is in the node's memory, as the line
+  that drops does, for a line put back. As it lets go a machine it
+  made, no link comes for what waited, so that goes with the
+  machine, named in this node's log, and a machine made under that
+  name after takes none of it up. What is kept is in the node's
+  memory, as the line
   that names it says: a home node that stops keeps none of it, so
   the worker says again over the next link only what it sent in the
   minute before it was last heard, and one that had waited longer

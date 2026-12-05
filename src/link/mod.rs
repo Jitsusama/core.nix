@@ -2585,22 +2585,27 @@ impl Handover {
 ///
 /// A node drops a link so in two more places, which nothing here can
 /// tell from that one. It lets go a machine it made as that machine's
-/// link stands: no link comes for what waited, so the watch lets each
-/// go at its own time and says it, unless a machine made under the
-/// same name links within that time, which takes it up as a worker's
-/// next link. And it stops: what is kept goes with its memory and
-/// the watch with its runtime, so the line that names what waited
-/// says it is kept while the node runs, which is all that is true
-/// of it then.
+/// link stands: the machine then leaves the realm and no link comes
+/// for what waited, so the node lets it go with the machine and says
+/// so ([`let_go_with_its_machine`]), rather than leave it for a
+/// machine made under the same name to take up as its own. And it
+/// stops: what is kept goes with its memory and the watch with its
+/// runtime, so the line that names what waited says it is kept while
+/// the node runs, which is all that is true of it then.
+///
+/// What is kept is let go by the machine's watch, which runs as a
+/// task. So a link dropped off any runtime keeps nothing: no watch
+/// could be started for it, and what it kept would stand, said to
+/// be kept for its time, with nothing to let it go. A node drops its
+/// links on its own runtime, as it stops too, where the watch is
+/// started and ends with the runtime.
 impl<S: Store> Drop for End<S> {
     fn drop(&mut self) {
-        let waited = self.leave_waiting();
-        // The watch runs as a task, so only where there is a runtime
-        // to start it on; a node drops its links on its own, stopping
-        // too, so this is only against a drop off any.
-        if !waited.is_empty() && tokio::runtime::Handle::try_current().is_ok() {
-            self.watch_left(Vec::new(), waited);
+        if self.waiting.is_empty() || tokio::runtime::Handle::try_current().is_err() {
+            return;
         }
+        let waited = self.leave_waiting();
+        self.watch_left(Vec::new(), waited);
     }
 }
 
@@ -6620,6 +6625,27 @@ fn kept_refused(record: &str, other: &str, error: &io::Error) -> String {
         crate::declared::controls_escaped(record),
         crate::declared::controls_escaped(&error.to_string())
     )
+}
+
+/// Lets go, and says, all that is kept for `machine` of what waited
+/// as its links ended, as the node that made the machine lets it go:
+/// it has left the realm, so no link of its comes to take any up,
+/// and one made under its name after is another machine, whose
+/// sessions never said these. The machine's watch finds none left at
+/// each one's time and says nothing more of them.
+pub(crate) fn let_go_with_its_machine(store: &impl Store, machine: &str) {
+    let gone = store.take_waited(machine, None);
+    if gone.is_empty() {
+        return;
+    }
+    let ids: Vec<String> = gone.iter().map(|(_, id, _)| cut(id)).collect();
+    said!(
+        "{} of {machine}'s messages waited for a presence as its link ended, and \
+         {machine} has left the realm, let go by this node, which made it, so they \
+         aren't taken: {}",
+        ids.len(),
+        ids.join(", ")
+    );
 }
 
 /// Settles what the links with `machine`, a worker, left as they

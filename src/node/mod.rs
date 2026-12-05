@@ -14196,7 +14196,11 @@ impl<S: Store> Shared<S> {
     /// left and let go of its sessions. Said whole under the bookings'
     /// lock, so a make booked meanwhile ([`Shared::book_for`]) forgets it
     /// after rather than finding its record stamped. The store's claim is
-    /// only tried, so nothing here waits under the lock.
+    /// only tried, so nothing here waits under the lock. What waited as
+    /// its links ended goes with it, and is said
+    /// ([`link::let_go_with_its_machine`]): its link was dropped just
+    /// before, or left, either of which kept what waited for a next link
+    /// that a machine let go never makes.
     fn leaves(&self, made: &Made, at: jiff::Timestamp) -> bool {
         let inner = self.lock();
         let ours = inner
@@ -14205,6 +14209,7 @@ impl<S: Store> Shared<S> {
             .is_none_or(|(place, _)| *place == made.place);
         if ours {
             store::left(&self.store, &made.machine, at);
+            link::let_go_with_its_machine(&self.store, &made.machine);
         }
         drop(inner);
         ours
