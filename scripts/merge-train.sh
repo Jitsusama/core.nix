@@ -365,6 +365,20 @@ land_train() {
       "again, which signs it." >&2
     exit 1
   fi
+  # A train made elsewhere lands as the gate lets it, and a checkout
+  # that signs asks no more of it than a header on each merge, which
+  # this checkout didn't write: until 5 December 2026 landing called
+  # such a train signed just as it does one made here. The record is of
+  # tips this checkout pushed, so one it lost, or a clone that never
+  # made a train, says the same of a train made here. A train with no
+  # merge signed has no header to doubt. It is read here, before main
+  # moves, so nothing after that can fail for it.
+  local only=""
+  if [[ ${among%% *} != 0 ]] && ! grep -qxF "${tip}" "${trains_made}" 2> /dev/null; then
+    only=" This checkout has no record of making this train, so all it"
+    only+=" knows of those merges is their headers, which anyone who can"
+    only+=" push a branch can write."
+  fi
   git show origin/main:scripts/merge-gate.sh | bash -s -- "${tip}"
   if ! git push -q origin "${tip}:refs/heads/main"; then
     echo "merge-train: main moved while the gate judged ${tip:0:12}, so it" \
@@ -373,16 +387,8 @@ land_train() {
   fi
   git push -q origin --delete "train/${tip:0:12}" ||
     echo "merge-train: couldn't delete train/${tip:0:12}; it's spent." >&2
-  # A train made elsewhere lands as the gate lets it, and a checkout
-  # that signs asks no more of it than a header on each merge, which
-  # this checkout didn't write: until 5 December 2026 landing called
-  # such a train signed just as it does one made here.
-  local -a only=()
-  grep -qxF "${tip}" "${trains_made}" 2> /dev/null ||
-    only=("This checkout didn't make this train, so that is only what its"
-      "headers say, which anyone who can push a branch can write.")
   echo "merge-train: main is now ${tip:0:12}, each rider's head in it as" \
-    "made, ${signed_as}." "${only[@]}"
+    "made, ${signed_as}.${only}"
 }
 
 case ${verb} in
