@@ -77,6 +77,19 @@ fn the_hour_counts_which_cells_its_pains_went_to_and_which_left_one_unanswered_p
     let mut void_now = sent("i", "FIT002", 50 * minute);
     void_now.void = true;
     let lost = sent("j", "ABC123", 2 * 24 * 60 * minute);
+    // A stall is the listener's own account and a carried pain another
+    // line's, so neither is his to be answered; one said in a cell kept
+    // apart is never told to the keeper, whose card this is.
+    let mut stall = sent("k", "STALL1", 90 * minute);
+    stall.kinds = vec![stalled::KIND.into()];
+    let mut stall_now = sent("l", "STALL1", 10 * minute);
+    stall_now.kinds = vec![stalled::KIND.into()];
+    let mut carried = sent("m", "CARRY1", 90 * minute);
+    carried.carried = true;
+    let mut apart = sent("n", "APART1", 90 * minute);
+    apart.apart_at = Some(AT - 90 * minute);
+    let mut apart_now = sent("o", "APART1", 10 * minute);
+    apart_now.apart_at = Some(AT - 10 * minute);
     let kept = [
         sent("a", "ABC123", 10 * minute),
         sent("b", "abc123", 90 * minute),
@@ -88,6 +101,11 @@ fn the_hour_counts_which_cells_its_pains_went_to_and_which_left_one_unanswered_p
         void,
         void_now,
         lost,
+        stall,
+        stall_now,
+        carried,
+        apart,
+        apart_now,
     ];
     let hour = hour_of(&kept, AT);
     let counted = |cells: &[(&str, usize)]| -> BTreeMap<String, usize> {
@@ -100,19 +118,46 @@ fn the_hour_counts_which_cells_its_pains_went_to_and_which_left_one_unanswered_p
         hour.sent_to,
         counted(&[("ABC123", 1), ("FIT002", 1), ("GHI789", 1), ("ORCH01", 1)]),
         "the pains sent in the hour weren't counted by the cell each went to, whenever he \
-         said them and the void's among them: {hour:?}"
+         said them and the void's among them, with no stall and none kept apart: {hour:?}"
     );
     assert_eq!(
         hour.unanswered,
         counted(&[("ABC123", 1), ("FIT002", 1)]),
         "a cell sent a pain over an hour ago that nobody took up or closed wasn't the one \
          counted, once however its address is spelled, the void's however old and a lost \
-         one left to the lost: {hour:?}"
+         one left to the lost, with no stall, none carried and none kept apart: {hour:?}"
     );
     assert_eq!(
         (hour.lost, hour.open),
-        (1, 5),
-        "the void's pains moved the card's own counts: {hour:?}"
+        (1, 7),
+        "the void's pains, a stall or a carried one moved the card's own counts, or the \
+         two kept apart left them: {hour:?}"
+    );
+}
+
+/// A pain keeps the address it was sent to, and a cell may have changed
+/// its own since.
+#[test]
+fn the_hours_cells_are_counted_under_the_address_each_has_now() {
+    let sent = |entry: &str, to: &str| {
+        let mut heard = pain(entry, "nobody answered this", 1);
+        heard.to = Some(to.into());
+        heard.routed_at = Some(AT - 2 * HOUR_MS);
+        heard
+    };
+    let kept = [
+        sent("a", "old001"),
+        sent("b", "OLD001"),
+        sent("c", "NEW001"),
+        sent("d", "ABC123"),
+    ];
+    let renamed = BTreeMap::from([("OLD001".to_owned(), "new001".to_owned())]);
+    let hour = counted::at_addresses_now(hour_of(&kept, AT), &renamed);
+    let unanswered: Vec<(String, usize)> = hour.unanswered.into_iter().collect();
+    assert_eq!(
+        unanswered,
+        [("ABC123".to_owned(), 1), ("NEW001".to_owned(), 3)],
+        "a cell was named by an address it has no longer, or twice"
     );
 }
 

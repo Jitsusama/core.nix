@@ -24,7 +24,7 @@ use std::path::Path;
 pub const NAMED_AT_MOST: usize = 5;
 
 /// How many pains the ledgers' keeper's note names; it says how many more
-/// there were.
+/// wait for a note of their own.
 pub const NOTED_AT_MOST: usize = 15;
 
 /// His words are cut to this many characters in a finding.
@@ -618,28 +618,50 @@ fn line(n: usize, pain: &Heard, to: &str, cells: &BTreeMap<String, Cell>, offset
     )
 }
 
+/// The pains of `pains` one keeper's note names: the `NOTED_AT_MOST` he
+/// said longest ago, the worst of them first. The rest wait for a note
+/// of their own, since a note joins the thread of each pain it names and
+/// no other's, so one marked as gone to the keeper in a note that didn't
+/// name it could be taken up by no answer. The oldest are named whatever
+/// their hits, since the keeper is asked only of a pain said within the
+/// day: one left waiting past that would be sent to no one, so those
+/// left are the ones with the longest still to wait.
+pub fn noted<'a>(pains: &[&'a Heard]) -> Vec<&'a Heard> {
+    let mut named = pains.to_vec();
+    named.sort_by_key(|pain| pain.at);
+    named.truncate(NOTED_AT_MOST);
+    named.sort_by_key(|pain| (std::cmp::Reverse(pain.hits), pain.at));
+    named
+}
+
 /// The note the ledgers' keeper is asked of pains no owner has, each
 /// heard hours after he said it, so it went to no one else, its owner
-/// long moved on: the worst first, at most `NOTED_AT_MOST` of them. It
-/// holds none an owner was sent, which that owner answers.
+/// long moved on: those [`noted`] picks of them. It holds none an owner
+/// was sent, which that owner answers. An answer to it takes up each
+/// pain it names as the answerer's (landed.rs), so it says to send a
+/// pain on to its owner rather than name one in an answer, which would
+/// leave it the keeper's and reach nobody; on 5 December its words asked
+/// for an owner named, and the keeper was told by hand not to.
 pub fn ledger_note(pains: &[&Heard], cells: &BTreeMap<String, Cell>, offset_s: i64) -> String {
     let count = pains.len();
-    let mut ranked = pains.to_vec();
-    ranked.sort_by_key(|pain| (std::cmp::Reverse(pain.hits), pain.at));
     let (noun, each) = if count == 1 {
         ("pain", "it")
     } else {
         ("pains", "each")
     };
     let mut said = format!(
-        "{count} {noun} heard from Joel {FOR_THE_KEEPER}: name an owner for {each} or take it:"
+        "{count} {noun} heard from Joel {FOR_THE_KEEPER}: take {each}, or send it on to its \
+         owner naming its #entry. An answer to this note takes up every pain it names as \
+         yours, so one that only names an owner reaches nobody. Where a pain has a misses \
+         line, pain-points test --miss AT --owner CELL gives the line to its owner, AT being \
+         the time said here:"
     );
-    for (n, pain) in ranked.iter().take(NOTED_AT_MOST).enumerate() {
+    for (n, pain) in noted(pains).iter().enumerate() {
         said += &line(n, pain, "", cells, offset_s);
     }
     if count > NOTED_AT_MOST {
         let more = count - NOTED_AT_MOST;
-        said = format!("{said}\nAnd {more} more, in pain-points' heard.jsonl.");
+        said = format!("{said}\nAnd {more} more, in a note of their own after this one.");
     }
     said
 }
