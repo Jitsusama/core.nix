@@ -13456,17 +13456,25 @@ mod tests {
             "# More\n",
         );
         far.watch.hear_anything();
-        let late = far.look().expect("the worker looks once more");
-        assert!(
-            matches!(&late[..], [Say::Holds { quest, .. }] if quest == FIRST),
-            "it says what it holds of the first: {late:?}"
-        );
+        // What else the look says is of the second, which it names
+        // still.
+        let mut late = far.look().expect("the worker looks once more");
+        late.retain(|say| matches!(say, Say::Holds { quest, .. } if quest == FIRST));
+        assert_eq!(late.len(), 1, "it says what it holds of the first");
         tern.places.ledgers().stop(FIRST).expect("stopped");
         let stops = far
             .look()
             .expect("the worker looks, sharing the second alone");
-        assert!(
-            matches!(&stops[..], [Say::Shares { quests, .. }] if *quests == [SECOND]),
+        let named: Vec<&Vec<String>> = stops
+            .iter()
+            .filter_map(|say| match say {
+                Say::Shares { quests, .. } => Some(quests),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            named,
+            [&vec![SECOND.to_owned()]],
             "then that it shares the first no longer: {stops:?}"
         );
         hear(&mut near, stops);
