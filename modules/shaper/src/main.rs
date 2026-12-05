@@ -403,6 +403,8 @@ struct Shaped {
     /// network's traffic, which the link sends as well.
     sent_read: Option<(u64, Instant)>,
     sent_told: Option<(u64, Instant)>,
+    /// What the upload has sent by class at its last good read.
+    sent: Option<qdisc::Sent>,
     /// How the upload is split between its lanes, what was put on its
     /// classes, when it was last split, and what Joel's CAKE's tins sent.
     lanes: lanes::Lanes,
@@ -520,8 +522,9 @@ impl Shaped {
         if let Some(now) = up.as_deref().and_then(held::drops) {
             self.dropped += since(self.drops.replace(now), now);
         }
-        if let Some(sent) = up.and_then(|json| qdisc::shaped_bytes(&json)) {
-            self.sent_read = Some((sent, Instant::now()));
+        if let Some(sent) = up.as_deref().and_then(qdisc::sent) {
+            self.sent_read = Some((sent.all, Instant::now()));
+            self.sent = Some(sent);
         }
     }
 
@@ -779,6 +782,7 @@ fn start(
         },
         sent_read: None,
         sent_told: None,
+        sent: None,
         lanes,
         split,
         split_at: None,
@@ -2936,6 +2940,10 @@ struct LinkStatus {
     /// machine's and so the same on each link (src/classes/agents.rs).
     #[serde(default)]
     agents: classes::agents::Said,
+    /// What the upload has sent across the connection, all told and by
+    /// class, in bytes, for a program to read a minute's by difference.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sent: Option<qdisc::Sent>,
 }
 
 fn write_status(
@@ -2964,6 +2972,7 @@ fn write_status(
             lanes: s.lanes.said(&s.split).map(|said| s.relayed.onto(said)),
             room: s.room.held(),
             agents: agents.clone(),
+            sent: s.sent,
         })
         .collect();
     let path = runtime.join("status.json");
