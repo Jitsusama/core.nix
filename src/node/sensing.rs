@@ -38,9 +38,20 @@
 //! fenced or room lane reads what other cells want. Each sense taken,
 //! lowered or refused is said once in the node's log with its asker,
 //! whose address is its own word, so it is said escaped and cut to
-//! [`LONGEST_SAID`] bytes. A cell's senses may add [`MOST_SAID`] lines
-//! to the log in a minute; a change past that isn't taken until the
-//! minute turns, so what is taken is always what was said.
+//! [`LONGEST_SAID`] bytes.
+//!
+//! What senses say is bounded ([`Pace`]): a cell's may add
+//! [`MOST_SAID`] lines to the log in any minute, and all cells'
+//! together [`MOST_SAID_ALL`], however many presences are laid. A
+//! sense newly taken or refused past either isn't taken until there
+//! is room, so what is taken is always what was said. A lowering is
+//! never so held, since it may be the fence's doing: it is made at
+//! once, and where there is no room to say each, one line a gathering
+//! says how many went. A cell's bound is counted by the session its
+//! presence names, its own word, so it holds between cells that write
+//! their own presence and no further; the bound across all cells is
+//! the one that holds whoever writes, and a writer that spends it
+//! keeps others' new senses from being taken, never their lowering.
 //!
 //! The node reads no source and holds no credential here. It gathers as
 //! the sessions change and at most once a [`GATHERED_EVERY`]. The node
@@ -60,7 +71,7 @@
 //! the kind (`sense::asked`), so what one cell can cost a gathering is
 //! bounded by that file, and what it can hold by the grammar.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -83,16 +94,28 @@ pub(super) const KIND: &str = sense::WANTED;
 /// second, and a sense said shows within this of the node reading it.
 const GATHERED_EVERY: Duration = Duration::from_secs(1);
 
-/// The most lines one cell's senses may add to the node's log within a
-/// [`SAID_WITHIN`]: all a cell may say, taken and lowered, twice over.
+/// The most lines one cell's senses may add to the node's log in any
+/// [`SAID_WITHIN`]: all a cell may say, taken and lowered, three times
+/// over.
 const MOST_SAID: usize = 96;
 
-/// How long the lines of one cell's senses are counted over, in
-/// milliseconds.
+/// The most lines all cells' senses together may add to the node's log
+/// in any [`SAID_WITHIN`]: ten cells' worth, whatever number of cells
+/// say them.
+const MOST_SAID_ALL: usize = 960;
+
+/// How long the lines senses say are counted over, in milliseconds.
 const SAID_WITHIN: i64 = 60_000;
 
-/// How much senses may say in the node's log. Not yet what bounds
-/// them.
+/// How long what is held stands while gatherings stop, in milliseconds:
+/// past it every sense is lowered, so no cell goes on sensing what a
+/// gathering might have shut to it.
+const STOOD_AT_MOST: i64 = 60_000;
+
+/// The most said of why a gathering stopped, in bytes once escaped.
+const LONGEST_WHY: usize = 200;
+
+/// How much senses may say in the node's log.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Pace {
     /// The most lines one cell's senses may say within `within`.
@@ -107,19 +130,11 @@ impl Default for Pace {
     fn default() -> Self {
         Self {
             most: MOST_SAID,
-            all: MOST_SAID * 10,
+            all: MOST_SAID_ALL,
             within: SAID_WITHIN,
         }
     }
 }
-
-/// How long what is held stands while gatherings stop, in milliseconds:
-/// past it every sense is lowered, so no cell goes on sensing what a
-/// gathering might have shut to it.
-const STOOD_AT_MOST: i64 = 60_000;
-
-/// The most said of why a gathering stopped, in bytes once escaped.
-const LONGEST_WHY: usize = 200;
 
 /// The most of a cell's address said in a line, in bytes once escaped.
 /// An address the mesh gives is six letters and digits; one longer is
@@ -349,24 +364,61 @@ struct Held {
     /// The cover of every sense taken, each unit with when it was first
     /// in it, in milliseconds since the epoch.
     cover: BTreeMap<Unit, i64>,
-    /// How much each session's senses have added to the log of late.
-    paced: BTreeMap<String, Paced>,
+    /// What each session's senses have added to the log of late. No
+    /// more lines are held here than in `all`, which counts each too.
+    paced: BTreeMap<String, Said>,
+    /// What every cell's senses have added to the log of late.
+    all: Said,
     /// Whether a cell's change of senses waits to be taken.
     behind: bool,
     /// When gatherings began to stop, where the last one did.
     stopped: Option<i64>,
 }
 
-/// How much one session's senses have added to the node's log.
+/// The lines some senses have added to the node's log within the time
+/// they are counted over.
 #[derive(Default)]
-struct Paced {
-    /// When the lines began to be counted, in milliseconds since the
-    /// epoch.
-    since: i64,
-    /// How many lines since then.
-    said: usize,
-    /// Whether it was said since then that a change isn't taken.
-    told: bool,
+struct Said {
+    /// When each was said, in milliseconds since the epoch.
+    at: VecDeque<i64>,
+    /// When it was last said that no more are taken, if within that
+    /// time.
+    told: Option<i64>,
+}
+
+impl Said {
+    /// Forgets what was said longer than `within` before `now`, and
+    /// what was said after it, as lines are once a clock is set back:
+    /// they are in no minute that ends now.
+    fn turn(&mut self, now: i64, within: i64) {
+        let counted = |at: i64| (0..within).contains(&now.saturating_sub(at));
+        self.at.retain(|at| counted(*at));
+        self.told = self.told.filter(|told| counted(*told));
+    }
+
+    /// How many more lines may be said where `most` may.
+    fn room(&self, most: usize) -> usize {
+        most.saturating_sub(self.at.len())
+    }
+
+    /// Counts `lines` said at `now`.
+    fn count(&mut self, now: i64, lines: usize) {
+        self.at.extend(std::iter::repeat_n(now, lines));
+    }
+
+    /// Whether nothing is counted and nothing was told.
+    fn idle(&self) -> bool {
+        self.at.is_empty() && self.told.is_none()
+    }
+}
+
+/// The lines saying what moved of one cell's senses.
+#[derive(Default)]
+struct Moved {
+    /// Each sense no longer taken as it was.
+    lowered: Vec<String>,
+    /// Each sense newly taken, then each newly refused.
+    raised: Vec<String>,
 }
 
 impl Sensing {
@@ -457,58 +509,95 @@ impl Sensing {
     /// Holds `cells`, each by its session, as what is sensed at `now`
     /// (milliseconds since the epoch), telling the cover's watchers
     /// where it changed; the lines to say of it: each sense lowered and
-    /// each newly taken or refused, with its asker. A cell whose change
-    /// would say more than [`MOST_SAID`] lines within a [`SAID_WITHIN`]
-    /// is held as it was, which is said once, so nothing is taken that
-    /// isn't said; that holds a cell's lowering, and its going, as it
-    /// does a new sense, since either can be said over and over.
+    /// each newly taken or refused, with its asker.
+    ///
+    /// Each line is counted against its cell's bound and against all
+    /// cells' ([`Pace`]), over the time before `now` that they are
+    /// counted in. Senses newly taken or refused that there is no room
+    /// to say aren't taken, which is said once in that time: of the
+    /// cell where its own bound is what lacks, and else of the machine.
+    /// Until there is room the cell holds only what it both sensed
+    /// and senses. A lowering is always made, and where there is no
+    /// room to say each sense lowered, one line says how many went at
+    /// this gathering, of how many cells.
     pub(super) fn keep(&self, mut cells: BTreeMap<String, Cell>, now: i64) -> Vec<String> {
+        let pace = self.pace;
         let mut held = self.lock();
         let Held {
             cells: was,
             cover,
             paced,
+            all,
             behind,
             stopped,
         } = &mut *held;
         *stopped = None;
+        all.turn(now, pace.within);
+        for said in paced.values_mut() {
+            said.turn(now, pace.within);
+        }
         let sessions: BTreeSet<String> = was.keys().chain(cells.keys()).cloned().collect();
         let mut lines = Vec::new();
+        let (mut unsaid, mut unsaid_of) = (0, 0);
         *behind = false;
         for session in sessions {
             let (before, after) = (was.get(&session), cells.get(&session));
-            let said = moved(before, after);
-            if said.is_empty() {
+            let Moved { lowered, raised } = moved(before, after);
+            if lowered.is_empty() && raised.is_empty() {
                 continue;
             }
-            let pace = paced.entry(session.clone()).or_default();
-            if now.saturating_sub(pace.since) >= SAID_WITHIN {
-                *pace = Paced {
-                    since: now,
-                    ..Paced::default()
-                };
+            let said = paced.entry(session.clone()).or_default();
+            if lowered.len() <= said.room(pace.most).min(all.room(pace.all)) {
+                said.count(now, lowered.len());
+                all.count(now, lowered.len());
+                lines.extend(lowered);
+            } else {
+                unsaid += lowered.len();
+                unsaid_of += 1;
             }
-            if pace.said + said.len() > MOST_SAID {
-                *behind = true;
-                if !pace.told {
-                    pace.told = true;
+            if raised.is_empty() {
+                continue;
+            }
+            let own = said.room(pace.most);
+            if raised.len() <= own.min(all.room(pace.all)) {
+                said.count(now, raised.len());
+                all.count(now, raised.len());
+                lines.extend(raised);
+                continue;
+            }
+            *behind = true;
+            if raised.len() > own {
+                if said.told.is_none() {
+                    said.told = Some(now);
                     let who = after.or(before).map_or("", |cell| &cell.address[..]);
                     lines.push(format!(
-                        "mycelium: the senses of {} change too often to take, so they stand \
-                         as they were for a minute",
+                        "mycelium: the senses of {} have said all a cell's may in a minute, \
+                         so no more of them are taken until there is room",
                         named(who)
                     ));
                 }
-                match before {
-                    Some(before) => cells.insert(session, before.clone()),
-                    None => cells.remove(&session),
-                };
-                continue;
+            } else if all.told.is_none() {
+                all.told = Some(now);
+                lines.push(
+                    "mycelium: the senses of this machine's cells have said all they may in a \
+                     minute, so no more are taken until there is room"
+                        .to_owned(),
+                );
             }
-            pace.said += said.len();
-            lines.extend(said);
+            match stood(before, after) {
+                Some(stands) => cells.insert(session, stands),
+                None => cells.remove(&session),
+            };
         }
-        paced.retain(|_, pace| now.saturating_sub(pace.since) < SAID_WITHIN);
+        if unsaid > 0 {
+            lines.push(format!(
+                "mycelium: {} of {} lowered with no line each, since senses have said all they \
+                 may in a minute",
+                counted(unsaid, "sense"),
+                counted(unsaid_of, "cell")
+            ));
+        }
+        paced.retain(|_, said| !said.idle());
         let units: Vec<&Unit> = cells
             .values()
             .flat_map(|cell| cell.taken.iter().map(|wanted| wanted.sense.unit()))
@@ -572,19 +661,40 @@ fn cut(word: &str, most: usize) -> String {
     said
 }
 
+/// `count` of the thing `of` names, as a line says it: `1 sense`, `3
+/// senses`.
+fn counted(count: usize, of: &str) -> String {
+    let more = if count == 1 { "" } else { "s" };
+    format!("{count} {of}{more}")
+}
+
+/// What a cell holds while senses it newly says wait to be taken: what
+/// it sensed `before` and senses `after`, taken and refused, under the
+/// address it has now. None where that is nothing.
+fn stood(before: Option<&Cell>, after: Option<&Cell>) -> Option<Cell> {
+    let (before, after) = before.zip(after)?;
+    let mut stands = before.clone();
+    stands.address.clone_from(&after.address);
+    stands.taken.retain(|wanted| after.taken.contains(wanted));
+    stands
+        .refused
+        .retain(|refused| after.refused.contains(refused));
+    (!stands.taken.is_empty() || !stands.refused.is_empty()).then_some(stands)
+}
+
 /// The lines saying what moved of one cell's senses from `before` to
 /// `after`, either none where its session wasn't or isn't sensing: each
 /// sense no longer taken as it was, each newly taken, and each newly
 /// refused, with its cell's address and its want's id. A sense said
 /// anew under an id is one lowered and one taken.
-fn moved(before: Option<&Cell>, after: Option<&Cell>) -> Vec<String> {
+fn moved(before: Option<&Cell>, after: Option<&Cell>) -> Moved {
     let none = Cell::default();
     let who = named(&after.or(before).unwrap_or(&none).address);
     let (before, after) = (before.unwrap_or(&none), after.unwrap_or(&none));
-    let mut lines = Vec::new();
+    let mut lines = Moved::default();
     for wanted in &before.taken {
         if !after.taken.contains(wanted) {
-            lines.push(format!(
+            lines.lowered.push(format!(
                 "mycelium: {who} no longer senses {} ({})",
                 wanted.sense.unit(),
                 escaped(&wanted.id)
@@ -593,7 +703,7 @@ fn moved(before: Option<&Cell>, after: Option<&Cell>) -> Vec<String> {
     }
     for wanted in &after.taken {
         if !before.taken.contains(wanted) {
-            lines.push(format!(
+            lines.raised.push(format!(
                 "mycelium: {who} senses {} ({})",
                 wanted.sense.unit(),
                 escaped(&wanted.id)
@@ -602,7 +712,7 @@ fn moved(before: Option<&Cell>, after: Option<&Cell>) -> Vec<String> {
     }
     for refused in &after.refused {
         if !before.refused.contains(refused) {
-            lines.push(format!(
+            lines.raised.push(format!(
                 "mycelium: a sense of {who} ({}) isn't taken: {}",
                 escaped(&refused.id),
                 escaped(&refused.why)
