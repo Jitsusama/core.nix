@@ -5478,7 +5478,8 @@ fn parked_in(body: &Value, boot: Option<&str>) -> bool {
 /// the link past every keep that judges silence: a cloud machine's end of
 /// a link went on holding its claim on a node restarted at 18:48 on 25
 /// November, so the node's new link was refused there for minutes.
-/// Each line written is counted by its frame's kind ([`tally`]).
+/// Each line written is counted by its frame's kind, and by whose it was
+/// and which quest's ([`tally`]).
 async fn send(writing: &mut Counted<impl AsyncWrite + Unpin>, frame: &Frame) -> io::Result<()> {
     let mut line = serde_json::to_vec(frame).map_err(io::Error::other)?;
     line.push(b'\n');
@@ -5494,7 +5495,7 @@ async fn send(writing: &mut Counted<impl AsyncWrite + Unpin>, frame: &Frame) -> 
                 format!("the other end took nothing for {SILENT_AFTER:?}"),
             ))
         })?;
-    writing.tally.count(tally::kind(frame), line.len());
+    writing.count(frame, line.len());
     Ok(())
 }
 
@@ -7128,6 +7129,146 @@ mod tests {
                 "a {kind} was sent and counted: {tally:?}"
             );
         }
+    }
+
+    #[tokio::test]
+    async fn a_running_link_keeps_what_it_passed_on_under_its_quest() {
+        // Proves the count reaches what a running link keeps: kestrel
+        // writes a quest's README, skiff takes it over one link and
+        // sends it on to tern over another, and what that link kept as
+        // it ended says a share passed on, under the quest, with what
+        // of the quest was passed on beside it.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = |machine: &str| Places {
+            quests: dir.path().join(machine).join("quests"),
+            scratch: dir.path().join(machine).join("scratch"),
+            home: dir.path().join(machine).join("home"),
+            state: dir.path().join(machine).join("state"),
+        };
+        let quest = "QEST-20261119-5TR2WN";
+        let written = places("kestrel");
+        std::fs::create_dir_all(written.quests.join(quest)).expect("the quest made");
+        std::fs::write(written.quests.join(quest).join("README.md"), "# Relayed\n")
+            .expect("its README written");
+        written
+            .ledgers()
+            .hold(quest)
+            .expect("its ledger held")
+            .keep()
+            .expect("the quest shared");
+        let reached = places("tern").quests.join(quest).join("README.md");
+
+        let (skiff, kestrel, tern) = (Memory::default(), Memory::default(), Memory::default());
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let _writing = sharing_end(&kestrel, "kestrel", far, Some(written));
+        let _taking = sharing_end(&skiff, "skiff", near, Some(places("skiff")));
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let passing = sharing_end(&skiff, "skiff", near, Some(places("skiff")));
+        let reaching = sharing_end(&tern, "tern", far, Some(places("tern")));
+        until_file(&reached, "# Relayed\n").await;
+        reaching.abort();
+        let _ended = tokio::time::timeout(PATIENCE, passing)
+            .await
+            .expect("skiff's end to tern ends");
+
+        let kept = skiff.tally("tern").expect("the link kept a tally");
+        let tally = serde_json::to_value(&kept).expect("a tally writes");
+        let passed = |count: &Value| count["frames"].as_u64().is_some_and(|frames| frames > 0);
+        assert!(
+            passed(&tally["passed"]["Share"]),
+            "the link says it passed a share on: {tally}"
+        );
+        assert!(
+            passed(&tally["quests"][quest]["passed"]),
+            "and under which quest: {tally}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_running_link_sends_on_a_workers_file_as_this_machines_own() {
+        // Proves what the tally's words say of a worker's file on
+        // running links: kestrel, a worker given a quest to write,
+        // begins a file in its record, which skiff never wrote, skiff
+        // takes that home, putting a change of its own in its version,
+        // and sends it on to tern, and what that link kept counts the
+        // quest's shares and none of them as passed on.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = |machine: &str| Places {
+            quests: dir.path().join(machine).join("quests"),
+            scratch: dir.path().join(machine).join("scratch"),
+            home: dir.path().join(machine).join("home"),
+            state: dir.path().join(machine).join("state"),
+        };
+        let quest = "QEST-20261119-8WRK2N";
+        let shared = |machine: &str| {
+            places(machine)
+                .ledgers()
+                .hold(quest)
+                .expect("its ledger held")
+                .keep()
+                .expect("the quest shared");
+        };
+        let readme = |machine: &str| places(machine).quests.join(quest).join("README.md");
+        std::fs::create_dir_all(places("skiff").quests.join(quest)).expect("the quest made");
+        std::fs::write(readme("skiff"), "# Given\n").expect("its README written");
+        shared("skiff");
+        places("skiff")
+            .give_to_write("kestrel", quest)
+            .expect("the quest given to write");
+
+        let (skiff, kestrel, tern) = (Memory::default(), Memory::default(), Memory::default());
+        let with_its_worker = || {
+            let (home, reading, writing) = skiff_over(
+                skiff.clone(),
+                |connection| Connection {
+                    worker: true,
+                    ..connection
+                },
+                Some(places("skiff")),
+            );
+            let far = reading.unsplit(writing);
+            (
+                home,
+                sharing_end(&kestrel, "kestrel", far, Some(places("kestrel"))),
+            )
+        };
+        let (giving, taking) = with_its_worker();
+        until_file(&readme("kestrel"), "# Given\n").await;
+        giving.abort();
+        taking.abort();
+        let _ = giving.await;
+        let _ = taking.await;
+        let notes = |machine: &str| readme(machine).with_file_name("attachments/notes.md");
+        std::fs::create_dir_all(notes("kestrel").parent().expect("a folder")).expect("made");
+        std::fs::write(notes("kestrel"), "begun on kestrel\n").expect("its notes begun");
+        shared("kestrel");
+
+        let _with_its_worker = with_its_worker();
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let passing = sharing_end(&skiff, "skiff", near, Some(places("skiff")));
+        let reaching = sharing_end(&tern, "tern", far, Some(places("tern")));
+        until_file(&notes("tern"), "begun on kestrel\n").await;
+        reaching.abort();
+        let _ended = tokio::time::timeout(PATIENCE, passing)
+            .await
+            .expect("skiff's end to tern ends");
+
+        let kept = skiff.tally("tern").expect("the link kept a tally");
+        let tally = serde_json::to_value(&kept).expect("a tally writes");
+        assert!(
+            tally["quests"][quest]["frames"]
+                .as_u64()
+                .is_some_and(|frames| frames > 0),
+            "the link counts what it shared of the quest: {tally}"
+        );
+        assert_eq!(
+            (
+                tally["passed"].get("Share"),
+                tally["quests"][quest].get("passed")
+            ),
+            (None, None),
+            "and none of it as passed on, though the worker wrote it: {tally}"
+        );
     }
 
     /// What the far end of a link reads, line by line.
