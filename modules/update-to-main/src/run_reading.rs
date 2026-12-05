@@ -11,7 +11,7 @@ use std::thread;
 /// Whether a command whose output is read as it comes has said all that
 /// was wanted of it, or should run to its end.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Heard {
+pub enum Hearing {
     Enough,
     All,
 }
@@ -25,7 +25,7 @@ pub enum Heard {
 pub fn reading<T>(
     mut command: Command,
     what: &str,
-    read: impl FnOnce(ChildStdout) -> (T, Heard),
+    read: impl FnOnce(ChildStdout) -> (T, Hearing),
 ) -> Result<(T, ExitStatus), Failure> {
     command.stdout(Stdio::piped()).process_group(0);
     let me = thread::current().id();
@@ -46,7 +46,7 @@ pub fn reading<T>(
     let made = child.stdout.take().map(read);
     if made
         .as_ref()
-        .is_none_or(|(_, heard)| *heard == Heard::Enough)
+        .is_none_or(|(_, heard)| *heard == Hearing::Enough)
     {
         // SAFETY: kill only sends a signal; a group already gone is ESRCH.
         unsafe { libc::kill(-group, libc::SIGTERM) };

@@ -250,7 +250,7 @@ pub fn descends(repo: &Repo, older: &str, newer: &str) -> Result<bool, Failure> 
         ])
         .stderr(std::process::Stdio::null());
     let what = format!("checking {}'s history", repo.called);
-    let ((), status) = run::reading(walk, &what, |_| ((), run::Heard::All))?;
+    let ((), status) = run::reading(walk, &what, |_| ((), run::Hearing::All))?;
     match status.code() {
         Some(0) => Ok(true),
         Some(1) => Ok(false),
@@ -303,7 +303,7 @@ fn among_first_parents(
             .map_while(Result::ok)
             .skip(past)
             .any(|commit| commit == older);
-        (found, run::Heard::Enough)
+        (found, run::Hearing::Enough)
     })?;
     Ok(found)
 }

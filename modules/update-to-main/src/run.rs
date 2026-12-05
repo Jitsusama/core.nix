@@ -790,7 +790,7 @@ fn is_waiting(line: &str) -> bool {
 
 #[path = "run_reading.rs"]
 mod reading;
-pub use reading::{Heard, reading};
+pub use reading::{Hearing, reading};
 
 #[cfg(test)]
 #[path = "run_tests.rs"]
