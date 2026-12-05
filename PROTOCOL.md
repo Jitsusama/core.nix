@@ -1032,7 +1032,23 @@ Three seams shape a link:
   was told already keep their place first, so a new one of that kind
   never ends a living one at the far end. Every link to a worker
   hears who lives on the machines that aren't and on the other
-  workers, up to those caps, whatever its sessions read. A session a
+  workers, up to those caps, whatever its sessions read. Two workers
+  that do link each other are held to the same count with no node
+  between them: an end whose machine declares itself a worker tells
+  an end that declared the same no more than 64 of its own machine's
+  sessions, those it told already first and the rest by their ids,
+  and names each left out once in its log. One left out that this
+  link never told is said ended to that end once as well: a link
+  before it may have told it, and the Have that opens a link names
+  every session living, so that end would keep it, out of reach,
+  until a later link opened. It holds to that count
+  too while the other end has yet to say its machine, so no link
+  between two workers opens with more than 64 told, and tells the
+  rest once that end says a machine that declares itself no worker.
+  The end that made a worker is told every session, whatever it
+  declares.
+  One told and left out since ends at the far end, as one that ended
+  does. A session a
   link ends, a stub
   or not, has its presence file removed and is kept for a week in the
   node's claims folder as `<machine>.gone`, one JSON object written
