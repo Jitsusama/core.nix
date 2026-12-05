@@ -4018,6 +4018,9 @@ impl<S: Store> End<S> {
                  which a worker can't"
             )));
         }
+        if let Err(why) = mesh::omni(body.get("omni")) {
+            return Some(Untaken::Dropped(format!("{other} said {id}, but {why}")));
+        }
         let (its_own, taken) = self.speaks_as(from, presences);
         if taken {
             let (told, for_name) = self.tell_refused(id, from, presences);
