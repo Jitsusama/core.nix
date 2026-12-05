@@ -596,7 +596,7 @@ Provider {
             placedKeys.splice(low, 0, key);
         }
         placings += 1;
-        wrapAhead();
+        wrapAhead("");
     }
 
     // While Agents' rows are shown, what moved is wrapped the frame after
@@ -606,10 +606,12 @@ Provider {
     // 2026-11-12). The first letter at home makes only the rows whose words
     // changed meanwhile, as a row moved only in order keeps its wrap: it
     // once made 176 to 185 of them, 11 to 17 ms of letters that took 56 to
-    // 81 (RCTRF8, 2026-11-12).
-    function wrapAhead() {
+    // 81 (RCTRF8, 2026-11-12). `opening` says how the launcher stands
+    // where its opening is what asks (wrapOpened), and nothing for a
+    // placing.
+    function wrapAhead(opening) {
         if (provider.wanted && provider.launcher?.open)
-            wrapSoon("shown");
+            wrapSoon("shown", opening);
     }
 
     // As the launcher opens at home, what typing will find is wrapped the
@@ -619,9 +621,20 @@ Provider {
     // 2026-11-13). The rows that kept their words keep their wraps, so
     // this makes only those. Opened into a place, typing searches that
     // place alone, so nothing is.
-    function wrapForTyping() {
+    function wrapForTyping(opening) {
         if (atHome())
-            wrapSoon("typing");
+            wrapSoon("typing", opening);
+    }
+    // How the launcher stands as it opens (WrapAhead.js's opened): drawn
+    // already where a kept opening's fill is what opens it, by the fill it
+    // names, which the launcher holds only while that fill opens it; made
+    // whole, or opened any other way, its own frame is still to come. An
+    // opening not yet drawn wraps its first rows on that frame alone, and
+    // one drawn has the fallback from the first, since the frame after a
+    // fill is one niri may not send (WrapAhead.js's later).
+    function wrapOpened() {
+        const launcher = provider.launcher;
+        return WrapAhead.opened(launcher?.fillOpening === true ? launcher.openFilledBy : "");
     }
     function atHome() {
         const launcher = provider.launcher;
@@ -637,47 +650,39 @@ Provider {
     // what is owed then, which a row told again since is and one wrapped
     // isn't. The run is kept plain, notifying nothing.
     readonly property var wrapping: WrapAhead.none()
-    function wrapSoon(way) {
+    function wrapSoon(way, opening) {
         if (typeof provider.launcher?.afterFrame === "function")
-            WrapAhead.ask(wrapping, way, wrapWays);
+            WrapAhead.ask(wrapping, way, wrapWays, opening);
     }
 
     // What a run asks of the launcher and of Agents' rows (WrapAhead.js's
-    // frame). Each frame asks again what its run was asked for: the tree's
-    // rows and the closed orchestrators' while Agents is shown, and at home
-    // the top level's too, which typing finds. The launcher shut, or gone
-    // from both, the run ends and the rest is left to whoever reads them
-    // next, as all of it was before.
+    // frame and later). Each turn asks again what its run was asked for:
+    // the tree's rows and the closed orchestrators' while Agents is shown,
+    // and at home the top level's too, which typing finds. The launcher
+    // shut, or gone from both, the run ends and the rest is left to whoever
+    // reads them next, as all of it was before. A turn waits for the frame
+    // the launcher draws next, or for wrapFallback where none comes: niri
+    // sends no frame to a surface it doesn't need drawn, which held a
+    // waking opening's second slice 6,962 ms until a key drew one
+    // (Launcher.qml's wakeLater, 2026-11-13), and a run held so would leave
+    // all but its first rows to the first letter.
     readonly property var wrapWays: ({
+        most: WrapAhead.EACH,
+        turns: WrapAhead.turns(),
         shown: () => provider.opened() && provider.wanted,
         home: () => provider.atHome(),
-        owed: home => provider.wrapOwed(home),
+        owed: () => provider.wrapOwed(),
         wrap: now => provider.wrapNow(now),
-        soon: () => provider.wrapLater(),
+        frame: then => provider.launcher.afterFrame(then),
+        wait: armed => provider.wrapWait(armed),
+        felt: work => provider.felt("wrapping", work),
         ended: (said, run, left) => provider.wrapEnded(said, run, left)
     })
-
-    // A run's next frame waits for the frame the launcher draws next, or
-    // for wrapFallback where none comes: niri sends no frame to a surface it
-    // doesn't need drawn, which held a waking opening's second slice 6,962
-    // ms until a key drew one (Launcher.qml's wakeLater, 2026-11-13), and a
-    // run held so would leave all but its first rows to the first letter.
-    // Each ask is a turn of its own, so the frame and the fallback run it
-    // once between them, and a frame that comes after the fallback ran its
-    // turn runs nothing. Felt as it runs, where an opening's stall can hold
-    // it.
-    readonly property var wrapTurn: WrapAhead.turns()
-    function wrapLater() {
-        const turn = WrapAhead.turned(wrapTurn);
-        wrapFallback.restart();
-        provider.launcher.afterFrame((begun, frame) => provider.wrapDue(turn, frame));
-    }
-    function wrapDue(turn, at) {
-        if (!WrapAhead.due(wrapTurn, turn))
-            return;
-        wrapFallback.stop();
-        provider.felt("wrapping",
-            () => WrapAhead.frame(wrapping, wrapWays, WrapAhead.EACH, at));
+    function wrapWait(armed) {
+        if (armed)
+            wrapFallback.restart();
+        else
+            wrapFallback.stop();
     }
     // Stands in for a frame niri doesn't send, and is no time judged: two
     // frames at 60 Hz, as the launcher's own fallback for a waking opening
@@ -686,28 +691,32 @@ Provider {
         id: wrapFallback
 
         interval: 33
-        onTriggered: provider.wrapDue(provider.wrapTurn.asked, "timer")
+        onTriggered: WrapAhead.timed(provider.wrapping, provider.wrapWays)
     }
 
-    // The rows owed a wrap now, in the order a frame takes them: the
-    // tree's, each not wrapped whose session Sessions holds, the closed
-    // orchestrators whose record moved, and with `home` the top level's
-    // rows not made. The sessions held are read once, not sought for each
-    // row, and the lists after the tree's only worked out once a frame has
-    // room for them (WrapAhead.js's sliced), so a frame's work is its rows'.
-    function wrapOwed(home) {
+    // The rows owed a wrap now, in the order a turn takes them: those
+    // wrapped wherever Agents' rows are read (`shown`), the tree's, each
+    // not wrapped whose session Sessions holds, then the closed
+    // orchestrators whose record moved; and those only home reads
+    // (`home`), the top level's rows not made. The sessions held are read
+    // once, not sought for each row, and by the address a row is made
+    // from (sessionAt), so no row is owed that rowOf wouldn't wrap. The
+    // lists after the tree's are worked out only once a turn has room for
+    // them, after the run's first, which counts them all (WrapAhead.js's
+    // frame).
+    function wrapOwed() {
         const held = rowsKind?.held ?? {};
         const orchestrators = source("orchestrators");
-        const here = Object.create(null);
-        for (const session of Sessions.running.concat(Sessions.parked))
-            here[session.address] = true;
-        return [WrapAhead.owed(placing.keys,
-            key => key in wrapped || !wrappable(held[key]?.row, here),
-            key => held[key]?.row?.kind === "fold"),
-            () => orchestrators ? shutOrchestrators.filter(one =>
-                wrappedFrom[`shut:${one.address}`] !== closedSign(one, orchestrators)) : [],
-            () => home && topServed ? top.keys.filter(key =>
-                !(key in top.made) && !top.served(key)?.parent) : []];
+        const here = WrapAhead.addressed(Sessions.running.concat(Sessions.parked));
+        return {
+            shown: [WrapAhead.owed(placing.keys,
+                key => key in wrapped || !wrappable(held[key]?.row, here),
+                key => held[key]?.row?.kind === "fold"),
+                () => orchestrators ? shutOrchestrators.filter(one =>
+                    wrappedFrom[`shut:${one.address}`] !== closedSign(one, orchestrators)) : []],
+            home: [() => topServed ? top.keys.filter(key =>
+                !(key in top.made) && !top.served(key)?.parent) : []]
+        };
     }
     function wrapNow(now) {
         const held = rowsKind?.held ?? {};
@@ -720,14 +729,15 @@ Provider {
             top.rowAt(key);
     }
 
-    // The run's end, said where it wrapped any: to a case as each frame's
+    // The run's end, said where it wrapped any: to a case as each turn's
     // count and where it ran, and in the journal beside the opening's
     // lines, so a stall of Joel's naming "agents wrapping" says how many
-    // rows its frames shared and whether a key read the rest first.
+    // rows its turns shared, whether niri held frames back and whether a
+    // key read the rest first.
     function wrapEnded(said, run, left) {
         if (said === null)
             return;
-        Report.say(`agents wrapped ahead: ${WrapAhead.reported(run, WrapAhead.EACH, left)}`);
+        Report.say(`agents wrapped ahead: ${WrapAhead.reported(run, wrapWays.most, left)}`);
         if (WrapAhead.written(run))
             console.info(`launcher: ${said}`);
     }
@@ -2956,8 +2966,9 @@ Provider {
         target: provider.launcher
 
         function onOpenChanged() {
-            provider.wrapAhead();
-            provider.wrapForTyping();
+            const opening = provider.wrapOpened();
+            provider.wrapAhead(opening);
+            provider.wrapForTyping(opening);
             // Offers are a provider or two, asked at most every ten minutes
             // (Cloud.stale), so unlike the places they're asked at an opening:
             // In the Cloud is then listed the first time Start New Work opens.

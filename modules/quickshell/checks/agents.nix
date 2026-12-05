@@ -23,8 +23,9 @@
   # workstation's are (modules/quickshell/tests/agents-on-niri-test.py). The
   # clipboard's history serves what Super+S's line attaches by Ctrl+R * and
   # Ctrl+R +. Its last case holds the shell to wrapping the rows that moved
-  # while it was shut a few a frame, each share in a frame of its own, by
-  # the counts and frames it says.
+  # while it was shut a few a frame, each share in a frame of its own or on
+  # the fallback's timer, the run asked as a kept opening's whose frame is
+  # drawn already, by the counts, frames and word it says.
   an-agents-return-does-its-harmless-act-on-niri = launcherOnNiri {
     name = "an-agents-return-does-its-harmless-act-on-niri";
     tests = ../tests/agents-on-niri-test.py;
@@ -190,11 +191,17 @@
   # few a frame once home is drawn, each frame asked of what's owed then, so
   # a placing between frames wraps no row twice and begins nothing again, a
   # run the launcher shut or left home on wraps nothing more, and one a row
-  # threw in or whose frame ran at once leaves the next ask a run, as
+  # threw in or whose frame ran at once leaves the next ask a run, one whose
+  # rows stay owed stops past its bound, and a turn is run once by the frame
+  # or by the fallback that stands in where niri sends none, left out only
+  # beside the first frame of an opening not yet drawn, as
   # modules/quickshell/tests/wrap-ahead.qml holds launcher/WrapAhead.js to it
-  # in Qt's own engine, stepping each frame itself, by counts alone. That
-  # the shell's frames run so is
-  # an-agents-return-does-its-harmless-act-on-niri's to show.
+  # in Qt's own engine, drawing each frame and firing the fallback itself,
+  # by counts alone. That the shell's frames run so, and that a kept
+  # opening asks its run as one drawn already, is
+  # an-agents-return-does-its-harmless-act-on-niri's to show. The view's
+  # own timer is held by neither: no case here makes niri hold a frame
+  # back while Agents' rows are owed.
   agents-wraps-a-few-rows-a-frame-ahead =
     let
       qt = pkgs.qt6.qtdeclarative;
