@@ -6,7 +6,8 @@ use super::passes::WARNING_LEVEL;
 use super::{Guard, Why};
 use crate::band::{Band, DELETE_PAYS, PassDeletes};
 use crate::clock::Tick;
-use crate::host::Deletes;
+use crate::collected::{Collected, Deletes};
+use crate::garbage::Batch;
 use crate::pass::End;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -31,14 +32,11 @@ pub(super) struct Spacing {
 
 /// Whether a pass for an account's ask ends waiting, as an ask whose
 /// garbage its deletes' rest kept, and which took none, does however else
-/// it ended short of room: the asker reads any other end as its garbage
-/// taken. The pass goes on past what the rest keeps meanwhile, so a batch
-/// of a GiB or more behind it still goes.
+/// it ended short of room, stopped or failed included: the asker reads any
+/// other end as its garbage taken. The pass goes on past what the rest
+/// keeps meanwhile, so a batch of a GiB or more behind it still goes.
 pub(super) fn ends_waiting(end: &End, why: Why, deletes: Deletes, taken: &[String]) -> bool {
-    why == Why::Collect
-        && deletes.rested
-        && taken.is_empty()
-        && matches!(end, End::Exhausted | End::Stalled | End::Unfinished)
+    why == Why::Collect && deletes.rested && taken.is_empty() && !matches!(end, End::Reached)
 }
 
 impl Guard {
@@ -72,39 +70,56 @@ impl Guard {
     /// Whether a rest only for deletes that took too little, on the
     /// store's disk in `band`, holds a batch the listing sizes at
     /// [`DELETE_PAYS`] or more, which goes whatever that rest, as it would
-    /// in any pass.
+    /// in any pass. No batch can reach that size unless the whole listing
+    /// does, which needs no read of the machine, so a rest over kilobytes
+    /// of garbage costs a step no look at every process's roots.
     pub(super) fn pays_through_rest(&self, band: Band, now: f64) -> bool {
         let little = !crate::band::spaces_deletes(band, None, false);
         little
             && self.listing.as_ref().is_some_and(|listing| {
-                self.batches(listing, now)
-                    .iter()
-                    .any(|batch| !batch.kept && batch.size >= DELETE_PAYS)
+                let sizes = listing.dead.iter().map(|dead| dead.size);
+                let pays = |batch: &Batch| !batch.kept && batch.size >= DELETE_PAYS;
+                sizes.fold(0, u64::saturating_add) >= DELETE_PAYS
+                    && self.batches(listing, now).iter().any(pays)
             })
     }
 
-    /// Rests Nix's deletes after a pass on the disk `device`, measured in
-    /// `band` as it began, as [`crate::band::DeleteRest::after`] judges
-    /// what they took: the paths in `taken`, as the listing sizes them.
-    /// Has the garbage looked at again once a pass kept some for that rest
-    /// or for another writer, as the garbage's own rest allows, whatever
-    /// kind of pass it was. The guard says at a warning when a rest for
-    /// little begins, since a guard that holds off nearly full owes the
-    /// person the reason.
-    pub(super) fn rest_deletes(
+    /// Keeps what a pass for `why` on the disk `device`, measured in `band`
+    /// as it began, had its Nix deletes come to: the paths the system
+    /// refused, and those come alive, which no batch holds again until a
+    /// listing; and an `end` an ask would misread, as [`ends_waiting`] has
+    /// it. Then rests the deletes as [`crate::band::DeleteRest::after`]
+    /// judges what they took, the paths as the listing sizes them. Has the
+    /// garbage looked at again once a pass kept some for that rest or for
+    /// another writer, as the garbage's own rest allows, whatever kind of
+    /// pass it was. The guard says at a warning when a rest for little
+    /// begins, since a guard that holds off nearly full owes the person the
+    /// reason.
+    pub(super) fn after_deletes(
         &mut self,
         tick: &Tick,
-        (device, band): (u64, Band),
-        deletes: Deletes,
-        taken: &[String],
+        (device, band, why): (u64, Band, Why),
+        collected: Collected,
+        end: &mut End,
     ) {
+        let Collected {
+            deletes,
+            taken,
+            refused,
+            revived,
+        } = collected;
+        self.refused.extend(refused);
+        self.revived.extend(revived);
+        if ends_waiting(end, why, deletes, &taken) {
+            *end = End::Waiting;
+        }
         let ended = tick.wall + self.stepped.elapsed().as_secs_f64();
         let pass = PassDeletes {
             store: self.store().map(|(_, store)| store),
             device,
             band,
             last: deletes.last,
-            listed: self.listed_size(taken),
+            listed: self.listed_size(&taken),
             ended,
         };
         if let Some(begun) = self.delete_rest.after(pass) {
