@@ -136,75 +136,118 @@ fn of_sends(sends: &str) -> Vec<Measure> {
 #[test]
 fn the_sends_say_how_long_ago_their_last_vm_run_ended() {
     let records = |sends: &str| found(&of_sends(sends), "sends").says.clone();
-    // Two VM runs, the later 23 hours ago, and a quick send a minute ago,
-    // which is no VM run's end.
+    // Three VM runs, the latest 20 hours ago and not the first written,
+    // and a quick send a minute ago, which is no VM run's end.
     let old = [
-        send(NOW - 23 * 3600 - 59, "vm-12", 450),
-        send(NOW - 23 * 3600 - 600, "vm-11", 30),
+        send(NOW - 23 * 3600, "vm-11", 30),
+        send(NOW - 20 * 3600 - 59, "vm-12", 450),
+        send(NOW - 22 * 3600, "vm-11", 60),
         send(NOW - 60, "nearby", 0),
     ]
     .join("\n");
     assert_eq!(
         records(&old),
-        "p90 seconds waiting for a VM run's builder (median 450, worst 450; 2 ended in a day, \
-         the last 23 h ago, few waits)",
-        "waits about to age out weren't said to be old"
+        "p90 seconds waiting for a VM run's builder (median 60, worst 450; 3 ended in a day, \
+         the last 20 h ago, few waits)",
+        "waits about to age out weren't said to be old, by their latest"
     );
-    let fresh = send(NOW - 119 * 60 - 59, "vm-12", 30);
+    // Minutes under two hours, hours from there.
+    for (ago, said) in [(2 * 3600 - 1, "119 min"), (2 * 3600, "2 h")] {
+        let says = records(&send(NOW - ago, "vm-12", 30));
+        assert!(
+            says.contains(&format!("1 ended in a day, the last {said} ago,")),
+            "a VM run {ago} s ago wasn't said {said} ago: {says}"
+        );
+    }
+    // One that says no wait still says when it ended.
+    let unsaid = format!(r#"{{"at":{},"on":"vm-12","seconds":30}}"#, NOW - 60);
     assert!(
-        records(&fresh).contains("1 ended in a day, the last 119 min ago,"),
-        "under two hours is said in minutes: {}",
-        records(&fresh)
+        records(&unsaid).ends_with(": 1 ended in a day, the last 1 min ago, no wait said"),
+        "a VM run with no wait said lost when it ended: {}",
+        records(&unsaid)
     );
 }
 
+/// A line as nix-offload notes a part that was sent nowhere: built here,
+/// or kept as already passed.
+fn unsent_line(at: i64) -> String {
+    format!(r#"{{"at":{at},"on":null,"seconds":0,"status":0,"sent":null}}"#)
+}
+
 #[test]
-fn sends_no_send_has_written_in_a_day_are_judged_by_nothing_and_answer_their_ask() {
+fn sends_with_none_sent_for_longer_than_an_ask_is_given_answer_their_ask() {
     let read = of_sends;
-    // The last line of any kind is a day and an hour old; one ahead of the
-    // hour is no word of when the record was written.
-    let stale = [
-        send(NOW - DAY - 3600, "nearby", 0),
-        send(NOW - 2 * DAY, "vm-12", 450),
-        send(NOW + 60, "vm-12", 5),
+    // The last send of any kind left ten days ago; the lines since were
+    // sent nowhere, one of them within the hour.
+    let gone = [
+        send(NOW - 12 * DAY, "vm-12", 450),
+        send(NOW - 10 * DAY - 3600, "nearby", 0),
+        unsent_line(NOW - DAY),
+        unsent_line(NOW - 60),
     ]
     .join("\n");
-    let measures = read(&stale);
+    let measures = read(&gone);
     let sent = found(&measures, "sends");
     assert_eq!(
         (sent.says.as_str(), sent.target, sent.owner.as_str()),
         (
-            "seconds waiting for a VM run's builder: none sent from here in a day, its record \
-             last written 25 h ago",
+            "seconds waiting for a VM run's builder: none sent from here in over a week, the \
+             last 10 days ago",
             None,
             KEEPER
         ),
-        "a record nothing writes was judged, or didn't say when it was last written"
+        "sends long gone were judged, read as sent by a line sent nowhere, or didn't say \
+         when the last was"
     );
     assert!(
         answered("queue:sends", &measures),
         "an ask of sends nothing sends any more stayed open"
     );
-    let empty = read("not a line\n");
-    let sent = found(&empty, "sends");
+    // Silent on the edge, a day past an ask's week, the sends are unsent;
+    // a second inside they are quiet, which keeps the ask, as a machine
+    // idle a weekend or one whose every send is wedged reads so.
+    let edge = read(&send(NOW - DUE - DAY, "nearby", 0));
     assert!(
-        sent.says
-            .ends_with(": none sent from here in a day, its record empty")
-            && answered("queue:sends", &empty),
-        "a record holding no line wasn't said empty, or kept its ask: {sent:?}"
+        found(&edge, "sends").says.contains(UNSENT) && answered("queue:sends", &edge),
+        "sends silent a day past an ask's week weren't said unsent"
     );
-    // Written on the day's edge, it is unsent; a second inside, with no VM
-    // run, it is quiet, which keeps its ask, as a wedged VM run reads so.
-    let edge = read(&send(NOW - DAY, "nearby", 0));
+    for (what, record) in [
+        (
+            "silent a second less",
+            send(NOW - DUE - DAY + 1, "nearby", 0),
+        ),
+        ("silent two days", send(NOW - 2 * DAY, "vm-12", 450)),
+        // A send ahead of a clock set back says something still sends.
+        (
+            "sent ahead of the hour",
+            [
+                send(NOW - 10 * DAY, "vm-12", 450),
+                send(NOW + 60, "vm-12", 5),
+            ]
+            .join("\n"),
+        ),
+        // No send the hour can read may be a record it can't.
+        ("unread lines", "not a line\n".to_owned()),
+        ("no line", String::new()),
+        ("no send", unsent_line(NOW - 10 * DAY)),
+        (
+            "a time that is no count",
+            r#"{"at":"2026-11-01T00:00:00Z","on":"vm-12","waited":450}"#.to_owned(),
+        ),
+    ] {
+        let measures = read(&record);
+        let sent = found(&measures, "sends");
+        assert!(
+            sent.says.ends_with(QUIET) && !answered("queue:sends", &measures),
+            "sends {what} answered the ask, or weren't said quiet: {sent:?}"
+        );
+    }
+    // A time as far back as a line can say leaves a span to say, not a
+    // count past what the hour can hold.
+    let far = format!(r#"{{"at":{},"on":"vm-12"}}"#, i64::MIN);
     assert!(
-        found(&edge, "sends").says.contains(UNSENT),
-        "a record last written a day ago was read as written within it"
-    );
-    let quiet = read(&send(NOW - DAY + 1, "nearby", 0));
-    let sent = found(&quiet, "sends");
-    assert!(
-        sent.says.ends_with(QUIET) && !answered("queue:sends", &quiet),
-        "sends that still end beside no VM run answered the ask: {sent:?}"
+        found(&read(&far), "sends").says.contains(UNSENT),
+        "a send timed before any day wasn't said unsent"
     );
 }
 
@@ -429,6 +472,14 @@ fn a_queues_ask_is_answered_back_in_and_held_while_quiet_or_unread_the_trains_to
     assert!(
         !answered("queue:trains", std::slice::from_ref(&idle)),
         "a quiet train answered its ask, though one that can't start reads quiet too"
+    );
+    let worded = Measure {
+        key: "queue:trains".to_owned(),
+        ..queue(&format!("x{UNSENT}"), 0.0, None)
+    };
+    assert!(
+        !answered("queue:trains", std::slice::from_ref(&worded)),
+        "the sends' words answered another queue's ask"
     );
 }
 
