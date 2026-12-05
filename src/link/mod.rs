@@ -699,6 +699,18 @@ impl There {
     }
 }
 
+/// What an end does with a word its machine heard over a link.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Passing {
+    /// It passes each on that the other end can use.
+    EachOn,
+    /// It passes none on.
+    NoneOn,
+    /// Either end has yet to say what its machine declares, so each
+    /// waits, held back, until both have.
+    Unsettled,
+}
+
 /// How an end carries quests with the other.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Carrying {
@@ -853,6 +865,38 @@ impl Homed {
     /// now, so nothing is said or heard of one.
     const fn apart(&self) -> bool {
         matches!(self.course, Course::Waiting { .. } | Course::Over)
+    }
+
+    /// What this end does with a word its machine heard over a link
+    /// ([`End::passing`]). A machine that declares itself a worker
+    /// passes none on to an end that takes its words as a worker's: the
+    /// end that made it, its home whatever that declares, or one that
+    /// declares itself a worker too, as a sibling room does. Such an
+    /// end takes from it only what a session of its own said. To an end
+    /// that didn't make it and declares no worker it passes each on, as
+    /// a lasting machine does to every end. While this end's node has
+    /// yet to say what its machine declares, or the other end has, each
+    /// waits.
+    const fn passing(&self) -> Passing {
+        let there = match (self.made, self.there) {
+            (true, _) | (false, There::Worker) => Passing::NoneOn,
+            (false, There::Unheard | There::Awaited | There::Unsaid) => Passing::Unsettled,
+            (false, There::Lasting | There::Nothing) => Passing::EachOn,
+        };
+        match (self.here, there) {
+            (Here::Unjudged | Here::Lasting, _) | (_, Passing::EachOn) => Passing::EachOn,
+            (Here::Worker, there) => there,
+            (Here::Asking | Here::Unsaid, _) => Passing::Unsettled,
+        }
+    }
+
+    /// Whether this end marks what it hears as heard over a link
+    /// ([`heard_from`]): its machine isn't known to be lasting, so an
+    /// end of it may come to pass none of that on. An end with no node
+    /// behind it never learns what its machine declares, and marks
+    /// none.
+    const fn marks_heard(&self) -> bool {
+        matches!(self.here, Here::Asking | Here::Unsaid | Here::Worker)
     }
 
     /// Whether this end tells the other of no more than
@@ -4681,6 +4725,29 @@ impl<S: Store> End<S> {
         self.worker || self.homed.tells_few()
     }
 
+    /// What this end does with a word its machine heard over a link,
+    /// one kept as a worker's word (`worker`) or marked as it was kept
+    /// ([`heard_from`]). A worker's home, and each sibling it links,
+    /// hears every machine's words from that machine or from its home,
+    /// so a room that sent on what it heard said each back to the home
+    /// that said it, and to every sibling, to be refused there as a
+    /// word a worker can't write over: 161,907 times in a day by one
+    /// home's journal. Such an end takes only what a session of this
+    /// machine's said, so it is passed none of the rest
+    /// ([`Homed::passing`]).
+    ///
+    /// An end this one reached as a worker is passed each it can use,
+    /// since a machine this one made may link no other. So is every
+    /// end of a node that tells of other machines' sessions, whose far
+    /// ends hold a session to take such a word by.
+    const fn passing(&self) -> Passing {
+        if self.worker || self.unstubbed.is_some() {
+            Passing::EachOn
+        } else {
+            self.homed.passing()
+        }
+    }
+
     /// Whether this end holds an end the other says before carrying it
     /// out ([`Self::ending`]): a home node's end of a worker's link. A
     /// worker's own node, and a link between peers, carry each out as it
@@ -6244,11 +6311,11 @@ impl<S: Store> End<S> {
         said: Machine,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
-        let few = self.homed.tells_few();
+        let (few, waited) = (self.homed.tells_few(), self.waits_on_a_word());
         self.keep_machine(said);
         self.keep_few()?;
         self.follow_awaited();
-        self.retell(few, writing).await
+        self.retell(few, waited, writing).await
     }
 
     /// Follows the talks the other end asked to while what it asks was
@@ -6426,11 +6493,11 @@ impl<S: Store> End<S> {
         mut machine: Machine,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
-        let few = self.homed.tells_few();
+        let (few, waited) = (self.homed.tells_few(), self.waits_on_a_word());
         self.homed.said(&machine);
         self.keep_few()?;
         self.rehome();
-        self.retell(few, writing).await?;
+        self.retell(few, waited, writing).await?;
         if !self.said.facts {
             return Ok(());
         }
@@ -6777,6 +6844,30 @@ impl<S: Store> End<S> {
                 self.has.insert(id);
                 continue;
             }
+            match self.passing() {
+                Passing::EachOn => {}
+                _ if !heard_over_a_link(&body) => {}
+                Passing::NoneOn => {
+                    // Never this end's to send, so it is held back no
+                    // more and judged no more. It is the far end's by
+                    // another way, its home's link or its maker's, so
+                    // it is noted as one held there: the node, which
+                    // can't see that link, tells its sender nothing.
+                    self.store.note_far_has(&self.other, &id, false);
+                    self.held_back.let_go(&id);
+                    self.has.insert(id);
+                    continue;
+                }
+                Passing::Unsettled => {
+                    // Held as one the other end can't use yet is, with
+                    // nothing kept of it: each minute's catch-up reads
+                    // it again until both ends have said what they
+                    // declare, and an hour sets it aside until they
+                    // do ([`Self::retell`]).
+                    self.held_back.hold(id, None);
+                    continue;
+                }
+            }
             if judged {
                 let lives = lives.get_or_insert_with(|| self.lives());
                 let (usable, aim) = lives.judged(&body, |earlier| self.store.message(earlier));
@@ -6787,6 +6878,8 @@ impl<S: Store> End<S> {
             }
             self.held_back.release(&id);
             self.has.insert(id.clone());
+            // Where this machine heard it is its own to know.
+            let body = unmarked(body);
             // Noted as sent before it is written, since a far end slow
             // to read it is no reason to tell its sender it went
             // nowhere; a write that fails ends the link, and the next
@@ -6926,12 +7019,16 @@ impl<S: Store> End<S> {
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         let answered = body.get("re").and_then(Value::as_str).map(str::to_owned);
-        if self.hears_a_worker() {
-            self.hear_message(id, &said_on_worker(body, &self.other))
-                .await;
+        // Whatever the other end said of where the word was heard is
+        // struck: that is this machine's own to say.
+        let body = if self.hears_a_worker() {
+            said_on_worker(body, &self.other)
+        } else if self.homed.marks_heard() {
+            heard_from(body, &self.other)
         } else {
-            self.hear_message(id, &body).await;
-        }
+            unmarked(body)
+        };
+        self.hear_message(id, &body).await;
         match answered {
             Some(answered) if self.held_back.holds(&answered) => {
                 self.send_messages(vec![answered], writing, true).await
@@ -7116,9 +7213,19 @@ impl<S: Store> End<S> {
     /// machine whose first `Machine` came after this end's first keep
     /// would otherwise go without every such line over an hour old for
     /// as long as the link stood.
+    ///
+    /// So is every word held back where this end `waited` on what
+    /// either end declares ([`Self::waits_on_a_word`]) and waits no
+    /// longer: each a keep set aside, and each this link keeps nothing
+    /// of, which a presence that moves doesn't judge. A node slow to
+    /// say what its machine declares would otherwise lose the other
+    /// end every word heard over an hour before, on this link and, the
+    /// reach moved on, on each after it. One that says before the link
+    /// first caught up is judged by that catch-up.
     async fn retell(
         &mut self,
         few: bool,
+        waited: bool,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         let moved = few != self.homed.tells_few();
@@ -7130,10 +7237,22 @@ impl<S: Store> End<S> {
                 send(writing, &Frame::Ended { session }).await?;
             }
         }
-        if moved && few && !self.sends_to_a_worker() {
+        let settled = waited && !self.waits_on_a_word() && self.hearing.caught_up.is_some();
+        if settled || (moved && few && !self.sends_to_a_worker()) {
             self.held_back.judge_aged_again();
         }
+        if settled && !self.held_back.is_empty() {
+            self.held_back.judged = true;
+            let held = self.held_back.ids().cloned().collect();
+            return self.send_messages(held, writing, true).await;
+        }
         self.send_held_back(moved && few, writing).await
+    }
+
+    /// Whether what this end heard over a link waits, held back, on
+    /// what either end has yet to say it declares ([`Passing`]).
+    fn waits_on_a_word(&self) -> bool {
+        self.passing() == Passing::Unsettled
     }
 
     /// Puts into `living` a stub of each session living through another
@@ -7768,7 +7887,11 @@ fn speaks_for(body: &Value, worker: &str) -> bool {
 /// link's own name for the worker, `worker`, never by anything the
 /// worker says, so every session reading it reads it as a worker's word.
 /// Its text opens with where it was said, and `worker` names the machine.
-fn said_on_worker(mut body: Value, worker: &str) -> Value {
+///
+/// Whatever it says of where it was heard ([`HEARD_FROM`]) is struck:
+/// kept as a worker's word, it is known to have come over a link.
+fn said_on_worker(body: Value, worker: &str) -> Value {
+    let mut body = unmarked(body);
     if let Some(said) = body.as_object_mut() {
         if let Some(Value::String(text)) = said.get_mut("text") {
             *text = format!("[said on {worker}, a worker machine] {text}");
@@ -7776,6 +7899,47 @@ fn said_on_worker(mut body: Value, worker: &str) -> Value {
         said.insert("worker".to_owned(), Value::String(worker.to_owned()));
     }
     body
+}
+
+/// The key of a message naming the machine this one heard it from over
+/// a link, where that machine is no worker to it. It is this machine's
+/// own word alone, as `worker` is: set by the link's own name for the
+/// other end as the message is kept, struck from whatever another end
+/// says, and taken off whatever goes over a link. A session here can't
+/// say it through its node either, which writes a message again with
+/// only the fields the mesh reads.
+const HEARD_FROM: &str = "heardFrom";
+
+/// The message `body` as this machine keeps it once heard from
+/// `machine`, which is no worker to it: marked as heard over a link
+/// ([`HEARD_FROM`]), by the link's own name for that machine and never
+/// by anything it says, so no end of this machine passes it on where it
+/// passes on none ([`End::passing`]). Who answers to its sender says
+/// nothing of where it was said, since two lanes of one quest on two
+/// machines answer to one name.
+fn heard_from(mut body: Value, machine: &str) -> Value {
+    if let Some(said) = body.as_object_mut() {
+        said.insert(HEARD_FROM.to_owned(), Value::String(machine.to_owned()));
+    }
+    body
+}
+
+/// The message `body` saying nothing of where this machine heard it
+/// ([`HEARD_FROM`]), as it goes over a link and as a lasting machine
+/// keeps one.
+fn unmarked(mut body: Value) -> Value {
+    if let Some(said) = body.as_object_mut() {
+        said.remove(HEARD_FROM);
+    }
+    body
+}
+
+/// Whether this machine heard the message `body` over a link: it is
+/// kept as a worker's word, or marked as heard from a machine that is
+/// no worker to it ([`heard_from`]). Either is written as it is kept
+/// and never moves, so nothing is read to judge it.
+fn heard_over_a_link(body: &Value) -> bool {
+    body.get("worker").is_some() || body.get(HEARD_FROM).is_some()
 }
 
 /// The line saying a worker's frame was refused for `why`, then `then`,
