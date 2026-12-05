@@ -23,6 +23,7 @@ mod said;
 mod sensed;
 mod stands;
 mod tidy;
+mod waits;
 mod wanted;
 mod watch;
 use super::*;
