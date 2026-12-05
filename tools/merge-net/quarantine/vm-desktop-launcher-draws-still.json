@@ -1,0 +1,14 @@
+[
+  {
+    "at": 1796451493,
+    "commit": "4ae35b020a0903283ee105107b47687f94e0ce5c",
+    "due": "2026-12-07",
+    "owner_pr": 8145,
+    "owner_session": "orchestrator",
+    "reason": "failed, then passed, at 4ae35b020a09",
+    "subtests": [
+      "test_the_launcher_loses_no_letter_typed_straight_after_its_chord"
+    ],
+    "test": "vm-desktop-launcher-draws-still"
+  }
+]
