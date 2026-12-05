@@ -77,6 +77,11 @@ enum Asked {
     /// ask of a connection of its own. It names nothing, so a read can't
     /// reach past this machine (ISXEG8, 2 December).
     Cells(serde_json::Map<String, Value>),
+    /// The quests this node's store holds, for a process in a hold that
+    /// reads the realm, as the first and only ask of a connection of its
+    /// own: a page of their index, one's record, or one document of one
+    /// ([`hyphae`]).
+    Hyphae(hyphae::Asking),
     /// The messages its session hears ([`Holding::hears`]), on a
     /// connection of its own.
     Watch {
@@ -134,6 +139,20 @@ enum Said {
         whole: bool,
         #[serde(skip_serializing_if = "Option::is_none")]
         alone: Option<String>,
+    },
+    /// A page of the index of quests: each record as the daemon
+    /// interface lists it, the first by id, and how many `more` follow
+    /// the last of them.
+    Hyphae {
+        records: Vec<crate::daemon::Record>,
+        more: usize,
+    },
+    /// One quest's record, and the document asked for of it, if one
+    /// was: sent whole, or kept and why.
+    Hypha {
+        record: Value,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        document: Option<crate::wire::Document>,
     },
 }
 
@@ -365,6 +384,10 @@ pub(super) async fn serve<S: Store>(
             let reply = cells::here(&shared, client, &named);
             let _ = write(&mut writing, &reply).await;
         }
+        Ok(Asked::Hyphae(asking)) => {
+            let reply = hyphae::asked(&shared, client, asking).await;
+            let _ = write(&mut writing, &reply).await;
+        }
         Ok(Asked::Lend(asked)) => {
             let reply = lend::lend(&shared, pid, &asked).await.map(Said::Started);
             let _ = write(&mut writing, &reply).await;
@@ -423,7 +446,7 @@ impl<S: Store> Present<'_, S> {
                             Said::Ending
                         })
                     }
-                    Ok(Asked::Watch { .. } | Asked::Cells(_)) => {
+                    Ok(Asked::Watch { .. } | Asked::Cells(_) | Asked::Hyphae(_)) => {
                         Err("a watch or a read is asked on a connection of its own".to_owned())
                     }
                     Ok(Asked::Sprout(_) | Asked::Lend(_)) => {
@@ -662,6 +685,7 @@ use crate::record::Message;
 use watch::Watch;
 
 mod cells;
+mod hyphae;
 mod lend;
 mod own;
 mod reads;
