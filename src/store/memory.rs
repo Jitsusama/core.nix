@@ -735,6 +735,10 @@ impl Store for Memory {
         Ok(())
     }
 
+    fn way_keeps(&self, machine: &str) -> bool {
+        self.held().named_over.values().any(|kept| kept == machine)
+    }
+
     fn put_tally(&self, machine: &str, tally: &Tally) -> io::Result<()> {
         self.held()
             .tallies
