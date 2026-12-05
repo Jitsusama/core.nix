@@ -6322,6 +6322,73 @@ the machine may still be fetching the build, which the wait doesn't
 cover. A
 machine asked to take mycelium itself answers `restarting` alone.
 
+A machine follows the builds signed for it with `mycelium follow
+--records DIR`, which a timer runs, so no session's turn and no hand
+is in a machine's way to a build. `DIR` holds a record a kind,
+`mycelium.json` and `harness.json`, each one JSON object of which the
+follower reads `v`, which must be 1, `kind`, which must be the file's,
+`sha`, the commit its writer says the build was made from, and
+`path`, its store path; what else a record says is read past. The
+folder must be one no other account can put something in place of:
+its own and each above it writable by this account or root alone. A
+record is a plain file of one name, no link to one, and its writer
+lays it whole, staged beside it and renamed over it, so no run reads
+half of one. A folder that isn't there, as one in memory is after a
+start until its writer makes it again, and a record that is a link
+or has a second name, each fail the run, saying which file and why. A
+record is believed in nothing but the path it names, and its `sha` is
+kept and printed as said, checked against nothing. A node takes a
+path only as said above, so of mycelium a record written by the wrong
+hand names at worst a build its node refuses; of the harness, whoever
+writes the record chooses which path a key nix trusts signed every
+machine following it takes, an older harness among them.
+For each kind, mycelium before the harness, the follower does the
+first of these that holds:
+
+1. No record is there: nothing.
+2. The node doesn't say which machine this is within five seconds:
+   the run fails, but where what is kept says the node restarts on
+   the build (5), which is nothing, and the run ends there.
+3. The machine's `taken` fact says how a take of the path ended, no
+   earlier than what is kept of it and other than it: that ending is
+   kept and nothing is asked, so a take asked by hand is followed
+   too, and is how a path that ended is tried again.
+4. An ending is kept, `took`, `pointed back`, `unproved` or `let go`:
+   nothing, each being the last word on a path until the node says a
+   newer.
+5. The node said `restarting`, or went before it answered a take of
+   mycelium, less than thirty minutes ago: nothing, and the run ends
+   there, the harness waiting for a later run.
+6. The record names the build of mycelium this machine's node is
+   started from, which is what the node's link names, or with no link
+   the build the follower's own program runs from: nothing. A timer
+   so starts the follower as the node is started.
+7. The last ask was refused or not answered, or its restart was never
+   settled, less than a gap ago: nothing. The gap is a minute after
+   the first ask of a path and doubles with each, to a day, counted
+   from when the ask began.
+8. Otherwise it keeps the ask, asks its own node `"Take"`, with
+   `machine` this machine's name, and keeps the answer, so nothing is
+   asked that couldn't first be kept. A node that answers
+   `restarting`, or doesn't answer within ninety minutes, ends the
+   run; one that goes before it answers a take of mycelium is kept as
+   `restarting`.
+
+It keeps a file a kind, `KIND.json` in `--kept DIR`, or in `followed`
+under mycelium's own folder: one JSON line `{"kind", "sha", "path",
+"asks", "ended", "why"?, "at"}`, where `asks` counts the asks of this
+path, `ended` is an ending above, `restarting`, `refused`,
+`unanswered` or `asked`, the last an ask whose answer was never kept,
+and `at` is when, to the second. What is kept is one path a kind: a
+record naming another path is kept from nothing, in its place, and
+so is one naming the first again after. A kept file that can't be
+read is nothing, and is kept over. It prints a line a
+kind, `{"kind", "did", "sha"?, "path"?, "asks"?, "ended"?, "why"?}`,
+`did` being `nothing`, `unread`, `settled` or `asked`, and ends 1
+where a record couldn't be read, or an ask was refused or not
+answered: how this run went, not where the machine stands, which
+what is kept says.
+
 `"Run"` runs `command` on the machine placement chooses for `work`,
 never on one made for it, in `folder` as for `"Start"`, through the
 person's login shell there without a terminal (the person's run sent
