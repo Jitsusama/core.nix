@@ -9,3 +9,6 @@ file to an area, each a module of `tests.rs` that shares its helpers:
   a document it may not open is never said to be unnamed, and an ask
   whose read doesn't end is told to ask again while its turn stays
   held.
+- `record.rs`: a quest's record asked for alone, with no document
+  named: answered less the document, and refused, logged and given
+  its turn as a document's ask is.

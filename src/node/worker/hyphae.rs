@@ -112,7 +112,7 @@ async fn asked<S: Store>(shared: &Shared<S>, asker: Asker, asking: Asking) -> Re
             let got = shared.document(session_in(&held), quest, name).await?;
             Ok(Said::Hypha {
                 record: got.record,
-                document: Some(got.document),
+                document: got.document,
             })
         }
         (None, Some(_), _) => Err("a document is asked for by its quest and its name".to_owned()),

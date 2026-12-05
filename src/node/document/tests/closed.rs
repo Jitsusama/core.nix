@@ -209,8 +209,8 @@ fn an_ask_whose_read_doesnt_end_is_told_to_ask_again_and_its_turn_is_held_until_
             // Ends once the test lets go of its end.
             let _ = held.recv();
         });
-        let ask =
-            Arc::clone(&documents).asked("tern".to_owned(), KESTRL.to_owned(), PLAN.to_owned());
+        let plan = Some(PLAN.to_owned());
+        let ask = Arc::clone(&documents).asked("tern".to_owned(), KESTRL.to_owned(), plan);
         let slow = tokio::time::timeout(PATIENCE, ask)
             .await
             .expect("an ask is answered while its read is held");

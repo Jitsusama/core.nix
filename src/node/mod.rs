@@ -26329,13 +26329,14 @@ esac
             &socket,
             Some(places),
         );
-        let asked = |quest: &str, document: &str| {
+        let asking = |quest: &str, document: Option<&str>| {
             let asked = Request::Hypha {
                 quest: quest.to_owned(),
-                document: document.to_owned(),
+                document: document.map(str::to_owned),
             };
             ask(socket.clone(), asked)
         };
+        let asked = |quest: &str, document: &str| asking(quest, Some(document));
         let Ok(Response::Hypha(got)) =
             asked("QEST-20261116-SKIFFS", "plans/PLAN-20261116-ROWING.md").await
         else {
@@ -26343,8 +26344,19 @@ esac
         };
         assert_eq!(
             (&got.record["title"], &got.document),
-            (&json!("Row"), &crate::wire::Document::Said(plan.to_owned())),
+            (
+                &json!("Row"),
+                &Some(crate::wire::Document::Said(plan.to_owned()))
+            ),
             "the plan comes whole with its quest's record"
+        );
+        let Ok(Response::Hypha(alone)) = asking("QEST-20261116-SKIFFS", None).await else {
+            panic!("the node answers with the record alone");
+        };
+        assert_eq!(
+            (&alone.record["title"], &alone.document),
+            (&json!("Row"), &None),
+            "an ask that names no document is answered by the quest's record alone"
         );
         assert_eq!(
             asked("QEST-20261116-SKIFFS", "attachments/chart.md").await,
@@ -26362,7 +26374,7 @@ esac
             (&kept.record["title"], &kept.document),
             (
                 &json!("Fish"),
-                &crate::wire::Document::Kept(crate::wire::Kept::Home)
+                &Some(crate::wire::Document::Kept(crate::wire::Kept::Home))
             ),
             "a quest that keeps its documents home is answered by its record"
         );
