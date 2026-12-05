@@ -367,7 +367,8 @@ fn sent(text: &str, now: i64, kept: &mut Sent) -> Measure {
     if through.through > 0 {
         let mut judged = measure(&SENDS, Some(through));
         let in_the_day = now - DAY + 1..=now;
-        if let Some(away) = kept.away.filter(|away| in_the_day.contains(away)) {
+        // REDMUT
+        if let Some(away) = read.away.filter(|away| in_the_day.contains(away)) {
             judged.says = format!("{}, {REFUSED} {} ago, {HOLDS}", judged.says, ago(away));
         }
         return judged;
