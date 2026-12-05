@@ -54,6 +54,10 @@ pub(super) fn thaw(
             .map(|watched| watched.band)
     };
     let mut still = Vec::new();
+    // A line the full disk refuses ends nothing early: the list is taken
+    // whole, so returning mid-way would forget every writer still frozen,
+    // and the record saved next would leave them frozen for good.
+    let mut journaled = Ok(());
     for frozen in std::mem::take(&mut memory.frozen) {
         let roomy = band_of(&frozen.path).is_none_or(|band| band < Band::NearlyFull);
         let (kept, outcome) = if roomy {
@@ -69,21 +73,22 @@ pub(super) fn thaw(
             (false, Outcome::Kept("thawed already".to_owned()))
         };
         if !kept || roomy {
-            journal.write(&Line::Action {
+            let written = journal.write(&Line::Action {
                 at: tick.wall,
                 band: band_of(&frozen.path).unwrap_or(Band::Healthy),
                 path: named(&frozen.path, &format!("{}:{}", frozen.name, frozen.pid)),
                 kind: "thaw".to_owned(),
                 size: 0,
                 outcome,
-            })?;
+            });
+            journaled = journaled.and(written);
         }
         if kept {
             still.push(frozen);
         }
     }
     memory.frozen = still;
-    Ok(())
+    journaled
 }
 
 /// Takes as frozen each writer a freeze left behind whose unit systemd
