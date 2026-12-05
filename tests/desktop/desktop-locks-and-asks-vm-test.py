@@ -161,6 +161,15 @@ HERE = "$XDG_RUNTIME_DIR/someone-at-the-machine"
 SOON = "2 4 3600"
 
 
+def away_soon(unit: str) -> str:
+    """Give a command that runs a swayidle-away with short times under this unit's name.
+
+    It is ended as the unit's own is, by SIGHUP: one ended by SIGTERM marks someone at the
+    machine as it goes, which would leave the mark up for the test after.
+    """
+    return f"systemd-run --user --unit={unit} -p KillSignal=SIGHUP swayidle-away {SOON}"
+
+
 def test_the_screen_locks_as_joel_steps_away_past_holds_that_keep_it_awake(
     desktop: Desktop,
 ) -> None:
@@ -180,7 +189,7 @@ def test_the_screen_locks_as_joel_steps_away_past_holds_that_keep_it_awake(
     try:
         desktop.as_account(f"touch {HERE}")
         with desktop.told("secured lock", timeout=timedelta(seconds=60)):
-            desktop.as_account(f"systemd-run --user --unit=away-soon swayidle-away {SOON}")
+            desktop.as_account(away_soon("away-soon"))
         desktop.as_account(f"grep -qx locked {LOCKED}")
         desktop.as_account(f"test ! -e {HERE}")
         # Each lock says why it came and that it was drawn, so a lock that stops coming
@@ -215,12 +224,13 @@ def test_a_restart_of_swayidle_away_marks_nobody_at_the_machine(desktop: Desktop
 
     A switch restarts swayidle-away, whose start used to touch the mark, so every switch read
     as Joel at the machine for two minutes and stopped what waits for him to be away
-    (2026-11-11). Only a key or a touch marks him now, and typing by wtype counts as none here.
+    (2026-11-11). Only a key or a touch marks him now, and the test presses no key meanwhile.
     A swayidle told to end first runs what it holds for the next key, which here marks
     someone at the machine, and it holds that from a second without a key: so the restart
     that must mark nobody is of a watcher that has gone longer, which the mark it took down
-    says, having been given two seconds to. The mark that stays is kept by a watcher with
-    its own two minutes, so none takes it down while the test looks.
+    says, having been given two seconds to. Each watcher the test looks at the mark after is
+    one with the unit's own two minutes, so none takes down a mark wrongly put up, or one
+    that is to stay, while the test looks.
     """
     machine = desktop.machine
     kept = f"{SET_FOR_NOW}/soon.conf"
@@ -242,9 +252,16 @@ def test_a_restart_of_swayidle_away_marks_nobody_at_the_machine(desktop: Desktop
         machine.wait_until_fails(
             desktop.in_session(f"test -e {HERE}"), timeout=timedelta(seconds=30)
         )
+        desktop.as_account(f"rm -rf {SET_FOR_NOW} && systemctl --user daemon-reload")
+        since = journal_now(desktop)
         desktop.as_account("systemctl --user restart swayidle-away")
+        try:
+            desktop.as_account(f"test ! -e {HERE}")
+        except Exception:
+            # How the watcher ended, and what was said of it, is the whole of why.
+            print(desktop.diagnosis(f"journalctl --user --after-cursor={shlex.quote(since)}"))
+            raise
         desktop.as_account("systemctl --user is-active swayidle-away")
-        desktop.as_account(f"test ! -e {HERE}")
     finally:
         desktop.as_account(
             f"rm -rf {SET_FOR_NOW}; systemctl --user daemon-reload;"
@@ -271,7 +288,7 @@ def test_a_swayidle_away_that_died_leaves_someone_marked(desktop: Desktop) -> No
     """Killing swayidle-away marks someone at the machine, says why, and another starts.
 
     A watcher that died with the mark down saw no key or touch from then on, so Joel read as
-    away at the machine until the next one heard a key. Typing by wtype counts as none here, so
+    away at the machine until the next one heard a key. The test presses no key meanwhile, so
     only the watcher's end can have put the mark up. What says why is a program that lives for
     one line, so the line is waited for, in the account's whole journal from before the kill:
     journald may file it after the mark shows, and under no unit once its writer has gone.
@@ -303,7 +320,7 @@ def test_keep_awake_keeps_the_screen_unlocked_as_joel_steps_away(desktop: Deskto
     desktop.as_account(f"grep -qx unlocked {LOCKED}")
     desktop.as_account("systemctl --user start keep-awake.service")
     try:
-        desktop.as_account(f"systemd-run --user --unit=away-kept swayidle-away {SOON}")
+        desktop.as_account(away_soon("away-kept"))
         machine.wait_until_succeeds(
             desktop.in_session(
                 "journalctl --user -u away-kept | grep -q 'the screen stays: Keep Awake holds it'"
@@ -606,9 +623,10 @@ def state_is(unit: str, states: str) -> str:
 def a_watcher_killed_as_it_stops(desktop: Desktop) -> Iterator[Callable[[str], None]]:
     """Give a way to stop units while a watcher runs with the mark down, and dies in the stop.
 
-    The watcher is stopped by a kill, as a compositor that went leaves it dying, not ended
-    cleanly, so the stop itself is the end that puts the mark up: the mark is down before
-    it, and the journal says the watcher died inside it. What the
+    The watcher is stopped by a kill, the hardest end a stop can give it: swayidle itself
+    leaves cleanly as its compositor goes, and it is the one started after that, which can't
+    reach one, that fails. So the stop itself is the end that puts the mark up: the mark is
+    down before it, and the journal says the watcher died inside it. What the
     watcher's unit runs once it has ended waits HELD seconds first, so a unit that took the
     mark down beside the watcher, not after it, would have done so before the mark was put
     up. Leaving, the settings that made it so are gone, no watcher runs and the mark is down.
@@ -650,7 +668,7 @@ def a_watcher_killed_as_it_stops(desktop: Desktop) -> Iterator[Callable[[str], N
         desktop.as_account(f"rm -f {HERE}")
 
 
-def test_the_mark_stays_up_until_a_swayidle_away_stopped_beside_it_has_died(
+def test_the_marks_unit_waits_for_a_swayidle_away_stopped_beside_it(
     desktop: Desktop,
 ) -> None:
     """Stopping the watcher and the mark's unit by name takes the mark down after the watcher.
@@ -660,7 +678,8 @@ def test_the_mark_stays_up_until_a_swayidle_away_stopped_beside_it_has_died(
     starts after and the mark's unit before, and the test after this one ends a session. So
     the two are stopped here by name, where nothing but that word orders them, and it holds
     should the watcher ever stop saying it starts after the target. The watcher is named
-    first, so its stop is under way as the mark's is asked.
+    first, so its stop is under way as the mark's is asked. modules/swayidle/checks.nix holds
+    that the word is there; only here is systemd seen to wait on it.
     """
     with a_watcher_killed_as_it_stops(desktop) as dies_as_these_stop:
         try:
@@ -677,15 +696,16 @@ def test_the_mark_goes_with_a_session_whose_swayidle_away_dies_as_it_ends(
 ) -> None:
     """Ending the session takes the mark down, though its watcher dies as the session goes.
 
-    A watcher that dies as the compositor goes puts the mark up, which would stand for a
-    session that is over. The session's own unit takes the mark down once swayidle-away has
-    stopped, and no watcher is left starting for a session that ended. The session's systemd
-    side is graphical-session.target, which the stand-in compositor starts and other units go
-    on needing once that has stopped, so the target itself is stopped, as it is when a session
-    ends. It is the one test that takes the whole session down, so it comes last but for the
-    read of the shell's journal. Starting the compositor and the shell again gives that read
-    its session back, the shell being the one unit here that the session doesn't start: the
-    watcher stays down, since this desktop has no session start it (desktop.nix).
+    A watcher that dies as its session stops puts the mark up, which would stand for a
+    session that is over, as would the mark Joel's last key left up. The session's own unit
+    takes the mark down once swayidle-away has stopped, and no watcher is left starting for a
+    session that ended. The session's systemd side is graphical-session.target, which the
+    stand-in compositor starts and other units go on needing once that has stopped, so the
+    target itself is stopped, as it is when a session ends. It is the one test that takes the
+    whole session down, so it comes last but for the read of the shell's journal. Starting
+    the compositor and the shell again gives that read its session back, the shell being the
+    one unit here that the session doesn't start: the watcher stays down, since this desktop
+    has no session start it (desktop.nix).
     """
     machine = desktop.machine
     down = " && ".join(
