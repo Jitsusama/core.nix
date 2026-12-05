@@ -1,7 +1,8 @@
 //! What each session asks Joel, as For You's Needs You lists it: one
 //! `want` record per session running or parked whose want is truly his
 //! (`session::asks_joel`), never one whose want is an action, since that's
-//! one of its own items, which For You lists itself (Holding.wanting).
+//! one of its own items, which For You lists itself (Holding.wanting),
+//! nor one asking for a secret, which is put to him where he can say yes.
 //! Each says what it asked, since when, whether it's parked, and the
 //! answers it offers to a single question (harness #1394), the one it
 //! recommends first, so the shell reads them rather than parsing every
@@ -650,6 +651,23 @@ mod tests {
         assert_eq!(
             wants[0]["asked"], "Which tide do we sail on?",
             "its short line is still what it asked"
+        );
+    }
+
+    #[test]
+    fn a_session_asking_for_a_secret_has_no_want_record() {
+        let secret = json!({"kind": "secret-ask", "id": "secret-ask@2026-12-04T21:00:00Z",
+            "since": "2026-12-04T21:00:00Z", "said": "a secret for gh"});
+        let wants = served(&[
+            asking("ROOM", "running", &secret),
+            asking("MOORED", "parked", &secret),
+            asking("SKIFF", "running", &json!({"kind": "approval"})),
+        ]);
+        let served: Vec<&Value> = wants.iter().map(|one| &one["address"]).collect();
+        assert_eq!(
+            served,
+            [&json!("SKIFF")],
+            "Needs You lists the yes alone, a secret asked for running or parked left out"
         );
     }
 

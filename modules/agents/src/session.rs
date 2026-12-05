@@ -346,7 +346,11 @@ impl JoelCan {
 /// stands only while its quest, or the session itself, has something he
 /// can do now (`joel_can`), since a presence mirrors every item it keeps,
 /// ready or not. A question from a session another orchestrates is put
-/// to its orchestrator, who brings Joel what's his.
+/// to its orchestrator, who brings Joel what's his. A secret a session
+/// asks for is never his here: its own harness, or the node at home for a
+/// session on another machine (mycelium's `--secret-asks-with`), shows him
+/// the ask and takes his yes, and nothing he presses here would answer it,
+/// so listing it would ask him twice for one thing.
 pub fn asks_joel(presence: Option<&Value>, joel_can: &JoelCan) -> bool {
     let Some(presence) = presence else {
         return false;
@@ -373,9 +377,13 @@ pub fn asks_joel(presence: Option<&Value>, joel_can: &JoelCan) -> bool {
                 .unwrap_or("");
             orchestrator.is_empty() || names("addresses").any(|address| address == orchestrator)
         }
+        Some(SECRET_ASK) => false,
         _ => true,
     }
 }
+
+/// The kind of want a secret ask is, as the harness and the node say it.
+const SECRET_ASK: &str = "secret-ask";
 
 /// Whether a want is there at all, as JavaScript's truth reads it.
 fn is_set(value: &Value) -> bool {
@@ -608,6 +616,29 @@ mod tests {
             "no want asks nothing"
         );
         assert!(!asks_joel(None, &can(&["P"])), "no record asks nothing");
+    }
+
+    #[test]
+    fn a_secret_asked_for_is_never_joels_here_whoever_asks_it() {
+        // The want as mycelium's node reads it (src/node/secret_asks.rs).
+        let wants = json!({"kind": "secret-ask", "id": "secret-ask@2026-12-04T21:00:00Z",
+            "since": "2026-12-04T21:00:00Z", "said": "a secret for gh",
+            "asked": r#"{"kind":"secret-ask","item":"op://v/i/f","argv":["gh"]}"#});
+        let own = json!({"wants": wants, "addresses": ["P"], "owns": ["QEST-A"]});
+        assert!(
+            !asks_joel(Some(&own), &can(&["P", "QEST-A"])),
+            "an orchestrator's own, with something he can do now, still isn't asked here"
+        );
+        let led = json!({"wants": wants, "addresses": ["P"], "orchestratedBy": "O"});
+        assert!(
+            !asks_joel(Some(&led), &can(&[])),
+            "nor is one another leads"
+        );
+        let stuck = json!({"wants": {"kind": "blocked"}, "addresses": ["P"]});
+        assert!(
+            asks_joel(Some(&stuck), &can(&[])),
+            "a kind named nowhere here is still his"
+        );
     }
 
     #[test]
