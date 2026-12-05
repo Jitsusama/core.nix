@@ -6,18 +6,36 @@
 //! What the node answers is checked as any outside word is: each unit
 //! is read by the grammar again, and an answer holding one that is no
 //! unit is refused whole, so nothing a receptor is handed to read was
-//! shaped by anything but the grammar.
+//! shaped by anything but the grammar. What is handed on is the cover
+//! of what the node said, so no unit comes twice or beneath another
+//! whatever it said. An answer that holds no list of records says
+//! nothing of what is wanted, and is never read as none wanted.
 
 use std::io;
 use std::path::Path;
 use std::time::Duration;
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::Unit;
 
 /// The kind a node holds the cover under.
 pub const WANTED: &str = "wanted";
+
+/// `word` where it can name a source, as a unit opens with one.
+///
+/// # Errors
+///
+/// When it isn't 1 to 16 lowercase letters, saying so.
+pub fn source(word: &str) -> Result<&str, String> {
+    if super::is_key(word) {
+        return Ok(word);
+    }
+    Err(format!(
+        "a source is 1 to {} lowercase letters, as `changes` is",
+        super::LONGEST_SOURCE
+    ))
+}
 
 /// The units of `source` in the cover the node at `socket` holds, in
 /// the order units sort by, giving up on any read or write taking
@@ -25,24 +43,48 @@ pub const WANTED: &str = "wanted";
 ///
 /// # Errors
 ///
-/// When `source` isn't a source's name, which is said before any node
-/// is asked; when no node answers, or it holds no such kind, as a node
-/// too old for it doesn't; or when it says a unit that is none.
+/// When `source` isn't a source's name ([`source`]), which is said
+/// before any node is asked; when no node answers, or none within
+/// `within`; when it holds no such kind, as a node too old for it
+/// doesn't; or when its answer holds no list of records, or a unit
+/// that is none.
 pub fn wanted(socket: &Path, source: &str, within: Duration) -> io::Result<Vec<Unit>> {
-    if !super::is_key(source) {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            format!(
-                "a source is 1 to {} lowercase letters, as `changes` is",
-                super::LONGEST_SOURCE
-            ),
-        ));
+    let source =
+        self::source(source).map_err(|why| io::Error::new(io::ErrorKind::InvalidInput, why))?;
+    let ask = json!({"ask": "list", "kind": WANTED});
+    let mut answers = crate::swarm::asked(socket, within, &[ask]).map_err(|error| {
+        // A read that ran out of time says only what the system calls
+        // it, which names neither the node nor the wait.
+        if matches!(
+            error.kind(),
+            io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+        ) {
+            let waited = format!(
+                "the node at {} didn't answer within {within:?}",
+                socket.display()
+            );
+            return io::Error::new(error.kind(), waited);
+        }
+        error
+    })?;
+    let answer = answers.remove(&1).unwrap_or_default();
+    let unsaid = |why: &str| {
+        io::Error::other(format!(
+            "the node can't say what its cells want ({why}); it may need updating"
+        ))
+    };
+    if !answer["error"].is_null() {
+        let why = answer["error"]["message"].as_str();
+        return Err(unsaid(why.unwrap_or("it refused, giving no reason")));
     }
-    of_source(&crate::swarm::records(socket, WANTED, within)?, source)
+    let records = answer["records"]
+        .as_array()
+        .ok_or_else(|| unsaid("its answer holds no list of records"))?;
+    of_source(records, source)
 }
 
-/// The units of `source` among `records`, a node's of the kind
-/// [`WANTED`], in the order units sort by.
+/// The cover of the units of `source` among `records`, a node's of the
+/// kind [`WANTED`], in the order units sort by.
 fn of_source(records: &[Value], source: &str) -> io::Result<Vec<Unit>> {
     // Every record is read before the source is looked at: a node that
     // says one unit wrongly speaks another grammar, and isn't believed
@@ -60,9 +102,7 @@ fn of_source(records: &[Value], source: &str) -> io::Result<Vec<Unit>> {
             ))
         })?;
     units.retain(|unit| unit.source() == source);
-    units.sort_unstable();
-    units.dedup();
-    Ok(units)
+    Ok(super::cover(&units))
 }
 
 #[cfg(test)]

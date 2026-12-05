@@ -1779,8 +1779,10 @@ enum ReceptorAct {
     /// The cover of every sense the node has taken of SOURCE, a unit a
     /// line in the order units sort by: each wanted unit that no other
     /// wanted unit holds, and nothing of which cell wants it. A receptor
-    /// reads these and no more. No line and a run that ended well mean
-    /// no cell senses that source; a run that failed prints nothing.
+    /// reads these and no more, and only of a run that ended well: one
+    /// that didn't says nothing of what is wanted. No line and a run
+    /// that ended well mean no sense of that source is taken here, as
+    /// of a word no unit opens with, since no list of sources is kept.
     #[command(after_help = "Example:\n  mycelium receptors wants changes")]
     Wants(ReceptorWants),
 }
@@ -1794,16 +1796,13 @@ struct ReceptorWants {
 }
 
 /// Prints the cover of `source` that the node at `socket` holds, a unit
-/// a line. Every unit is read before any is printed and they go in one
-/// write, so a run that fails prints none.
+/// a line. Only a word that can't be a source is asked wrongly; the
+/// node failing, whatever way, is the run's failure. Every unit is read
+/// before any is printed and they go in one write, so only a write
+/// that itself fails part way leaves lines behind a run that failed.
 fn receptor_wants(socket: &Path, source: &str) -> io::Result<()> {
-    let units =
-        mycelium::sense::wanted(socket, source, SWARM_WITHIN).map_err(|error| {
-            match error.kind() {
-                io::ErrorKind::InvalidInput => asked_wrongly_by(error.to_string()),
-                _ => error,
-            }
-        })?;
+    let source = mycelium::sense::source(source).map_err(asked_wrongly_by)?;
+    let units = mycelium::sense::wanted(socket, source, SWARM_WITHIN)?;
     let mut lines = Vec::new();
     for unit in &units {
         writeln!(lines, "{unit}")?;
