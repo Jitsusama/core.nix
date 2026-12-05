@@ -4156,14 +4156,24 @@ had heard; removing the file hears each afresh. A replay weighs only
 whether a kit is refused. Of
 the first and each as good but
 for headroom within 0.05 of it (`NEAR_BEST`), one is chosen at random,
-so asks alike spread rather than herd. Where the first declares
-`costs_money`, the choice is instead among those as good but for
-headroom that declare it too, are neither over nor saturated, and
-keep a headroom of 1.0 or more (`KEEPS_WEIGHT`): the one with the
-least headroom and each within 0.05 above it. A machine that costs
-money is paid for by being up, so work fills one and leaves another to
-empty and be let go. Where none keeps that much, one is chosen as
-above, among those with the most. Headroom is one sum, its weights
+so asks alike spread rather than herd. Where the first and each within
+0.05 of it declare `costs_money`, the choice is instead among those as
+good but for headroom that declare it too and have room of every kind:
+the one with the least headroom and each within 0.05 above it, so the
+machine chosen may be the one with the least headroom of those and its
+`chance` one in as many as that draw was among. A machine has room of
+every kind while it is neither over nor saturated, no taint it carries
+would rather not have the work, its headroom before this start is 1.0
+or more (`KEEPS_WEIGHT`), a quarter or more of its memory is available
+and of its processors idle (`KEEPS_PART`), and fewer than four starts
+this node placed on it are ones its room doesn't yet show
+(`PACKS_AT_ONCE`). A machine that costs money is paid for by being up,
+so work fills one and leaves another to empty and be let go. Where no
+machine has such room, or one that doesn't cost money is within 0.05 of
+the first, one is chosen as above, among those with the most, so a
+machine of the person's own keeps the share of the draw it had. A node
+places by the weights it was built with; going back to the machine
+with the most room is a change to them. Headroom is one sum, its weights
 named in `src/placement.rs` to be tuned:
 
 ```text
@@ -4260,7 +4270,7 @@ beyond what its room says), and the `decision`: the `placement`
 answered and, for each machine, how it was `judged` (`machine`,
 `qualifies`, `over`, `unheard`, how many preferences it met as
 `preferred`, its `headroom`, and its `chance` of being the one chosen,
-one in as many as were near the best and none for the rest), and the
+one in as many as the draw was among and none for the rest), and the
 `weights` that weighed them (`cpu`, `memory`, `disk`, `session`,
 `running`, `rather_not`, `filling`, `near_best` and `keeps`; a record
 without them was weighed by the starting ones of before `running` was
