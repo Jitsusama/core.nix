@@ -12854,9 +12854,10 @@ mod tests {
     // judged before whether the worker was only behind, so a worker
     // holding the copy it last took of a long-named file of this end's,
     // changed here since, was waited on for it and the sessions told the
-    // file was on the worker alone, of one that is here and newer.
+    // file was on the worker alone, of one that is here and newer. What
+    // the worker then writes of it is its own, and waited on as any is.
     #[test]
-    fn a_worker_only_behind_a_long_named_file_of_this_ends_is_held_for_nothing() {
+    fn a_worker_is_held_for_a_long_named_file_only_once_it_writes_it() {
         let notes = format!("attachments/{}.md", "n".repeat(140));
         let (skiff, tern, mut near, mut far) = lent("tern", "# A Quest\n", &journey_of(&[]));
         skiff.write(&notes, "one\n");
@@ -12881,6 +12882,14 @@ mod tests {
             (near.waiting_on().0, told.len()),
             (0, 0),
             "nor waited on, nor said to be on the worker alone: {told:?}"
+        );
+
+        let named = BTreeMap::from([(format!("record/{notes}"), terns("tern's own\n", 2))]);
+        let asked = near.written_by_worker(QUEST, &named);
+        assert_eq!(
+            (asked, near.waiting_on().0, near.findings().len()),
+            (Vec::new(), 1, 1),
+            "what it writes of it since is waited on, never asked, and told"
         );
     }
 
