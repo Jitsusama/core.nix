@@ -16315,6 +16315,89 @@ mod tests {
         );
     }
 
+    // Round 000057 (F1, F2, F6): the line saying a machine back in
+    // reach has its node's words unsaid was logged as its link was let
+    // in, before its node could say anything, so every link made again
+    // with a current node said it, and no test read it.
+    #[tokio::test(start_paused = true)]
+    async fn a_machine_back_in_reach_is_logged_unsaid_only_where_its_node_stays_silent() {
+        use facts::{ArrivalFence, Attended};
+        const EACH: [&str; 5] = ["kestrel", "tern", "heron", "plover", "osprey"];
+        let skiff = Memory::default();
+        // Osprey, a node too old to say either word, said neither
+        // before its link dropped; each of the others said both.
+        for name in EACH {
+            let mut kept = facts::measure(name, &facts::Sources::nowhere());
+            kept.state = Readiness::Unreachable;
+            if name != "osprey" {
+                kept.attended = Attended::ByAPerson;
+                kept.arrival_fence = ArrivalFence::AsDeclared;
+            }
+            skiff.put_machine(&kept).expect("a record from before");
+        }
+        let unsaid = || -> Vec<String> {
+            let said = crate::lines::said().into_iter();
+            said.filter(|line| line.contains("back in reach")).collect()
+        };
+        let words = |store: &Memory, name: &str| {
+            let all = store.machines().into_iter();
+            let one = all.filter(|one| one.name == name);
+            one.map(|one| (one.state, one.attended, one.arrival_fence))
+                .collect::<Vec<_>>()
+        };
+        // Each links again, as far as this end saying its machine.
+        let mut ends = Vec::new();
+        for name in EACH {
+            let (end, far_reading, mut far_writing) = skiff_over(skiff.clone(), |c| c, None);
+            says(&mut far_writing, &opening(name)).await;
+            let mut lines = BufReader::new(far_reading).lines();
+            heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+            ends.push((end, far_writing, lines));
+        }
+        assert_eq!(
+            unsaid(),
+            Vec::<String>::new(),
+            "whether a node stays silent isn't known as its link is let in"
+        );
+        // Tern's node says its machine again, both words with it, and
+        // they stand; heron's says only who works there and plover's
+        // only that it keeps an arrival's fence, and a node that says
+        // either speaks. Kestrel's stays silent, as one that has
+        // stopped measuring does.
+        for (at, attended, fence) in [
+            (1, Attended::ByNone, ArrivalFence::AsDeclared),
+            (2, Attended::ByAPerson, ArrivalFence::Strict),
+            (3, Attended::Untold, ArrivalFence::AsDeclared),
+        ] {
+            let mut said = facts::measure(EACH[at], &facts::Sources::nowhere());
+            said.attended = attended;
+            said.arrival_fence = fence;
+            says(&mut ends[at].1, &[Frame::Machine(Box::new(said))]).await;
+            let again = [(Readiness::Ready, attended, fence)];
+            until(&skiff, |store| words(store, EACH[at]) == again).await;
+        }
+        let silent = "kestrel is back in reach: who works there, and whether it keeps the fence \
+                      an arrival declares, go unsaid until its node says its machine again";
+        // The line is said at the link's first keep, of the one whose
+        // node said a word before and has said none since, and once.
+        for minute in 1..=2 {
+            tokio::time::advance(KEEP_EVERY).await;
+            for (_, _, lines) in &mut ends {
+                heard_until(lines, |frame| matches!(frame, Frame::Machine(_))).await;
+            }
+            assert_eq!(
+                unsaid(),
+                [silent],
+                "only the silent node that had said a word, and once (minute {minute})"
+            );
+        }
+        assert_eq!(
+            words(&skiff, "kestrel"),
+            [(Readiness::Ready, Attended::Untold, ArrivalFence::Strict)],
+            "and its words stay unsaid for as long as it is silent"
+        );
+    }
+
     #[tokio::test]
     async fn a_newer_link_to_a_machine_already_linked_takes_over_from_the_older() {
         let skiff = Memory::default();
