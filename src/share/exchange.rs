@@ -2404,8 +2404,11 @@ impl Exchange {
         // refused as it filled, and each file at a path too long to
         // write: none is asked for, yet the worker holds what this end
         // doesn't. Only while the worker may write the quest, so taking
-        // the writing back lets a worker held so go.
-        let written = |quest: &String| self.writes(quest);
+        // the writing back lets a worker held so go, and only while it
+        // is shared here: one another link's look stopped, which this
+        // link hears nothing of, is taken nothing of any longer.
+        let ledgers = self.places.ledgers();
+        let written = |quest: &String| self.writes(quest) && ledgers.shares(quest);
         let full = self.full.iter().filter(|(quest, _)| written(quest));
         files.extend(full.map(|(quest, file)| (quest.as_str(), file.as_str())));
         let long = self.long.iter().filter(|(quest, _)| written(quest));
