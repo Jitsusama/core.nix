@@ -64,24 +64,58 @@ pub(super) struct Cell {
 /// The sessions among `sessions` running on `here` that say any sense,
 /// each with what it says.
 pub(super) fn sensing<'a>(sessions: &'a [Session], here: &str) -> Vec<(&'a Session, Asked)> {
-    let _ = (sessions, here);
-    Vec::new()
+    sessions
+        .iter()
+        .filter(|session| session.machine == here)
+        .filter(|session| matches!(session.state, State::Busy | State::Idle))
+        .map(|session| (session, sense::asked(&session.presence)))
+        .filter(|(_, asked)| !(asked.taken.is_empty() && asked.refused.is_empty()))
+        .collect()
 }
 
 /// What the cell at `address`, fenced as `fence`, is taken to sense of
 /// what it `asked`: each sense whose unit `open` opens to a cell so
 /// fenced. A sense of any other unit is refused by its id, saying so.
 pub(super) fn judged(asked: Asked, address: &str, open: &Open, fence: Kind) -> Cell {
-    let _ = (asked, address, open, fence);
-    Cell::default()
+    let mut cell = Cell {
+        address: address.to_owned(),
+        taken: Vec::new(),
+        refused: asked.refused,
+    };
+    for wanted in asked.taken {
+        if open.opens(wanted.sense.unit(), fence) {
+            cell.taken.push(wanted);
+        } else {
+            cell.refused.push(Refused {
+                why: format!(
+                    "{} isn't open on this machine to a cell that runs {fence}",
+                    wanted.sense.unit()
+                ),
+                id: wanted.id,
+            });
+        }
+    }
+    cell
 }
 
 /// What the cells of this machine are taken to sense, as last gathered.
 pub(super) struct Sensing {
     /// The file the person's table of open units is read from.
     file: Option<PathBuf>,
+    held: Mutex<Held>,
     /// Told as the cover changes.
     told: watch::Sender<u64>,
+}
+
+#[derive(Default)]
+struct Held {
+    /// Each sensing cell, by its session.
+    cells: BTreeMap<String, Cell>,
+    /// The sessions whose process was looked at for its fence.
+    looked: BTreeSet<String>,
+    /// The cover of every sense taken, each unit with when it was first
+    /// in it, in milliseconds since the epoch.
+    cover: BTreeMap<Unit, i64>,
 }
 
 impl Sensing {
@@ -90,6 +124,7 @@ impl Sensing {
     pub(super) fn at(file: Option<PathBuf>) -> Self {
         Self {
             file,
+            held: Mutex::default(),
             told: watch::Sender::new(0),
         }
     }
@@ -102,7 +137,25 @@ impl Sensing {
     /// The cover as the daemon interface holds it: a record a unit,
     /// saying the unit and nothing of who wants it.
     pub(super) fn records(&self) -> BTreeMap<String, Value> {
-        BTreeMap::new()
+        self.lock()
+            .cover
+            .iter()
+            .map(|(unit, since)| {
+                let unit = unit.to_string();
+                let record = daemon::record(KIND, &unit, *since, json!({"unit": unit}));
+                (daemon::key(KIND, &unit), record)
+            })
+            .collect()
+    }
+
+    /// Whether the process of `session` was looked at for its fence.
+    fn looked(&self, session: &str) -> bool {
+        self.lock().looked.contains(session)
+    }
+
+    /// Notes that the process of `session` was looked at for its fence.
+    fn look(&self, session: &str) {
+        self.lock().looked.insert(session.to_owned());
     }
 
     /// Holds `cells`, each by its session, as what is sensed at `now`
@@ -110,34 +163,181 @@ impl Sensing {
     /// where it changed; the lines to say of it: each sense newly taken
     /// or refused and each lowered, with its asker.
     pub(super) fn keep(&self, cells: BTreeMap<String, Cell>, now: i64) -> Vec<String> {
-        let _ = (cells, now);
-        Vec::new()
+        let mut held = self.lock();
+        let lines = moved(&held.cells, &cells);
+        let units: Vec<&Unit> = cells
+            .values()
+            .flat_map(|cell| cell.taken.iter().map(|wanted| wanted.sense.unit()))
+            .collect();
+        let cover: BTreeMap<Unit, i64> = sense::cover(units)
+            .into_iter()
+            .map(|unit| {
+                let since = held.cover.get(&unit).copied().unwrap_or(now);
+                (unit, since)
+            })
+            .collect();
+        let changed = cover != held.cover;
+        held.looked.retain(|session| cells.contains_key(session));
+        held.cover = cover;
+        held.cells = cells;
+        drop(held);
+        if changed {
+            self.told.send_modify(|said| *said += 1);
+        }
+        lines
     }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, Held> {
+        self.held.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// What a cell's own word reads as in a line of the node's: escaped, so
+/// it can't be made to look like another line. A quote opens no line,
+/// so it stays as written.
+fn escaped(word: &str) -> String {
+    let mut said = String::with_capacity(word.len());
+    for letter in word.chars() {
+        if matches!(letter, '\'' | '"') {
+            said.push(letter);
+        } else {
+            said.extend(letter.escape_debug());
+        }
+    }
+    said
+}
+
+/// The lines saying what moved from `was` to `now`, each a set of cells
+/// by session: a sense newly taken, one no longer taken, and one newly
+/// refused, each with its cell's address and its want's id.
+fn moved(was: &BTreeMap<String, Cell>, now: &BTreeMap<String, Cell>) -> Vec<String> {
+    let none = Cell::default();
+    let mut lines = Vec::new();
+    let sessions: BTreeSet<&String> = was.keys().chain(now.keys()).collect();
+    for session in sessions {
+        let (before, after) = (
+            was.get(session).unwrap_or(&none),
+            now.get(session).unwrap_or(&none),
+        );
+        let who = escaped(if now.contains_key(session) {
+            &after.address
+        } else {
+            &before.address
+        });
+        for wanted in &after.taken {
+            if !before.taken.contains(wanted) {
+                lines.push(format!(
+                    "mycelium: {who} senses {} ({})",
+                    wanted.sense.unit(),
+                    escaped(&wanted.id)
+                ));
+            }
+        }
+        for wanted in &before.taken {
+            if !after.taken.iter().any(|still| still.id == wanted.id) {
+                lines.push(format!(
+                    "mycelium: {who} no longer senses {} ({})",
+                    wanted.sense.unit(),
+                    escaped(&wanted.id)
+                ));
+            }
+        }
+        for refused in &after.refused {
+            if !before.refused.contains(refused) {
+                lines.push(format!(
+                    "mycelium: a sense of {who} ({}) isn't taken: {}",
+                    escaped(&refused.id),
+                    escaped(&refused.why)
+                ));
+            }
+        }
+    }
+    lines
 }
 
 impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// Gathers what the cells of this machine sense as their presences
     /// change, at most once a [`GATHERED_EVERY`], until the node ends.
-    pub(super) async fn gather_senses(self) {}
+    /// The table of open units is read once, as the node starts, and why
+    /// it wasn't taken is said then.
+    pub(super) async fn gather_senses(self) {
+        let (open, why) = Open::read(self.sensing.file.as_deref(), &self.runs.declarers);
+        if let Some(why) = why {
+            said!("mycelium: {why}");
+        }
+        let mut told = self.said.sessions.subscribe();
+        loop {
+            let gathered = tokio::time::Instant::now();
+            self.gather_senses_once(&open).await;
+            if told.changed().await.is_err() {
+                return;
+            }
+            tokio::time::sleep_until(gathered + GATHERED_EVERY).await;
+        }
+    }
 
     /// One gathering: each running cell of this machine that says a
     /// sense, judged against `open` by its fence, then held, with what
     /// moved said in the log.
     pub(super) async fn gather_senses_once(&self, open: &Open) {
-        let _ = open;
+        let sessions = self.lock().state.sessions();
+        let mut cells = BTreeMap::new();
+        for (session, asked) in sensing(&sessions, &self.machine) {
+            let fence = self.fence_sensed_in(session).await;
+            let cell = judged(asked, &session.address, open, fence);
+            cells.insert(session.id.clone(), cell);
+        }
+        let now = jiff::Timestamp::now().as_millisecond();
+        for line in self.sensing.keep(cells, now) {
+            said!("{line}");
+        }
+    }
+
+    /// The fence `session` is judged by for what it may sense
+    /// ([`strictest`]): what its presence claims, what its process
+    /// shows, looked at once when its senses are first read, and the
+    /// strictest it was ever seen in, which is kept looked at from then
+    /// on (`fences`).
+    async fn fence_sensed_in(&self, session: &Session) -> Kind {
+        let claimed = session
+            .presence
+            .get("fence")
+            .and_then(|kind| serde_json::from_value::<Kind>(kind.clone()).ok());
+        let shown = if self.sensing.looked(&session.id) {
+            None
+        } else {
+            let shown = self.shown_fence(&session.id).await;
+            if let Ok(kind) = shown {
+                self.fences
+                    .raise(&BTreeMap::from([(session.id.clone(), kind)]));
+                self.sensing.look(&session.id);
+            }
+            Some(shown)
+        };
+        strictest(claimed, shown, self.fences.strictest(&session.id))
     }
 }
 
 /// The fence a cell is judged by: the strictest of what its presence
 /// `claimed`, what its process has `shown` where it was looked at just
-/// now, and the strictest it was ever `seen` in.
+/// now, and the strictest it was ever `seen` in. A claim can only raise
+/// it, being the cell's own word. Strict where its process, or what was
+/// seen of it, can't be told, so a cell is never told of more for being
+/// unreadable; and a cell not yet looked at is always looked at first,
+/// since one never seen fenced reads as unfenced in what was seen.
 fn strictest(
     claimed: Option<Kind>,
     shown: Option<Result<Kind, String>>,
     seen: Result<Kind, String>,
 ) -> Kind {
-    let _ = (claimed, shown, seen);
-    Kind::None
+    let shown = match shown {
+        None => Kind::None,
+        Some(shown) => shown.unwrap_or(Kind::Strict),
+    };
+    claimed
+        .unwrap_or(Kind::None)
+        .max(shown)
+        .max(seen.unwrap_or(Kind::Strict))
 }
 
 #[cfg(test)]
