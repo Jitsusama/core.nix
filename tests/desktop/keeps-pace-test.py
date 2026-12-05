@@ -20,6 +20,7 @@ from keeps_pace import (
     PROCESSORS,
     SLOWEST_BUILDER,
     Gauge,
+    Hinted,
     Ledger,
     Mapped,
     balancing,
@@ -135,10 +136,11 @@ VMSTAT = f"nr_free_pages 81234\nnuma_hint_faults {HINTS}\nnuma_pages_migrated {M
 HINTS_BEFORE = 3000
 MOVED_BEFORE = 2
 VMSTAT_BEFORE = f"numa_hint_faults {HINTS_BEFORE}\nnuma_pages_migrated {MOVED_BEFORE}\n"
-# A thread's own hinting faults before a load, how far they rose under it, and a worker's.
-OWN_BEFORE = 1200
-OWN_ROSE = 38
-OWN_WORKERS = 77
+# What QEMU's own thread and a worker of its say of balancing before a load, and a thread
+# of QEMU's begun under one.
+OWN = Hinted(recent=1200, moved=3)
+WORKERS = Hinted(recent=77, moved=0)
+QEMUS_BEGUN = 70
 # One of QEMU's own that is leaving: its line is still read, and nothing else of it.
 LEAVING = 69
 # The keys bar as the VM test sets it, SLOWER_MOST times the frozen key and MIDDLE_MORE ms, and
@@ -584,88 +586,145 @@ def test_a_builders_hinting_faults_and_pages_moved_are_its_kernels_counts(proc: 
     assert hinted(proc) == (HINTS, MOVED), f"the builder's counts read {hinted(proc)}"
 
 
-def scheduled(proc: Path, pid: int, thread: int, hints: int) -> None:
-    """Plant a thread's sched in a stand-in /proc, saying the hinting faults it has taken."""
+def scheduled(proc: Path, pid: int, thread: int, said: Hinted | None) -> None:
+    """Plant a thread's sched in a stand-in /proc, saying what balancing did to it.
+
+    With `said` nothing, as a kernel built without the balancing writes it: neither line.
+    """
     folder = proc / str(pid) / "task" / str(thread)
     folder.mkdir(exist_ok=True)
-    (folder / "sched").write_text(
-        f"qemu-system-x86 ({thread}, #threads: 9)\n"
-        "nr_switches                                  :                 8112\n"
-        "numa_pages_migrated                          :                    3\n"
-        f"total_numa_faults                            : {hints:>20}\n"
+    own = (
+        ""
+        if said is None
+        else f"numa_pages_migrated                          : {said.moved:>20}\n"
+        f"total_numa_faults                            : {said.recent:>20}\n"
         "numa_faults node=0 task_private=0 task_shared=0 group_private=0 group_shared=0\n"
     )
-
-
-def test_a_vms_threads_each_say_the_hinting_faults_they_took(proc: Path) -> None:
-    """Each thread's own count is read from its sched, and one saying none isn't given."""
-    scheduled(proc, QEMU, QEMU, OWN_BEFORE)
-    scheduled(proc, QEMU, QEMUS_WORKER, OWN_WORKERS)
-    scheduled(proc, STRANGER, STRANGER, HINTS)
-    found = thread_hints(proc, STARTER)
-    assert found == {QEMU: OWN_BEFORE, QEMUS_WORKER: OWN_WORKERS}, (
-        f"the VM's threads' hinting faults read {found}"
+    (folder / "sched").write_text(
+        f"qemu-system-x86 ({thread}, #threads: 9)\n"
+        "nr_switches                                  :                 8112\n" + own
     )
+
+
+def test_a_vms_threads_each_say_what_balancing_did_to_them(
+    proc: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each thread's own figures are read from its sched, and only the VM's threads'.
+
+    One whose sched holds neither line, and one that ends as its sched is read, aren't given,
+    and the one ending, named before QEMU's own in its folder, ends no read of the rest.
+    """
+    scheduled(proc, QEMU, QEMU, OWN)
+    scheduled(proc, QEMU, QEMUS_WORKER, WORKERS)
+    scheduled(proc, STRANGER, STRANGER, OWN)
+    scheduled(proc, SERVER, SERVER, None)
+    scheduled(proc, QEMU, QEMUS_GONE, OWN)
+    ending(monkeypatch, f"/task/{QEMUS_GONE}/sched")
+    found = thread_hints(proc, STARTER)
+    assert found == {QEMU: OWN, QEMUS_WORKER: WORKERS}, f"the VM's threads read {found}"
 
 
 def test_a_load_says_what_was_taken_since_it_began(proc: Path) -> None:
     """What a load says as it ends is each count's difference from the read as it began.
 
-    The builder's from counts that stood above none before it, and the VM's threads' own
-    only for the threads both reads found: one that ended under the load takes its count
-    with it, and one begun under it has none to take from.
+    The builder's from counts that stood above none before it. The VM's threads' own only
+    for the threads both reads found, two here whose figures differ: one that ended under
+    the load takes its figures with it, and one begun under it has none to take from. Their
+    pages moved are a difference; their recent faults, which fell here as the kernel's figure
+    does, are said as they stood.
     """
     (proc / "vmstat").write_text(VMSTAT_BEFORE)
-    scheduled(proc, QEMU, QEMU, OWN_BEFORE)
-    scheduled(proc, QEMU, QEMUS_GONE, OWN_WORKERS)
+    scheduled(proc, QEMU, QEMU, OWN)
+    scheduled(proc, QEMU, QEMUS_WORKER, WORKERS)
+    scheduled(proc, QEMU, QEMUS_GONE, Hinted(recent=500, moved=9))
     before = taken(proc, STARTER)
     (proc / "vmstat").write_text(VMSTAT)
-    scheduled(proc, QEMU, QEMU, OWN_BEFORE + OWN_ROSE)
+    scheduled(proc, QEMU, QEMU, Hinted(recent=310, moved=OWN.moved + 5))
+    scheduled(proc, QEMU, QEMUS_WORKER, Hinted(recent=100, moved=WORKERS.moved + 2))
     (proc / str(QEMU) / "task" / str(QEMUS_GONE) / "sched").unlink()
-    scheduled(proc, QEMU, QEMUS_WORKER, OWN_BEFORE)
+    scheduled(proc, QEMU, QEMUS_BEGUN, Hinted(recent=999, moved=44))
     (planted(proc, LEAVING, "qemu-io", QEMU) / "numa_maps").write_text(OTHER_MAPS)
     said = faulted(proc, STARTER, before)
     assert said == (
         f"under this load every process on the builder took {HINTS - HINTS_BEFORE} NUMA"
-        f" hinting faults between them and {MOVED - MOVED_BEFORE} pages were moved, the 1 of"
-        f" the VM's threads that lasted it took {OWN_ROSE} of their own, and its processes took"
-        f" {FAULTED + REAPED} minor faults"
+        f" hinting faults between them and {MOVED - MOVED_BEFORE} pages were moved, the 2 of"
+        " the VM's 3 threads that lasted it had 7 pages of their own moved, their recent"
+        f" hinting faults standing at {OWN.recent + WORKERS.recent} as it began and 410 as it"
+        f" ended, and its processes took {FAULTED + REAPED} minor faults"
     ), said
+
+
+NO_COUNT = (
+    "under this load the builder said no count of NUMA hinting faults, the VM's threads"
+    " said no count of their own, and its processes took 0 minor faults"
+)
 
 
 def test_a_builder_or_a_thread_saying_no_count_is_said_as_that(proc: Path) -> None:
-    """A builder whose counts couldn't be read at either end, and threads with none, say so."""
+    """A builder whose counts couldn't be read at either end, and threads with none, say so.
+
+    As the load began, and then as it ended, where a difference from nothing would raise.
+    """
     before = taken(proc, STARTER)
     (proc / "vmstat").write_text(VMSTAT)
     said = faulted(proc, STARTER, before)
-    assert said == (
-        "under this load the builder said no count of NUMA hinting faults, the VM's threads"
-        " said no count of their own, and its processes took 0 minor faults"
-    ), said
+    assert said == NO_COUNT, said
+    before = taken(proc, STARTER)
+    (proc / "vmstat").unlink()
+    said = faulted(proc, STARTER, before)
+    assert said == NO_COUNT, said
+
+
+def test_threads_none_of_which_lasted_a_load_are_said_as_that(proc: Path) -> None:
+    """Threads that said figures at each end with none in common aren't said as saying none."""
+    scheduled(proc, QEMU, QEMUS_GONE, OWN)
+    before = taken(proc, STARTER)
+    (proc / str(QEMU) / "task" / str(QEMUS_GONE) / "sched").unlink()
+    scheduled(proc, QEMU, QEMUS_BEGUN, WORKERS)
+    said = faulted(proc, STARTER, before)
+    assert ", none of the VM's threads that said a count lasted it, and its" in said, said
 
 
 def test_a_vm_gone_as_its_load_ends_is_said_as_gone(proc: Path) -> None:
     """A starter with no line left counts nothing, holds no thread and no memory.
 
-    What its load says names that, rather than a count below nothing.
+    What its load says names that, rather than a count below nothing, beside what the
+    builder counted.
     """
+    (proc / "vmstat").write_text(VMSTAT_BEFORE)
     before = taken(proc, STARTER)
+    (proc / "vmstat").write_text(VMSTAT)
     assert minor_faults(proc, ENDED) == 0, "a starter gone still counted faults"
     assert threads_of(proc, ENDED) == {}, "a starter gone still had threads"
     wrong = placement(proc, ENDED)[1]
     assert wrong, "a starter gone was taken as placed"
     assert "none of the VM's processes" in wrong, wrong
     said = faulted(proc, ENDED, before)
-    assert said.endswith("the VM's processes ending before theirs were read"), said
+    assert said == (
+        f"under this load every process on the builder took {HINTS - HINTS_BEFORE} NUMA"
+        f" hinting faults between them and {MOVED - MOVED_BEFORE} pages were moved, the VM's"
+        " processes ending before theirs were read"
+    ), said
 
 
-def test_a_starter_ended_and_not_yet_waited_for_is_said_as_gone(tmp_path: Path) -> None:
-    """A starter left as a zombie still has its line, which says so, and nothing to compare."""
-    planted(tmp_path, STARTER, "run (the vm)", 1)
-    before = taken(tmp_path, STARTER)
-    zombie = f"{STARTER} (run (the vm)) Z 1 {STARTER} {STARTER} 0 -1 {HOLDABLE} 0 0"
-    (tmp_path / str(STARTER) / "stat").write_text(zombie)
-    said = faulted(tmp_path, STARTER, before)
+def ended_as(proc: Path, pid: int, state: str) -> None:
+    """Have a planted process's line say it ended: Z, not yet waited for, or X as it goes."""
+    stat = proc / str(pid) / "stat"
+    stat.write_bytes(stat.read_bytes().replace(b") S ", f") {state} ".encode()))
+
+
+def test_a_vm_is_gone_only_once_each_of_its_processes_has_ended(proc: Path) -> None:
+    """One of a VM's processes left a zombie leaves it counted; all of them ended, gone.
+
+    An ended process still has its line, which says so, and nothing to compare.
+    """
+    before = taken(proc, STARTER)
+    ended_as(proc, SERVERS_OWN, "Z")
+    said = faulted(proc, STARTER, before)
+    assert said.endswith("and its processes took 0 minor faults"), said
+    for pid, state in ((STARTER, "Z"), (SERVER, "X"), (QEMU, "X")):
+        ended_as(proc, pid, state)
+    said = faulted(proc, STARTER, before)
     assert said.endswith("the VM's processes ending before theirs were read"), said
 
 
