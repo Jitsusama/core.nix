@@ -6921,12 +6921,18 @@ it names both; one told the socket and not the realm looks for a
 node's socket, which a room's worker account has none of. `found` says
 eight sayings a connection, the most the socket answers, and what is
 left on a fresh one. A reading cut short after the node took some of
-it ends 1 saying how many lines the node took, what became of them and
-how many went unsaid, and prints no sum: those lines are told to cells
-already, and said again they are found as they were. Where the node
-wasn't started with `--worker-senses`, or is from before it took these
-there, `wants` and `found` end 1 and `sensed` ends 69, each saying
-which; one from before is told to be restarted, its own words after.
+it, or may have, ends 1 and prints no sum. It says how many lines the
+node took and what became of them, its refusals with their reasons;
+whether the last saying may be taken too, as one the node went on or
+answered with no count may be and one it refused isn't; how many were
+never said; and how many were no JSON object, which are never said.
+Lines taken are told to cells already, and said again they are found
+as they were. Where the node wasn't started with `--worker-senses`, or
+is from before it took these there, `wants` ends 1, `found` with a
+line to say ends 1 and `sensed` ends 69, each saying which; one from
+before is told to be restarted, its own words after. A node that
+hangs up on the cover, before its answer or part way through it, or
+says nothing within four seconds, is told as that.
 
 The node writes a message again with only the fields the mesh reads,
 keeping it only when its id is of the mesh's shape, names its sender
@@ -8529,10 +8535,11 @@ can't be a source ends 64 before any node is asked. No node, a node
 that doesn't answer within four seconds or hangs up unanswered, one
 too old to hold the kind, one not started to say the cover through its
 worker socket, and an answer that holds no list of records or a unit
-that is none each end 1, and print nothing. No line and an end of 0 mean no sense of that
-source is taken on this machine as the node last gathered them: none
-said, none open, or a word no unit opens with, since no list of sources
-is kept and a misspelt one reads as one nothing is wanted of.
+that is none each end 1, and print nothing. No line and an end of 0
+mean no sense of that source is taken on this machine as the node last
+gathered them: none said, none open, or a word no unit opens with,
+since no list of sources is kept and a misspelt one reads as one
+nothing is wanted of.
 
 Each unit is read by the grammar again before any is printed, and what
 is printed is the cover of what the node said, so what a receptor is
