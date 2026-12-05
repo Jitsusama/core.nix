@@ -9523,6 +9523,67 @@ mod tests {
         );
     }
 
+    // Council 000022 on the room-made quest: a worker says `Shares` again
+    // whenever what it shares changes, as when a second lane on a room
+    // makes a quest, and this end then let go every ask it had made of
+    // that worker and every file still in its turn, so a quest of more
+    // than eight files stayed here in part until the link was made again.
+    #[test]
+    fn a_worker_saying_its_shares_again_loses_no_file_asked_of_it() {
+        const FIRST: &str = "QEST-20261015-TERNQS";
+        const SECOND: &str = "QEST-20261015-TERNQT";
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        let more = |nth: usize| format!("plans/PLAN-20261204-MORE{nth:02}.md");
+        shared(&tern, FIRST, "# The first\n");
+        for nth in 0..12 {
+            put(
+                &tern.places.quests,
+                &format!("{FIRST}/{}", more(nth)),
+                "# More\n",
+            );
+        }
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        let hear = |end: &mut Exchange, says: Vec<Say>| -> Vec<Say> {
+            let heard = says.into_iter().map(|say| end.hear(say).expect("heard"));
+            heard.flatten().collect()
+        };
+        far.watch.hear_anything();
+        let said = far.look().expect("the worker looks");
+        // Asked for, eight at once and the rest in their turn, and none
+        // answered yet.
+        let mut to_far = hear(&mut near, said);
+        assert!(!to_far.is_empty(), "the first is asked for");
+
+        shared(&tern, SECOND, "# The second\n");
+        far.watch.hear_anything();
+        let again = far.look().expect("the worker looks again");
+        assert!(
+            again.iter().any(|say| matches!(say, Say::Shares { .. })),
+            "it says what it shares again"
+        );
+        to_far.extend(hear(&mut near, again));
+        for _ in 0..40 {
+            if to_far.is_empty() {
+                break;
+            }
+            let to_near = hear(&mut far, std::mem::take(&mut to_far));
+            to_far = hear(&mut near, to_near);
+        }
+
+        let landed = |quest: &str, path: &str| skiff.places.quests.join(quest).join(path).exists();
+        assert_eq!(
+            (0..12).filter(|nth| landed(FIRST, &more(*nth))).count(),
+            12,
+            "each file asked of the first, and each in its turn, still comes"
+        );
+        assert!(
+            landed(FIRST, "README.md") && landed(SECOND, "README.md"),
+            "as does the second"
+        );
+    }
+
     // A quest this machine knows is none a worker began: one another
     // worker began, one whose record is here unshared, one this machine
     // stopped sharing, and one that worker began before that was taken
