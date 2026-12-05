@@ -7639,11 +7639,13 @@ below that hold's program here, refusing any other with `{"Err":
 "Ending"}` before it begins, as the person's own end does, its
 ending said on the node's log. An end opening a connection is refused.
 That process is judged only while it is the one that connected: the
-node reads when it started as the connection opens and again once
-its hold is found, and refuses one whose start differs or wasn't
-read, since a process's number is taken again once it ends and the
-one that took it may run in another hold. Where a machine doesn't
-tell when a process began, as a Mac, the number is taken at its word.
+node reads when it started as it takes the connection up and again
+once its hold is found, and refuses one whose start differs or
+wasn't read, since a process's number is taken again once it ends
+and the one that took it may run in another hold. A number taken
+again before the node took the connection up is read as the
+asker's. Where the node reads no start of a process, as on a Mac,
+the number is taken at its word.
 `{"EndOwn": {}}` ends whichever hold the kernel shows the connection's
 process below here, naming none, since a fenced session isn't told
 its hold's id and nothing it said would prove one: answered `{"Ok":
@@ -8155,9 +8157,10 @@ It answers `{"Ok": {"Sent": {...}}}` with the file it kept.
 A second connection of the same process may ask `{"Watch":
 {"session", "groups"?, "since"?, "recent"?}}` for a session it holds,
 answered `{"Ok": "Watching"}`. The same process is one of that
-number that started when the session's did, as the node read each
-when it connected, so one that took the number since watches
-nothing. It hears `{"MessagesChanged":
+number whose start the node read the same for each as it took its
+connection up, so one that took the number since watches nothing;
+where it read neither's start, the number alone is the same. It
+hears `{"MessagesChanged":
 {"messages"}}` then `{"Message": {"message"}}` for each new one, each
 in its file's shape, and only those the session hears: what goes to
 one of its addresses, to its own quest, to this machine's group, or

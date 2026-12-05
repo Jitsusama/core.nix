@@ -305,11 +305,12 @@ const TAKEN: &str = "the process that asked can't be told from one that took its
 /// That the process `pid` is still the one that connected, which
 /// `started` when it did, read again now: a process's number is
 /// taken again once it ends, so one that took a dead asker's number
-/// is judged for no other's hold. Where the machine tells when a
+/// is judged for no other's hold. Where the node reads when a
 /// process began, one that started at another time is refused, and
-/// so is one the node read no start of as it connected, which had
-/// gone by then. Where it doesn't, as on a Mac, the number is all
-/// there is and is taken at its word.
+/// so is one it read no start of as it took the connection up,
+/// which had gone by then; one that took the number before then is
+/// read as the asker. Where the node reads no start, as on a Mac,
+/// the number is all there is and is taken at its word.
 pub(super) fn still_the_asker(
     (pid, started): (i32, Option<u64>),
     processes: &Processes,
@@ -323,8 +324,8 @@ pub(super) fn still_the_asker(
 }
 
 /// The id of the one hold kept in `held` that the process `client`,
-/// its number and when it started as read when it connected, runs in
-/// ([`hold_of`]), only while it is still that process
+/// its number and its start as read as its connection was taken up,
+/// runs in ([`hold_of`]), only while it is still that process
 /// ([`still_the_asker`]), read once its hold is found. The one lookup
 /// of an ask that acts on its asker's hold: an end of it, a naming
 /// for it and the taking back of one.
@@ -337,9 +338,9 @@ pub(super) fn asker_hold(
     still_the_asker(client, processes).map(|()| id)
 }
 
-/// [`asker_hold`], and none where the machine can't tell when a
-/// process began: what a naming writes starts a program, so it trusts
-/// no number alone.
+/// [`asker_hold`], and none where the node reads no start of a
+/// process: what a naming writes starts a program, so it trusts no
+/// number alone.
 fn told_hold(
     held: &Path,
     client: (i32, Option<u64>),

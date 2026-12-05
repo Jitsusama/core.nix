@@ -244,7 +244,7 @@ struct Held {
 /// A connection holding a presence, from the process the kernel names.
 struct Connection {
     pid: i32,
-    /// When its process started, as read when it connected.
+    /// When its process started, as read as the node took it up.
     started: Option<u64>,
     holding: Option<Holding>,
     /// What it has said of the leases its session holds ([`leases`]).
@@ -348,8 +348,8 @@ impl Holdings {
     }
 
     /// What `session` holds through a living connection of the process
-    /// `client`'s: one of its number that started when it did, so none
-    /// of a process that took the number since.
+    /// `client`'s: one of its number and of its start as the node read
+    /// each, two unread being the same, so none that took it since.
     fn held_by(&self, client: (i32, Option<u64>), session: &str) -> Option<Holding> {
         // Found before it is copied: a watch asks at each event, with
         // every connection waiting on this lock.
