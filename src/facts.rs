@@ -365,7 +365,9 @@ pub struct Machine {
     /// make of an arrival: a node a person works at still refuses a
     /// carry whose link's end it judges an agent's. A worker's is its
     /// own word, as all it says of itself is, and a record keeps the
-    /// last one said after its link has gone. A word that is neither
+    /// last one said after its link has gone, until a new link puts
+    /// it back as ready: from then it is untold until the node says
+    /// it again ([`crate::store::reached`]). A word that is neither
     /// `true` nor `false` reads as untold.
     #[serde(
         default,

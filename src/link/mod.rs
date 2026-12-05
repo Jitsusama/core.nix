@@ -15031,6 +15031,10 @@ mod tests {
         let skiff = Memory::default();
         let mut kept = facts::measure("kestrel", &facts::Sources::nowhere());
         kept.state = Readiness::Unreachable;
+        // What its node said of itself before the link dropped, which
+        // may be another run's (council 000056, F2, F6, F24).
+        kept.attended = facts::Attended::ByAPerson;
+        kept.arrival_fence = facts::ArrivalFence::AsDeclared;
         skiff.put_machine(&kept).expect("a record from before");
         let (near, far) = tokio::io::duplex(1 << 16);
         let _skiff_end = end(&skiff, "skiff", near);
@@ -15049,6 +15053,17 @@ mod tests {
                 .any(|one| one.name == "kestrel" && one.state == Readiness::Ready)
         })
         .await;
+        let words: Vec<_> = skiff
+            .machines()
+            .into_iter()
+            .filter(|one| one.name == "kestrel")
+            .map(|one| (one.attended, one.arrival_fence))
+            .collect();
+        assert_eq!(
+            words,
+            [(facts::Attended::Untold, facts::ArrivalFence::Strict)],
+            "ready, it says neither word of its node's until that node says it again"
+        );
     }
 
     #[tokio::test]

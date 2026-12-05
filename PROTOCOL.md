@@ -4309,8 +4309,16 @@ and absent reads as untold, never as either; so does `null`, and a
 word that is neither `true` nor `false`, which costs a record only
 the word. A link's end that measures alone, as while its node
 restarts, says the machine without it, so it goes untold until the
-node next answers. It tells a node carrying a session there whose
-the arrival is judged to be: the person's where one works, and an
+node next answers. A record that read out of reach and is put back
+as ready when a new link is let in says neither it nor
+`arrives_as_declared` until its node says the machine again,
+however long that node stays silent: what was said before the link
+dropped may be another run's. The node logs the drop, as `tern is
+back in reach: who works there, and whether it keeps the fence an
+arrival declares, go unsaid until its node says its machine again`,
+and a carry there is refused meanwhile as to a node too old to say
+either. What `attended` says tells a node carrying a session there
+whose the arrival is judged to be: the person's where one works, and an
 agent's where none does. It says how the node was started, not what
 it will make of an arrival: a node a person works at still refuses
 a carry whose link's end it judges an agent's (see The Socket). It
