@@ -5,7 +5,8 @@
 //! new head it asks changed-checks which checks moved since the last head
 //! whose checks all passed, and runs each of them, the VM tests last,
 //! through `nix-offload there`, which sends it to the builders, twelve at
-//! once, as bulk where nix-offload takes it, so sessions' runs go first. A
+//! once or the count `MERGE_NET_AT_ONCE` says in its environment, as bulk
+//! where nix-offload takes it, so sessions' runs go first. A
 //! test that fails twice at a commit fails for real: the net finds which
 //! merge broke it, holds switching on it (`hold.json`), reverts it through
 //! a PR merged on its own checks, and writes a finding for its owner. A
@@ -157,6 +158,16 @@ fn watching(
 ) -> Result<ExitCode, String> {
     let state = State::from_env();
     state.make()?;
+    // Read before anything runs, so a count the net can't keep stops it
+    // here, and said where its own lines go when it isn't the usual one.
+    let at_once = watch::count_said()?;
+    if at_once != watch::AT_ONCE {
+        eprintln!(
+            "merge-net: runs {at_once} VM tests at once, as {} says, where it would run {}",
+            watch::AT_ONCE_SAID,
+            watch::AT_ONCE
+        );
+    }
     // The train starts as, and follows, the build the watch follows, not
     // whichever build asked for it. A watch that can't say so still
     // watches: the train then starts as the asker's build, as before.

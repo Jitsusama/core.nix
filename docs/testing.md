@@ -393,7 +393,10 @@ The rest run after the merge, on the net: `merge-net watch`, which
 `modules/merge-net` runs as a daemon, follows main and runs each check
 a head changed since the last head it passed, on the builders, twelve at
 once: the checks other than VM tests first, since they take seconds, then
-the VM tests. A branch built before its rebase, or that built only some of
+the VM tests. A machine with less room sets `MERGE_NET_AT_ONCE` in the
+service's environment to another count, three at least, which the net reads
+as it starts and refuses to start on when it is no such count; its searches
+for what broke a test share that room. A branch built before its rebase, or that built only some of
 what it named, merges a red check main never ran; on 2026-11-08 four were
 red on main by 11:00, and none was caught. A check that fails twice at one
 commit is broken: the net finds which merge broke it the moment it does,
