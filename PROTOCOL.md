@@ -8275,8 +8275,9 @@ weighed, as it refuses the cover.
 a reader found, answered `{"Ok": {"Found": {"moved", "same",
 "unwanted", "refused", "why"}}}`. It is taken from any process of the
 worker's account, in a hold or in none, by the bounds any saying has
-and no others: of `changes` alone, 1,024 lines a saying, only of units
-the cover holds, each field as its source says one. More sayings may
+and no others: of `changes` or a source the node's table of senses
+says, 1,024 lines a saying, only of units the cover holds, each field
+as its source says one. More sayings may
 follow on the connection, eight in all, twice what a node holds; a
 ninth, or any other ask after the first, is refused and closes it.
 What is said this way is the word of the worker's account, which every
@@ -10229,20 +10230,25 @@ of what it holds:
 | Kind | What it holds |
 | --- | --- |
 | `count` | a number or its digits, below a thousand million |
-| `time` | a time as `2026-12-04T19:00:00Z`, kept to the second |
+| `time` | a time as `2026-12-04T19:00:00Z`, of the years 0 to 9999, kept to the second |
 | `stamp` | digits, a dot and digits, at most 30 bytes |
 | `hex` | 7 to 64 letters of lowercase hex |
-| `id` | 1 to 32 capitals, digits, `_` and `-`, a capital or a digit first |
+| `id` | one run of 1 to 32 capitals and digits |
 | a list of words | one of the words listed |
 
 The kinds are a closed set, built into the node. A table names a kind
 and never gives a pattern, a length or a letter of its own, so what a
 reader can say is bounded by the node's build whatever its table
-holds. No kind carries free words: none holds a space, and the only
+holds. No kind carries a sentence: none holds a space, and the only
 lowercase letters one holds are hex's or a word the table itself
-listed. So no title, text, author or name can be a field of any
-source. A kind is added by a ruling on what a cell may be told, made
-in the node and said here, and never by a table.
+listed. An `id` is one run of at most 32 capitals and digits, with
+nothing in it that parts one word from the next, so the most of its
+own a reader that lied could put in a field, or in a part of a unit,
+is one short word spelt in capitals. So no title or text can be a
+field of any source. Whatever its kind, what a field holds is one
+value of a term, so a sense can name it and it rests as it was told.
+A kind is added by a ruling on what a cell may be told, made in the
+node and said here, and never by a table.
 
 A source is named as a unit's source is and a field as a term's key
 is, `on` apart, which is a sense's own term. A word is 1 to 32
@@ -10250,8 +10256,8 @@ lowercase letters, digits and `-`, a letter first, so it is a part of
 a path and a term's value both. `changes` is the node's own, and no
 table says it.
 
-The table is the person's file and is still held to bounds, so one
-grown by a fault costs its node no more than these: at most 16
+The table is the person's file and is still held to bounds, so of one
+grown by a fault a node keeps no more than these: at most 16
 sources; of each, 1 to 8 shapes of unit, each of 1 to 8 levels, and 1
 to 16 fields; and 1 to 16 words a list, none twice. Sixteen sources
 are twice the seven a receptor counts for and `changes` beside them;
@@ -10263,7 +10269,8 @@ saying a name twice or holding anything else of a source isn't taken,
 and so shuts every unit, those of `changes` among them, as any other
 fault of the table does; the node says why once, as it starts. The
 table is read once and taken whole or not at all, so no earlier table
-stands in its place.
+stands in its place. The bounds are on what is kept of it: the file is
+read whole before it is judged, as it was before it said a source.
 
 `sources` opens nothing: a unit of a said source is shut until `open`,
 `fenced` or `unfenced` names it or one above it.
@@ -10280,6 +10287,12 @@ wrongly is told a count and a reason, never a line each. A field left
 out stands as it was, a unit its reader couldn't read is said as
 `refused`, as a change is, and a unit of a said source never ends.
 
+The units kept of every source a table says are at most 2,048
+together, counted apart from the 4,096 changes a node keeps, so a
+reader that says much takes no room a change is kept in, nor a busy
+day of changes a reader's. Past it a new unit is refused, saying which
+is full, once those no sense is of any longer have gone.
+
 What a cell is told of such a unit is every field its lines held, each
 one value written as a term's is. A sense of a said source is refused
 as it is gathered where the source can never answer it: a unit that is
@@ -10291,10 +10304,13 @@ the node knows nothing of. A sense of it is taken where its unit is
 open and is never told anything, and a saying of what was found of it
 is refused whole, by a node whose table says no source in the words a
 node built before this one answers with, `this node keeps what a
-receptor finds of changes alone`.
+receptor finds of changes alone`. A node that has yet to read its
+table, as it starts, says that first and then those words, so a reader
+told so says its lines again.
 
 What is kept of a said source rests with what changes hold. A node
-that starts takes it up again only where its table still says that
+that starts holds it apart, telling no cell of it, until its table is
+read, and then takes it up again only where its table still says that
 source and would still take it, the unit one of its shapes and each
 field held as its kind holds it; what rested under another table is
 let go, and its next line is told as new.
