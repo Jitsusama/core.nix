@@ -354,7 +354,14 @@ same code, each line a JSON value:
    when a presence there arrives that is a session's first or moves
    its `addresses` or `groups`; one is judged again at once when a
    message from there answers it, since an answer proves that end saw
-   it, not that the peer it names is there. Two workers that link each
+   it, not that the peer it names is there. A link keeps of each held
+   back what it judges it by, so judging it again reads no file: as
+   much as 4 MiB of that a link. One held past that, or sent to more
+   than 64 or naming over 4 KiB, is judged again by its file, each
+   minute and when a message from there answers it, never as a
+   presence arrives; and a held reply whose answered message this
+   machine lacks has it looked for once a minute. Two workers that
+   link each
    other send as to a worker too, whatever the way in: where an end's
    machine declares itself a worker and the other end declared the
    same, or has yet to say its machine, and didn't make it (the count

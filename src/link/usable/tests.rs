@@ -7,6 +7,14 @@ use super::*;
 /// When each case judges, past every mark its presences carry.
 const NOW: i64 = 1_796_321_306_621;
 
+impl Lives {
+    /// Whether the far end can use `body`, as [`Lives::judged`] says,
+    /// for the cases below, which keep nothing of it.
+    fn use_for(&self, body: &Value, earlier: impl Fn(&str) -> Option<Value>) -> bool {
+        self.judged(body, earlier).0
+    }
+}
+
 fn presence(session: &str, elsewhere: Option<&str>, body: Value) -> Presence {
     Presence {
         session: session.to_owned(),
