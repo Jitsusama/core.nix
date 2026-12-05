@@ -2014,21 +2014,49 @@ ShellRoot {
             Notices.history = [raised];
         });
         const unheard = [clockRead.times, toldTo > 0];
+        // What a reader works over says when it was read, on that clock:
+        // the session's addresses and a notice's program for the join, the
+        // notice's urgency for the holding, so each of those spans is held
+        // to have its reader's work inside it and not only to be named. A
+        // span begun after its work, or ended before it, would say the
+        // join took nothing and leave its time in the line's remainder.
+        // The banding and the saying they moved read nothing of a notice
+        // themselves, so theirs are held by name and by how many.
+        const workAt = { addresses: [], app: [], urgency: [] };
+        Sessions.parked = [{ address: "REED02", title: "Session R", get presence() {
+                workAt.addresses.push(clockRead.times);
+                return ahead.presence;
+            } }];
+        const mailed = Object.assign({}, raised, { id: 12 });
+        for (const [field, value] of [["app", "mail"], ["urgency", raised.urgency]]) {
+            Object.defineProperty(mailed, field, { enumerable: true, get: () => {
+                    workAt[field].push(clockRead.times);
+                    return value;
+                } });
+        }
         Hearing.listen(true);
         Hearing.telling("notices", counting, () => {
-            Notices.history = [raised, Object.assign({}, raised, { id: 11 }),
-                Object.assign({}, raised, { id: 12, app: "mail" })];
+            Notices.history = [raised, Object.assign({}, raised, { id: 11 }), mailed];
         });
-        const spanNames = Hearing.listen(false).map(span => span.name);
-        const whoRead = spanNames.filter((name, at) => spanNames.indexOf(name) === at).sort();
-        expect("Now's readers of the notices' history say what each took of a line, and read"
-            + " no clock unless an opening listens",
+        const readerSpans = Hearing.listen(false);
+        // Every span, one a reader noted twice too: the holding runs again
+        // as what the join gave it moves, and no other does.
+        const whoRead = readerSpans.map(span => span.name).sort();
+        const workedIn = (span, at) => at.some(when => span.from <= when && when < span.to);
+        const joinSpans = readerSpans.filter(span => span.name.startsWith("joining "));
+        const holdSpans = readerSpans.filter(span => span.name.startsWith("For You's "));
+        expect("Now's readers of the notices' history say what each took of a line, their work"
+            + " inside what they say, and read no clock unless an opening listens",
             JSON.stringify(unheard) === "[0,true]" && JSON.stringify(whoRead) === JSON.stringify([
+                "For You's holding after a line from notices",
                 "For You's holding after a line from notices",
                 "Now's banding after a line from notices",
                 "Now's saying they moved after a line from notices",
-                "joining 2 unread of pi's among 3 kept to 1 held after a line from notices"]),
-            JSON.stringify([unheard, whoRead]));
+                "joining 2 unread of pi's among 3 kept to 1 held after a line from notices"])
+                && joinSpans.every(span => workedIn(span, workAt.addresses)
+                    && workedIn(span, workAt.app))
+                && holdSpans.every(span => workedIn(span, workAt.urgency)),
+            JSON.stringify([unheard, readerSpans, workAt]));
         Sessions.parked = [];
         Sessions.running = [];
         Notices.history = [];

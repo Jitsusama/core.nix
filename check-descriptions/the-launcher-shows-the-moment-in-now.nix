@@ -24,5 +24,6 @@
   come since, and a parked session's under it as a running one's; and the history set inside
   its daemon's telling while an opening listens, the join, Now's banding, its saying the
   notices moved and For You's holding each say what they took of the line, the join with its
-  counts, and none reads a clock where no opening listens
+  counts, the join's work and the holding's inside what each says, the holding said again as
+  the join moves and no other twice, and none reads a clock where no opening listens
 ''

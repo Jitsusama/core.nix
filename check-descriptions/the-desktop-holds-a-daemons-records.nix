@@ -11,9 +11,10 @@
   by its daemon, its parsing and comparing inside its hearing, and one heard otherwise isn't, a
   connection watching a place notes its lines by the place too, said plain, and what a reader
   says it did with one, never a part begun before the launcher listened, a reader run as a
-  handler sets what its line kept noting its own part under the line, none reading a clock or
-  naming a part unless the launcher listens and a handler tells, which says how many asked
-  either way, and
+  handler sets what its line kept noting its own part under the line, named once its end is
+  read, a telling inside another leaving that one telling, none reading a clock or naming a
+  part unless the launcher listens and a handler tells, which says how many asked either way,
+  and
   a connection the shell lets go with an ask in flight is said let go, as information rather than
   a warning
 ''

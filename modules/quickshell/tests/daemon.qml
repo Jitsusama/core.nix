@@ -945,10 +945,11 @@ ShellRoot {
             // readers and what reads them, and the line named none. On a
             // clock that counts its reads, so no time is judged.
             what: "a reader run as a handler sets what its line kept notes its own part"
-                + " under the line, and none reads a clock or names a part unless an"
-                + " opening listens and a handler tells",
+                + " under the line, named once its end is read, one telling inside another"
+                + " leaving that one telling, and none reads a clock or names a part unless"
+                + " an opening listens and a handler tells",
             holds: () => {
-                const counted = { reads: 0, named: 0 };
+                const counted = { reads: 0, named: 0, namedAt: [] };
                 const clock = () => {
                     counted.reads += 1;
                     return counted.reads;
@@ -957,6 +958,7 @@ ShellRoot {
                     const from = Hearing.reading();
                     Hearing.read(() => {
                         counted.named += 1;
+                        counted.namedAt.push(counted.reads);
                         return "reading after";
                     }, from);
                     return from;
@@ -985,20 +987,41 @@ ShellRoot {
                 asked.push(unlinked.telling(() => reader()));
                 unlinked.watching = ({});
                 const spans = Hearing.listen(false);
-                return JSON.stringify([unfelt, began, counted.reads, spans[0], spans.length,
-                    asked])
-                    === JSON.stringify([[-1, 0, 0], [-1, 1, -1, "a reader threw", -1], 2,
+                const flat = [counted.reads, counted.named, counted.namedAt[0]];
+                // A reader that tells another daemon's readers leaves its
+                // own line telling: the reader after it is still counted,
+                // and named under the outer line, not the inner or none.
+                Hearing.listen(true);
+                const inner = [];
+                const outer = Hearing.telling("b", clock, () => {
+                    reader();
+                    inner.push(Hearing.telling("c", clock, () => reader()));
+                    reader();
+                });
+                const nested = Hearing.listen(false).map(span => span.name.slice(-1)).join("");
+                // A name is made once the reader's end is read, the
+                // clock's second read here, so one that counts what it
+                // read over is no part of what it names.
+                return JSON.stringify([unfelt, began, flat, spans[0], spans.length, asked])
+                    === JSON.stringify([[-1, 0, 0], [-1, 1, -1, "a reader threw", -1], [2, 2, 2],
                         { name: "reading after a line from b", from: 1, to: 2 }, 2, [1, 0, 1, 1]])
                     && spans[1].name
                         === "reading after a line from noted-child for notices-desktop"
-                    && spans[1].to >= spans[1].from && counted.named === 2;
+                    && spans[1].to >= spans[1].from
+                    && JSON.stringify([outer, inner, nested]) === '[2,[1],"bcb"]';
             },
             shows: () => {
                 Hearing.listen(true);
                 Hearing.telling("b", () => 1, () => Hearing.read(() => "reading after",
                     Hearing.reading()));
                 unlinked.telling(() => Hearing.read(() => "reading after", Hearing.reading()));
-                return `noted ${JSON.stringify(Hearing.listen(false))}`;
+                const tells = [];
+                tells.push(Hearing.telling("b", () => 1, () => {
+                    Hearing.reading();
+                    tells.push(Hearing.telling("c", () => 1, () => Hearing.reading()));
+                    Hearing.read(() => "reading after", Hearing.reading());
+                }));
+                return `noted ${JSON.stringify(Hearing.listen(false))}, asked ${tells}`;
             }
         },
         {

@@ -457,11 +457,14 @@ QtObject {
         // A reader's part under a handler's, and a part inside that reader,
         // each come off only the one they ran right inside (Hearing.js's
         // telling), so the handler's part reads as what its unnamed
-        // readers took (Y2YBTS, 2026-12-05).
-        const nested = [{ name: "keeping a line from notices", from: 100, to: 200 },
+        // readers took (Y2YBTS, 2026-12-05). They're listed as the shell
+        // notes them, each as it ends, so the innermost comes first and
+        // the handler's part last: one that gave the time to whichever was
+        // listed last would say the handler's part alone here.
+        const nested = [{ name: "inside it", from: 120, to: 130 },
             { name: "Now's saying they moved after a line from notices", from: 110, to: 160 },
-            { name: "inside it", from: 120, to: 130 },
-            { name: "For You's holding after a line from notices", from: 170, to: 175 }];
+            { name: "For You's holding after a line from notices", from: 170, to: 175 },
+            { name: "keeping a line from notices", from: 100, to: 200 }];
         check(failures, "a part inside a part inside a handler's comes off its own parent alone",
             Pacing.stallSpent(nested, 100, 200),
             "keeping a line from notices 45, Now's saying they moved after a line from notices"
