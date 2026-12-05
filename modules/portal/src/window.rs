@@ -393,12 +393,7 @@ pub fn run(opens: Opens, tell: &Sender<Told>, told: &Receiver<Told>) -> io::Resu
     loop {
         // Everything already waiting is heard before a frame is drawn,
         // and a frame waits out its pace for what follows close behind.
-        // With nobody left to tell it anything the window is done, rather
-        // than drawing for ever.
-        let Ok(first) = told.recv() else {
-            return Ok(Ended::Left);
-        };
-        let mut next = Some(first);
+        let mut next = told.recv().ok();
         let mut heard = 0;
         while let Some(one) = next.take() {
             if let Some(ended) = window.hear(one)? {
@@ -525,10 +520,10 @@ mod tests {
             .window
             .hear(Told::Node(Heard::Answer(change)))
             .expect("it hears");
-        let (rows, _) = opened.until("1 more needs you");
+        let (rows, _) = opened.until("2 need you");
         assert_eq!(
             rows[7],
-            " W Gate on a Room \u{b7} needs you            W 1 more needs you"
+            " W Gate on a Room \u{b7} needs you                  W 2 need you"
         );
         opened
             .window
@@ -539,7 +534,7 @@ mod tests {
 
     #[test]
     fn a_smaller_window_gives_the_cell_a_smaller_room() {
-        let mut opened = opened("trap 'stty size' WINCH; stty size; while :; do sleep 1; done");
+        let mut opened = opened("stty size; trap 'stty size' WINCH; while :; do sleep 1; done");
         opened.until("7 60");
         opened
             .window

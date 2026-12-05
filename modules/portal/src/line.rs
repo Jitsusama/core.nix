@@ -116,7 +116,7 @@ fn left(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
     spans.extend(marked(theme, marks, role));
     let name = match given.name {
         Some(0) => String::new(),
-        Some(room) => cut_clean(&says.cell.name, room),
+        Some(room) => cut(&says.cell.name, room),
         None => one_line(&says.cell.name).into_owned(),
     };
     let named = !name.is_empty();
@@ -138,32 +138,6 @@ fn left(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
     spans
 }
 
-/// A name cut as the kit cuts one, at a whole word, with no comma, colon
-/// or dash left hanging before the cut's mark.
-fn cut_clean(name: &str, room: usize) -> String {
-    const CUT: char = '\u{2026}';
-    let cut = cut(name, room);
-    match cut.strip_suffix(CUT) {
-        Some(kept) if *cut != *one_line(name) => {
-            let kept = kept.trim_end_matches([',', ';', ':', '-', '\u{2013}', '\u{2014}', ' ']);
-            format!("{kept}{CUT}")
-        }
-        _ => cut,
-    }
-}
-
-/// How many cells of one standing there are besides the one shown, and
-/// the word that says so where the shown cell is one of them: the cell
-/// in the window says its own standing at the left, so the right counts
-/// only what is elsewhere, and nothing is said twice.
-fn elsewhere(count: usize, shown: bool) -> (usize, &'static str) {
-    if shown {
-        (count.saturating_sub(1), "more ")
-    } else {
-        (count, "")
-    }
-}
-
 fn right(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
     let text = Style::inked(theme.ink("text"));
     let muted = Style::inked(theme.ink("muted"));
@@ -179,15 +153,13 @@ fn right(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
         spans.push(("the node isn't answering".to_owned(), muted));
         return spans;
     };
-    let (needs, more_need) = elsewhere(needs, says.cell.standing == Standing::NeedsYou);
-    let (stuck, more_stuck) = elsewhere(stuck, says.cell.standing == Standing::Stuck);
     let mut spans = Vec::new();
     if needs > 0 {
         spans.extend(marked(theme, &["waitsOnJoel", "on"], "alert"));
         let words = match (given.steps >= STEPS, needs) {
             (true, _) => needs.to_string(),
-            (false, 1) => format!("1 {more_need}needs you"),
-            (false, _) => format!("{needs} {more_need}need you"),
+            (false, 1) => "1 needs you".to_owned(),
+            (false, _) => format!("{needs} need you"),
         };
         spans.push((words, text));
     }
@@ -199,7 +171,7 @@ fn right(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
         let words = if given.steps >= STEPS {
             stuck.to_string()
         } else {
-            format!("{stuck} {more_stuck}stuck")
+            format!("{stuck} stuck")
         };
         spans.push((words, text));
     }
@@ -253,7 +225,7 @@ fn fitted(says: &Says, theme: &Theme, room: usize) -> (Vec<Span>, Vec<Span>) {
 /// Draws the line on a row of the frame, and says the square the caret
 /// stands on while a command is typed.
 pub fn draw(frame: &mut Frame, row: u16, says: &Says, theme: &Theme) -> Option<u16> {
-    let ground = theme.ink("sunken");
+    let ground = theme.ink("raised");
     let grounded = |style: Style| {
         if ground == Color::Reset {
             style
@@ -425,40 +397,6 @@ mod tests {
     }
 
     #[test]
-    fn the_cell_shown_isn_t_counted_again_among_those_that_need_him() {
-        let needing = cell(Standing::NeedsYou);
-        let alone = Says {
-            wanting: Some((1, 0)),
-            ..resting(&needing)
-        };
-        assert_eq!(
-            at(80, &alone),
-            " W Gate on a Room for the Whole Harbour \u{b7} needs you"
-        );
-        assert_eq!(
-            at(80, &resting(&needing)).trim_end().rsplit("  ").next(),
-            Some("W 6 more need you \u{b7} ! 2 stuck")
-        );
-        let stuck = cell(Standing::Stuck);
-        assert_eq!(
-            at(80, &resting(&stuck)).trim_end().rsplit("  ").next(),
-            Some("W 7 need you \u{b7} ! 1 more stuck")
-        );
-    }
-
-    #[test]
-    fn a_name_cut_leaves_no_comma_hanging_before_the_cut() {
-        let cell = Cell {
-            name: "Gate on a Room, Run in the Sandbox It Builds".to_owned(),
-            ..cell(Standing::Moving)
-        };
-        assert_eq!(
-            at(34, &resting(&cell)),
-            " > Gate on a Room\u{2026}      W 7 \u{b7} ! 2"
-        );
-    }
-
-    #[test]
     fn a_node_that_stopped_answering_is_said_in_the_counts_place() {
         let cell = cell(Standing::Moving);
         let says = Says {
@@ -489,18 +427,18 @@ mod tests {
     }
 
     #[test]
-    fn the_line_wears_the_sunken_shade_where_the_theme_has_one() {
+    fn the_line_wears_the_raised_shade_where_the_theme_has_one() {
         let cell = cell(Standing::Moving);
-        let sunken = Color::Rgb {
-            r: 0x0d,
-            g: 0x15,
-            b: 0x12,
+        let raised = Color::Rgb {
+            r: 0x23,
+            g: 0x37,
+            b: 0x2b,
         };
-        let theme = Theme::of(&[("sunken", sunken)], &[]);
+        let theme = Theme::of(&[("raised", raised)], &[]);
         let mut frame = Frame::new(20, 1);
         draw(&mut frame, 0, &resting(&cell), &theme);
         assert!(
-            (0..20).all(|column| frame.get(column, 0).style.ground == sunken),
+            (0..20).all(|column| frame.get(column, 0).style.ground == raised),
             "a square of the line is on another ground"
         );
     }
