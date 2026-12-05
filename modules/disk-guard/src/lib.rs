@@ -40,6 +40,8 @@ pub mod desktop;
 #[cfg(target_os = "macos")]
 #[path = "notifier.rs"]
 pub mod desktop;
+#[cfg(target_os = "linux")]
+pub mod dial;
 pub mod discover;
 pub mod disk_reads;
 pub mod disks;
