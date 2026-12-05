@@ -21,7 +21,7 @@ use std::fs;
 use std::io::{self, Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use jiff::Timestamp;
 use notify::Watcher as _;
@@ -298,25 +298,95 @@ pub fn write(
     {
         record.since = was.since;
     }
-    let staged = format!(".{}.{}", record.source.name(), std::process::id());
+    let body = serde_json::to_vec(&record).map_err(io::Error::other)?;
+    placed(&opened, &format!(".{}", record.source.name()), &name, &body)?;
+    Ok(file(folder, record.source))
+}
+
+/// How long a staged name stands before a write takes it for one a
+/// writer that is gone left: a write is over in moments, and what runs
+/// one stops it within seconds where it isn't.
+const STAGED_FOR: Duration = Duration::from_secs(10 * 60);
+
+/// `body` written whole as the file `name` of the folder `opened`:
+/// staged under the dot-name `stem` and this process's number, and
+/// renamed into place. A write that fails takes its staged name with
+/// it. One stopped part way can't, so each write first removes the
+/// names staged for `name` longer ago than [`STAGED_FOR`], which no
+/// writer still at work holds; one whose name went so fails at its
+/// rename, and what stood before it stands.
+///
+/// # Errors
+///
+/// When the file can't be staged, written or renamed into place.
+pub(crate) fn placed(opened: &OwnedFd, stem: &str, name: &str, body: &[u8]) -> io::Result<()> {
+    sweep(opened, stem);
+    let staged = format!("{stem}.{}", std::process::id());
     // Whatever stands at the staged name, a link among them, is removed
     // rather than written through, and the file is made new or not at
     // all, so nothing a link points at is ever truncated.
-    match rustix::fs::unlinkat(&opened, &staged, AtFlags::empty()) {
+    match rustix::fs::unlinkat(opened, &staged, AtFlags::empty()) {
         Err(rustix::io::Errno::NOENT) | Ok(()) => {}
         Err(error) => return Err(error.into()),
     }
+    let written = staged_into(opened, &staged, name, body);
+    if written.is_err() {
+        // A name that won't go is left to a later write's sweep; the
+        // write's own failure is the one worth saying.
+        let _ = rustix::fs::unlinkat(opened, &staged, AtFlags::empty());
+    }
+    written
+}
+
+/// `body` written to the new file `staged` of the folder `opened`,
+/// kept, and renamed to `name`.
+fn staged_into(opened: &OwnedFd, staged: &str, name: &str, body: &[u8]) -> io::Result<()> {
     let mut out = fs::File::from(rustix::fs::openat(
-        &opened,
-        &staged,
+        opened,
+        staged,
         OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC,
         Mode::from_raw_mode(FILE_MODE),
     )?);
-    out.write_all(&serde_json::to_vec(&record).map_err(io::Error::other)?)?;
+    out.write_all(body)?;
     out.sync_all()?;
     drop(out);
-    rustix::fs::renameat(&opened, &staged, &opened, &name)?;
-    Ok(file(folder, record.source))
+    rustix::fs::renameat(opened, staged, opened, name)?;
+    Ok(())
+}
+
+/// The names staged under `stem` in the folder `opened` longer ago
+/// than [`STAGED_FOR`], removed: `stem`, a dot and a process's number,
+/// last written then, whatever stands there, a link itself and never
+/// what it points at. One that can't be read or removed is left, since
+/// the write this runs before doesn't rest on it.
+fn sweep(opened: &OwnedFd, stem: &str) {
+    let Ok(files) = rustix::fs::Dir::read_from(opened) else {
+        return;
+    };
+    let now = SystemTime::now();
+    for entry in files.flatten() {
+        let Ok(name) = entry.file_name().to_str() else {
+            continue;
+        };
+        let staged = name
+            .strip_prefix(stem)
+            .and_then(|rest| rest.strip_prefix('.'))
+            .is_some_and(|pid| !pid.is_empty() && pid.bytes().all(|byte| byte.is_ascii_digit()));
+        if !staged {
+            continue;
+        }
+        let Ok(stat) = rustix::fs::statat(opened, name, AtFlags::SYMLINK_NOFOLLOW) else {
+            continue;
+        };
+        let written = UNIX_EPOCH + Duration::from_secs(u64::try_from(stat.st_mtime).unwrap_or(0));
+        if now
+            .duration_since(written)
+            .is_ok_and(|stood| stood > STAGED_FOR)
+        {
+            // Left where it can't be removed, as said above.
+            let _ = rustix::fs::unlinkat(opened, name, AtFlags::empty());
+        }
+    }
 }
 
 /// The record the file `name` in the folder `opened` holds, or none where

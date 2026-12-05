@@ -24,7 +24,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io::{self, Read as _, Write as _};
+use std::io::{self, Read as _};
 use std::path::{Path, PathBuf};
 
 use jiff::Timestamp;
@@ -60,9 +60,6 @@ const LONGEST_NAME: usize = 100;
 /// characters with a recurring event's instance suffix, so this is room
 /// to spare and still a bound.
 const LONGEST_EVENT: usize = 1024;
-
-/// Mode of an items file: its owner's alone.
-const FILE_MODE: rustix::fs::RawMode = 0o600;
 
 /// Why a change is among a receptor's items.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -494,21 +491,7 @@ pub fn write(
         )));
     }
     let name = format!("{}{ITEMS}", source.name());
-    let staged = format!(".{name}.{}", std::process::id());
-    match rustix::fs::unlinkat(&opened, &staged, AtFlags::empty()) {
-        Err(rustix::io::Errno::NOENT) | Ok(()) => {}
-        Err(error) => return Err(error.into()),
-    }
-    let mut out = fs::File::from(rustix::fs::openat(
-        &opened,
-        &staged,
-        OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-        Mode::from_raw_mode(FILE_MODE),
-    )?);
-    out.write_all(&body)?;
-    out.sync_all()?;
-    drop(out);
-    rustix::fs::renameat(&opened, &staged, &opened, &name)?;
+    crate::receptor::placed(&opened, &format!(".{name}"), &name, &body)?;
     Ok(file(folder, source))
 }
 
