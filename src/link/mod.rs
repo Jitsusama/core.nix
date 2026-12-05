@@ -2285,13 +2285,21 @@ fn gates_of(starting: Option<&Starting>) -> Option<Arc<Gates>> {
 /// its machine by name before any link over it comes up.
 ///
 /// A first name `store` already knows ([`known_as`]) and another way
-/// keeps is pinned over no such `way` but the one that reached the
-/// machine before, as the name kept under it says: one new to its way
+/// keeps is pinned over no such `way` but one that reached the
+/// machine before, as the names kept under it say: one new to its way
 /// in that says the name of a machine known here would be let in as
 /// that machine, to speak for its sessions and, as a worker, to take
 /// the place of a home node's stubs of them. It is refused with nothing
 /// pinned and nothing kept under that name, which is another machine's,
-/// as is a known name said over a way that keeps another. A way named
+/// as is a known name said over a way that keeps others and not it. A
+/// way keeps each name it reached ([`Store::reached_over`]), so two
+/// programs of one file name at one place, or a place given out
+/// again, say each of their machines' names again once the node has
+/// started again, and a name one way reached is no other's while
+/// that way keeps it. The names are kept by the way's words, so any
+/// of the node's ways by those words says any of them: of two such
+/// programs, each far end may say the other's machine's name. A way
+/// named
 /// ahead keeps its name under `way` as well, so another of the node's
 /// ways by the same program and place, as a links file's line for a
 /// machine its provider made, reaches that machine too and gives way.
@@ -2301,7 +2309,14 @@ fn gates_of(starting: Option<&Starting>) -> Option<Arc<Gates>> {
 /// build that kept no names, or one reached only by a way that keeps
 /// none, would else be refused at every dial until a hand mended the
 /// store. The first way to say such a name is so taken for its
-/// machine's, and it is no other way's from then on.
+/// machine's, and it is no other way's from then on. Nothing takes a
+/// kept name away but its being the ninth said longest ago, so what a
+/// place reaches later may say a name kept under it. A way whose kept
+/// names can't be read is refused a known name, since it may keep
+/// that very one or eight others: it is no way that keeps nothing.
+/// And while any way's can't be read, a known name no way is read to
+/// keep is refused over each way that doesn't keep it, since the
+/// unread one may: let in, it would be that way's from then on.
 ///
 /// A way that pins a first name and is kept by none, as a line of the
 /// SSH file is, pins whatever it first hears: its far end is proven by
@@ -2316,17 +2331,27 @@ fn pinned(
     let Some(named) = named else {
         return Ok(());
     };
-    let kept = way.and_then(|way| store.named_over(way));
+    let (reached, unreadable) = match way.map(|way| store.reached_over(way)).transpose() {
+        Ok(reached) => (reached.unwrap_or_default(), None),
+        Err(error) => (Vec::new(), Some(error)),
+    };
     if let Some(way) = way
         && named.get().is_none()
-        && kept.as_deref() != Some(said)
+        && !reached.iter().any(|kept| kept == said)
         && let Some(known) = known_as(store, said)
     {
         let first = format!(
             "a machine first reached over {way} said hello as {said}, which this node knows \
              as {known}"
         );
-        match anothers(store, kept.as_deref(), said) {
+        // What the way reached may be this very name, so it is taken
+        // for no way that keeps nothing.
+        if let Some(error) = unreadable {
+            let why = format!("{first} and what that way reached can't be read ({error})");
+            said!("{why}, so it is refused");
+            return Err(refusal(why));
+        }
+        match anothers(store, &reached, said) {
             Some(anothers) => {
                 let why = format!("{first} and {anothers}");
                 said!("{why}, so it is refused");
@@ -2338,7 +2363,7 @@ fn pinned(
     let pinned = named.get_or_init(|| said.to_owned());
     if pinned == said {
         if let Some(way) = way
-            && kept.as_deref() != Some(said)
+            && reached.last().map(String::as_str) != Some(said)
             && let Err(error) = store.keep_named_over(way, said)
         {
             said!("{said} isn't kept as the machine {way} reaches: {error}");
@@ -2353,14 +2378,28 @@ fn pinned(
 }
 
 /// Why the known name `said` is another machine's to a way in that
-/// keeps `kept`, where it is: another way keeps it, or this one keeps
-/// another name.
-fn anothers(store: &impl Store, kept: Option<&str>, said: &str) -> Option<String> {
-    match kept {
-        _ if store.way_keeps(said) => Some("another way in reaches".to_owned()),
-        Some(kept) => Some(format!("isn't {kept}, which that way reached before")),
-        None => None,
+/// `reached` others and not it, where it is: another way keeps it, or
+/// this one keeps other names.
+fn anothers(store: &impl Store, reached: &[String], said: &str) -> Option<String> {
+    // Asked the once, so nothing that fails for a moment reads as
+    // none kept by one reading and as nothing unread by the next. A
+    // way whose names can't be read may keep this one, and its own
+    // link, refused meanwhile, can't write them anew to say so.
+    match store.way_kept(said) {
+        Ok(true) => return Some("another way in reaches".to_owned()),
+        Ok(false) => {}
+        Err(error) => {
+            return Some(format!(
+                "a way in whose names can't be read may reach ({error})"
+            ));
+        }
     }
+    (!reached.is_empty()).then(|| {
+        format!(
+            "isn't {}, which that way reached before",
+            reached.join(" or ")
+        )
+    })
 }
 
 /// What `store` knows the name `said` as, where it knows it: a machine

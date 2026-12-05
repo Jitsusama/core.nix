@@ -1357,23 +1357,44 @@ impl Store for Folders {
         }
     }
 
-    fn named_over(&self, way: &str) -> Option<String> {
-        let name: String = read(&self.claims.join(way_file(way)))?;
-        safe(&name).is_ok().then_some(name)
+    fn reached_over(&self, way: &str) -> io::Result<Vec<String>> {
+        ways_names(&self.claims.join(way_file(way)))
     }
 
     fn keep_named_over(&self, way: &str, machine: &str) -> io::Result<()> {
-        write_whole(&self.claims, &way_file(way), &Value::from(safe(machine)?))
+        let (file, machine) = (way_file(way), safe(machine)?);
+        // Read and written with nothing awaited between, by the links
+        // that have a way, which all run on the node's one thread, so
+        // no keep comes between another's read and its write. A file
+        // that can't be read now is left as it is, the name unkept,
+        // rather than written over with this name alone.
+        let kept = ways_names(&self.claims.join(&file))?;
+        let mut names = super::said_last(kept, machine);
+        // One name is written as a build that kept one reads it, so a
+        // node taken back to that build still knows it; a list reads
+        // there as nothing kept.
+        let body = if names.len() == 1 {
+            Value::from(names.remove(0))
+        } else {
+            Value::from(names)
+        };
+        write_whole(&self.claims, &file, &body)
     }
 
     fn way_keeps(&self, machine: &str) -> bool {
-        let Ok(kept) = fs::read_dir(self.claims.as_path()) else {
-            return false;
-        };
-        kept.flatten()
-            .map(|entry| entry.path())
-            .filter(|path| path.extension().is_some_and(|kind| kind == "way"))
-            .any(|path| read::<String>(&path).as_deref() == Some(machine))
+        self.way_kept(machine).unwrap_or(false)
+    }
+
+    fn way_kept(&self, machine: &str) -> io::Result<bool> {
+        let mut unread = None;
+        for names in ways(&self.claims)? {
+            match names {
+                Ok(names) if names.iter().any(|kept| kept == machine) => return Ok(true),
+                Ok(_) => {}
+                Err(error) => unread = unread.or(Some(error)),
+            }
+        }
+        unread.map_or(Ok(false), Err)
     }
 
     fn put_tally(&self, machine: &str, tally: &Tally) -> io::Result<()> {
@@ -2301,6 +2322,65 @@ fn now() -> i64 {
 /// as its words hold spaces and any character a program's name may.
 fn way_file(way: &str) -> String {
     format!("{}.way", blake3::hash(way.as_bytes()).to_hex())
+}
+
+/// The names the way in whose file is at `path` keeps, the one said
+/// last coming last: a list, or one name, as a way that keeps one is
+/// written and a build that kept one wrote. What no machine can be
+/// named by is left out, then only as many as a way keeps are read,
+/// the last. No file, or one that holds neither, reads as none kept;
+/// one that can't be read is an error that names the file, which a
+/// hand mending it can't tell from the way's words.
+fn ways_names(path: &Path) -> io::Result<Vec<String>> {
+    let names = match read_plain(path) {
+        Ok(body) => match serde_json::from_slice(&body) {
+            Ok(Value::String(name)) => vec![Value::String(name)],
+            Ok(Value::Array(names)) => names,
+            _ => Vec::new(),
+        },
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Vec::new(),
+        Err(error) => {
+            let at = path.display().to_string();
+            let named = error.to_string().contains(&at);
+            return Err(if named {
+                error
+            } else {
+                io::Error::new(error.kind(), format!("{at}: {error}"))
+            });
+        }
+    };
+    let mut names: Vec<String> = names
+        .into_iter()
+        .filter_map(|name| match name {
+            Value::String(name) if safe(&name).is_ok() => Some(name),
+            _ => None,
+        })
+        .collect();
+    let over = names.len().saturating_sub(super::WAY_KEEPS_MOST);
+    Ok(names.split_off(over))
+}
+
+/// The names each way in keeps, or why its file can't be read,
+/// which says the file; none where no claim was ever kept, and
+/// why where the claims can't be listed, or their listing fails
+/// part-way, which says the folder.
+fn ways(claims: &Path) -> io::Result<impl Iterator<Item = io::Result<Vec<String>>>> {
+    let at = claims.to_path_buf();
+    let unlisted =
+        move |error: io::Error| io::Error::new(error.kind(), format!("{}: {error}", at.display()));
+    let kept = match fs::read_dir(claims) {
+        Ok(kept) => Some(kept),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(error) => return Err(unlisted(error)),
+    };
+    Ok(kept
+        .into_iter()
+        .flatten()
+        .map(move |entry| entry.map(|entry| entry.path()).map_err(&unlisted))
+        .filter(|path| {
+            (path.as_ref()).map_or(true, |path| path.extension().is_some_and(|it| it == "way"))
+        })
+        .map(|path| ways_names(&path?)))
 }
 
 /// Writes `body` to `dir/file` whole: staged under a name no other write

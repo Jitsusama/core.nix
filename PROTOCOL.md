@@ -1540,11 +1540,38 @@ Three seams shape a link:
   another way in keeps that name, since a machine new to its way in
   would else be let in as that one, to speak for its sessions and,
   as a worker, to take the place of stubs of them; so is a known
-  name said over a way that keeps another. Only a way in that
-  reached that machine before says its name again, by its program's
-  file name and its place, which a way named ahead keeps as well:
-  two of a node's ways by one program and place so reach one
-  machine, and the second gives way as above. A known name no way
+  name said over a way that keeps others and not it. Only a way in
+  that reached that machine before says its name again, by its
+  program's file name and its place, which a way named ahead keeps
+  as well: two of a node's ways by one program and place so reach
+  one machine, and the second gives way as above. A way keeps each
+  name first said over it, the eight said last: two programs of one
+  file name at one place, or a place given out again, so say each
+  of their machines' names again once the node has started again.
+  The names are kept by the way's words, so any of a node's ways by
+  that file name and place may say any of them, and of two such
+  programs each far end may say the other's machine's name.
+  Nothing takes a kept name away but its being the ninth said
+  longest ago, though its link may have stood since, so what a
+  place reaches later may say a name kept under it. A build that
+  kept one name reads a way's two or more as none. A way's names
+  are a file of the node's `claims` folder, named by a hash of the
+  way's words and ending `.way`, that holds one name or a list of
+  them, the one said last coming last. Where that file can't be
+  opened or read, a known name is refused over its way, the node's
+  log naming the file, and it is left for a hand to mend rather
+  than written over. While any way's file stands unread, a known
+  name no way is read to keep is refused over every way that
+  doesn't keep it, the log naming the file, since the unread one
+  may keep it. Where the `claims` folder itself can't be listed, a
+  name known by a session or a stub is refused so too, but a
+  machine known only by its own word there reads as new, and is
+  let in as it was before any name was kept. Taken away, a way's
+  file leaves the way keeping none, so the first
+  known name said over it is taken and each other it reached is
+  refused until the list is written back. One that reads and holds
+  neither a name nor a list is a way that keeps none, and is
+  written over. A known name no way
   keeps is pinned over a way that keeps none, and kept, which the
   node's log says the once: its machine may have linked last with a
   build that kept no names, so the first way to say it is taken for
