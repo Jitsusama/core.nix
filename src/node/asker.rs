@@ -456,7 +456,11 @@ const CHILDREN_READ: usize = 64 * 1024;
 /// Where who owns `session` can't be proved, or its process read, as on a
 /// Mac, or its host's record names no fence for it, or a forebear or a
 /// mark of its line can't be read, since then the fence it runs in
-/// can't be told.
+/// can't be told. So too where the look below its process couldn't
+/// read all it had to ([`Tree::fences_below`]) and neither it nor its
+/// line shows a fence otherwise, or where a session proved on a
+/// forebear shows none by its own process and the look below that
+/// couldn't.
 pub fn shown_fence(
     claims: &[Claim],
     processes: &Processes,
@@ -505,7 +509,8 @@ pub fn shown_fence(
 /// holds. Below a pi host that holds several sessions a pi is held to
 /// the loosest of them that could have started it, never a sibling's
 /// strictest, for the same cause ([`Beside::held_below`]); and a mark
-/// that can't be read leaves a session out rather than strict.
+/// that can't be read leaves a session out rather than strict, as does
+/// a look below it that couldn't tell where no fence shows otherwise.
 pub fn shown_fences(
     claims: &[Claim],
     processes: &Processes,
@@ -544,7 +549,9 @@ pub fn shown_fences(
 /// ([`Line`]). The line is read first, since the owner's fence is read
 /// only while `pid` is still the process that owns it. An owner that
 /// shows the strictest by itself is so whatever of its line can be
-/// read, since no line loosens it.
+/// read, since no line loosens it. A look below the owner that couldn't
+/// tell ([`below_weighed`]) is weighed last, and refuses only where
+/// what the line and the owner tell is looser than a fence.
 fn told_fence(
     procs: &Path,
     hosts: &Path,
@@ -943,6 +950,8 @@ pub fn hosts_are_the_harnesses(hosts: &Path, home: &Path) -> bool {
 /// at least the ordinary fence where a bubblewrap runs below it in
 /// `tree`. Read only while `pid` is still that process, since the
 /// environment of a process that took its id after says nothing of it.
+/// Beside it, why the look below couldn't tell, where that leaves a
+/// looser answer in doubt ([`below_weighed`]).
 fn shown_of(
     procs: &Path,
     beside: &Beside<'_>,
@@ -1012,7 +1021,8 @@ const HOST_RECORD_MOST: u64 = 1 << 20;
 /// a bubblewrap, so a record forged for a pi that hosts nothing can't
 /// read its session out of the fence below it. A record naming no
 /// session but this one has it weighed whatever `beside` says, since
-/// then no sibling's bubblewrap can be the one below.
+/// then no sibling's bubblewrap can be the one below. Beside it, why
+/// the look below the host couldn't tell, as [`shown_of`] gives it.
 fn hosted_fence(
     procs: &Path,
     hosts: &Path,
