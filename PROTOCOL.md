@@ -7587,7 +7587,23 @@ that closes while another connection from its hold still holds a
 session is let go, since a program a session starts by hand is none
 its hold starts again; the node can't tell which of the two is the
 hold's own, so where both close it is the last that stands. One below
-no hold is let go too.
+no hold is let go too, and so is one whose hold was asked to end:
+whoever ends a hold marks the program it runs before that program is
+told to go, the holder leaves that mark until its record has gone,
+and a hold so marked starts nothing again, so what stands for one is
+let go as the node next looks at its holds. A holder ended by a
+signal of its own is marked by nobody, and what stands for it goes
+with its record. A presence is below a hold only while its
+connection's process is the one that connected: the node reads when
+that process began as it connects, and where it read nothing then,
+or the number is another process's since, the presence is below
+none, so it names no hold, neither is that session again nor ends
+what stands, and stands for none as it closes. Where the machine
+doesn't tell when a process began, as on a Mac, the number is taken
+at its word. The node's log says that a presence stands, and that
+one which stood is let go as another session presents, each once a
+minute at most, whatever the sessions, and counts the rest; one let
+go as its hold ends or parks is said each time.
 Until the node lets it go the session is read as it wrote it, whatever file
 stands over the presence, and is no other machine's to take, whether
 a file of it reads or not. Only the node's own process knows what it
@@ -10325,8 +10341,11 @@ marks `<id>.ending` with the pid it tells, or nothing for a hold whose
 program isn't running, before it tells the program, never waiting on a
 pipe there, so a program that ends on being told is kept as asked, as
 is a hold ended before its program started. A mark naming another run
-counts for nothing, and a terminate signal or hang-up with no mark, as
-a machine shutting down sends, isn't asked. It is written
+counts for nothing and is taken away as it is read; one naming this
+run stays until the holder's files go, after its record, so a node
+that reads it as the program hangs up finds the mark or no record. A
+terminate signal or hang-up with no mark, as a machine shutting down
+sends, isn't asked. It is written
 before the record goes and again, only over what was written first,
 once the last output is read. `mycelium holds <id>` and its `attach`,
 asked after it, fail saying how it ended, when, and those lines, or
