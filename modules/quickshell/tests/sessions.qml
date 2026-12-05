@@ -906,10 +906,11 @@ ShellRoot {
         Sessions.resume("s-kept", "QEST-KEPT", "/tmp", told("s-kept"));
         Sessions.resume("s-gone", "QEST-GONE", root.state, told("s-gone"));
         Sessions.resume("s-gone", "QEST-NONE", "", told("s-none"));
-        // One whose id is no plain word names no session: no file is
-        // looked for by it, where `*` would find another's, so it starts
-        // afresh on its quest as one with no session file does.
-        Sessions.resume("*", "QEST-STARRED", "/tmp", told("s-starred"));
+        // One whose id is no plain word names no session, though a file
+        // is there by that name (sessions-state.sh): it's never said in a
+        // shell's words, and starts afresh on its quest as one with no
+        // session file does.
+        Sessions.resume("s;worded", "QEST-WORDED", "/tmp", told("s-worded"));
         // A walk begun with nothing to count, as the harness begins one,
         // holds s-uncounted, its folder gone, so Reopen Them All's lists
         // below join a walk with no tally of their own, and their count
@@ -1094,9 +1095,9 @@ ShellRoot {
         expect("one held elsewhere joined again by its words, in its folder here",
             kitties.includes(`${kitty} /tmp ssh -t lighthouse mycelium attach s-far`),
             kitties.join("\n"));
-        expect("one whose id is no plain word started afresh on its quest, no file looked for",
-            opened([`${kitty} /tmp env QUEST_WORKFLOW_AUTOLOAD_ID=QEST-STARRED zsh -lic `, " pi"])
-            && !kitties.some(one => one.includes("--session *")), kitties.join("\n"));
+        expect("one whose id is no plain word started afresh on its quest, its file unread",
+            opened([`${kitty} /tmp env QUEST_WORKFLOW_AUTOLOAD_ID=QEST-WORDED zsh -lic `, " pi"])
+            && !kitties.some(one => one.includes("s;worded")), kitties.join("\n"));
         expect("ten opened, none in the home folder nor a gone one", kitties.length === 10
             && !kitties.some(one => one.includes(`--directory ${Quickshell.env("HOME")} `)
                 || one.includes("given-back") || one.includes("QEST-NONE")),

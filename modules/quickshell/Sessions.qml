@@ -330,12 +330,12 @@ Singleton {
     // never one started afresh in its folder: its `done` is told the
     // folder it reopened in, and `gone` is told "" for where it started
     // when there's no session file, or no folder it ran in, to open.
-    // Only an id that's a plain word is looked for, since the look names
-    // files by it, where a `*` would find another session's, and it's then
-    // said in a shell's words (reopened); an orchestrator's comes from its
-    // quest's record as written. Any other names no session of pi's, so
-    // it goes as one with no session file does: started afresh in its
-    // folder, or for `kept`, told as gone.
+    // Only an id that's a plain word is looked for, since one a file is
+    // found for is then said in a shell's words (reopened), and a file
+    // may be named anything; an orchestrator's id comes from its quest's
+    // record as written. Any other names no session of pi's, so it goes
+    // as one with no session file does: started afresh in its folder, or
+    // for `kept`, told as gone.
     function resume(id, quest, folder, gone, kept) {
         if (!Reopening.plainId(id)) {
             console.info(`sessions: ${JSON.stringify(String(id)).slice(0, wordsShown)} is no `
