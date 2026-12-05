@@ -2628,7 +2628,8 @@ struct Keeping {
 /// now. Nothing ever finds one of these unwanted, so it is let go at its
 /// time or once its work hands over. One whose time passed while the node
 /// was down was ended by its provider, so it is booked as let go and
-/// leaves the realm's machines. Its provider is the one of `providers`
+/// leaves the realm's machines, its name its way's no more
+/// ([`forget_kept`]). Its provider is the one of `providers`
 /// named the same, or else the same program built again into the Nix
 /// store, as an upgrade moves its path; one whose provider the node no
 /// longer asks is left to end at its time, since the node runs only the
@@ -2664,6 +2665,7 @@ fn redial_standing(
             let why = "its time was up while its node was down";
             said!("{} was let go: {why}", made.machine);
             store::left(store, &made.machine, now);
+            forget_kept(store, &made);
             if let Err(error) = book.released(&made, why) {
                 said!(
                     "{} was let go, but the book doesn't say so: {error}",
@@ -3194,6 +3196,9 @@ fn let_go_ended(
             said!("{} was let go: {why}", made.machine);
             store::left(store, &made.machine, now);
         }
+        // Before the book says so, after which no minute comes back
+        // to it: a node ended between the two forgets it at the next.
+        forget_kept(store, made);
         if let Err(error) = book.released(made, why) {
             said!(
                 "{} at {} was let go, but the book doesn't say so: {error}",
@@ -3216,6 +3221,73 @@ fn let_go_ended(
         }
     }
     gone
+}
+
+/// The way in a machine made as `made` is dialled by.
+fn dialled(made: &Made) -> Program {
+    Program {
+        program: made.provider.clone(),
+        place: made.place.clone(),
+        // The provider said what it made, so the machine's own word
+        // for its name isn't taken.
+        named: Arc::new(std::sync::OnceLock::from(made.machine.clone())),
+        // A machine made for the person is theirs, a peer as any
+        // machine of the realm is; one an agent's make asked for is a
+        // worker, so no agent makes a peer for itself.
+        worker: made.asker.as_deref() != Some(made::PERSON),
+    }
+}
+
+/// The words the name of `machine` is kept under once this node, which
+/// made it, has let it go ([`forget_kept`]): those of no way in that
+/// links, and each name's own, so none is ever the ninth that goes. A
+/// way is said by its program's file name and its place
+/// ([`link::dial::Program::lasting`]), and one that began with a NUL
+/// is a program that can't be run, so no hello comes over it.
+fn let_go_way(machine: &str) -> String {
+    format!("\0let go {machine}")
+}
+
+/// Forgets the name the way `made` was dialled by kept for its machine
+/// ([`Store::keep_named_over`]), as that machine is let go: its place
+/// given out again, or another program of that file name at it, would
+/// else say the name of a machine that is gone and be let in as it.
+/// Only that way forgets it, so a newer make of the name, which is
+/// dialled at another place, is kept by its own; and what the way
+/// reached beside it stays. A node that dials the machine again, as
+/// one started again does where the book keeps it standing, keeps the
+/// name anew, as its provider said it.
+///
+/// The name is first kept as let go ([`let_go_way`]), in the store as
+/// any way's names are: a known name no way keeps is the first way's
+/// that keeps none, the old place among them, so forgetting alone
+/// would let in more than it kept out. Kept so it is another way's to
+/// every way that says it, past the node and under a build that knows
+/// nothing of this, until the node next books a make of that name
+/// ([`Shared::book_for`]). It is kept so whether or not a newer make
+/// of the name stands: that one is booked says nothing of whether its
+/// way keeps the name, its own dial is let in by the name it was made
+/// under, and a name kept beside its make's way is refused to no way
+/// that wasn't refused it already. Where it can't be kept so, its way
+/// keeps it still.
+fn forget_kept(store: &impl Store, made: &Made) {
+    let Some(way) = dialled(made).lasting() else {
+        return;
+    };
+    let name = &made.machine;
+    if let Err(error) = store.keep_named_over(&let_go_way(name), name) {
+        said!(
+            "{name} isn't kept as let go, so it is still kept as a machine {way} reaches: {error}"
+        );
+        return;
+    }
+    said!("{name} is kept as let go: no other way in may say it until this node makes it again");
+    if let Err(error) = store.forget_named_over(&way, &made.machine) {
+        said!(
+            "{} is still kept as a machine {way} reaches: {error}",
+            made.machine
+        );
+    }
 }
 
 /// Who a provider is told asks for a machine ([`made::ASKER`]), and why
@@ -15386,10 +15458,14 @@ impl<S: Store> Shared<S> {
     /// a newer make stands, that alone goes, since it is the old
     /// make's for sure. What links that left kept before is kept by
     /// the machine's name alone, and may be the newer one's, so it
-    /// stays for its time.
+    /// stays for its time. The name its way in kept goes either way,
+    /// kept as let go ([`forget_kept`]), once its link has ended and
+    /// can keep it no more, and ahead of the lock, so no file is read
+    /// under it.
     fn leaves(&self, made: &Made, at: jiff::Timestamp, ends: &mut dyn FnMut()) -> bool {
         let before = self.store.take_waited(&made.machine, None);
         ends();
+        forget_kept(&self.store, made);
         let inner = self.lock();
         let ours = inner
             .booked
@@ -15464,17 +15540,24 @@ impl<S: Store> Shared<S> {
         // the old make's end, which asks the booking first, says no leaving
         // after ([`Shared::leaves`]).
         self.store.forget_left(&made.machine);
-        Arc::new(Program {
-            program: made.provider.clone(),
-            place: made.place.clone(),
-            // The provider said what it made, so the machine's own word
-            // for its name isn't taken.
-            named: Arc::new(std::sync::OnceLock::from(made.machine.clone())),
-            // A machine made for the person is theirs, a peer as any
-            // machine of the realm is; one an agent's make asked for is a
-            // worker, so no agent makes a peer for itself.
-            worker: made.asker.as_deref() != Some(made::PERSON),
-        })
+        let dial = dialled(made);
+        // Its way keeps its name from now, as its provider said it and
+        // ahead of its first hello, and the name is then let go no
+        // more. Kept first: where that fails the name stays kept as
+        // let go, so no other way takes it, and this one, named
+        // ahead, is let in all the same.
+        if let Some(way) = dial.lasting() {
+            let name = &made.machine;
+            if let Err(error) = self.store.keep_named_over(&way, name) {
+                said!(
+                    "{name} isn't kept as the machine {way} reaches, so where it was let go \
+                     it is kept as that still: {error}"
+                );
+            } else if let Err(error) = self.store.forget_named_over(&let_go_way(name), name) {
+                said!("{name}, kept as the machine {way} reaches, is kept as let go too: {error}");
+            }
+        }
+        Arc::new(dial)
     }
 
     /// The fence a session carried to `to` by `address` runs in there at
@@ -48220,6 +48303,415 @@ esac
                 work.needs
             );
         }
+    }
+
+    /// The files of `claims` that keep a way's names.
+    fn way_files(claims: &Path) -> Vec<PathBuf> {
+        let files = fs::read_dir(claims).expect("the claims list");
+        let files = files.filter_map(Result::ok).map(|file| file.path());
+        files
+            .filter(|file| file.extension().is_some_and(|it| it == "way"))
+            .collect()
+    }
+
+    /// Has the names of `way` neither read nor be written in `store`,
+    /// which keeps its claims in `claims`: a folder stands where its
+    /// file would, and is answered.
+    fn way_unread(store: &store::folders::Folders, claims: &Path, way: &str) -> PathBuf {
+        let before = way_files(claims);
+        store.keep_named_over(way, "x").expect("a name is kept");
+        let mut files = way_files(claims);
+        files.retain(|file| !before.contains(file));
+        let file = files.pop().expect("the way's file");
+        fs::remove_file(&file).expect("its file goes");
+        fs::create_dir(&file).expect("a folder in its place");
+        file
+    }
+
+    // A way kept each name said over it and nothing took one away but
+    // eight said since, so the place of a machine let go, given out
+    // again, said that machine's name and was let in as it (the go
+    // for #1019, cost 5).
+    #[test]
+    fn a_made_machine_let_go_is_no_name_its_way_keeps() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = made_for(dir.path(), &[]);
+        let soon = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
+        let old = made_by("/usr/bin/lend", "tern", soon);
+        let mut new = old.clone();
+        "tern-elsewhere".clone_into(&mut new.place);
+        // A way is known by its program's file name and its place.
+        let (was, is) = ("lend tern-place", "lend tern-elsewhere");
+        let store = &shared.store;
+        for (way, name) in [(was, "wren"), (was, "tern"), (is, "tern")] {
+            store.keep_named_over(way, name).expect("the name is kept");
+        }
+        let reached = |way: &str| store.reached_over(way).expect("its names read");
+        let at = jiff::Timestamp::now();
+        shared.book_for(&old);
+        shared.book_for(&new);
+
+        // The old make's end, a newer one of its name standing: its
+        // own way forgets it, whatever else that way reached, and the
+        // newer one's keeps it.
+        shared.leaves(&old, at, &mut || ());
+        assert_eq!(
+            reached(was),
+            ["wren"],
+            "the way a machine let go was dialled by keeps the others it reached alone"
+        );
+        assert_eq!(reached(is), ["tern"], "the newer make's way keeps its name");
+        // Kept as let go even so: that a newer make is booked is no
+        // proof its way keeps the name, and a name kept beside its
+        // make's way is refused to no way it wasn't already (the
+        // third round, 000086 F36).
+        assert_eq!(
+            reached("\0let go tern"),
+            ["tern"],
+            "a name let go is kept as one, a newer make standing or not"
+        );
+        // The newer one's end, none of the name standing after: no
+        // way that dials keeps the name, and it is kept all the same,
+        // as one let go, so it stays another's to every way.
+        shared.leaves(&new, at, &mut || ());
+        assert_eq!(reached(is), [""; 0], "its own way keeps it no more");
+        assert!(
+            store.way_keeps("tern"),
+            "a name let go was kept by nothing, so the first way to say it would take it"
+        );
+    }
+
+    // A name let go is kept as let go until the node makes a machine
+    // of it again, and no longer: kept on, it would stand as another
+    // way's past every later make (the second round, 000082 F22, F26).
+    #[test]
+    fn a_name_let_go_is_kept_so_only_until_it_is_made_again() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = made_for(dir.path(), &[]);
+        let soon = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
+        let old = made_by("/usr/bin/lend", "tern", soon);
+        let mut new = old.clone();
+        "tern-elsewhere".clone_into(&mut new.place);
+        let store = &shared.store;
+        store
+            .keep_named_over("lend tern-place", "tern")
+            .expect("the name is kept");
+        shared.book_for(&old);
+        shared.leaves(&old, jiff::Timestamp::now(), &mut || ());
+        let kept = store.reached_over("lend tern-place");
+        assert_eq!(kept.expect("its names read"), [""; 0], "its way forgot it");
+        assert!(store.way_keeps("tern"), "and it is kept as let go");
+
+        shared.book_for(&new);
+
+        let is = "lend tern-elsewhere";
+        let kept = store.reached_over(is).expect("its names read");
+        assert_eq!(
+            kept,
+            ["tern"],
+            "the new make's way keeps it from its booking"
+        );
+        // Eight names said after it over the new way take it from
+        // that way, the only one left to keep it.
+        for name in ["a", "b", "c", "d", "e", "f", "g", "h"] {
+            store.keep_named_over(is, name).expect("the name is kept");
+        }
+        assert!(
+            !store.way_keeps("tern"),
+            "a name made again is kept as let go still"
+        );
+    }
+
+    // One let go because its time was up and no link reached it, as
+    // after the node started again, is forgotten the same, in the
+    // store a node runs on: a way that keeps none after keeps no file,
+    // and the name is kept as let go past the node (000082 F27, F28).
+    #[test]
+    fn a_made_machine_let_go_unreached_is_no_name_its_way_keeps() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
+        let now = jiff::Timestamp::now();
+        let ended = now - jiff::SignedDuration::from_mins(60);
+        for machine in ["kestrel", "osprey", "heron", "merlin", "pipit"] {
+            book.made(&made_by("/usr/bin/lend", machine, ended))
+                .expect("the make is kept");
+        }
+        // One whose time isn't up stays, its name with it.
+        let later = now + jiff::SignedDuration::from_mins(60);
+        book.made(&made_by("/usr/bin/lend", "skiff", later))
+            .expect("the make is kept");
+        let claims = dir.path().join("claims");
+        let open = || {
+            store::folders::Folders::open(&dir.path().join("mesh"), &claims)
+                .expect("the folders open")
+        };
+        let store = open();
+        // Heron's way is no file a way's names read from, nor are the
+        // words merlin would be kept as let go under.
+        let unread = [
+            way_unread(&store, &claims, "lend heron-place"),
+            way_unread(&store, &claims, "\0let go merlin"),
+        ];
+        let kept = [
+            ("lend kestrel-place", "wren"),
+            ("lend kestrel-place", "kestrel"),
+            ("lend kestrel-place", "gull"),
+            ("lend osprey-place", "osprey"),
+            ("lend pipit-place", "egret"),
+            ("lend pipit-place", "pipit"),
+            ("lend merlin-place", "merlin"),
+            ("lend skiff-place", "skiff"),
+        ];
+        for (way, name) in kept {
+            store.keep_named_over(way, name).expect("the name is kept");
+        }
+
+        // Osprey is booked at another place by a newer make.
+        let let_go = let_go_ended(&book, &store, now, |made| made.machine == "osprey");
+
+        assert_eq!(let_go.len(), 5, "each whose time was up was let go");
+        let reached = |way: &str| store.reached_over(way).expect("its names read");
+        assert_eq!(
+            reached("lend kestrel-place"),
+            ["wren", "gull"],
+            "the way a machine let go was dialled by keeps the others it reached alone"
+        );
+        assert_eq!(reached("lend osprey-place"), [""; 0]);
+        assert_eq!(reached("lend pipit-place"), ["egret"]);
+        assert_eq!(reached("lend skiff-place"), ["skiff"], "one that stays");
+        assert_eq!(
+            reached("lend merlin-place"),
+            ["merlin"],
+            "a name that can't be kept as let go is its way's still, not no way's"
+        );
+        let mut left: Vec<String> = way_files(&claims)
+            .iter()
+            .filter(|way| !unread.contains(way))
+            .map(|way| fs::read_to_string(way).expect("a way's file reads"))
+            .map(|names| serde_json::from_str::<Value>(&names).expect("names"))
+            .map(|names| names.to_string())
+            .collect();
+        left.sort();
+        let ways = [
+            "\"egret\"",
+            "\"heron\"",
+            "\"kestrel\"",
+            "\"merlin\"",
+            "\"osprey\"",
+            "\"pipit\"",
+            "\"skiff\"",
+            "[\"wren\",\"gull\"]",
+        ];
+        assert_eq!(
+            left, ways,
+            "a way that keeps no name keeps no file, one left a single name keeps it as a \
+             build before read it, and each name let go is kept as one, a newer make \
+             booked or not"
+        );
+        assert!(
+            unread.iter().all(|way| way.is_dir()),
+            "what can't be read is left as it is"
+        );
+        let said = crate::lines::said();
+        for line in ["heron is still kept", "merlin isn't kept as let go"] {
+            assert!(
+                said.iter().any(|said| said.contains(line)),
+                "the log says a name is kept still, and why: {said:?}"
+            );
+        }
+        // Past the node, the folders opened anew say the same.
+        let again = open();
+        assert!(again.way_keeps("kestrel"), "kept as let go past the node");
+        assert!(
+            again.way_keeps("osprey"),
+            "kept as let go too: that a newer make is booked doesn't say its way keeps it"
+        );
+        let kept = again.reached_over("lend kestrel-place");
+        assert_eq!(kept.expect("its names read"), ["wren", "gull"]);
+    }
+
+    // A make booked was kept by no way until its first hello, so with
+    // the old make's way made to forget the name, a way that kept none
+    // could say it first and be taken for its machine's (000079 F2).
+    #[test]
+    fn a_made_machine_booked_is_its_ways_to_say_before_it_links() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = made_for(dir.path(), &[]);
+        let soon = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
+
+        shared.book_for(&made_by("/usr/bin/lend", "tern", soon));
+
+        let kept = shared.store.reached_over("lend tern-place");
+        assert_eq!(
+            kept.expect("its names read"),
+            ["tern"],
+            "the way a make is dialled by keeps its name from its booking"
+        );
+
+        // Where that way can't keep it, a name let go before stays
+        // kept as let go: forgotten, no way at all would keep it (the
+        // third round, 000086 F44).
+        let claims = dir.path().join("claims");
+        let folders = store::folders::Folders::open(&dir.path().join("mesh"), &claims)
+            .expect("the folders open");
+        let unread = way_unread(&folders, &claims, "lend wren-place");
+        folders
+            .keep_named_over("\0let go wren", "wren")
+            .expect("kept as let go");
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let skiff = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let given = bare("/nowhere/steer".into(), None);
+        let node = (skiff.hello(), "/nowhere/node".into());
+        let (shared, _) = Shared::of(folders.clone(), node, given, to_dial);
+
+        shared.book_for(&made_by("/usr/bin/lend", "wren", soon));
+
+        assert!(
+            unread.is_dir() && folders.way_keeps("wren"),
+            "a name its make's way couldn't keep was let go no more, so nothing kept it"
+        );
+    }
+
+    // One whose time ran out while its node was down is let go as the
+    // node starts, by neither of the ways above, and nothing came back
+    // to it after (000079 F1, F13 and F16).
+    #[test]
+    fn a_made_machine_let_go_as_the_node_starts_is_no_name_its_way_keeps() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
+        let earlier = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(1);
+        book.made(&made_by("/usr/bin/lend", "osprey", earlier))
+            .expect("the make is kept");
+        let store = Memory::default();
+        for name in ["wren", "osprey"] {
+            store
+                .keep_named_over("lend osprey-place", name)
+                .expect("the name is kept");
+        }
+        let (to_dial, _dialled) = mpsc::unbounded_channel();
+
+        redial_standing(&book, &["/usr/bin/lend".to_owned()], &store, &to_dial);
+
+        assert_eq!(
+            store.reached_over("lend osprey-place").expect("its names"),
+            ["wren"],
+            "the way of a machine let go as the node started keeps the others it reached alone"
+        );
+        assert!(store.way_keeps("osprey"), "and it is kept as let go");
+    }
+
+    /// A dial over a pipe as a links file's line for a program is: its
+    /// way pins the first name said over it, and keeps it by its words.
+    #[derive(Clone)]
+    struct PipedByALine(Piped, &'static str);
+
+    impl Dial for PipedByALine {
+        fn describe(&self) -> String {
+            self.0.describe()
+        }
+
+        fn dial(&self, realm: &str) -> impl Future<Output = io::Result<Connection>> + Send {
+            let (dialled, way) = (self.0.dial(realm), self.1.to_owned());
+            async move {
+                let connection = dialled.await?;
+                Ok(Connection {
+                    named: Some(Arc::default()),
+                    way: Some(way),
+                    ..connection
+                })
+            }
+        }
+
+        fn there(&self, words: &[String]) -> Vec<String> {
+            self.0.there(words)
+        }
+    }
+
+    // The place of a machine let go, given out again and dialled by a
+    // line of the links file after the node started again, said that
+    // machine's name and its link stood as the machine that was gone
+    // (000079 F12, past a restart, over the folders a node runs on).
+    // The machine never said what it is, as one that never came up,
+    // so no record of it is there to know the name by (000092 F84).
+    #[tokio::test]
+    async fn the_place_of_a_machine_let_go_is_refused_its_name_past_the_node() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
+        let now = jiff::Timestamp::now();
+        let tern = made_by(
+            "/usr/bin/lend",
+            "tern",
+            now - jiff::SignedDuration::from_hours(1),
+        );
+        book.made(&tern).expect("the make is kept");
+        let way = "lend tern-place";
+        let claims = dir.path().join("claims");
+        let open = || {
+            store::folders::Folders::open(&dir.path().join("mesh"), &claims)
+                .expect("the folders open")
+        };
+        let before = open();
+        before
+            .keep_named_over(way, "tern")
+            .expect("its way kept it");
+        // Its time ran out while the node was down, so it is let go
+        // as the node starts, and the node is then started once more.
+        let (to_dial, _dialled) = mpsc::unbounded_channel();
+        redial_standing(&book, &["/usr/bin/lend".to_owned()], &before, &to_dial);
+        drop(before);
+
+        // The node started again: nothing it held in memory is left.
+        let near_store = open();
+        let far_store = Memory::default();
+        let piped = Piped {
+            machine: "tern",
+            store: far_store.clone(),
+            socket: dir.path().join("tern").join("work.sock"),
+            held: dir.path().join("held"),
+            proven: false,
+            asks_back: false,
+            shares: None,
+        };
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let keeping = tokio::spawn(keep_linked(
+            Arc::new(PipedByALine(piped, way)),
+            near_store.clone(),
+            membership,
+            (None, starting_in(dir.path()), Refusals::default()),
+            Whose::Given(Named::for_good()),
+            || false,
+        ));
+
+        // Let in, its end hears what skiff's machine is, which is
+        // said only over a link that stood.
+        let refused = tokio::time::timeout(PATIENCE, async {
+            loop {
+                if !far_store.machines().is_empty() {
+                    break false;
+                }
+                let said = crate::lines::said();
+                let refused = |line: &String| {
+                    line.contains("said hello as tern") && line.contains("so it is refused")
+                };
+                if said.iter().any(refused) {
+                    break true;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("its hello is let in or refused");
+        keeping.abort();
+        assert!(
+            refused,
+            "its old place was let in as a machine let go before the node started"
+        );
     }
 
     #[tokio::test]

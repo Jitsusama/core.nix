@@ -1766,9 +1766,47 @@ Three seams shape a link:
   The names are kept by the way's words, so any of a node's ways by
   that file name and place may say any of them, and of two such
   programs each far end may say the other's machine's name.
-  Nothing takes a kept name away but its being the ninth said
-  longest ago, though its link may have stood since, so what a
-  place reaches later may say a name kept under it. A build that
+  A kept name goes as the ninth said longest ago, though its link
+  may have stood since, and with a machine this node made as that
+  leaves the realm's machines, let go: the way it was dialled by
+  forgets its name and keeps what else it reached, and a way that
+  keeps none after keeps no file. The name is kept on, as one this
+  node let go, under words that are no way in's, in a file as a
+  way's names are: a known name no way keeps would be the first
+  way's that keeps none, the old place among them. So it is another
+  way's to each way in that says it but a line of `--ssh-file`,
+  past the node's starting again and under a build from before
+  this, until the node next books a make of that name. A name no
+  machine said it is, as that of a make that never linked, is
+  refused so too where another way is read to keep it, as let go
+  or from its booking; where a way can't be read it is let in, as
+  a new name is. That
+  make is kept by the way it is dialled by from its booking, ahead
+  of its first hello, and the name is then let go no more. A newer
+  make of the name standing as the old one ends is dialled at
+  another place, so its own way keeps it and the old place, given
+  out again, is refused that name; the name is kept as let go
+  beside it all the same, since that a make is booked doesn't say
+  its way keeps the name, and its own dial is let in by the name it
+  was made under. A name let go under a build from before this
+  stays its way's, until eight said after take it away. A way that
+  said the name since the node started, as a links file's line for
+  a machine its provider made, is let in by it still until the
+  node starts again, and keeps it no more: a name a way keeps no
+  more that another way keeps, or may where one can't be read,
+  isn't written back under it, whether that is the name's keeping
+  as let go or the way of a machine made since under it. A make's
+  own dial is held to the same, so one whose name couldn't be kept
+  as it was booked, while another way kept it as one let go is
+  kept, is kept by its way only once the node starts again. One
+  dialled
+  again, as by a node
+  started again while its book keeps it standing, is kept anew by
+  the name its provider said. Where the name can't be kept as let
+  go, or the way's file can't be read, as its machine is let go,
+  its way keeps it still and the log says so. Nothing else takes a
+  kept name away, so
+  what a place reaches later may say a name kept under it. A build that
   kept one name reads a way's two or more as none. A way's names
   are a file of the node's `claims` folder, named by a hash of the
   way's words and ending `.way`, that holds one name or a list of

@@ -1385,6 +1385,25 @@ impl Store for Folders {
         write_whole(&self.claims, &file, &body)
     }
 
+    fn forget_named_over(&self, way: &str, machine: &str) -> io::Result<()> {
+        let file = way_file(way);
+        // Read and written with nothing awaited between, on the
+        // node's one thread, as a keep is.
+        let mut names = ways_names(&self.claims.join(&file))?;
+        let kept = names.len();
+        names.retain(|name| name != machine);
+        match names.len() {
+            left if left == kept => Ok(()),
+            0 => match fs::remove_file(self.claims.join(&file)) {
+                Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+                _ => Ok(()),
+            },
+            // One name is written as a keep writes it.
+            1 => write_whole(&self.claims, &file, &Value::from(names.remove(0))),
+            _ => write_whole(&self.claims, &file, &Value::from(names)),
+        }
+    }
+
     fn way_keeps(&self, machine: &str) -> bool {
         self.way_kept(machine).unwrap_or(false)
     }
