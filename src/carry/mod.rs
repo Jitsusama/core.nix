@@ -2589,6 +2589,24 @@ mod tests {
         };
         for session in ["s-busy01", QUEST] {
             let start = super::arriving(QUEST, "skiff", "tern", &done(session), Some(&ordered));
+            // A launcher that makes sessions by a road of its own, as a
+            // room's does, reads an arrival by the place of each word
+            // (PROTOCOL.md, Carrying A Quest), so each stays where it is
+            // (KP0L6A 8d060ae6, 9R6RA6 b3a59ea5).
+            let placed: Vec<&str> = start.command.iter().map(String::as_str).collect();
+            assert_eq!(
+                (&placed[..2], &placed[3..7], &placed[8..]),
+                (
+                    &["sh", "-c"][..],
+                    &["pi-carry", QUEST, "skiff", session][..],
+                    &["WCJQSG", "it needs the lens"][..]
+                ),
+                "{session}'s words, each in its place"
+            );
+            assert!(
+                placed[7].starts_with("[Automated message"),
+                "{session}'s first prompt, which never reads as an option or a file"
+            );
             assert_eq!(
                 super::ordered_arrival(&start.command),
                 Some(super::OrderedArrival {
