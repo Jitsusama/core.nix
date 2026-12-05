@@ -459,6 +459,10 @@ pub const RUNS_NOTHING: &str = "runs-nothing";
 /// holder starts it outside any fence.
 pub const LIFTS_FENCE: &str = "lifts-fence";
 
+/// The key of the refusal a start meets, for the rest of its placing, on
+/// a machine that answered it hasn't the folder the start names.
+pub const LACKS_FOLDER: &str = "lacks-folder";
+
 /// The key of the taint a machine past its queue's processor limit carries.
 pub const CPU_PRESSURE: &str = "cpu-pressure";
 

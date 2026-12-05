@@ -18,14 +18,18 @@ use crate::store::Store;
 const ANOTHERS: [&str; 4] = ["address", "machine", "state", "title"];
 
 /// `record`, a session's, whole where it is the reading lane's own, the
-/// one whose presence says it runs in hold `held`, else cut to
-/// [`ANOTHERS`] and the folder its presence says it works in.
-fn as_read_by(record: Value, held: &str) -> Value {
-    if record
-        .pointer(&format!("/presence/{HELD_AS}"))
-        .and_then(Value::as_str)
-        == Some(held)
-    {
+/// one whose presence says it runs in hold `held`: as a link stamps it on
+/// another machine's, or by the wake `wake` the worker stamps on every
+/// presence a lane in that hold says here. Else it is cut to [`ANOTHERS`],
+/// the folder its presence says it works in, kept where a cell's is read,
+/// and when it began, read from its id as a cell's is, never the id.
+fn as_read_by(record: Value, (held, wake): (&str, Option<&str>)) -> Value {
+    let says = |field: &str| {
+        record
+            .pointer(&format!("/presence/{field}"))
+            .and_then(Value::as_str)
+    };
+    if says(HELD_AS) == Some(held) || (wake.is_some() && says("wake") == wake) {
         return record;
     }
     let mut kept: serde_json::Map<String, Value> = ANOTHERS
@@ -33,7 +37,10 @@ fn as_read_by(record: Value, held: &str) -> Value {
         .filter_map(|field| Some(((*field).to_owned(), record.get(field)?.clone())))
         .collect();
     if let Some(cwd) = record.pointer("/presence/cwd") {
-        kept.insert("cwd".to_owned(), cwd.clone());
+        kept.insert("presence".to_owned(), serde_json::json!({"cwd": cwd}));
+    }
+    if let Some(since) = record["id"].as_str().and_then(crate::networks::begun) {
+        kept.insert("since".to_owned(), Value::String(since));
     }
     Value::Object(kept)
 }
@@ -53,6 +60,8 @@ pub(super) fn here<S: Store>(
         return Err("a read of the cells names nothing".to_owned());
     }
     let held = own::hold_of(&shared.held, pid, &shared.processes)?;
+    let wake = crate::hold::wake(&shared.held, &held);
+    let wake = wake.to_str();
     let here = |record: &Value, field: &str| record[field].as_str() == Some(&shared.machine);
     let records = |kind: &str, field: &str| -> Vec<Value> {
         let kept = shared.records(kind).unwrap_or_default();
@@ -63,7 +72,7 @@ pub(super) fn here<S: Store>(
     };
     let sessions: Vec<Value> = records("session", "machine")
         .into_iter()
-        .map(|record| as_read_by(record, &held))
+        .map(|record| as_read_by(record, (&held, wake)))
         .collect();
     let machines = records("machine", "name");
     reads::told(format!(

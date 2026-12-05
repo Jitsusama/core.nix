@@ -2808,6 +2808,35 @@ fn a_receptor_cells_since_is_drawn_as_the_time_it_names() {
     );
 }
 
+// A room lane reads another lane's record cut, with no id: its folder
+// under its presence and when it began in its place
+// (`node::worker::cells`). The cell still says both.
+#[test]
+fn a_cut_record_without_its_id_says_when_it_began_and_where() {
+    let mut cut = session("CUT001", 1, "Cut", "busy", &[]);
+    let began = cut
+        .as_object_mut()
+        .and_then(|cut| cut.remove("id"))
+        .expect("its id");
+    cut["since"] = json!("2026-11-12T15:00:00.001Z");
+    cut["presence"] = json!({"cwd": "/world/trees/other"});
+    let mycelium = Mycelium::of("work", &[], &[cut], &[]);
+    let cell = mycelium.cell("CUT001").expect("the cut cell");
+    assert_eq!(
+        (
+            cell.since.as_deref(),
+            cell.cwd.as_deref(),
+            cell.id.as_deref()
+        ),
+        (
+            Some("2026-11-12T15:00:00.001Z"),
+            Some("/world/trees/other"),
+            None
+        ),
+        "a cut record from {began} says when it began and where, and no id"
+    );
+}
+
 #[test]
 fn a_cell_declares_plain_subjects_alone_each_bad_one_passed_over() {
     use super::made::{MOST_SUBJECTS, subjects};
