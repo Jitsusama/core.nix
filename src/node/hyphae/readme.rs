@@ -3,6 +3,7 @@
 //! Every word is the README's own writing, so each is bounded and
 //! none shaped like a token is said.
 
+use std::cell::Cell;
 use std::fs;
 use std::io::{self, BufRead, BufReader, Read as _};
 use std::os::fd::AsFd;
@@ -61,10 +62,23 @@ fn title_of(heading: &str) -> Option<String> {
     (!title.is_empty()).then(|| title.to_owned())
 }
 
+/// The fence `text` opens with, if it opens with one: its letter, and
+/// how many of it.
+fn fence(text: &str) -> Option<(char, usize)> {
+    let letter = text
+        .chars()
+        .next()
+        .filter(|letter| matches!(letter, '`' | '~'))?;
+    let long = text.chars().take_while(|next| *next == letter).count();
+    (long >= 3).then_some((letter, long))
+}
+
 /// The first heading among `lines` that makes a title, whole and on
 /// one line: a line opening `# ` after at most three spaces, outside
 /// any fenced block, since a shell comment in one opens the same way
-/// and is the README's body.
+/// and is the README's body. A fence closes only on one of its own
+/// letter, at least as long, with nothing after it, so a shorter one
+/// or one naming a language inside it is its body too.
 fn heading(lines: impl Iterator<Item = String>) -> Option<String> {
     let mut fenced = None;
     for line in lines {
@@ -72,12 +86,13 @@ fn heading(lines: impl Iterator<Item = String>) -> Option<String> {
         if line.len() - text.len() > 3 {
             continue;
         }
-        let fence = ["```", "~~~"]
-            .into_iter()
-            .find(|fence| text.starts_with(fence));
-        match (fenced, fence) {
-            (Some(open), Some(fence)) if open == fence => fenced = None,
-            (None, Some(fence)) => fenced = Some(fence),
+        match (fenced, fence(text)) {
+            (Some((letter, long)), Some((closing, as_long)))
+                if letter == closing && as_long >= long && text[as_long..].trim().is_empty() =>
+            {
+                fenced = None;
+            }
+            (None, Some(opened)) => fenced = Some(opened),
             (None, None) => {
                 let whole = text.strip_prefix("# ");
                 if let Some(whole) = whole.filter(|whole| title_of(whole).is_some()) {
@@ -112,9 +127,35 @@ pub(super) fn read_readme(folder: &impl AsFd) -> Result<Option<Readme>, Errno> {
         .map_err(|error| Errno::from_io_error(&error).unwrap_or(Errno::IO))
 }
 
-/// What the README read through `reading` says.
+/// What the README read through `reading` says. A line that is no
+/// text ends what is read of it, as its end does.
+///
+/// # Errors
+///
+/// When a read fails for any other reason, which says nothing of what
+/// the README holds: nothing half read is said of it.
 pub(super) fn said(reading: impl BufRead) -> io::Result<Readme> {
-    let mut lines = reading.lines().map_while(Result::ok).peekable();
+    let failed = Cell::new(None);
+    let mut first = true;
+    let mut lines = reading
+        .lines()
+        .map_while(|line| match line {
+            Ok(line) => Some(line),
+            Err(error) if error.kind() == io::ErrorKind::InvalidData => None,
+            Err(error) => {
+                failed.set(Some(error));
+                None
+            }
+        })
+        // A mark of byte order opens a file and is none of its words.
+        .map(|line| {
+            if std::mem::take(&mut first) {
+                line.trim_start_matches('\u{feff}').to_owned()
+            } else {
+                line
+            }
+        })
+        .peekable();
     // A mark of byte order or a blank line before the front matter
     // leaves it front matter still, none of whose lines is a heading.
     let blank = |line: &String| line.trim_matches(['\u{feff}', ' ', '\t']).is_empty();
@@ -138,11 +179,12 @@ pub(super) fn said(reading: impl BufRead) -> io::Result<Readme> {
     // A heading is judged whole, before it is cut: a token the cut
     // falls in is one still, and what is left of it is most of it.
     let title = quiet("title", heading(lines)).and_then(|whole| title_of(&whole));
-    Ok(Readme {
+    let readme = Readme {
         title: quiet("title", title),
         status: quiet("status", word(matter.remove("status"))),
         priority: quiet("priority", word(matter.remove("priority"))),
         parent: quiet("parent", word(matter.remove("parent"))),
         unsaid,
-    })
+    };
+    failed.take().map_or(Ok(readme), Err)
 }

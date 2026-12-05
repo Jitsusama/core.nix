@@ -20,12 +20,12 @@ use crate::forage;
 
 /// The most quests held, the first by id: a guard against a store
 /// written wrong, some ten times the 1,676 Joel's held on 1 December.
-pub(super) const MOST_HELD: usize = 16_384;
+const MOST_HELD: usize = 16_384;
 
 /// The most entries of the store a look walks, quests or not, four
 /// times those it holds; a store past it is indexed as far as the walk
 /// reached.
-pub(super) const MOST_SEEN: usize = 4 * MOST_HELD;
+const MOST_SEEN: usize = 4 * MOST_HELD;
 
 /// The most documents named of one quest, the first by name; how many
 /// more there are is said as `more`.
@@ -146,14 +146,15 @@ pub(super) fn folder_in(folder: &impl AsFd, name: &str) -> Result<Option<OwnedFd
     if_there(rustix::fs::openat(folder, name, AS_FOLDER, Mode::empty()))
 }
 
-/// The name of `entry` where it is text and names something a folder
-/// holds, which its own `.` and `..` don't.
+/// Whether `entry` is something its folder holds, which its own `.`
+/// and `..` aren't. One named in no text is, and is walked as one.
+fn held(entry: &DirEntry) -> bool {
+    !matches!(entry.file_name().to_bytes(), b"." | b"..")
+}
+
+/// The name of `entry`, where it is text.
 fn named(entry: &DirEntry) -> Option<&str> {
-    entry
-        .file_name()
-        .to_str()
-        .ok()
-        .filter(|name| !matches!(*name, "." | ".."))
+    entry.file_name().to_str().ok()
 }
 
 /// Whether `name` is a plain one that is shaped like no token, as a
@@ -169,16 +170,27 @@ fn name(named: &mut BTreeMap<String, Stamp>, most: usize, name: String, stamp: S
     usize::from(named.len() > most && named.pop_last().is_some())
 }
 
+/// What walking one quest's folders found.
+struct Walked {
+    /// Its documents by name, each with its stamp.
+    documents: BTreeMap<String, Stamp>,
+    /// How many more it holds than are named.
+    more: usize,
+    /// How many entries of its documents' folders were walked, one
+    /// more than the most where they hold more.
+    entries: usize,
+}
+
 /// The documents of the quest in `folder`, by name, each with its
 /// stamp, the first `most` by name, and how many more there are: its
 /// README and journey, and each `.md` file plainly named in its
 /// documents' folders, none through a link. Where those folders hold
 /// more than `most_walked` entries, its README and journey alone, and
-/// that many more.
-fn documents(
-    folder: &impl AsFd,
-    (most, most_walked): (usize, usize),
-) -> Result<(BTreeMap<String, Stamp>, usize), Errno> {
+/// that many more, one at least, so a list that was cut says so. A
+/// folder of them that opens and can't be listed is
+/// passed over as one that isn't there, so one quest's folder stops
+/// no look at the rest.
+fn documents(folder: &impl AsFd, (most, most_walked): (usize, usize)) -> Result<Walked, Errno> {
     let mut own = BTreeMap::new();
     let mut more = 0;
     for file in ["README.md", "JOURNEY.md"] {
@@ -188,36 +200,53 @@ fn documents(
     }
     let mut all = own.clone();
     let mut all_more = more;
-    let mut walked = 0;
+    let mut entries = 0;
     for kind in forage::DOCUMENTS {
         let Some(holding) = folder_in(folder, kind)? else {
             continue;
         };
-        for entry in Dir::read_from(&holding)? {
-            let entry = entry?;
-            let Some(file) = named(&entry) else {
-                continue;
+        let Some(listed) = if_there(Dir::read_from(&holding))? else {
+            continue;
+        };
+        for entry in listed {
+            let Some(entry) = if_there(entry)? else {
+                break;
             };
-            walked += 1;
-            if walked > most_walked {
-                return Ok((own, more + most_walked));
+            if !held(&entry) {
+                continue;
             }
-            let plain = file.strip_suffix(".md").is_some_and(names);
+            entries += 1;
+            if entries > most_walked {
+                return Ok(Walked {
+                    documents: own,
+                    more: more + most_walked.max(1),
+                    entries,
+                });
+            }
+            let plain = named(&entry).filter(|file| file.strip_suffix(".md").is_some_and(names));
             // Some file systems say nothing of an entry in the listing,
-            // so the name itself is looked at, never followed.
+            // so the name itself is looked at, never followed, and only
+            // where it may name a document.
             let may_be = matches!(entry.file_type(), FileType::RegularFile | FileType::Unknown);
-            if let (true, true, Some(stamp)) = (plain, may_be, stamp_in(&holding, file)?) {
+            if let Some(file) = plain.filter(|_| may_be)
+                && let Some(stamp) = stamp_in(&holding, file)?
+            {
                 all_more += name(&mut all, most, format!("{kind}/{file}"), stamp);
             }
         }
     }
-    Ok((all, all_more))
+    Ok(Walked {
+        documents: all,
+        more: all_more,
+        entries,
+    })
 }
 
 /// The record of quest `id`, as `readme` and its `documents` say it,
 /// `more` of them left unnamed: heard when the newest of its documents
-/// last changed, or `now`, in milliseconds since the epoch, where one
-/// says it changed later than that.
+/// last changed, in milliseconds since the epoch. One that says it
+/// changed later than `now` isn't counted until the clock reaches it,
+/// so a record stands still from look to look.
 fn record(
     id: &str,
     readme: &Readme,
@@ -227,9 +256,10 @@ fn record(
     let heard = documents
         .values()
         .filter_map(|(_, changed)| i64::try_from(changed / 1_000_000).ok())
+        .filter(|changed| *changed <= now)
         .max()
         .unwrap_or(0)
-        .clamp(0, now);
+        .max(0);
     let listed: Vec<Value> = documents
         .iter()
         .map(|(name, (size, _))| json!({"name": name, "size": size}))
@@ -279,19 +309,98 @@ fn seen(root: &impl AsFd, most: usize) -> Result<(BTreeSet<String>, bool), Errno
     let mut walked = 0;
     for entry in Dir::read_from(root)? {
         let entry = entry?;
-        let Some(id) = named(&entry) else {
+        if !held(&entry) {
             continue;
-        };
+        }
         walked += 1;
         if walked > most {
             return Ok((ids, true));
         }
         let may_be = matches!(entry.file_type(), FileType::Directory | FileType::Unknown);
-        if may_be && names(id) {
+        if let Some(id) = named(&entry).filter(|id| may_be && names(id)) {
             ids.insert(id.to_owned());
         }
     }
     Ok((ids, false))
+}
+
+/// A look under way: what it is held to, what it has left of each
+/// most that runs across quests, and what it has found so far.
+struct Look<'a> {
+    most: &'a Most,
+    /// What was read of each README before this look.
+    read: &'a Read,
+    /// When the look began, in milliseconds since the epoch.
+    now: i64,
+    /// The documents it may yet name ([`MOST_NAMED`]).
+    names_left: usize,
+    /// The bytes of READMEs it may yet read ([`LOOK_READS`]).
+    reads_left: u64,
+    /// The entries of quests' folders it may yet walk
+    /// ([`MOST_WALKED_IN_ALL`]).
+    walk_left: usize,
+    found: Indexed,
+    /// What it read of each README, or kept as read before.
+    kept: Read,
+}
+
+impl Look<'_> {
+    /// Indexes the quest `id` of the store opened as `root`; nothing
+    /// where it is no quest, or is past what the look holds or reads.
+    fn quest(&mut self, root: &impl AsFd, id: &str) -> Result<(), Errno> {
+        let Some(folder) = folder_in(root, id)? else {
+            return Ok(());
+        };
+        let Some(stamp) = stamp_in(&folder, "README.md")? else {
+            return Ok(());
+        };
+        // Only the first by id are held, however many the store holds.
+        if self.found.records.len() == self.most.held {
+            self.found.past += 1;
+            return Ok(());
+        }
+        let cost = stamp.0.min(README_READ);
+        let (stamp, readme) = match self.read.get(id) {
+            Some((was, readme)) if *was == stamp || cost > self.reads_left => {
+                (*was, readme.clone())
+            }
+            None if cost > self.reads_left => {
+                self.found.unread += 1;
+                return Ok(());
+            }
+            _ => {
+                let Some(readme) = read_readme(&folder)? else {
+                    return Ok(());
+                };
+                // Charged once it is read, so one that can't be
+                // opened costs the READMEs after it nothing.
+                self.reads_left -= cost;
+                let quieted = readme.unsaid.iter().map(|word| (id.to_owned(), *word));
+                self.found.quieted.extend(quieted);
+                (stamp, readme)
+            }
+        };
+        let walk = self.most.walked.min(self.walk_left);
+        let named = self.most.documents.min(self.names_left);
+        let walked = documents(&folder, (named, walk))?;
+        // One cut short of a quest's own most was cut for the look's.
+        self.found.unwalked += usize::from(walked.entries > walk && walk < self.most.walked);
+        self.walk_left -= walked.entries.min(walk);
+        self.names_left -= walked.documents.len();
+        let made = record(id, &readme, (&walked.documents, walked.more), self.now);
+        self.found
+            .records
+            .insert(daemon::key(KIND, id), made.into());
+        self.kept.insert(id.to_owned(), (stamp, readme));
+        Ok(())
+    }
+}
+
+/// `error` as what stopped a look at the quest `id`, so the log names
+/// where it stopped.
+fn stopped_at(id: &str, error: Errno) -> io::Error {
+    let error = io::Error::from(error);
+    io::Error::new(error.kind(), format!("at {id}: {error}"))
 }
 
 /// The record of each quest `store` holds, held to `most`. `read` is
@@ -301,7 +410,8 @@ fn seen(root: &impl AsFd, most: usize) -> Result<(BTreeSet<String>, bool), Errno
 /// # Errors
 ///
 /// When the store is there and can't be read now, which says nothing
-/// of what it holds: `read` is then left as it was.
+/// of what it holds: `read` is then left as it was. Where one quest
+/// stopped the look, the error names it.
 pub(super) fn index(store: &Path, read: &mut Read, most: &Most) -> io::Result<Indexed> {
     let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
     let root = match rustix::fs::open(store, flags, Mode::empty()) {
@@ -319,44 +429,24 @@ pub(super) fn index(store: &Path, read: &mut Read, most: &Most) -> io::Result<In
         .and_then(|since| i64::try_from(since.as_millis()).ok())
         .unwrap_or(i64::MAX);
     let (ids, cut) = seen(&root, most.seen)?;
-    let mut found = Indexed {
-        cut,
-        ..Indexed::default()
+    let mut look = Look {
+        most,
+        read,
+        now,
+        names_left: most.named,
+        reads_left: most.reads,
+        walk_left: most.walked_in_all,
+        found: Indexed {
+            cut,
+            ..Indexed::default()
+        },
+        kept: Read::new(),
     };
-    let mut kept = Read::new();
-    let (mut names_left, mut reads_left) = (most.named, most.reads);
     for id in ids {
-        let Some(folder) = folder_in(&root, &id)? else {
-            continue;
-        };
-        let Some(stamp) = stamp_in(&folder, "README.md")? else {
-            continue;
-        };
-        // Only the first by id are held, however many the store holds.
-        if found.records.len() == most.held {
-            found.past += 1;
-            continue;
-        }
-        let cost = stamp.0.min(README_READ);
-        let (stamp, readme) = match read.get(&id) {
-            Some((was, readme)) if *was == stamp || cost > reads_left => (*was, readme.clone()),
-            None if cost > reads_left => continue,
-            _ => {
-                reads_left -= cost;
-                let Some(readme) = read_readme(&folder)? else {
-                    continue;
-                };
-                let quieted = readme.unsaid.iter().map(|word| (id.clone(), *word));
-                found.quieted.extend(quieted);
-                (stamp, readme)
-            }
-        };
-        let (documents, more) = documents(&folder, (most.documents.min(names_left), most.walked))?;
-        names_left -= documents.len();
-        let made = record(&id, &readme, (&documents, more), now);
-        found.records.insert(daemon::key(KIND, &id), made.into());
-        kept.insert(id, (stamp, readme));
+        look.quest(&root, &id)
+            .map_err(|error| stopped_at(&id, error))?;
     }
+    let Look { found, kept, .. } = look;
     *read = kept;
     Ok(found)
 }
