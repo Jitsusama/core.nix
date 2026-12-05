@@ -106,8 +106,9 @@ answers: every later choice is judged against them.
 
 ## What His Loved Sites Share
 
-Whatever the world, these held on every one of them, and none of the five
-he turned down had them:
+Whatever the world, these held on every one of them, but for the key line the
+Forest Floor shipped without, which its study counts as a fault, and none of
+the five he turned down had them:
 
 - **Type is the design.** A huge, soft, wonky serif title with an italic
   turn in the tint; an italic lede; small tracked mono only for eyebrows,
@@ -120,7 +121,8 @@ he turned down had them:
 - **Drawn, not boxed.** Inline SVG in the world's metaphor, hairlines and
   space instead of cards, ornament at thresholds and joins.
 - **Their own colour.** A tint and a ground turned to the subject (gold on
-  forest, azure on night, teal for water, buoy orange on slack water),
+  forest, azure on night, teal for water, buoy orange on slack water, spore
+  gold on loam),
   with every state a colour and always a word.
 - **Navigation as typography.** An italic line of numbered stops, or two
   named groups of italic links, or a quiet row of place words. The keys
@@ -138,7 +140,9 @@ he asked to be the default is its way of making, and that is now in these
 files: the pair of drawings and the sketch (`language.md`, Figures), the count
 that says where and when it was read and the row that labels and decides
 (`writing.md`, Words That Label and Decide), the thread of pages, and the four
-parts the kit now carries (`sites.md`, The Kit). Its world is not the default.
+parts the kit now carries (`sites.md`, The Kit). The gates are no part of what
+changed: a site made this way runs every one of them (`gates.md`), which the
+Forest Floor did not, as its study says. Its world is not the default.
 The forest floor, its five pigments and its mark stay that site's, and the
 next site makes its own, or it's the 15 November pages again in a nicer
 colour.

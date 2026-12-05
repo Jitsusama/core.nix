@@ -10,7 +10,8 @@
 /* Two drawings of one idea side by side: how it stands today, then what it
    becomes. Each figure opens with a label saying which, over a hairline.
    They sit level while both have room for their names, and stack, today
-   first, where they don't. */
+   first, where they don't. base.css's label takes its tracking back with an
+   end margin, which on a block would run its hairline past the figure. */
 .paired {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
@@ -22,17 +23,23 @@
 .paired > figure > .label {
   display: block;
   margin-block-end: var(--mark);
+  margin-inline-end: 0;
   padding-block-end: var(--mark);
   border-block-end: 1px solid var(--rule);
 }
 
-/* A count: the number set large in the title's face with its unit small
-   and in the voice, what it counts in words beside it, and under those a
-   quiet line saying where it was read and when (.note). A number alone is
-   noise, so the block has no form without its words. */
+/* A count: the number set large in the title's face, its unit small and
+   in the voice under it, what it counts in words beside them, and under
+   those a quiet line saying where it was read and when (.note). A number
+   alone is noise, so the block has no form without its words. The number's
+   column is as wide as a count of a few digits and grows for a longer one
+   rather than letting it run under the words, and the unit has a line of
+   its own, so two digits and six are set alike. The face's axes are
+   written out, as the sites write them: base.css reads --soft and --wonk
+   on the root alone, so setting those here would change nothing. */
 .tally {
   display: grid;
-  grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
+  grid-template-columns: minmax(min-content, 13rem) minmax(0, 1fr);
   gap: var(--mark) var(--screen);
   align-items: start;
   max-inline-size: calc(var(--measure) * 1.6);
@@ -42,11 +49,9 @@
 }
 
 .tally > .number {
-  --soft: var(--title-soft);
-  --wonk: var(--title-wonk);
-
   color: var(--strong);
   font-size: var(--step-display);
+  font-variation-settings: "SOFT" var(--title-soft), "WONK" var(--title-wonk);
   font-weight: var(--title-weight);
   letter-spacing: -0.03em;
   line-height: 0.9;
@@ -54,16 +59,15 @@
 }
 
 .tally .unit {
-  --soft: var(--voice-soft);
-  --wonk: var(--voice-wonk);
-
-  margin-inline-start: var(--tie);
+  display: block;
+  margin-block-start: var(--tie);
   color: var(--tint);
   font-size: var(--step-large);
   font-style: italic;
+  font-variation-settings: "SOFT" var(--voice-soft), "WONK" var(--voice-wonk);
   font-weight: 400;
   letter-spacing: 0;
-  white-space: nowrap;
+  line-height: 1.2;
 }
 
 /* The pages of one site as a numbered thread, the same line on every page:
@@ -88,12 +92,11 @@
 
 .pages a {
   --reach: max(0px, calc((var(--target) - 1lh) / 2));
-  --soft: var(--voice-soft);
-  --wonk: var(--voice-wonk);
 
   display: inline-block;
   padding-block: var(--reach);
   font-style: italic;
+  font-variation-settings: "SOFT" var(--voice-soft), "WONK" var(--voice-wonk);
   text-decoration-line: none;
 }
 
@@ -120,8 +123,10 @@
 
 /* Rows that say one thing each: a label a reader learns once (Retires,
    Known When, Who, Missing) and a sentence or two beside it, parted by
-   hairlines. A list of descriptions, each pair in a div. The label is the
-   kit's label, so the rows read as furniture and the sentences as words. */
+   hairlines. A list of descriptions, each pair in a div. The label is set
+   as base.css sets .label, less the end margin a block has no use for, so
+   the rows read as furniture and the sentences as words; a change to that
+   label is made here too. */
 .entries {
   max-inline-size: calc(var(--measure) * 1.5);
   margin-inline: auto;

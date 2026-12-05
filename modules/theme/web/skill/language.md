@@ -129,11 +129,13 @@ Network and Code are worth a look.").
 - **An idea that changes is drawn twice**, side by side: how it stands today,
   then what it becomes, with the same things in the same places so only the
   difference shows. Each has its label over a hairline, and one rule set large
-  follows the pair (the Forest Floor; the kit's `.paired`).
+  follows the pair (the Forest Floor; the kit's `.paired` draws the two and
+  their labels, and the rule after them is the page's own).
 - **A count is drawn as a block**: the figure large with its unit small and in
-  the voice, what it counts in words beside it, a thin bar against the aim
-  where there is one, and a quiet line saying where it was read and when (the
-  kit's `.tally`).
+  the voice under it, what it counts in words beside it, a thin bar against
+  the aim where there is one, and a quiet line saying where it was read and
+  when (the kit's `.tally`, which leaves the bar to the site, drawn inside the
+  words' block).
 - **Something he would use is sketched as a screen**, never described: a
   hairline frame, short grey strokes for text, real words only where they
   decide, numbered badges tying parts to the rows under it, at the size he

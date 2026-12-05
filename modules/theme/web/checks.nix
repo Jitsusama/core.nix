@@ -1,10 +1,14 @@
-# The checks of the web-design skill's probes, which checks.nix gathers with
-# every other folder's: each probe run in headless Chromium over small pages
-# of its own, by a test beside it here. Chromium builds only on Linux.
+# The checks of the web-design skill's probes and of the kit's parts, which
+# checks.nix gathers with every other folder's: each probe run in headless
+# Chromium over small pages of its own, and the parts drawn from the skill's
+# sample over the built kit, by a test beside it here. Chromium builds only
+# on Linux.
 {
+  account,
   lib,
   onLinux,
   pkgs,
+  workstation,
   ...
 }:
 let
@@ -40,6 +44,9 @@ let
   # Without a fontconfig, the sandbox's Chromium fails a web face it fetched
   # as often as it draws it.
   noFonts = pkgs.makeFontsConf { fontDirectories = [ ]; };
+  # The web kit as a machine's account builds it, which the parts are drawn
+  # over.
+  kit = (account workstation).xdg.dataFile."jitsusama/web".source;
 in
 onLinux {
   # The first probe's masthead (gate-test.py): a mark in the head or the
@@ -98,6 +105,21 @@ onLinux {
   pixels-probe-holds-every-pixel = probed "pixels-probe-holds-every-pixel" ./pixels-test.py {
     FONTCONFIG_FILE = noFonts;
   };
+  # The kit's four parts of a page to read (parts-test.py), drawn from the
+  # markup the skill's sites.md shows over the kit as a machine builds it:
+  # the kit holds parts.css without its comments, every property it reads
+  # is one a sheet of the kit sets, a count's number is cut as a title and
+  # its unit as the voice, a count of six digits stays clear of its words,
+  # a pair's label ends with its figure, only the page being read is
+  # underlined, a row's label goes over its words on a phone, and the
+  # skill's pixels, floor and layout probes answer nothing there. The first
+  # four are what a council round found in the sheet on 5 December 2026.
+  the-kits-parts-draw-as-the-skill-shows =
+    probed "the-kits-parts-draw-as-the-skill-shows" ./parts-test.py
+      {
+        WEB_KIT = "${kit}";
+        FONTCONFIG_FILE = noFonts;
+      };
   # The drawing words probe (svgtext-test.py): words inside an inline SVG
   # measured against the shapes and page behind them, with the forage
   # research page's diagram of 15 November 2026, light words on a block

@@ -54,6 +54,9 @@ What the theme module gives a website, on every machine:
   theirs in the tab it gives at a desk's width.
   `checks.nix` holds their checks, apart from the theme's own, since they
   change with the probes.
+- `parts-test.py` draws the markup `skill/sites.md` shows for the four parts
+  over the built kit and holds `parts.css` to what a reader would see, as
+  `the-kits-parts-draw-as-the-skill-shows` runs it.
 
 A rule every site would need goes in `base.css`; a part many pages to read
 would draw alike goes in `parts.css`; a value every site would

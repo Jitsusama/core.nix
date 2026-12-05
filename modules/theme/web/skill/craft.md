@@ -33,11 +33,17 @@ What follows from them:
   enough to.
 - **Fraunces' axes go through custom properties.** `font-variation-settings`
   is one property, so an element that sets only `WONK` silently resets `SOFT`
-  to its default. `base.css` sets both from `--soft` and `--wonk`, which any
-  element may change:
+  to its default. `base.css` sets both on the root from `--soft` and `--wonk`,
+  and everything under it inherits what the root computed, so changing those
+  two properties on an element further down changes nothing: read in Chromium
+  on 5 December 2026, where a number given the title's `--soft` still drew at
+  the words'. An element that wants another level's cut writes the whole
+  property from that level's pair, as the live sites do:
 
 ```css
-.ornate { --soft: 100; --wonk: 1; }   /* never font-variation-settings directly */
+.ornate {
+  font-variation-settings: "SOFT" var(--title-soft), "WONK" var(--title-wonk);
+}
 ```
 
 - **A label's tracking runs past its last letter**, which `base.css` takes

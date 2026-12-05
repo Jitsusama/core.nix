@@ -1,10 +1,13 @@
 # A Diagnosis and Its Plan: The Forest Floor
 
 The Forest Floor is a site of five pages that says where a system falls short
-of its own idea, and orders the changes that would close the gap. It's made up
-here, from a real site Joel loved, with its names and figures changed; the
-design is as it was. The system is a network of working agents named for a
-fungus, and the site holds it to the fungus: where the work still runs through
+of its own idea, and orders the changes that would close the gap. Only its
+name is made up here; it is a real site Joel loved, and the design is as it
+was. Its subject is kept, because its world comes from the subject's own name:
+the mycelium, core.nix's own network of working agents (`modules/mycelium`).
+The titles quoted here, and the counts in them, are the site's own as it stood
+on 5 December 2026, and no cell, machine or owner is named. The site holds the
+system to the fungus: where the work still runs through
 a few points, what a mycelium does instead, how he would talk to it, the
 changes in order of importance, and its map redrawn. Its readers are Joel, who
 decides from it, and the owners of each part, who build from it. He said of
@@ -74,7 +77,11 @@ every page, so the argument can be read from the drawings alone.
 At 1440 px the mark, the eyebrow, the title, the lede, the standing line and
 the thread of pages stack on one centre axis, and the one drawing runs full
 width under them. At 390 px the stack is the same, and the drawing's mono
-notes go while its names grow. Trimmed:
+notes go while its names grow. Trimmed, and shown as it shipped, faults
+included: no skip link opens it, no line says its keys, and the thread's
+numerals are set at 0.72rem, under the floor of 12 px. What It Got Wrong says
+so. A site modelled on it opens with the kit's `.skip` and draws its thread
+with the kit's `.pages` instead:
 
 ```html
 <header class="page-head">
@@ -291,8 +298,9 @@ him. A site modelled on this one starts where it ended.
   boxes.
 - **Gates not run.** It shipped with no key line, no three-way switch and no
   skip link, with labels at 11 px under the floor of 12, and without the
-  probes run on it. He loved it as it was, and none of that is why. A site
-  modelled on it keeps all of them.
+  probes run on it. He loved it in spite of what it skipped, never because of
+  it. A site modelled on it runs every gate: the key line, the three-way
+  switch, the skip link, the floor of 12 px and the probes.
 - **A count that said worse than was so.** A figure read from one machine's
   view undercounted what another could see, and was corrected. Every count now
   names the view and the minute it was read from.

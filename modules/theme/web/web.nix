@@ -411,7 +411,7 @@ pkgs.runCommandLocal "web-kit"
   # on fails the kit's build here too, on purpose, and with it every
   # machine's: a lock bump that brings such a warning fails its checks
   # (the-web-kit-carries-the-theme) before it merges, and waits until
-  # base.css is changed.
+  # the sheet it warns on is changed.
   ''
     mkdir -p $out/fonts
     cp $cssPath $out/theme.css
