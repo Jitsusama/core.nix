@@ -74,7 +74,10 @@ export interface Hub {
    * a network's own mark would and takes no seed (weave.ts).
    */
   readonly head?: string | null;
-  /** Where it stands among the hubs on the ring, the least first, ahead of its machine. */
+  /**
+   * Where it stands among the hubs on the ring, or among the branches of
+   * the hub it is within, the least first, ahead of its machine and name.
+   */
   readonly rank?: number;
   readonly children: readonly Hub[];
   readonly cells: readonly Seeded[];
@@ -209,7 +212,11 @@ const placerOf = (disc: ReadonlyMap<string, number>, placing: Placing) => {
   const place = (h: Hub, [x, y]: Point, a: number): void => {
     placing.at.set(h.key, [x, y]);
     placing.angle.set(h.key, a);
-    const kids = [...h.children].sort((p, q) => p.name.localeCompare(q.name));
+    // By their rank where they have one, as the ring is: a name is a
+    // title a cell writes itself, and a new one must move nothing.
+    const kids = [...h.children].sort(
+      (p, q) => (p.rank ?? 0) - (q.rank ?? 0) || p.name.localeCompare(q.name),
+    );
     if (!kids.length) {
       return;
     }

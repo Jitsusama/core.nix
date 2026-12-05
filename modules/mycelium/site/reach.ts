@@ -48,7 +48,9 @@ type Why =
  * the lead of its orchestration, else nobody, and never the session
  * itself. A machine is never one, since an owner is told on the mesh by
  * address; nor is such a session, since what names and gathers it is the
- * node's booking, so the hour asks its own owner once for them all.
+ * node's booking, so the hour asks its own owner once for them all. A
+ * cell laid out wrongly names nobody either: the node said where it
+ * belongs and the page put it elsewhere, which no cell can mend.
  */
 type Failure = {
   readonly cell: string;
@@ -57,12 +59,18 @@ type Failure = {
   readonly why: Why;
 };
 
-/** The map's answer for one reading. */
+/**
+ * The map's answer for one reading. `talk` is how many ties the reading
+ * said, and none at all until the node has said who talks with whom: an
+ * answer without it judged no cell alone though it talks, so a reader
+ * that wants that judged waits for one with it.
+ */
 type Reach = {
   readonly at: string;
   readonly cells: number;
   readonly count: number;
   readonly failures: readonly Failure[];
+  readonly talk: number | null;
 };
 
 /** A network as the node prints it, of what this reads. */
@@ -79,6 +87,8 @@ type Cell = {
   readonly networks?: readonly string[];
   readonly since?: unknown;
   readonly started_by?: unknown;
+  /** The networks it leads, by name. */
+  readonly leads?: unknown;
 };
 
 /** A reading as site.ts hands it to the drawing. */
@@ -266,20 +276,32 @@ function words(value: unknown): string | undefined {
 }
 
 /**
- * Whom to tell of `cell` failing for `why`. For a session the map can't
- * name or group: its starter, as the page holds it and else as its record
- * says, else the lead of `orchestration`, and nobody where that is the
- * session itself. For any other: the lead of `orchestration`, else the cell
- * itself.
+ * Who leads `orchestration`: the lead of the hub the map draws for it,
+ * else the cell whose record says it leads it, since a map laid out by
+ * its cells draws no hub for an orchestration to say a lead by.
  */
-function ownerOf(
-  cell: Cell,
-  why: Why,
-  orchestration: string | null,
-  model: Model,
-): string | undefined {
+function leadOf(orchestration: string | null, reading: Reading, model: Model): string | undefined {
+  if (orchestration === null) {
+    return undefined;
+  }
+  const leads = (cell: Cell): boolean =>
+    Array.isArray(cell.leads) && cell.leads.includes(orchestration);
+  const said = reading.cells.find(leads);
+  return model.hubs.get(orchestration)?.lead?.address ?? (said && addressOfCell(said));
+}
+
+/**
+ * Whom to tell of `cell` failing for `why`, `lead` leading its
+ * orchestration. For a session the map can't name or group: its starter,
+ * as the page holds it and else as its record says, else `lead`, and
+ * nobody where that is the session itself. For a cell laid out wrongly:
+ * nobody. For any other: `lead`, else the cell itself.
+ */
+function ownerOf(cell: Cell, why: Why, lead: string | undefined, model: Model): string | undefined {
   const address = addressOfCell(cell);
-  const lead = orchestration ? model.hubs.get(orchestration)?.lead?.address : undefined;
+  if (why === "apart from its maker" || why === "alone though it talks") {
+    return undefined;
+  }
   if (why === "unnamed" || why === "ungrouped") {
     const held = address === undefined ? undefined : model.startedBy?.get(address);
     return [held, cell.started_by, lead]
@@ -340,7 +362,7 @@ function reachOf(reading: Reading, model: Model): Reach {
     const orchestration = orchestrationOf(cell, drawn, orchestrations);
     const why = missed(cell, orchestration, drawn, model) ?? wrong.get(address ?? "") ?? null;
     if (why !== null) {
-      const owner = ownerOf(cell, why, orchestration, model);
+      const owner = ownerOf(cell, why, leadOf(orchestration, reading, model), model);
       failures.push({
         cell: address ?? namelessOn(cell),
         orchestration: orchestration ? addressOf(orchestration) : null,
@@ -349,7 +371,8 @@ function reachOf(reading: Reading, model: Model): Reach {
       });
     }
   }
-  return { at: reading.at, cells: cells.length, count: failures.length, failures };
+  const talk = Array.isArray(reading.ties) ? reading.ties.length : null;
+  return { at: reading.at, cells: cells.length, count: failures.length, failures, talk };
 }
 
 /** Whether the page was opened to say its reach. */

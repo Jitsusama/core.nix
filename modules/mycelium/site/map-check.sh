@@ -4,17 +4,21 @@
 # (tests/live-reach-test.py). As text it says how many cells the map
 # reaches and names each it misses; with --json it prints what the map
 # said as one line, {"at","cells","count","failures":[{"cell",
-# "orchestration","owner","why"}]}, each why "alone", "unnamed network",
-# "unreachable", "unnamed" or "ungrouped", or, of the map laid out by its
-# cells, "apart from its maker" or "alone though it talks", and the owner
-# a mesh address.
+# "orchestration","owner","why"}],"talk"}, each why "alone", "unnamed
+# network", "unreachable", "unnamed" or "ungrouped", or, of the map laid
+# out by its cells, "apart from its maker" or "alone though it talks",
+# and the owner a mesh address. "talk" is how many ties the node had said
+# when the map answered, and null where it had said none of who talks
+# with whom in the time given it, so that no cell was judged alone
+# though it talks; as text that is said too.
 # For a session named only by where it runs ("unnamed") or drawn in no
 # network with only its machine's cells ("ungrouped"), the owner is its
 # starter, else the lead of its orchestration, and never the session
 # itself: a starter or lead that is the session counts as none, and with
 # neither the owner is left out. For any other cell it is the lead of its
 # orchestration, else the cell itself, and it is left out for a cell with
-# no name and no orchestration, which names nobody to tell. It exits 0
+# no name and no orchestration, which names nobody to tell, and for a
+# cell laid out wrongly, which only the map's keeper can mend. It exits 0
 # when it misses none, 1 when it
 # misses some, 69 when the map never read the node and 70 when the check itself broke.
 # The browser's own words go to standard error only when the check broke,
@@ -56,7 +60,9 @@ mycelium-map-check  whether the map reaches every cell
 
   Each miss names whom to tell: for such a session, its
   starter, else its orchestration's lead, never itself; for
-  any other cell, its orchestration's lead, else the cell.
+  a cell laid out wrongly, nobody, since only the map's
+  keeper can mend it; for any other cell, its
+  orchestration's lead, else the cell.
 
 EXAMPLES
   mycelium-map-check          how many cells it reaches
@@ -172,11 +178,14 @@ if [[ ${format} == json ]]; then
 else
   jq -r -f /dev/stdin "${said}" << 'EOF'
 def plain: tostring | gsub("[\u0000-\u001f\u007f-\u009f]"; " ");
-if .count == 0 then "The map reaches all \(.cells) cells."
+(if .count == 0 then "The map reaches all \(.cells) cells."
 else "The map misses \(.count) of \(.cells) cells.",
   (.failures[] | "  \(.cell | plain)  \(.why)"
     + (if .orchestration then "  in \(.orchestration | plain)" else "" end))
-end
+end),
+(if has("talk") and .talk == null
+  then "The node had not said who talks with whom, so no cell was judged alone though it talks."
+  else empty end)
 EOF
 fi
 count=$(jq .count "${said}")

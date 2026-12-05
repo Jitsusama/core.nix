@@ -143,8 +143,11 @@ const BOOK = "book";
  * the cell that started it is said once, as the start. `cells` are the
  * records the map draws as cells, and only a making of one of them is
  * said. A split is not the node's own knowledge as a start in its book
- * is: it is what a cell's presence says it split from, or what another's
- * says it split into, so the page says it as the cell's word.
+ * is: it is what a cell's presence says it split from, so the page says
+ * it as the cell's word, and Now counts it apart. Only the cell's own
+ * word makes it one here: what another cell says it split into moves
+ * nothing, or a cell could draw to its side every cell the book names no
+ * maker for.
  */
 function madeOf(cells: readonly Fields[], forages: Held | undefined): Made[] {
   const by = new Map<string, string>();
@@ -163,7 +166,8 @@ function madeOf(cells: readonly Fields[], forages: Held | undefined): Made[] {
   // Only of a cell drawn: a forage can outlast its cell, and a making
   // counted of a cell the map doesn't draw would be one it can't show.
   const drawn = new Set(oneCopyEach(cells).map((record) => text(record, "name")));
-  const split = splitsOf(forages).filter((each) => by.get(each.cell) !== each.from);
+  const said = [...saidSplitFrom(forages).from].map(([cell, from]) => ({ cell, from }));
+  const split = said.filter((each) => by.get(each.cell) !== each.from);
   return [
     ...[...by].map(([cell, maker]) => ({ cell, by: maker })),
     ...split.map((each) => ({ cell: each.cell, by: each.from, split: true as const })),
@@ -180,21 +184,14 @@ function madeOf(cells: readonly Fields[], forages: Held | undefined): Made[] {
  * nothing.
  */
 function splitsOf(forages: Held | undefined): Split[] {
-  const from = new Map<string, string>();
+  const { from, here } = saidSplitFrom(forages);
   const listed = new Map<string, string>();
-  const here = new Set<string>();
   for (const record of forages?.all() ?? []) {
     const cell = text(record, "cell");
     if (!cell) {
       continue;
     }
-    here.add(cell);
-    const lineage = object(record, "lineage") ?? {};
-    const own = text(lineage, "split_from");
-    if (own && own !== cell && !from.has(cell)) {
-      from.set(cell, own);
-    }
-    const into = lineage["split_into"];
+    const into = object(record, "lineage")?.["split_into"];
     for (const each of Array.isArray(into) ? into : []) {
       if (typeof each === "string" && each !== "" && each !== cell && !listed.has(each)) {
         listed.set(each, cell);
@@ -207,6 +204,30 @@ function splitsOf(forages: Held | undefined): Split[] {
     }
   }
   return [...from].map(([cell, by]) => ({ cell, from: by }));
+}
+
+/**
+ * What each cell with a forage here says it split from, in its own
+ * split_from alone, and every cell a forage here is held for.
+ */
+function saidSplitFrom(forages: Held | undefined): {
+  from: Map<string, string>;
+  here: Set<string>;
+} {
+  const from = new Map<string, string>();
+  const here = new Set<string>();
+  for (const record of forages?.all() ?? []) {
+    const cell = text(record, "cell");
+    if (!cell) {
+      continue;
+    }
+    here.add(cell);
+    const own = text(object(record, "lineage") ?? {}, "split_from");
+    if (own && own !== cell && !from.has(cell)) {
+      from.set(cell, own);
+    }
+  }
+  return { from, here };
 }
 
 /**

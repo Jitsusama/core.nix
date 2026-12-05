@@ -131,7 +131,9 @@ onLinux {
   # web-design skill's page checks and the map's own (site-checks.js)
   # passing at two widths in both looks, nothing logged but what a test
   # causes, and every cell reached (reach.ts) there and on a twin of 10,000.
-  # Those read the layout by quest the map had first (?by=quests). Of the
+  # Those read the layout by quest the map had first (?by=quests), the
+  # twin, its reach and the count of elements among them: the layout a
+  # visit gets is drawn here on the stand-in's eight cells and no more. Of the
   # layout by its cells it proves: a cell standing by the cell that made it
   # or the one it talks with most, one line for each making and one arc for
   # each two that talk, no cell moved when every quest is taken away or a

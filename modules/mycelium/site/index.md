@@ -32,11 +32,14 @@ Nothing on it acts on the network.
   who made whom alone, and the page says it was not told rather than
   that a cell talked with none.
 - **A making is only what the node says is one.** It says it of a cell
-  started through its book of starts, and a forage here says which cell
-  a cell's purpose split from. Of another cell it may say only which
-  orchestrator started it, which is the cell's quest again under another
-  name, and the map never draws that as a making. Now counts how the
-  cells stand, and of how many the node names a maker.
+  started through its book of starts, and a forage here passes on which
+  cell a cell says its purpose split from, which is that cell's word and
+  moves only that cell: what another cell says split into it places
+  nothing. Of another cell the node may say only which orchestrator
+  started it, which is the cell's quest again under another name, and
+  the map never draws that as a making. Now counts how the cells stand,
+  of how many the node names a maker, and apart from those how many
+  only say what they split from.
 - **Machines stand to one side, when asked for.** `m` shows them in
   columns beside the map: each machine's mark is its name in a hairline
   box, with how busy it is under it; the box is dashed while the machine
@@ -212,6 +215,8 @@ Nothing on it acts on the network.
   its strongest and that cell still carries half the talk it does, so
   one line more to another cell moves nothing; its drawer then says it
   stands by a cell it talks with, no longer the one it talks with most.
+  A cell standing by none stays so while it carries half the talk of
+  the cell it talks with most, so that one's line more leaves it too.
   A page opened afresh lays the same talk out as it is now, which may
   differ. When a cell comes to have others stand by it, or ceases to,
   those round it make room, and an open ground whose cell has none

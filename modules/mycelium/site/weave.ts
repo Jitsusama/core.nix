@@ -16,10 +16,12 @@
 // A cell's talk moves all day, and a map that moved with every line would
 // be read by nobody, so a cell keeps the stem it had while that tie still
 // carries a fair share of its strongest, and the cell it hangs from a
-// fair share of the talk it carries itself (KEEP_SHARE): the drawing
-// passes in the stems it last drew. A stem kept so says whether it is
-// still its cell's strongest tie (`most`), since the words on the page
-// say "talks with most" only of one that is.
+// fair share of the talk it carries itself (KEEP_SHARE); and a cell that
+// hung from none goes on hanging from none while it carries a fair share
+// of the talk the cell it talks with most does. The drawing passes in
+// the forest it last drew. A stem kept so says whether it is still its
+// cell's strongest tie (`most`), since the words on the page say "talks
+// with most" only of one that is.
 
 /** How a cell came to hang from its stem: made by it, split from it, or talking with it. */
 type By = "made" | "split" | "talks";
@@ -49,19 +51,27 @@ interface Stem {
   readonly most?: boolean;
 }
 
+/** The talk between each two cells, read by either. */
+type Talks = ReadonlyMap<string, ReadonlyMap<string, number>>;
+
 /**
  * The forest: each hanging cell's stem; each cell's own, those it made
  * first, then those that talk with it, the strongest first; the cells
  * that hang from none but have their own or talk with a cell drawn, the
- * one carrying most talk first; and the cells that neither made a cell
- * drawn, nor were made by one, nor talk with one.
+ * one carrying most talk first; the cells that neither made a cell
+ * drawn, nor were made by one, nor talk with one; and the talk it was
+ * woven from, so what the page counts of a cell's talk is what placed it.
  */
 interface Weave {
   readonly stems: ReadonlyMap<string, Stem>;
   readonly kids: ReadonlyMap<string, readonly string[]>;
   readonly roots: readonly string[];
   readonly alone: readonly string[];
+  readonly talks: Talks;
 }
+
+/** What a forest drawn before holds still: its stems and the cells that hung from none. */
+type Before = Pick<Weave, "stems" | "roots">;
 
 /**
  * A cell with cells hanging from it, and those of them that carry none of
@@ -78,18 +88,21 @@ interface Family {
 /**
  * The share of a cell's strongest tie its last stem's must still carry,
  * and of the cell's own talk the cell it hangs from must, for the cell to
- * stay hanging there: one line more to another cell moves nothing, nor
- * trades which of two cells is the middle, and a day of talk elsewhere
- * does both.
+ * stay hanging there; and the share of the talk carried by the cell it
+ * talks with most that a cell hanging from none must carry to stay so.
+ * One line more to another cell moves nothing, nor trades which of two
+ * cells is the middle, and a day of talk elsewhere does both.
  */
 const KEEP_SHARE = 0.5;
 
 const collate = new Intl.Collator("en-CA").compare;
 
-/** The talk between each two cells, read by either. */
-type Talks = ReadonlyMap<string, ReadonlyMap<string, number>>;
-
-/** The ties among `cells`, by cell, and how much talk each cell carries in all. */
+/**
+ * The ties among `cells`, by cell, and how much talk each cell carries in
+ * all. Each tie's ends are put in the order of their names, so the
+ * forest is the same whichever end the node wrote first, and of a pair
+ * told twice the first told counts.
+ */
 function talksAmong(
   cells: ReadonlySet<string>,
   ties: readonly Talk[],
@@ -98,14 +111,14 @@ function talksAmong(
   const withEach = new Map<string, Map<string, number>>();
   const carries = new Map<string, number>();
   for (const tie of ties) {
-    const [one, other] = tie.ends;
+    const [one, other] = [...tie.ends].sort(collate) as [string, string];
     if (one === other || !cells.has(one) || !cells.has(other) || !(tie.strength > 0)) {
       continue;
     }
     if (withEach.get(one)?.has(other)) {
       continue;
     }
-    among.push(tie);
+    among.push({ ends: [one, other], strength: tie.strength });
     for (const [a, b] of [
       [one, other],
       [other, one],
@@ -178,20 +191,31 @@ function keepTalk(
 }
 
 /**
- * Hangs each cell that hangs from nothing yet by its strongest tie, the
- * first by name of two as strong, where the cell at its other end
- * carries more talk in all, or as much and comes first by name, and
- * doesn't hang from it. A cell whose strongest tie is with one carrying
- * less hangs from none: it never falls to a lesser tie, so what it stands
- * by is always the cell it talks with most, and the cell most of the
- * realm talks with hangs from nobody.
+ * Hangs each cell that hangs from nothing yet by its strongest tie, of
+ * two as strong the one whose other end comes first by name, where the
+ * cell at its other end carries more talk in all, or as much and comes
+ * first by name, and doesn't hang from it. A cell whose strongest tie is
+ * with one carrying less hangs from none: it never falls to a lesser
+ * tie, so what it stands by is always the cell it talks with most, and
+ * the cell most of the realm talks with hangs from nobody. One of
+ * `roots`, which hung from none in the forest last drawn, stays so while
+ * it carries KEEP_SHARE of the talk the other end does.
  */
-function hangTalk(stems: Map<string, Stem>, among: readonly Talk[], carries: Map<string, number>) {
+function hangTalk(
+  stems: Map<string, Stem>,
+  among: readonly Talk[],
+  carries: ReadonlyMap<string, number>,
+  roots: ReadonlySet<string>,
+) {
+  const carried = (cell: string): number => carries.get(cell) ?? 0;
   const lighter = (one: string, other: string): boolean =>
-    (carries.get(one) ?? 0) - (carries.get(other) ?? 0) < 0 ||
-    ((carries.get(one) ?? 0) === (carries.get(other) ?? 0) && collate(one, other) > 0);
-  // The ties come strongest first, so the first to name a cell is its
-  // strongest, and the only one weighed for it.
+    carried(one) < carried(other) || (carried(one) === carried(other) && collate(one, other) > 0);
+  const held = (cell: string, from: string): boolean =>
+    roots.has(cell) && carried(cell) >= carried(from) * KEEP_SHARE;
+  // The ties come strongest first, and of two as strong a cell's tie
+  // with the cell first by name first, each tie's ends being in the
+  // order of their names. So the first to name a cell is its strongest,
+  // and the only one weighed for it.
   const weighed = new Set<string>();
   for (const { ends, strength } of among) {
     for (const [cell, from] of [ends, [ends[1], ends[0]]] as const) {
@@ -199,7 +223,8 @@ function hangTalk(stems: Map<string, Stem>, among: readonly Talk[], carries: Map
         continue;
       }
       weighed.add(cell);
-      if (lighter(cell, from) && !stems.has(cell) && rootOf(stems, from) !== cell) {
+      const hangs = lighter(cell, from) && !held(cell, from);
+      if (hangs && !stems.has(cell) && rootOf(stems, from) !== cell) {
         stems.set(cell, { from, by: "talks", strength, most: true });
       }
     }
@@ -231,20 +256,20 @@ function kidsOf(stems: ReadonlyMap<string, Stem>): Map<string, string[]> {
  * The forest `cells` make by who made whom and who talks with whom, each
  * cell told once. `made` names only a maker the node knows made the cell,
  * never the orchestrator a cell's quest hangs under, and `ties` are those
- * the node serves, of the last day. `before` is the stems last drawn.
+ * the node serves, of the last day. `before` is the forest last drawn.
  */
 function weaveOf(
   cells: readonly string[],
   made: readonly Made[],
   ties: readonly Talk[],
-  before: ReadonlyMap<string, Stem> = new Map(),
+  before: Before = { stems: new Map(), roots: [] },
 ): Weave {
   const drawn = new Set(cells);
   const talk = talksAmong(drawn, ties);
   const stems = new Map<string, Stem>();
   hangMade(stems, drawn, made);
-  keepTalk(stems, before, talk.with, talk.carries);
-  hangTalk(stems, talk.among, talk.carries);
+  keepTalk(stems, before.stems, talk.with, talk.carries);
+  hangTalk(stems, talk.among, talk.carries, new Set(before.roots));
   const kids = kidsOf(stems);
   const free = [...drawn].filter((cell) => !stems.has(cell));
   const carried = (cell: string): number => talk.carries.get(cell) ?? 0;
@@ -253,7 +278,7 @@ function weaveOf(
     .filter(joined)
     .sort((one, other) => carried(other) - carried(one) || collate(one, other));
   const alone = free.filter((cell) => !joined(cell)).sort(collate);
-  return { stems, kids, roots, alone };
+  return { stems, kids, roots, alone, talks: talk.with };
 }
 
 /**
@@ -320,5 +345,5 @@ function drawnOf<T extends Talk>(
   return drawn;
 }
 
-export type { By, Family, Made, Stem, Talk, Weave };
+export type { Before, By, Family, Made, Stem, Talk, Weave };
 export { drawnOf, familiesOf, KEEP_SHARE, weaveOf };

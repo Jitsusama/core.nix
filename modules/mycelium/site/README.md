@@ -57,8 +57,9 @@ the linters as the drawing is rewritten in TypeScript on the kit, and
 until then `treefmt.nix` names them as kept out.
 
 The map lays its cells out by two kinds of edge and nothing else
-(weave.ts): which cell made which, as the node's book of starts and a
-forage's splits say, and which cells talk, as its ties say. A cell stands
+(weave.ts): which cell made which, as the node's book of starts says
+and as a cell says itself of what it split from, and which cells talk,
+as its ties say. A cell stands
 by the cell that made it, else by the one it talks with most where that
 one carries more talk, else by none; a ring is drawn round a cell others
 stand by, every making is one solid line, and a tie is an arc where a
@@ -70,7 +71,8 @@ others alone. A quest, an orchestration,
 a repository and a machine place nothing: each is a word in a cell's
 drawer. Where the node says only that a cell's orchestrator started it,
 the map never takes that for a making, so Now says of how many cells the
-node names a maker. The layout by quest
+node names a maker, and apart from those how many only say what they
+split from. The layout by quest
 that came before still answers at `?by=quests`, linked from nowhere, only
 until the page's older tests are carried over to the layout by cells;
 then it goes.
