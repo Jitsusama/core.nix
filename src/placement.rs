@@ -256,8 +256,9 @@ pub enum Need {
     Cores(std::num::NonZeroU32),
     /// Any machine but this one, by name: what a run asks as it is asked
     /// again once this machine's queue turned it away, so it is placed
-    /// on the next. Met by every machine not yet made, which takes a
-    /// name of its own.
+    /// on the next. Unknown of every machine not yet made, so none is
+    /// made for it: it passes over a machine standing, and is no lever
+    /// to rent a new one beside it.
     Other(String),
 }
 
@@ -1643,11 +1644,11 @@ fn judge_offer(work: &Work, offer: &Offer) -> Judged {
         // What a machine not yet made would carry isn't offered yet. Nor
         // are cores free: one just made says no runs in hand, so the work
         // placed again on it would find them unknown, and none is made
-        // for a need it couldn't then be shown to meet.
-        Need::Accelerator(_) | Need::Tool(_) | Need::Cores(_) => None,
-        // Whatever a provider makes is in the cloud, under a name of its
-        // own.
-        Need::Cloud | Need::Other(_) => Some(true),
+        // for a need it couldn't then be shown to meet. Nor is one made
+        // to be another than a machine standing, though it would be.
+        Need::Accelerator(_) | Need::Tool(_) | Need::Cores(_) | Need::Other(_) => None,
+        // Whatever a provider makes is in the cloud.
+        Need::Cloud => Some(true),
         Need::Trees => shape
             .declared
             .as_ref()

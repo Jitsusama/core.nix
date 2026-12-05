@@ -605,6 +605,12 @@ enum Action {
     /// through that person's login shell, with nothing on its input. What
     /// it writes comes back as it writes it, and this ends with its exit
     /// code, or 255 when it couldn't run. Stopping this stops it.
+    ///
+    /// A run that needs cores and no machine by name may start more than
+    /// once: where it ends 75, as a machine's queue turns away a run past
+    /// its cores, it is asked of the next machine that says them free,
+    /// and this ends 75 once none is left. Name a machine to be asked
+    /// once.
     #[command(after_help = "Example:\n  mycelium run --need machine=kestrel -- nix flake check")]
     Run(Running),
     /// Steers a session by its address, from standard input.
@@ -6166,30 +6172,37 @@ enum Went {
 /// answers what `mycelium run` ends with, telling `say` each machine
 /// that turned it away. A run turned away ([`TURNED_AWAY`]) is asked
 /// again, needing another machine than each that did, only where its
-/// work names cores, since only such a run was sent where they were
-/// free, and names no machine itself, since one named has no second.
-/// It ends when a run ends any other way, or when the node sends it
-/// nowhere: turned away where a machine turned it away before that,
-/// and as one that couldn't run where none did.
+/// work needs cores, since only such a run was sent where they were
+/// free and goes on only to machines that say them free, and needs no
+/// machine by name, since one named has no second. It ends when a run
+/// ends any other way, as the machine that ran it or couldn't ended
+/// it; and turned away where the node, asked again, answers anything
+/// but a machine that hasn't turned it away yet, in the node's words,
+/// which may be of no machine at all. A run no machine turned away
+/// that the node sends nowhere couldn't run.
 fn run_where_taken(
     mut work: Work,
     mut ask: impl FnMut(&Work) -> io::Result<Went>,
     mut say: impl FnMut(String),
 ) -> io::Result<u8> {
     let named = |one: &Need| matches!(one, Need::Machine(_));
-    let again = work
-        .needs
-        .iter()
-        .chain(&work.prefers)
-        .any(|one| matches!(one, Need::Cores(_)))
-        && !work.needs.iter().any(named);
+    let cores = |one: &Need| matches!(one, Need::Cores(_));
+    let again = work.needs.iter().any(cores) && !work.needs.iter().any(named);
     let mut turned: Vec<String> = Vec::new();
     loop {
         match ask(&work)? {
-            // A machine that turned it away once is never asked twice.
+            // A node that sends it back where it was turned away, as one
+            // too old to read the need would, is not asked a third time.
             Went::Ended { machine, code }
-                if again && code == TURNED_AWAY && !turned.contains(&machine) =>
+                if again && code == TURNED_AWAY && turned.contains(&machine) =>
             {
+                say(format!(
+                    "turned away by {}, and the node sent it to {machine} again",
+                    turned.join(", ")
+                ));
+                return Ok(TURNED_AWAY);
+            }
+            Went::Ended { machine, code } if again && code == TURNED_AWAY => {
                 say(format!(
                     "{machine} turned the run away; asking for another machine"
                 ));
@@ -6203,7 +6216,7 @@ fn run_where_taken(
             }
             Went::Refused(why) => {
                 say(format!(
-                    "turned away by {}, and no other machine takes it: {why}",
+                    "turned away by {}; asked again, the node answered: {why}",
                     turned.join(", ")
                 ));
                 return Ok(TURNED_AWAY);
@@ -6871,6 +6884,10 @@ fn need(said: &str) -> Result<Need, String> {
         )
     };
     let (kind, value) = said.split_once('=').ok_or_else(not_one)?;
+    // No name passes over no machine, so it would be a need of nothing.
+    if kind == "other" && value.is_empty() {
+        return Err(not_one());
+    }
     // Cores are a count, where every other need's value is a word, and
     // one said in digits alone: a sign or a space is no part of a count.
     if kind == "cores" {

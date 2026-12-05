@@ -4856,8 +4856,9 @@ one its kit doesn't, and
 hasn't said one where it says no kit, nor has a machine not yet made;
 it has `cores`, a count of one or more, where that many of its cores
 are free, as below; it is `other` where it is any machine but the one
-named, as a machine not yet made is, and that need is met where the
-work is placed and never asked of the machine chosen); the
+named, which no machine not yet made is shown to be, so none is made
+for it, and that need is met where the work is placed and never asked
+of the machine chosen); the
 keys of the taints it `tolerates`; whether it `may_wait` for a machine
 out of reach; how long it `lasts`, as an ISO 8601 duration such as
 `PT2H` (`2h` reads too); and, where its asker says, the `fence` a
@@ -6964,20 +6965,27 @@ code, or 255 when it couldn't run.
 
 A run that exits with 75 (sysexits' `EX_TEMPFAIL`) is read by its
 asker as turned away by the machine it was sent to, as a machine's
-queue turns away a run past its cores. Where its work names `cores`,
-needed or preferred, and needs no machine by name, `mycelium run` asks
-the node again, the work now needing `{"other": machine}` for each
-machine that turned it away, and says so on its standard error, a
-line each; a run that names no cores was sent nowhere for them, and a
-machine the asker named has no second, so each ends 75 as it ended. A
-program that itself exits 75 is asked again the same way, and whatever
-it wrote before then is already printed. Nothing of the asker's is
-lost by asking again: a run reads no input. Nothing waits between one
-asking and the next, and no machine is asked twice. It ends as the
-first run that ends any other way ended, or, once the node sends it
-nowhere, with 75, saying each machine that turned it away and why no
-other takes it, so its asker may ask again later; a run the node never
-sent anywhere still ends 255.
+queue turns away a run past its cores. Where its work needs `cores`
+and no machine by name, `mycelium run` asks the node again, the work
+now needing `{"other": machine}` for each machine that turned it away
+beside what its asker said, and says so on its standard error, a line
+each; a run that needs no cores was sent nowhere for them, one that
+only prefers them would go on to machines that never said them free,
+and a machine the asker named has no second, so each ends 75 as it
+ended. A program that itself exits 75 is asked again the same way, so
+it starts once on each machine that says the cores free, and whatever
+it wrote before then is already printed: a command run so must be safe
+to start more than once, and its asker names a machine to have it
+asked once. Nothing of the asker's is lost by asking again: a run
+reads no input. Nothing waits between one asking and the next. It ends
+as the first run that ends any other way ended, which is 255 where the
+next machine couldn't run it. It ends 75, so its asker may ask again
+later, once the node asked again answers anything but a machine that
+hasn't turned it away: with a refusal, said in the node's own words
+after each machine that turned it away, whether or not it is of
+placement; or with a machine that already did, as a node too old to
+read `other` sends it, which is then run there a second time and no
+third. A run the node never sent anywhere still ends 255.
 
 A watch sends the whole state first, `SessionsChanged` and
 `MessagesChanged`, then each change: `SessionChanged`, `SessionForgotten`
