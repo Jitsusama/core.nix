@@ -3003,6 +3003,14 @@ struct EasesAsked {
     /// limit for five minutes, and all of them as the node starts.
     #[arg(long, requires = "eases")]
     eases_sleep: Option<PathBuf>,
+    /// The most sessions `--eases` carries away within a day: 48
+    /// where it is told none, and none at all where it is told 0.
+    /// Those the record of carries says this node made count, and
+    /// those its own lines say it chose, made or not. It still waits
+    /// five minutes after each, so no count buys more than twelve an
+    /// hour. The node says the count in its log once it eases.
+    #[arg(long, value_name = "N", requires = "eases")]
+    eases_carries_a_day: Option<usize>,
 }
 
 impl EasesAsked {
@@ -3015,6 +3023,7 @@ impl EasesAsked {
             carries: self.eases_carry,
             sleeps: self.eases_sleep,
             onto: self.eases_onto.into_iter().collect(),
+            daily: self.eases_carries_a_day.unwrap_or(carry::ease::DAILY),
         })
     }
 }
@@ -3426,30 +3435,172 @@ fn bound_where_it_serves(socket: &Path, former: Option<&Path>) -> io::Result<nod
     Ok(bound)
 }
 
+/// Checks that the folder `socket` is in is this account's alone, as a
+/// node's is made, so what answers there is its node: a login naming no
+/// runtime folder looks in the temporary one, where any account could
+/// stand a socket of its own. A folder that isn't there has no node.
+fn its_accounts_alone(socket: &Path) -> io::Result<()> {
+    use std::os::unix::fs::MetadataExt as _;
+
+    let Some(folder) = socket.parent() else {
+        return Ok(());
+    };
+    match std::fs::metadata(folder) {
+        Ok(found)
+            if found.uid() != rustix::process::geteuid().as_raw() || found.mode() & 0o077 != 0 =>
+        {
+            Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                format!(
+                    "{} is open to others, so what answers there isn't asked where this \
+                     machine's node keeps its folders",
+                    folder.display()
+                ),
+            ))
+        }
+        Ok(_) => Ok(()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error),
+    }
+}
+
+/// The folders this machine's node keeps, as it says them at `socket`
+/// (`Keeps`), for a link's dialled end: sshd starts that in a plain
+/// login, whose environment needn't be the one the node's unit gave it.
+/// None from a node from before the ask, whose link works them out from
+/// its own environment as every link did then. Where no node serves
+/// there yet it looks again as `awaited` says, so long and so often,
+/// since a room's link can come in before its node serves and a link
+/// ended before its hello is dialled again up to ten minutes apart; its
+/// node's answer is waited on no longer than what is left of that.
+///
+/// # Errors
+///
+/// When no node serves there by then, it answers nothing in what is
+/// left, it knows the ask and refuses it, or it says a folder that isn't
+/// whole from the root: none gives the link leave to work the folders
+/// out for itself, which is what left a room's steers and shares where
+/// its node never looks.
+fn kept_by_node(
+    socket: &Path,
+    (within, every): (std::time::Duration, std::time::Duration),
+) -> io::Result<Option<mycelium::wire::Keeps>> {
+    let cant = |why: &dyn std::fmt::Display| {
+        io::Error::other(format!(
+            "this machine's node {why}, so where it keeps its folders can't be told"
+        ))
+    };
+    let until = std::time::Instant::now() + within;
+    let mut node = loop {
+        // Looked at each time: a folder that wasn't there may be by now.
+        its_accounts_alone(socket)?;
+        let left = until.saturating_duration_since(std::time::Instant::now());
+        match Client::connect_within(socket, left.max(every)) {
+            Err(error) if unserved(&error) && left > every => std::thread::sleep(every),
+            Err(error) if unserved(&error) && !within.is_zero() => {
+                let waited = format!("{error}, though this link waited {within:?} for its node");
+                return Err(io::Error::new(error.kind(), waited));
+            }
+            node => break node?,
+        }
+    };
+    let keeps = match node.ask(&Request::Keeps {}) {
+        Ok(Ok(Response::Keeps(keeps))) => *keeps,
+        Ok(Ok(_)) => return Err(cant(&"answered something else")),
+        Ok(Err(why)) if why.starts_with("not a request: unknown variant `Keeps`") => {
+            return Ok(None);
+        }
+        Ok(Err(why)) => return Err(cant(&format_args!("refused ({why})"))),
+        Err(error) => return Err(cant(&format_args!("answered nothing ({error})"))),
+    };
+    let shared = keeps
+        .shares
+        .iter()
+        .flat_map(|shares| [&shares.quests, &shares.scratch, &shares.home]);
+    let folders = [
+        &keeps.steers,
+        &keeps.waiting,
+        &keeps.parked,
+        &keeps.held,
+        &keeps.mesh,
+        &keeps.state,
+    ];
+    let part = folders
+        .into_iter()
+        .chain(shared)
+        .find(|folder| !folder.is_absolute())
+        .map(|folder| {
+            format!(
+                "said a folder that isn't whole from the root, {}",
+                folder.display()
+            )
+        });
+    match part {
+        Some(part) => Err(cant(&part)),
+        None => Ok(Some(keeps)),
+    }
+}
+
+/// Whether `error` says no node serves at a socket yet: none stands
+/// there, or what stood there has gone.
+fn unserved(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused
+    )
+}
+
 /// Runs this machine's end of a link over this process's own input and
 /// output, as SSH carries it, handing the starts the other end asks of
 /// this machine to its node at `socket`, which runs in its person's login
 /// session, and writing the steers it carries into this machine's inboxes.
 /// It carries what that node asks of the other machine too, asked of the
 /// node over its socket. A link let in by a machine's key admits only that
-/// machine, `far`. It waits as `awaited` says for this machine's node to
-/// settle its realm.
+/// machine, `far`. It waits as `awaited` says for this machine's node:
+/// to say where it keeps its folders ([`kept_by_node`]), then, for what
+/// is left of that, to settle its realm.
 fn run_link(
-    here: Here,
+    mut here: Here,
     realm: String,
     socket: PathBuf,
     far: Option<String>,
     awaited: (std::time::Duration, std::time::Duration),
 ) -> io::Result<()> {
-    let held = place::held(&realm);
+    let began = std::time::Instant::now();
+    // A folder the link is told itself stands; the rest are its node's,
+    // or its own environment's where its node is from before the ask.
+    let kept = kept_by_node(&socket, awaited)?;
+    let (held, parked, said) = match kept {
+        Some(keeps) => {
+            here.steer.get_or_insert(keeps.steers);
+            here.mesh.get_or_insert(keeps.mesh);
+            here.state.get_or_insert(keeps.state);
+            (keeps.held, keeps.parked, Some(keeps.shares))
+        }
+        None => (place::held(&realm), place::parked(), None),
+    };
     let steers = here.steer.clone().unwrap_or_else(place::steer);
-    let (store, membership, shares) = open_dialled(here, realm, awaited)?;
+    let state = here.state.clone().unwrap_or_else(place::state);
+    // A node that answered has settled its realm and recorded its name,
+    // so only a link told a state folder of its own still waits here.
+    let left = (awaited.0.saturating_sub(began.elapsed()), awaited.1);
+    let (store, membership, own) = open_dialled(here, realm, left)?;
+    // A node that says no shares shares nothing, so its link doesn't.
+    let shares = match said {
+        None => Some(own),
+        Some(said) => said.map(|shares| Places {
+            quests: shares.quests,
+            scratch: shares.scratch,
+            home: shares.home,
+            state,
+        }),
+    };
     let starting = link::starts::Starting {
         node: socket,
         held,
         asking: Some(link::starts::Asking::Dialled),
         steers,
-        parked: place::parked(),
+        parked,
         // A dialled link runs apart from the node, so asks it.
         health: None,
         // A dialled link asks the node for its machine, room and all.
@@ -3502,7 +3653,7 @@ fn limit_said(limit: Option<u64>) -> String {
 fn serve_link(
     store: Folders,
     membership: &impl Membership,
-    shares: Places,
+    shares: Option<Places>,
     starting: link::starts::Starting,
 ) -> io::Result<()> {
     let running = install::running();
@@ -3523,7 +3674,7 @@ fn serve_link(
         tokio::select! {
             // Its failure is this process's last line, and can quote the
             // other end's words, so it is said escaped.
-            ended = link::run(store, membership, connection, Some(shares), Some(starting)) => {
+            ended = link::run(store, membership, connection, shares, Some(starting)) => {
                 ended
                     .map(|_| ())
                     .map_err(|error| io::Error::new(error.kind(), link::failure_said(&error)))
@@ -5420,7 +5571,9 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (state, record) = (dir.path(), dir.path().join("realm"));
         let run = || {
-            let socket = state.join("work.sock");
+            // No node serves, in a folder that isn't there: one standing
+            // open to others is asked nothing, and waited on by nobody.
+            let socket = state.join("runtime").join("work.sock");
             let here = dialled(state, Some("skiff"));
             super::run_link(
                 here,
@@ -6131,18 +6284,39 @@ mod tests {
             Some(clap::error::ErrorKind::MissingRequiredArgument),
             "nor name workers to carry to"
         );
+        assert_eq!(
+            node(&["--eases-carries-a-day", "12"])
+                .err()
+                .map(|error| error.kind()),
+            Some(clap::error::ErrorKind::MissingRequiredArgument),
+            "nor count carries it doesn't choose"
+        );
         let named = node(&["--eases", "--eases-onto", "tern", "--eases-onto", "osprey"]);
         let Ok(Some(Action::Node(named))) = named.map(|asked| asked.action) else {
             panic!("one that eases names its workers");
         };
-        let onto = named
-            .easing
-            .given(Path::new("/state"))
-            .map(|eases| eases.onto);
+        let eases = named.easing.given(Path::new("/state"));
         assert_eq!(
-            onto,
-            Some(["osprey".to_owned(), "tern".to_owned()].into()),
+            eases.as_ref().map(|eases| &eases.onto),
+            Some(&["osprey".to_owned(), "tern".to_owned()].into()),
             "each it names"
+        );
+        assert_eq!(
+            eases.map(|eases| eases.daily),
+            Some(mycelium::carry::ease::DAILY),
+            "told no count, it carries the day's most a machine does"
+        );
+        let Ok(Some(Action::Node(told))) =
+            node(&["--eases", "--eases-carries-a-day", "12"]).map(|asked| asked.action)
+        else {
+            panic!("one that eases is told its carries a day");
+        };
+        assert_eq!(
+            told.easing
+                .given(Path::new("/state"))
+                .map(|eases| eases.daily),
+            Some(12),
+            "told a count, it carries that many"
         );
     }
 

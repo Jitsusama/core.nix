@@ -4,11 +4,15 @@
 //! its own environment places them: what a process standing elsewhere,
 //! in another login's environment, asks it for.
 
+use std::ffi::OsStr;
 use std::fs;
-use std::io::{BufRead, BufReader, Write};
-use std::os::unix::fs::DirBuilderExt;
-use std::os::unix::net::UnixStream;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::path::{Path, PathBuf};
 use std::process::{Child, Stdio};
+use std::sync::mpsc;
 use std::time::Duration;
 
 use process::{made, mycelium};
@@ -115,7 +119,7 @@ fn a_node_says_the_folders_its_flags_named() {
     // What it says is where it keeps: its name and realm are in the
     // state it said, and its store in the mesh it said.
     let kept = |folder: &str, within: &str| {
-        std::path::Path::new(keeps[folder].as_str().expect("a folder said")).join(within)
+        Path::new(keeps[folder].as_str().expect("a folder said")).join(within)
     };
     assert_eq!(
         fs::read_to_string(kept("state", "machine")).ok().as_deref(),
@@ -134,4 +138,238 @@ fn a_node_says_the_folders_its_flags_named() {
         kept("mesh", "messages").is_dir(),
         "its store is opened in the mesh it said"
     );
+}
+
+/// Makes `home`'s runtime folder, the account's alone, and the folder
+/// its node serves its socket in.
+fn runtime_in(home: &Path) -> PathBuf {
+    let sockets = home.join("r").join("mycelium");
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&sockets)
+        .expect("its runtime folder is made");
+    sockets
+}
+
+/// Settles `home`'s machine in the work realm, as a node that ran there
+/// left it.
+fn settled(home: &Path) {
+    let state = home.join("s").join("mycelium");
+    fs::create_dir_all(&state).expect("its state folder is made");
+    fs::write(state.join("realm"), "work\n").expect("its realm is settled");
+}
+
+/// A node serving in `home`, started with `args` from there.
+fn serving(home: &Path, args: &[&OsStr]) -> Running {
+    runtime_in(home);
+    let node = Running(
+        mycelium(home, &["node"])
+            .args(args)
+            .current_dir(home)
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("the node starts"),
+    );
+    let socket = home.join("r").join("mycelium").join("work.sock");
+    made(&home.join("r"), &socket, PATIENCE);
+    node
+}
+
+/// Something standing where `home`'s node serves, which takes one ask,
+/// answers it `answer` where that is a line, and hangs up: what it was
+/// asked is sent back.
+fn stood_in(home: &Path, answer: Option<String>) -> mpsc::Receiver<String> {
+    let listener =
+        UnixListener::bind(home.join("r/mycelium/work.sock")).expect("it stands at the socket");
+    let (asks, asked) = mpsc::channel();
+    std::thread::spawn(move || {
+        let Ok((mut asking, _)) = listener.accept() else {
+            return;
+        };
+        let mut line = String::new();
+        let mut reading = BufReader::new(asking.try_clone().expect("its other half"));
+        let _ = reading.read_line(&mut line);
+        let _ = asks.send(line);
+        if let Some(answer) = answer {
+            let _ = asking.write_all(format!("{answer}\n").as_bytes());
+        }
+    });
+    asked
+}
+
+/// A link's end as another machine's node starts it over SSH: in the
+/// login `login` holds, whose runtime folder is the one `node`'s node
+/// serves in, as one account's is, and whose other folders are its own.
+/// Its first line is sent on as it says it, empty where it ended
+/// without one.
+fn dialled(login: &Path, node: &Path, args: &[&OsStr]) -> (Running, mpsc::Receiver<String>) {
+    let mut dialled = Running(
+        mycelium(login, &["link"])
+            .args(args)
+            .env("XDG_RUNTIME_DIR", node.join("r"))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("the link starts"),
+    );
+    let says = dialled.0.stdout.take().expect("what it says is kept");
+    let (first, said) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut line = String::new();
+        let _ = BufReader::new(says).read_line(&mut line);
+        let _ = first.send(line);
+    });
+    (dialled, said)
+}
+
+/// The hello of a link's end started as [`dialled`] starts one, as the
+/// other end would hear it, or what it said as it ended without one.
+fn heard((mut dialled, said): (Running, mpsc::Receiver<String>)) -> Result<Value, String> {
+    let line = said
+        .recv_timeout(PATIENCE)
+        .expect("the link says hello or ends");
+    if line.is_empty() {
+        let mut why = String::new();
+        let mut errors = dialled.0.stderr.take().expect("why it ended is kept");
+        errors.read_to_string(&mut why).expect("why it ended");
+        return Err(why);
+    }
+    let said: Value = serde_json::from_str(&line)
+        .unwrap_or_else(|error| panic!("no JSON line ({error}): {line}"));
+    Ok(said["Hello"].clone())
+}
+
+/// The hello of a link's end started in the login `login` holds beside
+/// `node`'s node ([`dialled`]), or what it said as it ended without one.
+fn linked(login: &Path, node: &Path, args: &[&OsStr]) -> Result<Value, String> {
+    heard(dialled(login, node, args))
+}
+
+#[test]
+fn a_link_in_another_login_keeps_its_nodes_folders() {
+    let node = tempfile::tempdir().expect("the node's home");
+    let login = tempfile::tempdir().expect("the login's home");
+    let (node, login) = (node.path(), login.path());
+    let _node = serving(node, &["--machine", "kestrel"].map(OsStr::new));
+
+    // The login sshd gives a link names none of the folders its node's
+    // unit did, so it asks its node: the name it says is the one the
+    // node recorded in its own state, and it makes nothing of its own.
+    let hello = linked(login, node, &[]).unwrap_or_else(|why| panic!("no hello: {why}"));
+    assert_eq!(hello["machine"], "kestrel", "{hello}");
+    for own in ["s", "d", "k"] {
+        assert!(
+            !login.join(own).exists(),
+            "it made {own} in its own login, where its node never looks"
+        );
+    }
+
+    // A folder it is told itself is the one it keeps, whatever its node
+    // says: this one's record names the machine another way.
+    let own = login.join("own");
+    fs::create_dir_all(&own).expect("a state folder of its own");
+    fs::write(own.join("realm"), "work\n").expect("its realm is settled");
+    fs::write(own.join("machine"), "osprey\n").expect("its name is recorded");
+    let hello = linked(login, node, &[OsStr::new("--state"), own.as_os_str()])
+        .unwrap_or_else(|why| panic!("no hello: {why}"));
+    assert_eq!(hello["machine"], "osprey", "{hello}");
+}
+
+// A room's link can come in before its node serves (#816): one that
+// ended there would be dialled again up to ten minutes apart.
+#[test]
+fn a_link_dialled_before_its_node_serves_waits_for_it() {
+    let node = tempfile::tempdir().expect("the node's home");
+    let login = tempfile::tempdir().expect("the login's home");
+    let (node, login) = (node.path(), login.path());
+    // Its runtime folder stands, as a login's does, with no node in it.
+    runtime_in(node);
+    let link = dialled(login, node, &[]);
+
+    // The node starts once the link has: the link finds none serving at
+    // its first looks, or, where this machine is quick, one that already
+    // does, and either way says hello by the name only its node knows.
+    let _node = serving(node, &["--machine", "kestrel"].map(OsStr::new));
+    let hello = heard(link).unwrap_or_else(|why| panic!("no hello: {why}"));
+    assert_eq!(hello["machine"], "kestrel", "{hello}");
+}
+
+#[test]
+fn a_link_whose_node_cant_say_its_folders_ends() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    // No line holds this folder's name, so its node refuses to say any.
+    let unsaid = OsStr::from_bytes(b"told-\xff");
+    let _node = serving(
+        home,
+        &[
+            OsStr::new("--machine"),
+            OsStr::new("kestrel"),
+            OsStr::new("--steer"),
+            unsaid,
+        ],
+    );
+
+    // The link's own login places every folder, and it still works none
+    // out for itself: its node knows the ask and can't answer it.
+    let why = linked(home, home, &[]).expect_err("a node that can't say its folders");
+    assert!(why.contains("steer inboxes"), "{why}");
+}
+
+#[test]
+fn a_link_asks_a_node_from_before_and_keeps_its_own_folders() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    runtime_in(home);
+    settled(home);
+    let before = "not a request: unknown variant `Keeps`, expected one of `Sessions`, `Machines`";
+    let asked = stood_in(home, Some(json!({"Err": before}).to_string()));
+
+    let hello = linked(home, home, &["--machine", "osprey"].map(OsStr::new))
+        .unwrap_or_else(|why| panic!("no hello: {why}"));
+    assert_eq!(
+        asked.try_recv().as_deref(),
+        Ok("{\"Keeps\":{}}\n"),
+        "it asked its node where it keeps its folders before it said hello"
+    );
+    assert_eq!(hello["realm"], "work", "{hello}");
+}
+
+#[test]
+fn a_link_whose_node_answers_nothing_ends() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    runtime_in(home);
+    settled(home);
+    let osprey = ["--machine", "osprey"].map(OsStr::new);
+
+    // One that takes the ask and hangs up has answered nothing.
+    let asked = stood_in(home, None);
+    let why = linked(home, home, &osprey).expect_err("a node that hangs up");
+    assert!(asked.try_recv().is_ok(), "it was asked: {why}");
+    assert!(why.contains("answered nothing"), "{why}");
+}
+
+#[test]
+fn a_link_believes_no_socket_in_a_folder_open_to_others() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    let sockets = runtime_in(home);
+    settled(home);
+    fs::set_permissions(&sockets, fs::Permissions::from_mode(0o755)).expect("opened to others");
+    // What stands there says folders of its own choosing.
+    let theirs = home.join("theirs");
+    let keeps = json!({"Ok": {"Keeps": {
+        "steers": theirs, "waiting": theirs, "parked": theirs,
+        "held": theirs, "mesh": theirs, "state": home.join("s/mycelium"),
+    }}});
+    let asked = stood_in(home, Some(keeps.to_string()));
+
+    let why = linked(home, home, &["--machine", "osprey"].map(OsStr::new))
+        .expect_err("a socket anyone could have put there");
+    assert!(why.contains("is open to others"), "{why}");
+    assert!(asked.try_recv().is_err(), "nothing there was asked");
+    assert!(!theirs.exists(), "and nothing was made where it said");
 }

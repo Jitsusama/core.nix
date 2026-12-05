@@ -3364,6 +3364,20 @@ fn name_room_for(book: &Book, machine: &str, who: &str) -> Result<bool, String> 
     Ok(named)
 }
 
+/// What a node says in its log once it eases: how many sessions its
+/// looks carry away in a day at most, `daily`, and whether it makes the
+/// carries they choose, `carries`, or only says which.
+fn eases_said(daily: usize, carries: bool) -> String {
+    if carries {
+        format!("to ease its machine this node carries at most {daily} sessions away in a day")
+    } else {
+        format!(
+            "to ease its machine this node would carry at most {daily} sessions away in a day, \
+             and only says which"
+        )
+    }
+}
+
 /// Names a machine `made` for a proven agent a room, as its asker would
 /// ask, so every agent's work may go to its places: on 27 November a
 /// start naming no room asked for a thirteenth machine past the
@@ -4101,6 +4115,23 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
 
     fn ready(&self, _kind: &str) {
         self.woven();
+    }
+
+    // A get or a list of them takes the weaving it made ready while that
+    // stands, so a cell coming or going since weaves none in its turn.
+    fn read_records(&self, kind: &str) -> Option<BTreeMap<String, daemon::Record>> {
+        if !woven::made_of_weaving(kind) {
+            return daemon::Holds::records(self, kind);
+        }
+        let weave = self
+            .weaving
+            .standing(|| jiff::Timestamp::now().as_millisecond())
+            .unwrap_or_else(|| self.woven());
+        Some(match kind {
+            network::KIND => self.made_records(network::records, &weave.networks),
+            cell::KIND => self.made_records(cell::records, &weave.networks),
+            _ => self.woven_records_of(&weave),
+        })
     }
 
     fn records(&self, kind: &str) -> Option<BTreeMap<String, daemon::Record>> {
@@ -4852,6 +4883,23 @@ fn keep_forages(
         said.forages.clone(),
     ));
     to_read
+}
+
+/// Why nothing is carried to `to`, a machine a provider's link lent, a
+/// room included. A session carried to one ended where it ran and
+/// started nowhere (4 December): its start there ended at once, and
+/// what it would write of its quest isn't taken, since a carry gives a
+/// worker's link the quest to read. So it is refused before any session
+/// is told to carry, by the ask a carry makes of its starts
+/// ([`Shared::would_take`]) and by the node's own carries
+/// ([`Shared::carry_from_here`]), until a carried session is shown to
+/// start there.
+fn carried_starts_nowhere(to: &str) -> String {
+    format!(
+        "{to} is a room or a worker, where a carried session doesn't start yet, so nothing \
+         is carried there and each session stays where it runs; start a new session there \
+         instead"
+    )
 }
 
 /// The carried session `command` starts, in words for the log: its
@@ -6107,19 +6155,19 @@ impl<S: Store> Shared<S> {
     /// each whose want was lowered (`secret_asks`). What each run answers
     /// goes back to its session as the answer to its want; the log says
     /// only who asked and how it went, never what was answered.
+    ///
+    /// What the sessions say is judged here, from memory, in the order
+    /// they said it. Whether a session said no more ended with a room
+    /// a link reaches is said only by files, so those are read apart
+    /// from the node's one thread ([`Self::read_reached_apart`]).
     fn ask_secrets(&self) {
         let Some(asking) = self.secret_asks.clone() else {
             return;
         };
         let sessions = self.lock().state.sessions();
-        let mut asked = secret_asks::asked(&sessions, &self.machine);
-        asked.linked = self
-            .others()
-            .into_iter()
-            .filter(|one| one.state != Readiness::Unreachable)
-            .map(|one| one.name)
-            .collect();
-        for (ask, stopped) in asking.moved(&asked) {
+        let new = asking.moved(&secret_asks::asked(&sessions, &self.machine));
+        self.read_reached_apart(&asking);
+        for (ask, stopped) in new {
             let (shared, asking) = (self.clone(), Arc::clone(&asking));
             tokio::spawn(async move {
                 let words = asking.words(&ask);
@@ -6172,6 +6220,30 @@ impl<S: Store> Shared<S> {
                 }
             });
         }
+    }
+
+    /// Reads the machines a link reaches now, for the asks running whose
+    /// session is said no more ([`secret_asks::Asking::unsettled`]), apart
+    /// from the node's one thread, since they are files. One read runs
+    /// at a time, and any asked for while it does become one more after
+    /// it, so a session said no more is judged by a read begun since.
+    fn read_reached_apart(&self, asking: &Arc<secret_asks::Asking>) {
+        if !asking.unsettled() || !asking.looks.begin() {
+            return;
+        }
+        let (shared, asking) = (self.clone(), Arc::clone(asking));
+        drop(tokio::task::spawn_blocking(move || {
+            let looking = Reading(&asking.looks);
+            loop {
+                let begun = asking.word();
+                let linked = shared.others().into_iter();
+                let linked = linked.filter(|one| one.state != Readiness::Unreachable);
+                asking.reached(linked.map(|one| one.name).collect(), begun);
+                if !looking.0.again() {
+                    break;
+                }
+            }
+        }));
     }
 
     /// The name this node says its own findings under.
@@ -6611,9 +6683,14 @@ impl<S: Store> Shared<S> {
     /// The realm's networks of ties, as its ties weave them now, each as
     /// its record, a session that arrived named as it goes by.
     fn woven_records(&self) -> BTreeMap<String, daemon::Record> {
-        let weave = self.woven();
+        self.woven_records_of(&self.woven())
+    }
+
+    /// The records of the networks of ties `weave` holds, a session that
+    /// arrived named as it goes by.
+    fn woven_records_of(&self, weave: &woven::Weave) -> BTreeMap<String, daemon::Record> {
         let own = self.arrivals.own(&self.lock().state.sessions());
-        woven::records(&weave, &own)
+        woven::records(weave, &own)
     }
 
     /// The realm's networks of ties, as its ties weave them now, or as
@@ -9090,7 +9167,8 @@ impl<S: Store> Shared<S> {
     /// has been clear of its memory limit for five minutes, and otherwise does none
     /// of it. It begins once the carries kept here, which say what moved
     /// lately, and its own lines of the last two days can be read, saying
-    /// why while they can't.
+    /// why while they can't, and says then how many sessions it carries
+    /// away in a day at most ([`eases_said`]).
     async fn ease(self, eases: Eases) {
         let mut easing = None;
         let mut sampler = easing::Sampler::default();
@@ -9136,7 +9214,10 @@ impl<S: Store> Shared<S> {
                     .and_then(|kept| Ok((kept, own_lines?)))
                 {
                     Ok((kept, own_lines)) => {
-                        let mut after = Easing::after(&kept, own_lines);
+                        let mut after = Easing::after(&kept, own_lines, eases.daily);
+                        // From what its looks hold, so the log says the
+                        // count they run on, not the one it was told.
+                        said!("{}", eases_said(after.carries_a_day(), eases.carries));
                         if parking.is_some() {
                             after.acts_on_sleep();
                         }
@@ -10201,6 +10282,9 @@ impl<S: Store> Shared<S> {
             .as_carried(self.others())
             .into_iter()
             .find(|machine| machine.name == to);
+        if there.as_ref().is_some_and(ground::kept_as_lent) {
+            return Err(carried_starts_nowhere(to));
+        }
         ground::firm(
             kind,
             crate::declared::read(&self.declared).as_ref(),
@@ -12330,6 +12414,9 @@ impl<S: Store> Shared<S> {
         if asked.starts.iter().any(|one| one.command.is_empty()) {
             return Err("nothing to start: name a program".to_owned());
         }
+        if let Some(why) = self.arrives_where_lent(&asked.starts) {
+            return Err(why);
+        }
         // Each start's fence and line in the book first, up to the first
         // either refuses, then the book weighed once over all of them, so
         // an ask costs one pass however many it holds; then each placed
@@ -12378,6 +12465,31 @@ impl<S: Store> Shared<S> {
             (Some((_, why)), _) | (None, Some(why)) => Err(why),
             (None, None) => answer,
         }
+    }
+
+    /// Why none of `starts` is taken, where one of them is a carry's
+    /// arrival, a session's or its quest's own trees', on a machine a
+    /// provider's link lent ([`carried_starts_nowhere`]); none where each
+    /// goes to a machine of the person's own, or is no carry's.
+    fn arrives_where_lent(&self, starts: &[Start]) -> Option<String> {
+        let arriving: Vec<&str> = starts
+            .iter()
+            .filter(|one| {
+                crate::carry::arrives(&one.command).is_some()
+                    || crate::carry::unordered_arrival(&one.command).is_some()
+            })
+            .filter_map(|one| match one.work.needs.as_slice() {
+                [Need::Machine(to)] => Some(to.as_str()),
+                _ => None,
+            })
+            .collect();
+        if arriving.is_empty() {
+            return None;
+        }
+        self.as_carried(self.others())
+            .iter()
+            .find(|one| arriving.contains(&one.name.as_str()) && ground::kept_as_lent(one))
+            .map(|one| carried_starts_nowhere(&one.name))
     }
 
     /// `asked`, as [`Self::would_take`] weighs one of its starts, from
@@ -20952,6 +21064,32 @@ esac
                 .await
                 .is_err_and(|why| why.ends_with("so it isn't carried again within the day")),
             "and, kept, its session stays put within the day"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_node_carries_no_session_to_a_machine_a_link_lent() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let shared = easing_skiff(&socket, &["remote"]).await;
+        shared.store.mark_worker("tern", true);
+        let refused = shared
+            .carry_to_ease(&chose("s-harbour", "tern"), None)
+            .await;
+        assert!(
+            refused
+                .as_ref()
+                .is_err_and(|why| why.contains("where a carried session doesn't start yet")),
+            "refused for what tern is, a machine a link lent: {refused:?}"
+        );
+        assert!(
+            !socket.with_file_name("carries.jsonl").exists(),
+            "nothing is kept"
+        );
+        assert_eq!(
+            held_in(&inboxes(&socket).join("HARBOR")),
+            Vec::<Value>::new(),
+            "and its session is told nothing, so it stays as it was"
         );
     }
 
@@ -33126,6 +33264,7 @@ esac
             carries: false,
             sleeps: Some(parks.clone()),
             onto: std::collections::BTreeSet::new(),
+            daily: ease::DAILY,
         };
         let given = Given {
             eases: Some(eases),
@@ -33186,6 +33325,15 @@ esac
         );
     }
 
+    /// How many times this thread's node has said the count its looks
+    /// run on, a machine's own, as one that only says its carries does.
+    fn counts_said() -> usize {
+        crate::lines::said()
+            .into_iter()
+            .filter(|line| *line == eases_said(ease::DAILY, false))
+            .count()
+    }
+
     /// The first easing line a node on `socket` keeps in `folder` today.
     async fn first_easing(folder: &Path) -> Value {
         let day = folder.join(format!(
@@ -33237,6 +33385,7 @@ esac
                 carries: false,
                 sleeps: None,
                 onto: std::collections::BTreeSet::new(),
+                daily: ease::DAILY,
             }),
             carries: dir.path().join("carries.jsonl"),
             processes: Processes::Folder(procs),
@@ -33264,6 +33413,7 @@ esac
                 carries: false,
                 sleeps: None,
                 onto: std::collections::BTreeSet::new(),
+                daily: ease::DAILY,
             }),
             carries: dir.path().join("carries.jsonl"),
             ..bare(dir.path().join("steer"), None)
@@ -33279,6 +33429,7 @@ esac
         );
         stop.send(()).expect("the node still runs");
         node.await.expect("the node ends").expect("the node ran");
+        assert_eq!(counts_said(), 1, "it said once what its looks run on");
     }
 
     #[tokio::test]
@@ -39962,6 +40113,53 @@ esac
         assert_eq!(machine, "wren", "where its tree is cut");
     }
 
+    #[tokio::test]
+    async fn a_carrys_arrival_on_a_machine_a_link_lent_is_taken_nowhere() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let (_stop, _node, _client) =
+            orchestrated_in(&store, &socket, &orchestrations(), &[]).await;
+        // Tern takes carries by its own word and wren is the person's own;
+        // only tern's link is a worker's.
+        let mut tern = reaching_basin("tern", false, true);
+        tern.declared.get_or_insert_default().takes_carries = true;
+        for machine in [tern, reaching_basin("wren", false, true)] {
+            store.put_machine(&machine).expect("what it said is kept");
+        }
+        store.mark_worker("tern", true);
+        asks_as_person(&socket);
+        let takes = |to: &str, session: &str| {
+            let one = crate::carry::Done {
+                session: session.to_owned(),
+                started_before: None,
+            };
+            let arrival = crate::carry::arriving("QEST-20261107-HARBOR", "skiff", to, &one, None);
+            ask(
+                socket.clone(),
+                Request::Takes(Taking {
+                    starts: vec![arrival],
+                    ordered: false,
+                }),
+            )
+        };
+        let not_yet = "where a carried session doesn't start yet";
+        // A session's arrival, and the quest's own trees', whose session
+        // is the quest.
+        for session in ["s-a", "QEST-20261107-HARBOR"] {
+            let lent = takes("tern", session).await;
+            assert!(
+                matches!(&lent, Err(why) if why.contains(not_yet) && why.contains("tern")),
+                "{session} is carried to no machine a link lent: {lent:?}"
+            );
+            let own = takes("wren", session).await;
+            assert!(
+                !matches!(&own, Err(why) if why.contains(not_yet)),
+                "{session} to one of the person's own is judged as it was: {own:?}"
+            );
+        }
+    }
+
     /// Where `start` is placed over [`tern_and_wren`], given `cuts` and
     /// `over` for wren, and how many placements the log keeps on wren.
     async fn placed_among((cuts, over): (bool, bool), start: Start) -> (Reply, usize) {
@@ -42800,6 +42998,43 @@ esac
             )
             .await,
             "the-cutter\n"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_get_or_a_list_takes_the_weaving_made_ready_though_a_session_came_since() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let presence = |session: &str, address: &str| {
+            json!({"session": session, "addresses": [address], "groups": [],
+                   "busy": true, "state": "working",
+                   "at": jiff::Timestamp::now().to_string()})
+        };
+        let store = Memory::default();
+        store.start_here("s-kelp", presence("s-kelp", "KELP01"), true);
+        let processes = Processes::Folder("/nowhere/proc".into());
+        let shared = holding_skiff(dir.path(), store.clone(), None, processes);
+        shared.read_sessions();
+        let now = || jiff::Timestamp::now().as_millisecond();
+        daemon::Holds::ready(&shared, network::KIND);
+        let readied = shared.weaving.standing(now).expect("a weaving made ready");
+        // A session comes between the readying and the read, as a busy
+        // realm's do; the read follows within the few seconds a weaving
+        // stands.
+        store.start_here("s-tern", presence("s-tern", "TERN01"), true);
+        shared.read_sessions();
+        for kind in [network::KIND, cell::KIND, woven::KIND] {
+            daemon::Holds::read_records(&shared, kind).expect("a kind the node holds");
+            let taken = shared.weaving.standing(now).expect("a weaving standing");
+            assert!(
+                Arc::ptr_eq(&readied, &taken),
+                "a read of {kind} takes the weaving made ready, weaving none anew"
+            );
+        }
+        daemon::Holds::records(&shared, network::KIND).expect("the networks");
+        let watched = shared.weaving.standing(now).expect("a weaving standing");
+        assert!(
+            !Arc::ptr_eq(&readied, &watched),
+            "where a watch's records, a session come since, are woven anew"
         );
     }
 }
