@@ -27,6 +27,11 @@ if [[ -n ${UPDATE_TO_MAIN_GIT_IN_SCOPE:-} ]]; then
 fi
 
 marks=$(mktemp -d)
+# update-to-main ends the process group this leads, git with it, when an
+# update is stopped or a read has heard what it needed; the marks folder
+# goes either way, rather than staying in /tmp after each.
+trap 'rm -rf "${marks}"' EXIT
+trap 'exit 143' TERM
 answer=0
 UPDATE_TO_MAIN_GIT_IN_SCOPE=${marks}/in-scope @systemdRun@ --scope --quiet --collect \
   -p MemoryHigh=4G -p MemoryMax=8G -p MemorySwapMax=1G -- "$0" "$@" || answer=$?
