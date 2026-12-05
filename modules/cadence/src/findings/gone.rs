@@ -85,25 +85,24 @@ pub fn takes(
     working(address, presences, logged, running, now).is_some_and(|p| p.state != "parked")
 }
 
-/// Whether any session of the machine `here` is at work at `now`, which
-/// the day asks before it reads who is on what: an address whose newest
-/// presence is this machine's and at work, as [`at_work`] reads it. One
-/// a newer presence replaced says nothing, here or moved to another
-/// machine, as it says nothing of its address; nor does a seat another
-/// machine mirrors, which says nothing of this one's.
-pub fn any_here(
+/// Whether any session is at work at `now`, which the day asks before
+/// it reads who is on what: an address whose newest presence is at
+/// work, as [`at_work`] reads it, on this machine or mirrored from
+/// another. One a newer presence replaced says nothing, as it says
+/// nothing of its address. A mirrored seat counts, since a machine whose
+/// own sessions rest while the work goes on elsewhere would otherwise
+/// never judge; one whose machine went quiet half a day ago isn't
+/// there, as [`seated`] reads it.
+pub fn anyone(
     presences: &[Presence],
-    here: &str,
     logged: &BTreeMap<String, i64>,
     running: &impl Fn(&Presence) -> bool,
     now: i64,
 ) -> bool {
-    use crate::hour::put::mirrored;
     presences
         .iter()
         .flat_map(|p| &p.addresses)
-        .filter_map(|address| working(address, presences, logged, running, now))
-        .any(|p| !mirrored(p, here))
+        .any(|address| at_work(address, presences, logged, running, now))
 }
 
 /// Whether the session `p` is the presence of is at work at `now`, as
@@ -552,11 +551,11 @@ mod tests {
         );
     }
 
-    /// A machine is at work by the newest presence of an address of its
-    /// own: not by one a newer session replaced, here or on another
-    /// machine, nor by a seat mirrored from elsewhere.
+    /// Someone is at work by the newest presence of an address, here or
+    /// mirrored from another machine: not by one a newer session
+    /// replaced, nor by a mirrored seat whose machine went quiet.
     #[test]
-    fn a_machine_is_at_work_only_by_a_newest_presence_of_its_own() {
+    fn someone_is_at_work_only_by_an_address_s_newest_presence() {
         let now = 10 * DAY;
         let stamp = |at: i64| {
             jiff::Timestamp::from_second(at)
@@ -584,34 +583,33 @@ mod tests {
             seat("MOVED1", "parked", now - 7200, false, None),
             seat("MOVED1", "listening", now, true, None),
         ];
+        let elsewhere = |address: &str, at: i64, idle: bool| {
+            seat(address, "listening", at, idle, Some("elsewhere"))
+        };
         let moved_away = [
             seat("AWAY01", "parked", now - 7200, false, Some("here")),
-            seat("AWAY01", "listening", now - 60, false, Some("elsewhere")),
+            elsewhere("AWAY01", now - 60, true),
         ];
-        let mirrored = [seat(
-            "REMOTE",
-            "listening",
-            now - 60,
-            false,
-            Some("elsewhere"),
-        )];
+        let mirrored = [elsewhere("REMOTE", now - 60, false)];
+        let gone_quiet = [elsewhere("REMOTE", now - DAY, false)];
         let mut own = replaced.to_vec();
         own.push(seat("WORKS1", "listening", now, false, None));
         let local = |p: &Presence| p.owner.as_ref().and_then(|o| o.pid) == Some(1);
         let running = |p: &Presence| seated(p, "here", now, &local);
         let logged = BTreeMap::new();
-        let busy = |all: &[Presence]| any_here(all, "here", &logged, &running, now);
+        let busy = |all: &[Presence]| anyone(all, &logged, &running, now);
         assert_eq!(
             [
                 busy(&replaced[..]),
                 busy(&moved_away[..]),
                 busy(&mirrored[..]),
+                busy(&gone_quiet[..]),
                 busy(&own[..]),
                 busy(&own[..0]),
             ],
-            [false, false, false, true, false],
-            "a replaced presence or another machine's seat read as this machine at \
-             work, or its own newest working one didn't"
+            [false, false, true, false, true, false],
+            "a replaced presence or a seat on a machine gone quiet read as someone at \
+             work, or a newest working one, here or mirrored, didn't"
         );
     }
 

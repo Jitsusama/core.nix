@@ -565,13 +565,16 @@ pub fn logs_worked(logs: &Path, since: i64) -> BTreeMap<String, i64> {
 }
 
 /// How many session logs under `logs` were written at `since` or later,
-/// so a reader can tell none written from none read as holding work.
+/// so a reader can tell none written from none read as holding work;
+/// none when `logs` can't be listed, which says nothing of how many.
 #[must_use]
-pub fn logs_since(logs: &Path, since: i64) -> usize {
-    session_logs(logs)
+pub fn logs_since(logs: &Path, since: i64) -> Option<usize> {
+    fs::read_dir(logs).ok()?;
+    let written = session_logs(logs)
         .iter()
         .filter(|(_, _, written)| *written >= since)
-        .count()
+        .count();
+    Some(written)
 }
 
 /// How much of a log's end is read first for its last work: a megabyte,
@@ -710,7 +713,9 @@ mod tests {
     /// A log's last work is its newest reply or tool result, not what a
     /// host wrote resuming it after, nor a mesh message it was given, and
     /// the newest of a session's logs says it; one written before
-    /// `since`, to the second, or holding no work, says none.
+    /// `since`, to the second, or holding no work, says none. The logs
+    /// written since are counted to the same second, and a folder that
+    /// can't be listed counts none rather than nought.
     #[test]
     fn a_session_s_log_says_when_it_last_worked_not_when_it_was_resumed() {
         let dir = tempfile::tempdir().unwrap();
@@ -751,6 +756,16 @@ mod tests {
         let worked: Vec<(String, i64)> = logs_worked(dir.path(), 0).into_iter().collect();
         let written = logs_written(dir.path())["s-resumed"];
         let since = [written, written + 1].map(|since| logs_worked(dir.path(), since).len());
+        assert_eq!(
+            [
+                logs_since(dir.path(), 0),
+                logs_since(dir.path(), written).map(|logs| logs.min(1)),
+                logs_since(dir.path(), written + 1),
+                logs_since(&dir.path().join("none"), 0),
+            ],
+            [Some(2), Some(1), Some(0), None],
+            "the logs written since were miscounted, or a folder not there counted nought"
+        );
         assert_eq!(
             (worked, since),
             (
