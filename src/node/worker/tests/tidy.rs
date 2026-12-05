@@ -107,6 +107,29 @@ async fn tidied(passes: usize, patience: Duration) -> String {
     .unwrap_or_else(|_| panic!("the node says tidy {passes} of its messages"))
 }
 
+/// Waits, at most `patience`, until the node has said `times` lines
+/// holding `words`, looking six hundred times in that, and answers
+/// with those it has said by then.
+async fn said_of(words: &str, times: usize, patience: Duration) -> Vec<String> {
+    let said = || -> Vec<String> {
+        let lines = crate::lines::said();
+        (lines.into_iter())
+            .filter(|line| line.contains(words))
+            .collect()
+    };
+    tokio::time::timeout(patience, async {
+        loop {
+            let lines = said();
+            if lines.len() >= times {
+                return lines;
+            }
+            tokio::time::sleep(patience / 600).await;
+        }
+    })
+    .await
+    .unwrap_or_else(|_| panic!("the node says {times} lines of {words:?}: {:?}", said()))
+}
+
 // On a room nothing but the harness's sweep moved a message out of the
 // top or let go of one a week old, and the node, which writes most of
 // them there, left every one where a reader lists it. As it starts,
@@ -114,7 +137,12 @@ async fn tidied(passes: usize, patience: Duration) -> String {
 // its day's folder and lets go of each a week old, at the top or in a
 // day's folder, with the folder once it is empty; one under six hours
 // old, one that reads as no message and a file that names no time
-// stay where they are.
+// stay where they are. A hold a week old goes with the rest, whether
+// or not anything ended it. A name that opens with a number said when
+// a message was sent, so a file named for a date, a count or a time
+// in seconds read as sent in 1970 and went at the first tidy: only a
+// name of a message id's whole shape, stamped in milliseconds, is one
+// the node may move or let go.
 #[tokio::test]
 async fn a_node_that_serves_workers_moves_old_messages_to_their_days_and_lets_a_weeks_go() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -142,14 +170,39 @@ async fn a_node_that_serves_workers_moves_old_messages_to_their_days_and_lets_a_
     put_in_day(&messages, &just_short, &plain);
     fs::write(messages.join("notes.json"), b"{}").expect("a file that names no time");
     fs::create_dir(messages.join("kept")).expect("a folder that is no day's");
+    let held = sent(8 * DAY, "OWN003");
+    put(&messages, &held, &json!({"intent": "hold"}));
+    let no_message = [
+        messages.join("2024-notes.json"),
+        messages.join("7.json"),
+        messages.join("20261205.json"),
+        messages.join("1795000000-OWN001-1-0000000a.json"),
+        messages.join("1795000000000-OWN001.json"),
+        messages.join("1795000000000-OWN001-one-0000000a.json"),
+        messages.join(day(&settled)).join("2024-12-05-notes.json"),
+    ];
+    for path in &no_message {
+        fs::write(path, b"{}").expect("a file named as no message is");
+    }
 
     let (stop, node) = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
     let line = tidied(1, PATIENCE).await;
 
     assert!(
-        line.contains("1 moved") && line.contains("4 a week old"),
+        line.contains(": 1 moved") && line.contains(", 5 a week old"),
         "it says how many moved and how many went: {line}"
     );
+    assert!(
+        !at_top(&messages, &held) && !in_day(&messages, &held),
+        "a hold a week old goes with the rest, though nothing ended it"
+    );
+    for path in &no_message {
+        assert!(
+            path.is_file(),
+            "a name of no message's shape is left, whatever number opens it: {}",
+            path.display()
+        );
+    }
     assert!(
         !at_top(&messages, &old) && in_day(&messages, &old),
         "one six hours old moves to its day's folder"
@@ -347,7 +400,9 @@ fn left(path: PathBuf, holds: &str, ago: i64) -> PathBuf {
 // its stead those stayed for good: a marker for every address a room
 // ever held, and a staged file for every writer that died. The node
 // lets go of exactly those: a marker naming a newer message stays, as
-// does one it can read no id in, which it says once and no more; a
+// does one it can read no id in, which it says once and no more: one
+// holding a date, a count, a time in seconds or an id cut short holds
+// no id, where each read as a message sent in 1970 and so went. A
 // staged write goes by its own time alone, only a plain file in
 // `.writing` or one at the top ending `.tmp`, never a folder, never
 // through a link, and nothing else however old.
@@ -370,6 +425,13 @@ async fn a_tidy_lets_go_of_a_weeks_old_marker_and_staged_write_and_nothing_else(
     let live = left(top(".read-NEW001"), &read_lately, old);
     let odd = left(top(".read-ODD001"), "no id at all", old);
     let empty = left(top(".read-NIL001"), "", old);
+    let dated = left(top(".read-DAT001"), "2026-11-20T05:00:00.000Z", old);
+    let seconds = left(top(".read-SEC001"), "1795000000", old);
+    let counted = left(top(".read-CNT001"), "42\n", old);
+    let cut = sent(old, "PEER01");
+    let cut = cut.rsplit_once("-1-").expect("an id's process").0;
+    let cut_short = left(top(".read-CUT001"), cut, old);
+    let no_id = [&odd, &empty, &dated, &seconds, &counted, &cut_short];
     let far_marker = left(outside.join("marker"), &sent(old, "PEER01"), old);
     let linked_marker = link_to(&far_marker, ".read-LNK001");
 
@@ -404,7 +466,7 @@ async fn a_tidy_lets_go_of_a_weeks_old_marker_and_staged_write_and_nothing_else(
             gone.display()
         );
     }
-    for kept in [&live, &odd, &empty, &under_way, &fresh, &other] {
+    for kept in (no_id.into_iter()).chain([&live, &under_way, &fresh, &other]) {
         assert!(
             kept.is_file(),
             "one newer, unread or of another kind stays: {}",
@@ -425,11 +487,198 @@ async fn a_tidy_lets_go_of_a_weeks_old_marker_and_staged_write_and_nothing_else(
     put(&messages, &sent(7 * HOUR, "OWN001"), &json!({}));
     tidied(2, Duration::from_secs(61 * 60)).await;
     let said = crate::lines::said();
-    for marker in [".read-ODD001", ".read-NIL001", ".read-LNK001"] {
+    let unread = [
+        "ODD001", "NIL001", "LNK001", "DAT001", "SEC001", "CNT001", "CUT001",
+    ];
+    for marker in unread.map(|address| format!(".read-{address}")) {
         let told = (said.iter())
-            .filter(|line| line.contains(UNREAD) && line.contains(marker))
+            .filter(|line| line.contains(UNREAD) && line.contains(&marker))
             .count();
         assert_eq!(told, 1, "a marker it can't read is said once: {marker}");
+    }
+
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+/// How a node's line begins where a tidy let nothing go, the newest
+/// message being over a week old by its clock.
+const LATE: &str = "nothing of the mesh's messages is tidied";
+
+// A week is counted from the node's own clock, so one whose clock led
+// by a week let go of every message the mesh held in one tidy, and of
+// every marker with them. Where the newest message is itself over a
+// week old by that clock, either nothing was sent for a week or the
+// clock is wrong, and the node can't tell which: it moves nothing and
+// lets nothing go, and says so once, until a newer message is there.
+// The newest is of those at the top, or of the latest day's folder
+// where the top holds none.
+#[tokio::test(start_paused = true)]
+async fn a_tidy_lets_nothing_go_where_the_newest_message_is_over_a_week_old() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let plain = json!({});
+    let (messages, store) = mesh(dir.path());
+    let newest = sent(7 * DAY + HOUR, "OWN001");
+    put(&messages, &newest, &plain);
+    let older = sent(9 * DAY, "OWN001");
+    put(&messages, &older, &plain);
+    let settled = sent(10 * DAY, "OWN001");
+    put_in_day(&messages, &settled, &plain);
+    let marker = left(messages.join(".read-OLD001"), &sent(8 * DAY, "PEER01"), 0);
+    let staged = left(messages.join("left.tmp"), "{}", 8 * DAY);
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let at_top_old = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
+
+    let bare_top = dir.path().join("bare");
+    fs::create_dir(&bare_top).expect("a folder for a mesh whose top holds no message");
+    let (in_days, days_store) = mesh(&bare_top);
+    let moved_long_ago = sent(9 * DAY, "OWN001");
+    put_in_day(&in_days, &moved_long_ago, &plain);
+    let days_marker = left(in_days.join(".read-OLD001"), &sent(8 * DAY, "PEER01"), 0);
+    let days_socket = bare_top.join("mycelium").join("work.sock");
+    let in_days_old = alone_with(
+        &days_store,
+        &days_socket,
+        worker_beside(&bare_top, own_uid()),
+    );
+
+    said_of(LATE, 2, PATIENCE).await;
+    let all_stay = || {
+        at_top(&messages, &newest)
+            && at_top(&messages, &older)
+            && in_day(&messages, &settled)
+            && marker.is_file()
+            && staged.is_file()
+            && in_day(&in_days, &moved_long_ago)
+            && days_marker.is_file()
+    };
+    assert!(all_stay(), "nothing is moved or let go");
+
+    // An hour on each finds the same, and says no more of it.
+    tokio::time::sleep(Duration::from_secs(61 * 60)).await;
+    assert!(all_stay(), "nor an hour on");
+    assert_eq!(
+        said_of(LATE, 2, PATIENCE).await.len(),
+        2,
+        "each node says it once, not each hour"
+    );
+
+    // A message sent since shows the week is a week.
+    let fresh = sent(HOUR, "OWN001");
+    put(&messages, &fresh, &plain);
+    let line = tidied(1, Duration::from_secs(61 * 60)).await;
+    assert!(
+        line.contains(", 3 a week old") && line.contains(", 2 old markers"),
+        "with a newer message there, what is a week old goes: {line}"
+    );
+    assert!(
+        at_top(&messages, &fresh) && !at_top(&messages, &newest) && !marker.exists(),
+        "and only that"
+    );
+    assert!(
+        in_day(&in_days, &moved_long_ago) && days_marker.is_file(),
+        "the mesh nothing newer came to is left as it was"
+    );
+
+    for (stop, node) in [at_top_old, in_days_old] {
+        let _ = stop.send(());
+        node.await.expect("the node's task").expect("the node ends");
+    }
+}
+
+// The node named at most sixteen unread markers a tidy, the first
+// sixteen the folder listed, before asking which it had named already.
+// A marker it can't read is left, so each hour listed the same sixteen,
+// all named, and a seventeenth was never said: many at once is what a
+// marker format the node can't read looks like, and the log showed
+// sixteen and stopped. It names sixteen it hasn't yet at each tidy,
+// each once, up to 256 in all.
+#[tokio::test(start_paused = true)]
+async fn a_node_names_sixteen_more_unread_markers_each_tidy_up_to_256() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let (messages, store) = mesh(dir.path());
+    for marker in 0..260 {
+        fs::write(messages.join(format!(".read-N{marker:05}")), "no id").expect("a marker");
+    }
+    let (stop, node) = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
+
+    let first = said_of(UNREAD, 16, PATIENCE).await;
+    assert_eq!(first.len(), 16, "sixteen as it starts");
+    let second = said_of(UNREAD, 17, Duration::from_secs(61 * 60)).await;
+    assert_eq!(second.len(), 32, "sixteen more an hour on");
+    let all = said_of(UNREAD, 256, Duration::from_secs(20 * 60 * 60)).await;
+    tokio::time::sleep(Duration::from_secs(3 * 60 * 60)).await;
+    let said = said_of(UNREAD, 256, PATIENCE).await;
+    assert_eq!(said.len(), 256, "and no more of any past 256");
+    let named: std::collections::BTreeSet<&String> = all.iter().collect();
+    assert_eq!(named.len(), 256, "each is said once");
+
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+/// What a node's line says of the files a tidy was refused.
+const REFUSED: &str = "couldn't read, move or let go of";
+
+// A tidy that was refused a file said nothing of it: a message it
+// couldn't move, a staged write it couldn't unlink, each hour again.
+// A marker it was refused the reading of it said "names no message",
+// which sends whoever reads the log after the wrong fault. The node
+// counts what it was refused and says the first with its reason, and
+// keeps "names no message" for a marker it read.
+#[tokio::test]
+async fn a_tidy_says_what_it_was_refused_and_why() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let (messages, store) = mesh(dir.path());
+    let mode = |path: &Path, mode: u32| {
+        fs::set_permissions(path, fs::Permissions::from_mode(mode)).expect("its mode is set");
+    };
+
+    // Its day's folder can't be made or opened: a file has the name.
+    let unmoved = sent(7 * HOUR, "OWN001");
+    put(&messages, &unmoved, &json!({}));
+    fs::write(messages.join(day(&unmoved)), b"").expect("a file named as a day");
+    // What only an account that is refused nothing can read or unlink.
+    let refused_by_mode = own_uid() != 0;
+    let shut = left(messages.join(".read-SHUT01"), &sent(8 * DAY, "PEER01"), 0);
+    let writing = messages.join(".writing");
+    fs::create_dir(&writing).expect("the folder writes are staged in");
+    let stuck = left(writing.join("a.json.1.2"), "{}", 8 * DAY);
+    if refused_by_mode {
+        mode(&shut, 0o000);
+        mode(&writing, 0o555);
+    }
+
+    let (stop, node) = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
+    let lines = said_of(REFUSED, 1, PATIENCE).await;
+    mode(&writing, 0o755);
+
+    let line = &lines[0];
+    let refused = if refused_by_mode { 3 } else { 1 };
+    assert!(
+        line.contains(&format!("{REFUSED} {refused} of its files")),
+        "it counts what it was refused: {line}"
+    );
+    assert!(at_top(&messages, &unmoved), "what it couldn't move stays");
+    if refused_by_mode {
+        assert!(
+            line.contains(".read-SHUT01") && line.contains("couldn't be read: "),
+            "and says the first with its reason: {line}"
+        );
+        assert!(shut.is_file() && stuck.is_file(), "each is left");
+        let said = crate::lines::said();
+        assert!(
+            !said.iter().any(|line| line.contains(UNREAD)),
+            "a marker it couldn't read isn't said to name no message: {said:?}"
+        );
+    } else {
+        assert!(
+            line.contains(&day(&unmoved)) && line.contains("couldn't be opened: "),
+            "and says the first with its reason: {line}"
+        );
     }
 
     let _ = stop.send(());
