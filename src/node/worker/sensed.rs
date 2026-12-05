@@ -104,10 +104,10 @@ pub(super) async fn keep<S: Store>(
                 // Why is the same whichever it is, so the asker learns
                 // nothing of the cell; the log says which.
                 Ok(Response::Unheld(_)) if shared.senses_here_as(&read.cell) => {
-                    refused(Some(&hold), "here senses that it isn't known to run")
+                    refused(Some(&hold), "here senses that it isn't known to run");
                 }
                 Ok(Response::Unheld(_)) => {
-                    refused(Some(&hold), "senses by an address no cell here senses by")
+                    refused(Some(&hold), "senses by an address no cell here senses by");
                 }
                 _ => {}
             }
