@@ -350,6 +350,20 @@ mod tests {
         assert!(!lives.use_for(&json!({"to": ["@SAK9FZ"]}), |_: &str| None));
     }
 
+    /// Where kestrel's one session lists `kestrels` and osprey's
+    /// `ospreys`, as kestrel's link, a worker's, judges.
+    fn listing(kestrels: &str, ospreys: &str) -> Lives {
+        Lives::of(
+            &[
+                presence("kestrel-1", Some("kestrel"), json!({"groups": [kestrels]})),
+                presence("osprey-1", Some("osprey"), json!({"groups": [ospreys]})),
+            ],
+            "kestrel",
+            true,
+            NOW,
+        )
+    }
+
     // The owner's note on #819: a worker's socket keeps a group as
     // the mesh writes it, and the link matched one by its letters as
     // they were said, lower case. The mesh reads `.` and `/` alike
@@ -358,39 +372,73 @@ mod tests {
     // elsewhere, spelled it the other, and heard none of it.
     #[test]
     fn a_group_is_matched_as_the_mesh_writes_it_however_it_is_spelled() {
-        let lives = |kestrels: &str, ospreys: &str| {
-            Lives::of(
-                &[
-                    presence("kestrel-1", Some("kestrel"), json!({"groups": [kestrels]})),
-                    presence("osprey-1", Some("osprey"), json!({"groups": [ospreys]})),
-                ],
-                "kestrel",
-                true,
-                NOW,
-            )
-        };
         let none = |_: &str| None;
         let to = |group: &str| json!({"to": [group]});
 
-        let dotted = lives("#Repo.Mycelium", "#repo/mycelium");
+        let dotted = listing("#Repo.Mycelium", "#repo/mycelium");
         assert!(dotted.use_for(&to("#repo/mycelium"), none), "a member");
         assert!(dotted.use_for(&to("#REPO.MYCELIUM"), none), "a member");
         assert!(dotted.use_for(&to("#repo"), none), "one above its group");
-        let slashed = lives("#repo/mycelium", "#repo.mycelium");
+        let slashed = listing("#repo/mycelium", "#repo.mycelium");
         assert!(slashed.use_for(&to("#Repo.Mycelium"), none), "a member");
 
         // One only another machine's session lists is still held back,
-        // however either spells it.
-        let elsewhere = lives("#harness", "#Repo.Mycelium");
+        // however either spells it: the first by how a presence is
+        // read, the second by how a target is too.
+        let elsewhere = listing("#harness", "#Repo.Mycelium");
         assert!(!elsewhere.use_for(&to("#repo/mycelium"), none));
-        assert!(!elsewhere.use_for(&to("#repo.mycelium"), none));
+        assert!(
+            !elsewhere.use_for(&to("#repo.mycelium"), none),
+            "a target is read as a presence's group is"
+        );
+    }
 
-        // A word the mesh reads no group in is matched by its letters,
-        // lower case, as before; and a letter that only Unicode folds
-        // into another is no spelling of that group.
-        let odd = lives("#Odd Word", "#\u{212a}in");
-        assert!(odd.use_for(&to("#odd word"), none));
-        let kelvin = lives("#\u{212a}in", "#kin");
-        assert!(!kelvin.use_for(&to("#kin"), none), "no member of #kin");
+    // Our round on #850 (F25 to F31): the rule first read a group
+    // through the mesh and kept the letters of any word it read none
+    // in, of a peer's own, and of one beyond ASCII. A word kept so and
+    // one rewritten no longer met, so some that matched before
+    // stopped; and the mesh and a worker's socket fold by Unicode,
+    // which the link refused. It is one rule for every word. In each
+    // row osprey lists what makes the group known, so a miss at
+    // kestrel is held back and no row passes as known nowhere.
+    #[test]
+    fn every_word_is_matched_by_the_one_rule_a_group_to_the_mesh_or_not() {
+        let none = |_: &str| None;
+        let to = |group: &str| json!({"to": [group]});
+        // What kestrel lists, what osprey lists, what is sent to, and
+        // whether kestrel's link uses it.
+        let rows = [
+            // No group to the mesh: by its letters, lower case.
+            ("#Odd Word", "#odd word", "#odd word", true),
+            ("#harness", "#Odd Word", "#odd word", false),
+            ("#odd word", "#odd word", "#ODD Word", true),
+            // Nor is its `.` told from its `/`.
+            ("#Odd Word.x", "#odd word/x", "#odd word/x", true),
+            // One under a group, itself no group to the mesh, is under
+            // it still, as it was by its letters.
+            ("#a.b/c d", "#a.b", "#a.b", true),
+            ("#a.b/caf\u{e9}", "#a/b", "#A.B", true),
+            // A peer's own spelled as a group is matched as any is.
+            ("#peer.abc", "#peer/abc", "#Peer/ABC", true),
+            ("#harness", "#peer.abc", "#peer/abc", false),
+            ("#peer.abc/x", "#peer/abc", "#peer.abc", true),
+            // An address listed as a group is under no group.
+            ("@a.b", "#peer/a/b", "#peer/a", false),
+            // A quest named down another's chain, dotted.
+            ("#Quest.root.4uhc5q", "#quest/4uhc5q", "#quest/4uhc5q", true),
+            // Case folds as the mesh folds it, by Unicode: the Kelvin
+            // sign is a `k` there, in a presence and in a target.
+            ("#\u{212a}in", "#kin", "#kin", true),
+            ("#kin", "#kin", "#\u{212a}in", true),
+            ("#harness", "#\u{212a}in", "#kin", false),
+        ];
+        for (kestrels, ospreys, sent, used) in rows {
+            let lives = listing(kestrels, ospreys);
+            assert_eq!(
+                lives.use_for(&to(sent), none),
+                used,
+                "kestrel lists {kestrels}, osprey {ospreys}, sent to {sent}"
+            );
+        }
     }
 }
