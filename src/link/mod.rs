@@ -20321,6 +20321,87 @@ mod tests {
         );
     }
 
+    // The owner's ruling on row 30 (c), 5 December 2026: a way in that
+    // pins the first name said let a machine new to it say the name of
+    // one the store knows, and so speak for that machine's sessions or,
+    // as a worker, take the place of a home node's stubs of them.
+    #[test]
+    fn a_way_in_pins_no_name_the_store_already_knows() {
+        let store = Memory::default();
+        let lane = |session: &str| json!({"session": session, "addresses": [], "groups": []});
+        store
+            .put_machine(&tern_undeclared())
+            .expect("tern said what it is");
+        store
+            .put_presence("gull01", "kestrel", &lane("gull01"))
+            .expect("a session held of kestrel");
+        let mut stub = lane("tide01");
+        stub[stubs::RELAYED_FROM] = json!("osprey");
+        store
+            .put_presence("tide01", "home", &stub)
+            .expect("a home node's stub of osprey's session");
+        let way = "lent-link lent-1";
+        for known in ["tern", "kestrel", "osprey"] {
+            let named = OnceLock::new();
+            let refused = pinned(&store, Some(&named), Some(way), known)
+                .expect_err("a name the store knows isn't a new way in's to say");
+            assert_eq!(
+                refused.kind(),
+                io::ErrorKind::PermissionDenied,
+                "it is refused: {refused}"
+            );
+            let why = format!("over {way} said hello as {known}, which this node knows as ");
+            assert!(refused.to_string().contains(&why), "it says why: {refused}");
+            assert_eq!(named.get(), None, "{known} was pinned to a way new to it");
+            assert_eq!(store.named_over(way), None, "{known} was kept under it");
+            assert_eq!(
+                store.link_refused(known),
+                None,
+                "the machine known as {known} was marked refused for another's hello"
+            );
+        }
+        // A name new to the store is pinned as ever, and once kept under
+        // its way in it is that way's to say after the node starts again
+        // and knows it only from its store, and no other way's.
+        pinned(&store, Some(&OnceLock::new()), Some(way), "skiff").expect("a new name is pinned");
+        store
+            .put_machine(&facts::measure("skiff", &facts::Sources::nowhere()))
+            .expect("skiff said what it is");
+        pinned(&store, Some(&OnceLock::new()), Some(way), "skiff")
+            .expect("the way that reached skiff before says its name again");
+        pinned(
+            &store,
+            Some(&OnceLock::new()),
+            Some("lent-link lent-2"),
+            "skiff",
+        )
+        .expect_err("another way in is new to skiff");
+        // The way that reached skiff says no other known name: it is
+        // the name kept under it that lets a known machine by, not that
+        // something was.
+        pinned(&store, Some(&OnceLock::new()), Some(way), "tern")
+            .expect_err("skiff's way in is new to tern");
+        assert_eq!(
+            store.named_over(way).as_deref(),
+            Some("skiff"),
+            "the way keeps the name it reached"
+        );
+        // A machine named ahead, as one the node made is, is held to
+        // that name whatever the store knows of it, and keeps it under
+        // its way, so another way by the same program and place, as a
+        // links file's line for it, reaches it too.
+        let (made, named) = ("maker-link made-1", OnceLock::from("tern".to_owned()));
+        pinned(&store, Some(&named), Some(made), "tern").expect("tern may say its own name");
+        pinned(&store, Some(&OnceLock::new()), Some(made), "tern")
+            .expect("a second way by the program and place that reach tern");
+        // A line of the SSH file pins a first name and is kept by none:
+        // its far end is proven by its host key, so a machine known
+        // already says its name over it, as each must once the node
+        // has started again.
+        pinned(&store, Some(&OnceLock::new()), None, "tern")
+            .expect("an SSH line's machine may be one the store knows");
+    }
+
     // The name a given way in pinned lived in memory alone, so a node
     // started again knew no machine by it till a link over it came up,
     // and a machine stopped meanwhile never brings one up.
