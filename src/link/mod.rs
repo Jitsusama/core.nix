@@ -30025,16 +30025,48 @@ mod tests {
 
     /// What skiff, a room, answers a start tern asks it marked as the
     /// person's carry, and what skiff's node was asked to start, if it
-    /// was: the machine it is from, the start, and whether the end says
-    /// a key proved that machine. tern declares that it `costs` money,
-    /// as a room does, or that it doesn't; skiff's end judges tern by
-    /// `membership` over a connection as `shaped` makes it, and answers
-    /// the gates of a worker named wren where `gated`.
+    /// was, as [`a_room_asked`] tells both.
     async fn a_start_asked_of_a_room(
         membership: impl Membership + 'static,
         shaped: impl FnOnce(Connection) -> Connection + Send + 'static,
-        (costs, gated): (bool, bool),
+        declaring: (bool, bool),
     ) -> (Reply, Option<(String, Start, bool)>) {
+        let (mut answers, relayed) = a_room_asked(membership, shaped, declaring, Vec::new()).await;
+        (answers.remove(&1).expect("its start is answered"), relayed)
+    }
+
+    /// All a worker asks past its start, as [`a_workers_frames`] numbers
+    /// it, a steer 2, an update 3, a run 4, a carry 5 and an end 6, and a
+    /// build to take, 7.
+    fn all_else_a_worker_asks() -> Vec<Frame> {
+        let mut asks: Vec<Frame> = a_workers_frames("QEST-20261013-4UHC5Q", "none")
+            .into_iter()
+            .skip(7)
+            .collect();
+        asks.push(Frame::Take {
+            ask: 7,
+            from: "tern".to_owned(),
+            kind: crate::take::Kind::Harness,
+            path: PathBuf::from("/nix/store/none"),
+        });
+        asks
+    }
+
+    /// What skiff, a room, answers a start numbered 1 that tern asks
+    /// it marked as the person's carry, and each of `also`, said after
+    /// it, a run by why it failed; and what skiff's node was asked to
+    /// start, if it was: the machine it is from, the start, and whether
+    /// the end says a key proved that machine. tern declares that it
+    /// `costs` money, as a room does, or that it doesn't; skiff's end
+    /// judges tern by `membership` over a connection as `shaped` makes
+    /// it, and answers the gates of a worker named wren where
+    /// `answers_gates`.
+    async fn a_room_asked(
+        membership: impl Membership + 'static,
+        shaped: impl FnOnce(Connection) -> Connection + Send + 'static,
+        (costs, answers_gates): (bool, bool),
+        also: Vec<Frame>,
+    ) -> (BTreeMap<u64, Reply>, Option<(String, Start, bool)>) {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let kept = dir.path().to_owned();
         std::fs::write(
@@ -30042,7 +30074,7 @@ mod tests {
             serde_json::to_vec(&declares(true)).expect("a declaration"),
         )
         .expect("what skiff declares is written");
-        let gates = gated.then(|| {
+        let gates = answers_gates.then(|| {
             let listed = kept.join("answers-for");
             std::fs::write(&listed, "wren\n").expect("the list written");
             Arc::new(Gates::new(PathBuf::from("/bin/sh"), listed).expect("the gates"))
@@ -30074,21 +30106,31 @@ mod tests {
                 .expect("a start");
         let mut frames = tern_opening(Some(declares(costs)));
         frames.push(Frame::Start { ask: 1, start });
+        let asked = 1 + also.len();
+        frames.extend(also);
         says(&mut far_writing, &frames).await;
+        let mut answers = BTreeMap::new();
         let answered = async {
-            loop {
+            while answers.len() < asked {
                 let line = lines.next_line().await.expect("the pipe reads");
                 let line = line.expect("skiff answers");
-                if let Frame::Started { ask: 1, reply } =
-                    serde_json::from_str::<Frame>(&line).expect("a frame")
-                {
-                    break reply;
+                match serde_json::from_str::<Frame>(&line).expect("a frame") {
+                    Frame::Started { ask, reply } => {
+                        answers.insert(ask, reply);
+                    }
+                    Frame::Ran {
+                        ask,
+                        ran: Ran::Failed(why),
+                    } => {
+                        answers.insert(ask, Err(why));
+                    }
+                    _ => {}
                 }
             }
         };
-        let reply = tokio::time::timeout(PATIENCE, answered)
+        tokio::time::timeout(PATIENCE, answered)
             .await
-            .expect("skiff answers the start in time");
+            .expect("skiff answers each ask in time");
         skiff_end.abort();
         // A start handed on is answered only once the node answered it,
         // so what the node was asked is all heard by now.
@@ -30103,7 +30145,23 @@ mod tests {
                 relayed = Some((from, start, proven));
             }
         }
-        (reply, relayed)
+        (answers, relayed)
+    }
+
+    /// What skiff answers a sibling whose start its node answered as
+    /// `handed_on` says and [`all_else_a_worker_asks`]: all else
+    /// refused as a worker's is.
+    fn the_start_alone(handed_on: &Reply) -> BTreeMap<u64, Reply> {
+        let refused = |does: &str| Err(format!("skiff {does} a worker"));
+        BTreeMap::from([
+            (1, handed_on.clone()),
+            (2, refused("takes no steers from")),
+            (3, refused("updates nothing for")),
+            (4, refused("runs nothing for")),
+            (5, refused("carries nothing for")),
+            (6, refused("ends nothing for")),
+            (7, refused("takes no build for")),
+        ])
     }
 
     /// A connection as this node's dial of a line of its SSH file makes
@@ -30136,19 +30194,16 @@ mod tests {
             "never marked as the person's carry, which no room's word makes it"
         );
 
-        // A room that answers gates for workers answers a sibling by
-        // them, as it did: its whole start stays refused.
-        let (reply, relayed) = a_start_asked_of_a_room(proven(), |end| end, (true, true)).await;
+        // All else a proven sibling asks stays refused, as a worker's
+        // is: its start alone is let in.
+        let (answers, relayed) =
+            a_room_asked(proven(), |end| end, (true, false), all_else_a_worker_asks()).await;
         assert_eq!(
-            reply,
-            Err(
-                "skiff starts nothing for a worker but a gate or lend it answers: this machine \
-                 answers no such ask for it (unlisted)"
-                    .to_owned()
-            ),
-            "a room answering gates answers a proven sibling by them"
+            answers,
+            the_start_alone(&handed_on),
+            "a proven sibling steers, updates, runs, carries, ends and hands nothing"
         );
-        assert!(relayed.is_none(), "and hands its node nothing");
+        assert!(relayed.is_some(), "and skiff's node is asked its start");
 
         // A machine skiff borrowed is a worker by its way in, never a
         // sibling, though both declare themselves workers.
@@ -30182,6 +30237,38 @@ mod tests {
             "as from a machine a key proved, so its fence is taken as its sibling's is"
         );
         assert!(!start.carries, "and never marked as the person's carry");
+
+        // All else a sibling dialled so asks stays refused, as a
+        // worker's is: its start alone is let in.
+        let (answers, relayed) = a_room_asked(
+            member("skiff"),
+            dialled_by_a_line,
+            (true, false),
+            all_else_a_worker_asks(),
+        )
+        .await;
+        assert_eq!(
+            answers,
+            the_start_alone(&handed_on),
+            "a sibling dialled so steers, updates, runs, carries, ends and hands nothing"
+        );
+        assert!(relayed.is_some(), "and skiff's node is asked its start");
+
+        // An end that answers gates for workers, as only one its node
+        // dialled does, answers a sibling by them, as it did: its whole
+        // start stays refused.
+        let (reply, relayed) =
+            a_start_asked_of_a_room(member("skiff"), dialled_by_a_line, (true, true)).await;
+        assert_eq!(
+            reply,
+            Err(
+                "skiff starts nothing for a worker but a gate or lend it answers: this machine \
+                 answers no such ask for it (unlisted)"
+                    .to_owned()
+            ),
+            "an end answering gates answers a sibling it dialled by them"
+        );
+        assert!(relayed.is_none(), "and hands its node nothing");
 
         // A room neither let in by its key nor dialled over such a line
         // is refused, and told why.
