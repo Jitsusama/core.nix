@@ -1528,10 +1528,14 @@ A worker is served only the quests given to it, and nothing it writes
 of one is taken, unless it was given to write: `mycelium share QEST-...
 --to MACHINE --wait --write` marks it so in `given`, and sharing it
 again to that machine without `--write` leaves it marked so, since a
-share that says nothing of writing takes none back: `mycelium unshare
-QEST-... --from MACHINE` takes the quest back, writing and all. Of a
-quest given to write, the files of its record the worker holds other
-than this machine's copy are asked for whole, eight at a time and the
+share that says nothing of writing takes none back: `--read` in
+`--write`'s place takes the writing back and leaves the quest to
+read, and `mycelium unshare QEST-... --from MACHINE` takes the quest
+back, writing and all. The share's answer says which stands, as
+`writing`, and a share that leaves a machine writing says on stderr
+that it does. Of a quest given to write, the files of its record the
+worker holds other than this machine's copy are asked for whole,
+eight at a time and the
 rest each in its turn as one comes, and nothing it sends unasked or
 past 16 MiB is staged. No more than 10,000 of a quest's files wait
 their turn, and one past that is asked once the worker says it again.
@@ -2263,6 +2267,15 @@ the quest was offered:
   answered alike is counted, so the time round a silent look counts
   toward neither the 5 seconds without a link nor the 30 with one,
   and starts neither over.
+
+Either line says too what the share left of the machine's writing,
+as `writing`, where there is any to speak of: `given` where the
+machine writes the quest, by `--write` on this share or on one before
+it, and `taken-back` where `--read` took its writing back. Stderr
+says writing taken back as well, and writing left standing by a share
+with neither flag. A machine that only read the quest before the
+share and does still is said no `writing`, nor is one the share
+couldn't give the quest to.
 
 ## Carrying a Quest
 
