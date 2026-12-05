@@ -359,7 +359,7 @@ async fn a_tidy_lets_go_of_a_weeks_old_marker_and_staged_write_and_nothing_else(
     fs::create_dir(&outside).expect("a folder outside the messages'");
     let old = 8 * DAY;
     let top = |name: &str| messages.join(name);
-    let link = |to: &Path, name: &str| {
+    let link_to = |to: &Path, name: &str| {
         std::os::unix::fs::symlink(to, top(name)).expect("a link at the top");
         top(name)
     };
@@ -370,7 +370,7 @@ async fn a_tidy_lets_go_of_a_weeks_old_marker_and_staged_write_and_nothing_else(
     let odd = left(top(".read-ODD001"), "no id at all", old);
     let empty = left(top(".read-NIL001"), "", old);
     let far_marker = left(outside.join("marker"), &sent(old, "PEER01"), old);
-    let linked_marker = link(&far_marker, ".read-LNK001");
+    let linked_marker = link_to(&far_marker, ".read-LNK001");
 
     let writing = top(".writing");
     fs::create_dir(&writing).expect("the folder writes are staged in");
@@ -386,15 +386,15 @@ async fn a_tidy_lets_go_of_a_weeks_old_marker_and_staged_write_and_nothing_else(
     fs::create_dir(&folder).expect("a folder named as a staged write");
     touched(&folder, old);
     let far = left(outside.join("far.tmp"), "{}", old);
-    let linked = link(&far, "linked.tmp");
+    let linked = link_to(&far, "linked.tmp");
     let other = left(top("notes.txt"), "kept", old);
 
     let (stop, node) = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
-    let line = tidied(1, PATIENCE).await;
+    let words = tidied(1, PATIENCE).await;
 
     assert!(
-        line.contains("4 old markers and staged writes"),
-        "it says how many it let go: {line}"
+        words.contains("4 old markers and staged writes"),
+        "it says how many it let go: {words}"
     );
     for gone in [&stale, &dropped, &old_way, &own] {
         assert!(
