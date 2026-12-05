@@ -2049,21 +2049,11 @@ fn nearly_full_a_delete_that_frees_too_little_rests_the_next_four_times_as_long(
     let mut guard = store.guard(store.config("100%", "100%"));
     store.step_until(&mut guard, |_| !free.exists());
     assert!(held.exists(), "a temporary root holds it");
-    // The room is measured on the builder's own disk, which other work can
-    // free a GiB of meanwhile, and then the delete paid.
-    let freed = store
-        .passes()
-        .iter()
-        .filter_map(|pass| pass["freed"].as_u64())
-        .sum::<u64>();
-    assert!(
-        freed < disk_guard::band::DELETE_PAYS,
-        "the builder's disk freed {freed} bytes beside the delete, so it paid"
-    );
     // The process ends, which would bring a delete of what it held at once
-    // nearly full; but the delete before took 4 KiB by the listing and no
-    // measured room in its two seconds and more, so the next waits eight
-    // from its end, and six on is within that.
+    // nearly full; but the delete before took 4 KiB by the listing in its
+    // two seconds and more, so the next waits eight from its end, and six
+    // on is within that. The listing judges it, not the room measured on
+    // the builder's own disk, which other work moves.
     fs::remove_file(&root).unwrap();
     step_later(&mut guard, 6.0, &CALM);
     assert!(

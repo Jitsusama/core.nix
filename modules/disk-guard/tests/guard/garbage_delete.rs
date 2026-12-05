@@ -286,7 +286,7 @@ fn nearly_full_deletes_are_spaced_after_one_that_freed_too_little_but_not_critic
 #[test]
 fn only_a_delete_made_nearly_full_that_took_little_starts_the_rest_and_one_that_pays_ends_it() {
     use disk_guard::band::{Band, DELETE_PAYS, unpaid_after};
-    let little = Some((4096, 0));
+    let little = Some(4096);
     assert!(
         unpaid_after(false, Band::NearlyFull, little),
         "a nearly full delete that took little left the next unrested"
@@ -302,20 +302,15 @@ fn only_a_delete_made_nearly_full_that_took_little_starts_the_rest_and_one_that_
         );
     }
     assert!(
-        !unpaid_after(true, Band::NearlyFull, Some((DELETE_PAYS, 0))),
-        "a delete the listing sized at the floor, measuring little under a writer, kept the rest"
+        !unpaid_after(true, Band::NearlyFull, Some(DELETE_PAYS)),
+        "a delete the listing sized at the floor kept the rest"
     );
     assert!(
-        !unpaid_after(true, Band::NearlyFull, Some((4096, DELETE_PAYS))),
-        "a delete that freed the floor, measured, kept the rest"
+        unpaid_after(false, Band::NearlyFull, Some(DELETE_PAYS - 1)),
+        "just under the floor paid"
     );
-    let under = DELETE_PAYS - 1;
-    assert!(
-        unpaid_after(false, Band::NearlyFull, Some((under, under))),
-        "just under the floor both ways paid"
-    );
-    // A delete that failed, was refused or put off took nothing, and so says
-    // nothing of what the garbage frees.
+    // A delete that failed, was refused, put off or held whole by temporary
+    // roots took nothing, and so says nothing of what the garbage frees.
     assert!(
         unpaid_after(true, Band::NearlyFull, None),
         "a pass whose delete took nothing ended the rest"
@@ -324,4 +319,26 @@ fn only_a_delete_made_nearly_full_that_took_little_starts_the_rest_and_one_that_
         !unpaid_after(false, Band::NearlyFull, None),
         "a pass whose delete took nothing started a rest, blaming what the guard doesn't take"
     );
+}
+
+#[test]
+fn a_rest_for_little_is_four_times_the_delete_at_most_half_an_hour_and_one_short_of_it_isnt_cut() {
+    use disk_guard::band::{DELETE_REST, UNPAID_LONGEST_REST, delete_rest};
+    crate::assert_exactly(delete_rest(2.0, true), 8.0);
+    crate::assert_exactly(delete_rest(449.0, true), 1796.0);
+    crate::assert_exactly(delete_rest(1800.0, true), UNPAID_LONGEST_REST);
+    crate::assert_exactly(UNPAID_LONGEST_REST, 1800.0);
+    // Short of nearly full a delete that ran to its limit rests its four
+    // times, a fifth of the store's time, however long that is.
+    crate::assert_exactly(delete_rest(1800.0, false), DELETE_REST * 1800.0);
+    crate::assert_exactly(DELETE_REST, 4.0);
+}
+
+#[test]
+fn a_rest_for_little_is_said_as_it_begins_and_not_again_while_it_holds() {
+    use disk_guard::band::rest_begins;
+    assert!(rest_begins(false, true), "a rest began unsaid");
+    assert!(!rest_begins(true, true), "said again while it held");
+    assert!(!rest_begins(true, false), "said as it ended");
+    assert!(!rest_begins(false, false), "said with no rest");
 }

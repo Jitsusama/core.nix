@@ -288,7 +288,8 @@ pub struct Reclaim<'a> {
 #[derive(Clone, Copy, Debug, Default)]
 #[expect(
     clippy::struct_excessive_bools,
-    reason = "each is a fact of its own about a pass's deletes; `for_little` qualifies `spaced`"
+    reason = "each is a fact of its own about a pass's deletes; `little` and `goes_on` qualify \
+              `spaced`"
 )]
 pub struct Deletes {
     /// How long the last delete Nix ran this pass took, in seconds: the
@@ -300,8 +301,9 @@ pub struct Deletes {
     /// a pass of another kind may meet it, and nothing else would.
     pub again: bool,
     /// What the listing sized the garbage this pass's deletes took at, when
-    /// one took some: a delete that failed, was refused or put off takes
-    /// none, and so says nothing of what the store's garbage frees.
+    /// Nix ran and took some: a delete that failed, was refused, put off or
+    /// held whole by temporary roots takes none, and so says nothing of
+    /// what the store's garbage frees.
     pub listed: Option<u64>,
     /// Whether garbage was kept for another process writing Nix's
     /// database, which ends a pass reaching for room whatever spaced it:
@@ -316,13 +318,30 @@ pub struct Deletes {
     /// for or a user daemon's ask names: a garbage pass aims for healthy
     /// whatever the disk reads, and any account may ask in any band.
     spaced: bool,
-    /// Whether they're spaced only as the last delete freed too little on
-    /// a nearly full disk, so garbage kept for that rest doesn't end a pass
+    /// Whether they're spaced only as the deletes before took too little on
+    /// a nearly full disk, so a batch the listing sizes at [`DELETE_PAYS`]
+    /// or more isn't spaced at all, since it isn't the little the rest is
+    /// for, whoever asked.
+    little: bool,
+    /// Whether garbage kept for that rest for little doesn't end a pass
     /// reaching for room: what else it would take is what the disk needs
-    /// when its garbage frees so little. A batch the listing sizes at
-    /// [`DELETE_PAYS`] or more isn't spaced at all then, since it isn't the
-    /// little the rest is for.
-    for_little: bool,
+    /// when its garbage frees so little. An account's ask keeps none of
+    /// this, as it reads any answer but `waiting` as its garbage taken.
+    goes_on: bool,
+}
+
+/// How a pass's deletes meet a nearly full disk's rest for little.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ForLittle {
+    /// They aren't spaced only for little: short of nearly full, or not
+    /// spaced at all.
+    No,
+    /// Spaced only for little, garbage kept for it still ends a pass
+    /// reaching for room, as an account's ask does.
+    Waits,
+    /// Spaced only for little, a pass reaching for room goes on past the
+    /// garbage kept for it, as the guard's own passes do.
+    GoesOn,
 }
 
 /// Another filesystem the guard watches, as it was when a pass began.
@@ -439,13 +458,14 @@ impl<'a> Reclaim<'a> {
     /// For a pass on a store whose disk the guard last measured short of
     /// nearly full, or nearly full after a delete that freed too little,
     /// `spaced`, which spaces its deletes, and begun while the guard rests
-    /// after its last delete, `resting`; `for_little` when only that
-    /// delete spaces them.
+    /// after its last delete, `resting`; `little` says how it meets a rest
+    /// only for deletes that took too little.
     #[must_use]
-    pub fn spacing_deletes(mut self, spaced: bool, resting: bool, for_little: bool) -> Self {
+    pub fn spacing_deletes(mut self, spaced: bool, resting: bool, little: ForLittle) -> Self {
         self.deletes.spaced = spaced;
         self.deletes.resting = resting;
-        self.deletes.for_little = spaced && for_little;
+        self.deletes.little = spaced && little != ForLittle::No;
+        self.deletes.goes_on = spaced && little == ForLittle::GoesOn;
         self
     }
 
@@ -477,7 +497,7 @@ impl<'a> Reclaim<'a> {
         if self.stale {
             return Outcome::Kept("its listing was found stale this pass".to_owned());
         }
-        let spaced = self.deletes.spaced && !(self.deletes.for_little && size >= DELETE_PAYS);
+        let spaced = self.deletes.spaced && !(self.deletes.little && size >= DELETE_PAYS);
         if spaced {
             if self.deletes.resting || self.deletes.last.is_some() {
                 self.deletes.again = true;
@@ -521,7 +541,12 @@ impl<'a> Reclaim<'a> {
                 if all {
                     return Outcome::Kept("the system refuses to let it go".to_owned());
                 }
-                self.deletes.listed = Some(self.deletes.listed.unwrap_or(0).saturating_add(size));
+                // Credited at the batch's whole listed size, though Nix may
+                // have left some as come alive: a delete reports no more.
+                if deleted.ran {
+                    let listed = self.deletes.listed.unwrap_or(0).saturating_add(size);
+                    self.deletes.listed = Some(listed);
+                }
                 Outcome::Reclaimed
             }
             Ok(Err(why)) => Outcome::Failed(why),
@@ -612,7 +637,7 @@ impl Reclaimer for Reclaim<'_> {
     }
 
     fn waiting(&self) -> bool {
-        (self.deletes.again && (!self.deletes.for_little || self.deletes.writer_kept))
+        (self.deletes.again && (!self.deletes.goes_on || self.deletes.writer_kept))
             || self.system_waits
     }
 

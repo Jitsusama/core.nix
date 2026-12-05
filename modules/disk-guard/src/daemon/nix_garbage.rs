@@ -94,20 +94,6 @@ pub(super) const COLLECT_FIRST_REST: f64 = 120.0;
 
 pub(super) const COLLECT_LONGEST_REST: f64 = 1800.0;
 
-/// How many times its own length the guard rests after a pass's delete
-/// before another short of nearly full, so deleting takes at most a fifth
-/// of the store's time. Nix ends every delete reading each entry of its
-/// links folder, whatever it deleted: on 21 November a machine's guard
-/// made 97 deletes, one pass's three finishing five to eight minutes
-/// apart, and one freeing 408 bytes nine minutes after the one before.
-/// Past nearly full the batches go back to back, room coming first.
-pub(super) const DELETE_REST: f64 = 4.0;
-
-/// The longest a nearly full disk's deletes rest after one that took too
-/// little, however long it ran: one that ran to its half-hour limit would
-/// otherwise hold the next off for two hours, on a disk 95% full.
-pub(super) const UNPAID_LONGEST_REST: f64 = 1800.0;
-
 /// How many times its own length a listing rests after it ends before a
 /// relist brings another on a healthy disk, so listing takes at most a
 /// tenth of the guard's time, kept with the listing so a restart rests
@@ -264,35 +250,29 @@ impl Guard {
         self.deletes_rest.is_some_and(|until| now < until)
     }
 
-    /// Rests Nix's deletes [`DELETE_REST`] times as long as a pass's last
-    /// took, from when the pass ended, and has the garbage looked at again
-    /// once a pass kept some for that rest or for another writer, as the
-    /// garbage's own rest allows, whatever kind of pass it was. A pass on a
-    /// disk `measured` nearly full whose deletes took too little, the pass
-    /// freeing `freed`, rests that disk's next delete too, at most
-    /// [`UNPAID_LONGEST_REST`], and says so at a warning as the rest first
-    /// holds, since a guard that holds off nearly full owes the person the
-    /// reason.
-    pub(super) fn rest_deletes(
-        &mut self,
-        tick: &Tick,
-        deletes: Deletes,
-        freed: u64,
-        measured: Band,
-    ) {
+    /// Rests Nix's deletes as [`crate::band::delete_rest`] says after a
+    /// pass's last, from when the pass ended, and has the garbage looked at
+    /// again once a pass kept some for that rest or for another writer, as
+    /// the garbage's own rest allows, whatever kind of pass it was. A pass
+    /// on the store's disk, which `store` gives as it `measured`, judges
+    /// whether its deletes took too little nearly full, as
+    /// [`crate::band::unpaid_after`] does; a pass on any other disk says
+    /// nothing of the store's garbage. The guard says so at a warning as
+    /// such a rest begins, since a guard that holds off nearly full owes
+    /// the person the reason.
+    pub(super) fn rest_deletes(&mut self, tick: &Tick, deletes: Deletes, store: Option<Band>) {
         let was = self.deletes_unpaid;
-        let yielded = deletes.listed.map(|listed| (listed, freed));
-        self.deletes_unpaid = crate::band::unpaid_after(was, measured, yielded);
+        if let Some(measured) = store {
+            self.deletes_unpaid = crate::band::unpaid_after(was, measured, deletes.listed);
+        }
         if let Some(took) = deletes.last {
             let ended = tick.wall + self.stepped.elapsed().as_secs_f64();
-            let mut rest = DELETE_REST * took;
-            if self.deletes_unpaid {
-                rest = rest.min(UNPAID_LONGEST_REST);
-            }
+            let rest = crate::band::delete_rest(took, self.deletes_unpaid);
             self.deletes_rest = Some(ended + rest);
-            if self.deletes_unpaid && !was {
+            if crate::band::rest_begins(was, self.deletes_unpaid) {
                 let when = crate::clock::stamp(ended);
-                let line = crate::pass::unpaid_line(freed, took, rest, &when);
+                let listed = deletes.listed.unwrap_or(0);
+                let line = crate::pass::unpaid_line(listed, took, rest, &when);
                 say!("{WARNING_LEVEL}{line}");
             }
         }

@@ -141,11 +141,11 @@ fn a_system_daemon_that_couldnt_be_asked_is_said_with_why() {
 }
 
 #[test]
-fn a_rest_for_too_little_says_what_was_freed_how_long_the_next_waits_and_why() {
+fn a_rest_for_too_little_says_what_was_taken_how_long_the_next_waits_and_why() {
     assert_eq!(
         unpaid_line(140 << 20, 230.5, 922.0, "2026-12-04 19:43:24"),
-        "disk-guard: at 2026-12-04 19:43:24 a pass while nearly full freed only 140.0 MiB for \
-         a delete of 230.5 s, under the 1.0 GiB that pays for one, so the next waits at least \
+        "disk-guard: at 2026-12-04 19:43:24 a delete while nearly full took only 140.0 MiB of \
+         garbage in 230.5 s, under the 1.0 GiB that pays for one, so the next waits at least \
          922 s: what fills the disk is mostly what the guard doesn't take, for someone to judge"
     );
 }

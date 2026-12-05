@@ -9,7 +9,7 @@ use crate::config::Source;
 use crate::decide::{Decision, Fill};
 use crate::disk_reads::{Walk, Walked};
 use crate::filesystem::Filesystem;
-use crate::host::{FRESH, Reclaim, Scan};
+use crate::host::{FRESH, ForLittle, Reclaim, Scan};
 use crate::journal::{Journal, Journaled, Line};
 use crate::pace::{Monotonic, Pacer, Probe};
 use crate::pass::{End, Goal, Learned, pass};
@@ -632,16 +632,23 @@ impl Guard {
         scan: &mut Scan,
     ) -> End {
         let unpaid = self.deletes_unpaid;
-        // Spaced only for a delete that freed too little, a pass goes on past
+        // Only a pass on the store's own disk says anything of its garbage.
+        let on_store = self.store().is_some_and(|(_, store)| store == device);
+        // Spaced only for deletes that took too little, a pass goes on past
         // the garbage it keeps for that, unless an account asked for that
         // garbage: its ask is answered waiting, as the asker reads a
         // collected one as garbage taken.
-        let Some((path, measured, spaced, for_little)) = self.watched.get(&device).map(|watched| {
+        let Some((path, store, spaced, little)) = self.watched.get(&device).map(|watched| {
             let forecast = matches!(why, Why::Reach).then_some(band);
             let spacing = |little| crate::band::spaces_deletes(watched.band, forecast, little);
             let spaced = spacing(unpaid);
-            let for_little = spaced && !spacing(false) && why != Why::Collect;
-            (watched.path.clone(), watched.band, spaced, for_little)
+            let little = match (spaced && !spacing(false), why) {
+                (false, _) => ForLittle::No,
+                (true, Why::Collect) => ForLittle::Waits,
+                (true, _) => ForLittle::GoesOn,
+            };
+            let store = on_store.then_some(watched.band);
+            (watched.path.clone(), store, spaced, little)
         }) else {
             return End::Exhausted;
         };
@@ -660,7 +667,7 @@ impl Guard {
             .spacing_deletes(
                 spaced,
                 self.deletes_resting(tick.wall + since.elapsed().as_secs_f64()),
-                for_little,
+                little,
             )
             .paced(Rc::clone(&pacer))
             .giving_way(self.elsewhere(device))
@@ -699,7 +706,7 @@ impl Guard {
         no_pass_at_work(&mut self.passing, &self.beaten);
         self.refused.extend(reclaim.inner.take_refused());
         let deletes = reclaim.inner.deletes();
-        self.rest_deletes(tick, deletes, report.freed, measured);
+        self.rest_deletes(tick, deletes, store);
         // Only `passes` hands a pass a survey of every source: a producers'
         // or a clear's walks just their own, so it judges nothing else.
         let whole = surveyed.is_some() && matches!(goal, Goal::Upkeep | Goal::Reach);
