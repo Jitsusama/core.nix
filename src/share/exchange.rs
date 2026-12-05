@@ -12706,6 +12706,79 @@ mod tests {
         assert!(said.is_empty(), "and said them at no look after: {said:?}");
     }
 
+    // On 5 December a held start seated QEST-20261115-FZ9MFJ on a room
+    // given it only to read, so nothing its seat wrote of the record
+    // came home; the one gift that takes a worker's writing home was
+    // the carry's, which sends the handover with it, 133 MB of one
+    // that day up the home line. A seat's gift takes home what the
+    // worker writes of the record and sends it what a reader is sent:
+    // neither the handover nor an attachment past 256 KiB. A share
+    // that says nothing of writing leaves it, and given the quest to
+    // write whole, the worker is sent the rest.
+    #[test]
+    fn a_share_that_seats_gives_writing_and_sends_no_handover() {
+        let (skiff, _) = read_by_tern(&[("note.md", 6)]);
+        let large = gallery(&skiff, 1, false);
+        let mark = skiff.places.given_to("tern").join(QUEST);
+        fs::write(&mark, "seat\n").expect("marked");
+        let tern = Machine::new("tern");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        let note = handed("note.md");
+
+        let before = crate::lines::said().len();
+        talk(&mut near, &mut far);
+        assert_eq!(readme(&tern, QUEST).as_deref(), Some("# Given\n"));
+        let handover = tern.places.scratch.join(QUEST).join(HANDOVER);
+        assert!(
+            !handover.join("skiff/note.md").exists()
+                && !tern.places.record(QUEST).join("attachments").exists(),
+            "a seat is sent neither the handover nor a large attachment"
+        );
+        assert!(
+            sent(&mut near, &large).is_empty() && sent(&mut near, &note).is_empty(),
+            "nor is either sent when asked"
+        );
+        let told = stay_home_said(before);
+        assert!(
+            matches!(told.as_slice(), [line] if line.contains("a worker given a seat on it")),
+            "the log says once what stays home from a seat, as a seat: {told:?}"
+        );
+
+        tern.write("README.md", "# Given, then written on tern\n");
+        talk(&mut near, &mut far);
+        assert_eq!(
+            readme(&skiff, QUEST).as_deref(),
+            Some("# Given, then written on tern\n"),
+            "what the seat wrote of the record comes home"
+        );
+
+        skiff
+            .places
+            .offer_to("tern", QUEST, &[])
+            .expect("shared again");
+        assert_eq!(
+            fs::read(&mark).expect("a mark"),
+            b"seat\n",
+            "a share that says nothing of writing leaves the seat"
+        );
+
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("given to write whole");
+        assert_eq!(
+            fs::read(&mark).expect("a mark"),
+            b"write\n",
+            "given to write as a carry gives it, the seat is given the quest whole"
+        );
+        let said = holds_said(&mut near);
+        assert!(
+            said.contains(&large) && said.contains(&note),
+            "and is said what stayed home: {said:?}"
+        );
+    }
+
     // On 5 December each of five rooms that only read
     // QEST-20261120-M6HZ8T was sent its two named scratch folders whole,
     // 52 MB over the home line (K205V7's finding 93b5a03a): only the
