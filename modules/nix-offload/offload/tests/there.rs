@@ -6969,6 +6969,12 @@ fn a_build_here_of_a_tree_that_moved_meanwhile_keeps_no_pass() {
             && said.contains("so its pass isn't kept"),
         "a run whose pass wasn't kept didn't say why: {said}"
     );
+    // #8177's review, F9 and F19: run again as it stands, an edited tree
+    // keeps nothing, so the line says what does keep a pass.
+    assert!(
+        said.contains("commit what changed or put it back, then run it again"),
+        "a run whose pass wasn't kept didn't say what keeps one: {said}"
+    );
 
     // Back at its commit and left alone, the tree's build is kept.
     git(&changed.tree, &changed.config, &["checkout", "-q", "."]);

@@ -1984,7 +1984,8 @@ impl Kept {
         {
             eprintln!(
                 "nix-offload: {} moved on from the commit this run began at while it built \
-                 here, so its pass isn't kept; run it again to keep it as it is now",
+                 here, so its pass isn't kept; a pass is kept for a tree at its commit, so \
+                 commit what changed or put it back, then run it again",
                 folder.display()
             );
             return;
