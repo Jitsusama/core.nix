@@ -446,7 +446,12 @@ impl Asking {
     /// that newer word is the one judged, a session it says is never
     /// ended by what was read, and one it first said no more after
     /// `begun` is left to a read begun since.
-    pub(super) fn reached(&self, linked: HashSet<String>, begun: u64) {
+    pub(super) fn reached(
+        &self,
+        linked: HashSet<String>,
+        _gone: HashMap<String, jiff::Timestamp>,
+        begun: u64,
+    ) {
         let mut runs = self.runs();
         runs.said.linked = linked;
         runs.read_for = begun;
@@ -579,9 +584,9 @@ mod tests {
     /// moment what it waits for happens, so this only bounds a hang.
     const PATIENCE: Duration = Duration::from_secs(30);
 
-    /// A node on skiff, its steer inboxes in `dir`, running for each
-    /// secret ask a command that reads the ask, waits for a line on the
-    /// pipe `dir` holds as `gate`, then prints `answer`.
+    /// A node on skiff, its steer inboxes and its book in `dir`, running
+    /// for each secret ask a command that reads the ask, waits for a line
+    /// on the pipe `dir` holds as `gate`, then prints `answer`.
     fn asking_node(dir: &Path, answer: &str) -> Shared<Memory> {
         let gate = dir.join("gate");
         let made = std::process::Command::new("mkfifo")
@@ -590,6 +595,7 @@ mod tests {
             .expect("mkfifo runs");
         assert!(made.success(), "mkfifo made no pipe: {made}");
         let mut given = crate::node::tests::bare(dir.join("steer"), None);
+        given.book = crate::made::Book::at(dir.join("made.jsonl"));
         given.secret_asks = shell(&format!(
             "cat > /dev/null; read -r go < {}; echo '{answer}'",
             gate.display()
@@ -677,6 +683,14 @@ mod tests {
             drop(held);
         });
         (waiting, go, holding)
+    }
+
+    /// Books `machine` as made by `node`, to stand a day.
+    fn made_room(node: &Shared<Memory>, machine: &str) -> crate::made::Made {
+        let until = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24);
+        let room = crate::node::tests::made_by("/usr/bin/lend", machine, until);
+        node.book.made(&room).expect("its make is booked");
+        room
     }
 
     /// The first line the node says that holds `part`.
@@ -1326,10 +1340,10 @@ mod tests {
         assert!(!asking.unsettled(), "its session is said");
         // A read begun while its session is said finds tern reached.
         let before = asking.word();
-        asking.reached(tern.clone(), before);
+        asking.reached(tern.clone(), HashMap::new(), before);
         assert!(asking.moved(&asked(&[], "skiff")).is_empty());
         assert!(asking.unsettled(), "its session is said no more");
-        asking.reached(tern.clone(), before);
+        asking.reached(tern.clone(), HashMap::new(), before);
         assert!(
             stopped.try_recv().is_err(),
             "tern was reached before its session went, which says nothing"
@@ -1340,7 +1354,7 @@ mod tests {
         assert!(asking.moved(&asked(&[parked(&asker)], "skiff")).is_empty());
         assert!(!asking.unsettled(), "its session is said again");
         assert!(asking.moved(&asked(&[], "skiff")).is_empty());
-        asking.reached(tern.clone(), between);
+        asking.reached(tern.clone(), HashMap::new(), between);
         assert!(
             stopped.try_recv().is_err(),
             "tern was read before its session went again, which says nothing"
@@ -1349,7 +1363,7 @@ mod tests {
         // did, so a read begun before that look ends it.
         let since = asking.word();
         assert!(asking.moved(&asked(&[], "skiff")).is_empty());
-        asking.reached(tern, since);
+        asking.reached(tern, HashMap::new(), since);
         assert_eq!(
             stopped.try_recv(),
             Ok(()),
@@ -1411,6 +1425,82 @@ mod tests {
         );
         drop(held);
         line_saying("from BBBBBB on tern was lowered").await;
+    }
+
+    // The council on #720 (round -000017 B, -000098 F4 and F10): a
+    // room let go is linked no more, so its session was never heard to
+    // end and its ask stayed before the person an hour.
+    #[tokio::test]
+    async fn an_ask_from_a_room_let_go_is_taken_back() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = asking_node(dir.path(), r#"{"state":"ran"}"#);
+        let asking = shared.secret_asks.clone().expect("it asks for secrets");
+        let look = |sessions: Vec<Session>| {
+            shared.lock().state.set_sessions(sessions);
+            shared.ask_secrets();
+        };
+        // Wren's make ends as a node ends one: it says the machine left,
+        // which lets its sessions go, and books the release after.
+        let wren = made_room(&shared, "wren");
+        let one = wanting("BBBBBB", "wren", KIND, Some("{}"));
+        look(vec![one.clone()]);
+        line_saying("from BBBBBB on wren (").await;
+        crate::store::left(&shared.store, "wren", jiff::Timestamp::now());
+        look(Vec::new());
+        read_through(&shared).await;
+        assert!(
+            asking.unsettled(),
+            "left, not yet booked released, it stands"
+        );
+        let released = shared.book.released(&wren, "its work was done");
+        released.expect("its release is booked");
+        look(Vec::new());
+        assert_eq!(
+            line_saying("BBBBBB on wren was taken back").await,
+            "the secret ask from BBBBBB on wren was taken back, its room let go",
+        );
+        assert!(!asking.unsettled(), "and nothing more is read for it");
+        // A session heard on wren after that is of a room alive, as one
+        // whose release failed is: its ask stands, and is answered.
+        let later = wanting("DDDDDD", "wren", KIND, Some("{}"));
+        look(vec![later]);
+        line_saying("from DDDDDD on wren (").await;
+        look(Vec::new());
+        read_through(&shared).await;
+        let gate = let_answer(dir.path());
+        line_saying("from DDDDDD on wren can't be answered").await;
+        drop(gate);
+        // Tern's release is booked, yet this node never said it left,
+        // as one started since doesn't: the book alone ends nothing.
+        let tern = made_room(&shared, "tern");
+        look(vec![wanting("AAAAAA", "tern", KIND, Some("{}"))]);
+        line_saying("from AAAAAA on tern (").await;
+        let released = shared.book.released(&tern, "its work was done");
+        released.expect("its release is booked");
+        look(Vec::new());
+        read_through(&shared).await;
+        assert!(asking.unsettled(), "never said left, its ask stands");
+        // One taken back with its room is asked for anew once its
+        // session is heard wanting again.
+        look(vec![one]);
+        let put = |line: &String| line.contains("from BBBBBB on wren (");
+        // Nothing tells the test when the node has put it, so it looks
+        // again every few milliseconds until its log says so twice.
+        let again = tokio::time::timeout(PATIENCE, async {
+            while crate::lines::said().into_iter().filter(put).count() < 2 {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        });
+        again.await.expect("it is put to the person a second time");
+        // Only one taken back with its room is: one lowered is never
+        // put again, though its want is said again.
+        let lowered = wanting("EEEEEE", "kestrel", KIND, Some("{}"));
+        look(vec![lowered.clone()]);
+        line_saying("from EEEEEE on kestrel (").await;
+        look(vec![wanting("EEEEEE", "kestrel", "review", None)]);
+        line_saying("from EEEEEE on kestrel was lowered").await;
+        let again = asking.moved(&asked(&[lowered], "skiff"));
+        assert!(again.is_empty(), "one lowered is never put again");
     }
 
     #[tokio::test]

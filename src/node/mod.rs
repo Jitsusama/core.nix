@@ -6027,7 +6027,8 @@ impl<S: Store> Shared<S> {
                 let begun = asking.word();
                 let linked = shared.others().into_iter();
                 let linked = linked.filter(|one| one.state != Readiness::Unreachable);
-                asking.reached(linked.map(|one| one.name).collect(), begun);
+                let linked = linked.map(|one| one.name).collect();
+                asking.reached(linked, HashMap::new(), begun);
                 if !looking.0.again() {
                     break;
                 }
@@ -36363,7 +36364,7 @@ esac
         assert!(shared.leaves(&new, at), "the new make's own end leaves");
     }
 
-    fn made_by(provider: &str, machine: &str, until: jiff::Timestamp) -> Made {
+    pub(super) fn made_by(provider: &str, machine: &str, until: jiff::Timestamp) -> Made {
         Made {
             provider: provider.to_owned(),
             shape: "scratch".to_owned(),
