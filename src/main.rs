@@ -302,8 +302,8 @@ enum Action {
     /// Reads the quests this machine's node holds: its hyphae.
     ///
     /// `list` says each quest the node holds, a row each: its id,
-    /// status, priority and title, a page at a time, with how many
-    /// more there are and how to ask on. `show` says one quest's
+    /// status, priority and title, on a room a page at a time, with
+    /// how many more there are and how to ask on. `show` says one quest's
     /// record and each document it names with its size, and, named a
     /// document as the record names it, prints that document whole. A
     /// document its node keeps isn't read, and why is said: its quest
@@ -311,7 +311,8 @@ enum Action {
     /// like a token, or it is longer than an answer may be. Each reads
     /// what the node answers, never a store, and on a room asks the
     /// worker socket its node named. `-o json` prints the node's
-    /// answer as it gave it, in one line.
+    /// answer in one line, each field as it gave it, a kept document
+    /// among them and no failure.
     #[command(
         alias = "hypha",
         after_help = "Example:\n  mycelium hyphae show QEST-20261116-KESTRL README.md"
@@ -6636,7 +6637,8 @@ fn hyphae(socket: &Path, roomed: Option<&Path>, act: HyphaeAct) -> io::Result<()
             if output.json() {
                 return print_line(&page);
             }
-            write!(io::stdout().lock(), "{}", hyphae::listed(&page))
+            let listed = hyphae::listed(&page, after.as_deref());
+            write!(io::stdout().lock(), "{listed}")
         }
         HyphaeAct::Show {
             id,

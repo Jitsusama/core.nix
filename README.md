@@ -275,8 +275,11 @@ The harness mesh's messages and presence, carried between machines:
   Each node serves its own cells' forages as the `forage` kind, read
   from its quest store as it changes.
 - `mycelium hyphae list` says the quests this machine's node holds, a
-  row each with its id, status, priority and title, a page at a time,
-  with how many more there are and the `--after` that asks on.
+  row each with its id, status, priority and title: on a room a page
+  at a time, with how many more there are and the `--after` that asks
+  on, and on a machine every quest in one. A machine's node that is
+  still at its first look at its store lists none, where a room's
+  says to ask again.
   `mycelium hyphae show ID` says one quest's record and each document
   it names with its size, and `mycelium hyphae show ID DOCUMENT`
   prints one of them whole. Each reads what the node answers and
@@ -285,11 +288,11 @@ The harness mesh's messages and presence, carried between machines:
   holds something shaped like a token, or it is longer than an answer
   may be. On a room, where a session has no node's socket, each asks
   the worker socket it is told (`MYCELIUM_WORKER_SOCKET`). `-o json`
-  prints the node's answer as it gave it, in one line:
+  prints the node's answer in one line, each field as it gave it:
   `{"records", "more"}` for a list and `{"record", "document"}` for a
-  quest, with `document` only where one was asked for. To a terminal a
-  document is shown with what would steer it escaped; into a pipe it
-  is whole.
+  quest, with `document` only where one was asked for, a kept one
+  among them and no failure. To a terminal a document is shown with
+  what would steer it escaped; into a pipe, and as JSON, it is whole.
 - `mycelium swarm say <NAME> <WORDS>` says something as the person to
   a team, which its lead hears, or to one session;
   `mycelium swarm pause|resume <NAME>` pauses or resumes every session

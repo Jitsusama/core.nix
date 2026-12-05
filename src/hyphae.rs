@@ -12,7 +12,17 @@
 //! bounds (a page's records and bytes, a document's length, a quest
 //! that keeps its documents home, a document shaped like a token's
 //! holder) is bounded there and nowhere here, so whoever reads the
-//! JSON reads one shape, the node's.
+//! JSON reads one shape, the node's: each field as the node gave it,
+//! though not each byte, since an answer is read and written again
+//! and its keys come out in the order of their letters.
+//!
+//! One thing a machine's list can't say that a room's does: the
+//! daemon interface lists what the node holds and not how it read its
+//! store, so a node whose first look is still under way after the
+//! five seconds it waits on one lists no quest, and one whose store
+//! can't be read lists what it last found, where a room's is refused
+//! and told to ask again. That closes in the node, where its list
+//! says which, and this reads it through unchanged.
 
 use std::fmt::Write as _;
 use std::io;
@@ -23,14 +33,19 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use crate::declared::controls_escaped;
+use crate::forage::is_quest_id;
 use crate::wire::{NO_SUCH_ASK, Request};
 
 /// The kind of a quest's record in the daemon interface.
 pub const KIND: &str = "hypha";
 
-/// How long a node has to answer: past the ten seconds it waits for a
-/// turn at a document and the five it waits on a look at its store.
-pub const WITHIN: Duration = Duration::from_secs(20);
+/// How long a node has to answer: past the five seconds it waits on a
+/// look at its store, the ten it waits for a turn at a document and
+/// the ten more it gives that read, after which it says to ask again.
+/// A machine's list is the daemon interface's and is read as every
+/// read of it is, each piece within this and as long as its index
+/// runs, which no page bounds.
+pub const WITHIN: Duration = Duration::from_secs(30);
 
 /// The most bytes of one answer that are read: past a page of the
 /// index, 1 MiB of records, and past a document of 256 KiB with each
@@ -50,16 +65,25 @@ pub enum Through<'a> {
 /// A page of the quests a node holds, from the first or from after the
 /// quest `after`: `{"records", "more"}`, each record as the node holds
 /// it, and `more` how many it holds past the page. A machine's node
-/// lists every record it holds in one answer, so its page is whole and
-/// `more` is nought.
+/// lists every record it holds in one answer, so its page is whole,
+/// `more` is nought, and those after `after` are picked out of it
+/// here, by the rule a room's node picks them: from after a quest's
+/// id and nothing else, in the order of their ids.
 ///
 /// # Errors
 ///
-/// When no node answers, or not in time, or it refuses, in its words.
+/// When no node answers, or not in time, or it refuses, in its words,
+/// and when `after` is no quest's id.
 pub fn list(through: Through<'_>, after: Option<&str>) -> io::Result<Value> {
     match through {
         Through::Node(socket) => {
-            let mut records = crate::swarm::records(socket, KIND, WITHIN)?;
+            if after.is_some_and(|after| !is_quest_id(after)) {
+                // A room's node refuses it in these words.
+                let no_id = "the index is listed from after a quest's id";
+                return Err(io::Error::other(no_id));
+            }
+            let mut records = crate::swarm::records(socket, KIND, WITHIN)
+                .map_err(|error| unlisted(socket, error))?;
             records.retain(|record| {
                 let id = record["id"].as_str();
                 after.is_none_or(|after| id.is_some_and(|id| id > after))
@@ -70,6 +94,7 @@ pub fn list(through: Through<'_>, after: Option<&str>) -> io::Result<Value> {
         Through::Worker(socket) => {
             let named = after.map_or_else(|| json!({}), |after| json!({"after": after}));
             answered(socket, &json!({"Hyphae": named}), "Hyphae")
+                .map_err(|error| older(through, error))
         }
     }
 }
@@ -100,7 +125,42 @@ pub fn show(through: Through<'_>, quest: &str, document: Option<&str>) -> io::Re
             (socket, json!({"Hyphae": named}))
         }
     };
-    answered(socket, &ask, "Hypha")
+    answered(socket, &ask, "Hypha").map_err(|error| older(through, error))
+}
+
+/// The refusal `error` of a node asked `through`, said as an older
+/// node's where it is one: a node from before it answered quests
+/// there reads the ask as none it knows, each socket in its own
+/// words.
+fn older(through: Through<'_>, error: io::Error) -> io::Error {
+    let why = error.to_string();
+    match through {
+        Through::Worker(_) if why.starts_with(NO_SUCH_ASK) => io::Error::other(format!(
+            "the node here was started before it answered a read of its quests through its \
+             worker socket: restart it on this build ({why})"
+        )),
+        Through::Node(socket) if why.starts_with("not a request") => io::Error::other(format!(
+            "the node at {} was started before it answered this read of its quests: restart \
+             it on this build ({why})",
+            socket.display()
+        )),
+        _ => error,
+    }
+}
+
+/// Why the node at `socket` listed no quests, from the `error` a read
+/// of the daemon interface gave: named as the node's, so nothing of
+/// it reads as this command's own output failing. That no node is
+/// there is said as every command says it.
+fn unlisted(socket: &Path, error: io::Error) -> io::Error {
+    match error.kind() {
+        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut => unheard(socket, &error),
+        _ if error.to_string().starts_with("no node answers at") => error,
+        _ => io::Error::other(format!(
+            "the node at {} didn't list its quests: {error}",
+            socket.display()
+        )),
+    }
 }
 
 /// What the node at `socket` answers `ask`, a line each way, taken
@@ -131,24 +191,25 @@ fn answered(socket: &Path, ask: &Value, said: &str) -> io::Result<Value> {
         );
         return Err(io::Error::other(hung));
     }
+    if answer.last() != Some(&b'\n') {
+        // A line with no end is one its node never finished.
+        let cut = format!(
+            "the node at {} hung up part way through its answer",
+            socket.display()
+        );
+        return Err(io::Error::other(cut));
+    }
     let mut answer: Value = serde_json::from_slice(&answer).map_err(|error| {
         let unread = format!("the node at {} answered no JSON: {error}", socket.display());
         io::Error::other(unread)
     })?;
-    if let Some(why) = answer["Err"].as_str() {
-        // A node from before it answered quests there reads the ask as
-        // none it knows.
-        let why = if why.starts_with(NO_SUCH_ASK) {
-            format!(
-                "the node here was started before it answered a read of its quests through \
-                 its worker socket: restart it on this build ({why})"
-            )
-        } else {
-            why.to_owned()
-        };
-        return Err(io::Error::other(why));
+    if let Some(why) = answer.get("Err").and_then(Value::as_str) {
+        return Err(io::Error::other(why.to_owned()));
     }
-    answer["Ok"].get_mut(said).map(Value::take).ok_or_else(|| {
+    // An answer that is JSON and no object holds nothing under any
+    // name, and is asked for none.
+    let given = answer.get_mut("Ok").and_then(|ok| ok.get_mut(said));
+    given.map(Value::take).ok_or_else(|| {
         let other = format!(
             "the node at {} answered a read of its quests as none is answered",
             socket.display()
@@ -185,19 +246,28 @@ fn word(said: &Value) -> String {
         .map_or_else(|| "-".to_owned(), controls_escaped)
 }
 
-/// A `page` of quests ([`list`]) as a person reads it: a row a quest,
-/// its id, status, priority and title, and where the node holds more,
-/// how many and how to ask on.
+/// A `page` of quests ([`list`]) from after the quest `after`, as a
+/// person reads it: a row a quest, its id, status, priority and
+/// title, and where the node holds more, how many and how to ask on,
+/// which is said only from an id that is one.
 #[must_use]
-pub fn listed(page: &Value) -> String {
+pub fn listed(page: &Value, after: Option<&str>) -> String {
     let records = page["records"].as_array().map_or(&[][..], Vec::as_slice);
     let rows: Vec<[String; 4]> = records
         .iter()
         .map(|record| ["id", "status", "priority", "title"].map(|field| word(&record[field])))
         .collect();
-    let Some(last) = rows.last() else {
-        return "The node lists no quest.\n".to_owned();
-    };
+    if rows.is_empty() {
+        return after.map_or_else(
+            || "The node lists no quest.\n".to_owned(),
+            |after| {
+                format!(
+                    "The node lists no quest after {}.\n",
+                    controls_escaped(after)
+                )
+            },
+        );
+    }
     let wide = |column: usize| {
         let widths = rows.iter().map(|row| row[column].chars().count());
         widths.max().unwrap_or(0)
@@ -211,11 +281,11 @@ pub fn listed(page: &Value) -> String {
         );
     }
     if let Some(more) = page["more"].as_u64().filter(|more| *more > 0) {
-        let _ = writeln!(
-            drawn,
-            "{more} more: mycelium hyphae list --after {}",
-            last[0]
-        );
+        let last = records.last().and_then(|record| record["id"].as_str());
+        let _ = match last.filter(|id| is_quest_id(id)) {
+            Some(id) => writeln!(drawn, "{more} more: mycelium hyphae list --after {id}"),
+            None => writeln!(drawn, "{more} more"),
+        };
     }
     drawn
 }
