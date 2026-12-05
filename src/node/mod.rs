@@ -7706,7 +7706,15 @@ impl<S: Store> Shared<S> {
         let (record, now) = self.weigh(work, counts, (fence, screen, admits), passed);
         if let Some(log) = &self.placements {
             let day = now.to_zoned(jiff::tz::TimeZone::system()).date();
-            if let Err(error) = log.keep(&record, day) {
+            // An ask of where is kept once a minute, since every look
+            // at where work would go is one; work placed to run or to
+            // start is kept each time.
+            let kept = if counts == Counts::Never {
+                log.keep(&record, day)
+            } else {
+                log.keep_each(&record, day)
+            };
+            if let Err(error) = kept {
                 // A placement unkept costs the monitor one line, never
                 // the work its place.
                 said!("a placement wasn't kept: {error}");
@@ -34059,8 +34067,9 @@ esac
                 ask(&Request::Place(work(Vec::new()))),
                 ask(&Request::PlaceToStart(work(Vec::new()))),
                 // Work placed nowhere starts nowhere, so it counts nothing.
-                ask(&Request::PlaceToStart(work(nowhere))),
+                ask(&Request::PlaceToStart(work(nowhere.clone()))),
                 ask(&Request::Place(work(Vec::new()))),
+                ask(&Request::PlaceToStart(work(nowhere))),
             ]
         });
         let answers = tokio::time::timeout(PATIENCE, answers)
@@ -34077,7 +34086,7 @@ esac
         let skiff = Some("skiff".to_owned());
         assert_eq!(
             placed,
-            [skiff.clone(), skiff.clone(), None, skiff],
+            [skiff.clone(), skiff.clone(), None, skiff, None],
             "each ask is answered as a plain one would be: {answers:?}"
         );
         let mut records: Vec<placements::Record> = fs::read_dir(&kept)
@@ -34094,7 +34103,8 @@ esac
         assert_eq!(
             records.iter().map(|one| one.start).collect::<Vec<_>>(),
             [false, true, false, false],
-            "only the ask its asker starts here is kept as a start"
+            "only the ask its asker starts here is kept as a start; each ask to start \
+             is kept, and the plain ask within a minute of the first isn't"
         );
         let placed = |record: &placements::Record, machine: &str| {
             record.loads.get(machine).map_or(0, |load| load.placed)
@@ -34105,7 +34115,7 @@ esac
                 .map(|one| placed(one, "skiff"))
                 .collect::<Vec<_>>(),
             [0, 0, 1, 1],
-            "each placement after the start weighs it, and nothing else adds to it"
+            "the placement after the start weighs it, and one placed nowhere adds nothing"
         );
         stop.send(()).expect("the node is still running");
         node.await

@@ -1840,7 +1840,7 @@ once never interleave.
   work and lays it down again, in the same form.
 
 When a day's file is first written by mycelium, the files of days more
-than 14 before it are let go, as placements' are. `mycelium timings`
+than 14 before it are let go. `mycelium timings`
 says, over the last day (`--hours` for more), how many of each act there
 were, how many failed, how long they took at the middle, the ninetieth
 and the worst, the same for each step, and the slowest step.
@@ -3501,9 +3501,15 @@ them was weighed by the starting ones of before `running` was said,
 and one without `running` weighed each session running as a start, by
 `session`). A placement
 the node can't keep is said on its error output and answered all the
-same. When a day's file is
-first written, the files of days more than 14 before it are let go, so
-the log holds about two weeks.
+same. An ask of where work would go, a `"Place"` or a judgement of
+`"Takes"`, is kept at most once a minute, by its `at`, since each
+line holds every machine's facts and a busy node is asked thousands
+of times an hour; work placed to start or to run is kept each time.
+When a day's file is
+first written, and as a node keeps its first line, the files of days
+more than 3 before it are let go, so the log holds about three days;
+`mycelium placements` asked for more hours than that judges what is
+kept.
 A processor reading that isn't a number counts as none, so every
 `headroom` is a number.
 
@@ -3511,7 +3517,8 @@ A processor reading that isn't a number counts as none, so every
 would: by the asker as its own declared fence makes it, then the book
 of starts, then placement. It answers the last one's placement, or the
 refusal the first refused would answer. It starts, counts and books
-nothing; each placement is logged, as a placement and not a start. The
+nothing; its placements are logged as a `"Place"`'s are, at most one
+a minute, as placements and not starts. The
 book weighs the starts together: the person's stop on agents' starts, a
 session coming back already, and the hour's limits, past which a start
 would wait longer than a minute from when the one before it would have
