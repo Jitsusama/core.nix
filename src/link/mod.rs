@@ -55,6 +55,7 @@ pub mod hands;
 mod held_once;
 mod hyphae;
 mod interest;
+mod line;
 pub mod membership;
 mod outbox;
 mod paced;
@@ -1862,7 +1863,8 @@ impl Drop for Reader {
 /// shares. A frame after the hello of a kind this end doesn't know is
 /// skipped ([`unread`]), said once a link for each of the first
 /// [`SKIPS_SAID`] kinds, and a skipped share is kept in `skipped_shares`,
-/// since it may have named a file this end then never hears of.
+/// since it may have named a file this end then never hears of. The first
+/// line is held to a most length and no line after it ([`line`]).
 fn read_frames(
     reading: Box<dyn AsyncRead + Unpin + Send>,
     arrived: Arc<AtomicI64>,
@@ -1870,7 +1872,7 @@ fn read_frames(
 ) -> (mpsc::UnboundedReceiver<io::Result<Frame>>, Reader) {
     let (sender, frames) = mpsc::unbounded_channel();
     let task = tokio::spawn(async move {
-        let mut lines = BufReader::new(reading).lines();
+        let mut lines = line::Lines::new(reading);
         // The machine the first frame named, once one has been read: the
         // hello's own word, before the link admits it.
         let mut greeted: Option<String> = None;

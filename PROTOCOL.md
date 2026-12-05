@@ -267,7 +267,34 @@ Link says, so such a message crosses only the links to where they live.
 ## A Link
 
 `link::run` runs one end of a link over any byte stream. Both ends run the
-same code, each line a JSON value:
+same code, each line a JSON value.
+
+A link's first line is at most 64 KiB, its ending apart, since a hello
+is read before any membership has admitted the end that sent it. An end
+sent a longer one, ended or not, ends the link, and the link's failure
+says the most and how the line began, unless the other end also closed
+before it took this end's hello, which is said as that is. A link ended
+by its first line never stood, as one whose hello is refused. A hello
+can so never grow past 64 KiB: an end built since ends the link at a
+longer one before it reads what version it says.
+
+That most bounds only what an end that never ends its first line has
+this one keep. A membership checks only what an end says of itself, and
+each end says its realm first, so an end that reaches a link can say a
+hello that is admitted and then send a line that never ends. Nor does
+the reading wait on admission: lines after the first are read as they
+come, until an end turned away has its reading dropped.
+
+No line after the first has a most length yet. Four frames an end sends
+as it should have no largest: a `Have`, which names every message in
+reach; a `Holds` that says a quest anew, which names every file of it; a
+`Replies`, which says in one line all a talk wrote since it was last
+read; and a `File` sent whole, of up to 512 MiB, to an end built before
+files crossed in pieces. A most over every line would end the links that
+carry those, so each is to be bounded where it is made, and only then is
+every line held to a most, an end failing its own write of a longer one.
+
+The lines are:
 
 1. `{"Hello": {"machine", "realm", "version", "facts", "starts",
    "steers", "releases", "updates", "runs", "carries", "shows",
