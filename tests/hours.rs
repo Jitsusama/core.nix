@@ -47,11 +47,12 @@ fn asked(state: &Path, words: &[&str]) -> Output {
 }
 
 /// What `ready` of four machines that cost money carry, `measured` of
-/// them saying how busy their cores are.
+/// them saying how busy their cores are and each how many sessions it
+/// holds.
 fn carried(ready: u32, measured: u32, cores: u32, busy: f64, sessions: u32) -> Value {
     json!({
         "machines": 4, "ready": ready, "stopped": 0, "measured": measured,
-        "cores": cores, "cores_busy": busy, "sessions": sessions,
+        "cores": cores, "cores_busy": busy, "holding": ready, "sessions": sessions,
     })
 }
 
@@ -80,7 +81,7 @@ fn an_hour_s_kept_readings_say_what_paid_machines_carried_over_it() {
             "from": first.to_string(), "to": last.to_string(),
             "mean": {
                 "machines": 4.0, "ready": 2.0, "stopped": 0.0, "measured": 1.67,
-                "cores": 160.0, "cores_busy": 64.0, "sessions": 4.0,
+                "cores": 160.0, "cores_busy": 64.0, "holding": 2.0, "sessions": 4.0,
             },
             "used": 0.4,
             "busiest": {"at": busiest.to_string(), "cores": 288, "cores_busy": 144.0},
@@ -102,6 +103,33 @@ fn an_hour_s_kept_readings_say_what_paid_machines_carried_over_it() {
     );
 }
 
+// A machine that doesn't say how many sessions it holds adds only those
+// the mesh knows, so the count is a least: a mean of it read as exact
+// would size the realm on sessions nobody counted.
+#[test]
+fn an_hour_s_sessions_are_a_least_where_a_machine_did_not_say_its_own() {
+    let made = tempfile::tempdir().expect("a temporary folder");
+    let mut silent = carried(2, 2, 192, 48.0, 6);
+    silent["holding"] = json!(1);
+    let (_, one) = kept(40, Some(silent));
+    let (_, two) = kept(20, Some(carried(2, 2, 192, 48.0, 8)));
+    keep(made.path(), &[one, two]);
+
+    let said = asked(made.path(), &["--hours", "1", "-o", "json"]);
+    let line: Value = serde_json::from_slice(&said.stdout).expect("one JSON line");
+    assert_eq!(
+        (&line["mean"]["holding"], &line["mean"]["sessions"]),
+        (&json!(1.5), &json!(7.0)),
+        "how many said their sessions is beside the sessions: {line}"
+    );
+    let said = asked(made.path(), &["--hours", "1"]);
+    let shown = String::from_utf8_lossy(&said.stdout);
+    assert!(
+        shown.trim_end().ends_with("; at least 7 sessions"),
+        "a person reads it as a least: {shown}"
+    );
+}
+
 #[test]
 fn an_hour_with_no_reading_that_says_it_fails_saying_what_keeps_them() {
     let made = tempfile::tempdir().expect("a temporary folder");
@@ -114,6 +142,13 @@ fn an_hour_with_no_reading_that_says_it_fails_saying_what_keeps_them() {
         why.contains(
             "no reading kept in the last hour says what the machines that cost money carry"
         ) && why.contains("mycelium balance --follow"),
+        "{why}"
+    );
+    // A room's node keeps no realm's balance, so the figure is asked of
+    // the machine that follows it: said, or an empty room reads as a
+    // fault of the realm's.
+    assert!(
+        why.contains("on the machine that runs it, and no other keeps any"),
         "{why}"
     );
 }
