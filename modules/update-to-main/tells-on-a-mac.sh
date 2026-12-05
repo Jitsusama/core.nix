@@ -6,8 +6,10 @@
 # its opening; the follower's log keeps the whole why. A held file that
 # couldn't be read is told first that its holds are gone, since resuming
 # is then the last guard dropped. These openings are src/tell.rs's
-# PAUSE_OPENINGS, and its tests hold them here. Anything else is said in
-# a person's words instead.
+# PAUSE_OPENINGS, and its tests hold them here. A Mac that has taken no
+# system built elsewhere for an hour is told how to update it by hand,
+# since the next one built is refused the same way (NOT_TAKEN_OPENING).
+# Anything else is said in a person's words instead.
 case "$1" in
   "updates have been paused"*)
     title="This Mac's updates are paused"
@@ -16,6 +18,10 @@ case "$1" in
   "updates are paused, since the file keeping what's held couldn't be read"*)
     title="This Mac's updates are paused"
     body="Its held commits were lost with an unreadable file. Hold any again before update-to-main resume; Library/Logs/update-to-main-follows.log says more."
+    ;;
+  "this machine has taken no system built elsewhere for"*)
+    title="This Mac hasn't updated in an hour"
+    body="Every system built for it elsewhere was refused. Run update-to-main ask to build main here; Library/Logs/update-to-main-follows.log says why."
     ;;
   *)
     title="This Mac couldn't update"
