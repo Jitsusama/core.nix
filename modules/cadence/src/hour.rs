@@ -201,7 +201,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     // The queue's record is this machine's own, so its heavy runs are
     // counted though no realm is named to lay each to a cell.
     let sessions = read_realms(&mut measures, realms, to, &state_home, &mut kept.cell_less);
-    heavy_runs(&mut measures, &outcomes, &sessions, &mut kept, to);
+    let heavy_through = heavy_runs(&mut measures, &outcomes, &sessions, kept.heavy_through, to);
     // Once every measure is read, a miss whose check names one stays open
     // until it judges, so Joel isn't told it's fixed before it is; one
     // the last hour judged gone stays so.
@@ -276,6 +276,9 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
             return Err(err);
         }
     };
+    // Moved only now the ledger is read: an hour that files nothing asks
+    // of no run, so the next counts its runs again (#8245's round, F2).
+    next.heavy_through = Some(heavy_through);
     let before = ledger.clone();
     hear_and_judge(&mesh, &mut ledger, now, named.as_ref());
     let date = today(now);
@@ -439,19 +442,21 @@ impl Outcomes {
 /// Counts the heavy runs started on this machine into `measures`, from
 /// the queue's `outcomes`, each laid to its cell by the realms'
 /// `sessions`, with `to` the owner where no cell is named; a look by
-/// hand names no orchestrator. `kept` holds where the last hour that
-/// judged them stopped counting, and is left holding where this one did
-/// if it judged them, for the next to count from: kept only by the hour
-/// that sends, so a look by hand or an hour that fails moves it nowhere.
+/// hand names no orchestrator. `through` is where the last hour stopped
+/// counting them, and what's given back is where the next counts from:
+/// where this one stopped if it judged them, else where it counted from.
+/// The hour keeps it only once it sends and has read its ledger, so a
+/// look by hand, or an hour that fails or files nothing, moves it
+/// nowhere.
 fn heavy_runs(
     measures: &mut Vec<Measure>,
     outcomes: &Outcomes,
     sessions: &[(String, String)],
-    kept: &mut Kept,
+    through: Option<i64>,
     to: Option<&str>,
-) {
+) -> i64 {
     let window = measures::heavy::Window {
-        through: kept.heavy_through,
+        through,
         read: outcomes.at,
     };
     let counted = measures::heavy::heavy(
@@ -462,7 +467,7 @@ fn heavy_runs(
         to.unwrap_or_default(),
     );
     measures.push(counted.measure);
-    kept.heavy_through = counted.through.or(kept.heavy_through);
+    counted.through
 }
 
 /// Keeps `card` whole in `folder` as [`CARD`], then sends the orchestrator
@@ -1709,26 +1714,24 @@ mod tests {
     #[test]
     fn the_hour_keeps_where_it_stopped_counting_heavy_runs_only_once_it_judged_them() {
         let read = 1_796_459_200;
-        let mut kept = Kept::default();
         let mut measures = Vec::new();
         let judged = Outcomes {
             text: Some(String::new()),
             at: read,
         };
-        heavy_runs(&mut measures, &judged, &[], &mut kept, Some("ORCH"));
-        let stopped = kept.heavy_through;
+        let stopped = heavy_runs(&mut measures, &judged, &[], None, Some("ORCH"));
         assert!(
-            stopped.is_some_and(|at| at < read && at > read - 60),
+            stopped < read && stopped > read - 60,
             "an hour that judged the heavy runs kept no stop a moment before its read: \
-             {stopped:?}"
+             {stopped}"
         );
         let unread = Outcomes {
             text: None,
             at: read + 3600,
         };
-        heavy_runs(&mut measures, &unread, &[], &mut kept, None);
+        let carried = heavy_runs(&mut measures, &unread, &[], Some(stopped), None);
         assert_eq!(
-            kept.heavy_through, stopped,
+            carried, stopped,
             "an hour that couldn't judge the heavy runs moved or forgot the last stop"
         );
         let shown: Vec<(&str, Option<f64>, &str)> = measures
