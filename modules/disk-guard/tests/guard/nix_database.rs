@@ -5,25 +5,54 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 
 /// A lock on `len` bytes of `path` from `start`, of `kind`, held by its
-/// own open file until the file drops, so it counts against any other
-/// lock this process asks about, as a POSIX lock of its own wouldn't.
-pub(crate) fn locked(path: &Path, kind: libc::c_int, start: i64, len: i64) -> fs::File {
+/// own open file until it drops, so it counts against any other lock this
+/// process asks about, as a POSIX lock of its own wouldn't.
+pub(crate) fn locked(path: &Path, kind: libc::c_int, start: i64, len: i64) -> Locked {
     let file = fs::OpenOptions::new()
         .read(true)
         .write(true)
         .open(path)
         .unwrap();
+    let taken = set_lock(&file, kind, start, len);
+    assert_eq!(taken, 0, "couldn't lock {}", path.display());
+    Locked { file, start, len }
+}
+
+/// A lock [`locked`] took, let go as it drops by unlocking before the file
+/// closes. Closing alone leaves it standing while any copy of the open
+/// file does, and a process another test forks holds one until it execs:
+/// on 5 December a guard saw the database still written just after a
+/// test let go, rested its garbage two minutes, and the test's clock never
+/// passed them.
+pub(crate) struct Locked {
+    file: fs::File,
+    start: i64,
+    len: i64,
+}
+
+impl Drop for Locked {
+    fn drop(&mut self) {
+        let let_go = set_lock(&self.file, libc::F_UNLCK, self.start, self.len);
+        let why = std::io::Error::last_os_error();
+        // Not while a test already fails, which a second panic would abort.
+        if !std::thread::panicking() {
+            assert_eq!(let_go, 0, "couldn't unlock: {why}");
+        }
+    }
+}
+
+/// Sets a lock of `kind` on `len` bytes of `file` from `start`, owned by
+/// its open file rather than this process, answering as `fcntl` does.
+fn set_lock(file: &fs::File, kind: libc::c_int, start: i64, len: i64) -> libc::c_int {
     // SAFETY: a lock of all zeroes is a valid one, filled in before use.
     let mut lock: libc::flock = unsafe { std::mem::zeroed() };
     lock.l_type = libc::c_short::try_from(kind).unwrap();
     lock.l_whence = libc::c_short::try_from(libc::SEEK_SET).unwrap();
     lock.l_start = start;
     lock.l_len = len;
-    let fd = std::os::fd::AsRawFd::as_raw_fd(&file);
+    let fd = std::os::fd::AsRawFd::as_raw_fd(file);
     // SAFETY: the descriptor is open for both and the lock is filled in.
-    let taken = unsafe { libc::fcntl(fd, libc::F_OFD_SETLK, &raw const lock) };
-    assert_eq!(taken, 0, "couldn't lock {}", path.display());
-    file
+    unsafe { libc::fcntl(fd, libc::F_OFD_SETLK, &raw const lock) }
 }
 
 /// A database folder holding SQLite's shared memory, as Nix's does.
@@ -66,6 +95,17 @@ fn only_a_write_lock_on_sqlite_s_write_byte_says_the_database_is_written() {
         !database_written(dir.path()),
         "still written once it let go"
     );
+}
+
+#[test]
+fn a_lock_let_go_is_gone_though_a_copy_of_its_file_stays_open() {
+    // As a process forked meanwhile holds one until it execs.
+    let (dir, shared) = database();
+    let writing = locked(&shared, libc::F_WRLCK, 120, 1);
+    let copy = writing.file.try_clone().unwrap();
+    drop(writing);
+    assert!(!database_written(dir.path()), "still written by its copy");
+    drop(copy);
 }
 
 #[test]
