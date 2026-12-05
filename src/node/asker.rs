@@ -509,11 +509,7 @@ pub fn shown_fences(
     logs: &Path,
     began: &Began,
 ) -> std::collections::BTreeMap<String, Kind> {
-    began.keep_only(
-        claims
-            .iter()
-            .filter_map(|claim| claim.pid.zip(claim.start_ticks)),
-    );
+    began.keep_only(claims, Instant::now());
     let Processes::Folder(procs) = processes.kernel() else {
         return std::collections::BTreeMap::new();
     };
@@ -761,13 +757,32 @@ fn line_read(procs: &Path, hosts: &Path, beside: &Beside<'_>, pid: i32) -> Resul
 /// one it was started with, which pi never changes, so it is read once
 /// for each process rather than at every look, when a hundred sessions
 /// read hundreds of kilobytes each time any of them moves. Beside it,
-/// each session the look kept for good has said it raised, by its
-/// owner's id, so that is said once ([`Began::says_raised`]).
+/// what the look kept for good has said it raised ([`Raised`]).
 #[derive(Debug, Default)]
-pub struct Began(
-    Mutex<HashMap<(i32, u64), Kind>>,
-    Mutex<std::collections::BTreeSet<(i32, String)>>,
-);
+pub struct Began(Mutex<HashMap<(i32, u64), Kind>>, Mutex<Raised>);
+
+/// How long what was said of a raised session is kept once no look
+/// holds its claim: a session writes its own presence, so one left out
+/// of a look and back in the next must not have its line said again.
+const RAISED_KEPT_FOR: Duration = Duration::from_secs(10 * 60);
+
+/// How many raised sessions are said each [`RAISED_SAID_IN`]: a session
+/// names itself, so one process naming a new session at each look must
+/// not set how fast the node's log grows.
+const MOST_RAISED_SAID: u32 = 16;
+
+/// The time [`MOST_RAISED_SAID`] is counted in.
+const RAISED_SAID_IN: Duration = Duration::from_secs(60);
+
+/// What the look kept for good has said it raised.
+#[derive(Debug, Default)]
+struct Raised {
+    /// The fence said of each session, by its owner's id, and when a
+    /// look last held that owner's claim to it.
+    said: std::collections::BTreeMap<(i32, String), (Kind, Instant)>,
+    /// When the time now counted began, and the lines said in it.
+    paced: Option<(Instant, u32)>,
+}
 
 impl Began {
     /// The fence process `pid`, started `ticks` after boot and owning
@@ -793,41 +808,67 @@ impl Began {
         Ok(kind)
     }
 
-    /// Forgets each process but `claimed`, so those ended let go.
-    fn keep_only(&self, claimed: impl Iterator<Item = (i32, u64)>) {
-        let claimed: std::collections::BTreeSet<(i32, u64)> = claimed.collect();
+    /// Forgets each process no claim in `claims` names, so those ended
+    /// let go, and what was said of a raised session once no look has
+    /// held its owner's claim to it for [`RAISED_KEPT_FOR`] before `now`.
+    fn keep_only(&self, claims: &[Claim], now: Instant) {
+        let claimed: std::collections::BTreeSet<(i32, u64)> = claims
+            .iter()
+            .filter_map(|claim| claim.pid.zip(claim.start_ticks))
+            .collect();
         self.0
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .retain(|process, _| claimed.contains(process));
-        let pids: std::collections::BTreeSet<i32> = claimed.iter().map(|(pid, _)| *pid).collect();
-        self.1
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .retain(|(pid, _)| pids.contains(pid));
+        let mut raised = self.1.lock().unwrap_or_else(PoisonError::into_inner);
+        for claim in claims {
+            let Some(pid) = claim.pid else { continue };
+            if let Some((_, held)) = raised.said.get_mut(&(pid, claim.session.clone())) {
+                *held = now;
+            }
+        }
+        raised
+            .said
+            .retain(|_, (_, held)| now.saturating_duration_since(*held) < RAISED_KEPT_FOR);
     }
 
-    /// Says, once for `session` while process `pid` owns it, that its
-    /// `line` read it as `told` where that process alone shows `own`.
-    /// What the look kept for good raises is never lowered, and the
-    /// processes that raised it are soon gone, so without this line why
-    /// a cell lost what the unfenced may take could only be guessed.
+    /// Says that the `line` of `session`, which process `pid` owns, read
+    /// it as `told` where that process alone shows `own`: once, and
+    /// again only where it is told stricter than was said, so the log
+    /// names the fence that is kept. What the look kept for good raises
+    /// is never lowered, and the processes that raised it are soon gone,
+    /// so without this line why a cell lost what the unfenced may take
+    /// could only be guessed.
+    ///
+    /// No more than [`MOST_RAISED_SAID`] are said each
+    /// [`RAISED_SAID_IN`]. One held back for that isn't kept as said,
+    /// so a later look says it.
     fn says_raised(&self, session: &str, pid: i32, own: Kind, told: Kind, line: Line) {
-        let first = self
-            .1
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert((pid, session.to_owned()));
-        if !first {
+        let now = Instant::now();
+        let mut raised = self.1.lock().unwrap_or_else(PoisonError::into_inner);
+        let of = (pid, session.to_owned());
+        if raised.said.get(&of).is_some_and(|(said, _)| *said >= told) {
             return;
         }
+        let (since, lines) = match raised.paced {
+            Some((since, lines)) if now.saturating_duration_since(since) < RAISED_SAID_IN => {
+                (since, lines)
+            }
+            _ => (now, 0),
+        };
+        if lines >= MOST_RAISED_SAID {
+            return;
+        }
+        raised.paced = Some((since, lines + 1));
+        raised.said.insert(of, (told, now));
+        drop(raised);
         let why = match (line.wrapped, line.marked, line.above) {
             (true, _, Some(above)) => {
                 format!("a bubblewrap stands above it, below a session held as {above}")
             }
             (true, _, None) => "a bubblewrap no session explains stands above it".to_owned(),
             (false, true, _) => "it is barred from gaining privileges, or sees other mounts than \
-                                 the node, with no bubblewrap above it"
+                                 the node, and no bubblewrap read above it explains that"
                 .to_owned(),
             (false, false, above) => format!(
                 "a session above it is held as {}",
@@ -836,7 +877,7 @@ impl Began {
         };
         said!(
             "{session} is read as {told}, though process {pid} that owns it shows it {own}: \
-             {why}. That is kept, and no later look lowers it"
+             {why}. What the node keeps of a session's fence is never lowered"
         );
     }
 }

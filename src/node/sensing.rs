@@ -389,9 +389,11 @@ pub(super) struct Sensing {
     held: Mutex<Held>,
     /// Told as the cover changes.
     told: watch::Sender<u64>,
-    /// The fence each process began in, kept between this gathering's
-    /// looks alone (`asker::shown_fences`).
-    began: Arc<asker::Began>,
+    /// The fence each process began in and what was said of each
+    /// session raised, kept between the looks of this gathering and of
+    /// the node's own every two seconds (`asker::shown_fences`), so the
+    /// two say a raised session once between them.
+    pub(super) began: Arc<asker::Began>,
     /// How much senses may say.
     pace: Pace,
     /// What each cell is told of what it senses.

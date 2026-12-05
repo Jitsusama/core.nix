@@ -9481,7 +9481,9 @@ impl<S: Store> Shared<S> {
     /// watches when one rose.
     async fn see_fences(self) {
         let mut told = self.said.sessions.subscribe();
-        let began = Arc::new(asker::Began::default());
+        // The gathering's own, so a session either look raises is said
+        // once between them.
+        let began = Arc::clone(&self.sensing.began);
         loop {
             let looked = tokio::time::Instant::now();
             let (claims, processes, hosts, logs, began) = (
