@@ -201,8 +201,7 @@ const GIVEN_UP_SAID_EVERY: Duration = Duration::from_secs(60 * 60);
 /// since the last: a way that works and then stops is news, said
 /// inside the hour, but one that stalls now and then stops as often
 /// as it is asked, each second files are sent. It bounds that way to
-/// 96 lines a day, under the 125 or so a pace file refused at every
-/// read may say. A stop inside it is said once it has passed, should
+/// 96 lines a day. A stop inside it is said once it has passed, should
 /// the ask still be out; one that answered meanwhile goes unsaid.
 /// Only settings told again waive it, since each telling is itself
 /// said and the way asked is another.
@@ -2079,6 +2078,13 @@ mod tests {
         assert!(
             asking.try_recv().is_err(),
             "an ask a link began before a telling asks nobody the way told since"
+        );
+        // Second round (F58): nor does it stand as an ask made, so the
+        // next of the way told since asks at once.
+        let _: Duration = pace.owed_at(1, minutes(31));
+        assert!(
+            asking.try_recv().is_ok(),
+            "and holds back no ask of the way told since"
         );
     }
 
