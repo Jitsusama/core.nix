@@ -130,6 +130,7 @@ pub fn put_late(
             }
             entry.put_to.push(fit.to_owned());
             entry.owner = Some(fit.to_owned());
+            entry.taken = Some(now);
             entry.hub = Some(hub.subject.clone());
             entry.due = now + DAY;
             entry.told = None;
@@ -565,6 +566,25 @@ mod tests {
              an owner carrying words was said"
         );
         assert!(ledger.iter().all(|e| e.late), "one wasn't marked late");
+    }
+
+    /// A hub's holder is on what it was put by their own word, said once
+    /// they took it, never by the owner's before them.
+    #[test]
+    fn a_holder_is_on_a_put_finding_by_its_own_word_alone() {
+        let hubs = [Hub::new("crashes:chrome", "H2", &["D"])];
+        for (said_at, kept) in [(2 * DAY + 2, true), (2 * DAY, false)] {
+            let mut ledger = ledger("crashes:chrome");
+            ledger[0].shown.word = word(Said::Unneeded("expected.".into()), said_at);
+            let (put, _) = put_late(&mut ledger, &hubs, |_| true, |_| false, 2 * DAY + 1);
+            assert_eq!(put.len(), 1, "not put to its hub: {ledger:?}");
+            let (put, lines) = put_late(&mut ledger, &hubs, |_| true, |a| a == "D", 3 * DAY + 2);
+            let stayed = put.is_empty() && lines.is_empty() && !ledger[0].late;
+            assert_eq!(
+                stayed, kept,
+                "a word said at {said_at} by whoever held it then: {lines:?}"
+            );
+        }
     }
 
     #[test]
