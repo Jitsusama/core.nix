@@ -457,7 +457,8 @@ fn excused(away: &[&Run], realms: &Realms) -> Vec<String> {
             let longest = runs.iter().max_by_key(|run| run.ran)?;
             let believed = runs.iter().filter(|run| run.went == Went::Believed).count();
             let how = match (runs.len() - believed, believed) {
-                (_, 0) => " by its sender's word".to_owned(),
+                // REDMUT
+                (_, 0) => ", all by its sender's word".to_owned(),
                 (0, _) => ", only believed to go, which may have run here".to_owned(),
                 (said, _) => format!(
                     ", {said} by its sender's word and {believed} only believed to go, \
