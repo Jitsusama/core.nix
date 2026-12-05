@@ -374,17 +374,40 @@ impl Follower {
         now: Instant,
         every: Duration,
     ) -> bool {
+        self.wants(heads, ended, now, every) && !self.spaced(now)
+    }
+
+    /// Whether to have a system built elsewhere at these heads now, though
+    /// it may not ask for it yet: it would ask but for the spacing after a
+    /// switch. On 5 December the door was asked for nothing for 37
+    /// minutes after a switch Joel was at the machine for, since the
+    /// spacing held the command that asks it too, so each build began
+    /// only as the spacing ended and the switch waited on it. A build
+    /// elsewhere restarts nothing here, so only the ask waits.
+    pub fn should_build_ahead(
+        &mut self,
+        heads: &Followed,
+        ended: &str,
+        now: Instant,
+        every: Duration,
+    ) -> bool {
+        self.wants(heads, ended, now, every) && self.spaced(now)
+    }
+
+    /// Whether a switch was too recent to ask for the next, at `now`.
+    fn spaced(&self, now: Instant) -> bool {
+        self.switched
+            .is_some_and(|switched| now.duration_since(switched) < self.spacing(now))
+    }
+
+    /// Whether these heads want asking for, the spacing after a switch
+    /// aside.
+    fn wants(&mut self, heads: &Followed, ended: &str, now: Instant, every: Duration) -> bool {
         if let Some(when_held) = &self.held {
             if when_held == ended {
                 return false;
             }
             self.held = None;
-        }
-        if self
-            .switched
-            .is_some_and(|switched| now.duration_since(switched) < self.spacing(now))
-        {
-            return false;
         }
         let Some(asked) = self.asked else {
             return true;
@@ -1508,6 +1531,50 @@ pub(crate) mod tests {
         assert!(
             f.should_ask(&at("b"), "", t + LOOK_EVERY, EVERY),
             "an ask that switched nothing held the next"
+        );
+    }
+
+    #[test]
+    fn a_system_built_elsewhere_is_had_ahead_while_a_switch_spaces_the_next() {
+        let mut f = Follower::default();
+        let t = Instant::now();
+        f.saw_switch(t);
+        let soon = t + LOOK_EVERY;
+        assert!(
+            !f.should_ask(&at("a"), "", soon, EVERY),
+            "it asked a minute after a switch"
+        );
+        assert!(
+            f.should_build_ahead(&at("a"), "", soon, EVERY),
+            "the spacing after a switch held its build elsewhere too"
+        );
+        let later = t + SWITCH_EVERY;
+        assert!(
+            f.should_ask(&at("a"), "", later, EVERY),
+            "half an hour after a switch, it still didn't ask"
+        );
+        assert!(
+            !f.should_build_ahead(&at("a"), "", later, EVERY),
+            "it built ahead when it could ask"
+        );
+        // Heads it just asked for want no build ahead, spacing or not.
+        let mut f = Follower::default();
+        let switched = Line::Done {
+            commit: "c".to_owned(),
+            applied: crate::line::Applied::Now,
+            restart: None,
+            restarted: Vec::new(),
+            boots: None,
+            followed: Followed::new(),
+        };
+        f.asked(at("a"), &switched, "", None, t);
+        assert!(
+            !f.should_build_ahead(&at("a"), "", soon, EVERY),
+            "it built ahead at the heads it had just switched to"
+        );
+        assert!(
+            f.should_build_ahead(&at("b"), "", soon, EVERY),
+            "main moved after a switch, and nothing was built ahead"
         );
     }
 

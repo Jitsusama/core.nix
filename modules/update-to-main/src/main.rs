@@ -356,6 +356,14 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
                 let asking = if follower.should_ask(&heads, &ended, Instant::now(), every) {
                     built_elsewhere.asking(&config, &heads)
                 } else {
+                    // A system built elsewhere is had while a switch
+                    // spaces the next, so the ask that follows finds it
+                    // here; what it would ask is dropped until then.
+                    if config.built_elsewhere.is_some()
+                        && follower.should_build_ahead(&heads, &ended, Instant::now(), every)
+                    {
+                        drop(built_elsewhere.asking(&config, &heads));
+                    }
                     None
                 };
                 if let Some(asking) = asking {
