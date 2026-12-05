@@ -10175,6 +10175,48 @@ mod tests {
         assert!(notes.exists(), "and its scratch here is kept");
     }
 
+    // 259FDF08's 6ab4b78f, from council 000031: nothing but an unshare
+    // naming the worker took a mark in `given` away, so a quest that
+    // ended, opened and shared again was its worker's to write again,
+    // unasked.
+    #[test]
+    fn a_quest_that_ends_here_is_given_to_no_worker_after() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        let readme = shared_readme;
+        skiff.write("README.md", &readme("active"));
+        share(&skiff, QUEST);
+        let given = &skiff.places;
+        given.give_to_write("tern", QUEST).expect("given to write");
+        given.give("heron", QUEST).expect("given to read");
+        let other = "QEST-20261026-IZH11J";
+        given.give("tern", other).expect("another given");
+        let (mut near, mut far) = (skiff.exchange(&tern).for_worker(), tern.exchange(&skiff));
+        talk(&mut near, &mut far);
+        assert!(given.given_to_write("tern", QUEST), "while it lives");
+
+        skiff.write("README.md", &readme("concluded"));
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        assert!(
+            !given.ledgers().shares(QUEST),
+            "ended here, it is shared no longer"
+        );
+        assert!(
+            !given.given("tern", QUEST) && !given.given("heron", QUEST),
+            "and given to no worker, to write or to read"
+        );
+        assert!(given.given("tern", other), "another quest's gift stands");
+
+        skiff.write("README.md", &readme("active"));
+        share(&skiff, QUEST);
+        assert!(
+            !given.given("tern", QUEST),
+            "opened and shared again, it is no worker's until given again"
+        );
+    }
+
     // #586 round 2 F34: the sweep of an ended quest keeps the copies this
     // machine moved aside beside themselves, its own work, and takes the
     // rest away as concluding does.
