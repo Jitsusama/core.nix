@@ -6984,15 +6984,20 @@ later, once the node asked again answers anything but a machine that
 hasn't turned it away, each said after the machines that turned it
 away: a refusal, in the node's own words, whether or not it is of
 placement, as a node too old to read `other` refuses the whole request
-as none it knows; no answer at all, as a node gives while it restarts,
-with why; or a machine that already did, should a node send it there,
-which is then run there a second time and no third. A run asked on a
-worker that names no worker is held to that worker, as any work asked
-there is, so its asking again is refused for needing another machine
-than the one it is held to: such a run needs `"cloud"` to be sent to
-another. A run the node never sent anywhere still ends 255, and one
-whose first asking the node doesn't answer fails as any command its
-node doesn't answer.
+as none it knows; no node to ask at all, as while it restarts, with
+why; or a machine that already did, should a node send it there, which
+is then run there a second time and no third. An asking again that
+fails once the node was asked fails as it would have the first time,
+and never 75, since a machine may have the run by then: one whose
+output nobody reads any more, as `| head` leaves it, ends as any such
+command. A run asked on a worker that names no worker is held to that
+worker, as any work asked there is, so its asking again is refused for
+needing another machine than the one it is held to. Such a run goes to
+another only where it names a machine, needs a network no machine of
+the person's reaches, or needs `"cloud"`, which holds it to the paid
+machines. A run the node never sent anywhere still ends 255, and one
+whose first asking no node could be reached for fails as any command
+its node doesn't answer.
 
 A watch sends the whole state first, `SessionsChanged` and
 `MessagesChanged`, then each change: `SessionChanged`, `SessionForgotten`

@@ -610,8 +610,9 @@ enum Action {
     /// once: where it ends 75, as a machine's queue turns away a run past
     /// its cores, it is asked of the next machine that says them free,
     /// and this ends 75 once none is left. Name a machine to be asked
-    /// once. Asked on a machine lent for work, a run that names no such
-    /// machine stays there: add `--need cloud` for it to go to another.
+    /// once. Asked on a machine lent for work, a run stays there unless
+    /// it names a machine, needs a network only another reaches, or
+    /// needs `cloud`, which sends it to the paid machines alone.
     #[command(after_help = "Example:\n  mycelium run --need machine=kestrel -- nix flake check")]
     Run(Running),
     /// Steers a session by its address, from standard input.
@@ -6182,10 +6183,12 @@ enum Went {
 /// ends any other way, as the machine that ran it or couldn't ended
 /// it; and turned away where the node, asked again, answers anything
 /// but a machine that hasn't turned it away yet, in the node's words,
-/// which may be of no machine at all, or doesn't answer, said with
-/// why. A run no machine turned away that the node sends nowhere
-/// couldn't run, and one whose first asking the node doesn't answer
-/// fails with that.
+/// which may be of no machine at all, or can't be reached to be asked,
+/// said with why. A run no machine turned away that the node sends
+/// nowhere couldn't run, and one whose first asking no node could be
+/// reached for fails with that. An asking that fails once the node was
+/// asked fails with that whatever came before, since a machine may
+/// have the run.
 fn run_where_taken(
     mut work: Work,
     mut ask: impl FnMut(&Work) -> io::Result<Went>,
@@ -6196,20 +6199,7 @@ fn run_where_taken(
     let again = work.needs.iter().any(cores) && !work.needs.iter().any(named);
     let mut turned: Vec<String> = Vec::new();
     loop {
-        let went = match ask(&work) {
-            Ok(went) => went,
-            Err(unanswered) if turned.is_empty() => return Err(unanswered),
-            // A machine's queue gave it 75, and that is still how it
-            // ended: its asker may ask again later, as before any asking
-            // again there was.
-            Err(unanswered) => {
-                say(format!(
-                    "turned away by {}; asked again, the node didn't answer: {unanswered}",
-                    turned.join(", ")
-                ));
-                return Ok(TURNED_AWAY);
-            }
-        };
+        let went = ask(&work)?;
         match went {
             // A node that sends it back where it was turned away is not
             // asked a third time. None is known to: one too old to read
@@ -6242,7 +6232,19 @@ fn run_where_taken(
                 ));
                 return Ok(TURNED_AWAY);
             }
-            Went::Unanswered { kind, why } => return Err(io::Error::new(kind, why)),
+            Went::Unanswered { kind, why } if turned.is_empty() => {
+                return Err(io::Error::new(kind, why));
+            }
+            // A machine's queue gave it 75, and that is still how it
+            // ended: its asker may ask again later, as before any asking
+            // again there was. No node was asked, so no machine has it.
+            Went::Unanswered { why, .. } => {
+                say(format!(
+                    "turned away by {}; asked again, the node didn't answer: {why}",
+                    turned.join(", ")
+                ));
+                return Ok(TURNED_AWAY);
+            }
         }
     }
 }
@@ -6271,9 +6273,20 @@ fn run_there(socket: &Path, asked: Running) -> io::Result<ExitCode> {
 }
 
 /// Asks the node at `socket` for `run` once, writing what it writes as
-/// it comes, and answers how it went.
+/// it comes, and answers how it went: unanswered where no node could
+/// be reached there, and failing where anything fails after.
 fn run_once(socket: &Path, run: &Run) -> io::Result<Went> {
-    let mut client = Client::connect(socket)?;
+    // Only a node that couldn't be reached is said unanswered: once it
+    // was asked, a machine may have the run, whatever fails after.
+    let mut client = match Client::connect(socket) {
+        Ok(client) => client,
+        Err(error) => {
+            return Ok(Went::Unanswered {
+                kind: error.kind(),
+                why: error.to_string(),
+            });
+        }
+    };
     let machine = match client.ask(&Request::Run(run.clone()))? {
         Ok(Response::Running { machine }) => machine,
         Ok(other) => return Err(io::Error::other(format!("the node answered {other:?}"))),
