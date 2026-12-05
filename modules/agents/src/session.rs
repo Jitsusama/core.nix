@@ -1,13 +1,12 @@
 //! A session as the node tells of it (mycelium's `session` kind): its
-//! record read the way the launcher reads it, how it stands, whether
-//! what it wants is truly Joel's, where it waits in the machine's queue,
-//! and the order the sessions are listed in. Ported from the shell's
-//! Sessions.qml, Waiting.js and Jobs.qml, whose cases these tests carry.
-
-use std::collections::HashSet;
+//! record read the way the launcher reads it, how it stands, where it
+//! waits in the machine's queue, and the order the sessions are listed
+//! in; whether what it wants is truly Joel's is joels.rs's. Ported from
+//! the shell's Sessions.qml and Jobs.qml, whose cases these tests carry.
 
 use serde_json::Value;
 
+use crate::joels::{JoelCan, asks_joel};
 use crate::standing::{self, Stands};
 
 /// One session's record, as the node holds it.
@@ -308,92 +307,8 @@ fn short_id(quest: &str) -> &str {
     quest.rsplit('-').next().unwrap_or(quest)
 }
 
-/// Who has something Joel can do now, by every name a session's presence
-/// might give them: a quest, or a session's own address (Waiting.standing).
-#[derive(Debug, Default)]
-pub struct JoelCan(pub HashSet<String>);
-
-impl JoelCan {
-    pub fn contains(&self, name: &str) -> bool {
-        self.0.contains(name)
-    }
-
-    /// Who has something Joel can do now, from the to-do daemon's
-    /// records (modules/to-do), which judge each to-do `now`, `later` or
-    /// `done`: each one now names its quest, the address the harness
-    /// keeps its file by (the quest's id's last part), and its owner's.
-    pub fn from_to_dos<'a>(records: impl IntoIterator<Item = &'a Value>) -> Self {
-        let mut names = HashSet::new();
-        for record in records {
-            if record.get("state").and_then(Value::as_str) != Some("now") {
-                continue;
-            }
-            let said = |field| record.pointer(field).and_then(Value::as_str);
-            if let Some(quest) = said("/item/quest").filter(|quest| !quest.is_empty()) {
-                names.insert(quest.to_owned());
-                names.insert(quest.rsplit('-').next().unwrap_or(quest).to_uppercase());
-            }
-            if let Some(owner) = said("/item/owner/address") {
-                names.insert(owner.to_owned());
-            }
-        }
-        Self(names)
-    }
-}
-
-/// The kind of want a secret ask is, as the harness says it and mycelium's
-/// node reads it. A miss falls to the kinds that are Joel's, so a check holds
-/// this line, the shell's and the locked node's to one spelling (checks.nix).
-const SECRET_ASK: &str = "secret-ask";
-
-/// Whether a session's want is truly on Joel (Waiting.asksJoel). A yes it
-/// waits for, or a run stuck without him, only his keys answer. An action
-/// stands only while its quest, or the session itself, has something he
-/// can do now (`joel_can`), since a presence mirrors every item it keeps,
-/// ready or not. A question from a session another orchestrates is put
-/// to its orchestrator, who brings Joel what's his. A secret a session
-/// asks for is never his as a want: the ask itself is put to him where his
-/// yes releases it, a session here's as one of For You's things to do
-/// (modules/secret-asks' Asks.qml) and one on another machine's by a node
-/// given a command for it (mycelium's `--secret-asks-with`, which this
-/// tree passes to no node yet). Its want beside that would ask him twice,
-/// with no answer here that releases anything; where neither is set up,
-/// the session's drawer alone says what it waits for. The harness keeps
-/// the kind out of the one want a presence leads with; were one to lead
-/// with it, what else the session asks would wait unseen behind it.
-pub fn asks_joel(presence: Option<&Value>, joel_can: &JoelCan) -> bool {
-    let Some(presence) = presence else {
-        return false;
-    };
-    let Some(wants) = presence.get("wants").filter(|wants| is_set(wants)) else {
-        return false;
-    };
-    let names = |field| {
-        presence
-            .get(field)
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-    };
-    match wants.get("kind").and_then(Value::as_str) {
-        Some("action") => names("owns")
-            .chain(names("addresses"))
-            .any(|name| joel_can.contains(name)),
-        Some("question") => {
-            let orchestrator = presence
-                .get("orchestratedBy")
-                .and_then(Value::as_str)
-                .unwrap_or("");
-            orchestrator.is_empty() || names("addresses").any(|address| address == orchestrator)
-        }
-        Some(SECRET_ASK) => false,
-        _ => true,
-    }
-}
-
 /// Whether a want is there at all, as JavaScript's truth reads it.
-fn is_set(value: &Value) -> bool {
+pub(crate) fn is_set(value: &Value) -> bool {
     match value {
         Value::Null => false,
         Value::Bool(set) => *set,
@@ -471,10 +386,6 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-
-    fn can(names: &[&str]) -> JoelCan {
-        JoelCan(names.iter().map(|name| (*name).to_owned()).collect())
-    }
 
     #[test]
     fn a_session_goes_by_its_addresses_and_its_quests_short_id() {
@@ -571,86 +482,6 @@ mod tests {
     }
 
     #[test]
-    fn an_action_is_joels_only_while_he_can_do_it_now() {
-        let presence = json!({"wants": {"kind": "action"}, "owns": ["QEST-A"], "addresses": ["P"]});
-        assert!(
-            asks_joel(Some(&presence), &can(&["QEST-A"])),
-            "its quest has his item"
-        );
-        assert!(
-            asks_joel(Some(&presence), &can(&["P"])),
-            "the session itself has"
-        );
-        assert!(
-            !asks_joel(Some(&presence), &can(&["QEST-B"])),
-            "another's isn't his"
-        );
-    }
-
-    #[test]
-    fn joel_can_act_for_each_to_do_now_by_its_quest_and_owner() {
-        let records = [
-            json!({"state": "now", "item": {"quest": "QEST-20261106-reef01"}}),
-            json!({"state": "now", "item": {"quest": "slack", "owner": {"address": "P"}}}),
-            json!({"state": "later", "item": {"quest": "QEST-B"}}),
-            json!({"kind": "look", "state": "waiting"}),
-        ];
-        let can = JoelCan::from_to_dos(&records);
-        for name in ["QEST-20261106-reef01", "REEF01", "slack", "SLACK", "P"] {
-            assert!(can.contains(name), "{name} has something now");
-        }
-        assert!(!can.contains("QEST-B"), "one for later isn't now");
-    }
-
-    #[test]
-    fn a_question_is_joels_only_from_one_none_orchestrates() {
-        let asked = |orchestrator: Value| {
-            let presence = json!({"wants": {"kind": "question"}, "addresses": ["P"],
-                "orchestratedBy": orchestrator});
-            asks_joel(Some(&presence), &can(&[]))
-        };
-        assert!(asked(Value::Null), "an orchestrator's own");
-        assert!(asked(json!("P")), "one orchestrating itself");
-        assert!(!asked(json!("O")), "put to its orchestrator");
-    }
-
-    #[test]
-    fn a_yes_or_a_stuck_run_is_always_joels_and_no_want_never() {
-        let yes = json!({"wants": {"kind": "approval"}, "orchestratedBy": "O"});
-        assert!(asks_joel(Some(&yes), &can(&[])), "a yes is always Joel's");
-        let stuck = json!({"wants": {"kind": "blocked"}, "orchestratedBy": "O"});
-        assert!(asks_joel(Some(&stuck), &can(&[])), "as is a run stuck");
-        assert!(
-            !asks_joel(Some(&json!({"wants": null})), &can(&[])),
-            "no want asks nothing"
-        );
-        assert!(!asks_joel(None, &can(&["P"])), "no record asks nothing");
-    }
-
-    #[test]
-    fn a_secret_asked_for_is_never_joels_here_whoever_asks_it() {
-        // The want as mycelium's node reads it (src/node/secret_asks.rs).
-        let wants = json!({"kind": "secret-ask", "id": "secret-ask@2026-12-04T21:00:00Z",
-            "since": "2026-12-04T21:00:00Z", "said": "a secret for gh",
-            "asked": r#"{"kind":"secret-ask","item":"op://v/i/f","argv":["gh"]}"#});
-        let own = json!({"wants": wants, "addresses": ["P"], "owns": ["QEST-A"]});
-        assert!(
-            !asks_joel(Some(&own), &can(&["P", "QEST-A"])),
-            "an orchestrator's own, with something he can do now, still isn't asked here"
-        );
-        let led = json!({"wants": wants, "addresses": ["P"], "orchestratedBy": "O"});
-        assert!(
-            !asks_joel(Some(&led), &can(&[])),
-            "nor is one another leads"
-        );
-        let unknown = json!({"wants": {"kind": "secret_ask"}, "addresses": ["P"]});
-        assert!(
-            asks_joel(Some(&unknown), &can(&[])),
-            "a kind named nowhere here, this one misspelt, is still his"
-        );
-    }
-
-    #[test]
     fn a_want_from_a_machine_out_of_reach_needs_joel_nowhere() {
         // As the node sends them: a session on a machine it lost is said
         // `unreachable`, running or parked, whatever it holds.
@@ -659,12 +490,12 @@ mod tests {
         let far = json!({"presence": parked, "state": "unreachable", "here": false,
             "attach": ["mycelium", "attach", "r"]});
         assert_eq!(
-            Session(&near).stands_to_joel(&can(&[]), &[]),
+            Session(&near).stands_to_joel(&JoelCan::default(), &[]),
             Stands::Needs,
             "a parked yes in reach waits on Joel"
         );
         assert_eq!(
-            Session(&far).stands_to_joel(&can(&[]), &[]),
+            Session(&far).stands_to_joel(&JoelCan::default(), &[]),
             Stands::Parked,
             "one out of reach stands as it would wanting nothing, words to join it or not"
         );
@@ -673,13 +504,13 @@ mod tests {
         let mut running = json!({"presence": busy, "state": "unreachable", "here": false,
             "attach": ["mycelium", "attach", "r"]});
         assert_eq!(
-            Session(&running).stands_to_joel(&can(&[]), &[]),
+            Session(&running).stands_to_joel(&JoelCan::default(), &[]),
             Stands::Working,
             "one running out of reach stands as working"
         );
         running["state"] = json!("running");
         assert_eq!(
-            Session(&running).stands_to_joel(&can(&[]), &[]),
+            Session(&running).stands_to_joel(&JoelCan::default(), &[]),
             Stands::Needs,
             "the same in reach waits on Joel"
         );
@@ -691,7 +522,7 @@ mod tests {
         let asks = json!({"wants": {"kind": "approval", "since": since}});
         let answers = json!({"wants": {"kind": "approval", "since": since,
             "ask": {"choices": [{"value": "yes"}]}}});
-        let stands = |record: Value| Session(&record).stands_to_joel(&can(&[]), &[]);
+        let stands = |record: Value| Session(&record).stands_to_joel(&JoelCan::default(), &[]);
         let elsewhere = |presence: &Value| {
             json!({"presence": presence, "state": "idle",
             "here": false})
@@ -738,7 +569,10 @@ mod tests {
             "a session pi hasn't named waits for nothing"
         );
         let record = json!({"presence": {"session": "s-1", "addresses": ["P"]}});
-        assert_eq!(Session(&record).stands(&can(&[]), &jobs), Stands::InLine);
+        assert_eq!(
+            Session(&record).stands(&JoelCan::default(), &jobs),
+            Stands::InLine
+        );
     }
 
     #[test]
