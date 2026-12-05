@@ -6846,14 +6846,7 @@ fn subtests_built_here_read_the_tree_as_git_tracks_it_and_a_query_keeps_no_pass(
             .output()
             .unwrap()
     };
-    let builds = || -> Vec<String> {
-        fs::read_to_string(changed.bin.join("nix-calls"))
-            .unwrap_or_default()
-            .lines()
-            .filter(|call| call.starts_with("build "))
-            .map(str::to_owned)
-            .collect()
-    };
+    let builds = || build_calls(&changed.bin);
     let tree = changed.tree.display().to_string();
 
     let ran = subtests(&tree, "first");
@@ -6895,6 +6888,16 @@ fn subtests_built_here_read_the_tree_as_git_tracks_it_and_a_query_keeps_no_pass(
     );
 }
 
+/// The `nix build` calls the stand-in in `bin` wrote down, a line each.
+fn build_calls(bin: &Path) -> Vec<String> {
+    fs::read_to_string(bin.join("nix-calls"))
+        .unwrap_or_default()
+        .lines()
+        .filter(|call| call.starts_with("build "))
+        .map(str::to_owned)
+        .collect()
+}
+
 /// A build here reads the tree's files as they stand when Nix starts,
 /// while its pass is kept at the commit the run was pinned at before
 /// anything waited. So a tree that moved meanwhile had its pass kept
@@ -6921,13 +6924,6 @@ fn a_build_here_of_a_tree_that_moved_meanwhile_keeps_no_pass() {
             .output()
             .unwrap()
     };
-    let builds = || {
-        fs::read_to_string(changed.bin.join("nix-calls"))
-            .unwrap_or_default()
-            .lines()
-            .filter(|call| call.starts_with("build "))
-            .count()
-    };
 
     let ran = check();
     let said = String::from_utf8_lossy(&ran.stderr);
@@ -6953,7 +6949,7 @@ fn a_build_here_of_a_tree_that_moved_meanwhile_keeps_no_pass() {
     let said = String::from_utf8_lossy(&ran.stderr);
     assert_eq!(ran.status.code(), Some(0), "{said}");
     assert_eq!(
-        builds(),
+        build_calls(&changed.bin).len(),
         2,
         "the tree back at its commit wasn't built: {said}"
     );
