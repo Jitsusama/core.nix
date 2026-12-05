@@ -575,6 +575,27 @@ def test_a_name_that_is_no_text_fails_no_read(proc: Path) -> None:
     assert named, "the memory it maps wasn't read"
 
 
+def ending(monkeypatch: pytest.MonkeyPatch, *gone: str) -> None:
+    """Have every read of a path ending in one of `gone` answer as the kernel does of one ended."""
+    read = Path.read_text
+
+    def ended(path: Path, *, errors: str | None = None) -> str:
+        if str(path).endswith(gone):
+            raise ProcessLookupError
+        return read(path, errors=errors)
+
+    monkeypatch.setattr(Path, "read_text", ended)
+
+
+def test_a_process_ending_as_the_walk_reads_it_is_passed_over(
+    proc: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Another's process gone between /proc's listing and its line fails no walk."""
+    ending(monkeypatch, f"/{STRANGER}/stat")
+    found = sorted(started_by(proc, STARTER))
+    assert found == [STARTER, SERVER, SERVERS_OWN, QEMU], f"the starter's processes read {found}"
+
+
 def test_a_process_ending_after_the_walk_is_passed_over(
     proc: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -586,15 +607,7 @@ def test_a_process_ending_after_the_walk_is_passed_over(
     worker = proc / str(QEMU) / "task" / str(QEMUS_WORKER)
     worker.mkdir()
     (worker / "stat").write_text(ALLOWED)
-    read = Path.read_text
-    gone = (f"/{SERVER}/numa_maps", f"/{QEMU}/task/{QEMU}/stat")
-
-    def ended(path: Path, *, errors: str | None = None) -> str:
-        if str(path).endswith(gone):
-            raise ProcessLookupError
-        return read(path, errors=errors)
-
-    monkeypatch.setattr(Path, "read_text", ended)
+    ending(monkeypatch, f"/{SERVER}/numa_maps", f"/{QEMU}/task/{QEMU}/stat")
     assert SERVER in started_by(proc, STARTER), "the walk itself lost the process"
     mapped = memory_of(proc, STARTER)
     assert list(mapped) == [f"qemu-system-x86 ({QEMU})"], f"the VM's memory read as {mapped}"
