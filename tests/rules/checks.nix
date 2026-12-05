@@ -573,6 +573,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         rhythm = pkgs.callPackage ../../modules/rhythm/package.nix { };
         screen-text = dictation;
         secret-asks = pkgs.callPackage ../../modules/secret-asks/package.nix { };
+        sense-reader = pkgs.callPackage ../../modules/mycelium/sense-reader/package.nix { };
         session-backup = pkgs.callPackage ../../modules/session-backup/package.nix { };
         sessions-come-back = pkgs.callPackage ../../modules/sessions-come-back/package.nix { };
         shaper = pkgs.callPackage ../../modules/shaper/package.nix { };

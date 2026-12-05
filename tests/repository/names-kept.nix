@@ -16,6 +16,8 @@
     "jitsusama.kernel.cpu" = "the CPU Clang's -march and -mtune name, in Clang's word";
     "jitsusama.kernel.packageOverlays" = "an overlay is Nix's, not a meter";
     "jitsusama.keys.google-drive" = "Google Drive's keys, as Google names its file store, not a disk";
+    "jitsusama.mycelium.readers.changes.hosts" =
+      "a host is where changes are kept for review, the HOST of mycelium's changes/HOST/OWNER/NAME, not a machine";
     "jitsusama.nix-offload.lines" =
       "a line is a builder's entry in Nix's machines files, not a connection";
     "jitsusama.pi.agentProxy.osLoginKnownHosts" =

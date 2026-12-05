@@ -3352,8 +3352,8 @@ onLinux {
   # programs and may name a credential and how often it is read, a round is
   # never under a minute, and a host no unit could hold is refused, since a
   # reader told of one would never be asked for it.
-  mycelium-changes-reader-takes-its-hosts =
-    holds "mycelium-changes-reader-takes-its-hosts"
+  mycelium-changes-reader-takes-its-programs =
+    holds "mycelium-changes-reader-takes-its-programs"
       "jitsusama.mycelium.readers.changes doesn't take a host naming its programs alone with no credential and a minute between reads, takes a round under a minute, a program by a relative path or a host no unit can hold, or its options changed their types."
       (
         let
