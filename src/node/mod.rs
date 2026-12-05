@@ -23945,6 +23945,18 @@ esac
         also: &Value,
         quests: &Value,
     ) -> Shared<Memory> {
+        easing_skiff_sharing(socket, builders, also, quests, None).await
+    }
+
+    /// As [`easing_skiff_with`], sharing the places `sharing` names,
+    /// where it names any, so its carries' handovers are read.
+    async fn easing_skiff_sharing(
+        socket: &Path,
+        builders: &[&str],
+        also: &Value,
+        quests: &Value,
+        sharing: Option<Places>,
+    ) -> Shared<Memory> {
         let store = Memory::default();
         let at = jiff::Timestamp::now().to_string();
         let mut presence = json!({
@@ -23977,7 +23989,7 @@ esac
         let (shared, _) = Shared::of(
             store,
             (membership.hello(), socket.with_file_name("node")),
-            given_beside(socket, None, None),
+            given_beside(socket, None, sharing),
             to_dial,
         );
         shared.read_sessions();
@@ -24397,69 +24409,198 @@ esac
     // marks the hold parked as it leaves (XL4N3E 4c0686c8), and the
     // node lets that hold go only once the session is seen running
     // there; nothing ended it before, so a room kept every such hold.
+    // Round 000019: held there is the other node's word that a holder
+    // keeps it, with the session's own that it left and no presence of
+    // it standing anywhere else; a look says what it lets go on the
+    // node's loop, so what a look keeps is read without a wait.
     #[tokio::test]
     async fn a_room_lets_a_carried_sessions_parked_hold_go_once_it_runs_there() {
         let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut stand_ins = LetGo::default();
+        a_desk_names_no_hold_in_its_carry(dir.path(), &mut stand_ins).await;
         let socket = dir.path().join("skiff").join("work.sock");
         let held = held_of(&socket);
         fs::create_dir_all(&held).expect("its folders");
         fs::write(socket.with_file_name("unattended"), "").expect("no person works here");
-        let (holder, _program) = holds_for_real(&held, "5e551011");
+        let (holder, program) = holds_for_real(&held, "5e551011");
+        // Another session's hold, parked all along, which no carry names.
+        let (idle, idles) = holds_for_real(&held, "5e552022");
+        stand_ins.0.extend([holder, program, idle, idles]);
+        records(&held, "5e552022", None);
+        let (sharing, handover) = shares_harbours_handover(dir.path());
         let woken = json!({"wake": hold::wake(&held, "5e551011")});
-        let shared = easing_skiff_with(&socket, &["remote"], &woken, &harbour_quests()).await;
+        let quests = harbour_quests();
+        let shared =
+            easing_skiff_sharing(&socket, &["remote"], &woken, &quests, Some(sharing)).await;
         let carried = shared
             .carry_to_ease(&chose("s-harbour", "tern"), None)
             .await;
         assert_eq!(carried, Ok(()), "a room's node carries its session");
-        let line: Value = serde_json::from_str(
-            fs::read_to_string(socket.with_file_name("carries.jsonl"))
-                .expect("the carry is kept")
-                .trim_end(),
-        )
-        .expect("one JSON line");
+        let line = carry_kept(&socket);
         assert_eq!(line["held"], json!("5e551011"), "kept with its hold here");
 
-        // Parked and gone from here, but not yet seen where it went.
-        let running = hold::held(&held).pop().expect("its hold stands");
-        let says = |parked: bool| {
-            let mut record = running.clone();
-            (record.parked, record.pid) = (parked, if parked { 0 } else { running.pid });
-            let record = serde_json::to_vec(&record).expect("a record");
-            fs::write(held.join("5e551011.json"), record).expect("its record is written");
-        };
-        let looks = || async {
+        let store = shared.store.clone();
+        let looks = || {
             shared.read_sessions();
             shared.settle_carries();
-            tokio::time::sleep(Duration::from_millis(300)).await;
+            let_go_said().len()
         };
-        says(true);
-        let store = shared.store.clone();
-        store.start_here("s-harbour", json!({"session": "s-harbour"}), false);
-        looks().await;
-        assert!(runs(holder), "its hold is kept until it is held there");
-        // Seen there while its program runs here again, as one woken
-        // does: only a hold that stands parked is let go.
-        says(false);
-        let there = json!({"session": "s-harbour", "addresses": ["harbor"], "groups": [],
-                           "at": jiff::Timestamp::now().to_string()});
-        store.start_elsewhere("s-harbour", "tern", there);
-        looks().await;
-        assert!(
-            runs(holder),
-            "a hold whose program runs is never ended for a carry"
+        let at = jiff::Timestamp::now().to_string();
+        let there = |held: Option<&str>| {
+            let mut there = json!({"session": "s-harbour", "addresses": ["harbor"],
+                                   "groups": [], "at": at});
+            if let Some(held) = held {
+                there[mesh::HELD_AS] = json!(held);
+            }
+            store.start_elsewhere("s-harbour", "tern", there);
+        };
+        let ended = json!({"session": "s-harbour"});
+        let (left, refusal) = (
+            handover.join("s-harbour.done.json"),
+            handover.join("s-harbour.refused.json"),
         );
+        // Parked, left and ended here, but not yet seen where it went.
+        records(&held, "5e551011", None);
+        writes_since(&left, "{}");
+        store.start_here("s-harbour", ended.clone(), false);
+        assert_eq!(looks(), 0, "its hold is kept until it is held there");
+        there(None);
+        assert_eq!(looks(), 0, "seen on tern, whose node says no holder");
+        there(Some("e0d4"));
+        records(&held, "5e551011", Some(program));
+        assert_eq!(looks(), 0, "a hold whose program runs is never ended");
+        records(&held, "5e551011", None);
+        fs::remove_file(&left).expect("its done file is taken away");
+        assert_eq!(looks(), 0, "nor one whose session never said it left");
+        writes_since(&left, "{}");
+        let again = json!({"session": "s-harbour", "addresses": ["harbor"], "groups": [],
+                           "busy": false, "state": "listening", "at": at,
+                           "owner": {"pid": 7003, "startTicks": started_at(7003)}});
+        store.start_here("s-harbour-again", again, true);
+        assert_eq!(looks(), 0, "nor while the session stands here too");
+        store.start_here("s-harbour-again", ended, false);
+        let refused = json!({"session": "s-harbour", "why": "a push is running", "at": at});
+        writes_since(&refusal, &refused.to_string());
+        assert_eq!(looks(), 0, "nor one whose session refused the carry");
+        fs::remove_file(&refusal).expect("its refusal is taken away");
 
-        says(true);
-        shared.read_sessions();
-        shared.settle_carries();
+        // Woken between a look and its end: the end reads for itself,
+        // keeps the hold, and the next look takes it up again.
+        let wake = hold::wake(&held, "5e551011");
+        fs::write(&wake, "").expect("a wake is said beside it");
+        let record = held.join("5e551011.json");
+        let kept = async {
+            while looks() < 2 {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        };
+        tokio::time::timeout(PATIENCE, kept)
+            .await
+            .expect("a hold woken before its end is kept and looked at again");
+        assert!(runs(holder) && record.exists(), "kept while a wake stands");
+        fs::remove_file(&wake).expect("the wake is taken");
         let gone = async {
-            while runs(holder) || !hold::held(&held).is_empty() {
+            while runs(holder) || record.exists() || held.join("5e551011.sock").exists() {
+                looks();
                 tokio::time::sleep(Duration::from_millis(50)).await;
             }
         };
         tokio::time::timeout(PATIENCE, gone)
             .await
-            .expect("its hold here is let go once it runs on tern");
+            .expect("its hold here is let go once tern holds it");
+        assert!(
+            runs(idle) && held.join("5e552022.json").exists(),
+            "a parked hold no carry names stands"
+        );
+        let said = let_go_said();
+        assert!(
+            said.iter()
+                .all(|line| line.contains("5e551011") && line.contains("tern")),
+            "each line names the hold let go and where its session is held: {said:?}"
+        );
+    }
+
+    /// A machine a person works on, as `a_room_lets_...` starts from:
+    /// its node's carry of a held session names no hold in its line, so
+    /// no look there lets one go.
+    async fn a_desk_names_no_hold_in_its_carry(dir: &Path, stand_ins: &mut LetGo) {
+        let socket = dir.join("desk").join("work.sock");
+        let held = held_of(&socket);
+        let (holder, program) = holds_for_real(&held, "5e551011");
+        stand_ins.0.extend([holder, program]);
+        let woken = json!({"wake": hold::wake(&held, "5e551011")});
+        let shared = easing_skiff_with(&socket, &["remote"], &woken, &harbour_quests()).await;
+        let carried = shared
+            .carry_to_ease(&chose("s-harbour", "tern"), None)
+            .await;
+        assert_eq!(carried, Ok(()), "a desk's node carries its session");
+        assert_eq!(
+            carry_kept(&socket).get("held"),
+            None,
+            "a machine a person works on names no hold in its carry's line"
+        );
+    }
+
+    /// The one carry kept beside `socket`, as its line says it.
+    fn carry_kept(socket: &Path) -> Value {
+        serde_json::from_str(
+            fs::read_to_string(socket.with_file_name("carries.jsonl"))
+                .expect("the carry is kept")
+                .trim_end(),
+        )
+        .expect("one JSON line")
+    }
+
+    /// The places a node under `dir` shares, and HARBOR's quest's
+    /// handover on this machine in them, made.
+    fn shares_harbours_handover(dir: &Path) -> (Places, PathBuf) {
+        let places = dir.join("places");
+        let sharing = Places {
+            quests: places.join("quests"),
+            scratch: places.join("scratch"),
+            home: places.join("home"),
+            state: places.join("state"),
+        };
+        let host = rustix::system::uname()
+            .nodename()
+            .to_string_lossy()
+            .into_owned();
+        let handover = through::handover(&sharing.scratch, "QEST-20261115-HARBOR", &host);
+        fs::create_dir_all(&handover).expect("its handover is made");
+        (sharing, handover)
+    }
+
+    /// Rewrites the record of the hold `id` in `held` as running
+    /// `program`, or as parked where it runs none.
+    fn records(held: &Path, id: &str, program: Option<u32>) {
+        let file = held.join(format!("{id}.json"));
+        let mut record: hold::Held =
+            serde_json::from_slice(&fs::read(&file).expect("its record")).expect("a record");
+        (record.parked, record.pid) = (program.is_none(), program.unwrap_or(0));
+        let record = serde_json::to_vec(&record).expect("a record");
+        fs::write(file, record).expect("its record is written");
+    }
+
+    /// Writes `body` to `file` as changed a moment from now, so it reads
+    /// as written since a carry just ordered, whatever the folder's
+    /// clock rounds a change to.
+    fn writes_since(file: &Path, body: &str) {
+        fs::write(file, body).expect("it is written");
+        let ahead = std::time::SystemTime::now() + Duration::from_secs(2);
+        fs::File::options()
+            .write(true)
+            .open(file)
+            .and_then(|file| file.set_modified(ahead))
+            .expect("its time is set");
+    }
+
+    /// Each line said on this thread of a hold of a carried session let
+    /// go, as a look says it on the node's loop.
+    fn let_go_said() -> Vec<String> {
+        crate::lines::said()
+            .into_iter()
+            .filter(|line| line.contains("5e55") && line.contains("let go"))
+            .collect()
     }
 
     #[tokio::test]
