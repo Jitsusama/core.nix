@@ -173,6 +173,14 @@ impl Drop for Claimed {
 }
 
 impl Memory {
+    /// This store opened apart, as a link another machine dialled opens
+    /// the mesh's folders in a process of its own, beside its machine's
+    /// node: it holds what the folders hold, as a clone does.
+    #[must_use]
+    pub fn apart(&self) -> Self {
+        self.clone()
+    }
+
     /// Starts a session of this machine's, living or ended.
     pub fn start_here(&self, session: &str, body: Value, lives: bool) {
         self.miss_start(session, body, lives);

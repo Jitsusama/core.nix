@@ -133,10 +133,10 @@ async fn the_sender_of_a_line_that_reached_nobody_is_told_after_a_minute() {
 }
 
 // Only a line whose every target is a peer's address, that reached
-// none of them, is told: one a session here answers to, a group's, the
-// machine's, the node's own and one that reached any of those it
-// names are not. The line said last is told, and each before it was
-// judged before it.
+// none of them, is told: one a session here answers to, living or
+// parked, a group's, the machine's, the node's own and one that
+// reached any of those it names are not. The line said last is told,
+// and each before it was judged before it.
 #[tokio::test(start_paused = true)]
 async fn a_line_that_reached_someone_or_names_no_peer_alone_is_never_told() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -145,9 +145,15 @@ async fn a_line_that_reached_someone_or_names_no_peer_alone_is_never_told() {
     started(dir.path(), &["skiff"]).await;
     store.start_here("s-own", answers_to("s-own", "OWN001"), true);
     store.start_here("s-near", answers_to("s-near", "NEAR01"), true);
+    // Parked, so its process is gone while its holder starts it again
+    // for what is sent to it: it stands, as the links read it.
+    let mut parked = answers_to("s-doze", "DOZE01");
+    parked["state"] = json!("parked");
+    store.start_here("s-doze", parked, false);
 
     let untold = [
         says(&store, "OWN001", &["@NEAR01"]),
+        says(&store, "OWN001", &["@DOZE01"]),
         says(&store, "OWN001", &["@near01"]),
         says(&store, "OWN001", &["#peer/near01"]),
         says(&store, "OWN001", &["@NEAR01", "@NOBODY"]),
@@ -172,8 +178,10 @@ async fn a_line_that_reached_someone_or_names_no_peer_alone_is_never_told() {
 // What is told says which it is, by what the node knows: no session
 // known by the address, its machine out of reach, its machine in
 // reach with the line sent there by no link, or its session here
-// ended. A peer's own group is its address spelled another way, and
-// is told as its address is.
+// ended. A machine is in reach with a line sent by no link only where
+// the link is the node's own, which holds its claim, so the node
+// knows what it sent. A peer's own group is its address spelled
+// another way, and is told as its address is.
 #[tokio::test(start_paused = true)]
 async fn the_sender_is_told_which_it_is() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -194,6 +202,9 @@ async fn the_sender_is_told_which_it_is() {
     })
     .await
     .expect("a machine no link reaches is out of reach once the node starts");
+    let _linked = (store.claim("tern"))
+        .expect("tern's claim is asked for")
+        .expect("held as the node's own link with tern holds it");
     store.start_elsewhere("s-tern", "tern", answers_to("s-tern", "TERN01"));
 
     let cases = [
@@ -326,8 +337,82 @@ async fn a_line_a_far_end_has_is_never_told() {
     );
     for id in [sent_on, came_up] {
         assert!(
-            told(&store, &id).is_empty(),
-            "a line a far end has is not told: {id}"
+            told(&store, &id).is_empty() && told(&far_store, &id).is_empty(),
+            "a line a far end has is told by neither node: {id}"
         );
     }
+}
+
+// Our round on #946 (F29): a link another machine dialled runs in a
+// process of its own, on a store it opened itself, so what it sent
+// never reached its machine's node, which told the sender of every
+// line that link delivered that no link had sent it. A node judges a
+// line by the links it runs itself: where a link apart from it reaches
+// the machine a line is for, or any machine while a line names an
+// address known nowhere, it can't know, and tells nobody. The node at
+// the link's other end, whose link is its own, tells of the line that
+// ends there.
+#[tokio::test(start_paused = true)]
+async fn a_line_a_link_apart_from_the_node_may_have_carried_is_never_told() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let far_socket = socket_in(dir.path(), "kestrel");
+    let far_store = Memory::default();
+    let _far = alone(&far_store, "kestrel", &far_socket);
+    // Kestrel's end of the link holds a store of its own, opened apart
+    // from its node's, as the end of a link skiff dialled does.
+    let dial = Piped {
+        machine: "kestrel",
+        store: far_store.apart(),
+        socket: far_socket,
+        held: dir.path().join("held"),
+        proven: false,
+        asks_back: false,
+        shares: None,
+    };
+    let store = Memory::default();
+    let socket = socket_in(dir.path(), "skiff");
+    let _node = node(&store, "skiff", vec![dial], None, &socket);
+    started(dir.path(), &["kestrel", "skiff"]).await;
+    store.start_here("s-own", answers_to("s-own", "OWN001"), true);
+    far_store.start_here("s-kes", answers_to("s-kes", "KES001"), true);
+    tokio::time::timeout(PATIENCE, async {
+        let each_knows = || {
+            let knows = |store: &Memory, session: &str| {
+                (store.presences().iter()).any(|one| one.session == session)
+            };
+            knows(&store, "s-kes") && knows(&far_store, "s-own")
+        };
+        while !each_knows() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("each node hears of the other's session");
+
+    let delivered = says(&far_store, "KES001", &["@OWN001"]);
+    tokio::time::timeout(PATIENCE, async {
+        while store.message(&delivered).is_none() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("the link apart from kestrel's node delivers the line");
+    tokio::time::sleep(Duration::from_secs(10)).await;
+    let dead = says(&far_store, "KES001", &["@NOBODY"]);
+    let words = told_once(&far_store, &dead).await;
+    assert_eq!(
+        told(&far_store, &dead)[0]["from"],
+        "mycelium@skiff",
+        "the node whose own link carried the line tells of it: {words}"
+    );
+    tokio::time::sleep(Duration::from_secs(120)).await;
+    assert_eq!(
+        told(&far_store, &dead).len(),
+        1,
+        "and the node that can't know what its link sent tells nothing"
+    );
+    assert!(
+        told(&far_store, &delivered).is_empty() && told(&store, &delivered).is_empty(),
+        "a line the link apart delivered is told by neither node"
+    );
 }
