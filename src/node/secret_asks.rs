@@ -656,8 +656,13 @@ mod tests {
         assert!(made.success(), "mkfifo made no pipe: {made}");
         let mut given = crate::node::tests::bare(dir.join("steer"), None);
         given.book = crate::made::Book::at(dir.join("made.jsonl"));
+        // The command reads the pipe until it is given a line. A read
+        // ends with none where a writer held as the command opened the
+        // pipe lets go having written nothing, as a process this one
+        // starts holds every file open here until it becomes its
+        // command, and that is no leave to answer.
         given.secret_asks = shell(&format!(
-            "cat > /dev/null; read -r go < {}; echo '{answer}'",
+            "cat > /dev/null; until read -r go < {}; do :; done; echo '{answer}'",
             gate.display()
         ));
         let membership = Realm {
