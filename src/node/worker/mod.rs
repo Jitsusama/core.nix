@@ -56,8 +56,11 @@ enum Asked {
     /// writes them in its holding: on the connection that holds its
     /// presence, and again whenever they change.
     Leases {
-        /// Each lease, as the mesh writes one.
-        leases: Vec<Value>,
+        /// Each lease, as the mesh writes one: a list, which the node
+        /// asks for itself, so that one that is none is refused in
+        /// words a node from before the ask never says.
+        #[serde(default)]
+        leases: Value,
     },
     /// An end of the hold `held`, on the connection that holds its
     /// presence, when the session asking runs in it.
@@ -184,9 +187,8 @@ const UNCOUNTED_AGAIN: std::time::Duration = std::time::Duration::from_secs(60);
 struct Connection {
     pid: i32,
     holding: Option<Holding>,
-    /// Whether the node wrote the holding of the session it holds, as
-    /// it does once the session says its leases ([`leases`]).
-    leased: bool,
+    /// What it has said of the leases its session holds ([`leases`]).
+    leased: leases::Leased,
 }
 
 impl Holdings {
@@ -203,7 +205,7 @@ impl Holdings {
         let connection = Connection {
             pid,
             holding: None,
-            leased: false,
+            leased: leases::Leased::default(),
         };
         held.connections.insert(id, connection);
         id

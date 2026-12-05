@@ -159,6 +159,45 @@ pub fn carried_in(holdings: &[Value]) -> Carried {
     carried
 }
 
+/// Whether `holding` reads as `session`'s own on this machine: it
+/// names the session, no machine it was carried from and no session
+/// it is a hand of.
+#[must_use]
+pub(crate) fn own_holding(session: &str, holding: &Value) -> bool {
+    holding.get("session").and_then(Value::as_str) == Some(session)
+        && holding.get("machine").is_none()
+        && holding.get("handOf").is_none()
+}
+
+/// Why the node writes no holding of `session`'s own over `standing`,
+/// if it doesn't: a hand's holding is its hand's to write, counted
+/// among its session's, and one naming another session is none of
+/// this one's. One carried from another machine gives way.
+#[must_use]
+pub(crate) fn anothers_holding(session: &str, standing: &Value) -> Option<io::Error> {
+    let why = if standing.get("handOf").is_some() {
+        "is a hand's"
+    } else if standing.get("session").and_then(Value::as_str) != Some(session) {
+        "names another session"
+    } else {
+        return None;
+    };
+    Some(io::Error::new(
+        io::ErrorKind::AlreadyExists,
+        format!("the holding that stands for {session} {why}"),
+    ))
+}
+
+/// The refusal of leases for `session`, whose presence here isn't the
+/// node's own.
+#[must_use]
+pub(crate) fn not_the_nodes(session: &str) -> io::Error {
+    io::Error::new(
+        io::ErrorKind::PermissionDenied,
+        format!("the presence of {session} here isn't this node's own"),
+    )
+}
+
 /// A store's changes as they happen, until this is dropped.
 pub struct Changes {
     /// Each change, in the order it was seen.
@@ -442,8 +481,29 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// machine under the session's id gives way to what the session
     /// holds here, as that machine's presence of it did, and is never
     /// let go for an empty list, which says only that the session
-    /// holds nothing here.
+    /// holds nothing here: an empty list takes away only a holding
+    /// that reads as the session's own ([`own_holding`]).
+    ///
+    /// # Errors
+    ///
+    /// Where the session's presence here isn't the node's own, since
+    /// it speaks for no session another process or machine holds, or
+    /// the holding that stands is a hand's or names another session
+    /// ([`anothers_holding`]), or it can't be written.
     fn put_own_leases(&self, session: &str, leases: &[Value]) -> io::Result<()>;
+
+    /// Lets go the holding of `session` where it still reads as its
+    /// own with `wrote` for its leases, what the node last kept for
+    /// it: the node lets go what it wrote as it lets the session's
+    /// presence go, and one written since by another process, or by
+    /// a harness that writes its own, is not the node's to take away.
+    /// Nothing asks whose the presence is by then, since it is let
+    /// go where the session has passed to another too.
+    ///
+    /// # Errors
+    ///
+    /// Where the holding can't be read or taken away.
+    fn let_go_own_leases(&self, session: &str, wrote: &[Value]) -> io::Result<()>;
 
     /// Says this machine's process `pid` has ended, since the connection
     /// it held to say it was present closed. A session it owns is judged

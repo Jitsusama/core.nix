@@ -1343,19 +1343,42 @@ impl Store for Folders {
 
     fn put_own_leases(&self, session: &str, leases: &[Value]) -> io::Result<()> {
         let file = format!("{}.json", safe(session)?);
-        let holdings = self.folder("leases")?;
-        if leases.is_empty() {
-            // Only its own: one another machine carried here says
-            // what the session held there.
-            let carried =
-                read_in::<Value>(&holdings, &file).is_some_and(|held| held.get(MACHINE).is_some());
-            if carried {
-                return Ok(());
-            }
+        let presence = self.folder("presence")?;
+        let owned = read_in::<Facts>(&presence, &file)
+            .is_some_and(|held| held.owner == Some(Owner::mine()) && held.machine.is_none());
+        if !owned {
+            return Err(super::not_the_nodes(session));
         }
-        let holding =
-            (!leases.is_empty()).then(|| serde_json::json!({"session": session, "leases": leases}));
-        self.put_holding(&holdings, &file, holding.as_ref())
+        let holdings = self.folder("leases")?;
+        // One that doesn't read is no holding anyone reads: written
+        // over, but never taken away as the session's own.
+        let standing = read_in::<Value>(&holdings, &file);
+        if leases.is_empty() {
+            if standing.is_some_and(|standing| super::own_holding(session, &standing)) {
+                return self.put_holding(&holdings, &file, None);
+            }
+            return Ok(());
+        }
+        if let Some(anothers) =
+            standing.and_then(|standing| super::anothers_holding(session, &standing))
+        {
+            return Err(anothers);
+        }
+        let holding = serde_json::json!({"session": session, "leases": leases});
+        self.put_holding(&holdings, &file, Some(&holding))
+    }
+
+    fn let_go_own_leases(&self, session: &str, wrote: &[Value]) -> io::Result<()> {
+        let file = format!("{}.json", safe(session)?);
+        let holdings = self.folder("leases")?;
+        let stands = read_in::<Value>(&holdings, &file).is_some_and(|standing| {
+            super::own_holding(session, &standing)
+                && standing.get("leases").and_then(Value::as_array) == Some(&wrote.to_vec())
+        });
+        if stands {
+            return self.put_holding(&holdings, &file, None);
+        }
+        Ok(())
     }
 
     fn machines(&self) -> Vec<Machine> {
