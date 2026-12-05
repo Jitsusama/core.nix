@@ -1321,6 +1321,7 @@ async fn run_paced(
     .await
     .map_err(turned_away)?;
     pinned(&store, named.as_deref(), way.as_deref(), &other.machine).map_err(turned_away)?;
+    let dialled = dialled_over(named.as_deref(), way.as_deref(), releases);
     if worker {
         let workers = store.clone();
         writing.reaches_worker(&other.machine, move |machine| workers.is_worker(machine));
@@ -1366,6 +1367,7 @@ async fn run_paced(
         here: membership.hello().machine,
         realm: membership.hello().realm,
         proven: membership.proves(),
+        dialled,
         worker,
         shows: membership.hello().shows && other.shows && !releases && !other.releases && !worker,
         handover: Handover::new(other.releases, skipped_shares),
@@ -2578,6 +2580,36 @@ fn pinned(
     Err(refusal(why))
 }
 
+/// What this node's own dial says of the machine at its far end,
+/// beside the key a link came in by ([`End::proven`]).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Dialled {
+    /// Nothing: the other end dialled this one, or this node's dial
+    /// pins no name, or a program dialled it.
+    Unpinned,
+    /// That it is the machine a line of this node's SSH file reaches:
+    /// the dial pins the first name said over it ([`pinned`]) and SSH
+    /// held the far end to the host key this machine was told for that
+    /// line. It says so of any such line, whoever wrote it.
+    Line,
+}
+
+/// What this node's dial says of its far end ([`Dialled`]): a dial
+/// that pins a name, over no way a program keeps, of a machine it
+/// doesn't release, is a line of the SSH file, the one such dial
+/// there is.
+const fn dialled_over(
+    named: Option<&OnceLock<String>>,
+    way: Option<&str>,
+    releases: bool,
+) -> Dialled {
+    if named.is_some() && way.is_none() && !releases {
+        Dialled::Line
+    } else {
+        Dialled::Unpinned
+    }
+}
+
 /// Why the known name `said` is another machine's to a way in that
 /// `reached` others and not it, where it is: another way keeps it, or
 /// this one keeps other names.
@@ -2923,6 +2955,9 @@ struct End<S: Store> {
     /// Whether the other end is proven to be its machine, so may ask this
     /// one to update.
     proven: bool,
+    /// What this node's own dial says of the other end, where it
+    /// dialled it ([`Self::hears_a_proven_sibling`]).
+    dialled: Dialled,
     /// Whether the other end is a worker, which asks nothing of this
     /// machine and speaks only for its own sessions ([`Connection::worker`]).
     worker: bool,
@@ -3957,6 +3992,9 @@ impl<S: Store> End<S> {
             }
             Frame::Machine(said) => self.hear_machine(*said, writing).await?,
             Frame::Carries { carries } => self.keep_carries(&carries),
+            Frame::Start { ask, start } if self.starts_for_a_sibling() => {
+                self.answer(ask, start);
+            }
             Frame::Start { ask, start } if self.hears_a_worker() => {
                 self.answer_gate(ask, &start);
             }
@@ -4072,6 +4110,20 @@ impl<S: Store> End<S> {
             // the gate: one from an end yet to say what it declares
             // would be answered as a peer's whole start.
             Frame::Start { .. } if self.gates.is_some() && self.hears_a_worker() => None,
+            // The one start a sibling room may ask: a whole start, of a
+            // room that answers no gates ([`Self::starts_for_a_sibling`]).
+            Frame::Start { .. } if self.starts_for_a_sibling() => None,
+            // A sibling nothing proved is told so, since its link may
+            // be let in by a key, or dialled from here, another time.
+            Frame::Start { ask, .. } if !self.worker && self.homed.keeps_few() => {
+                Some(Refused::Answered(Box::new(Frame::Started {
+                    ask: *ask,
+                    reply: Err(format!(
+                        "{} starts nothing for {other}, a worker no pinned key proved to it",
+                        self.here
+                    )),
+                })))
+            }
             Frame::Start { ask, .. } => Some(self.refused(*ask, "starts nothing for")),
             Frame::Steer { ask, .. } => Some(self.refused(*ask, "takes no steers from")),
             Frame::Update { ask } => Some(self.refused(*ask, "updates nothing for")),
@@ -5159,6 +5211,34 @@ impl<S: Store> End<S> {
     /// sessions through a drop still goes by the way in.
     const fn hears_a_worker(&self) -> bool {
         self.worker || self.homed.hears_a_worker()
+    }
+
+    /// Whether the other end is a sibling a pinned key proved: both
+    /// machines declare themselves workers, the other neither made this
+    /// one nor is its worker by its way in ([`Homed::keeps_few`]), and
+    /// its name is proved either by the key its link came in by
+    /// ([`Self::proven`]) or by this node's own dial of a line of its
+    /// SSH file ([`Dialled::Line`]). Of two rooms only one dials, so
+    /// one half alone would hold for half of every pair.
+    ///
+    /// On a room each line of that file is its maker's word, and its
+    /// host key is told by the same hand. A line written from a way
+    /// another machine passed on would read the same here, so what
+    /// first writes one must hold this to the way kept for that name.
+    const fn hears_a_proven_sibling(&self) -> bool {
+        !self.worker
+            && self.homed.keeps_few()
+            && (self.proven || matches!(self.dialled, Dialled::Line))
+    }
+
+    /// Whether a start the other end asks goes whole to this machine's
+    /// node, though the other is heard as a worker: it is a sibling a
+    /// pinned key proved, and this machine answers no worker's gates,
+    /// since one that does answers each worker by them alone
+    /// ([`Self::answer_gate`]). Nothing else such an end asks is let
+    /// in by this.
+    const fn starts_for_a_sibling(&self) -> bool {
+        self.gates.is_none() && self.hears_a_proven_sibling()
     }
 
     /// Whether what this end sends the other is judged as a send to a
@@ -6618,9 +6698,13 @@ impl<S: Store> End<S> {
     /// from the link's own work, since starting waits on the holder. Its
     /// mark as the person's carry passes only where the other end is
     /// proven to be its machine, since the node reads the carry's cell as
-    /// that machine's word.
+    /// that machine's word, and never from a sibling room, whose word no
+    /// carry goes by. A sibling a pinned key proved is said to the node
+    /// as proven for its start, whichever of the two proved it
+    /// ([`Self::hears_a_proven_sibling`]).
     fn answer(&self, ask: u64, mut start: Start) {
-        start.carries &= self.proven;
+        let sibling = self.hears_a_proven_sibling();
+        start.carries &= self.proven && !sibling;
         let answering = self.answering.clone();
         let Some(node) = self.node.clone() else {
             let refused = Err(format!("{} starts nothing over this link", self.here));
@@ -6628,7 +6712,8 @@ impl<S: Store> End<S> {
             let _ = answering.send((ask, refused));
             return;
         };
-        let (named, proven) = ((self.here.clone(), self.other.clone()), self.proven);
+        let named = (self.here.clone(), self.other.clone());
+        let proven = self.proven || sibling;
         tokio::spawn(async move {
             let reply = starts::answer(node, named, start, proven).await;
             // A link that dropped meanwhile has nobody to answer.

@@ -1720,10 +1720,26 @@ Three seams shape a link:
   itself a worker. An end that takes facts says its machine as the
   link opens, ahead of anything it asks, so the machine a worker
   works for is refused nothing by this, and a lasting machine weighs
-  a worker by its way in alone. So no room starts, steers, updates,
-  runs or ends anything on another room, follows its talks, holds
-  its sessions, or speaks as a session it holds no presence for
-  there. Nor does one room carry a
+  a worker by its way in alone. So no room steers, updates, runs or
+  ends anything on another room, follows its talks, holds its
+  sessions, or speaks as a session it holds no presence for there.
+  A start is the one thing a room is asked by a sibling, and only by
+  one a pinned key proved: the key its link came in by, or, where
+  this room dialled it, the host key SSH held the far end to over a
+  line of this room's SSH file, since of two rooms one dials and the
+  other has no key that came in to go by. Such a start goes whole to
+  the room's node as one relayed from a proven machine, so the fence
+  it declares is weighed there as that machine's word, and never as
+  the person's carry; it is pinned to that room, which makes no
+  machine for it. The dialled half rests on that line being the word
+  of whoever made the room, as every line is today, its host key
+  told by the same hand: a line written from a way another machine
+  passed on would read the same, so once a room's lines are written
+  from the ways its node holds, the dialled half holds only by the
+  way kept for that name (Discovery). A room that answers gates for
+  its workers answers a sibling by them alone, and a sibling no
+  pinned key proved is refused its start, told that. Nor does one
+  room carry a
   session to another by asking it: a carry between two rooms direct
   stays open, as one named ask that home's word proves, and is no
   part of this rule. What such an end tells the other still goes by
@@ -1740,8 +1756,9 @@ Three seams shape a link:
   worker and that it didn't make, as a worker's ask is, naming it
   and saying it has yet to say what it declares, whether or not it
   has spoken of a quest since: it may be a worker, and a room is
-  asked nothing by its siblings. A start is refused whole, the gates
-  that machine answers its workers among it. The talks it asks to
+  asked nothing by one that may be a sibling and has yet to say so.
+  A start is refused whole, the gates that machine answers its
+  workers among it. The talks it asks to
   follow, said once as a link opens, wait: they are followed once it
   declares itself no worker, and let go where it declares itself
   one. The end that made a worker is refused nothing by this, nor is
