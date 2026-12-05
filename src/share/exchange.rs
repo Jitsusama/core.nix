@@ -373,7 +373,8 @@ impl Places {
             // all the same, so a machine sharing it can bring it here:
             // no other command lifts one.
             let lifted = if ledgers.unshared(quest) {
-                ledgers.share_anew(quest)?;
+                ledgers.kept_by_stop(quest)?;
+                ledgers.lift_stop(quest)?;
                 "; a person's stop of it here is lifted, so a machine sharing it brings what \
                  it says it holds of it"
             } else {
@@ -399,8 +400,13 @@ impl Places {
             // It starts again from the ledger the stop kept, less what
             // was taken away here since, but its README from what its
             // share last stopped at: shared since as a quest above, its
-            // README moved on past what the mark holds.
-            let kept = ledgers.share_anew(quest)?;
+            // README moved on past what the mark holds. The mark is
+            // lifted only once that ledger is kept, under the same hold:
+            // a keep that fails leaves the mark and what it holds, and
+            // one cut short between the two leaves both, which a link's
+            // next look ends as a stop cut short, the mark holding the
+            // ledger from then.
+            let kept = ledgers.kept_by_stop(quest)?;
             ledgers.start_from_stopped(quest, &mut held.ledger, self.has_readme(quest));
             if let Some(kept) = kept {
                 let was = self.quest(quest, &kept);
@@ -411,7 +417,8 @@ impl Places {
                 held.ledger.resume(kept, here);
             }
             held.ledger.above = false;
-            held.keep()?;
+            held.keep_anew()?;
+            ledgers.lift_stop(quest)?;
         }
         let handover = (self.scratch.join(quest).join(HANDOVER).is_dir()
             && !scratch.iter().any(|folder| folder == HANDOVER))
