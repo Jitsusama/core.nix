@@ -11265,6 +11265,106 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_stub_stands_on_where_a_link_with_its_machine_came_back_inside_the_hold() {
+        // Proves the stub a home node told a worker of another worker's
+        // session stands on past the hold from its link's drop where a
+        // link with that machine was let in since: the home holds each
+        // session such a link leaves unnamed from its Have, so one that
+        // says its presence inside that hold neither ends nor begins
+        // again at the machines told of it. A node back 15 seconds
+        // after its link dropped kept its sessions at home and still
+        // had each end and begin again at every other room (our round
+        // on #975, F8 and F21). And that the link back bounds it: with
+        // no presence said, the stub ends once the hold from that link
+        // is spent, and two looks more.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, kestrel) = (Memory::default(), Memory::default());
+        let lane = |session: &str| json!({"session": session, "groups": []});
+        kestrel.start_here("kest01", lane("kest01"), true);
+        let _to_kestrel = home_linked(&skiff, &kestrel, "kestrel", true, dir.path());
+        let lanes = [
+            ("ospr01", "osprey"),
+            ("hern01", "heron"),
+            ("gull01", "gull"),
+        ];
+        for (session, machine) in lanes {
+            skiff
+                .put_presence(session, machine, &lane(session))
+                .expect("a memory store puts");
+            skiff.mark_worker(machine, true);
+        }
+        until(&kestrel, |store| {
+            let told = |(session, _): &(&str, &str)| held_of(store, session).is_some();
+            lanes.iter().all(told)
+        })
+        .await;
+        let told = held_of(&kestrel, "ospr01").expect("the stub, told");
+        let hold = i64::try_from(ENDS_AFTER.as_millis()).expect("a few seconds");
+        let looks = i64::try_from((LOOK_EVERY * 2).as_millis()).expect("a few seconds");
+
+        // Osprey's link dropped a second more than the hold ago and
+        // one was let in half a second ago, whose sessions have yet to
+        // say their presence: the stub has all but the whole hold from
+        // that link left to stand, however slowly this test runs.
+        skiff
+            .mark_admitted("osprey", now() - 500)
+            .expect("a memory store marks");
+        store::out_of_reach(&skiff, "osprey", now() - hold - 1_000, None);
+        told_past(&skiff, &kestrel, "home01").await;
+        assert_eq!(
+            held_of(&kestrel, "ospr01").as_ref(),
+            Some(&told),
+            "the stub didn't stand on as a link with its machine came back"
+        );
+        skiff
+            .put_presence("ospr01", "osprey", &lane("ospr01"))
+            .expect("a memory store puts");
+        told_past(&skiff, &kestrel, "home02").await;
+        assert_eq!(
+            held_of(&kestrel, "ospr01"),
+            Some(told),
+            "the stub moved as its session said its presence again"
+        );
+        assert!(
+            kestrel.gone().iter().all(|gone| gone.session != "ospr01"),
+            "the stub ended in between: {:?}",
+            kestrel.gone()
+        );
+
+        // Heron's came back nearly that long ago and none of its
+        // sessions has said its presence: the stub ends with nothing
+        // moving to say so.
+        skiff
+            .mark_admitted("heron", now() - hold - looks + 300)
+            .expect("a memory store marks");
+        store::out_of_reach(&skiff, "heron", now() - hold * 2, None);
+        until(&kestrel, |store| held_of(store, "hern01").is_none()).await;
+
+        // Gull's link dropped twice the hold and ten seconds ago, and
+        // one was let in five seconds ago, as a node that links again
+        // and again without saying its sessions has: a link let in
+        // once the drop's own hold is spent holds no stub on, so none
+        // stands for as long as its machine keeps coming back (our
+        // round on this change, F1 and F15).
+        skiff
+            .mark_admitted("gull", now() - 5_000)
+            .expect("a memory store marks");
+        store::out_of_reach(&skiff, "gull", now() - hold * 2 - 10_000, None);
+        // An end is said ahead of a presence, so the stub is gone by
+        // the first telling past the marks, where a hold counted from
+        // the link let in would have it stand 17 seconds more.
+        told_past(&skiff, &kestrel, "home03").await;
+        assert!(
+            held_of(&kestrel, "gull01").is_none(),
+            "a link let in once the drop's hold was spent held the stub on"
+        );
+        assert!(
+            held_of(&kestrel, "ospr01").is_some(),
+            "the stub of a session in reach went with it"
+        );
+    }
+
+    #[tokio::test]
     async fn a_home_end_counts_what_it_sends_a_worker_for_another_worker() {
         // Proves a home machine's links say what of their bytes went
         // between two workers: skiff tells kestrel, a worker, of a

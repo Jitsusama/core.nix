@@ -652,6 +652,53 @@ mod tests {
     }
 
     #[test]
+    fn a_stub_stands_for_no_mark_ahead_of_the_clock_nor_over_a_twin_in_reach() {
+        // Proves a stub told stands through its session's link being
+        // down only where the mark of that reads right: one dated
+        // ahead of the clock, as a clock stepped back leaves it, stood
+        // for as long as the clock was behind and the hold besides
+        // (our round on #975, F13). And that where two machines carry
+        // one session, as one carried from a room to another is until
+        // the first lets it go, the one out of reach never stands in
+        // the place of the one a link carries, whichever the store
+        // reads first (F16). One out of reach inside the hold stands,
+        // and one past it doesn't. One dated a moment ahead stands
+        // too, since the node dates each of several drops in one
+        // millisecond a millisecond on.
+        let now = crate::link::now();
+        let marked = |session: &str, machine: &str, since: i64| Presence {
+            unreachable_since: Some(since),
+            ..lane(session, machine, &[])
+        };
+        let presences = [
+            marked("k1", "kestrel", now - 1_000),
+            marked("k2", "kestrel", now - 60_000),
+            marked("k3", "kestrel", now + 60_000),
+            lane("k4", "tern", &[]),
+            marked("k4", "kestrel", now - 1_000),
+            marked("k5", "kestrel", now - 1_000),
+            lane("k5", "wren", &[]),
+            marked("k6", "kestrel", now + 200),
+        ];
+
+        let to_osprey = told(&presences, "osprey", true, workers, |_| true);
+
+        assert_eq!(
+            to_osprey.stubs.keys().collect::<Vec<_>>(),
+            ["k1", "k4", "k5", "k6"],
+            "only one whose mark is inside the hold stands: {to_osprey:?}"
+        );
+        assert_eq!(
+            to_osprey.stubs["k4"][RELAYED_FROM], "tern",
+            "one out of reach stood over its twin a link carries: {to_osprey:?}"
+        );
+        assert_eq!(
+            to_osprey.stubs["k5"][RELAYED_FROM], "wren",
+            "whichever the store read first: {to_osprey:?}"
+        );
+    }
+
+    #[test]
     fn a_stub_never_stands_for_a_name_another_standing_session_goes_by() {
         // Proves an address a session of the link's own machine, this
         // machine, or any other goes by, living or parked, is left off a
