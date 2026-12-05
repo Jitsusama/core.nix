@@ -1039,6 +1039,24 @@ struct Told {
     above: bool,
 }
 
+/// What a look tells of a shared quest whose ledger is `ledger` and
+/// which has `ended` or not: the scratch folders and clones it shares,
+/// none where its README alone crosses, since no scratch of such a
+/// quest is named.
+fn told_of(ledger: &Ledger, readme_alone: bool, ended: bool) -> Told {
+    let (folders, clones) = if readme_alone {
+        (BTreeSet::new(), BTreeMap::new())
+    } else {
+        (ledger.scratch.clone(), ledger.clones.clone())
+    };
+    Told {
+        folders,
+        clones,
+        ended,
+        above: ledger.above,
+    }
+}
+
 /// What a look says of the quests `shares` holds, as told.
 fn shares_said(shares: &BTreeMap<String, Told>) -> Say {
     Say::Shares {
@@ -2705,21 +2723,7 @@ impl Exchange {
                     files,
                 });
             }
-            // Of a quest whose README alone crosses, no scratch is named.
-            let (folders, clones) = if carried.readme_alone {
-                (BTreeSet::new(), BTreeMap::new())
-            } else {
-                (ledger.scratch.clone(), ledger.clones.clone())
-            };
-            shares.insert(
-                id,
-                Told {
-                    folders,
-                    clones,
-                    ended,
-                    above: ledger.above,
-                },
-            );
+            shares.insert(id, told_of(&ledger, carried.readme_alone, ended));
         }
         // Which folders are shared is said first, so the other end carries
         // a newly named folder's files by the time it hears of them.
