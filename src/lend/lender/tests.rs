@@ -1445,6 +1445,42 @@ fn a_lend_handed_again_stands_past_the_first_ones_end_until_its_own() {
         handed.held_at(again + lasts).is_none(),
         "and ends at its own"
     );
+
+    // Its lender seen from here on: by a link, then by none.
+    let linked = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let seen = linked.clone();
+    handed.sees("osprey", move || {
+        seen.load(std::sync::atomic::Ordering::Relaxed)
+    });
+    let link = |stands| linked.store(stands, std::sync::atomic::Ordering::Relaxed);
+    assert!(
+        handed.held_at(again + lasts).is_none(),
+        "a lender a link reaches, however wedged, still ends it at its own"
+    );
+    link(false);
+    assert!(
+        handed.held_at(again + lasts).is_some(),
+        "with no link to its lender it stands on"
+    );
+    link(true);
+    let nearly = |whole: Duration| whole.saturating_sub(Duration::from_secs(1));
+    assert!(
+        handed.held_at(again + nearly(lasts * 2)).is_some(),
+        "and, a link back, until its lender's word or its time again"
+    );
+    assert!(
+        handed.held_at(again + lasts * 2).is_none(),
+        "which runs from when no link was last seen to reach its lender"
+    );
+    link(false);
+    assert!(
+        handed.held_at(again + nearly(HANDED_APART_MOST)).is_some(),
+        "with no link it stands on for a day from when it was handed"
+    );
+    assert!(
+        handed.held_at(again + HANDED_APART_MOST).is_none(),
+        "and no longer"
+    );
 }
 
 #[tokio::test]

@@ -16648,6 +16648,9 @@ enum Handed {
 
 /// Hands a lend asked here to the link reaching the machine this one
 /// borrows from, and writes what it answers a line each until it ends.
+/// What that machine handed this one is lent from here first, while it
+/// stands, which it does past its time while no link reaches that
+/// machine, as this node's links say ([`crate::lend::lender::Lender::sees`]).
 /// A node borrowing from none refuses it. One whose lender no link
 /// reaches, or whose link ends before anything of the lend is said,
 /// asks it again, as long as [`LENDER_AWAITED_MOST`], before refusing
@@ -16668,6 +16671,10 @@ async fn hand_on_lend<S: Store>(
         let _ = write(&mut writing, &refused(403, why.to_owned())).await;
         return;
     };
+    let (asks, from) = (shared.asks.clone(), lender.clone());
+    shared
+        .handed
+        .sees(&lender, move || asks.there(&from).is_some());
     if shared.handed.lends() {
         let answers =
             crate::lend::lender::answer_handed(&shared.handed, &shared.machine, lend.clone());
