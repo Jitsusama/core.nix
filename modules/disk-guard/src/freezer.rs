@@ -61,6 +61,22 @@ type Listed = (
     OwnedObjectPath,
 );
 
+/// How many patiences a command waits on its dial. A person thaws on a
+/// nearly full machine, where a bus is slowest to answer, and a dial
+/// the command gave up on is taken up by nobody, so it waits on its dial
+/// a few patiences rather than one, and still never hangs.
+pub const COMMAND_PATIENCES: u32 = 5;
+
+/// Thaws every scope the guard made, over the service manager `dial`
+/// connects to, saying which, in order.
+pub fn thaw_by(
+    dial: impl Fn() -> zbus::Result<Connection> + Send + Sync + 'static,
+) -> Result<Vec<String>, String> {
+    let mut dialler = Dialler::new("the session bus", dial);
+    let freezer = Freezer::new(dialler.connect_within(COMMAND_PATIENCES)?);
+    thaw_all(&freezer).map_err(|error| error.to_string())
+}
+
 /// Thaws every scope the guard made, saying which, in order.
 pub fn thaw_all(freezer: &Freezer) -> zbus::Result<Vec<String>> {
     let mut units = freezer.ours()?;
