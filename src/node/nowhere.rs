@@ -51,7 +51,8 @@
 //! sender that is a session's name, so never another group's line, a
 //! machine-wide one, a receptor's or one of the node's own, this
 //! telling among them. One whose id says it was sent
-//! over [`STAMPED_WITHIN`] ago came with a catch-up and is not told.
+//! over [`STAMPED_WITHIN`] ago came with a catch-up and is not told,
+//! nor is one stamped as far ahead, whose far ends no link notes.
 //! At most [`WATCHED_MOST`] are watched at once, and a sender is told
 //! once a minute, in one finding: its lines judged at one look are
 //! told together, and those judged within the minute after are held
@@ -81,9 +82,10 @@ const TOLD_AFTER: Duration = Duration::from_secs(60);
 /// How often the node looks for lines kept that long.
 const LOOKS_EVERY: Duration = Duration::from_secs(5);
 
-/// How long before the node kept it, in milliseconds, a line's id may
-/// say it was sent and its sender still be told: half what a link
-/// notes of ([`store::NOTED_WITHIN`]).
+/// How long before or after the node kept it, in milliseconds, a
+/// line's id may say it was sent and its sender still be told: half
+/// what a link notes of ([`store::NOTED_WITHIN`]), so the far ends
+/// of every line the node asks after are noted.
 const STAMPED_WITHIN: i64 = store::NOTED_WITHIN / 2;
 
 /// How long before a link apart from the node last marked that it
@@ -200,15 +202,16 @@ fn named(name: &str) -> bool {
 
 /// The sender and the addresses of the message `id`, saying `body`,
 /// where it is one whose sender is told if it reaches nobody: sent
-/// within [`STAMPED_WITHIN`] of `now`, by a session's name, to
-/// addresses alone.
+/// within [`STAMPED_WITHIN`] of `now`, either side, by a session's
+/// name, to addresses alone.
 fn addressed(id: &str, body: &Value, now: i64) -> Option<(String, Vec<String>)> {
     // An id carries its sender's name, so it holds what a name may.
     let plain = |b: u8| b.is_ascii_alphanumeric() || b == b'-' || b == b'_';
     if id.len() > ID_MOST || !id.bytes().all(plain) {
         return None;
     }
-    if !store::folders::sent_since(id, now - STAMPED_WITHIN) {
+    let sent = store::folders::sent_at(id)?;
+    if sent.abs_diff(now) > STAMPED_WITHIN.unsigned_abs() {
         return None;
     }
     let from = body.get("from")?.as_str().filter(|from| named(from))?;

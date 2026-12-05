@@ -10,8 +10,9 @@
 //! before.
 //!
 //! What is kept is bounded three ways. Only a message whose id says
-//! it was sent within [`NOTED_WITHIN`] is noted, so a link catching
-//! up, or a far end listing all it holds, notes almost none. Each is
+//! it was sent within [`NOTED_WITHIN`] of now, before or after, is
+//! noted, so a link catching up, or a far end listing all it holds
+//! or ids of a time to come, notes almost none. Each is
 //! forgotten [`KEPT_FOR`] after it was first noted. And no more than
 //! [`MOST`] are kept: past that the oldest goes before its time, and
 //! for as long as one so lost could still be asked after, nothing is
@@ -24,10 +25,11 @@ use std::time::Duration;
 
 use tokio::time::Instant;
 
-/// How long before now, in milliseconds, a message's id may say it
-/// was sent and still be noted: twice what the node asks after
-/// ([`crate::node`] tells of no line older), so the two clocks'
-/// reading a moment apart leaves none it asks after unnoted.
+/// How long before or after now, in milliseconds, a message's id may
+/// say it was sent and still be noted: twice what the node asks
+/// after ([`crate::node`] tells of no line stamped further from now),
+/// so the two clocks' reading a moment apart leaves none it asks
+/// after unnoted.
 pub const NOTED_WITHIN: i64 = 10 * 60 * 1000;
 
 /// How long a message's far ends are kept from when it was first
@@ -75,8 +77,9 @@ impl Noted {
     /// message `id`, `sent` there by that link or held there already.
     /// One sent stays sent, whatever is noted of it after.
     pub(super) fn note(&self, machine: &str, id: &str, sent: bool) {
-        let since = jiff::Timestamp::now().as_millisecond() - NOTED_WITHIN;
-        if !super::folders::sent_since(id, since) {
+        let wall = jiff::Timestamp::now().as_millisecond();
+        let near = |sent: i64| sent.abs_diff(wall) <= NOTED_WITHIN.unsigned_abs();
+        if !super::folders::sent_at(id).is_some_and(near) {
             return;
         }
         let now = Instant::now();
