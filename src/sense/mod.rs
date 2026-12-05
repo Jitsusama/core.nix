@@ -45,6 +45,7 @@ use std::fmt;
 
 use serde_json::Value;
 
+pub mod changes;
 mod cover;
 mod open;
 mod wanted;
