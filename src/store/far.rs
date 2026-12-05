@@ -1,0 +1,117 @@
+//! Which far ends have each message a link lately spoke of, so the
+//! node can tell the sender of one that reached nobody.
+//!
+//! Each link knows what its own far end has: what it sent there, what
+//! came from there and what the far end listed. The node looks across
+//! them a minute after it keeps a line for a peer, and a link is a
+//! task of its own, so each notes what it knows here, in memory alone
+//! as what waited is ([`super::waited`]), shared by every copy of its
+//! store. A node that stops keeps none, and tells of no line it kept
+//! before.
+//!
+//! What is kept is bounded three ways. Only a message whose id says
+//! it was sent within [`NOTED_WITHIN`] is noted, so a link catching
+//! up, or a far end listing all it holds, notes almost none. Each is
+//! forgotten [`KEPT_FOR`] after it was first noted. And no more than
+//! [`MOST`] are kept: past that the oldest goes before its time, and
+//! for as long as one so lost could still be asked after, nothing is
+//! answered for any, since a line taken as sent nowhere would have
+//! its sender told what isn't so.
+
+use std::collections::{HashMap, VecDeque};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
+
+use tokio::time::Instant;
+
+/// How long before now, in milliseconds, a message's id may say it
+/// was sent and still be noted: twice what the node asks after
+/// ([`crate::node`] tells of no line older), so the two clocks'
+/// reading a moment apart leaves none it asks after unnoted.
+pub const NOTED_WITHIN: i64 = 10 * 60 * 1000;
+
+/// How long a message's far ends are kept from when it was first
+/// noted, well past the minute after which the node asks.
+const KEPT_FOR: Duration = Duration::from_secs(15 * 60);
+
+/// The most messages whose far ends are kept at once.
+const MOST: usize = 16_384;
+
+/// The far ends that have a message: each machine a link of this
+/// node's reaches, and whether that link sent it there, rather than
+/// its being held there already.
+pub type FarEnds = Vec<(String, bool)>;
+
+/// What the links noted, shared by every copy of its store.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Noted(Arc<Mutex<Notes>>);
+
+#[derive(Debug, Default)]
+struct Notes {
+    /// The far ends that have each message.
+    by_id: HashMap<String, FarEnds>,
+    /// When each was first noted, the oldest first.
+    order: VecDeque<(Instant, String)>,
+    /// When one was last let go before its time, to keep within
+    /// [`MOST`].
+    overrun: Option<Instant>,
+}
+
+impl Notes {
+    /// Lets go of what was first noted over [`KEPT_FOR`] before `now`.
+    fn forget(&mut self, now: Instant) {
+        while (self.order.front())
+            .is_some_and(|(noted, _)| now.saturating_duration_since(*noted) >= KEPT_FOR)
+        {
+            if let Some((_, id)) = self.order.pop_front() {
+                self.by_id.remove(&id);
+            }
+        }
+    }
+}
+
+impl Noted {
+    /// Notes that the far end of the link with `machine` has the
+    /// message `id`, `sent` there by that link or held there already.
+    /// One sent stays sent, whatever is noted of it after.
+    pub(super) fn note(&self, machine: &str, id: &str, sent: bool) {
+        let since = jiff::Timestamp::now().as_millisecond() - NOTED_WITHIN;
+        if !super::folders::sent_since(id, since) {
+            return;
+        }
+        let now = Instant::now();
+        let mut notes = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        notes.forget(now);
+        if let Some(ends) = notes.by_id.get_mut(id) {
+            match ends.iter_mut().find(|(has, _)| has == machine) {
+                Some(end) => end.1 |= sent,
+                None => ends.push((machine.to_owned(), sent)),
+            }
+            return;
+        }
+        if notes.by_id.len() >= MOST {
+            if let Some((_, oldest)) = notes.order.pop_front() {
+                notes.by_id.remove(&oldest);
+            }
+            notes.overrun = Some(now);
+        }
+        notes
+            .by_id
+            .insert(id.to_owned(), vec![(machine.to_owned(), sent)]);
+        notes.order.push_back((now, id.to_owned()));
+    }
+
+    /// The far ends noted as having the message `id`, none of them
+    /// where no link noted one; or nothing, where one noted was let
+    /// go before its time and could still be asked after, so what is
+    /// kept can't say.
+    pub(super) fn has(&self, id: &str) -> Option<FarEnds> {
+        let now = Instant::now();
+        let mut notes = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        notes.forget(now);
+        if (notes.overrun).is_some_and(|at| now.saturating_duration_since(at) < KEPT_FOR) {
+            return None;
+        }
+        Some(notes.by_id.get(id).cloned().unwrap_or_default())
+    }
+}

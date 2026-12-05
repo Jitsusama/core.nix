@@ -3021,6 +3021,9 @@ impl<S: Store> End<S> {
     /// does.
     async fn hear_message(&mut self, id: &str, body: &Value) {
         self.has.insert(id.to_owned());
+        // Noted before it is kept, so the node, which looks a minute
+        // after it keeps a line, finds where it came from.
+        self.store.note_far_has(&self.other, id, false);
         let as_receptor = body
             .get("from")
             .and_then(Value::as_str)
@@ -3153,6 +3156,9 @@ impl<S: Store> End<S> {
         }
         if self.hears_a_worker() {
             self.spoke_before(&living);
+        }
+        for id in &messages {
+            self.store.note_far_has(&self.other, id, false);
         }
         self.has.extend(messages);
         self.catch_up(writing).await
@@ -6420,6 +6426,11 @@ impl<S: Store> End<S> {
                 self.held_back.released.insert(id.clone());
             }
             self.has.insert(id.clone());
+            // Noted as sent before it is written, since a far end slow
+            // to read it is no reason to tell its sender it went
+            // nowhere; a write that fails ends the link, and the next
+            // sends it again.
+            self.store.note_far_has(&self.other, &id, true);
             send(writing, &Frame::Message { id, body }).await?;
         }
         Ok(())

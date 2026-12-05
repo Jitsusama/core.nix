@@ -65,6 +65,8 @@ struct Held {
     /// Each worker's messages that waited as its link ended, kept for
     /// its next.
     waited: super::waited::Kept,
+    /// Which far ends have each message a link lately spoke of.
+    far: super::far::Noted,
     /// What each worker's links left to be watched once they ended.
     watched: super::left::Watched,
     /// When each machine's links ended, every one kept.
@@ -677,6 +679,14 @@ impl Store for Memory {
         at_least: Option<std::time::Duration>,
     ) -> Vec<super::Waited> {
         self.held().waited.take(machine, at_least)
+    }
+
+    fn note_far_has(&self, machine: &str, id: &str, sent: bool) {
+        self.held().far.note(machine, id, sent);
+    }
+
+    fn far_has(&self, id: &str) -> Option<super::FarEnds> {
+        self.held().far.has(id)
     }
 
     fn hand_left(&self, machine: &str, leavings: super::Leavings) -> bool {

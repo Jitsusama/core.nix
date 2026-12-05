@@ -18,6 +18,7 @@
 //! more than one of them.
 
 mod ends;
+mod far;
 pub(crate) mod folder;
 pub mod folders;
 mod left;
@@ -26,6 +27,7 @@ pub mod memory;
 mod reading;
 mod waited;
 
+pub use far::{FarEnds, NOTED_WITHIN};
 pub use left::{Ended, Leavings};
 pub use waited::Waited;
 
@@ -441,6 +443,19 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// where none is given. What is taken is kept no more, so each is
     /// judged by one taker.
     fn take_waited(&self, machine: &str, at_least: Option<std::time::Duration>) -> Vec<Waited>;
+
+    /// Notes that the far end of this node's link with `machine` has
+    /// the message `id`: `sent` there by that link, or held there
+    /// already, as one that came from there or that it listed is.
+    /// Kept in memory, and only of a message sent lately, by this
+    /// store as it was opened and each copy of it ([`far`]).
+    fn note_far_has(&self, machine: &str, id: &str, sent: bool);
+
+    /// The far ends a link noted as having the message `id`
+    /// ([`Self::note_far_has`]), none where no link did; or nothing
+    /// where what is kept can't say, as more were noted than it
+    /// keeps.
+    fn far_has(&self, id: &str) -> Option<FarEnds>;
 
     /// Hands `leavings`, what a link with `machine` left to be
     /// watched once it ended, to the one watch the machine has
