@@ -62,6 +62,17 @@ fn answer(node: Node, line: &str) -> Option<String> {
         };
         return Some(said.to_owned());
     }
+    // A hold marked parked for the session in it: the node answers
+    // that it is, or why not, and one that breaks a line that is
+    // neither.
+    if line == r#"{"ParkOwn":{}}"# && node != Node::Older {
+        let said = match node {
+            Node::Whole => r#"{"Ok":"Parked"}"#,
+            Node::Alone => r#"{"Err":"this process runs in no hold here"}"#,
+            Node::Older | Node::Breaks => "{}",
+        };
+        return Some(said.to_owned());
+    }
     if node == Node::Older {
         return Some(OLDER.to_owned());
     }
@@ -479,6 +490,55 @@ fn a_naming_refused_or_answered_wrongly_fails_saying_why_and_prints_nothing() {
         );
         assert!(printed.is_empty(), "and prints nothing: {printed}");
     }
+}
+
+// A room's seat that quits to park says so in the file its holder
+// names it, in a folder that is its node's alone to write (9R6RA6's
+// finding f263790d): it asks the node to write it, by a command, as
+// it ends its hold and names its next program by one.
+#[test]
+fn a_session_has_its_own_hold_marked_parked_by_a_command() {
+    let home = tempfile::tempdir().expect("a home");
+    let (worker, asked) = worker(home.path(), true);
+    let (ran, printed) = read(home.path(), &worker, &["holds", "self", "park"]);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "it is marked: {said}");
+    assert_eq!(
+        taken(&asked),
+        [r#">{"ParkOwn":{}}"#],
+        "asked of the worker socket, once, naming no hold"
+    );
+    assert!(printed.contains("Parked"), "it says so: {printed}");
+
+    // A refusal fails with the node's why, and so does a line that is
+    // neither: what quits to park next never reads one as marked.
+    for (node, why) in [
+        (Node::Alone, "this process runs in no hold here"),
+        (Node::Older, "not an ask of the worker socket"),
+        (Node::Breaks, "answered neither"),
+    ] {
+        let home = tempfile::tempdir().expect("a home");
+        let (worker, _) = worker_of(home.path(), node);
+        let (ran, printed) = read(home.path(), &worker, &["holds", "self", "park"]);
+        let said = String::from_utf8_lossy(&ran.stderr);
+        assert!(
+            !ran.status.success() && said.contains(why),
+            "it fails saying {why:?}: {said}"
+        );
+        assert!(printed.is_empty(), "and prints nothing: {printed}");
+    }
+
+    // Another hold is marked by none but its own program, so naming
+    // one asks the node nothing.
+    let home = tempfile::tempdir().expect("a home");
+    let (worker, asked) = worker_of(home.path(), Node::Whole);
+    let (ran, _) = read(home.path(), &worker, &["holds", "5e551011", "park"]);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        !ran.status.success() && said.contains("by holds self park"),
+        "another's is refused: {said}"
+    );
+    assert!(taken(&asked).is_empty(), "and the node is asked nothing");
 }
 
 #[test]

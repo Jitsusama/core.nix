@@ -20,13 +20,21 @@
 //! node keeps and it can't lower. A cell never seen fenced is not
 //! thereby one seen unfenced: whoever asks hands the strict fence for a
 //! cell whose process it hasn't looked at or can't tell.
+//!
+//! The same file says, under `sources`, each source beside the node's
+//! own and what a reader may say of it ([`Sources`]). It opens
+//! nothing: a source said is still shut until a list names a unit of
+//! it. The table is read once and taken whole or not at all, so one
+//! whose `sources` are past their bounds shuts every unit as any
+//! other fault of it does, and no earlier table is kept in its place.
 
 use std::path::Path;
 
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use super::Unit;
+use super::sources::{self, Named};
+use super::{Sources, Unit};
 use crate::declared::Kind;
 
 /// The person's table of the units a machine's cells may sense.
@@ -35,6 +43,8 @@ pub struct Open {
     /// Each unit opened, with the strictest fence a cell may run in and
     /// still be told of it.
     units: Vec<(Kind, Unit)>,
+    /// Each source the table says beside the node's own.
+    sources: Sources,
 }
 
 /// The table as its file holds it.
@@ -50,6 +60,9 @@ struct Written {
     /// Open to a cell in no fence.
     #[serde(default)]
     unfenced: Vec<Value>,
+    /// Each source beside the node's own, and what may be said of it.
+    #[serde(default)]
+    sources: Option<Named<sources::Written>>,
 }
 
 impl Open {
@@ -62,8 +75,9 @@ impl Open {
     /// The table `file` holds, taken only where no account but
     /// `declarers` can change it, as what a machine declares is
     /// (`declared`). Unnamed, unsealed, unreadable, malformed or naming
-    /// one thing that is no unit in any of its lists, every unit is
-    /// shut, and why is said, for the node to say as it starts. It is
+    /// one thing that is no unit in any of its lists, or saying a
+    /// source past the bounds one is held to ([`Sources`]), every unit
+    /// is shut, and why is said, for the node to say as it starts. It is
     /// read once then, so a change to the file holds from the node's
     /// next start, as a change to what a machine declares does.
     #[must_use]
@@ -83,7 +97,8 @@ impl Open {
                     .map_err(|error| error.to_string())
             })
             .and_then(|written| {
-                [
+                let sources = written.sources.map(Sources::written).transpose()?;
+                let units = [
                     ("open", Kind::Strict, written.open),
                     ("fenced", Kind::Fence, written.fenced),
                     ("unfenced", Kind::None, written.unfenced),
@@ -98,10 +113,11 @@ impl Open {
                             .map_err(|why| format!("unit {} of `{list}` is none: {why}", at + 1))
                     })
                 })
-                .collect::<Result<Vec<(Kind, Unit)>, String>>()
+                .collect::<Result<Vec<(Kind, Unit)>, String>>()?;
+                Ok((units, sources.unwrap_or_default()))
             });
         match taken {
-            Ok(units) => (Self { units }, None),
+            Ok((units, sources)) => (Self { units, sources }, None),
             Err(why) => (
                 Self::shut(),
                 Some(format!(
@@ -126,6 +142,20 @@ impl Open {
         self.units
             .iter()
             .any(|(strictest, open)| fence <= *strictest && open.holds(unit))
+    }
+
+    /// Whether the table opens no unit, whatever sources it says: a
+    /// source said opens nothing, so every sense under it is shut.
+    #[must_use]
+    pub fn opens_nothing(&self) -> bool {
+        self.units.is_empty()
+    }
+
+    /// The sources the table says beside the node's own, none where
+    /// it wasn't taken.
+    #[must_use]
+    pub fn sources(&self) -> &Sources {
+        &self.sources
     }
 }
 
@@ -349,6 +379,113 @@ mod tests {
             (empty, why),
             (Open::shut(), None),
             "one naming none is taken"
+        );
+    }
+
+    /// A table opening tern and the harbour's threads that says of
+    /// the source `threads` what `said` holds.
+    fn saying(said: &str) -> String {
+        format!(
+            r#"{{"open": ["changes/git.example/jsama/tern"], "fenced": ["threads/harbour"],
+                "sources": {{"threads": {said}}}}}"#
+        )
+    }
+
+    const THREADS: &str = r#"{"units": [[["harbour"], ["rooms"], "id"]],
+        "fields": {"latest": "stamp", "replies": "count"}}"#;
+
+    #[test]
+    fn a_table_says_a_source_beside_the_nodes_own_and_opens_nothing_by_it() {
+        let (open, why) = table(&saying(THREADS));
+        assert_eq!(
+            why, None,
+            "a table saying a source within its bounds is taken"
+        );
+        assert!(open.sources().says("threads"), "and says it");
+        let room = unit("threads/harbour/rooms/C0123ABCD");
+        assert_eq!(
+            [Kind::None, Kind::Fence, Kind::Strict].map(|fence| open.opens(&room, fence)),
+            [true, true, false],
+            "its units are open only as a list opens them"
+        );
+        let (unopened, why) = table(&format!(r#"{{"sources": {{"threads": {THREADS}}}}}"#));
+        assert_eq!(
+            why, None,
+            "a table that says a source and opens none is taken"
+        );
+        assert!(unopened.sources().says("threads"), "the source is said");
+        assert!(
+            !unopened.opens(&room, Kind::None),
+            "and saying it opens no unit of it, to any cell"
+        );
+        let (plain, _) = table(TERN);
+        assert_eq!(
+            plain.sources(),
+            &Sources::default(),
+            "a table that says none says none"
+        );
+    }
+
+    #[test]
+    fn a_table_whose_sources_are_past_their_bounds_shuts_every_unit_and_says_why() {
+        let tern = unit("changes/git.example/jsama/tern/12");
+        assert!(
+            table(&saying(THREADS)).0.opens(&tern, Kind::Strict),
+            "beside a source within its bounds a change is open"
+        );
+        let fields: Vec<String> = (0..17)
+            .map(|at| format!(r#""f{}": "count""#, "x".repeat(at)))
+            .collect();
+        for (said, says) in [
+            (
+                format!(
+                    r#"{{"units": [[["harbour"], "id"]], "fields": {{{}}}}}"#,
+                    fields.join(", ")
+                ),
+                "threads has 1 to 16 fields, not 17",
+            ),
+            (
+                r#"{"units": [[["harbour"], "id"]], "fields": {"latest": "text"}}"#.to_owned(),
+                "the field latest of threads is of no kind",
+            ),
+            (
+                r#"{"units": [[["harbour"], ".*"]], "fields": {"latest": "stamp"}}"#.to_owned(),
+                "unit 1 of threads holds a level that is neither",
+            ),
+            (
+                r#"{"units": [[["harbour"], "id"]], "fields": {"latest": "stamp"},
+                    "pattern": ".*"}"#
+                    .to_owned(),
+                "unknown field `pattern`",
+            ),
+            (
+                r#"{"units": [[["harbour"], "id"]],
+                    "fields": {"latest": "stamp", "latest": "count"}}"#
+                    .to_owned(),
+                "threads says the field latest twice",
+            ),
+        ] {
+            let (open, why) = table(&saying(&said));
+            assert_eq!(
+                open,
+                Open::shut(),
+                "{said} opens nothing, a change among it"
+            );
+            assert!(!open.opens(&tern, Kind::None), "{said} shuts a change too");
+            let why = why.unwrap_or_else(|| panic!("{said} says why"));
+            assert!(
+                why.contains("no unit is open to sense") && why.contains(says),
+                "{said} says why, naming {says}: {why}"
+            );
+        }
+        let twice = r#"{"open": ["changes/git.example/jsama/tern"],
+            "sources": {"threads": {"units": [[["harbour"], "id"]], "fields": {"a": "id"}}},
+            "sources": {}}"#;
+        let (open, why) = table(twice);
+        assert_eq!(open, Open::shut(), "sources said twice open nothing");
+        assert!(
+            why.is_some_and(|why| why.contains("duplicate field `sources`")),
+            "and why is said"
         );
     }
 }
