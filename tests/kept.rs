@@ -13,7 +13,7 @@ use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Stdio};
 use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use process::{made, mycelium};
 
@@ -403,6 +403,12 @@ impl Greeted {
 /// A link's end beside `node`'s node, in the login `login` holds, told
 /// the far end is `far` in a hello otherwise its own.
 fn greeted(login: &Path, node: &Path, far: &str) -> Greeted {
+    met(login, node, far, false)
+}
+
+/// A link's end as [`greeted`] starts one, which where `measured` is
+/// told of `far`'s machine too, in what the end says of its own.
+fn met(login: &Path, node: &Path, far: &str, measured: bool) -> Greeted {
     let mut end = Running(
         mycelium(login, &["link"])
             .env("XDG_RUNTIME_DIR", node.join("r"))
@@ -421,14 +427,23 @@ fn greeted(login: &Path, node: &Path, far: &str) -> Greeted {
     let mut hears = end.0.stdin.take().expect("what it hears is kept");
     writeln!(hears, "{ours}").expect("the far end says hello");
     let (telling, says) = mpsc::channel();
+    let far = far.to_owned();
     std::thread::spawn(move || {
         // Held for as long as the end is read, so it hears no end of
         // what the far end says before it is done.
-        let _hears = hears;
+        let mut hears = hears;
         loop {
             let mut line = String::new();
             let read = said.read_line(&mut line);
             let over = !matches!(read, Ok(read) if read > 0);
+            let theirs = serde_json::from_str::<Value>(&line)
+                .ok()
+                .filter(|frame| measured && frame["Machine"].is_object());
+            if let Some(mut theirs) = theirs {
+                theirs["Machine"]["name"] = json!(far);
+                // An end that left already hears none of it.
+                let _ = writeln!(hears, "{theirs}");
+            }
             if telling.send(line).is_err() || over {
                 break;
             }
@@ -449,6 +464,19 @@ fn held_off(home: &Path, args: &[&str]) -> (bool, String) {
         said.status.success(),
         String::from_utf8_lossy(&words).into_owned(),
     )
+}
+
+/// How `home`'s node says `machine` stands, if it lists it.
+fn stands(home: &Path, machine: &str) -> Option<String> {
+    let said = mycelium(home, &["machines", "-o", "json"])
+        .output()
+        .expect("the word runs");
+    let said = String::from_utf8_lossy(&said.stdout);
+    let answer: Value = serde_json::from_str(said.lines().next().unwrap_or_default())
+        .unwrap_or_else(|error| panic!("no JSON line ({error}): {said}"));
+    let machines = answer["Ok"]["Machines"].as_array()?;
+    let listed = machines.iter().find(|listed| listed["name"] == machine)?;
+    listed["state"].as_str().map(str::to_owned)
 }
 
 /// Each time `words` name, as RFC 3339 says one to the second.
@@ -542,4 +570,37 @@ fn a_machine_held_off_has_its_hello_refused_until_the_time_said() {
             admitted.ended()
         );
     }
+}
+
+// A link ended for a hold ended outside its own run, so nothing it
+// kept was let go: its machine read as linked for as long as the node
+// ran, and work could be placed on a machine no line reached (the
+// council on the hold-off word, 5 December 2026).
+#[test]
+fn a_link_a_hold_ends_leaves_its_machine_out_of_reach() {
+    let node = tempfile::tempdir().expect("the node's home");
+    let login = tempfile::tempdir().expect("the login's home");
+    let (node, login) = (node.path(), login.path());
+    let _node = serving(node, &["--machine", "kestrel"].map(OsStr::new));
+
+    let heron = met(login, node, "heron", true);
+    // Asked until the node has taken what the end was told, each ask a
+    // process of its own.
+    let asked = Instant::now();
+    while stands(node, "heron").as_deref() != Some("ready") {
+        assert!(asked.elapsed() < PATIENCE, "heron never read as linked");
+    }
+
+    let (held, said) = held_off(node, &["heron", "--minutes", "1"]);
+    assert!(held, "the word failed: {said}");
+    let ended = heron.ended();
+    assert!(
+        ended.contains("held off"),
+        "a link that stood as its machine was held off stood on: {ended}"
+    );
+    assert_eq!(
+        stands(node, "heron").as_deref(),
+        Some("unreachable"),
+        "a machine whose link a hold ended reads as linked still"
+    );
 }
