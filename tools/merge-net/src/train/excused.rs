@@ -1,7 +1,7 @@
 //! What the train keeps of a candidate whose red it excused as main's or
 //! a flake's: a record read as nix-offload's record of a pass is, so when
 //! main moves before the candidate lands, its recut is judged by the rule
-//! a passed candidate's is (`landing::still_passes`) rather than always
+//! a passed candidate's is (`landing::spoken_for`) rather than always
 //! riding again. nix-offload writes its record only on a pass, so before
 //! these an excused red never recut, and its riders were built again.
 //!
@@ -97,7 +97,7 @@ fn recorded(checkout: &Path, candidate: &str) -> (String, Option<String>) {
     let file = beside(checkout).join(candidate);
     // Most candidates were never excused, so they have no record: none is
     // nothing. One that can't be read speaks for no pass either; this only
-    // says so, and `still_passes` then reads nix-offload's record of the
+    // says so, and `spoken_for` then reads nix-offload's record of the
     // candidate, and failing that builds its recut again.
     let read = fs::metadata(&file)
         .and_then(|kept| kept.modified())
