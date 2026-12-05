@@ -24,10 +24,11 @@ use crate::sense::changes;
 /// The name the file is written under before it is moved over [`FILE`].
 const STAGED: &str = "sensed.json.new";
 
-/// The largest count taken up again: the most a count read as a number
-/// holds whole, which no node counting its records reaches. One past it
-/// is no node's, and counted on from would in time wrap to none.
-const MOST_COUNT: u64 = 1 << 53;
+/// The largest count taken up again: half the most a count read as a
+/// number holds whole, which no node counting its records reaches, so
+/// none counted on from it is past what a number holds. One past it is
+/// no node's.
+const MOST_COUNT: u64 = 1 << 52;
 
 /// Writes `resting` whole to `file`, for this account alone: beside it
 /// first, made new there and never through what stands at that name,
@@ -125,14 +126,16 @@ pub(super) fn rested(file: &Path) -> Result<Option<Held>, String> {
     let (Some(seq), Some(units)) = (
         rested
             .as_ref()
-            .and_then(|rested| rested.get("seq")?.as_u64())
-            .filter(|seq| *seq <= MOST_COUNT),
+            .and_then(|rested| rested.get("seq")?.as_u64()),
         rested
             .as_ref()
             .and_then(|rested| rested.get("units")?.as_array()),
     ) else {
         return Err(unread("isn't what a node rests there"));
     };
+    if seq > MOST_COUNT {
+        return Err(unread("counts past what a node reaches"));
+    }
     // Each is a receptor's line, with when it was said and whether it
     // ended beside it: a change may have ended by a line that said no
     // state, so that isn't judged again by the state it holds. One
