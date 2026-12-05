@@ -2800,9 +2800,13 @@ in order and says each step:
    its last, where `pi-carry` has yet to write it afresh; and a
    told session's done file that is in the handover no longer at
    the last look, or was marked started by another carry, fails
-   none. A carry taken again after one that failed so tells no
-   session that has ended, so it passes such a done file over as
-   any other's and goes on without it, which the failure says. A
+   none. A person's carry taken again after one that failed so
+   tells no session that has ended here, so it passes that
+   session's done file over as any other's and goes on without it.
+   Whole again, it judges the quest's own again at its last look,
+   and stops so again while that starts nothing. The failure says
+   both. A carry an orchestrator or a session orders is refused
+   when taken again once no session runs the quest here. A
    start that fails doesn't stop the others, since each session
    told has ended here: every one is asked, and the step fails
    naming those that didn't start, which stay in the handover.
