@@ -128,7 +128,7 @@ impl Manager {
             return Err(Refused::UnitBusy(format!("Unit {name} is busy.")));
         }
         let known = self.0.known.lock().unwrap();
-        if !known.iter().any(|unit| *unit == name) {
+        if !known.contains(&name) {
             return Err(Refused::NoSuchUnit(format!("Unit {name} not loaded.")));
         }
         Ok(unit_path(name))

@@ -4021,7 +4021,7 @@ impl disk_guard::freezer::Freeze for Manager {
     fn frozen(&mut self, unit: &str) -> Result<bool, String> {
         let relaxed = std::sync::atomic::Ordering::Relaxed;
         let unanswering = &self.unanswering;
-        let unanswered = unanswering.fetch_update(relaxed, relaxed, |left| left.checked_sub(1));
+        let unanswered = unanswering.try_update(relaxed, relaxed, |left| left.checked_sub(1));
         if unanswered.is_ok() {
             return Err("Connection reset by peer".to_owned());
         }
