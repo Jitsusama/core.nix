@@ -643,9 +643,11 @@ def a_watcher_killed_as_it_stops(desktop: Desktop) -> Iterator[Callable[[str], N
             watcher_said_it_died(desktop, since), timeout=timedelta(seconds=30)
         )
 
-    # The unit's own line for what it runs once it has ended goes back in after the wait.
+    # The unit's own line for what it runs once it has ended goes back in after the wait. The
+    # unit's ten seconds to stop would bound that wait too, on a builder that holds the guest
+    # still a while, so here it has systemd's own ninety.
     settings = (
-        "[Service]\\nKillSignal=SIGKILL\\n"
+        "[Service]\\nKillSignal=SIGKILL\\nTimeoutStopSec=90\\n"
         f"ExecStopPost=\\nExecStopPost=%s {HELD}\\nExecStopPost=%s\\n"
     )
     kept = f"{SET_FOR_NOW}/kill.conf"
