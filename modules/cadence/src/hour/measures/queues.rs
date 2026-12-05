@@ -107,7 +107,8 @@ const REFUSED: &str = "one no builder took";
 
 /// Said after [`REFUSED`] on a judged row, whose mark and figure say its
 /// waits alone: within their target, they'd read as an ask answered.
-const HOLDS: &str = "which keeps its ask open";
+// REDMUT
+const HOLDS: &str = "which holds its ask";
 
 /// What nix-offload exits with where a build asked to leave this machine
 /// and no builder took it, as where none is lent or none is reached. Its
