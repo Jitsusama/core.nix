@@ -51,7 +51,7 @@ ended=0
 temporaries=()
 # Only goes answers 1: any other ending that would is made 2, which waits.
 trap 'ended=$?
-  if ((${#temporaries[@]} > 0)); then rm -rf "${temporaries[@]}"; fi
+  if ((${#temporaries[@]} > 0)); then rm -rf "${temporaries[@]}" || true; fi
   if [[ ${ended} == 1 && -z ${going} ]]; then exit 2; fi' EXIT
 trap 'printf "it failed reading what the switch would restart, at line %s\n" "${LINENO}" >&2' ERR
 
@@ -133,7 +133,9 @@ fresh() {
   fi
   now=$(date +%s)
   written=$(stat -c %Y "$1")
-  if ((now - written < keeps)); then
+  # A list from the clock's future, as a clock set back leaves, is read
+  # again.
+  if ((written <= now && now - written < keeps)); then
     echo yes
   else
     echo no
@@ -248,6 +250,9 @@ read_list() {
     old=
     if [[ -e ${was} ]]; then
       old=$(generation "${was}")
+      if [[ -z ${old} ]]; then
+        unread "the running ${was##*/} names no home-manager generation"
+      fi
     fi
     if [[ ${old} == "${new}" ]]; then
       continue

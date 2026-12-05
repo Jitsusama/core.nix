@@ -81,6 +81,7 @@ system() {
   cat > "${work}/${name}/bin/switch-to-configuration" << EOF
 #!${BASH}
 printf 'switch-to-configuration %s\n' "\$*" >> ${asked}
+[ "\$*" = dry-activate ] || { echo "switch-to-configuration: asked \$*" >&2; exit 3; }
 [ ! -e ${work}/dry-activate-fails ] || { echo 'it must be run as root' >&2; exit 1; }
 # A dry-activate that hangs: it sleeps past the 2 seconds the reader is
 # given, so only the reader's own limit ends it.
@@ -323,6 +324,13 @@ system "new-${count}" "bbbb${count}"
 echo 'ExecStart=x' > "${work}/new-${count}/etc/systemd/system/home-manager-someone.service"
 again
 [[ ${answer} == 0 && ${said} == *"names no home-manager generation"* ]] || fail "a unit naming no generation went: ${said}"
+count=$((count + 1))
+system "new-${count}" "bbbb${count}"
+echo 'ExecStart=x' > "${work}/old/etc/systemd/system/home-manager-someone.service"
+again
+[[ ${answer} == 0 && ${said} == *"running home-manager-someone.service names no"* ]] \
+  || fail "a running unit naming no generation went: ${said}"
+system old aaaa
 system gone ffff
 ln -sfn "${work}/gone" "${work}/current"
 run
@@ -354,6 +362,13 @@ again
 echo 1 > "${work}/check"
 again
 [[ ${answer} == 1 ]] || fail "a check saying go held it, its word with a newline split: ${said}"
+
+# A kept list from the clock's future is read again.
+touch -d '+1 hour' "${work}/cache/"while-here-*
+printf 'would restart the following units: niri.service\n' > "${work}/system-said"
+again
+[[ ${answer} == 0 ]] || fail "a list kept from the clock's future let it go: ${said}"
+printf 'would restart the following units: polkit.service\n' > "${work}/system-said"
 
 # A cache it can't write waits.
 answer=0
