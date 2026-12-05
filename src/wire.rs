@@ -98,6 +98,17 @@ pub enum Request {
     /// to read and write where its node does whatever its own login's
     /// environment says: answered with [`Response::Keeps`].
     Keeps {},
+    /// One document of one quest this node's store holds, by the name
+    /// the quest's hypha lists it under: answered with
+    /// [`Response::Hypha`], the document whole or kept and why, and
+    /// refused for a quest this node doesn't hold or a document its
+    /// hypha doesn't name.
+    Hypha {
+        /// The quest's id.
+        quest: String,
+        /// The document's name, as the hypha's `documents` name it.
+        document: String,
+    },
     /// Run a command where placement chooses, as the node's own: answered
     /// with [`Response::Running`], then a [`Ran`] a line for as long as it
     /// runs, ending with its exit or why it couldn't run. A client that
@@ -672,6 +683,41 @@ pub struct Started {
     pub attach: Vec<String>,
 }
 
+/// One document of one quest, as the node whose store holds it answers
+/// an ask for it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Hypha {
+    /// The quest's record, as the node's index holds it: its hypha.
+    pub record: serde_json::Value,
+    /// The document, or why it stays where it is.
+    pub document: Document,
+}
+
+/// A document asked of the node that holds it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Document {
+    /// What it says, whole and never cut.
+    Said(String),
+    /// It isn't sent, and why.
+    Kept(Kept),
+}
+
+/// Why a document stays on the node that holds it. A later node may
+/// give a reason this one doesn't know, which it reads as
+/// [`Kept::Otherwise`] rather than failing to read the answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Kept {
+    /// Its quest is marked to keep its documents home.
+    Home,
+    /// It holds something shaped like a token, by its name or its text.
+    Token,
+    /// It is longer than an answer may be.
+    Long,
+    /// For a reason this reader doesn't know.
+    #[serde(other)]
+    Otherwise,
+}
+
 /// The folders a node was started with, as it reads and writes them,
 /// each a whole path from the root. A later node may say more, and an
 /// asker passes over what it doesn't know.
@@ -786,6 +832,9 @@ pub enum Response {
     /// The folders the node was started with, boxed since they are larger
     /// than any answer but a machine.
     Keeps(Box<Keeps>),
+    /// The document asked for with its quest's record, boxed since a
+    /// document is larger than any other answer.
+    Hypha(Box<Hypha>),
     /// Where the work asked about goes.
     Placement(Placement),
     /// The program asked for, started.
