@@ -1729,6 +1729,29 @@ in order and says each step:
    since each session told has ended here: every one is asked, and the
    step fails naming those that didn't start, which stay in the
    handover.
+
+   The start's command is these words, each in its place, and no
+   other: `sh`, `-c`, the script that runs the steps above,
+   `pi-carry`, the quest, this machine, the session's id (the quest's
+   for its own done file), the first prompt, and then, only where an
+   orchestrator ordered the carry, its address and its reason. The
+   script reads those after it as `$0` to `$6`. The first prompt
+   opens `[Automated message`, so it never reads as an option or as
+   a file to its agent. A machine whose
+   launcher makes an agent's session by a road of its own, as one
+   whose sessions run as an account of their own may, can't leave the
+   script to start pi within it: it reads the words by their place
+   and runs the same steps where its sessions begin, `pi-carry
+   arrive`, `where` and `fence` with the quest, `--from` the machine
+   and `--session` the id (and `--by=` and `--why=` where ordered),
+   then `pi --session <id>` told the first prompt, with
+   `QUEST_WORKFLOW_AUTOLOAD_ID` naming the quest, and starts no pi
+   where `arrive` fails, `where` prints no folder, or `fence` names a
+   fence it can't give; for the quest's own done file it runs
+   `arrive` alone. It never runs the script itself, so a start
+   only shaped as an arrival runs nothing of its own there; a node
+   takes a start for a carry's arrival only where it is these words
+   exactly (The Socket).
 5. `close`: the sessions here are seen to end.
 6. `answer`: each session started is seen to run on the machine, its
    own record there reading `busy` or `idle`, since a start that landed
@@ -1896,10 +1919,16 @@ session says of itself:
   back there is an agent's, the orchestrator's or the node's own, so
   each of `to`'s `fence` and `strict` fences it declares must declare
   its `runs` too, or the carry is refused before any session is told
-  to carry and ends (The Socket). A node easing itself never chooses
-  such a machine. A worker is firm ground only where its `declared`
-  says `takes_carries`, and never for a strict session, since a
-  worker's strict fence is its own word, which no node holds it to.
+  to carry and ends (The Socket). It is refused so too where `to`
+  declares that the fence it would start in there `holds_no_agent`,
+  since that start is the agent's and `to`'s node would refuse it
+  once the session had ended here: the fence it runs in, and for a
+  session unfenced, or whose fence can't be told, the agent fence
+  too, which a machine whose sessions run as an account of their own
+  raises it to. A node easing itself never chooses such a machine. A
+  worker is firm ground only where its `declared` says
+  `takes_carries`, and never for a strict session, since a worker's
+  strict fence is its own word, which no node holds it to.
   A carry doesn't count a machine in the cloud as a worker, paid for
   or not, where no provider's link lent it, it reaches no `aquifer`,
   and it stays more than 30 days: it is one of the person's own, and
@@ -3123,7 +3152,8 @@ its arguments; a sprout's command; and a carried session's arrival.
 Any other command held in that fence, and every run in it, starts as
 before, and a node from before the word reads none and starts the
 agent as it did. Placement elsewhere doesn't yet pass such a machine
-over, so the start is refused there rather than sent on.
+over, so the start is refused there rather than sent on; a carry is
+refused before any session is told to carry (Carrying A Quest).
 A node says a
 fence's `runs` in its `Machine` only where its own launcher takes them
 (below), and none where it refuses them, so another machine judges it
