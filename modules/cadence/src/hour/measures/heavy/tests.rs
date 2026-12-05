@@ -129,6 +129,9 @@ fn each_run_is_counted_once_though_the_hours_are_unequal() {
     let later = NOW + HOUR + 400;
     let outcomes = [
         outcome("build", "id-a", "before the first read", 120, 100),
+        // Ended at the very moment the first hour stops, so it is the
+        // first's and not the second's.
+        outcome("build", "id-a", "as the first hour stops", 120, 0),
         // Ended after the first hour stopped and before it read.
         outcome("build", "id-a", "as the first hour read", 120, -5),
         outcome("build", "id-a", "between the reads", 120, -200),
@@ -138,7 +141,7 @@ fn each_run_is_counted_once_though_the_hours_are_unequal() {
     let first = counted(&outcomes, &cells, HOURLY);
     assert_eq!(
         (first.measure.now.to_string(), first.through),
-        ("1".to_owned(), Some(NOW)),
+        ("2".to_owned(), NOW),
         "the first hour counted a run that hadn't ended, or kept no stop: {:?}",
         first.measure.behind
     );
@@ -146,7 +149,7 @@ fn each_run_is_counted_once_though_the_hours_are_unequal() {
         &outcomes,
         &cells,
         Window {
-            through: first.through,
+            through: Some(first.through),
             read: later,
         },
     );
@@ -161,7 +164,7 @@ fn each_run_is_counted_once_though_the_hours_are_unequal() {
     );
     assert_eq!(
         (second.measure.now.to_string(), second.through),
-        ("3".to_owned(), Some(later - SETTLE)),
+        ("3".to_owned(), later - SETTLE),
         "the second hour's count or stop is wrong"
     );
 }
@@ -196,10 +199,25 @@ fn an_hour_with_no_stop_kept_or_one_long_ago_says_where_it_counts_from() {
                 "(counted from 6 hours back, the most it reaches, so a run that ended \
                  before then went uncounted)"
             )
-            && asleep.through == Some(NOW),
+            && asleep.through == NOW,
         "an hour whose last stop is long ago reached past its bound, or didn't say so: {} {}",
         asleep.measure.now,
         asleep.measure.says
+    );
+    // A clock set back since the last hour stopped: counted from that
+    // stop, nothing would be, with nothing said.
+    let ahead = counted(&outcomes, &cells, window(Some(NOW + 500)));
+    assert!(
+        ahead.measure.now.to_string() == "1"
+            && ahead.measure.says.ends_with(
+                "(counted from an hour back, as the last hour stopped at a time after this \
+                 one)"
+            )
+            && ahead.through == NOW,
+        "an hour whose last stop is ahead of it counted nothing unsaid, or kept that stop: \
+         {} {}",
+        ahead.measure.now,
+        ahead.measure.says
     );
     let within = counted(&outcomes, &cells, window(Some(NOW - 6 * HOUR)));
     assert_eq!(
@@ -242,9 +260,8 @@ fn a_run_the_record_says_left_is_left_out_and_listed_by_its_cell() {
             "AAAAAA had 2 left out as sent elsewhere, 1 by its sender's word and 1 only \
              believed to go, which may have run here; the longest elsewhere run check -- pnpm \
              test for 11 min",
-            "BBBBBB had 1 left out as sent elsewhere, 1 by its sender's word and 0 only \
-             believed to go, which may have run here; the longest nix-offload there . x for 2 \
-             min",
+            "BBBBBB had 1 left out as sent elsewhere by its sender's word; the longest \
+             nix-offload there . x for 2 min",
         ],
         "a run was left out or counted against the record's own word, or not listed"
     );
@@ -259,50 +276,53 @@ fn a_run_the_record_says_left_is_left_out_and_listed_by_its_cell() {
 }
 
 /// A line an older harness wrote says nothing of where its run went, so
-/// its step's words are read, and prove no more than they say.
+/// its step's words are read, and prove no more than they say. A step
+/// told neither way is sent wherever a machine is placed for it, so it
+/// is left out as only believed to go: at #8260's first head it was
+/// counted, and each cell that sent its run so asked (its round, F21).
 #[test]
 fn a_line_with_no_word_of_the_queues_is_left_out_only_by_words_that_send_it_whole() {
     let line = |what: &str| outcome("build", "id-a", what, 70, 10);
-    let sent = "(elsewhere run check -- pnpm test > $TMPDIR/t.log 2>&1)";
-    let read = read(
-        &[
-            outcome("build", "id-a", sent, 130, 10),
-            line("  elsewhere run x &> log"),
-            // Left out of nothing: told to run here, going on to another
-            // command each way a shell does, the words not first, and a
-            // word that opens alike.
-            line("elsewhere run check --here -- pnpm test"),
-            line("elsewhere run check -- true && nix build .#x"),
-            line("(elsewhere run check -- true; bash gate.sh check HEAD)"),
-            line("elsewhere run check -- true | tee log"),
-            line("elsewhere run check -- a\nnix build"),
-            line("elsewhere run check -- echo `nix build`"),
-            line("elsewhere run check -- echo $(nix build)"),
-            line("elsewhere run check -- sleep 9 & nix build"),
-            line("cd x && elsewhere run y"),
-            line("elsewhere runs-here"),
-        ],
-        &[("id-a", "AAAAAA")],
-    );
-    let ran = |what: &str| format!("AAAAAA ran {what} for 1 min to 08:26 · AAAAAA");
+    let sent = "(elsewhere run x --there -- pnpm test > $TMPDIR/t.log 2>&1)";
+    // Left out of nothing: told to run here, going on to another command
+    // each way a shell does, the words not first, and a word that opens
+    // alike.
+    let here = [
+        "elsewhere run x --here -- pnpm test",
+        "elsewhere run x --there -- true && nix build .#x",
+        "(elsewhere run x --there -- true; bash gate.sh check HEAD)",
+        "elsewhere run x --there -- true | tee log",
+        "elsewhere run x --there -- a\nnix build",
+        "elsewhere run x --there -- echo `nix build`",
+        "elsewhere run x --there -- echo $(nix build)",
+        "elsewhere run x --there -- sleep 9 & nix build",
+        "elsewhere run x --there -- diff <(nix build) x",
+        "elsewhere run x --there -- tee >(nix build)",
+        "cd x && elsewhere run y --there",
+        "elsewhere runs-here --there",
+    ];
+    let mut outcomes = vec![
+        outcome("build", "id-a", sent, 130, 10),
+        line("  elsewhere run x --there &> log"),
+        // Told neither way, and told only by its own command's words.
+        line("elsewhere run x -- pnpm test"),
+        line("elsewhere run x -- echo --here"),
+    ];
+    outcomes.extend(here.iter().copied().map(line));
+    let read = read(&outcomes, &[("id-a", "AAAAAA")]);
+    let mut lines: Vec<String> = here
+        .iter()
+        .map(|what| {
+            let what = what.replace('\n', " ");
+            format!("AAAAAA ran {what} for 1 min to 08:26 · AAAAAA")
+        })
+        .collect();
+    lines.push(format!(
+        "AAAAAA had 4 left out as sent elsewhere, only believed to go, which may have run \
+         here; the longest {sent} for 2 min"
+    ));
     assert_eq!(
-        read.behind,
-        [
-            ran("elsewhere run check --here -- pnpm test"),
-            ran("elsewhere run check -- true && nix build .#x"),
-            ran("(elsewhere run check -- true; bash gate.sh check HEAD)"),
-            ran("elsewhere run check -- true | tee log"),
-            ran("elsewhere run check -- a nix build"),
-            ran("elsewhere run check -- echo `nix build`"),
-            ran("elsewhere run check -- echo $(nix build)"),
-            ran("elsewhere run check -- sleep 9 & nix build"),
-            ran("cd x && elsewhere run y"),
-            ran("elsewhere runs-here"),
-            "AAAAAA had 2 left out as sent elsewhere, 0 by its sender's word and 2 only \
-             believed to go, which may have run here; the longest (elsewhere run check -- \
-             pnpm test > $TMPDIR/t.log 2>&1) for 2 min"
-                .to_owned(),
-        ],
+        read.behind, lines,
         "a step that runs part of its work here was left out, or one that sends it all wasn't"
     );
 }
@@ -319,7 +339,7 @@ fn a_cell_with_heavy_runs_two_hours_running_is_told_to_the_orchestrator_too() {
             outcome("build", "id-b", "before only", 120, 3700),
             outcome("build", "id-c", "now only", 120, 30),
             outcome("build", "id-c", "long ago", 120, 7200),
-            outcome("build", "id-c", "elsewhere run x", 120, 3700),
+            outcome("build", "id-c", "elsewhere run x --there", 120, 3700),
         ],
         &[("id-a", "AAAAAA"), ("id-b", "BBBBBB"), ("id-c", "CCCCCC")],
     );
@@ -379,16 +399,18 @@ fn a_run_whose_session_is_known_by_no_address_is_laid_to_the_orchestrator() {
     );
     assert_eq!(
         (read.measure.target, read.through),
-        (Some(0.0), Some(NOW)),
+        (Some(0.0), NOW),
         "an hour whose realms all answered wasn't judged"
     );
 }
 
 /// A realm whose node didn't answer could have named a session no other
-/// lists, so the hour says it couldn't look, judges nothing and keeps no
-/// stop: the hour after counts the run again, and lays it once it can.
+/// lists, so the hour says it couldn't look and lays the run to the
+/// orchestrator. Until 5 December it judged nothing and kept no stop,
+/// so one such run left every cell's unasked for as long as the node
+/// was down (#8245's round, F1, F25).
 #[test]
-fn a_run_only_an_unread_realm_could_name_leaves_the_hour_unjudged_for_the_next() {
+fn a_run_only_an_unread_realm_could_name_is_laid_to_the_orchestrator_and_the_hour_judged() {
     let outcomes = [
         outcome("build", "id-a", "nix build", 300, 10),
         outcome("build", "id-b", "cargo test", 300, 20),
@@ -406,13 +428,15 @@ fn a_run_only_an_unread_realm_could_name_leaves_the_hour_unjudged_for_the_next()
         "a run whose realm may be unread was said to be known by no address"
     );
     assert!(
-        unsure.measure.target.is_none()
-            && unsure.through.is_none()
+        unsure.measure.target == Some(0.0)
+            && unsure.measure.now.to_string() == "2"
+            && unsure.through == NOW
             && unsure.measure.says.ends_with(
                 "(the home and lab realms' nodes didn't answer, so 1 couldn't be laid to a \
-                 cell and none is judged)"
+                 cell)"
             ),
-        "an hour that couldn't look a session up was judged, kept a stop, or didn't say: {}",
+        "an hour that couldn't look a session up wasn't judged, kept no stop, or didn't \
+         say: {}",
         unsure.measure.says
     );
     // With every run's session named by the realms that answered, the
@@ -424,18 +448,57 @@ fn a_run_only_an_unread_realm_could_name_leaves_the_hour_unjudged_for_the_next()
             sure.through,
             sure.measure.says.as_str()
         ),
-        (Some(0.0), Some(NOW), SAYS),
-        "an unread realm that no run needed left the hour unjudged"
+        (Some(0.0), NOW, SAYS),
+        "an unread realm that no run needed was said"
     );
     let one = counted(&outcomes, &sessions[..2], HOURLY);
     assert!(
-        one.measure.says.ends_with(
-            "(the home realm's node didn't answer, so 1 couldn't be laid to a cell and none \
-             is judged)"
-        ),
+        one.measure
+            .says
+            .ends_with("(the home realm's node didn't answer, so 1 couldn't be laid to a cell)"),
         "one unread realm wasn't named alone: {}",
         one.measure.says
     );
+}
+
+/// A realm's node down for seven hours, past the six a count reaches:
+/// each hour judges its own runs once, a cell's still laid to it.
+#[test]
+fn a_realm_silent_for_hours_leaves_no_cells_runs_unjudged_and_loses_none() {
+    let mut sessions = listed(&[("id-a", "AAAAAA")]);
+    sessions.push(("home".to_owned(), String::new()));
+    let outcomes: Vec<Value> = (0..7)
+        .flat_map(|hour| {
+            [
+                outcome("build", "id-a", "nix build", 300, 10 - hour * HOUR),
+                outcome("build", "id-b", "cargo test", 300, 20 - hour * HOUR),
+            ]
+        })
+        .collect();
+    let mut through = Some(NOW - HOUR);
+    for hour in 0..7 {
+        let window = Window {
+            through,
+            read: NOW + SETTLE + hour * HOUR,
+        };
+        let read = counted(&outcomes, &sessions, window);
+        let its = |owner: &str| {
+            let ran = read
+                .measure
+                .behind
+                .iter()
+                .filter(|line| line.contains(" ran "));
+            ran.filter(|line| line.ends_with(owner)).count()
+        };
+        assert_eq!(
+            (read.measure.target, its("· AAAAAA"), its("· ORCH")),
+            (Some(0.0), 1, 1),
+            "hour {hour} of a realm's silence left a run unjudged, counted one twice or \
+             lost one: {:?}",
+            read.measure.behind
+        );
+        through = Some(read.through);
+    }
 }
 
 #[test]
@@ -469,7 +532,7 @@ fn a_step_is_said_on_one_line_cut_short_and_names_no_owner() {
 }
 
 #[test]
-fn a_record_unread_or_read_as_none_of_the_queues_is_unjudged_and_keeps_no_stop() {
+fn a_record_unread_or_ending_on_a_line_not_the_queues_is_unjudged_and_moves_no_stop() {
     let unread = heavy(None, &listed(&[]), HOURLY, &TimeZone::UTC, "ORCH");
     assert_eq!(
         (
@@ -477,8 +540,19 @@ fn a_record_unread_or_read_as_none_of_the_queues_is_unjudged_and_keeps_no_stop()
             unread.measure.target,
             unread.through
         ),
-        ("0".to_owned(), None, None),
-        "a record unread was judged as holding no run, or kept a stop"
+        ("0".to_owned(), None, NOW - HOUR),
+        "a record unread was judged as holding no run, or moved the stop"
+    );
+    // With no stop kept, the next counts from where this one did,
+    // rather than from an hour before its own read (#8245's round, F27).
+    let first = Window {
+        through: None,
+        ..HOURLY
+    };
+    assert_eq!(
+        heavy(None, &listed(&[]), first, &TimeZone::UTC, "ORCH").through,
+        NOW - HOUR,
+        "an unjudged hour with no stop kept left the next to lose its runs"
     );
     assert!(
         unread
@@ -488,36 +562,100 @@ fn a_record_unread_or_read_as_none_of_the_queues_is_unjudged_and_keeps_no_stop()
         "a record unread wasn't said: {}",
         unread.measure.says
     );
-    // Lines, and none of them an outcome of the queue's: not json, and
-    // one whose end is a number, as a record whose shape moved.
+    // Lines, and the last that reads no outcome of the queue's: one
+    // whose end is a number, as a record whose shape moved, alone or
+    // after a run that reads, with a line still being written after it.
     let moved = json!({"kind": "build", "started": NOW - 300, "ended": NOW - 10});
-    let text = format!("not json\n{moved}\n");
-    let strange = heavy(Some(&text), &listed(&[]), HOURLY, &TimeZone::UTC, "ORCH");
-    assert!(
-        strange.measure.target.is_none()
-            && strange.through.is_none()
-            && strange.measure.says.ends_with(
-                "(its record holds no line that reads as the queue's, so none is judged)"
-            ),
-        "a record nobody could read passed as holding no run: {}",
-        strange.measure.says
+    let ran = outcome("build", "id-a", "nix build", 300, 10);
+    for text in [
+        format!("not json\n{moved}\n"),
+        format!("{ran}\n{moved}\n{{\"kind\": "),
+    ] {
+        let strange = heavy(Some(&text), &listed(&[]), HOURLY, &TimeZone::UTC, "ORCH");
+        assert!(
+            strange.measure.target.is_none()
+                && strange.through == NOW - HOUR
+                && strange.measure.says.ends_with(
+                    "(its record ends on a line that doesn't read as the queue's, so none \
+                     is judged)"
+                ),
+            "a record whose newest line nobody could read passed as judged: {}",
+            strange.measure.says
+        );
+    }
+    // One such line with the queue's own after it is only passed over.
+    let passed = heavy(
+        Some(&format!("{moved}\n{ran}\n")),
+        &listed(&[]),
+        HOURLY,
+        &TimeZone::UTC,
+        "ORCH",
     );
-    // A run given a turn whose start won't read is no run counted.
+    assert_eq!(
+        (passed.measure.target, passed.measure.now.to_string()),
+        (Some(0.0), "1".to_owned()),
+        "a line that isn't the queue's, with the queue's own after it, left the hour \
+         unjudged"
+    );
+}
+
+/// A run given a turn whose start won't read is counted by how long the
+/// queue says it ran, as is one that names no start at all; with
+/// neither it is said and left uncounted, and the hour is judged. Until
+/// 5 December one such line left every hour that counted it unjudged
+/// (#8245's round, F1).
+#[test]
+fn a_run_whose_start_wont_read_is_counted_by_its_length_or_said_uncounted() {
     let mut torn = outcome("build", "id-a", "nix build", 300, 10);
     torn["started"] = json!(NOW - 310);
+    let mut timed = torn.clone();
+    timed["ranS"] = json!(300);
+    let unstarted = json!({
+        "kind": "build", "session": "id-a", "what": "cargo test",
+        "ended": at(NOW - 20), "ranS": 70,
+    });
     let mut old = outcome("build", "id-a", "nix build", 300, 3700);
     old["started"] = json!("soon");
     let quiet = outcome("world-walk", "id-a", "git push", 300, 10);
-    let read = counted(&[torn, old.clone(), quiet.clone()], &listed(&[]), HOURLY);
+    let outcomes = [torn, timed, unstarted, old.clone(), quiet.clone()];
+    let read = counted(&outcomes, &listed(&[("id-a", "AAAAAA")]), HOURLY);
+    assert_eq!(
+        read.measure.behind,
+        [
+            "AAAAAA ran nix build for 5 min to 08:26 · AAAAAA",
+            "AAAAAA ran cargo test for 1 min to 08:26 · AAAAAA",
+        ],
+        "a run whose start wouldn't read wasn't counted by how long the queue says it ran"
+    );
     assert!(
-        read.measure.target.is_none()
-            && read.through.is_none()
+        read.measure.target == Some(0.0)
+            && read.through == NOW
             && read
                 .measure
                 .says
-                .ends_with("(1 whose start wouldn't read left uncounted, so none is judged)"),
-        "a run whose start wouldn't read passed as none started: {}",
+                .ends_with("(1 whose length wouldn't read left uncounted)"),
+        "a run whose length wouldn't read wasn't said, or left the hour unjudged: {}",
         read.measure.says
+    );
+    // Alone, the run whose length won't read leaves the hour unjudged,
+    // and the next counting from where this one did: none counted would
+    // read as none started (#8260's round, F2, F17, F23).
+    let since = Window {
+        through: Some(NOW - 2 * HOUR - 400),
+        ..HOURLY
+    };
+    let alone = counted(&[outcomes[0].clone(), quiet.clone()], &listed(&[]), since);
+    assert!(
+        alone.measure.target.is_none()
+            && alone.through == NOW - 2 * HOUR - 400
+            && alone.measure.says.ends_with(
+                "(1 whose length wouldn't read left uncounted and none else counted, so \
+                 none is judged)"
+            ),
+        "an hour that counted none beside a run whose length wouldn't read was judged \
+         at none, or moved its stop: {} {}",
+        alone.through,
+        alone.measure.says
     );
     // An hour with no heavy run is judged in: a record with nothing in
     // it, and one whose only lines are no load or before the count.
@@ -533,7 +671,7 @@ fn a_record_unread_or_read_as_none_of_the_queues_is_unjudged_and_keeps_no_stop()
                 none.measure.behind.len(),
                 none.through
             ),
-            ("0".to_owned(), Some(0.0), 0, Some(NOW)),
+            ("0".to_owned(), Some(0.0), 0, NOW),
             "{what} wasn't judged in at none"
         );
     }
