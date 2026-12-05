@@ -281,6 +281,9 @@ pub(super) struct Asking {
     command: Vec<String>,
     /// Each ask run, by its key.
     kept: Mutex<HashMap<String, Ran>>,
+    /// Whether the machines a link reaches are being read for the runs,
+    /// and whether they were asked for again while they were.
+    pub(super) looks: super::Reads,
 }
 
 impl Asking {
@@ -289,6 +292,7 @@ impl Asking {
         (!command.is_empty()).then(|| Self {
             command,
             kept: Mutex::default(),
+            looks: super::Reads::default(),
         })
     }
 
@@ -339,6 +343,23 @@ impl Asking {
     pub(super) fn moved_to(&self, ask: &Ask) -> Option<Seen> {
         let kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         kept.get(&ask.key()).and_then(|ran| ran.moved.clone())
+    }
+
+    /// How many words of the sessions were judged; none is counted yet.
+    pub(super) fn word(&self) -> u64 {
+        0
+    }
+
+    /// Whether an ask runs whose session is said no more; none is told
+    /// of yet.
+    pub(super) fn unsettled(&self) -> bool {
+        false
+    }
+
+    /// Takes `linked` as the machines a link reaches, read since the
+    /// sessions' word `begun`; nothing judges by them yet.
+    pub(super) fn reached(&self, linked: HashSet<String>, begun: u64) {
+        let _ = (&self.looks, linked, begun);
     }
 
     /// The words run for `ask`: the command's own, then the room, the
@@ -460,6 +481,7 @@ mod tests {
     use super::*;
     use crate::link::membership::{Membership as _, Realm};
     use crate::node::Shared;
+    use crate::store::Store as _;
     use crate::store::memory::Memory;
 
     /// How long a test waits on a node before failing; each wait ends the
@@ -523,6 +545,47 @@ mod tests {
         })
         .await
         .expect("the node says how its answer went")
+    }
+
+    /// Waits until no read of the machines runs for `node`'s asks.
+    async fn read_through(node: &Shared<Memory>) {
+        let asking = node.secret_asks.clone().expect("it asks for secrets");
+        // Nothing tells the test when a read has been judged, so it
+        // looks again every few milliseconds until none runs.
+        tokio::time::timeout(PATIENCE, async {
+            while asking.looks.asked().running {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("its read of the machines ends");
+    }
+
+    /// Holds the next read of `node`'s machines. What it answers hears
+    /// once that read waits, lets it go when sent to, and ends the
+    /// holding when joined. A look that waits on the read itself comes
+    /// back only once the read is given up on, and can send it nothing
+    /// then, so a test fails rather than hangs.
+    fn holding_a_read(
+        node: &Shared<Memory>,
+    ) -> (
+        std::sync::mpsc::Receiver<()>,
+        std::sync::mpsc::Sender<()>,
+        std::thread::JoinHandle<()>,
+    ) {
+        let (begun, reads) = std::sync::mpsc::channel();
+        let held = node.store.hold_machines(begun);
+        let (waits, waiting) = std::sync::mpsc::channel();
+        let (go, let_go) = std::sync::mpsc::channel::<()>();
+        let holding = std::thread::spawn(move || {
+            if reads.recv_timeout(PATIENCE).is_ok() {
+                let _ = waits.send(());
+                let _ = let_go.recv_timeout(PATIENCE);
+            }
+            drop(let_go);
+            drop(held);
+        });
+        (waiting, go, holding)
     }
 
     /// The first line the node says that holds `part`.
@@ -1025,6 +1088,238 @@ mod tests {
             !dir.path().join("steer/AAAAAA").exists(),
             "nothing is written for the address on this machine"
         );
+    }
+
+    // The council on #720 (round -000017 C and E, -000057 F4, -000098
+    // F9): the realm's machines were read, from files, on the node's one
+    // thread each time the sessions were judged, and no node drove the
+    // end of a session gone from a room a link reaches.
+    #[tokio::test]
+    async fn a_look_for_asks_waits_on_no_read_of_the_machines() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = asking_node(dir.path(), r#"{"state":"ran"}"#);
+        let tern = crate::placement::tests::machine("tern", "linux", 32, &[]);
+        shared.store.put_machine(&tern).expect("tern is kept");
+        let asker = wanting("AAAAAA", "tern", KIND, Some("{}"));
+        shared.lock().state.set_sessions(vec![asker.clone()]);
+        let asking = shared.secret_asks.clone().expect("it asks for secrets");
+        // Told of each read of the machines, none of them held yet.
+        let (begun, reads) = std::sync::mpsc::channel();
+        drop(shared.store.hold_machines(begun));
+        shared.ask_secrets();
+        line_saying("is put to the person").await;
+        shared.ask_secrets();
+        assert!(
+            reads.try_recv().is_err(),
+            "while each ask's session is heard, no file says more than it does"
+        );
+        // Parked where it asked from, it is said still, so no file says
+        // whether it ended either.
+        shared.lock().state.set_sessions(vec![parked(&asker)]);
+        shared.ask_secrets();
+        assert!(
+            reads.try_recv().is_err() && !asking.looks.asked().running,
+            "nor while its session is said, though no want of it is heard"
+        );
+        let (begun, reads) = std::sync::mpsc::channel();
+        let held = shared.store.hold_machines(begun);
+        // Lets the machines be read only once the looks have come back
+        // and a read of them waits; a look that waits on the read itself
+        // is given up on, so it fails rather than hangs.
+        let (back, came_back) = std::sync::mpsc::channel::<()>();
+        let letting_go = std::thread::spawn(move || {
+            let came = came_back.recv_timeout(Duration::from_secs(10)).is_ok();
+            let read = came && reads.recv_timeout(PATIENCE).is_ok();
+            drop(held);
+            (read, read && reads.recv_timeout(PATIENCE).is_ok())
+        });
+        // Its session is said no more, and only the machines a link
+        // reaches say whether it ended.
+        shared.lock().state.set_sessions(Vec::new());
+        shared.ask_secrets();
+        // A look while that read waits starts none of its own: it is
+        // served by one more after it.
+        shared.ask_secrets();
+        assert!(asking.looks.asked().again, "one read runs at a time");
+        // Given up on, it no longer listens.
+        let _ = back.send(());
+        let (apart, again) = tokio::task::spawn_blocking(move || letting_go.join())
+            .await
+            .expect("it is waited on")
+            .expect("it lets the read go");
+        assert!(
+            apart,
+            "the look comes back while its read of the machines still waits"
+        );
+        assert!(
+            again,
+            "and they are read once more for the look made meanwhile"
+        );
+        assert_eq!(
+            line_saying("taken back").await,
+            "the secret ask from AAAAAA on tern was lowered, so it was taken back",
+            "and once they are read, tern being reached, its ask ended with it"
+        );
+        // An ask that ended asks for no read, though its session stays
+        // said no more: one begun would wait here, and so be seen.
+        read_through(&shared).await;
+        let (begun, _reads) = std::sync::mpsc::channel();
+        let _held = shared.store.hold_machines(begun);
+        shared.ask_secrets();
+        assert!(!asking.looks.asked().running, "nothing more is read for it");
+    }
+
+    // The council on this change: nothing proved that what the machines
+    // say is judged against the newest word of the sessions, nor that
+    // only a machine a link reaches says a session gone from it ended.
+    #[tokio::test]
+    async fn the_machines_read_are_judged_against_the_newest_word() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = asking_node(dir.path(), r#"{"state":"ran"}"#);
+        let reached = crate::placement::tests::machine("tern", "linux", 32, &[]);
+        let mut unreached = reached.clone();
+        unreached.state = crate::facts::Readiness::Unreachable;
+        shared.store.put_machine(&unreached).expect("tern is kept");
+        let asker = wanting("AAAAAA", "tern", KIND, Some("{}"));
+        shared.lock().state.set_sessions(vec![asker.clone()]);
+        shared.ask_secrets();
+        line_saying("is put to the person").await;
+        // Said no more while no link reaches tern, it may yet stand.
+        shared.lock().state.set_sessions(Vec::new());
+        shared.ask_secrets();
+        read_through(&shared).await;
+        // A link reaches tern again, and the read saying so waits.
+        shared.store.put_machine(&reached).expect("tern is kept");
+        let (waiting, go, letting_go) = holding_a_read(&shared);
+        shared.ask_secrets();
+        assert!(
+            waiting.recv_timeout(PATIENCE).is_ok(),
+            "the machines are read for it"
+        );
+        let asking = shared.secret_asks.clone().expect("it asks for secrets");
+        assert!(asking.unsettled(), "out of reach, its ask stood");
+        // While it waits, its session is heard again, wanting still.
+        shared.lock().state.set_sessions(vec![asker]);
+        shared.ask_secrets();
+        assert!(
+            go.send(()).is_ok(),
+            "the looks came back while the read still waited"
+        );
+        let let_go = tokio::task::spawn_blocking(move || letting_go.join()).await;
+        let_go
+            .expect("it is waited on")
+            .expect("it lets the read go");
+        read_through(&shared).await;
+        // Only a run still standing answers, so this waits on no clock.
+        assert_eq!(
+            answered_in(dir.path()).await,
+            "the secret ask from AAAAAA on tern can't be answered: no link reaches tern now",
+            "an older word of its session ended no ask: it stands to be answered"
+        );
+        let said = crate::lines::said();
+        let taken = said.iter().any(|line| line.contains("taken back"));
+        assert!(!taken, "nor was it taken back: {said:?}");
+    }
+
+    // The council on this change (round -000010): a read of the
+    // machines begun before a session was said no more was judged
+    // against the word that said so, and could end its ask though its
+    // machine was reached only before that.
+    #[test]
+    fn a_session_said_no_more_is_ended_only_by_a_read_begun_since() {
+        let asking = Asking::new(shell("true")).expect("a command");
+        let asker = wanting("AAAAAA", "tern", KIND, Some("{}"));
+        let tern: HashSet<String> = ["tern".to_owned()].into();
+        let mut new = asking.moved(&asked(std::slice::from_ref(&asker), "skiff"));
+        let (_, mut stopped) = new.pop().expect("it is asked for");
+        assert!(!asking.unsettled(), "its session is said");
+        // A read begun while its session is said finds tern reached.
+        let before = asking.word();
+        asking.reached(tern.clone(), before);
+        assert!(asking.moved(&asked(&[], "skiff")).is_empty());
+        assert!(asking.unsettled(), "its session is said no more");
+        asking.reached(tern.clone(), before);
+        assert!(
+            stopped.try_recv().is_err(),
+            "tern was reached before its session went, which says nothing"
+        );
+        // Said again, parked, then no more again: a read begun before
+        // it went the second time says nothing of that.
+        let between = asking.word();
+        assert!(asking.moved(&asked(&[parked(&asker)], "skiff")).is_empty());
+        assert!(!asking.unsettled(), "its session is said again");
+        assert!(asking.moved(&asked(&[], "skiff")).is_empty());
+        asking.reached(tern.clone(), between);
+        assert!(
+            stopped.try_recv().is_err(),
+            "tern was read before its session went again, which says nothing"
+        );
+        // A look that says it no more still keeps the word that first
+        // did, so a read begun before that look ends it.
+        let since = asking.word();
+        assert!(asking.moved(&asked(&[], "skiff")).is_empty());
+        asking.reached(tern, since);
+        assert_eq!(
+            stopped.try_recv(),
+            Ok(()),
+            "read since it went, tern is reached still, so its session ended"
+        );
+        assert!(!asking.unsettled(), "an ask that ended asks for no read");
+    }
+
+    // The council on this change (round -000012): nothing proved the
+    // node takes the sessions' word before it reads the machines, so a
+    // read could end an ask whose session went while it was made.
+    #[tokio::test]
+    async fn a_read_ends_no_ask_whose_session_went_after_it_began() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = asking_node(dir.path(), r#"{"state":"ran"}"#);
+        let tern = crate::placement::tests::machine("tern", "linux", 32, &[]);
+        shared.store.put_machine(&tern).expect("tern is kept");
+        let asking = shared.secret_asks.clone().expect("it asks for secrets");
+        let look = |sessions: Vec<Session>| {
+            shared.lock().state.set_sessions(sessions);
+            shared.ask_secrets();
+        };
+        let later = wanting("BBBBBB", "tern", KIND, Some("{}"));
+        look(vec![
+            wanting("AAAAAA", "tern", KIND, Some("{}")),
+            later.clone(),
+        ]);
+        line_saying("from AAAAAA on tern (").await;
+        line_saying("from BBBBBB on tern (").await;
+        // One session is said no more, and the read made for it waits.
+        let (waiting, go, letting_go) = holding_a_read(&shared);
+        look(vec![later]);
+        assert!(
+            waiting.recv_timeout(PATIENCE).is_ok(),
+            "the machines are read for it"
+        );
+        // While it waits the other is said no more too, and the read
+        // made for that look is held in its turn.
+        look(Vec::new());
+        let (begun, reads) = std::sync::mpsc::channel();
+        let held = shared.store.hold_machines(begun);
+        assert!(
+            go.send(()).is_ok(),
+            "the looks came back while the read still waited"
+        );
+        let let_go = tokio::task::spawn_blocking(move || letting_go.join()).await;
+        let_go
+            .expect("it is waited on")
+            .expect("it lets the read go");
+        let read = tokio::task::spawn_blocking(move || reads.recv_timeout(PATIENCE)).await;
+        assert!(
+            read.expect("it is waited on").is_ok(),
+            "the machines are read again for the look made meanwhile"
+        );
+        line_saying("from AAAAAA on tern was lowered").await;
+        assert!(
+            asking.unsettled(),
+            "a read begun before the other went says nothing of it"
+        );
+        drop(held);
+        line_saying("from BBBBBB on tern was lowered").await;
     }
 
     #[tokio::test]
