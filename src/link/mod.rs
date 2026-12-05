@@ -129,7 +129,11 @@ const REACH: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 /// them. The newest that fit are named and the oldest left
 /// ([`newest_that_fit`]), so the line no longer grows with all a
 /// machine holds. It is set high, since each message left unnamed is
-/// one the other end sends again whole where it holds it.
+/// one the other end sends again whole where it holds it. A line of
+/// that length has to cross inside [`SILENT_AFTER`], as every line
+/// does, which is some 270 KiB a second: a slower link to a machine
+/// that holds as much doesn't open, as it didn't before there was a
+/// most.
 const HAVE_LARGEST: usize = 48 << 20;
 
 /// How long, by when it was sent, a message held back from the other end
@@ -282,8 +286,9 @@ const UNSETTLED_SAID_EVERY: u32 = 450;
 pub enum Frame {
     /// Who this end is; always first.
     Hello(Hello),
-    /// The ids of every message this end holds within reach, and of its
-    /// machine's living sessions.
+    /// The ids of the messages this end holds within reach, the newest
+    /// that fit where they are past a most ([`HAVE_LARGEST`]), and of
+    /// its machine's living sessions.
     Have {
         /// Their ids.
         messages: Vec<String>,
@@ -3510,14 +3515,16 @@ impl<S: Store> End<S> {
     /// the talks it follows.
     async fn open(&mut self, writing: &mut Counted<impl AsyncWrite + Unpin>) -> io::Result<()> {
         let held = self.store.message_ids(self.reach);
-        let (messages, left) = newest_that_fit(held, HAVE_LARGEST, now());
+        let (messages, left, ahead) = newest_that_fit(held, HAVE_LARGEST, now());
         if left > 0 {
             said!(
-                "{} is told of the newest {} messages held within reach, as many as fit a \
-                 Have of {HAVE_LARGEST} bytes of ids; older ones left unnamed: {left}, each of \
-                 which it sends again whole where it holds it, to be kept no second time",
+                "{} is told of {} messages held within reach, the newest by their stamps that \
+                 fit a Have of {HAVE_LARGEST} bytes of ids; the rest left unnamed: {left}, each \
+                 of which it sends again whole where it holds it, to be kept no second time; \
+                 taken as the oldest for a stamp over {} minutes ahead of this clock: {ahead}",
                 self.other,
-                messages.len()
+                messages.len(),
+                store::NOTED_WITHIN / 60_000
             );
         }
         let living = Some(self.living().await?.into_keys().collect());
@@ -8218,17 +8225,19 @@ fn reach_start(store: &impl Store, machine: &str) -> i64 {
 }
 
 /// The newest of `ids` that fit `most` bytes of a `Have`'s line, by
-/// when each says it was sent, and how many older are left out; all of
+/// when each says it was sent, how many older are left out, and how
+/// many were taken as the oldest for a stamp ahead of `now`; all of
 /// them, as they came, where they fit. The newest are taken until one
 /// doesn't fit, so each named is newer than every one left, or of its
 /// millisecond and before it as they came. One whose id says it was
 /// sent more than [`store::NOTED_WITHIN`] after `now` is taken as sent
 /// long ago, as one that says no time is: an id is whatever an end
 /// said, and one stamped far ahead would else hold a newer one's
-/// place for good. An id counts as the most bytes it could take in
-/// the line, its quotes and comma with it: six a byte where any of it
-/// is written escaped.
-fn newest_that_fit(mut ids: Vec<String>, most: usize, now: i64) -> (Vec<String>, usize) {
+/// place for good. Up to that far ahead it is the newest still, since
+/// two machines' clocks read a little apart. An id counts as the most
+/// bytes it could take in the line, its quotes and comma with it: six
+/// a byte where any of it is written escaped.
+fn newest_that_fit(mut ids: Vec<String>, most: usize, now: i64) -> (Vec<String>, usize, usize) {
     let takes = |id: &String| {
         let escaped = |byte: u8| byte < 0x20 || byte == b'"' || byte == b'\\';
         let each = if id.bytes().any(escaped) { 6 } else { 1 };
@@ -8238,12 +8247,15 @@ fn newest_that_fit(mut ids: Vec<String>, most: usize, now: i64) -> (Vec<String>,
         .iter()
         .fold(0_usize, |sum, id| sum.saturating_add(takes(id)));
     if all <= most {
-        return (ids, 0);
+        return (ids, 0, 0);
     }
     let ahead = now.saturating_add(store::NOTED_WITHIN);
-    ids.sort_by_cached_key(|id| {
-        std::cmp::Reverse(store::folders::sent_at(id).filter(|at| *at <= ahead))
-    });
+    let sent = |id: &String| store::folders::sent_at(id);
+    let stamped_ahead = ids
+        .iter()
+        .filter(|id| sent(id).is_some_and(|at| at > ahead))
+        .count();
+    ids.sort_by_cached_key(|id| std::cmp::Reverse(sent(id).filter(|at| *at <= ahead)));
     let mut room = most;
     let fit = ids
         .iter()
@@ -8257,7 +8269,7 @@ fn newest_that_fit(mut ids: Vec<String>, most: usize, now: i64) -> (Vec<String>,
         .count();
     let left = ids.len() - fit;
     ids.truncate(fit);
-    (ids, left)
+    (ids, left, stamped_ahead)
 }
 
 fn now() -> i64 {
