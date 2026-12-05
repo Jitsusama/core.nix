@@ -425,28 +425,72 @@ pub enum Reach {
     Here(Option<String>),
 }
 
+/// The most bytes of a worker socket's answer to a read of its cells
+/// that are read. It is this reader's bound alone: the node holds what
+/// it answers to none, and a machine's cells come to far less.
+const CELLS_AT_MOST: u64 = 16 << 20;
+
+/// Why the worker socket at `socket` gave no line to read `within`
+/// the time it had, from the `error` its read or its ask ended in,
+/// which names neither the node nor the wait.
+fn unanswered(socket: &Path, within: Duration, error: &io::Error) -> io::Error {
+    let node = socket.display();
+    match error.kind() {
+        io::ErrorKind::InvalidData => io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!(
+                "the node at {node} said more than {CELLS_AT_MOST} bytes in one line, so it \
+                 was read no further"
+            ),
+        ),
+        kind @ (io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut) => io::Error::new(
+            kind,
+            format!("the node at {node} didn't answer within {within:?}"),
+        ),
+        // The node's socket failing is never this command's output
+        // failing, so it keeps no kind that reads as that.
+        _ => io::Error::other(format!(
+            "the node at {node} wasn't asked or didn't answer: {error}"
+        )),
+    }
+}
+
 /// Reads the mycelium of this machine alone through the worker socket
 /// at `socket`, as [`read_here`] does, and how far the node says the
 /// hold that asks reads: so one refused the realm is told from one whose
-/// read of it failed.
+/// read of it failed. The ask is written whole within `within` and the
+/// answer read whole within it, however often a little more comes,
+/// and one of more than [`CELLS_AT_MOST`] bytes is refused. Reaching
+/// the socket is held to no time.
 ///
 /// # Errors
 ///
-/// As [`read_here`].
+/// As [`read_here`], and when the node doesn't answer in time, says
+/// too much or hangs up before its answer ends, each told as that.
 pub fn read_roomed(socket: &Path, realm: &str, within: Duration) -> io::Result<(Mycelium, Reach)> {
-    use std::io::{BufRead as _, Write as _};
+    use crate::client::{line_within, written_within};
     let stream = std::os::unix::net::UnixStream::connect(socket).map_err(|error| {
         io::Error::new(
             error.kind(),
             format!("no node answers at {}: {error}", socket.display()),
         )
     })?;
-    stream.set_read_timeout(Some(within))?;
-    stream.set_write_timeout(Some(within))?;
-    (&stream).write_all(b"{\"Cells\":{}}\n")?;
-    let mut line = String::new();
-    io::BufReader::new(&stream).read_line(&mut line)?;
-    let answer: Value = serde_json::from_str(&line).map_err(io::Error::other)?;
+    let mut reading = io::BufReader::new(&stream);
+    let line = written_within(&stream, b"{\"Cells\":{}}\n", within)
+        .and_then(|()| line_within(&stream, &mut reading, CELLS_AT_MOST, within))
+        .map_err(|error| unanswered(socket, within, &error))?;
+    // A node that went before its answer ended said nothing whole,
+    // which is told apart from one that answered what can't be read.
+    if !line.ends_with(b"\n") {
+        let how = if line.is_empty() {
+            "before it answered"
+        } else {
+            "part way through its answer"
+        };
+        let left = format!("the node at {} hung up {how}", socket.display());
+        return Err(io::Error::new(io::ErrorKind::UnexpectedEof, left));
+    }
+    let answer: Value = serde_json::from_slice(&line).map_err(io::Error::other)?;
     if let Some(why) = answer["Err"].as_str() {
         return Err(io::Error::other(format!(
             "the node won't say this machine's cells: {why}"
