@@ -9138,8 +9138,16 @@ mod tests {
             ask: 9,
             reply: Err("refused".to_owned()),
         };
+        // Our council on the lend handed (F16): a lend is handed by the
+        // link itself, and passes what stops a run or a lend as it does
+        // the run.
+        let handed = Frame::Hands(Hands {
+            lend: json!({}),
+            key: crate::lend::Key("a key".to_owned()),
+            feeds: Vec::new(),
+        });
         for stops in [Frame::Unrun { ask: 4 }, Frame::Unlend { ask: 2 }] {
-            for ahead in [steer_to(3), started.clone()] {
+            for ahead in [steer_to(3), started.clone(), handed.clone()] {
                 let mut queued: VecDeque<io::Result<Frame>> = [
                     share.clone(),
                     run_for(4, None),
@@ -9205,14 +9213,18 @@ mod tests {
     // a minute of a cut, so on a link whose shares take minutes one
     // lands behind a kept run as a matter of course, and from then
     // every steer typed waited for the shares again. No asker gave it
-    // an order, and a run reads nothing of it: hearing it early only
-    // gives this machine's node the newer lend sooner.
+    // an order, and hearing a run only hands the run on, so a lend
+    // handed behind one was ever taken as the run ran: heard early,
+    // this machine's node has the newer lend and its feeds sooner, or
+    // has them taken back sooner.
     #[test]
     fn the_lend_a_link_hands_by_itself_passes_a_run_kept_before_it() {
         let share = want_of("QEST-20261126-SKIFF1", "one");
         let hands = |key: &str| {
             Frame::Hands(Hands {
-                lend: json!({}),
+                // Told apart by more than the key, which no failure
+                // prints.
+                lend: json!({ "handed": key }),
                 key: crate::lend::Key(key.to_owned()),
                 feeds: Vec::new(),
             })
