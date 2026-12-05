@@ -236,6 +236,25 @@ fn with_no_one_judged_only_a_must_past_its_outside_time_is_said() {
     must(&mut ledger[1], true, DAY, 20 * DAY);
     must(&mut ledger[2], false, DAY, DAY);
     ledger[3].late = true;
+    // Past its outside time too, but closed, back with its figure in, or
+    // waiting on its change going live; and one said past an earlier
+    // outside time, refiled with a later one now past too.
+    for key in ["crashes:a", "crashes:b", "crashes:c", "crashes:d"] {
+        ledger.extend(self::ledger(key));
+    }
+    for entry in &mut ledger[4..] {
+        must(entry, true, DAY, 9 * DAY);
+    }
+    ledger[4].open = false;
+    ledger[5].back = Some("d2".into());
+    ledger[6].shown.word = Some(crate::findings::shown::Word {
+        said: crate::findings::shown::Said::Change {
+            text: "core #1".to_owned(),
+            live: crate::findings::shown::Live::Merged,
+        },
+        at: 10 * DAY - 60,
+    });
+    ledger[7].said_past = Some(5 * DAY);
     let now = 10 * DAY;
     let first = past_outside_alone(&mut ledger, now);
     let again = past_outside_alone(&mut ledger, now + 1);
@@ -243,17 +262,21 @@ fn with_no_one_judged_only_a_must_past_its_outside_time_is_said() {
     assert_eq!(
         (first.len(), again.len(), marks),
         (
-            1,
+            2,
             0,
             vec![
                 (true, Some(9 * DAY)),
                 (false, None),
                 (false, None),
                 (true, None),
+                (false, None),
+                (false, None),
+                (false, None),
+                (true, Some(9 * DAY)),
             ],
         ),
-        "a must past its outside time wasn't said once, or another was said or its \
-         mark moved: {first:?}"
+        "a must past its outside time wasn't said once, or one closed, back or \
+         awaiting a switch was said, or another was said or its mark moved: {first:?}"
     );
     assert!(
         first[0].text.starts_with("Past its outside time: "),
