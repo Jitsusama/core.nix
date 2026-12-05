@@ -160,8 +160,8 @@ in
   # a build elsewhere's copies yield to their programs in app.slice.
   update-to-main-follows-in-the-background =
     holds "update-to-main-follows-in-the-background"
-      "A NixOS follower would run in app.slice, its looks and copies weighed with its person's programs."
-      (followsOnNixos.Slice == "background.slice");
+      "A NixOS follower would run outside background.slice, its looks and copies weighed with its person's programs."
+      ((followsOnNixos.Slice or null) == "background.slice");
   # A Mac's follower is its primary user's launchd agent, started again
   # whenever follow ends, as it does when it can't start a newer one, and
   # naming no store path, so a switch never reloads it under its own ask.

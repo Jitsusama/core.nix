@@ -119,7 +119,10 @@ in
         RestartSec = 30;
         # Its looks, and the copies a build elsewhere makes, are the
         # machine's own work, so they yield to the person's programs
-        # rather than share app.slice's weight with them.
+        # rather than share app.slice's weight with them, its sockets
+        # going as bulk with the rest of the slice. A follower already
+        # running keeps its slice until its unit next starts, as it
+        # starts a newer one in its own place.
         Slice = "background.slice";
       };
     };
