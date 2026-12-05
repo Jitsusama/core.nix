@@ -164,8 +164,6 @@ pub(super) struct Outbox {
     /// Whether an ask was let go for the bytes its names take, so it is
     /// said once.
     overlong: bool,
-    /// Whether the pace was given up on, so it is said once.
-    gave_up: bool,
     /// The first of `said` that keeps its place and sends what was said
     /// before it ahead of its pace ([`Self::pulls`]), where one waits.
     pull: Option<Pull>,
@@ -268,7 +266,6 @@ impl Outbox {
             read: None,
             overfull: false,
             overlong: false,
-            gave_up: false,
             pull: None,
             pulls_kept: 0,
             pulls_gone: 0,
@@ -398,8 +395,9 @@ impl Outbox {
     ///
     /// A pace that doesn't answer within [`PACE_ANSWERS_WITHIN`], as
     /// where what it reads to learn whether the person is there is on a
-    /// mount that hangs, is given up on, saying so once: the file's bytes
-    /// are counted without asking after the person and go as that lets
+    /// mount that hangs, is given up on, which is said where the pace
+    /// has it said ([`Pace::says_given_up`]): the file's bytes are
+    /// counted without asking after the person and go as that lets
     /// them, rather than wait for good or go uncounted.
     ///
     /// # Errors
@@ -537,21 +535,10 @@ impl Outbox {
     /// given up on: as long as it says of them counted unasked, on what
     /// it last learned of the person.
     fn given_up(&mut self, bytes: u64) -> Duration {
-        self.say_given_up();
-        self.pace
-            .as_ref()
-            .map_or(Duration::ZERO, |pace| pace.owed_unasked(bytes))
-    }
-
-    /// Says, the first time, that the pace was given up on. What never
-    /// answered isn't guessed at: a call program is stopped well before
-    /// this, which leaves the mark and the record the pace reads, on a
-    /// mount that hangs, or a program that couldn't be started.
-    fn say_given_up(&mut self) {
-        if !self.gave_up {
-            say_given_up(&self.other);
-        }
-        self.gave_up = true;
+        self.pace.as_ref().map_or(Duration::ZERO, |pace| {
+            say_given_up(pace, &self.other);
+            pace.owed_unasked(bytes)
+        })
     }
 
     /// Lets go of each ask of the pace that has answered since its file
@@ -602,18 +589,12 @@ impl Drop for Outbox {
             return;
         };
         let other = std::mem::take(&mut self.other);
-        let mut gave_up = self.gave_up;
         runtime.spawn(async move {
             for ask in unheard {
                 match tokio::time::timeout_at(ask.until, ask.asking).await {
                     Ok(Ok(_)) => continue,
                     Ok(Err(_)) => {}
-                    Err(_) => {
-                        if !gave_up {
-                            say_given_up(&other);
-                        }
-                        gave_up = true;
-                    }
+                    Err(_) => say_given_up(&pace, &other),
                 }
                 let _: Duration = pace.owed_unasked(ask.bytes);
             }
@@ -633,11 +614,24 @@ fn asked_of(pace: Arc<Pace>, bytes: u64) -> (JoinHandle<Duration>, Instant, u64)
     (asking, Instant::now() + PACE_ANSWERS_WITHIN, bytes)
 }
 
-/// Says that the pace of the link to `other` was given up on.
-fn say_given_up(other: &str) {
+/// Says that `pace`, asked by the link to `other`, was given up on,
+/// where the pace has it said ([`Pace::says_given_up`]): it keeps how
+/// lately any link said so and whether this one is news, since the ask
+/// that never came back is the node's and no one link's, and while it
+/// is out the pace takes the person as there, for every link. What
+/// never answered isn't guessed at: a call program is stopped well
+/// before this, which leaves the mark and the record the pace reads,
+/// on a mount that hangs, or a program that couldn't be started.
+fn say_given_up(pace: &Pace, other: &str) {
+    if !pace.says_given_up() {
+        return;
+    }
     said!(
         "the link to {other} wasn't told within {PACE_ANSWERS_WITHIN:?} how long a file's \
-         bytes wait, so it counted them without asking whether the person is there"
+         bytes wait, so it counted them without asking whether the person is there: the \
+         node's ask after them hasn't answered, and while it is out every link of this \
+         node sends files at the person's rate; what the pace file names as mark, seen and \
+         call is what it asks"
     );
 }
 
