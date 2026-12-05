@@ -9970,8 +9970,9 @@ where its process hasn't been looked at or can't be told: a cell never
 seen fenced is not thereby one seen unfenced. Every other unit is
 shut, a unit above an open one among them, and so is every unit where
 the file isn't sealed so, can't be read, or is anything but one object
-holding units under those three names, each once: the table only
-opens, and has no way to say what is shut. It is read once, as the
+holding units under those three names, each once, and beside them at
+most what it says of other sources under `sources`, below: the table
+only opens, and has no way to say what is shut. It is read once, as the
 node starts, so a change to it holds from the node's next start.
 
 The node is named the table's file as `mycelium node --senses FILE`.
@@ -10209,6 +10210,105 @@ what changed of them, `on=failed`, and to one that names some,
 `failed=lint`, only those it named. Every other sense is told the
 count `failing` alone.
 
+Any other source is said by the machine's table of senses, under
+`sources`, so a new one needs no build of the node:
+
+```json
+{"fenced": ["threads/harbour"],
+ "sources": {"threads": {
+   "units": [[["harbour"], ["rooms"], "id"],
+             [["harbour"], ["rooms"], "id", "stamp"]],
+   "fields": {"latest": "stamp", "replies": "count"}}}}
+```
+
+`units` says each shape a unit of the source takes, a level for each
+part after the source: a list of words the part is one of, or the kind
+`id` or `stamp`, and no other. `fields` says each field and the kind
+of what it holds:
+
+| Kind | What it holds |
+| --- | --- |
+| `count` | a number or its digits, below a thousand million |
+| `time` | a time as `2026-12-04T19:00:00Z`, kept to the second |
+| `stamp` | digits, a dot and digits, at most 30 bytes |
+| `hex` | 7 to 64 letters of lowercase hex |
+| `id` | 1 to 32 capitals, digits, `_` and `-`, a capital or a digit first |
+| a list of words | one of the words listed |
+
+The kinds are a closed set, built into the node. A table names a kind
+and never gives a pattern, a length or a letter of its own, so what a
+reader can say is bounded by the node's build whatever its table
+holds. No kind carries free words: none holds a space, and the only
+lowercase letters one holds are hex's or a word the table itself
+listed. So no title, text, author or name can be a field of any
+source. A kind is added by a ruling on what a cell may be told, made
+in the node and said here, and never by a table.
+
+A source is named as a unit's source is and a field as a term's key
+is, `on` apart, which is a sense's own term. A word is 1 to 32
+lowercase letters, digits and `-`, a letter first, so it is a part of
+a path and a term's value both. `changes` is the node's own, and no
+table says it.
+
+The table is the person's file and is still held to bounds, so one
+grown by a fault costs its node no more than these: at most 16
+sources; of each, 1 to 8 shapes of unit, each of 1 to 8 levels, and 1
+to 16 fields; and 1 to 16 words a list, none twice. Sixteen sources
+are twice the seven a receptor counts for and `changes` beside them;
+eight shapes are twice what the widest source known takes;
+sixteen fields are one more than `changes` holds; sixteen words are
+four times its longest list; and eight levels are all a unit's path
+holds. A table past any of them, naming a kind the node has none of,
+saying a name twice or holding anything else of a source isn't taken,
+and so shuts every unit, those of `changes` among them, as any other
+fault of the table does; the node says why once, as it starts. The
+table is read once and taken whole or not at all, so no earlier table
+stands in its place.
+
+`sources` opens nothing: a unit of a said source is shut until `open`,
+`fenced` or `unfenced` names it or one above it.
+
+A line of a said source is `{"unit", "fields"}` and no more. Its unit
+is one of the source's shapes, whole, each part held to its level; each
+field is one the source has, holding what its kind may. A line with
+one thing outside them is refused whole, nothing of it kept, and the
+rest are still taken. The refusal names the source and the field and
+never says a value back. A saying is answered how many of its lines
+were refused and each reason once, the first eight of them, and the
+node's log says nothing of a line: a reader that says a thousand lines
+wrongly is told a count and a reason, never a line each. A field left
+out stands as it was, a unit its reader couldn't read is said as
+`refused`, as a change is, and a unit of a said source never ends.
+
+What a cell is told of such a unit is every field its lines held, each
+one value written as a term's is. A sense of a said source is refused
+as it is gathered where the source can never answer it: a unit that is
+neither one of its shapes nor above one, a field it has none of, or a
+term none of whose values its field's kind could hold.
+
+A source that is neither the node's own nor said by its table is one
+the node knows nothing of. A sense of it is taken where its unit is
+open and is never told anything, and a saying of what was found of it
+is refused whole, by a node whose table says no source in the words a
+node built before this one answers with, `this node keeps what a
+receptor finds of changes alone`.
+
+What is kept of a said source rests with what changes hold. A node
+that starts takes it up again only where its table still says that
+source and would still take it, the unit one of its shapes and each
+field held as its kind holds it; what rested under another table is
+let go, and its next line is told as new.
+
+A node of a build before this one reads no `sources`, so a table that
+says them isn't taken there and every unit is shut, those of `changes`
+too. So a table gains `sources` only once every node named it is of
+this build or a later one, and a node put back to an earlier build is
+named a table without them. A cell's senses cross a link only within
+its presence, which no node but its own machine's gathers, and what it
+is told never crosses one: each node answers its own machine's cells
+from its own tray, so two nodes of unlike builds never have to agree
+on a source.
+
 A receptor hands what it read to the node with `mycelium receptors
 found SOURCE`, a line a unit on its input, at most 1024 to an ask. The
 node takes them only from the person's own login, as it tells any
@@ -10219,8 +10319,8 @@ machine no person works on every process is an agent's, so nothing is
 taken there on the node's own socket. A room's node, started with
 `--worker-senses`, takes them of its worker's account on the worker
 socket in its place, each unit so told marked as that account's word
-([The Worker Socket](#the-worker-socket)). `changes` is the one source
-a node keeps anything of.
+([The Worker Socket](#the-worker-socket)). `changes` and the sources
+its table says are all a node keeps anything of.
 
 A line of a unit no sense here is of is dropped. One that is none of
 its source's is refused whole and the rest are still taken. The
