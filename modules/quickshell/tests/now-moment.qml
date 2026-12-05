@@ -2021,8 +2021,15 @@ ShellRoot {
         // span begun after its work, or ended before it, would say the
         // join took nothing and leave its time in the line's remainder.
         // The banding and the saying they moved read nothing of a notice
-        // themselves, so theirs are held by name and by how many.
-        const workAt = { addresses: [], app: [], urgency: [] };
+        // themselves: the banding reads the items it last banded, and
+        // the saying tells the launcher Now changed, so the first is held
+        // by when those were read and the second by when the launcher
+        // was told. It's banded as at a moment past any the day's clock
+        // gives, so the banding reads what it kept whichever minute this
+        // runs in, and no time is judged.
+        const workAt = { addresses: [], app: [], urgency: [], banded: [], moved: [] };
+        const liftedWas = now.liftedAt;
+        const movedHeard = () => workAt.moved.push(clockRead.times);
         Sessions.parked = [{ address: "REED02", title: "Session R", get presence() {
                 workAt.addresses.push(clockRead.times);
                 return ahead.presence;
@@ -2034,28 +2041,44 @@ ShellRoot {
                     return value;
                 } });
         }
+        now.liftedAt = Date.now() + 366 * 86400000;
+        Object.defineProperty(now.bandsKept, "items", { configurable: true, get: () => {
+                workAt.banded.push(clockRead.times);
+                return null;
+            }, set: () => undefined });
+        now.changed.connect(movedHeard);
         Hearing.listen(true);
         Hearing.telling("notices", counting, () => {
             Notices.history = [raised, Object.assign({}, raised, { id: 11 }), mailed];
         });
         const readerSpans = Hearing.listen(false);
-        // Every span, one a reader noted twice too: the holding runs again
-        // as what the join gave it moves, and no other does.
-        const whoRead = readerSpans.map(span => span.name).sort();
+        now.changed.disconnect(movedHeard);
+        Object.defineProperty(now.bandsKept, "items", { configurable: true, enumerable: true,
+            writable: true, value: null });
+        now.liftedAt = liftedWas;
+        const spanNames = readerSpans.map(span => span.name);
+        const whoRead = spanNames.filter((name, at) => spanNames.indexOf(name) === at).sort();
         const workedIn = (span, at) => at.some(when => span.from <= when && when < span.to);
-        const joinSpans = readerSpans.filter(span => span.name.startsWith("joining "));
-        const holdSpans = readerSpans.filter(span => span.name.startsWith("For You's "));
+        // Each span named so, and whether every one of them holds all of
+        // the work given. The holding runs again as what the join gave it
+        // moves, so it may be said more than once; no other is.
+        const spansOf = named => readerSpans.filter(span => span.name.startsWith(named));
+        const hold = (named, work) => spansOf(named).every(
+            span => work.every(at => workedIn(span, at)));
+        const once = ["joining ", "Now's banding ", "Now's saying "].map(
+            named => spansOf(named).length);
         expect("Now's readers of the notices' history say what each took of a line, their work"
             + " inside what they say, and read no clock unless an opening listens",
             JSON.stringify(unheard) === "[0,true]" && JSON.stringify(whoRead) === JSON.stringify([
                 "For You's holding after a line from notices",
-                "For You's holding after a line from notices",
                 "Now's banding after a line from notices",
                 "Now's saying they moved after a line from notices",
                 "joining 2 unread of pi's among 3 kept to 1 held after a line from notices"])
-                && joinSpans.every(span => workedIn(span, workAt.addresses)
-                    && workedIn(span, workAt.app))
-                && holdSpans.every(span => workedIn(span, workAt.urgency)),
+                && JSON.stringify(once) === "[1,1,1]"
+                && hold("joining ", [workAt.addresses, workAt.app])
+                && hold("For You's ", [workAt.urgency])
+                && hold("Now's banding ", [workAt.banded])
+                && hold("Now's saying ", [workAt.moved]),
             JSON.stringify([unheard, readerSpans, workAt]));
         Sessions.parked = [];
         Sessions.running = [];

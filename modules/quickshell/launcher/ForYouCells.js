@@ -208,9 +208,11 @@ function standing(notice) {
 // What a join of `notices` to the sessions `held` is noted as where an
 // opening's stall names it (Now.qml's cellNotices), with the three counts
 // its cost turns on, so Joel's journal says what share of "keeping a line
-// from notices" the join was and over how many: those of pi's it looked a
-// session up for, the notices it passed over to find them, and the
-// sessions it read the addresses of.
+// from notices" the join was and over how many: those of pi's still
+// standing, each of which it may look a session up for, the notices it
+// passed over to find them, and the sessions held, whose addresses it
+// reads once the first of those names a cell. They bound its work; a
+// join whose notices name no cell reads no session however many are held.
 function joiningSaid(notices, held) {
     const all = Array.isArray(notices) ? notices : [];
     const sessions = Array.isArray(held) ? held.length : 0;

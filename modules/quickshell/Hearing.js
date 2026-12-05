@@ -126,7 +126,7 @@ const told = { by: "", clock: null, open: false, asked: 0 };
 
 // Runs `tell`, which sets what the daemon `by`'s line kept, as its handler
 // would outright. Setting it runs every reader of it there and then, all
-// inside the handler's one part: Joel's Super+N stalled 56 to 139 ms
+// inside the handler's one part: Joel's Super+N stalled 34 to 139 ms
 // "keeping a line from notices" (2026-12-05), which is seven readers and
 // what reads them, and the line named none. So while an opening listens a
 // reader run inside says what it did (`reading`, `read`) as a span of its

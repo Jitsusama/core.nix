@@ -940,7 +940,7 @@ ShellRoot {
             }
         },
         {
-            // Joel's Super+N stalled 56 to 139 ms "keeping a line from
+            // Joel's Super+N stalled 34 to 139 ms "keeping a line from
             // notices" (2026-12-05): setting what the line kept runs seven
             // readers and what reads them, and the line named none. On a
             // clock that counts its reads, so no time is judged.
@@ -991,9 +991,12 @@ ShellRoot {
                 // A reader that tells another daemon's readers leaves its
                 // own line telling: the reader after it is still counted,
                 // and named under the outer line, not the inner or none.
+                // Two ask before the inner one's reader, so a count the
+                // inner left behind isn't the one the outer stood at.
                 Hearing.listen(true);
                 const inner = [];
                 const outer = Hearing.telling("b", clock, () => {
+                    reader();
                     reader();
                     inner.push(Hearing.telling("c", clock, () => reader()));
                     reader();
@@ -1008,7 +1011,7 @@ ShellRoot {
                     && spans[1].name
                         === "reading after a line from noted-child for notices-desktop"
                     && spans[1].to >= spans[1].from
-                    && JSON.stringify([outer, inner, nested]) === '[2,[1],"bcb"]';
+                    && JSON.stringify([outer, inner, nested]) === '[3,[1],"bbcb"]';
             },
             shows: () => {
                 Hearing.listen(true);
