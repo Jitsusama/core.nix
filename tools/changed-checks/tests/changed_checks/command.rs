@@ -301,3 +301,58 @@ fn only_a_base_kept_ahead_asks_to_wait_for_its_turn_where_it_runs() {
     assert!(ran.status.success(), "{}", text(&ran.stderr));
     assert_eq!(waits(), "\n", "a session's run asked to wait for its turn");
 }
+
+#[test]
+fn keeping_main_here_is_asked_for_in_its_help_and_ends_as_it_does_elsewhere() {
+    // On 5 December a gate room kept no head of main, since keep-main kept
+    // only where runs are sent and a room lends no builder.
+    let stand_in = StandIn::new("followed-here");
+
+    let ran = stand_in.run(&["keep-main", "--help"]);
+
+    assert_eq!(ran.status.code(), Some(0), "{}", text(&ran.stderr));
+    assert!(
+        text(&ran.stdout).contains("--here"),
+        "keep-main's help leaves out --here: {}",
+        text(&ran.stdout)
+    );
+
+    let installed = stand_in.path("installed");
+    fs::write(&installed, "").expect("written");
+    let ran = Command::new(env!("CARGO_BIN_EXE_changed-checks"))
+        .args(["keep-main", "--here", "--follow"])
+        .arg(&installed)
+        .env(
+            "CHANGED_CHECKS_REPOSITORY",
+            stand_in.path("no-such-repository"),
+        )
+        .env("XDG_STATE_HOME", stand_in.path("state"))
+        .env("NIX_OFFLOAD_DIR", stand_in.path("offload"))
+        .output()
+        .expect("changed-checks runs");
+    assert_eq!(ran.status.code(), Some(0), "{}", text(&ran.stderr));
+    assert!(
+        text(&ran.stderr).contains("main on this machine once it has stood")
+            && text(&ran.stderr).contains("another changed-checks is installed, so this one ends"),
+        "it didn't say where it keeps, or why it ended: {}",
+        text(&ran.stderr)
+    );
+
+    let ran = stand_in.run(&["keep-main", "--there"]);
+
+    assert_eq!(ran.status.code(), Some(64), "{}", text(&ran.stderr));
+    assert!(
+        text(&ran.stderr).contains("did you mean --here?"),
+        "an option near --here isn't matched against it: {}",
+        text(&ran.stderr)
+    );
+
+    let ran = stand_in.run(&["keep-main", "--here", "--follow"]);
+
+    assert_eq!(ran.status.code(), Some(64), "{}", text(&ran.stderr));
+    assert!(
+        text(&ran.stderr).contains("keep-main takes only --follow PATH and --here"),
+        "--follow naming no program isn't refused by what keep-main takes: {}",
+        text(&ran.stderr)
+    );
+}

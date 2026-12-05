@@ -380,3 +380,120 @@ fn no_builders_are_kept_on_while_neither_of_the_two_stands() {
     assert_eq!(builders(&dirs[0], &dirs[1], Some(&also)), None);
     let _ = std::fs::remove_dir_all(root);
 }
+
+fn words(words: &[&str]) -> Vec<String> {
+    words.iter().map(|word| (*word).to_owned()).collect()
+}
+
+#[test]
+fn keep_main_takes_a_program_to_follow_and_here_in_either_order_and_nothing_else() {
+    let installed = Path::new("/installed");
+    assert_eq!(asked(&[]), Some((None, false)), "asked nothing");
+    assert_eq!(
+        asked(&words(&["--here"])),
+        Some((None, true)),
+        "asked to keep here"
+    );
+    for order in [
+        ["--follow", "/installed", "--here"],
+        ["--here", "--follow", "/installed"],
+    ] {
+        assert_eq!(
+            asked(&words(&order)),
+            Some((Some(installed), true)),
+            "asked {order:?}"
+        );
+    }
+    assert_eq!(
+        asked(&words(&["--follow"])),
+        None,
+        "--follow named no program"
+    );
+    assert_eq!(asked(&words(&["--there"])), None, "a word it doesn't take");
+}
+
+#[test]
+fn asked_to_keep_here_a_head_is_kept_once_with_no_builder_lent() {
+    // On 5 December a gate room lent no builder, so its keeper would have
+    // sent nothing, and each new main was evaluated by the first gate to
+    // meet it.
+    let mut keeper = Keeper::default();
+    let start = Instant::now();
+    let here = kept_on(true, None);
+    assert_eq!(
+        keeper.due("a", here.as_deref(), start),
+        None,
+        "a head only just seen was kept here"
+    );
+    assert_eq!(
+        keeper.due("a", here.as_deref(), start + STOOD),
+        Some("a".to_owned()),
+        "a head that stood wasn't kept here, with no builder lent"
+    );
+    keeper.kept("a", here.as_deref().expect("this machine"));
+    // A builder lent afterwards starts with nothing kept, and the head
+    // kept here is none of its business.
+    let lent = kept_on(true, Some("one".to_owned()));
+    assert_eq!(
+        keeper.due("a", lent.as_deref(), start + STOOD * 30),
+        None,
+        "a head kept here was kept again once a builder was lent"
+    );
+    assert_eq!(
+        kept_on(false, None),
+        None,
+        "not asked to keep here, it kept with no builder lent"
+    );
+    assert_eq!(
+        kept_on(false, Some("one".to_owned())).as_deref(),
+        ONE,
+        "not asked to keep here, it left the lent builder"
+    );
+}
+
+#[test]
+fn a_keep_here_is_this_programs_own_run_in_the_keepers_clone() {
+    let keeping = keeping_here(Path::new("/bin/changed-checks"), Path::new("/clone"));
+    assert_eq!(
+        keeping.get_program(),
+        "/bin/changed-checks",
+        "another program keeps"
+    );
+    assert_eq!(
+        keeping.get_args().collect::<Vec<_>>(),
+        ["--keep-base", "--here"],
+        "it isn't asked to keep the base on this machine"
+    );
+    assert_eq!(
+        keeping.get_current_dir(),
+        Some(Path::new("/clone")),
+        "it doesn't run in the keeper's clone"
+    );
+}
+
+#[test]
+fn a_keep_here_keeps_only_when_its_run_ends_well() {
+    let run = |script: &str| {
+        let mut command = Command::new("sh");
+        command.args(["-c", script]);
+        kept_here(command)
+    };
+    assert_eq!(run("exit 0"), Ok(true), "a run that ended well");
+    let failed = run("exit 1").expect_err("a run that failed kept its head");
+    assert!(
+        failed.contains("the keep here ended with") && failed.contains('1'),
+        "a failed run doesn't say how it ended: {failed}"
+    );
+    assert_eq!(
+        again_after(&run("exit 75")),
+        Some(FAILED_AGAIN),
+        "a run here that asked to be run again was sent again soon, though no builder \
+         is asked, so nothing answers sooner"
+    );
+    let unstarted = kept_here(Command::new("/changed-checks-starts-nothing"))
+        .expect_err("a run that never started kept its head");
+    assert!(
+        unstarted.contains("starting the keep here"),
+        "a run that can't start doesn't say so: {unstarted}"
+    );
+}

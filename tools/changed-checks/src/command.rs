@@ -83,9 +83,17 @@ fn keep_main() -> Help {
         "changed-checks keep-main --follow ~/.nix-profile/bin/changed-checks",
         "ends between keeps once another build is installed there",
     )
+    .example(
+        "changed-checks keep-main --here",
+        "keeps each head on this machine, for the gates that run here",
+    )
     .option(
         "--follow PATH",
         "ends between keeps once PATH is another changed-checks",
+    )
+    .option(
+        "--here",
+        "keeps each head on this machine, rather than where runs are sent",
     )
     .exit(Exit::Done, "another changed-checks was installed at PATH")
 }

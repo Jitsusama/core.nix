@@ -48,6 +48,18 @@
 //! with all it started before the next keep, which shares its clone, and
 //! when the keeper ends, and one stopped, failed or never started leaves
 //! the record standing and is tried again at the next keep.
+//!
+//! With `--here` the keeper keeps each head on this machine instead, as
+//! its own `--keep-base --here` run in its clone, for a machine gates run
+//! on with `--here` and no builder lent to it: a gate room. On 5 December
+//! a gate room kept nothing, so the first gate to meet each new main
+//! evaluated it: 965 s of one gate's 2,142 s for 521dca69d148, and 479 s
+//! of another's 1,010 s. That run takes the turn every run evaluating
+//! here takes (`turn.rs`), so it never evaluates beside a gate's
+//! evaluation, and a gate that wants the head it is keeping waits for it
+//! rather than evaluating it too; its VM tests' traces give way to gates
+//! as any keep's do (`gating.rs`). The Mac's checks aren't kept beside
+//! it, since a machine that lends no builder has nowhere to send them.
 
 use std::env;
 use std::io;
@@ -95,16 +107,80 @@ pub fn again_after(kept: &Result<bool, String>) -> Option<Duration> {
 /// The system whose checks are kept beside each head's: the Mac's.
 const BESIDE: &str = "aarch64-darwin";
 
+/// What `keep-main` was asked, from the words after it: the program to
+/// follow, when one is named, and whether heads are kept on this machine.
+/// Nothing when a word is neither, or `--follow` names no program.
+pub fn asked(words: &[String]) -> Option<(Option<&Path>, bool)> {
+    let (mut follow, mut here) = (None, false);
+    let mut words = words.iter();
+    while let Some(word) = words.next() {
+        match word.as_str() {
+            "--follow" => follow = Some(Path::new(words.next()?)),
+            "--here" => here = true,
+            _ => return None,
+        }
+    }
+    Some((follow, here))
+}
+
+/// What a keeper that keeps heads here counts as its builder: this
+/// machine, which is never lent afresh, so a head kept here is kept once.
+const THIS_MACHINE: &str = "this machine";
+
+/// Where a head is kept: on this machine when `here`, whatever is lent,
+/// and otherwise on the builders `lent`, or nowhere while none stands.
+pub fn kept_on(here: bool, lent: Option<String>) -> Option<String> {
+    if here {
+        Some(THIS_MACHINE.to_owned())
+    } else {
+        lent
+    }
+}
+
+/// This program's own run that keeps the head checked out in `clone` on
+/// this machine, where `program` is this program.
+pub fn keeping_here(program: &Path, clone: &Path) -> Command {
+    let mut command = Command::new(program);
+    command
+        .args(["--keep-base", "--here"])
+        .current_dir(clone)
+        .stdin(Stdio::null());
+    command
+}
+
+/// Whether the run `keeping` kept its head: it did when it ended well,
+/// and one that ended any other way, or couldn't start, says why. A keep
+/// here is never unanswered, since no builder is asked.
+pub fn kept_here(mut keeping: Command) -> Result<bool, String> {
+    let ended = keeping
+        .status()
+        .map_err(|error| format!("starting the keep here: {error}"))?;
+    if ended.success() {
+        Ok(true)
+    } else {
+        Err(format!("the keep here ended with {ended}"))
+    }
+}
+
+/// Keep `head` on this machine, from the keeper's own clone of `url`.
+fn keep_here(url: &str, clone: &Path, head: &str) -> Result<bool, String> {
+    check_out(url, clone, head)?;
+    let program = env::current_exe().map_err(|error| format!("finding this program: {error}"))?;
+    kept_here(keeping_here(&program, clone))
+}
+
 /// Follow origin's main, keeping each head once it has stood, until stopped,
-/// or until `follow`, the installed program, is another than this one.
-pub fn main(follow: Option<&Path>) {
+/// or until `follow`, the installed program, is another than this one. A
+/// head is kept where runs are sent, or on this machine when `here`.
+pub fn main(follow: Option<&Path>, here: bool) {
     let url =
         env::var("CHANGED_CHECKS_REPOSITORY").unwrap_or_else(|_| crate::REPOSITORY.to_owned());
     let clone = crate::state().join("changed-checks/main");
     let mut keeper = Keeper::default();
     let mut aside = None;
     eprintln!(
-        "changed-checks: keeping each head of {url}'s main once it has stood {} s",
+        "changed-checks: keeping each head of {url}'s main{} once it has stood {} s",
+        if here { " on this machine" } else { "" },
         STOOD.as_secs()
     );
     loop {
@@ -120,10 +196,13 @@ pub fn main(follow: Option<&Path>) {
         if let Some(ended) = look_aside(&mut aside) {
             eprintln!("changed-checks: the keep of {BESIDE}'s checks ended: {ended}");
         }
-        let builders = builders(
-            &crate::offload_dir(),
-            &crate::more_dir(),
-            env::var_os(KEEP_ALSO).as_deref(),
+        let builders = kept_on(
+            here,
+            builders(
+                &crate::offload_dir(),
+                &crate::more_dir(),
+                env::var_os(KEEP_ALSO).as_deref(),
+            ),
         );
         let builder = builders.as_deref();
         match head(&url) {
@@ -132,11 +211,15 @@ pub fn main(follow: Option<&Path>) {
                     (keeper.due(&head, builder, Instant::now()), builder)
                 {
                     let short = head.get(..12).unwrap_or(&head);
-                    let kept = keep_beside(
-                        &mut aside,
-                        || crate::keep_head(&url, &clone, &head),
-                        || beside(&clone),
-                    );
+                    let kept = if here {
+                        keep_here(&url, &clone, &head)
+                    } else {
+                        keep_beside(
+                            &mut aside,
+                            || crate::keep_head(&url, &clone, &head),
+                            || beside(&clone),
+                        )
+                    };
                     match (&kept, again_after(&kept)) {
                         (_, None) => keeper.kept(&head, builder),
                         (Ok(_), Some(after)) => {
