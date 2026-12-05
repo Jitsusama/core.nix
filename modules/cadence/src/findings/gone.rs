@@ -101,7 +101,6 @@ pub fn any_here(
     use crate::hour::put::mirrored;
     presences
         .iter()
-        .filter(|p| !mirrored(p, here))
         .flat_map(|p| &p.addresses)
         .filter_map(|address| working(address, presences, logged, running, now))
         .any(|p| !mirrored(p, here))
