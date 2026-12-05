@@ -114,8 +114,9 @@ const ASKING_AT_ONCE: usize = 2;
 
 /// How long an ask past [`ASKING_AT_ONCE`] waits for a turn, in the
 /// order it came, before it is told to ask again: as long as an ask
-/// for a document waits for its own. A test's node gives it less.
-const ASKING_WAIT: Duration = Duration::from_secs(if cfg!(test) { 4 } else { 10 });
+/// for a document waits for its own. A test gives its node a wait of
+/// its own.
+const ASKING_WAIT: Duration = Duration::from_secs(10);
 
 /// The most lines a minute the log says of one reader of the index,
 /// each once ([`Hyphae::told_of`]).
