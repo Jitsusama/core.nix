@@ -1994,7 +1994,12 @@ begins the other, both holding something, the shorter is behind the
 longer and not apart from it, as a room's copy of a day's journal is
 that home has added to since: the longer stands on both ends, nothing
 is put beside and no session is told, and where it is the settling
-node's own that stands, its log says so once. A copy beside from an
+node's own that stands, its log says so once. Where it is the other
+end's, that end holds it from then at the version the settling node
+took it at, said back, so a wait for the quest to reach it reads the
+file held, and what it changes next is a change to that one copy. A
+copy cut short on one end reads as one not yet added to, so it comes
+back whole. A copy beside from an
 earlier clash may be the only one of what it holds, so a later copy is
 written over it only where it begins with it, and so holds all it held;
 any other goes beside under a name of its own, `<file>.from-<machine>.2`,

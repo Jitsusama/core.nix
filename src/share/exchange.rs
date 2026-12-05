@@ -1012,7 +1012,8 @@ pub struct Exchange {
     /// places otherwise.
     beside_as: BTreeMap<(String, String), (Option<String>, String)>,
     /// The hash of each copy of a worker's that added nothing to this
-    /// end's, and of this end's copy that stands over it, by quest and
+    /// end's, or of a node's that only began it, and of this end's copy
+    /// that stands over it, by quest and
     /// file: said again as it is, as by a worker that settles the two
     /// apart too and changes its own once more, it is outranked rather
     /// than asked for and read again, where otherwise each end would say
@@ -4495,7 +4496,9 @@ impl Exchange {
                         deleted.insert(key, state);
                     }
                 }
-                Settled::Keep => {}
+                Settled::Keep => {
+                    *changed |= self.held_newer((id, &key), &mut held.ledger, &ours, &theirs);
+                }
                 Settled::Merge(_) | Settled::Beside if !self.settles() => {}
                 // One under what isn't a hash holds nothing any node
                 // writes, so it is passed over: never asked, nor waited on.
@@ -4560,6 +4563,32 @@ impl Exchange {
             });
         }
         Ok(())
+    }
+
+    /// Takes up the version the other end, a node, says it holds this
+    /// end's very copy of file `key` of quest `id` at, where that is
+    /// newer than this end's, and answers whether it did: the other end
+    /// took the copy over one of its own that only began it
+    /// ([`appended`]), at the version joining the two, and the bytes
+    /// here are those. Said back at the next look, so a wait there for
+    /// the quest to reach this machine reads the file held, and what
+    /// this end changes next is a change to that copy, not one written
+    /// apart from it. A worker's word raises no version here.
+    fn held_newer(
+        &mut self,
+        (id, key): (&str, &str),
+        ledger: &mut Ledger,
+        ours: &State,
+        theirs: &State,
+    ) -> bool {
+        let alike = ours.hash.is_some() && ours.hash == theirs.hash;
+        if self.worker || !alike || ours.version.against(&theirs.version) != Standing::Older {
+            return false;
+        }
+        let entry = standing_at(ledger, key, theirs.version.clone());
+        ledger.enter(key.to_owned(), entry);
+        self.unsay(id, key);
+        true
     }
 
     /// How many of quest `id`'s files are asked and not yet taken, each
@@ -5217,7 +5246,7 @@ impl Exchange {
     /// end's, `body`, settles once both copies are read, on the end that
     /// settles the two. One settled as a merge is merged: a journey
     /// against `base`, the last version both ends had, and a README where
-    /// only its sessions and trees differ, going beside otherwise, as any
+    /// only its sessions and trees differ, settling otherwise as any
     /// other file written apart.
     ///
     /// A worker's merge only adds: its journey takes no entry of this
@@ -5261,8 +5290,7 @@ impl Exchange {
                     .flatten();
                 match merged {
                     Some(merged) => merged,
-                    None if self.worker => return Ok(appended(quest, shared, body)),
-                    None => return Ok(Whole::As(Settled::Beside)),
+                    None => return Ok(appended(quest, shared, body)),
                 }
             }
         };
@@ -5416,10 +5444,11 @@ impl Exchange {
                     seen: written.and_then(|written| lasting(written, clock())),
                 })
             }
-            // This end's copy is said newer than the worker's, which the
-            // worker then takes whole, so the two hold one copy: left
-            // apart, a wait for the quest to reach the worker would read
-            // it behind for good.
+            // This end's copy is said newer than the other end's, which
+            // that end then takes whole, so the two hold one copy: left
+            // apart, a wait for the quest to reach it would read it
+            // behind for good. Between nodes the join alone is newer
+            // than both, as the two were apart.
             Whole::Stands => {
                 self.stood_over((id, key), theirs, &ours);
                 Some(standing_at(&held.ledger, key, joined))
