@@ -11659,6 +11659,64 @@ mod tests {
         until(&skiff, |store| store.message(&waits).is_some()).await;
     }
 
+    // Our round on #830 (F30): every test of what waited ran over the
+    // fake, so the store a node opens could keep none of it, or keep
+    // it for one copy of itself alone, and pass. A worker's link over
+    // the folders, and its next over another copy of them, as a node
+    // hands each link one.
+    #[tokio::test]
+    async fn what_waited_is_kept_by_the_folders_a_node_opens_for_each_copy_of_them() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff =
+            store::folders::Folders::open(&dir.path().join("mesh"), &dir.path().join("claims"))
+                .expect("the folders open");
+        let over = |store: store::folders::Folders| {
+            let (near, far) = tokio::io::duplex(1 << 16);
+            let (reading, writing) = tokio::io::split(near);
+            let skiff_end = tokio::spawn(async move {
+                let worker = Connection {
+                    worker: true,
+                    ..connection(reading, writing)
+                };
+                run(store, &realm("skiff"), worker, None, None).await
+            });
+            let (far_reading, far_writing) = tokio::io::split(far);
+            (skiff_end, far_reading, far_writing)
+        };
+        let opening = [
+            Frame::Hello(realm("tern").hello()),
+            Frame::Have {
+                messages: Vec::new(),
+                living: Some(Vec::new()),
+            },
+        ];
+        let waits = recent(0, "SAK9FZ", 1);
+        let message = Frame::Message {
+            id: waits.clone(),
+            body: json!({"id": waits, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "done"}),
+        };
+        let (skiff_end, far_reading, mut far_writing) = over(skiff.clone());
+        says(&mut far_writing, &opening).await;
+        says(&mut far_writing, &[message]).await;
+        said_holding(&format!("said {waits} as SAK9FZ")).await;
+        drop((far_reading, far_writing));
+        let _ = skiff_end.await;
+
+        let (_skiff_end, _far_reading, mut far_writing) = over(skiff.clone());
+        says(&mut far_writing, &opening).await;
+        says(&mut far_writing, &[present("sak9fz")]).await;
+        let taken = tokio::time::timeout(PATIENCE, async {
+            while skiff.message(&waits).is_none() {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await;
+        assert!(
+            taken.is_ok(),
+            "what waited over the folders was never taken"
+        );
+    }
+
     // Our round on #830 (F26): what a link left waiting was looked at
     // once, as the last of it came to its time, so one older than that
     // was kept past its own time, by as long as the last came after
