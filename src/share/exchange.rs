@@ -8807,6 +8807,55 @@ mod tests {
         );
     }
 
+    // Our council on the fourth cut, 5 December: a clone's file was held
+    // back only where the clone lay under a shared scratch folder, and
+    // shown only of a worker. One in a clone among the record's
+    // attachments, where a look's walk stops as well, was still read
+    // whole, entered and sent, and nothing held a folder made a clone
+    // after it was named, or an end that is no worker.
+    #[test]
+    fn no_end_is_sent_a_file_of_a_clone_in_the_record_or_a_folder_made_one() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        shared(&skiff, QUEST, "# Shared\n");
+        let scratch = skiff.places.scratch.join(QUEST);
+        put(&scratch, "data/rows.bin", "rows\n");
+        skiff.places.name_scratch(QUEST, "data").expect("named");
+        put(&scratch, "data/.git/HEAD", "ref: refs/heads/main\n");
+        let record = skiff.places.quests.join(QUEST);
+        put(
+            &record,
+            "attachments/repo/.git/HEAD",
+            "ref: refs/heads/main\n",
+        );
+        put(&record, "attachments/repo/data.bin", "data\n");
+        put(&record, "attachments/map.md", "map\n");
+        let mut near = skiff.exchange(&kestrel);
+        let mut asked = |file: &str| {
+            near.hear(Say::Want {
+                quest: QUEST.to_owned(),
+                file: file.to_owned(),
+                at: Some(0),
+            })
+            .expect("skiff hears it asked")
+        };
+
+        let made_one = asked("scratch/data/rows.bin");
+        assert!(
+            made_one.is_empty(),
+            "one in a shared folder made a clone since isn't sent: {made_one:?}"
+        );
+        let within = asked("record/attachments/repo/data.bin");
+        assert!(
+            within.is_empty(),
+            "nor one in a clone among the record's attachments: {within:?}"
+        );
+        assert!(
+            !asked("record/attachments/map.md").is_empty(),
+            "while a file beside that clone is, to an end that is no worker too"
+        );
+    }
+
     // Our council on the third cut too: two refusals PROTOCOL.md states
     // had no test, a name of a quest shared only for those under it,
     // which was let go unsaid until the third cut, and one of a gate's
