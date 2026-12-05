@@ -228,8 +228,8 @@ fn asker(ask: &Ask, words: &Words) -> String {
 }
 
 /// Where an ask's command runs, as its In fact says: its tree and the
-/// commit it's at, or, for one from another machine, apart from all
-/// that's here.
+/// commit it's at, or, for one from another machine, a folder of its
+/// own with the home hidden, and what that leaves in its reach.
 fn place(held: &Held, home: &str, words: &Words) -> String {
     if held.ask.from.is_some() {
         return words.fill("apart", &[]);
@@ -414,7 +414,10 @@ mod tests {
         Words::of(&[
             ("from", "{session} \u{b7} {quest}"),
             ("elsewhere", "from {machine} \u{b7} {asker}"),
-            ("apart", "an empty folder, your home out of reach"),
+            (
+                "apart",
+                "an empty folder, your home hidden; it still reaches your terminal and the builder",
+            ),
             ("fact:runs", "Runs"),
             ("fact:in", "In"),
             ("at", "{path} at {commit}"),
@@ -504,7 +507,8 @@ mod tests {
         );
         let place = &row["drawer"]["facts"][1];
         assert_eq!(
-            place["said"], "an empty folder, your home out of reach",
+            place["said"],
+            "an empty folder, your home hidden; it still reaches your terminal and the builder",
             "where it runs"
         );
         assert_eq!(place["identifies"], true, "where it runs is laid whole");
