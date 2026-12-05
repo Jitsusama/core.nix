@@ -1007,10 +1007,11 @@ link made again withholds the file until it is named again, unless
 the worker has said it holds the file as this end does, which it can
 say once it was named, having the file or not. A wait for the worker
 still names it `withheld` while it crosses. A file within a git clone
-under a shared folder, or in a shared folder that is one, is sent no
-end for a `Want`, and a `Name` of one is refused as one the link
-doesn't carry: a clone crosses as its remote and branch, so no look
-says its files. No build sends a `Name` yet. Sharing a quest
+under a shared folder or among the record's attachments, or in a
+shared folder that is one, is sent no end for a `Want`, and a `Name`
+of one is refused as one the link doesn't carry: a clone crosses as
+its remote and branch, so no look walks into one. No build sends a
+`Name` yet. Sharing a quest
 shares each quest above it too, up its README's `parent` while each is
 on this machine, so a session on the other machine can tell what
 orchestrates it. One shared only so carries its `README.md` alone, none
