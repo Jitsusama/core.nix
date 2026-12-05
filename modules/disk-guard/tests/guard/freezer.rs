@@ -6,11 +6,13 @@ use std::sync::{Arc, Mutex};
 use zbus::blocking::connection::Builder;
 use zbus::zvariant::{OwnedObjectPath, OwnedValue};
 
-/// What the fake manager was asked, and each unit's freezer state.
+/// What the fake manager was asked, each unit's freezer state, and how
+/// many freezes it cancels before one holds.
 #[derive(Clone, Default)]
 struct Told {
     calls: Arc<Mutex<Vec<String>>>,
     units: Arc<Mutex<BTreeMap<String, &'static str>>>,
+    cancels: Arc<Mutex<u32>>,
 }
 
 impl Told {
@@ -69,9 +71,17 @@ impl Manager {
         OwnedObjectPath::try_from("/org/freedesktop/systemd1/job/1").unwrap()
     }
 
-    fn freeze_unit(&self, name: String) {
+    fn freeze_unit(&self, name: String) -> zbus::fdo::Result<()> {
         self.0.calls.lock().unwrap().push(format!("freeze {name}"));
+        let mut cancels = self.0.cancels.lock().unwrap();
+        if *cancels > 0 {
+            *cancels -= 1;
+            // As systemd answers a freeze it took the scope's events to
+            // have undone.
+            return Err(zbus::fdo::Error::Failed("Freeze cancelled".to_owned()));
+        }
         self.0.units.lock().unwrap().insert(name, "frozen");
+        Ok(())
     }
 
     fn thaw_unit(&self, name: String) {
@@ -79,12 +89,13 @@ impl Manager {
         self.0.units.lock().unwrap().insert(name, "running");
     }
 
-    #[expect(
-        clippy::unused_self,
-        reason = "zbus serves a method on its object, which a unit's path needs nothing of"
-    )]
-    fn get_unit(&self, name: &str) -> OwnedObjectPath {
-        unit_path(name)
+    /// A unit's path, once it's started, as only a loaded unit has one.
+    fn get_unit(&self, name: &str) -> zbus::fdo::Result<OwnedObjectPath> {
+        if self.0.units.lock().unwrap().contains_key(name) {
+            Ok(unit_path(name))
+        } else {
+            Err(zbus::fdo::Error::Failed(format!("Unit {name} not loaded.")))
+        }
     }
 
     #[expect(
@@ -195,6 +206,31 @@ fn a_writer_and_its_descendants_are_frozen_in_a_scope_of_their_own() {
         "the scope is neither frozen nor freezing"
     );
     assert_eq!(freezer.ours().unwrap(), [UNIT]);
+}
+
+#[test]
+fn a_freeze_systemd_cancels_is_asked_for_again() {
+    let (freezer, told) = freezer(&[UNIT]);
+    *told.cancels.lock().unwrap() = 1;
+    freezer.freeze(UNIT, &[10], "dd, filling /").unwrap();
+    let start = format!("start {UNIT} fail Some([10])");
+    let freeze = format!("freeze {UNIT}");
+    assert_eq!(told.calls(), [start, freeze.clone(), freeze]);
+    assert!(freezer.frozen(UNIT).unwrap(), "the scope is left running");
+}
+
+#[test]
+fn a_scope_freezes_given_up_on_left_running_is_frozen_in_place() {
+    let (freezer, told) = freezer(&[UNIT]);
+    *told.cancels.lock().unwrap() = 3;
+    let given_up = freezer.freeze(UNIT, &[10], "dd, filling /");
+    assert!(given_up.is_err(), "a freeze cancelled every time held");
+    freezer.freeze(UNIT, &[10], "dd, filling /").unwrap();
+    let calls = told.calls();
+    let started = |call: &&String| call.starts_with("start");
+    let starts = calls.iter().filter(started).count();
+    assert_eq!(starts, 1, "its scope was started again: {calls:?}");
+    assert!(freezer.frozen(UNIT).unwrap(), "the scope is left running");
 }
 
 #[test]

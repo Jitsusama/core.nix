@@ -21,6 +21,15 @@ pub const PATTERN: &str = "disk-guard-freeze-*.scope";
 /// How long a new scope may take to start before it's frozen.
 const STARTING: Duration = Duration::from_secs(2);
 
+/// How many times a freeze is asked for before the guard gives up until its
+/// next look. systemd cancels a freeze when the scope's cgroup events read
+/// not yet frozen while it freezes, which a writer just moved in can bring:
+/// in a VM it said "Unit now thawed" 4 ms after the scope started, while
+/// the kernel went on to freeze it, and since systemd then heeds no freezer
+/// event it didn't start, it called the scope running from there on. Asked
+/// again it reads the kernel's state first, answering at once when frozen.
+const FREEZE_TRIES: u32 = 3;
+
 /// A unit as `ListUnitsByPatterns` lists it.
 type Listed = (
     String,
@@ -107,8 +116,27 @@ impl Freezer {
         Freezer { connection }
     }
 
-    /// Moves `pids` into a new scope named `unit` and freezes it.
+    /// Moves `pids` into a new scope named `unit` and freezes it, or freezes
+    /// it in place when a freeze systemd cancelled left it running.
     pub fn freeze(&self, unit: &str, pids: &[u32], description: &str) -> zbus::Result<()> {
+        let state = self.property(unit, "ActiveState");
+        if !state.is_ok_and(|state| state == "active") {
+            self.start(unit, pids, description)?;
+        }
+        let mut tries = 1;
+        loop {
+            match self.manager("FreezeUnit", &unit) {
+                Err(_) if tries < FREEZE_TRIES => {
+                    tries += 1;
+                    std::thread::sleep(Duration::from_millis(100));
+                }
+                asked => return asked,
+            }
+        }
+    }
+
+    /// Moves `pids` into a new scope named `unit`, and waits for it to start.
+    fn start(&self, unit: &str, pids: &[u32], description: &str) -> zbus::Result<()> {
         let properties: Vec<(&str, Value)> = vec![
             ("PIDs", Value::from(pids.to_vec())),
             ("Description", Value::from(description)),
@@ -124,7 +152,7 @@ impl Freezer {
             }
             std::thread::sleep(Duration::from_millis(50));
         }
-        self.manager("FreezeUnit", &unit)
+        Ok(())
     }
 
     pub fn thaw(&self, unit: &str) -> zbus::Result<()> {

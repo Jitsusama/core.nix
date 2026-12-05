@@ -3961,6 +3961,8 @@ struct Manager {
     calls: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
     /// Whether what it froze stays frozen, until somebody thaws it.
     thawed: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// Whether its next freeze fails, the writer left in its scope.
+    fails: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl Manager {
@@ -3975,6 +3977,9 @@ impl disk_guard::freezer::Freeze for Manager {
             .lock()
             .unwrap()
             .push(format!("freeze {unit} {pids:?}"));
+        if self.fails.swap(false, std::sync::atomic::Ordering::Relaxed) {
+            return Err("Freeze cancelled".to_owned());
+        }
         Ok(())
     }
 
@@ -4172,6 +4177,33 @@ fn a_frozen_writer_is_thawed_once_the_disk_has_room() {
         "thaw disk-guard-freeze-700.scope"
     );
     assert_eq!(home.memory()["frozen"], serde_json::json!([]));
+}
+
+#[test]
+fn a_writer_a_failed_freeze_left_in_its_own_scope_is_frozen_in_place() {
+    let home = Home::new();
+    let manager = Manager::default();
+    let failing = std::sync::atomic::Ordering::Relaxed;
+    manager.fails.store(true, failing);
+    let mut guard = home.guard(home.critically_full(true));
+    guard.freeze_with(Box::new(manager.clone()));
+    running_away(&home, &mut guard, &app(uid()));
+    assert_eq!(home.status()["frozen"], serde_json::json!([]));
+    let scope = format!(
+        "/user.slice/user-{0}.slice/user@{0}.service/app.slice/disk-guard-freeze-700.scope",
+        uid()
+    );
+    home.writer(700, &scope, 4 * GIB);
+    let later = Tick {
+        wall: wall() + 60.0,
+        monotonic: 3660.0,
+        ..tick()
+    };
+    guard.step(&later, &CALM).unwrap();
+    let freeze = "freeze disk-guard-freeze-700.scope [700, 701]";
+    assert_eq!(manager.calls(), [freeze, freeze]);
+    let frozen = &home.status()["frozen"];
+    assert_eq!(frozen[0]["unit"], "disk-guard-freeze-700.scope", "{frozen}");
 }
 
 #[test]

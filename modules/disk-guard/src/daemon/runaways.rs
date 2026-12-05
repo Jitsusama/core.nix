@@ -246,9 +246,12 @@ impl Guard {
                 .iter()
                 .any(|frozen| frozen.pid == writer.pid)
             && writer.cgroup.as_deref().is_some_and(|cgroup| {
+                // A writer a failed freeze left in a scope of its own, which
+                // nobody thawed as it was never frozen, is frozen in place.
+                let own = format!("/{}", crate::freeze::unit_for(writer.pid));
                 cgroup.starts_with(&format!("/user.slice/user-{me}.slice/user@{me}.service/"))
                     && !cgroup.contains("/session.slice/")
-                    && !cgroup.contains("disk-guard")
+                    && (!cgroup.contains("disk-guard") || cgroup.ends_with(&own))
             });
         if !freezable {
             return Ok(());
