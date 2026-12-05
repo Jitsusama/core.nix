@@ -13,9 +13,12 @@
 //! A stub says only who the session is, built field by field, so nothing
 //! added to a presence later crosses unasked: its id, the addresses this
 //! node judged and kept that no other session standing goes by, the machine
-//! it lives on as `relayedFrom`, its state, when it was last heard, its
-//! title shown as a log line shows it, and its fence where it is one of
-//! [`FENCES`]. It is in no group, which it says as a list of none, since
+//! it lives on as `relayedFrom`, its state, its title shown as a log line
+//! shows it, and its fence where it is one of [`FENCES`]. It says no
+//! `at`: a stub that said an address and the time it was written would
+//! read at the node it lands on as a session of the machine that relayed
+//! it, told again each time that moved, and a stub is read by what else
+//! it says. It is in no group, which it says as a list of none, since
 //! the mesh reads a presence only where it lists its groups, and one that
 //! lists none at all reads as nobody: a send to its address is then
 //! refused where the stub landed. It holds no lease
@@ -186,9 +189,6 @@ fn stub_of(presence: &Presence, machine: &str, held: &HashMap<String, usize>) ->
     if let Some(state) = body.get("state").and_then(Value::as_str) {
         stub.insert("state".to_owned(), json!(shown(state)));
     }
-    if let Some(at) = body.get("at").filter(|at| at.is_number()) {
-        stub.insert("at".to_owned(), at.clone());
-    }
     if let Some(title) = body.get("title").and_then(Value::as_str) {
         stub.insert("title".to_owned(), json!(shown(title)));
     }
@@ -306,15 +306,17 @@ mod tests {
     #[test]
     fn a_stub_says_who_a_session_is_and_nothing_else() {
         // Proves a stub is built of its allowed fields alone: none of its
-        // session's groups, no prompt, folder or environment, a title cut
-        // and its controls escaped, and the machine it lives on as
-        // `relayedFrom`.
+        // session's groups, no prompt, folder or environment, no time it
+        // was heard at, a title cut and its controls escaped, and the
+        // machine it lives on as `relayedFrom`.
         let mut long = lane("k1", "kestrel", &["K1K1K1"]);
         let title = format!("line\u{1b}[2J{}", "x".repeat(200));
         Arc::make_mut(&mut long.body)["title"] = json!(title);
         Arc::make_mut(&mut long.body)["fence"] = json!("fence");
         let mut loose = lane("k2", "kestrel", &["K2K2K2"]);
         Arc::make_mut(&mut loose.body)["fence"] = json!("open to all");
+        // As a harness writes it, where the other lane's is a number.
+        Arc::make_mut(&mut loose.body)["at"] = json!("2026-12-05T02:00:00Z");
 
         let to_tern = told(&[long, loose], "tern", false, workers, |_| false);
         let stub = &to_tern.stubs["k1"];
@@ -325,7 +327,6 @@ mod tests {
             fields,
             [
                 "addresses",
-                "at",
                 "fence",
                 "groups",
                 RELAYED_FROM,
@@ -340,6 +341,11 @@ mod tests {
         assert!(
             to_tern.stubs["k2"].get("fence").is_none(),
             "a word no fence is never crosses"
+        );
+        assert!(
+            to_tern.stubs["k2"].get("at").is_none(),
+            "the time a harness writes crossed: {}",
+            to_tern.stubs["k2"]
         );
         assert_eq!(stub[RELAYED_FROM], "kestrel");
         let shown = stub["title"].as_str().unwrap();
