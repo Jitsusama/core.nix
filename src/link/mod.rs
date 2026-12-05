@@ -13727,20 +13727,20 @@ mod tests {
             Some(json!(["W6W6W6W3"])),
             "a name a session on a linked machine holds is held"
         );
-        // Long enough for this end to have told of that presence, so
-        // the drop below is the only change it hears after.
-        tokio::time::sleep(Duration::from_millis(500)).await;
-        // Its machine drops, seen gone two seconds short of the ten
-        // minutes by then.
+        // Its machine drops, seen gone ten seconds short of the ten
+        // minutes by then, as wide as the test above for the same
+        // reason. Whether this end hears the drop apart from the
+        // lane's own keeping or both as one, what it read as it
+        // stripped the lane said no holder out of reach.
         let now = now();
-        let short = 10 * 60_000 - 2_000;
+        let short = 10 * 60_000 - 10_000;
         store::out_of_reach(&skiff, "heron", now - 9 * 3_600_000, Some(now - short));
         until(&skiff, |store| {
             listed(store) == Some(json!(["QUEST63", "W6W6W6W3"]))
         })
         .await;
         assert!(
-            super::now() - now >= 2_000,
+            super::now() - now >= 10_000,
             "and not before the ten minutes ended"
         );
     }
