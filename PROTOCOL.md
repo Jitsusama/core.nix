@@ -3694,6 +3694,15 @@ folder that account owns ``. An account its machine's records don't
 hold is never judged so, since its groups are unknown, and a node
 given no worker account, or its own, judges no folder. An agent's
 `"Run"` there is held to the same.
+A start's holder runs as the node's own account and stands in the
+start's folder before any launcher runs. So a start is refused the
+same way, launcher or none, where the node's own account can't enter
+its folder, as the kernel answers the node, a list of who may enter a
+folder counted with its bits: `` tern can't begin this in
+/home/worker, since its node holds it as account 1000 (mycelium),
+which can't enter /home/worker; ask for `--folder /` or a folder that
+account can enter too ``. A worker machine opens its worker's home to
+the node's account, or a start naming no folder is refused so there.
 The answer is the `machine`, the `held`
 id, the `folder` it began in, and `attach`, the words that join it from
 a terminal on the asking machine, to be run as given. It comes the
