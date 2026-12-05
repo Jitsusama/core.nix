@@ -10396,6 +10396,82 @@ mod tests {
         );
     }
 
+    // On 5 December a node with 32 rooms linked spent four tenths of
+    // its time reading message files, 340,000 reads a second for 50
+    // messages sent in a minute: each link read every message it held
+    // back again at each presence that moved what reaches its far end,
+    // and at each minute.
+    #[tokio::test(start_paused = true)]
+    async fn a_message_held_back_is_judged_again_without_its_file() {
+        // Proves what a link holds back is read from the store as it is
+        // first held and as it goes, and not as it is judged again: by
+        // a presence there that moves what reaches its session, or by
+        // the minute. One that names more peers than a link keeps of
+        // it is still held, and still goes.
+        let (skiff, _skiff_end, mut far_writing, mut lines) = skiff_knowing_osprey().await;
+        let kestrel = |addresses: Value| Frame::Presence {
+            session: "kestrel-1".to_owned(),
+            body: json!({"session": "kestrel-1", "addresses": addresses}),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        let reached_by = |address: &'static str| {
+            move |store: &Memory| {
+                store.presences().iter().any(|one| {
+                    one.session == "kestrel-1"
+                        && one.body["addresses"]
+                            .as_array()
+                            .is_some_and(|all| all.iter().any(|one| one == address))
+                })
+            }
+        };
+        says(&mut far_writing, &[kestrel(json!(["7ARV2T"]))]).await;
+        let held = recent(0, "16V6F4", 0);
+        said(&skiff, &held, "@20KSI7");
+        let marker = recent(0, "16V6F4", 1);
+        said(&skiff, &marker, "@CIJMZQ");
+        let mut early = heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
+
+        let read = skiff.messages_read();
+        says(&mut far_writing, &[kestrel(json!(["7ARV2T", "2AF2DH"]))]).await;
+        until(&skiff, reached_by("2AF2DH")).await;
+        assert_eq!(
+            skiff.messages_read(),
+            read,
+            "what is held back is read again as a presence there moves"
+        );
+        tokio::time::advance(KEEP_EVERY).await;
+        early.extend(heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await);
+        assert_eq!(
+            skiff.messages_read(),
+            read,
+            "what is held back is read again as the minute judges it"
+        );
+
+        let wide = recent(0, "16V6F4", 2);
+        let many: Vec<Value> = vec![json!("@20KSI7"); 65];
+        skiff.send_here(&wide, json!({"id": wide, "to": many, "text": "go"}));
+        let later = recent(0, "16V6F4", 3);
+        said(&skiff, &later, "@CIJMZQ");
+        early.extend(heard_until(&mut lines, |frame| message_of(frame, &later)).await);
+        says(&mut far_writing, &[kestrel(json!(["7ARV2T", "20KSI7"]))]).await;
+        let after = heard_until(&mut lines, |frame| message_of(frame, &held)).await;
+        let after: Vec<Frame> = if after.iter().any(|frame| message_of(frame, &wide)) {
+            after
+        } else {
+            heard_until(&mut lines, |frame| message_of(frame, &wide)).await
+        };
+
+        assert!(
+            !early
+                .iter()
+                .any(|frame| message_of(frame, &held) || message_of(frame, &wide)),
+            "a message for osprey's peer went to kestrel: {early:?}"
+        );
+        assert!(!after.is_empty(), "both go once their peer is there");
+    }
+
     #[tokio::test]
     async fn a_reply_naming_a_message_held_back_goes_only_once_its_peer_is_there() {
         // Proves a reply from the far end that names a message held back
