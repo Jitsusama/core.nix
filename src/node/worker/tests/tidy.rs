@@ -791,8 +791,10 @@ impl Drop for Shut {
 // stands, as each of these does until a hand mends it, was then said
 // each hour for good, 24 lines a day of one fault: it is said once,
 // and again only once what the node is refused changes.
-#[tokio::test(start_paused = true)]
+#[tokio::test]
 async fn a_tidy_says_what_it_was_refused_and_why() {
+    // Its hours pass as the test asks for them, from before the node.
+    tokio::time::pause();
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("mycelium").join("work.sock");
     let (messages, store) = mesh(dir.path());
