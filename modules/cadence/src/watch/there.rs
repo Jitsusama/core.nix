@@ -40,6 +40,8 @@ pub type Read = (bool, Option<String>, Option<String>);
 /// said in the journal, since a watcher here is then there until it
 /// says it ended.
 pub fn gathered(mesh: &Mesh, address: &str, sent: &[Message], now: i64) -> Read {
+    // A machine that keeps no such file has no boot to judge a watcher
+    // by, which is said just below rather than read as a boot of none.
     let boot = fs::read_to_string("/proc/sys/kernel/random/boot_id")
         .ok()
         .map(|b| b.trim().to_owned());
