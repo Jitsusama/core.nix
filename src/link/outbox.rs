@@ -1265,12 +1265,11 @@ mod tests {
         tokio::time::advance(LET_GO_SAID_APART).await;
         outbox.ask(wanted("c", 1));
         let said = crate::lines::said();
+        assert_eq!(said.len(), 2, "the first let go and the third: {said:?}");
         assert!(
-            said.len() == 2
-                && said.last().is_some_and(
-                    |line| line.contains("; 1 ask was let go unsaid since this was last said")
-                ),
-            "one let go unsaid is said as one: {said:?}"
+            said[1].contains("; 1 ask was let go unsaid since this was last said"),
+            "one let go unsaid is said as one: {}",
+            said[1]
         );
     }
 
