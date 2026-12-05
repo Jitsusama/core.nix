@@ -170,7 +170,7 @@ const NO_LAUNCHER_APART: &str = "its sessions run as an account of their own and
 /// holds none ([`crate::declared::Doors::holds_no_agent`]), after
 /// [`LAUNCHER_REFUSED`] and the fence.
 const NO_AGENT_HELD: &str = "it declares that no agent's session starts in that fence there, \
-     which runs commands alone, so start it on another machine or there in another fence";
+     which runs commands alone, so start it on another machine";
 /// Why a machine whose sessions run apart refuses an unfenced start,
 /// after [`LAUNCHER_REFUSED`] and the word unfenced, before why its
 /// agent fence's launcher refused it.
@@ -5121,19 +5121,21 @@ fn fences_itself(command: &[String], agent: &str) -> bool {
 }
 
 /// Whether `command` starts a session of the realm's `agent` program, or
-/// of `pi`, as a machine's launcher tells a session from a command: a
-/// carried session's arrival, a sprout's own command, or that program
-/// named bare as its first word, or as the first word of the script
+/// of `pi`: a carried session's arrival, though never the arrival of a
+/// quest's own trees, which starts none ([`crate::carry::arrives`]); a
+/// sprout's own command; or that program, by its file name whatever
+/// path names it, as its first word, or as the first word of the script
 /// `sh -c` runs, after at most `env` and the variables set before it,
 /// whatever its arguments. Wider than [`fences_itself`], which lets only
-/// some arguments by: a fence that holds no session of the agent's
+/// some arguments and no path by, since a match there loosens and one
+/// here only refuses: a fence that holds no session of the agent's
 /// ([`crate::declared::Doors::holds_no_agent`]) holds none however it
 /// is told.
 fn starts_the_agent(command: &[String], agent: &str) -> bool {
-    if crate::carry::ordered_arrival(command).is_some()
-        || crate::carry::unordered_arrival(command).is_some()
-        || sprout::is_a_sprouts(command)
-    {
+    fn named(program: &str) -> Option<&std::ffi::OsStr> {
+        Path::new(program).file_name()
+    }
+    if crate::carry::arrives(command).is_some() || sprout::is_a_sprouts(command) {
         return true;
     }
     let sets = |word: &String| {
@@ -5157,7 +5159,9 @@ fn starts_the_agent(command: &[String], agent: &str) -> bool {
         [program, ..] => Some(program.as_str()),
         [] => None,
     };
-    program.is_some_and(|program| program == agent || program == "pi")
+    program
+        .and_then(named)
+        .is_some_and(|program| Some(program) == named(agent) || program == "pi")
 }
 
 /// Whether `script`, as a harness's held spawn gives `sh -c` it, is the
@@ -13159,16 +13163,22 @@ impl<S: Store> Shared<S> {
         // A fence that holds no session of the agent's, as this machine
         // declares, starts none: its launcher would refuse it only in
         // the held window, which a start from another machine never
-        // reads, so it was answered as started (PUR3W9 40338bb0).
+        // reads, so it was answered as started (PUR3W9 40338bb0). The
+        // launcher still holds the fence, not this: a declaration that
+        // can't be read refuses nothing here and starts as it did.
         if let Some(kind) = fence
             && declared
                 .as_ref()
                 .is_some_and(|declared| declared.holds_no_agent(kind))
             && starts_the_agent(&asked.command, &agent)
         {
-            return Err(format!(
-                "{machine}{LAUNCHER_REFUSED}{kind}: {NO_AGENT_HELD}"
-            ));
+            // One raised from no fence says so, since its caller asked
+            // for none.
+            return Err(if raised {
+                format!("{machine}{LAUNCHER_REFUSED}unfenced: {UNFENCED_APART}{NO_AGENT_HELD}")
+            } else {
+                format!("{machine}{LAUNCHER_REFUSED}{kind}: {NO_AGENT_HELD}")
+            });
         }
         // A Mac whose pi lays its own fence round each command it runs,
         // as its configuration says, leaves pi to fence itself as Linux
