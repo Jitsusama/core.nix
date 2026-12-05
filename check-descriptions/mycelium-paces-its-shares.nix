@@ -3,7 +3,8 @@
   account's configuration whatever the settings so a running node takes a switch's, which
   the locked mycelium's source must read again as it runs, in a line of code and not a comment,
   each key kept one the locked mycelium's settings read, written as they read it while they
-  say their keys are camel case and an unknown one refused and carry no other serde word, and
+  say their keys are camel case and an unknown one refused and carry no other serde word, no
+  field of them carrying one but a default or a reader of its own, and
   none they require left out of any file, a Mac's agent the same at any pace so a new one starts no
   Mac's node again, at the
   rates, wait and presence it is set to, naming the session mark only where the account's uid

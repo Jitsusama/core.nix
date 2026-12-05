@@ -1639,13 +1639,16 @@ onLinux {
           ) words;
         in
         !(
-          lib.any (word: builtins.match "default( = .*)?" word != null) words
+          lib.any (word: builtins.match "default( = \"[^\"]*\")?" word != null) words
           || (lib.hasPrefix "Option<" field.type && !ownReader)
         );
       # The words over a field this has weighed, which are those
       # mustBeNamed reads: they say whether a file must name the field
-      # and nothing of whether the lock reads its key.
-      fieldWeighed = word: builtins.match "(default|deserialize_with|with)( = .*)?" word != null;
+      # and nothing of whether the lock reads its key. What one is
+      # given is one quoted string and no more, so a second word that
+      # the split left behind it, as source rustfmt didn't lay out
+      # could, is not taken for part of it.
+      fieldWeighed = word: builtins.match "(default|deserialize_with|with)( = \"[^\"]*\")?" word != null;
       # Each word over a field of READ that isn't one of those, behind
       # the field it is over. A bare `skip` has serde never read the
       # field's key, so a node refuses a file that names it, where this
@@ -1700,8 +1703,9 @@ onLinux {
         "ownRead"
         "ownWay"
       ];
-      # And one whose fields carry words not weighed, alone and beside
-      # one that is: each is named behind its field.
+      # And one whose fields carry words not weighed, alone, beside
+      # one that is and crammed behind what one is given with no space
+      # to split them at: each is named behind its field.
       plantedUnweighed = fieldsUnweighedOf (
         rust.structIn [
           ""
@@ -1711,12 +1715,15 @@ onLinux {
           "    pub never_read: u64,"
           "    #[serde(default, skip_serializing_if = \"Option::is_none\")]"
           "    pub half_weighed: Option<u64>,"
+          "    #[serde(default = \"after\",skip)]"
+          "    pub crammed: u64,"
           "}"
         ] "Settings"
       );
       fieldsUnweighedPlanted = [
         "never_read: skip"
         "half_weighed: skip_serializing_if = \"Option::is_none\""
+        "crammed: default = \"after\",skip"
       ];
       # The settings each account keeps beside those its machine set.
       settings = {
@@ -1897,10 +1904,6 @@ onLinux {
       holds "mycelium-paces-its-shares"
         "A Mac's agent follows the pace, so a switch to a new one starts its node again: ${lib.concatStringsSep ", " restarted}."
         false
-    else if unreadKeys != [ ] then
-      holds "mycelium-paces-its-shares"
-        "The settings kept name ${lib.concatStringsSep ", " unreadKeys}, which the locked mycelium's Settings (src/link/share_pace.rs) doesn't read, or it isn't found there: a node refuses settings with a key it doesn't know and keeps its last pace. Move the lock to a mycelium that reads it first. ${wayBack}"
-        false
     else if wordsPlanted != wordsExpected then
       holds "mycelium-paces-its-shares"
         "Of four structs planted, the serde words over Settings read as ${builtins.toJSON wordsPlanted}, not ${builtins.toJSON wordsExpected}: the two words this asks for would be missed written the other way round or spread a line each, or a third word or one inside a cfg_attr pass unweighed. This reading is the check's own, so it is what went wrong, not the lock."
@@ -1911,7 +1914,14 @@ onLinux {
         false
     else if plantedWeighed != [ ] || plantedUnweighed != fieldsUnweighedPlanted then
       holds "mycelium-paces-its-shares"
-        "Of two structs planted, the words over a field not weighed read as ${builtins.toJSON plantedWeighed} and ${builtins.toJSON plantedUnweighed}, not none and ${builtins.toJSON fieldsUnweighedPlanted}: a default or a reader of a field's own would fail as not weighed, or a skip pass as a key the lock reads. This reading is the check's own, so it is what went wrong, not the lock."
+        "Of two structs planted, the words over a field not weighed read as ${builtins.toJSON plantedWeighed} and ${builtins.toJSON plantedUnweighed}, not none and ${builtins.toJSON fieldsUnweighedPlanted}: a default or a reader of a field's own would fail as not weighed, or a skip pass as a key the lock reads, alone or crammed behind what a weighed word is given. This reading is the check's own, so it is what went wrong, not the lock."
+        false
+    else if unreadKeys != [ ] then
+      holds "mycelium-paces-its-shares"
+        "The settings kept name ${lib.concatStringsSep ", " unreadKeys}, which the locked mycelium's Settings (src/link/share_pace.rs) doesn't read, or it isn't found there${
+          lib.optionalString (read == null)
+            ", as it isn't where a field of it is renamed, aliased, flattened or skipped as it is read, which a newer mycelium reads the same: this check is then what to change"
+        }: a node refuses settings with a key it doesn't know and keeps its last pace. Move the lock to a mycelium that reads it first. ${wayBack}"
         false
     else if !lib.elem camelCased over then
       holds "mycelium-paces-its-shares"
