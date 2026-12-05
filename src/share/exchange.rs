@@ -700,9 +700,81 @@ const MOST_NAMED: usize = 1024;
 
 /// The most quests kept as ones the other end named on this link and
 /// names no longer ([`Exchange::unnamed`]): the ids are its word, so how
-/// many are kept has a bound. One it stops naming past them is asked of
-/// as a quest it never named is, each ask lapsing unanswered.
+/// many are kept has a bound. Past them the one stopped longest ago is
+/// kept no more, and is asked of as a quest it never named is, each ask
+/// lapsing unanswered: a Holds said before a stop comes within the
+/// outbox's drain of it, so the newest are the ones still to come.
 const MOST_UNNAMED: usize = 1024;
+
+/// What is kept of a quest the other end named on this link and names
+/// no longer ([`Unnamed`]).
+#[derive(Debug, Clone, Copy)]
+struct Stopped {
+    /// Which of the times the other end stopped naming quests this one
+    /// went with, counted from the first on this link.
+    stop: u64,
+    /// Whether the log was told that asks of it were let go.
+    told: bool,
+}
+
+/// The quests a Shares of the other end's named on a link and its last
+/// names no longer, at most [`MOST_UNNAMED`] ([`Exchange::unnamed`]).
+#[derive(Debug, Default)]
+struct Unnamed {
+    /// Each quest kept.
+    quests: BTreeMap<String, Stopped>,
+    /// How many times the other end stopped naming quests on the link.
+    stops: u64,
+    /// Whether more were stopped on the link than are kept.
+    full: bool,
+}
+
+impl Unnamed {
+    /// Whether `quest` is kept as named no longer.
+    fn holds(&self, quest: &str) -> bool {
+        self.quests.contains_key(quest)
+    }
+
+    /// Forgets each quest the other end names again, as `named`.
+    fn named(&mut self, named: &BTreeSet<String>) {
+        self.quests.retain(|quest, _| !named.contains(quest));
+    }
+
+    /// Keeps each of `stopped`, which the other end stopped naming
+    /// together, letting go the one stopped longest ago for each past
+    /// the bound, the first by id of those stopped together. Returns
+    /// whether this was the first on the link to reach the bound.
+    fn stopped(&mut self, stopped: Vec<String>) -> bool {
+        if stopped.is_empty() {
+            return false;
+        }
+        let was_full = self.full;
+        self.stops = self.stops.saturating_add(1);
+        let kept = Stopped {
+            stop: self.stops,
+            told: false,
+        };
+        for quest in stopped {
+            if self.quests.len() >= MOST_UNNAMED && !self.quests.contains_key(&quest) {
+                let oldest = self.quests.iter().min_by_key(|(_, kept)| kept.stop);
+                if let Some(oldest) = oldest.map(|(quest, _)| quest.clone()) {
+                    self.quests.remove(&oldest);
+                }
+                self.full = true;
+            }
+            self.quests.entry(quest).or_insert(kept);
+        }
+        self.full && !was_full
+    }
+
+    /// Whether the log is yet to be told that asks of `quest` were let
+    /// go, which this takes as told.
+    fn tells(&mut self, quest: &str) -> bool {
+        self.quests
+            .get_mut(quest)
+            .is_some_and(|kept| !std::mem::replace(&mut kept.told, true))
+    }
+}
 
 /// How long a quest a worker began stands, shared here still or not
 /// ([`MOST_BEGUN`]): a quest whose README says it ended is shared here no
@@ -1095,11 +1167,11 @@ pub struct Exchange {
     /// for a person's stop of them here, each said once a link.
     stopped_said: BTreeSet<String>,
     /// The quests a Shares of the other end's named on this link and its
-    /// last names no longer, at most [`MOST_UNNAMED`], each with whether
-    /// the log was told that asks of it were let go. Only of these is a
-    /// Holds asked of nothing ([`Self::hear_unnamed`]): one it has yet to
-    /// name may be a quest it has just taken up, which it answers for.
-    unnamed: BTreeMap<String, bool>,
+    /// last names no longer, at most [`MOST_UNNAMED`]. Only of these is
+    /// a Holds asked of nothing ([`Self::hear_unnamed`]): one it has yet
+    /// to name may be a quest it has just taken up, which it answers
+    /// for.
+    unnamed: Unnamed,
     /// What the other end said it holds of each refused quest, heard again
     /// once it is taken up ([`Self::hear_refused_holds`]): a Holds heard
     /// while it was refused passed over what wasn't taken up, and isn't
@@ -1399,7 +1471,7 @@ impl Exchange {
             refused: BTreeSet::new(),
             stopped_holds: BTreeMap::new(),
             stopped_said: BTreeSet::new(),
-            unnamed: BTreeMap::new(),
+            unnamed: Unnamed::default(),
             refused_holds: BTreeMap::new(),
             above_again: true,
             named: BTreeSet::new(),
@@ -3838,7 +3910,7 @@ impl Exchange {
             // quest the other end has since stopped naming. A worker's
             // Holds of a quest it is served never comes this far: it is
             // answered above ([`Self::heard_of_gate`]).
-            Say::Holds { quest, files } if self.unnamed.contains_key(&quest) => {
+            Say::Holds { quest, files } if self.unnamed.holds(&quest) => {
                 Ok(self.hear_unnamed(&quest, &files))
             }
             Say::Holds { quest, files } => Ok(self.hear_holds(quest, files)),
@@ -3940,6 +4012,13 @@ impl Exchange {
         if brought && let Err(error) = self.take_up_scratch(id) {
             self.refuse_holding(id, &error, files.clone());
         }
+        self.hear_held(id, files).map(Some)
+    }
+
+    /// Hears what the other end holds of quest `id`, taken up or shared
+    /// here already, and returns what this end asks for of it. One
+    /// stopped meanwhile is heard of nothing: this begins no share.
+    fn hear_held(&mut self, id: &str, files: &BTreeMap<String, State>) -> io::Result<Vec<Say>> {
         let wants = self.held(id, files.clone())?;
         let heard = self.places.ledgers().hold_shared(id).and_then(|held| {
             // Stopped since it was taken up, as another link may stop
@@ -3960,7 +4039,7 @@ impl Exchange {
             self.unask(id, &wants);
             return Err(error);
         }
-        Ok(Some(wants))
+        Ok(wants)
     }
 
     /// Starts sharing `id` as the other end does, if this end doesn't yet,
@@ -3983,9 +4062,7 @@ impl Exchange {
             return Ok(true);
         }
         if ledgers.shares(id) {
-            // One whose ledger a person's stop left takes nothing more:
-            // the next look ends it ([`Ledgers::end_stopped`]).
-            return Ok(!ledgers.unshared(id) || ledgers.look(id)?.above);
+            return self.takes_shared(id);
         }
         if self.places.ended(id)
             && let Err(why) = self.brings_back(id, files)
@@ -4032,6 +4109,15 @@ impl Exchange {
         held.ledger.waits_for = held.ledger.aside.then(|| self.other.clone());
         held.keep()?;
         Ok(true)
+    }
+
+    /// Whether quest `id`, shared here, takes what the other end holds of
+    /// it. One whose ledger a person's stop left takes nothing more, but
+    /// as a quest above others: the next look ends it
+    /// ([`Ledgers::end_stopped`]).
+    fn takes_shared(&self, id: &str) -> io::Result<bool> {
+        let ledgers = self.places.ledgers();
+        Ok(!ledgers.unshared(id) || ledgers.look(id)?.above)
     }
 
     /// Says, once a link, that quest `id` of the other end's isn't taken
@@ -4127,66 +4213,96 @@ impl Exchange {
 
     /// Keeps which quests the other end stops naming as `theirs`, what
     /// it now says it shares, takes the place of what it said last, and
-    /// forgets each it names again.
+    /// forgets each it names again. Only an id that is a quest's is
+    /// kept, since no other is heard of as one, and past
+    /// [`MOST_UNNAMED`] the one stopped longest ago is kept no more,
+    /// which the log is told once a link.
     fn unname(&mut self, theirs: &Theirs) {
-        self.unnamed
-            .retain(|quest, _| !theirs.written.contains(quest));
+        self.unnamed.named(&theirs.written);
         let Some(last) = &self.theirs else {
             return;
         };
-        for quest in last.written.difference(&theirs.written) {
-            if self.unnamed.len() >= MOST_UNNAMED {
-                break;
-            }
-            self.unnamed.entry(quest.clone()).or_insert(false);
+        let stopped = last
+            .written
+            .difference(&theirs.written)
+            .filter(|quest| is_quest(quest))
+            .cloned()
+            .collect();
+        if self.unnamed.stopped(stopped) {
+            said!(
+                "{} has stopped naming more than {MOST_UNNAMED} quests on this link, so \
+                 those it stopped longest ago are kept no more: what it said it holds of \
+                 one before it stopped is asked of it, and each ask lapses unanswered",
+                self.other
+            );
         }
     }
 
     /// Hears a Holds of `quest`, which the other end named on this link
     /// and names no longer, returning what this end says back. It is
     /// heard as it would have been in its turn, where this end still
-    /// shares the quest, and what it leaves kept or asked is let go as
-    /// the Shares that stopped naming the quest let go the rest: the
-    /// other end answers no ask of a quest it doesn't share, so each
-    /// would lapse and be waited on while the link stands. The log is
-    /// told once, until the quest is named again, how many files went
-    /// unasked. Where this end shares the quest no longer either, the
-    /// Holds is let be: heard, it would take the quest up as one of this
-    /// end's own, to wait on a copy nothing asks for. One that can't be
-    /// taken is said and not kept, since no retry would find the quest
-    /// named.
+    /// shares the quest, and what it leaves asked of that quest is let
+    /// go, as the Shares that stopped naming the quest let go the rest:
+    /// the other end answers no ask of a quest it doesn't share, so each
+    /// would lapse and be waited on while the link stands. What is asked
+    /// of any other quest stands, one the other end has yet to name
+    /// among them. The log is told once, until the quest is named
+    /// again, that asks of it were let go. Where this end shares the
+    /// quest no longer either, the Holds is let be: heard, it would take
+    /// the quest up as one of this end's own, to wait on a copy nothing
+    /// asks for, so this never takes a quest up, and one stopped here as
+    /// this is heard is heard of nothing. One that can't be taken whole
+    /// is said, with how much it named and how much of that was deleted
+    /// there, and not kept: the other end says none of it again, so a
+    /// deletion among what wasn't taken stays undone here.
     fn hear_unnamed(&mut self, quest: &str, files: &BTreeMap<String, State>) -> Vec<Say> {
         // The id is a peer's word, held to a quest's as an ask's is.
         if !is_quest(quest) || !self.places.ledgers().shares(quest) {
             return Vec::new();
         }
-        let mut says = match self.take_holds(quest, files) {
-            Ok(says) => says.unwrap_or_default(),
+        let heard = match self.takes_shared(quest) {
+            Ok(true) => self.hear_held(quest, files),
+            Ok(false) => Ok(Vec::new()),
+            Err(error) => Err(error),
+        };
+        let unasked = self.asked_of(quest) > 0 || self.to_want.contains_key(quest);
+        self.drop_one_unnamed(quest);
+        let mut says = match heard {
+            Ok(says) => says,
             Err(error) => {
+                let deleted = files.values().filter(|state| state.hash.is_none()).count();
                 said!(
-                    "what {} held of {quest} as it stopped sharing it isn't taken here: \
-                     {error}; it shares the quest no longer, so nothing more of it is asked",
-                    self.other
+                    "what {} held of {quest} as it stopped sharing it isn't taken whole \
+                     here: {error}; it named {}, {deleted} of them deleted there, and what \
+                     wasn't taken is let be, since it shares the quest no longer",
+                    self.other,
+                    files.len()
                 );
-                Vec::new()
+                return Vec::new();
             }
         };
-        let unasked = self
-            .asked_of(quest)
-            .saturating_add(self.to_want.get(quest).map_or(0, BTreeSet::len));
-        self.drop_unnamed();
         says.retain(|say| !matches!(say, Say::Want { .. }));
-        if unasked > 0
-            && let Some(told) = self.unnamed.get_mut(quest)
-            && !std::mem::replace(told, true)
-        {
+        if unasked && self.unnamed.tells(quest) {
             said!(
-                "{} shares {quest} no longer, so {unasked} files it said it holds of it \
-                 before aren't asked of it",
+                "{} shares {quest} no longer, so what it said it holds of it before isn't \
+                 asked of it",
                 self.other
             );
         }
         says
+    }
+
+    /// Forgets what the other end held of `quest`, which it names no
+    /// longer, and lets go what is asked of it, as
+    /// [`Self::drop_unnamed`] does of each as a Shares is heard, and
+    /// leaves every other quest's as it is.
+    fn drop_one_unnamed(&mut self, quest: &str) {
+        self.held_back.remove(quest);
+        self.refused.remove(quest);
+        self.refused_holds.remove(quest);
+        self.stopped_holds.remove(quest);
+        self.owed.retain(|say| say.quest() != Some(quest));
+        self.asks_none(quest);
     }
 
     /// Forgets what the other end held of each quest it no longer names,

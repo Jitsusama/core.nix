@@ -2021,7 +2021,10 @@ hearing the other end is said at the next look:
   of a quest no longer shared is answered. A piece of such a quest's
   file may still ask for the next, which goes unanswered. A `Holds` of
   a quest no `Shares` has named yet is asked of as ever: an end holds
-  a quest it has just taken up before it next says what it shares. A
+  a quest it has just taken up before it next says what it shares. So
+  is one of a quest stopped longest ago, once the other end has
+  stopped naming more than 1,024 on a link: no more are kept as named
+  no longer, and the log says once that the bound was reached. A
   worker's `Holds` is still asked of, where the quest is given it to
   write.
 - `{"Name": {"quest", "file"}}`: a worker's ask, by name, for a
