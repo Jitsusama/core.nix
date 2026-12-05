@@ -1078,8 +1078,10 @@ mod tests {
     // line of asks let go was said once in a link's life, so an end
     // that filled the asks kept a second time, hours on, had its asks
     // let go with nothing said.
-    #[test]
-    fn asks_let_go_are_said_anew_each_time_the_asks_kept_fill() {
+    #[tokio::test(start_paused = true)]
+    async fn asks_let_go_are_said_anew_each_time_the_asks_kept_fill() {
+        // What a line of asks let go waits out before it is said anew.
+        let apart = Duration::from_secs(15 * 60);
         let mut outbox = Outbox::new(Some(swift()), OTHER);
         for filled in 1..=2 {
             for at in 0..MOST_ASKED + 2 {
@@ -1096,6 +1098,7 @@ mod tests {
                 filled,
                 "asks let go for want of room are said once each time the asks kept fill"
             );
+            tokio::time::advance(apart).await;
         }
         let long = |at: usize| format!("{}{at}", "a".repeat(1024 * 1024));
         for filled in 1..=2 {
@@ -1113,7 +1116,43 @@ mod tests {
                 "as are those let go for the bytes the names kept take"
             );
             assert!(said.last().is_some_and(|line| line.contains("names")));
+            tokio::time::advance(apart).await;
         }
+    }
+
+    // Our council on what an outbox says anew (F31): a line said anew
+    // each time the asks kept fill had its price in bytes alone, some
+    // 16 MiB of names or 3 MiB of asks, so an end broken in a loop had
+    // it said several times a second.
+    #[tokio::test(start_paused = true)]
+    async fn asks_let_go_are_said_no_oftener_than_each_quarter_of_an_hour() {
+        let apart = Duration::from_secs(15 * 60);
+        let mut outbox = Outbox::new(Some(swift()), OTHER);
+        let fill = |outbox: &mut Outbox| {
+            for at in 0..=MOST_ASKED {
+                outbox.ask(wanted("a", u64::try_from(at).expect("a count fits")));
+            }
+        };
+        fill(&mut outbox);
+        assert_eq!(crate::lines::said().len(), 1, "the first time is said");
+        while given(&mut outbox).is_some() {}
+        fill(&mut outbox);
+        tokio::time::advance(apart.saturating_sub(Duration::from_millis(1))).await;
+        outbox.ask(wanted("b", 0));
+        assert_eq!(
+            crate::lines::said().len(),
+            1,
+            "asks let go as they fill again inside the quarter go unsaid"
+        );
+        tokio::time::advance(Duration::from_millis(1)).await;
+        outbox.ask(wanted("b", 1));
+        assert_eq!(
+            crate::lines::said().len(),
+            2,
+            "and one still let go once the quarter has passed is said"
+        );
+        outbox.ask(wanted("b", 2));
+        assert_eq!(crate::lines::said().len(), 2, "once");
     }
 
     // The same round: an ask whose own names pass the most bytes kept
@@ -1125,7 +1164,7 @@ mod tests {
         let over = "a".repeat(16 * 1024 * 1024 + 1);
         outbox.ask(wanted(&over, 0));
         outbox.ask(wanted(&over, 1));
-        assert_eq!(given(&mut outbox), None, "neither is kept");
+        assert!(given(&mut outbox).is_none(), "neither is kept");
         // Counted and matched rather than compared: nothing said
         // carries a name, and a failure mustn't print one.
         let said = crate::lines::said();
@@ -1149,7 +1188,7 @@ mod tests {
         assert!(said[1].contains("until some are read"));
         while given(&mut outbox).is_some() {}
         outbox.ask(wanted(&over, 2));
-        assert_eq!(given(&mut outbox), None, "it is let go still");
+        assert!(given(&mut outbox).is_none(), "it is let go still");
         assert_eq!(
             crate::lines::said().len(),
             2,
@@ -2227,6 +2266,64 @@ mod tests {
             assert!(
                 said.is_empty(),
                 "the piece is counted and nothing said, the link ended {ended_first}: {said:?}"
+            );
+        }
+    }
+
+    // Our council on what an outbox says anew (F28): the test above
+    // lets nothing ask the way told since, so no ask is out as the old
+    // one is given up on and nothing is said whatever count the link
+    // kept; a give-up that went by the pace's count, at either of
+    // these two places, would have passed it.
+    #[tokio::test(start_paused = true)]
+    async fn an_ask_of_the_way_before_whose_file_went_says_nothing_of_the_way_told_since() {
+        // A byte a minute: a piece of four bytes owes the next four
+        // minutes.
+        let rates = Rates {
+            here: 1,
+            away: None,
+        };
+        for ended_first in [false, true] {
+            let heard = crate::lines::said().len();
+            let (asked, asking) = std::sync::mpsc::channel();
+            let (_before, ended) = std::sync::mpsc::channel();
+            let pace = Arc::new(Pace::new(rates, Box::new(NeverAnswers { asked, ended })));
+            let mut outbox = Outbox::new(Some(Arc::clone(&pace)), OTHER);
+            gone_with_an_ask(&mut outbox, &asking);
+            let (asked, asking) = std::sync::mpsc::channel();
+            let (_since, ended) = std::sync::mpsc::channel();
+            pace.retold(rates, Box::new(NeverAnswers { asked, ended }));
+            // Another link asks the way told since, which never answers
+            // either, before the first gives up.
+            let mut other = Outbox::new(Some(Arc::clone(&pace)), "tern");
+            other.keep(piece("b", 0, "abcd"));
+            assert_eq!(given(&mut other), None, "its piece waits on its pace");
+            asking
+                .recv_timeout(GUARD)
+                .expect("the pace asks after the person the way told since");
+            if ended_first {
+                drop(outbox);
+                tokio::time::advance(PACE_ANSWERS_WITHIN + Duration::from_secs(1)).await;
+            } else {
+                tokio::time::advance(PACE_ANSWERS_WITHIN + Duration::from_secs(1)).await;
+                assert_eq!(given(&mut outbox), None, "nothing waits to go");
+            }
+            counted_by(&pace).await;
+            let said = crate::lines::said().split_off(heard);
+            assert!(
+                said.is_empty(),
+                "the piece is counted and nothing said of the way told since, the link ended \
+                 {ended_first}: {said:?}"
+            );
+            assert_eq!(
+                given_once_waited_out(&mut other).await,
+                Next::Goes(piece("b", 0, "abcd")),
+                "the other link's piece goes once its own ask has been out too long"
+            );
+            let said = crate::lines::said().split_off(heard);
+            assert!(
+                matches!(said.as_slice(), [line] if line.starts_with("the link to tern wasn't told")),
+                "which the link that asked the way told since says: {said:?}"
             );
         }
     }

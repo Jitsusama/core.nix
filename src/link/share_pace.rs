@@ -1842,7 +1842,9 @@ mod tests {
     ) {
         answer.send(true).expect("the pace holds the person asked");
         let _: Duration = pace.owed_at(1, now);
-        asking.recv().expect("the person was asked");
+        // Asked on this thread, so its word is here by now, and one
+        // never asked fails here rather than hang.
+        asking.try_recv().expect("the person was asked");
     }
 
     /// `minutes` since a pace began.
@@ -2109,6 +2111,54 @@ mod tests {
             said[0].contains("has been out 1816s"),
             "saying how long: {said:?}"
         );
+        answer.send(true).expect("the link waits on its answer");
+        link.join().expect("the link that asked");
+    }
+
+    // Our council on what an outbox says anew (F27): no test failed
+    // if a line said left standing the answer in time that made it
+    // news, which would hold a way that worked once and then stopped
+    // for good to a line each quarter of an hour, where it is to have
+    // one an hour. Nor was the quarter's line said as a node says it:
+    // by the pace, as a send finds the ask still out.
+    #[test]
+    fn a_way_that_worked_and_then_stops_for_good_is_said_each_hour_after_its_first_line() {
+        let rates = Rates {
+            here: RATE,
+            away: None,
+        };
+        let (person, asking, answer) = slow();
+        let pace = Arc::new(Pace::new(rates, person));
+        let link = out(&pace, &asking, at(0));
+        let _: Duration = pace.owed_at(1, at(31));
+        assert_eq!(still_out_said().len(), 1, "an ask out that long is said");
+        answer.send(true).expect("the link waits on its answer");
+        link.join().expect("the link that asked");
+
+        // The way works, and then stops for good.
+        answered_in_time(&pace, &asking, &answer, minutes(1));
+        let link = out(&pace, &asking, minutes(2));
+        let _: Duration = pace.owed_at(1, minutes(15) + at(30));
+        assert_eq!(
+            still_out_said().len(),
+            1,
+            "inside the quarter it goes unsaid, news or not"
+        );
+        let _: Duration = pace.owed_at(1, minutes(15) + at(31));
+        assert_eq!(
+            still_out_said().len(),
+            2,
+            "and the pace says it once the quarter has passed, the ask still out"
+        );
+        let _: Duration = pace.owed_at(1, minutes(30) + at(31));
+        let _: Duration = pace.owed_at(1, minutes(75) + at(30));
+        assert_eq!(
+            still_out_said().len(),
+            2,
+            "no ask answered in time since that line, so the next waits out the hour"
+        );
+        let _: Duration = pace.owed_at(1, minutes(75) + at(31));
+        assert_eq!(still_out_said().len(), 3, "and is said as it passes");
         answer.send(true).expect("the link waits on its answer");
         link.join().expect("the link that asked");
     }
