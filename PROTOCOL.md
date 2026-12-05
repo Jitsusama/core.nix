@@ -8001,9 +8001,10 @@ most once a minute each, never what either held. It says a read
 refused as well, by the hold where the node names one, once a minute
 for each of its reasons: that no cell here senses by the address
 asked, that one does which the hold isn't known to run, or why no one
-hold is named. A wait refused is said the same way, and why: that it
-names no `within`, or that four of its session's wait already. No such
-line holds a word of the ask.
+hold is named. A wait refused for one of those is said as a read is.
+One refused as a wait is said so, by its hold or with why none is
+named, and why: that it names no `within`, or that four of its
+session's asks wait already. No such line holds a word of the ask.
 
 A room's session reads the realm through the worker socket as well,
 since it has no node socket to ask. A connection opening with
