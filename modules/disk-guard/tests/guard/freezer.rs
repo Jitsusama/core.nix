@@ -286,6 +286,40 @@ fn held_dial() -> zbus::Result<Connection> {
     Ok(connection)
 }
 
+/// The hold `failing_dial`'s first dial waits on, and the connection its
+/// second gives.
+static FAILING: Mutex<(Option<mpsc::Receiver<()>>, Option<Connection>)> = Mutex::new((None, None));
+
+/// How many times `failing_dial` was dialled.
+static FAILING_DIALS: AtomicU32 = AtomicU32::new(0);
+
+/// Whether `failing_dial`'s first dial has failed.
+static FAILING_ANSWERED: AtomicBool = AtomicBool::new(false);
+
+/// Dials as a bus that takes the socket and, once the test lets go,
+/// fails, as one killed with a dial under way; dialled again, it
+/// connects to the fake manager in `FAILING`. Only one test dials by it.
+fn failing_dial() -> zbus::Result<Connection> {
+    FAILING_DIALS.fetch_add(1, Ordering::SeqCst);
+    let held = FAILING.lock().unwrap().0.take();
+    if let Some(held) = held {
+        let _ = held.recv_timeout(HELD_AT_MOST);
+        FAILING_ANSWERED.store(true, Ordering::SeqCst);
+        return Err(zbus::Error::Failure("the bus went".to_owned()));
+    }
+    let then = FAILING.lock().unwrap().1.take();
+    then.ok_or_else(|| zbus::Error::Failure("dialled again".to_owned()))
+}
+
+/// Waits, at most `HELD_AT_MOST`, for a held dial to answer.
+fn answered(dial: &AtomicBool) {
+    let since = Instant::now();
+    while !dial.load(Ordering::SeqCst) {
+        assert!(since.elapsed() < HELD_AT_MOST, "the dial never answered");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
 /// A unit the fake manager refuses to look up for a reason but its being
 /// gone.
 const BUSY: &str = "disk-guard-freeze-98.scope";
@@ -429,19 +463,40 @@ fn a_dial_that_outlasts_the_patience_is_no_reply_and_a_later_call_takes_it_up() 
     let late = session.frozen(UNIT);
     let why = late.expect_err("a dial past its patience connected");
     assert!(why.contains("its patience"), "not its patience: {why}");
-    assert!(!session.replied(), "a late dial read as a refusal");
+    let later = session.frozen(UNIT);
+    let why = later.expect_err("a dial still held connected");
+    assert!(why.contains("its patience"), "not waited on: {why}");
+    let dials = HELD_DIALS.load(Ordering::SeqCst);
+    assert_eq!(dials, 1, "dialled while one was under way");
     drop(release);
-    let since = Instant::now();
-    while !HELD_ANSWERED.load(Ordering::SeqCst) {
-        assert!(since.elapsed() < HELD_AT_MOST, "the dial never answered");
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    answered(&HELD_ANSWERED);
     let frozen = session.frozen(UNIT).expect("the late dial not taken up");
     assert!(frozen, "asked of a manager but the one dialled");
     let again = session.frozen(UNIT).expect("its connection not kept");
     assert!(again, "asked again of a manager but the one dialled");
     let dials = HELD_DIALS.load(Ordering::SeqCst);
-    assert_eq!(dials, 1, "dialled while one was under way");
+    assert_eq!(dials, 1, "dialled once one had answered");
+}
+
+#[test]
+fn a_kept_dial_that_failed_is_dialled_afresh_by_the_call_that_takes_it_up() {
+    // A dial that fails once nobody waits on it, as a bus killed while
+    // it held one, says nothing of the bus by the next call, which dials
+    // afresh within its patience rather than fail by the old error.
+    let (connection, told) = manager(&[UNIT]);
+    told.units.lock().unwrap().insert(UNIT.to_owned(), "frozen");
+    let (release, held) = mpsc::channel();
+    *FAILING.lock().unwrap() = (Some(held), Some(connection));
+    let mut session = Session::by(failing_dial);
+    let late = session.frozen(UNIT);
+    let why = late.expect_err("a dial past its patience connected");
+    assert!(why.contains("its patience"), "not its patience: {why}");
+    drop(release);
+    answered(&FAILING_ANSWERED);
+    let frozen = session.frozen(UNIT).expect("the old failure handed on");
+    assert!(frozen, "asked of a manager but the one dialled");
+    let dials = FAILING_DIALS.load(Ordering::SeqCst);
+    assert_eq!(dials, 2, "not dialled afresh once");
 }
 
 #[test]

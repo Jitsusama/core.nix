@@ -14,7 +14,9 @@ use zbus::zvariant::{OwnedValue, Value};
 pub(crate) const PATIENCE: Duration = Duration::from_secs(2);
 
 /// Connects as `builder` says, every call giving up after `PATIENCE`.
-/// Every connection the guard makes goes through here.
+/// Every connection the guard makes goes through here. It bounds calls
+/// alone, not the dial; only the freezer's session waits on its dial
+/// so (freezer.rs's `connect`).
 pub fn patient(builder: Builder<'_>) -> zbus::Result<Connection> {
     builder.method_timeout(PATIENCE).build()
 }

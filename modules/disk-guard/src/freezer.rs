@@ -108,6 +108,9 @@ pub struct Session {
 /// How a session connects to its manager.
 pub type Dial = fn() -> zbus::Result<Connection>;
 
+/// What a call says when its dial outlasted its patience.
+const UNCONNECTED: &str = "the session bus didn't connect within its patience";
+
 /// The session bus, as patient as every connection the guard makes.
 fn session_bus() -> zbus::Result<Connection> {
     crate::desktop::patient(zbus::blocking::connection::Builder::session()?)
@@ -151,23 +154,32 @@ impl Session {
     /// its own, and one still under way when the wait runs out is kept,
     /// for the next call to wait on in turn rather than dial again: at
     /// most one runs, and a bus slow to answer is taken up once it does.
+    /// A kept dial that failed, or ended without an answer, may have done
+    /// so long before, and says nothing of the bus now, so a fresh dial
+    /// takes what is left of the one patience both share.
     fn connect(&mut self) -> Result<Connection, String> {
-        let answer = if let Some(answer) = self.dialling.take() {
-            answer
-        } else {
-            let (answered, answer) = mpsc::channel();
-            let dial = self.dial;
-            std::thread::Builder::new()
-                .name("disk-guard-dial".to_owned())
-                .spawn(move || answered.send(dial()))
-                .map_err(|error| format!("the session bus wasn't dialled: {error}"))?;
-            answer
-        };
-        match answer.recv_timeout(crate::desktop::PATIENCE) {
+        let by = Instant::now() + crate::desktop::PATIENCE;
+        if let Some(kept) = self.dialling.take() {
+            match kept.recv_timeout(by.saturating_duration_since(Instant::now())) {
+                Ok(Ok(connection)) => return Ok(connection),
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    self.dialling = Some(kept);
+                    return Err(UNCONNECTED.to_owned());
+                }
+                Ok(Err(_)) | Err(mpsc::RecvTimeoutError::Disconnected) => {}
+            }
+        }
+        let (answered, answer) = mpsc::channel();
+        let dial = self.dial;
+        std::thread::Builder::new()
+            .name("disk-guard-dial".to_owned())
+            .spawn(move || answered.send(dial()))
+            .map_err(|error| format!("the session bus wasn't dialled: {error}"))?;
+        match answer.recv_timeout(by.saturating_duration_since(Instant::now())) {
             Ok(connected) => connected.map_err(|error| error.to_string()),
             Err(mpsc::RecvTimeoutError::Timeout) => {
                 self.dialling = Some(answer);
-                Err("the session bus didn't connect within its patience".to_owned())
+                Err(UNCONNECTED.to_owned())
             }
             Err(mpsc::RecvTimeoutError::Disconnected) => {
                 Err("the session bus's dial ended without an answer".to_owned())
