@@ -1,12 +1,51 @@
 # The readers of the outside sources this machine's cells sense (home.nix's
-# `readers`): what each reads its hosts with, and how often. It changes
-# only when what a reader may be told does, apart from how the node is run.
+# `readers`): what each reads its hosts with, how often, and the unit and
+# timer that make its rounds. It changes only when what a reader may be
+# told or how it runs does, apart from how the node is run.
+#
+# A reader is sense-reader (sense-reader/src/lib.rs): each round it asks
+# every realm's node what its cells sense of the source, runs the programs
+# named here for each host that holds some of it, and hands each node what
+# they found. GitHub's program is built in (changes-github/src/lib.rs),
+# wherever the machine has the broker it asks GitHub through.
 {
   config,
   lib,
+  pkgs,
+  # The mycelium every realm's node of this machine runs.
+  package,
+  # Each realm the machine has a node in.
+  realms,
 }:
 let
   cfg = config.jitsusama.mycelium;
+  inherit (cfg.readers) changes;
+  reader = pkgs.callPackage ./sense-reader/package.nix { };
+  github = pkgs.callPackage ./changes-github/package.nix { };
+  # Whether the machine opens any unit of `changes` to a cell: while it
+  # opens none, no node takes a sense of one, so there is nothing to read
+  # and no unit to run.
+  sensed = lib.any (lib.hasPrefix "changes/") (
+    cfg.senses.open ++ cfg.senses.fenced ++ cfg.senses.unfenced
+  );
+  # What the reader is told, from the store as the senses table is: a
+  # program by its path, and a credential by its name alone.
+  told = pkgs.writeText "sense-reader-changes.json" (
+    builtins.toJSON {
+      hosts = lib.mapAttrs (_: host: {
+        programs = map toString host.programs;
+        inherit (host) credential every;
+      }) changes.hosts;
+    }
+  );
+  credentials = lib.unique (
+    lib.filter (name: name != null) (lib.mapAttrsToList (_: host: host.credential) changes.hosts)
+  );
+  programs = lib.concatLists (lib.mapAttrsToList (_: host: host.programs) changes.hosts);
+  # The longest a round can take: a node has 15 s to say what is wanted
+  # and 30 s to take what was found, and a program a minute and a few
+  # seconds to be stopped (sense-reader/src/round.rs and run.rs).
+  longest = 30 + 45 * lib.length realms + 65 * lib.length programs;
   # A host is a part of the units it holds, `changes/HOST/...`, which
   # mycelium takes as 1 to 100 letters, digits, `.`, `_` and `-`, not only
   # dots and not opening with `-`; the name a machine gives one is lowercase.
@@ -87,6 +126,65 @@ in
         sense is `senses`' to say, not this option's: a reader reads with
         no more reach than the cells on its machine.
       '';
+    };
+  };
+
+  # GitHub's changes are read by the built-in program, before any other
+  # the machine names for github.com, on a machine with the GitHub broker:
+  # the program asks through the broker's token, which only reads, and so
+  # needs no credential of its own.
+  builtIn = lib.mkIf (config.systemd.user.sockets ? github-broker) {
+    "github.com".programs = lib.mkBefore [ (lib.getExe github) ];
+  };
+
+  inherit sensed;
+
+  # The reader's rounds, on a machine whose cells may sense a change.
+  units = {
+    services.sense-reader-changes = {
+      Unit.Description = "Reads the changes under review this machine's cells sense";
+      Service = {
+        Type = "oneshot";
+        ExecStart = lib.escapeShellArgs (
+          [
+            (lib.getExe reader)
+            "changes"
+            "--hosts"
+            "${told}"
+            "--mycelium"
+            (lib.getExe package)
+          ]
+          ++ lib.concatMap (realm: [
+            "--realm"
+            realm
+          ]) realms
+        );
+        # When each host was last read, and a folder a host for its
+        # programs' own marks, for the account alone.
+        StateDirectory = "sense-reader/changes";
+        StateDirectoryMode = "0700";
+        # A credential the account's store doesn't hold is skipped by
+        # systemd, and its host is then said unread by the reader.
+        LoadCredential = credentials;
+        TimeoutStartSec = "${toString longest}s";
+        # A node takes what was found only from the person's own login,
+        # outside every slice agents run in, so this is the account's
+        # daemons' slice. Its programs sign in as the person does, so
+        # nothing of the account is hidden from them.
+        Slice = "background.slice";
+      };
+    };
+    timers.sense-reader-changes = {
+      Unit.Description = "Reads the changes this machine's cells sense every ${toString changes.every} s";
+      Timer = {
+        OnStartupSec = "1min";
+        # Counted from a round's end, failed or not, so a slow round is
+        # never followed at once by the next and a host due every round
+        # is never a moment early for one.
+        OnUnitInactiveSec = "${toString changes.every}s";
+        AccuracySec = "1s";
+      };
+      Install.WantedBy = [ "timers.target" ];
     };
   };
 

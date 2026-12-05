@@ -3414,7 +3414,7 @@ onLinux {
         && told.hosts.forge.credential == "forge-token"
         && told.hosts.forge.every == 300
         && lib.length told.hosts.forge.programs == 2
-        && (reading { }).jitsusama.mycelium.readers.changes.hosts == { }
+        && removeAttrs (reading { }).jitsusama.mycelium.readers.changes.hosts [ "github.com" ] == { }
         &&
           lib.all (check: check.assertion)
             (reading { hosts."git.example".programs = [ "${program}" ]; }).assertions
@@ -3445,6 +3445,111 @@ onLinux {
         &&
           host.credential.type.description == "null or string matching the pattern [A-Za-z0-9][A-Za-z0-9._-]*"
         && host.every.type.description == "positive integer, meaning >0"
+      );
+
+  # The reader makes its rounds from a timer, on a Linux machine that opens
+  # a change to a cell's senses: while none is open no node takes a sense
+  # of one, so nothing is read and no machine carries a unit it can't use.
+  # The reader is told its hosts from the store, asks every realm's node,
+  # and runs outside every slice agents run in, since a node takes what
+  # was found from the person's own login alone. A host's credential is
+  # loaded by name, never written anywhere, and GitHub's own program comes
+  # first for github.com wherever the machine has the broker it asks
+  # through. The timer counts from a round's end, so a host due every
+  # round is never a moment early for one.
+  mycelium-changes-reader-makes-its-rounds =
+    holds "mycelium-changes-reader-makes-its-rounds"
+      "A Linux machine opening a change to its cells' senses has no reader on a timer counted from its last round's end, the reader isn't told its hosts from the store or doesn't ask every realm's node, runs in a slice agents run in, doesn't load a host's credential by name, GitHub's program isn't first for github.com on a machine with the broker or is named on a Mac, or a machine opening no change, or a Mac, has a reader."
+      (
+        let
+          forge = "/run/current-system/sw/bin/forge-changes";
+          sensing = both // {
+            senses.open = [ "changes/git.example/jsama" ];
+            readers.changes = {
+              every = 120;
+              hosts.forge = {
+                programs = [ forge ];
+                credential = "forge-token";
+              };
+              hosts."git.example".credential = "forge-token";
+              hosts."github.com".programs = [ forge ];
+            };
+          };
+          # The machine whole, for its own pkgs, and its account.
+          machine = bareNixos [
+            self.nixosModules.workstation
+            { home-manager.users.someone.jitsusama.mycelium = sensing; }
+          ];
+          home = account machine;
+          inherit (home.systemd.user) services timers;
+          service = services.sense-reader-changes.Service;
+          built = path: lib.getExe (machine.pkgs.callPackage path { });
+          github = built ./changes-github/package.nix;
+          hosts = home.jitsusama.mycelium.readers.changes.hosts;
+          told = machine.pkgs.writeText "sense-reader-changes.json" (
+            builtins.toJSON {
+              hosts = {
+                forge = {
+                  programs = [ forge ];
+                  credential = "forge-token";
+                  every = 60;
+                };
+                "git.example" = {
+                  programs = [ ];
+                  credential = "forge-token";
+                  every = 60;
+                };
+                "github.com" = {
+                  programs = [
+                    github
+                    forge
+                  ];
+                  credential = null;
+                  every = 60;
+                };
+              };
+            }
+          );
+          unread = settings: (linux settings).systemd.user;
+          hasReader =
+            user: user.services ? sense-reader-changes || (user.timers or { }) ? sense-reader-changes;
+        in
+        home.systemd.user.sockets ? github-broker
+        &&
+          lib.splitString " " (toString service.ExecStart) == [
+            (built ./sense-reader/package.nix)
+            "changes"
+            "--hosts"
+            "${told}"
+            "--mycelium"
+            (lib.getExe (lockedFor machine.pkgs.stdenv.hostPlatform.system))
+            "--realm"
+            "home"
+            "--realm"
+            "other"
+          ]
+        &&
+          hosts."github.com".programs == [
+            github
+            forge
+          ]
+        && service.Type == "oneshot"
+        && service.LoadCredential == [ "forge-token" ]
+        && service.StateDirectory == "sense-reader/changes"
+        && service.StateDirectoryMode == "0700"
+        && service.Slice == "background.slice"
+        # Two realms' nodes to ask and tell, and three programs to run.
+        && service.TimeoutStartSec == "315s"
+        && timers.sense-reader-changes.Timer.OnUnitInactiveSec == "120s"
+        && timers.sense-reader-changes.Install.WantedBy == [ "timers.target" ]
+        && !(services.sense-reader-changes ? Install)
+        # Nothing of `changes` open, or another source's units alone.
+        && !hasReader (unread both)
+        && !hasReader (unread (both // { senses.unfenced = [ "mail/inbox" ]; }))
+        && hasReader (unread (both // { senses.fenced = [ "changes/forge" ]; }))
+        # A Mac runs no reader, so GitHub's program isn't named on one.
+        && (mac sensing).jitsusama.mycelium.readers.changes.hosts."github.com".programs == [ forge ]
+        && !((mac sensing).launchd.agents ? sense-reader-changes)
       );
 
   # What a machine lends reaches its home realm's node from the store, as the
