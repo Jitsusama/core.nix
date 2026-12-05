@@ -150,14 +150,14 @@ mod tests {
 
     /// What the last hour kept: its `open` misses, with none told fixed
     /// or held caught.
-    fn last(open: &[String]) -> Option<Seen<'_>> {
+    fn last(open: &[String]) -> Seen<'_> {
         kept(open, &[], &[])
     }
 
     /// What the last hour kept: its `open` misses, those it `told` fixed
     /// and those it held `caught`.
-    fn kept<'a>(open: &'a [String], told: &'a [String], caught: &'a [String]) -> Option<Seen<'a>> {
-        Some(Seen { open, told, caught })
+    fn kept<'a>(open: &'a [String], told: &'a [String], caught: &'a [String]) -> Seen<'a> {
+        Seen { open, told, caught }
     }
 
     fn judged(key: &str, now: f64, target: Option<f64>) -> Measure {
@@ -190,7 +190,7 @@ mod tests {
                 misses(&text, &repos(), &merged, &BTreeSet::new()),
                 judged("map-cells", now, target),
             ];
-            held(&text, &mut hour, last(&was_open()));
+            held(&text, &mut hour, Some(last(&was_open())));
             assert_eq!(
                 hour[0].behind,
                 [format!(
@@ -208,7 +208,7 @@ mod tests {
             misses(&text, &repos(), &merged, &BTreeSet::new()),
             judged("map-cells", 0.0, Some(0.0)),
         ];
-        held(&text, &mut hour, last(&was_open()));
+        held(&text, &mut hour, Some(last(&was_open())));
         assert!(
             hour[0].behind.is_empty(),
             "a merged check whose measure judges and reads within target kept its miss: {:?}",
@@ -223,10 +223,10 @@ mod tests {
         let text = miss("core #5252 red-lines-falling: the red lines fall each week");
         let merged = BTreeSet::from([change("core", 5252)]);
         let mut hour = vec![misses(&text, &repos(), &merged, &BTreeSet::new())];
-        held(&text, &mut hour, last(&was_open()));
+        held(&text, &mut hour, Some(last(&was_open())));
         hour.push(judged("red-lines-falling", 2.0, Some(0.0)));
-        held(&text, &mut hour, last(&was_open()));
-        held(&text, &mut hour, last(&was_open()));
+        held(&text, &mut hour, Some(last(&was_open())));
+        held(&text, &mut hour, Some(last(&was_open())));
         assert_eq!(
             (hour[0].behind.clone(), hour[0].now),
             (
@@ -250,7 +250,7 @@ mod tests {
         );
         let merged = BTreeSet::from([change("core", 5252)]);
         let mut hour = vec![misses(&text, &repos(), &merged, &BTreeSet::new())];
-        held(&text, &mut hour, last(&was_open()));
+        held(&text, &mut hour, Some(last(&was_open())));
         assert_eq!(
             hour[0].behind,
             ["the cat waits · XY9H5C, though its check reports-unasked wasn't read this hour"],
@@ -261,7 +261,7 @@ mod tests {
             misses(&shouted, &repos(), &merged, &BTreeSet::new()),
             judged("map-cells", 0.0, None),
         ];
-        held(&shouted, &mut hour, last(&was_open()));
+        held(&shouted, &mut hour, Some(last(&was_open())));
         assert_eq!(
             hour[0].behind.len(),
             1,
@@ -277,7 +277,7 @@ mod tests {
             misses(&text, &repos(), &merged, &BTreeSet::new()),
             judged("pains-untaken", 2.0, Some(0.0)),
         ];
-        held(&text, &mut hour, last(&was_open()));
+        held(&text, &mut hour, Some(last(&was_open())));
         assert_eq!(
             hour[0].behind,
             ["the cat waits · XY9H5C, though its check pains-untaken still finds it"],
@@ -303,30 +303,30 @@ mod tests {
         let was_held = [held_line.to_owned()];
         let held_open = vec![held_line];
         for (what, seen, behind) in [
-            ("told it fixed", kept(&other, &told, &[]), vec![]),
+            ("told it fixed", Some(kept(&other, &told, &[])), vec![]),
             (
                 "held it caught by its check",
-                kept(&other, &[], &caught),
+                Some(kept(&other, &[], &caught)),
                 vec![],
             ),
             ("kept nothing that reads", None, vec![]),
             (
                 "neither listed, told nor caught it",
-                last(&other),
+                Some(last(&other)),
                 held_open.clone(),
             ),
             // As the hours before a caught miss named its check kept it.
             (
                 "held it caught by its name alone",
-                kept(&other, &[], &told),
+                Some(kept(&other, &[], &told)),
                 held_open.clone(),
             ),
             (
                 "held it caught by another check",
-                kept(&other, &[], &by_another),
+                Some(kept(&other, &[], &by_another)),
                 held_open.clone(),
             ),
-            ("held it open", last(&was_held), held_open.clone()),
+            ("held it open", Some(last(&was_held)), held_open.clone()),
         ] {
             let mut hour = vec![
                 misses(&text, &repos(), &merged, &BTreeSet::new()),
@@ -364,7 +364,7 @@ mod tests {
                 misses(&text, &repos(), &merged, &BTreeSet::new()),
                 judged("map-cells", 2.0, Some(0.0)),
             ];
-            held(&text, &mut hour, last(&[]));
+            held(&text, &mut hour, Some(last(&[])));
             assert!(
                 hour[0].behind.is_empty(),
                 "a miss said none or closed, which no hour listed open, was held: {:?}",
@@ -384,7 +384,7 @@ mod tests {
             judged("cells-idle", 0.0, None),
             judged("map-cells", 2.0, Some(0.0)),
         ];
-        held(&text, &mut hour, last(&was_open()));
+        held(&text, &mut hour, Some(last(&was_open())));
         assert_eq!(
             (hour[0].behind.clone(), hour[0].now),
             (
@@ -405,7 +405,7 @@ mod tests {
             misses(&text, &repos(), &merged, &BTreeSet::new()),
             judged("clean:core-nix:long-files", 9.0, Some(0.0)),
         ];
-        held(&text, &mut hour, last(&was_open()));
+        held(&text, &mut hour, Some(last(&was_open())));
         assert!(
             hour[0].behind.is_empty(),
             "a zone's key, which no check names, held a miss: {:?}",
@@ -446,7 +446,7 @@ mod tests {
             judged("map-cells", 3.0, Some(0.0)),
             judged("reports-unasked", 0.0, Some(0.0)),
         ];
-        held(&words, &mut hour, last(&was_open()));
+        held(&words, &mut hour, Some(last(&was_open())));
         assert!(
             hour[0].behind.is_empty(),
             "a plain word, a key inside a longer word, or a judged key held a miss: {:?}",
@@ -457,7 +457,7 @@ mod tests {
             misses(&open, &repos(), &BTreeSet::new(), &BTreeSet::new()),
             judged("map-cells", 0.0, None),
         ];
-        held(&open, &mut hour, last(&was_open()));
+        held(&open, &mut hour, Some(last(&was_open())));
         assert_eq!(
             hour[0].behind,
             ["the cat waits · XY9H5C"],
