@@ -16070,6 +16070,8 @@ mod tests {
     // Kept apart, so the tests of machines made from demand don't grow
     // this file further.
     mod from_demand;
+    // Kept apart for the same reason: a line that reached nobody.
+    mod nowhere;
 
     /// How long the test waits on the node before failing. Each wait ends
     /// the moment what it waits for happens, so this only bounds a hang:
