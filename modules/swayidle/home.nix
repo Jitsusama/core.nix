@@ -86,12 +86,11 @@ let
   # Seconds from the last key or touch to each step of stepping away: no
   # one marked at the machine, the lock, and the screens going off.
   unmarked = 120;
-  # The mark goes with the session. A switch restarts swayidle-away while
-  # the session carries on, and a restart is no key or touch, so then the
-  # mark stays as it was.
-  sessionEnded = pkgs.writeShellScript "swayidle-away-session-ended" ''
-    ${lib.getExe' pkgs.systemd "systemctl"} --user is-active --quiet graphical-session.target ||
-      ${lib.getExe' pkgs.coreutils "rm"} -f "$1"
+  # What becomes of the mark once swayidle-away has ended, as
+  # watcher-ended.sh says, given the package it finds its programs in.
+  watcherEnded = pkgs.writeShellScript "swayidle-away-ended" ''
+    PATH=${lib.makeBinPath [ pkgs.coreutils ]}
+    ${builtins.readFile ./watcher-ended.sh}
   '';
   locked = 300;
   screensOff = 600;
@@ -129,18 +128,79 @@ in
   # sessions waits for it to stay away. Only a key or a touch makes the
   # mark: the start used to touch it as well, so every switch read as Joel
   # at the machine for two minutes, stopping what waited for him to be
-  # away (2026-11-11). A session ended has nobody.
+  # away (2026-11-11). So did its end, for a swayidle told to end by
+  # SIGTERM first runs what it holds for the next key, which here touches
+  # the mark (away.sh): it is ended by SIGHUP, which runs nothing. A
+  # watcher that died leaves the mark up (watcher-ended.sh), since it
+  # can't say Joel went away. One that hangs, or is stopped by hand, still
+  # leaves the mark as it last made it.
   systemd.user.services.swayidle-away = {
     Unit = {
       Description = "Locks the screen and turns the screens off as Joel steps away";
       PartOf = [ "graphical-session.target" ];
       After = [ "graphical-session.target" ];
       ConditionEnvironment = "WAYLAND_DISPLAY";
+      # Nothing else locks the screen as Joel steps away, and while none
+      # runs the mark stays up, so another is started however many have
+      # died. systemd's own limit is five starts in ten seconds, which
+      # left the unit failed once the display was gone for a second while
+      # its starts were back to back. Two seconds apart they no longer
+      # reach it by themselves, so the pause is what keeps it starting
+      # today; no limit keeps it so beside a switch's restarts, or should
+      # the pause shorten. The cost is that one which can never start
+      # doesn't end as a failed unit, so nothing that lists failed units
+      # names it: it shows as a unit starting over and over, in the
+      # journal, in cadence's count of units that loop and in health's of
+      # restarts, with the mark up and no lock the while.
+      StartLimitIntervalSec = 0;
     };
     Service = {
       ExecStart = "${lib.getExe away} ${toString unmarked} ${toString locked} ${toString screensOff}";
-      ExecStopPost = "${sessionEnded} ${here}";
+      ExecStopPost = "${watcherEnded} ${here}";
+      # What a switch's restart and a session's end stop it by: swayidle
+      # 1.9.1 catches SIGTERM, SIGINT and SIGUSR1 (its handle_signal), and
+      # SIGHUP ends it and all it started with nothing run. systemd counts
+      # it a clean end, as it does SIGTERM, so the mark stays as it was
+      # (watcher-ended.sh).
+      KillSignal = "SIGHUP";
+      # Nothing here needs time to stop, so one that outlasts its signal,
+      # as a swayidle that came to catch SIGHUP would, holds a switch or a
+      # session's end ten seconds and not systemd's ninety. It then ends
+      # as timed out, with the mark up.
+      TimeoutStopSec = 10;
       Restart = "always";
+      # Far enough apart that a display gone for a while costs a start
+      # and its few lines in the journal every two seconds and no more.
+      RestartSec = 2;
+    };
+    Install.WantedBy = [ "graphical-session.target" ];
+  };
+
+  # A session ended has nobody, so the mark goes with it. It is up as
+  # Joel signs out, from his last key; swayidle leaves cleanly as its
+  # compositor goes, so the mark stays up; and a watcher that dies in the
+  # stop, or starts once the compositor has gone and can't reach it, puts
+  # it up. swayidle-away can't take it down as it ends: a session being
+  # stopped reads as running until its units have stopped. So this stops
+  # once swayidle-away has, and takes the mark down last. A session's end
+  # is ordered by its target, which this starts before and swayidle-away
+  # after, so each stops on its side of the target's own stop. Starting before swayidle-away says it
+  # outright, which holds where the two are stopped without the target,
+  # and should this ever come to start after the target too. A switch
+  # that changes it leaves it be, since stopping it would take the mark
+  # down under Joel's hands; one that removes it, as a roll back past
+  # this would, stops it, and the mark is back at his next key.
+  systemd.user.services.mark-goes-with-the-session = {
+    Unit = {
+      Description = "Marks nobody at the machine once the session has ended";
+      PartOf = [ "graphical-session.target" ];
+      Before = [ "swayidle-away.service" ];
+      X-SwitchMethod = "keep-old";
+    };
+    Service = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStop = "${lib.getExe' pkgs.coreutils "rm"} -f ${here}";
     };
     Install.WantedBy = [ "graphical-session.target" ];
   };

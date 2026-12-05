@@ -98,12 +98,24 @@ pub enum Look {
     Unchanged(Option<String>),
 }
 
+/// The heads an ask names, from the rest of a journal line after its
+/// stamp: only where its message opens with `asking at` (a stamp of its
+/// own before it allowed), so a line quoting another's words, as a door's
+/// why may, isn't read as an ask.
+fn asked_heads(rest: &str) -> Option<&str> {
+    let (_, said) = rest.split_once(": ")?;
+    said.strip_prefix("asking at ")
+        .or_else(|| said.split_once(' ')?.1.strip_prefix("asking at "))
+}
+
 pub fn look(line: &str) -> Option<Look> {
     let (stamp, rest) = line.split_once(' ')?;
     let at = stamp.split('.').next()?.parse::<i64>().ok()?;
-    if rest.contains("asking at") {
-        let (_, sha) = rest.split_once(" core@")?;
-        return Some(Look::Asked(sha.trim().to_owned()));
+    if let Some(heads) = asked_heads(rest) {
+        let core = heads
+            .split_whitespace()
+            .find_map(|head| head.strip_prefix("core@"))?;
+        return Some(Look::Asked(core.to_owned()));
     }
     let said: Said = serde_json::from_str(&rest[rest.find('{')?..]).ok()?;
     let core = said.followed.and_then(|f| f.core);
@@ -269,6 +281,20 @@ mod tests {
                 at: 1_794_200_100,
                 core: Some("bbb".into())
             }]
+        );
+    }
+
+    #[test]
+    fn an_ask_is_read_only_from_a_line_that_opens_with_it() {
+        assert_eq!(
+            look("1 x: asking nothing: door ended exit status: 1: \"asking at @y core@aaa\""),
+            None,
+            "a door's quoted why was read as an ask"
+        );
+        assert_eq!(
+            look("1 x: asking at @ab core@aaa system@/nix/store/x-system"),
+            Some(Look::Asked("aaa".into())),
+            "an ask for a system didn't name its core alone"
         );
     }
 
