@@ -202,8 +202,9 @@ def thread_stats(proc: Path, started: int) -> dict[int, str]:
     stats: dict[int, str] = {}
     for pid in started_by(proc, started):
         with contextlib.suppress(FileNotFoundError, ProcessLookupError):
-            for thread in (proc / str(pid) / "task").iterdir():
-                # One gone as this read is none to hold or count.
+            # In the order of their names, so what a read gives never turns on the folder's.
+            for thread in sorted((proc / str(pid) / "task").iterdir()):
+                # One gone as this read is none to hold, and the threads after it still are.
                 with contextlib.suppress(FileNotFoundError, ProcessLookupError):
                     stats[int(thread.name)] = (thread / "stat").read_text(errors="replace")
     return stats

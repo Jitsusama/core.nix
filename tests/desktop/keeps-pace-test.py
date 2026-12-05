@@ -111,9 +111,11 @@ SERVERS_OWN = 64
 QEMU = 67
 STRANGER = 71
 ENDED = 80
-# A second thread of QEMU, a process whose name is no text, the flags of a thread the kernel
-# lets be held, and the minor faults each planted thread has taken.
+# A second thread of QEMU, one gone from its folder and named before QEMU's own, a process
+# whose name is no text, the flags of a thread the kernel lets be held, and the minor faults
+# each planted process says it has taken and its one thread says of itself.
 QEMUS_WORKER = 68
+QEMUS_GONE = 66
 NAMELESS = 90
 HOLDABLE = 4194560
 FAULTED = 250
@@ -578,10 +580,14 @@ def test_a_process_ending_after_the_walk_is_passed_over(
 ) -> None:
     """One alive as /proc was walked and gone at the next read fails neither read.
 
-    The kernel answers no such process then, for the virtiofsd's memory and its thread here.
+    The kernel answers no such process then, here for the virtiofsd's memory and for QEMU's
+    first thread, whose second is still read.
     """
+    worker = proc / str(QEMU) / "task" / str(QEMUS_WORKER)
+    worker.mkdir()
+    (worker / "stat").write_text(ALLOWED)
     read = Path.read_text
-    gone = (f"/{SERVER}/numa_maps", f"/{SERVER}/task/{SERVER}/stat")
+    gone = (f"/{SERVER}/numa_maps", f"/{QEMU}/task/{QEMU}/stat")
 
     def ended(path: Path, *, errors: str | None = None) -> str:
         if str(path).endswith(gone):
@@ -593,12 +599,16 @@ def test_a_process_ending_after_the_walk_is_passed_over(
     mapped = memory_of(proc, STARTER)
     assert list(mapped) == [f"qemu-system-x86 ({QEMU})"], f"the VM's memory read as {mapped}"
     threads = sorted(threads_of(proc, STARTER))
-    assert threads == [STARTER, SERVERS_OWN, QEMU], f"the VM's threads read {threads}"
+    kept = [STARTER, SERVER, SERVERS_OWN, QEMUS_WORKER]
+    assert threads == kept, f"the VM's threads read {threads}"
 
 
 def test_a_thread_or_a_process_gone_from_the_folders_is_passed_over(proc: Path) -> None:
-    """A thread's folder left with no line, and a process's with no threads, fail no read."""
-    (proc / str(QEMU) / "task" / str(QEMUS_WORKER)).mkdir()
+    """A thread's folder left with no line, and a process's with no threads, fail no read.
+
+    The thread's is met before QEMU's own, which is still read.
+    """
+    (proc / str(QEMU) / "task" / str(QEMUS_GONE)).mkdir()
     (proc / str(LEAVING)).mkdir()
     (proc / str(LEAVING) / "stat").write_text(f"{LEAVING} (worker) S {QEMU} 0 0 0 -1 0 0 0")
     threads = sorted(threads_of(proc, STARTER))
