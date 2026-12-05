@@ -19,7 +19,7 @@ use rustix::fs::{Mode, OFlags};
 use rustix::process::{Pid, Signal};
 use serde::{Deserialize, Serialize};
 
-use super::{again, ending, fenced, gone, held, next, reached, socket, steers, wake};
+use super::{RECORD_MOST, again, ending, fenced, gone, held, next, reached, socket, steers, wake};
 
 /// How long a held program and its holder have, once told to end, to
 /// save what they hold and go before they are killed.
@@ -135,13 +135,27 @@ pub enum Ending {
 /// # Errors
 ///
 /// When nothing is held as `id`, when its holder no longer answers (its
-/// record and socket are then taken away, nothing signalled), or when
-/// its record or socket can't be taken away.
+/// record and socket are then taken away, nothing signalled), when its
+/// record is longer than is read while its holder answers (nothing is
+/// then signalled or taken away), or when its record or socket can't
+/// be taken away.
 pub fn end(dir: &Path, id: &str, grace: Duration) -> io::Result<Ending> {
     let Some(one) = held(dir).into_iter().find(|one| one.id == id) else {
         // A holder killed outright is no longer listed, but what it
         // left still says it holds the session.
         if left_behind(dir, id) {
+            // Nor is one whose record is longer than is read, which may
+            // well run: what it names can't be told, and its record and
+            // socket gone would leave its program where nothing finds it.
+            if let Some(long) = longer(dir, id)
+                && std::os::unix::net::UnixStream::connect(socket(dir, id)).is_ok()
+            {
+                return Err(io::Error::other(format!(
+                    "the record of {id} is {long} bytes, longer than the {RECORD_MOST} read \
+                     of one, and its holder still answers, so nothing is signalled and \
+                     nothing of it is taken away"
+                )));
+            }
             take_away(dir, id)?;
             return Err(io::Error::new(
                 io::ErrorKind::NotFound,
@@ -224,6 +238,14 @@ fn mark(dir: &Path, id: &str, program: Option<Pid>) {
 fn left_behind(dir: &Path, id: &str) -> bool {
     let an_id = (1..=64).contains(&id.len()) && id.bytes().all(|byte| byte.is_ascii_alphanumeric());
     an_id && (dir.join(format!("{id}.json")).exists() || socket(dir, id).exists())
+}
+
+/// How long the record of the hold `id` in `dir` is, where it is a
+/// plain file longer than is read of one; `id` being one
+/// [`left_behind`] took.
+fn longer(dir: &Path, id: &str) -> Option<u64> {
+    let record = fs::symlink_metadata(dir.join(format!("{id}.json"))).ok()?;
+    (record.is_file() && record.len() > RECORD_MOST).then_some(record.len())
 }
 
 /// Takes away the record and socket of the hold `id` in `dir`, and every

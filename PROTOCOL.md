@@ -10768,7 +10768,11 @@ and what that machine answers may be that it holds the id no longer.
 A machine sent an end is waited on for the hold's ten seconds and
 the thirty a steer is answered in; one silent past that may still
 end it. A holder that no longer answers on its socket has
-its stale record taken away, and nothing it names is signalled. The
+its stale record taken away, and nothing it names is signalled. One
+whose record is longer than is read (below), so that what it names
+can't be told, is refused its end while its holder answers there,
+nothing signalled and nothing of it taken away; once nothing
+answers, what it left goes as a stale record does. The
 program's process group is told to end (`TERM`) and has ten seconds,
 then its holder is told; what still runs is killed, and the answer's
 `ending` says which, `gently` or `killed`. Its record and socket go,
@@ -10786,7 +10790,10 @@ holder still runs, and `mycelium holds <id>` prints one. A record is
 read only as a plain file of at most 8 MiB, opened without waiting
 and through no link: a pipe, a link or a file that goes on, left
 among the records, is passed over as one that doesn't parse is,
-wherever what is held is listed. Each start of
+wherever what is held is listed. A record passed over for its
+length is named in the log of whatever read it, once for each
+record while that process runs, since its holder may well run and
+stands in no list meanwhile. Each start of
 the program, the first and every one after a park, has the person's
 environment as their service manager has it then (systemd's user
 manager's `Environment`, read with `busctl`), over the one its holder
