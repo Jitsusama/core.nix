@@ -10350,6 +10350,52 @@ mod tests {
         );
     }
 
+    // What a worker sent was forgotten as soon as the ledger named its
+    // key at all: one taken away here before, which the ledger keeps as
+    // deleted, was dropped at the first look, before the watch told of
+    // the copy just written, so the look that found it never entered
+    // that the worker holds it and a large bundle was withheld back.
+    #[test]
+    fn a_file_a_worker_sent_waits_for_the_look_that_finds_it() {
+        let (skiff, tern) = given_to_tern();
+        let key = format!("scratch/{HANDOVER}/gates/{GATED}/gate.bundle");
+        let sent = content(b"a bundle\n").hash;
+        let mut near = skiff.exchange(&tern).for_worker();
+        let ledgers = skiff.places.ledgers();
+        let waits = |near: &Exchange| {
+            let sent = near.sent_here.get(QUEST);
+            sent.and_then(|sent| sent.get(&key)).cloned()
+        };
+        let looks = |near: &mut Exchange, hash: Option<&str>, found: bool| {
+            let sent_now = [(key.clone(), sent.clone())].into();
+            near.sent_here.insert(QUEST.to_owned(), sent_now);
+            let mut ledger = Ledger::default();
+            let entry = ledger.files.entry(key.clone()).or_default();
+            entry.hash = hash.map(str::to_owned);
+            let mut changed: BTreeSet<String> = found.then(|| key.clone()).into_iter().collect();
+            near.sent_held(&ledgers, QUEST, Arc::new(ledger), &mut changed)
+                .expect("looked");
+            waits(near)
+        };
+
+        assert_eq!(
+            looks(&mut near, None, false),
+            Some(sent.clone()),
+            "one the ledger names deleted waits for the look that finds it"
+        );
+        let other = content(b"another\n").hash;
+        assert_eq!(
+            looks(&mut near, Some(&other), false),
+            Some(sent.clone()),
+            "as does one the ledger holds as it was before, no look having found it"
+        );
+        assert_eq!(
+            looks(&mut near, Some(&other), true),
+            None,
+            "while one a look found changed from what was sent is waited for no longer"
+        );
+    }
+
     /// The id of the lend these tests' workers ask for.
     const LENT: &str = "89abcdef0123456789abcdef0123456789abcdef";
 
