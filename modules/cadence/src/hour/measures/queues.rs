@@ -357,7 +357,8 @@ fn gone(last: &str) -> Measure {
 /// once and is kept as `now`, so the silence runs from here and ends.
 fn sent(text: &str, now: i64, kept: &mut Sent) -> Measure {
     let read = used(text, now);
-    let kept_ahead = kept.left.max(kept.away) > Some(now);
+    // REDMUT
+    let kept_ahead = kept.left.max(kept.away) > Some(now + DAY);
     let by_now = |at: Option<i64>| at.map(|at| at.min(now));
     kept.left = by_now(kept.left).max(read.left);
     kept.away = by_now(kept.away).max(read.away);
