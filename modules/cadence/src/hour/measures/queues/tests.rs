@@ -123,6 +123,97 @@ fn only_a_vm_runs_send_counts_against_the_vm_runs_target() {
 }
 
 #[test]
+fn the_sends_say_how_long_ago_their_last_vm_run_ended() {
+    let records = |sends: &str| {
+        let read = Records {
+            outcomes: None,
+            sends: Some(sends),
+            landed: None,
+            aboard: None,
+        };
+        found(&queues(&read, NOW), "sends").says.clone()
+    };
+    // Two VM runs, the later 23 hours ago, and a quick send a minute ago,
+    // which is no VM run's end.
+    let old = [
+        send(NOW - 23 * 3600 - 59, "vm-12", 450),
+        send(NOW - 23 * 3600 - 600, "vm-11", 30),
+        send(NOW - 60, "nearby", 0),
+    ]
+    .join("\n");
+    assert_eq!(
+        records(&old),
+        "p90 seconds waiting for a VM run's builder (median 240, worst 450; 2 ended in a day, \
+         the last 23 h ago, few waits)",
+        "waits about to age out weren't said to be old"
+    );
+    let fresh = send(NOW - 119 * 60 - 59, "vm-12", 30);
+    assert!(
+        records(&fresh).contains("1 ended in a day, the last 119 min ago,"),
+        "under two hours is said in minutes: {}",
+        records(&fresh)
+    );
+}
+
+#[test]
+fn sends_no_send_has_written_in_a_day_are_judged_by_nothing_and_answer_their_ask() {
+    let read = |sends: &str| {
+        let records = Records {
+            outcomes: None,
+            sends: Some(sends),
+            landed: None,
+            aboard: None,
+        };
+        queues(&records, NOW)
+    };
+    // The last line of any kind is a day and an hour old; one ahead of the
+    // hour is no word of when the record was written.
+    let stale = [
+        send(NOW - DAY - 3600, "nearby", 0),
+        send(NOW - 2 * DAY, "vm-12", 450),
+        send(NOW + 60, "vm-12", 5),
+    ]
+    .join("\n");
+    let measures = read(&stale);
+    let sent = found(&measures, "sends");
+    assert_eq!(
+        (sent.says.as_str(), sent.target, sent.owner.as_str()),
+        (
+            "seconds waiting for a VM run's builder: none sent from here in a day, its record \
+             last written 25 h ago",
+            None,
+            KEEPER
+        ),
+        "a record nothing writes was judged, or didn't say when it was last written"
+    );
+    assert!(
+        answered("queue:sends", &measures),
+        "an ask of sends nothing sends any more stayed open"
+    );
+    let empty = read("not a line\n");
+    let sent = found(&empty, "sends");
+    assert!(
+        sent.says
+            .ends_with(": none sent from here in a day, its record empty")
+            && answered("queue:sends", &empty),
+        "a record holding no line wasn't said empty, or kept its ask: {sent:?}"
+    );
+    // Written on the day's edge, it is unsent; a second inside, with no VM
+    // run, it is quiet, which keeps its ask, as a wedged VM run reads so.
+    let edge = read(&send(NOW - DAY, "nearby", 0));
+    assert!(
+        found(&edge, "sends").says.contains(UNSENT),
+        "a record last written a day ago was read as written within it"
+    );
+    let quiet = read(&send(NOW - DAY + 1, "nearby", 0));
+    let sent = found(&quiet, "sends");
+    assert!(
+        sent.says.ends_with(QUIET) && !answered("queue:sends", &quiet),
+        "sends that still end beside no VM run answered the ask: {sent:?}"
+    );
+}
+
+#[test]
 fn a_riders_wait_counts_from_boarding_and_one_still_aboard_counts_so_far() {
     let landed = [
         // Three riders landed in one run: one boarded 35 minutes before,
@@ -332,6 +423,10 @@ fn a_queues_ask_is_answered_back_in_and_held_while_quiet_or_unread_the_trains_to
         "an unread record answered the ask"
     );
     assert!(answered(key, &[]), "a queue gone from the hour is answered");
+    assert!(
+        answered(key, &[queue(&format!("x{UNSENT}, y"), 0.0, None)]),
+        "sends nothing sends any more kept their ask"
+    );
     let idle = Measure {
         key: "queue:trains".to_owned(),
         ..queue(&format!("x{QUIET}"), 0.0, None)

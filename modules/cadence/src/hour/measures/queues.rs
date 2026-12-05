@@ -25,6 +25,15 @@
 //! Each is judged by its p90 however few its waits: with fewer than
 //! seventeen that is the worst or the second worst, so the card says they
 //! were few, but a stuck wait on a quiet day was still waited.
+//!
+//! The sends' record is the one that can go unwritten for good: a machine
+//! whose VM runs go to a room sends none from here, and its last waits
+//! age out of the day past their target with nothing to bring them back.
+//! So where no send of any kind has written the record within the day,
+//! the row says none is sent from here and when the record was last
+//! written, and its ask is answered; a VM run wedged beside sends that
+//! still end is quiet, and keeps it. A judged row says how long ago its
+//! last VM run ended, so waits about to age out aren't read as the hour's.
 
 use super::{Class, Measure, count, lines, seconds};
 use crate::stats::spread;
@@ -41,6 +50,11 @@ pub const QUIET: &str = ": none through in a day";
 /// Said after a queue whose record couldn't be read: it says nothing, and
 /// its ask stays open, since the hour can't tell.
 pub const UNREAD: &str = " (its record unread)";
+
+/// Said of the sends where no send of any kind has written their record
+/// within the day: none is sent from this machine, so the queue asks no
+/// one, and an ask filed for it is answered.
+pub const UNSENT: &str = ": none sent from here in a day";
 
 const DAY: i64 = 86_400;
 
@@ -148,8 +162,17 @@ fn turns(outcomes: &str, kind: &str, now: i64) -> Passed {
     }
 }
 
+/// `seconds` as the card says a span: minutes under two hours, then hours.
+fn span(seconds: i64) -> String {
+    if seconds < 2 * 3600 {
+        format!("{} min", seconds / 60)
+    } else {
+        format!("{} h", seconds / 3600)
+    }
+}
+
 /// Each VM run's wait in nix-offload's `sends` that ended within the day
-/// before `now`.
+/// before `now`, its flow saying how long ago the last of them ended.
 fn sends(text: &str, now: i64) -> Passed {
     let ended: Vec<serde_json::Value> = lines(text)
         .filter(|line| line["on"].as_str().is_some_and(|on| on.contains("vm")))
@@ -164,12 +187,43 @@ fn sends(text: &str, now: i64) -> Passed {
         .filter_map(|line| line["waited"].as_f64())
         .collect();
     let through = ended.len();
-    let flow = format!("{through} ended in a day");
+    // Each line kept has its time, so only none ended leaves no last, and
+    // a flow nothing says.
+    let last = ended.iter().filter_map(|line| line["at"].as_i64()).max();
+    let flow = format!(
+        "{through} ended in a day, the last {} ago",
+        span(now - last.unwrap_or(now))
+    );
     Passed {
         waits,
         through,
         flow,
     }
+}
+
+/// When nix-offload's `sends` were last written by `now`: the time of
+/// their newest line, a send of any kind, or none where they hold no line.
+fn written(text: &str, now: i64) -> Option<i64> {
+    lines(text)
+        .filter_map(|line| line["at"].as_i64())
+        .filter(|at| *at <= now)
+        .max()
+}
+
+/// The sends' measure from their record `text`: where no send of any kind
+/// wrote it within the day before `now`, that none is sent from here and
+/// when it was last written, unjudged; else as [`measure`] has its VM
+/// runs.
+fn sent(text: &str, now: i64) -> Measure {
+    let last = match written(text, now) {
+        Some(at) if at > now - DAY => return measure(&SENDS, Some(sends(text, now))),
+        Some(at) => format!(", its record last written {} ago", span(now - at)),
+        None => ", its record empty".to_owned(),
+    };
+    unjudged(
+        &SENDS,
+        format!("seconds waiting for {}{UNSENT}{last}", SENDS.name),
+    )
 }
 
 /// Each rider's wait on the train: each still `aboard`, by when it
@@ -217,12 +271,9 @@ fn trains(landed: &str, aboard: &[i64], now: i64) -> Passed {
     }
 }
 
-/// The measure of `queue` from what its record held over the day: none
-/// read says so, unjudged; nothing through says so, unjudged; work through
-/// with no wait said says so, unjudged; else its p90 against its target,
-/// said to be of few waits below [`P90_FROM`].
-fn measure(queue: &Queue, waits: Option<Passed>) -> Measure {
-    let unjudged = |says: String| Measure {
+/// `queue`'s measure saying `says` and judged by nothing.
+fn unjudged(queue: &Queue, says: String) -> Measure {
+    Measure {
         key: format!("{QUEUE}{}", queue.key),
         class: Class::Queues,
         says,
@@ -230,28 +281,34 @@ fn measure(queue: &Queue, waits: Option<Passed>) -> Measure {
         target: None,
         owner: queue.owner.to_owned(),
         behind: Vec::new(),
-    };
+    }
+}
+
+/// The measure of `queue` from what its record held over the day: none
+/// read says so, unjudged; nothing through says so, unjudged; work through
+/// with no wait said says so, unjudged; else its p90 against its target,
+/// said to be of few waits below [`P90_FROM`].
+fn measure(queue: &Queue, waits: Option<Passed>) -> Measure {
     let Some(Passed {
         waits,
         through,
         flow,
     }) = waits
     else {
-        return unjudged(format!("p90 seconds waiting for {}{UNREAD}", queue.name));
+        let says = format!("p90 seconds waiting for {}{UNREAD}", queue.name);
+        return unjudged(queue, says);
     };
     if through == 0 {
-        return unjudged(format!("seconds waiting for {}{QUIET}", queue.name));
+        return unjudged(queue, format!("seconds waiting for {}{QUIET}", queue.name));
     }
     let Some(s) = spread(&waits) else {
-        return unjudged(format!(
-            "seconds waiting for {}: {flow}, no wait said",
-            queue.name
-        ));
+        let says = format!("seconds waiting for {}: {flow}, no wait said", queue.name);
+        return unjudged(queue, says);
     };
     let judged = |now: f64, says: String| Measure {
         now,
         target: Some(queue.target),
-        ..unjudged(says)
+        ..unjudged(queue, says)
     };
     let few = if waits.len() < P90_FROM {
         ", few waits"
@@ -288,7 +345,8 @@ pub fn queues(read: &Records, now: i64) -> Vec<Measure> {
     vec![
         measure(&WALKS, read.outcomes.map(|o| turns(o, "world-walk", now))),
         measure(&BUILDS, read.outcomes.map(|o| turns(o, "build", now))),
-        measure(&SENDS, read.sends.map(|s| sends(s, now))),
+        read.sends
+            .map_or_else(|| measure(&SENDS, None), |text| sent(text, now)),
         measure(&TRAINS, train),
     ]
 }
@@ -306,15 +364,15 @@ pub fn worst(measures: &[Measure]) -> Option<&Measure> {
 }
 
 /// Whether the ask filed for the queue keyed `key` is answered: its p90
-/// back in, or the queue gone from the hour, as its ask invites. One
-/// quiet, unread or unjudged keeps it open, since none says the wait came
-/// back.
+/// back in, the queue gone from the hour, as its ask invites, or its
+/// record [`UNSENT`], with nothing left to wait in it. One quiet, unread
+/// or unjudged keeps it open, since none says the wait came back.
 #[must_use]
 pub fn answered(key: &str, measures: &[Measure]) -> bool {
     measures
         .iter()
         .find(|m| m.key == key)
-        .is_none_or(|m| m.target.is_some() && m.past().is_none())
+        .is_none_or(|m| m.says.contains(UNSENT) || (m.target.is_some() && m.past().is_none()))
 }
 
 #[cfg(test)]
