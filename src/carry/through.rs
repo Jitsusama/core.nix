@@ -71,9 +71,13 @@ pub struct Through {
     /// session: what a start's mark says the start was of, whatever
     /// stands at the done file's name once the start has answered.
     read: BTreeMap<String, String>,
-    /// The done files this carry said start nothing ([`strays`]), each
-    /// said once: no more than [`STRAYS_SAID`].
+    /// The names of the done files this carry said start nothing
+    /// ([`Stray`]), each said once, whatever its why becomes: no more
+    /// than [`STRAYS_SAID`].
     strays: BTreeSet<String>,
+    /// The sessions whose done files [`Hands::done`] last found but
+    /// couldn't read as a carry's, each with why.
+    unread: Vec<(String, String)>,
 }
 
 impl Through {
@@ -103,6 +107,7 @@ impl Through {
             began: jiff::Timestamp::now(),
             read: BTreeMap::new(),
             strays: BTreeSet::new(),
+            unread: Vec::new(),
         }
     }
 
@@ -232,18 +237,28 @@ impl Hands for Through {
     }
 
     fn done(&mut self) -> Result<Vec<Done>, String> {
-        let read = unstarted(&self.handover)?;
+        let Handed {
+            unstarted: read,
+            strays,
+        } = handed(&self.handover)?;
+        self.unread.clear();
         // Said once a carry, which looks at its handover every while.
-        for stray in strays(&self.handover) {
-            if self.strays.len() < STRAYS_SAID && self.strays.insert(stray.clone()) {
-                said!("mycelium: {stray}");
+        for stray in strays {
+            if self.strays.len() < STRAYS_SAID && self.strays.insert(stray.named.clone()) {
+                said!("mycelium: {}", stray.line(&self.handover));
             }
+            let unread = stray.unread.map(|session| (session, stray.why));
+            self.unread.extend(unread);
         }
         self.read = read
             .iter()
             .map(|(one, hash)| (one.session.clone(), hash.clone()))
             .collect();
         Ok(read.into_iter().map(|(one, _)| one).collect())
+    }
+
+    fn unread(&mut self) -> Vec<(String, String)> {
+        self.unread.clone()
     }
 
     fn started(&mut self, one: &Done, to: &str) -> Result<(), String> {
@@ -648,27 +663,79 @@ pub fn left(handover: &Path, session: &str, since: jiff::Timestamp) -> bool {
         .is_some_and(|changed| changed >= since)
 }
 
-/// The done files in `handover` whose sessions haven't started on another
-/// machine since they were written, by session, each with the hash of
-/// what it held as it was read here.
+/// The done files in `handover` not yet started ([`Handed`]), as the
+/// tests of its reading ask for them.
+#[cfg(test)]
+fn unstarted(handover: &Path) -> Result<Vec<(Done, String)>, String> {
+    handed(handover).map(|handed| handed.unstarted)
+}
+
+/// What a handover's done files hold for a carry, each read once a
+/// look, so what is carried and what is said are of the same file.
 ///
 /// One whose start no mark could be named for is passed over, so
-/// nothing of it starts ([`strays`] says each): its mark is named for
-/// the session it says and looked for at the name it is filed under,
-/// so where the two differ, or the name holds a control character,
-/// none would ever stand for it and every carry would start its
-/// session again. So is one that can't be read or holds no carry's
-/// done file, which anything writing in a handover can leave there.
-/// Each is passed over rather than refused, since a carry reads its
-/// handover after its sessions were told, and one failing then leaves
-/// them ended here with none started.
-fn unstarted(handover: &Path) -> Result<Vec<(Done, String)>, String> {
+/// nothing of it starts: its mark is named for the session it says
+/// and looked for at the name it is filed under, so where the two
+/// differ, or the name holds a control character, none would ever
+/// stand for it and every carry would start its session again. So is
+/// one that can't be read or holds no carry's done file, which
+/// anything writing in a handover can leave there. Each is passed over
+/// rather than refused, since a carry reads its handover after its
+/// sessions were told, and one failing then leaves them ended here
+/// with none started; one a session this carry told is filed as
+/// fails it all the same ([`Hands::unread`]), as nothing of that
+/// session will start.
+struct Handed {
+    /// Those whose sessions haven't started on another machine since
+    /// they were written, by session, each with the hash of what it
+    /// held as it was read here.
+    unstarted: Vec<(Done, String)>,
+    /// Those passed over, nothing starting from them, by name.
+    strays: Vec<Stray>,
+}
+
+/// A done file nothing starts from.
+struct Stray {
+    /// The file's name.
+    named: String,
+    /// Why nothing of it starts.
+    why: String,
+    /// The session it is filed as, where what it holds couldn't be
+    /// read as a carry's done file.
+    unread: Option<String>,
+}
+
+impl Stray {
+    /// What is said of it, a done file in `handover`. Its name is
+    /// another's words, so it is escaped and cut ([`escaped_and_cut`]).
+    fn line(&self, handover: &Path) -> String {
+        format!(
+            "{} in {} starts nothing, since {}: move it out of the handover",
+            escaped_and_cut(&self.named, STRAY_NAMED),
+            handover.display(),
+            self.why
+        )
+    }
+}
+
+/// Why nothing starts from a done file, and whether that is because
+/// what it holds couldn't be read as a carry's done file.
+struct Unfit {
+    why: String,
+    unread: bool,
+}
+
+/// Reads the done files in `handover` ([`Handed`]).
+fn handed(handover: &Path) -> Result<Handed, String> {
     let entries = match fs::read_dir(handover) {
         Ok(entries) => entries,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            let (unstarted, strays) = (Vec::new(), Vec::new());
+            return Ok(Handed { unstarted, strays });
+        }
         Err(error) => return Err(format!("{}: {error}", handover.display())),
     };
-    let mut done = Vec::new();
+    let (mut unstarted, mut strays) = (Vec::new(), Vec::new());
     for entry in entries.flatten() {
         let path = entry.path();
         let named = path.file_name().and_then(OsStr::to_str).unwrap_or("");
@@ -676,15 +743,62 @@ fn unstarted(handover: &Path) -> Result<Vec<(Done, String)>, String> {
             continue;
         };
         // Before it is read: what such a name holds is no carry's.
-        if !names_a_mark(session) {
-            continue;
-        }
-        if let Some(Ok(one)) = read_done(handover, &path, session) {
-            done.push(one);
+        let read = if names_a_mark(session) {
+            read_done(handover, &path, session)
+        } else {
+            let why = "its name is no session's that a mark of its start could be named for";
+            let (why, unread) = (why.to_owned(), false);
+            Some(Err(Unfit { why, unread }))
+        };
+        match read {
+            None => {}
+            Some(Ok(one)) => unstarted.push(one),
+            Some(Err(Unfit { why, unread })) => strays.push(Stray {
+                named: named.to_owned(),
+                why,
+                unread: unread.then(|| session.to_owned()),
+            }),
         }
     }
-    done.sort_by(|(one, _), (other, _)| one.session.cmp(&other.session));
-    Ok(done)
+    unstarted.sort_by(|(one, _), (other, _)| one.session.cmp(&other.session));
+    strays.sort_by(|one, other| one.named.cmp(&other.named));
+    Ok(Handed { unstarted, strays })
+}
+
+/// The most of a done file a carry reads, as the link reads no more of
+/// one to see what it names.
+const DONE_LARGEST: u64 = 1 << 20;
+
+/// What the done file at `path` holds, or why it can't be read. It is
+/// opened never through a link and without waiting on a writer, what
+/// was opened is what is judged, and no more than [`DONE_LARGEST`]
+/// bytes of a file are read, so nothing left at a done file's name, a
+/// pipe or a link to what never ends included, holds a carry or floods
+/// it.
+fn done_read(path: &Path) -> Result<String, String> {
+    use io::Read;
+    use rustix::fs::OFlags;
+    let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
+    let opened = rustix::fs::open(path, flags, rustix::fs::Mode::empty())
+        .map_err(|error| format!("it can't be read ({error})"))?;
+    let file = fs::File::from(opened);
+    let kind = file
+        .metadata()
+        .map_err(|error| format!("it can't be read ({error})"))?;
+    if !kind.is_file() {
+        return Err("it is no file".to_owned());
+    }
+    let mut read = String::new();
+    file.take(DONE_LARGEST + 1)
+        .read_to_string(&mut read)
+        .map_err(|error| format!("it can't be read ({error})"))?;
+    if u64::try_from(read.len()).is_ok_and(|length| length <= DONE_LARGEST) {
+        Ok(read)
+    } else {
+        Err(format!(
+            "it is longer than the {DONE_LARGEST} bytes read of one"
+        ))
+    }
 }
 
 /// What the done file at `path` in `handover`, filed as `session`'s,
@@ -693,28 +807,27 @@ fn unstarted(handover: &Path) -> Result<Vec<(Done, String)>, String> {
 /// it starts. What it says of its session is another's words, so that
 /// is escaped and cut ([`escaped_and_cut`]), and nothing else it holds
 /// is said.
-fn read_done(
-    handover: &Path,
-    path: &Path,
-    session: &str,
-) -> Option<Result<(Done, String), String>> {
+fn read_done(handover: &Path, path: &Path, session: &str) -> Option<Result<(Done, String), Unfit>> {
     let mark = handover.join(format!("{session}{STARTED}"));
     if marked(path, &mark) {
         return None;
     }
-    let read = match fs::read_to_string(path) {
+    let unread = |why: String| Some(Err(Unfit { why, unread: true }));
+    let read = match done_read(path) {
         Ok(read) => read,
-        Err(error) => return Some(Err(format!("it can't be read ({error})"))),
+        Err(why) => return unread(why),
     };
     let Ok(mut one) = serde_json::from_str::<Done>(&read) else {
-        return Some(Err("it holds no carry's done file".to_owned()));
+        return unread("it holds no carry's done file".to_owned());
     };
     if one.session != session {
-        return Some(Err(format!(
+        let why = format!(
             "it says its session is {}, not the one it is filed as, so no mark \
              of its start would stand for it",
             escaped_and_cut(&one.session, STRAY_NAMED)
-        )));
+        );
+        let unread = false;
+        return Some(Err(Unfit { why, unread }));
     }
     // When it was last marked started, to the nanosecond: a carry
     // taken again before it starts sees the same, one since another.
@@ -724,39 +837,6 @@ fn read_done(
         .and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok())
         .map(|since| since.as_nanos().to_string());
     Some(Ok((one, content(read.as_bytes()).hash)))
-}
-
-/// The done files in `handover` that [`unstarted`] passes over, each as
-/// a line saying so and why ([`read_done`]), in the order of their
-/// names: one no mark of its start could stand for, one that can't be
-/// read and one that holds no carry's done file. A name is another's
-/// words, so each is escaped and cut ([`escaped_and_cut`]).
-fn strays(handover: &Path) -> Vec<String> {
-    let Ok(entries) = fs::read_dir(handover) else {
-        return Vec::new();
-    };
-    let mut strays = Vec::new();
-    for entry in entries.flatten() {
-        let path = entry.path();
-        let named = path.file_name().and_then(OsStr::to_str).unwrap_or("");
-        let Some(session) = named.strip_suffix(DONE) else {
-            continue;
-        };
-        let why = if !names_a_mark(session) {
-            "its name is no session's that a mark of its start could be named for".to_owned()
-        } else if let Some(Err(why)) = read_done(handover, &path, session) {
-            why
-        } else {
-            continue;
-        };
-        strays.push(format!(
-            "{} in {} starts nothing, since {why}: move it out of the handover",
-            escaped_and_cut(named, STRAY_NAMED),
-            handover.display()
-        ));
-    }
-    strays.sort();
-    strays
 }
 
 /// Marks `session`'s done file in `handover` started, with a mark beside

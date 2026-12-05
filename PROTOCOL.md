@@ -2338,14 +2338,19 @@ in order and says each step:
    holds a control character or is no one file's name, could be
    given no mark that stands for it, so it is passed over as the
    carry reads its handover and nothing of it starts. So is one that
-   can't be read, as a folder at its name can't, and one that holds
-   no carry's done file, since anything writing in a handover can
-   leave either there. The carry says each once, naming it, escaped,
-   and why, for as many as 16 of them, and what is beside it is
-   carried as it would be. A session told whose own done file is one
-   is waited on as one that never wrote its done file. A start that
-   fails doesn't stop the others,
-   since each session told has ended here: every one is asked, and the
+   can't be read and one that holds no carry's done file, since
+   anything writing in a handover can leave either there. Each is
+   read once a look, opened never through a link and without waiting
+   on a writer, and no more than 1 MiB of a file is read: a folder,
+   a pipe or a link at a done file's name, and a file longer than
+   that, are passed over the same, and none holds a carry. The carry
+   says each once, whatever its why becomes, naming it, escaped, and
+   why, for as many as 16 of them, and what is beside it is carried
+   as it would be. A carry that told a session whose own done file
+   can't be read, or holds no carry's done file, fails as it reads
+   it, saying which session and why, since nothing of that session
+   will start. A start that fails doesn't stop the others, since
+   each session told has ended here: every one is asked, and the
    step fails naming those that didn't start, which stay in the
    handover.
 
