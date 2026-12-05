@@ -15163,9 +15163,12 @@ mod tests {
         // Our round on the cut (F30): another minute on, as many
         // again, or fewer, is no more than was said, so nothing is.
         passes(&skiff, &mut writing, Duration::from_secs(61), "fourth").await;
+        // Fewer first (our round on #891, F23): what is remembered is
+        // the count last said, not the one last listed, or as many
+        // after fewer would read as a rise.
         let same = [
-            with(with(lane(), "groups", json!(many)), "title", json!("again")),
             with(lane(), "groups", json!(many[..71])),
+            with(with(lane(), "groups", json!(many)), "title", json!("again")),
             present("fifth"),
         ];
         says(&mut writing, &same).await;
@@ -15292,6 +15295,10 @@ mod tests {
         let after = lane_of("zz-after", &["ZZAFTR"]);
         says(&mut far_writing, &[hello, have, moved, after]).await;
         until(&skiff, |store| standing(store, "zz-after")).await;
+        // Our round on #891 (F24): this is the one test that holds the
+        // cut to standing before anything is judged or kept, so it
+        // shows the presence was held back as judged, not as kept.
+        said_holding("held back until it can be judged").await;
 
         skiff.fail_told_reads(false);
         skiff.start_here("moved", session, false);
@@ -15360,6 +15367,85 @@ mod tests {
                 && said[1].contains("1 of them a peer's own")
                 && said[1].contains("\"@WCJQSG\" (a peer's own"),
             "what was said of lane01: {said:?}"
+        );
+
+        // Our round on #891 (F23): both counts are asked of each
+        // presence, so each keeps what it last said and the same list
+        // said again says nothing more.
+        let again = with(lane_of("lane02", &["SAK9G2"]), "groups", json!(["@WCJQSG"]));
+        let twice = [again.clone(), again, present("seen-again")];
+        says(&mut writing, &twice).await;
+        until(&skiff, |store| standing(store, "seen-again")).await;
+        let said = said_of("groups for lane02");
+        assert_eq!(said.len(), 1, "what was said of lane02: {said:?}");
+    }
+
+    // Our round on #891 (F24): the line says what was read, kept or
+    // not, and no test refused a presence listing what doesn't count.
+    #[tokio::test]
+    async fn a_workers_presence_then_refused_is_said_of_too() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_tern_end, _reading, mut writing) = home_over(skiff.clone(), true, dir.path());
+        says(&mut writing, &opening("tern")).await;
+        let relayed = with(
+            lane_of("relay1", &["RELAY1"]),
+            "relayedFrom",
+            json!("osprey"),
+        );
+        let relayed = with(relayed, "groups", json!(["@WCJQSG"]));
+        says(&mut writing, &[relayed, present("seen")]).await;
+        until(&skiff, |store| standing(store, "seen")).await;
+        let said = said_of("groups for relay1");
+        assert!(
+            said.len() == 1 && said[0].contains("1 of them a peer's own"),
+            "what was said of relay1: {said:?}"
+        );
+        assert!(!standing(&skiff, "relay1"), "one relayed is kept");
+    }
+
+    // Our round on #891 (F21): the log remembers 64 sessions, so a node
+    // with more of them listing what doesn't count had each forgotten
+    // as the next was said, and a line at every presence of every one.
+    #[tokio::test]
+    async fn more_sessions_than_the_log_remembers_fill_no_log_with_what_they_list() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_tern_end, _reading, mut writing) = home_over(skiff.clone(), true, dir.path());
+        says(&mut writing, &opening("tern")).await;
+        let lanes = (0..65).map(|n| lane_of(&format!("lane{n:02}"), &[]));
+        let lanes: Vec<Frame> = lanes
+            .map(|lane| with(lane, "groups", json!("#harness")))
+            .collect();
+        says(&mut writing, &lanes).await;
+        says(&mut writing, &lanes).await;
+        says(&mut writing, &[present("seen")]).await;
+        until(&skiff, |store| standing(store, "seen")).await;
+        let said = said_of("that a worker's session can't list");
+        assert_eq!(said.len(), 64, "what 65 sessions said twice left: {said:?}");
+    }
+
+    // Our round on #891 (F20): every test of the cut read what was kept
+    // and none what was carried. A link judges a message to a group by
+    // the presences kept, so a worker kept listing a peer's own group
+    // that the peer lists was carried what is said to it.
+    #[tokio::test]
+    async fn a_worker_that_lists_a_peers_own_group_is_carried_nothing_said_to_it() {
+        let skiff = Memory::default();
+        let hub = json!({"session": "hub001", "addresses": ["WCJQSG"],
+                         "groups": ["#peer/wcjqsg"]});
+        skiff.start_here("hub001", hub, true);
+        let (_skiff_end, mut far_writing, mut lines) = skiff_linked_to_a_worker(&skiff).await;
+        let listed = json!(["#peer/wcjqsg", "#harness"]);
+        says(&mut far_writing, &[with(lane(), "groups", listed)]).await;
+        until(&skiff, |store| standing(store, "lane01")).await;
+        let (peers, marker) = (recent(0, "16V6F4", 0), recent(0, "16V6F4", 1));
+        said(&skiff, &peers, "#peer/wcjqsg");
+        said(&skiff, &marker, "#harness");
+        let heard = heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
+        assert!(
+            !heard.iter().any(|frame| message_of(frame, &peers)),
+            "what is said to a peer's own group went to a worker: {heard:?}"
         );
     }
 
