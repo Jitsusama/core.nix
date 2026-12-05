@@ -8754,6 +8754,155 @@ mod tests {
         );
     }
 
+    // Our council on #852 (F16): only the first frame past the shares
+    // was weighed, so a steer the person typed to a session on a
+    // machine taking a quest's scratch still waited behind every
+    // share said before a run an agent had asked there, and so did the
+    // answer to a start, which its asker gives up on.
+    #[test]
+    fn a_steer_and_an_answer_go_ahead_of_a_run_kept_before_them_and_what_it_waits_for() {
+        let share = |file: &str| want_of("QEST-20261126-SKIFF1", file);
+        let facts = Frame::Machine(Box::new(facts::measure("tern", &facts::Sources::nowhere())));
+        let started = Frame::Started {
+            ask: 9,
+            reply: Err("refused".to_owned()),
+        };
+        let message = Frame::Message {
+            id: "m".to_owned(),
+            body: json!({}),
+        };
+        for ahead in [steer_to(2), started, message] {
+            let mut queued: VecDeque<io::Result<Frame>> = [
+                share("one"),
+                facts.clone(),
+                run_for(1, Some("QEST-20261126-SKIFF1")),
+                share("two"),
+                run_for(3, None),
+                ahead.clone(),
+            ]
+            .into_iter()
+            .map(Ok)
+            .collect();
+            let mut heard = Vec::new();
+            while let Some(next) = next_waiting(&mut queued) {
+                heard.push(next.expect("read"));
+            }
+            assert_eq!(
+                heard,
+                [
+                    ahead.clone(),
+                    share("one"),
+                    facts.clone(),
+                    run_for(1, Some("QEST-20261126-SKIFF1")),
+                    share("two"),
+                    run_for(3, None),
+                ],
+                "{ahead:?} goes ahead of the runs kept before it and of the shares and facts \
+                 they wait for, which keep their order"
+            );
+        }
+    }
+
+    // What stops a run must find it begun, an update restarts the link
+    // a run said before it would answer over, and the rest ask
+    // something of this end in their turn: only a steer, which is
+    // what the person types, passes a run.
+    #[test]
+    fn an_ask_that_is_no_steer_follows_a_run_said_before_it() {
+        let share = want_of("QEST-20261126-SKIFF1", "one");
+        for ask in reading_no_share() {
+            if matches!(ask, Frame::Steer { .. }) {
+                continue;
+            }
+            let mut queued: VecDeque<io::Result<Frame>> =
+                [share.clone(), run_for(5, None), ask.clone()]
+                    .into_iter()
+                    .map(Ok)
+                    .collect();
+            let next = next_waiting(&mut queued).expect("a frame").expect("read");
+            assert_eq!(next, share, "{ask:?} went ahead of the run said before it");
+        }
+    }
+
+    // A steer may be to the session a start said before it begins, a
+    // carry hands on the sessions a steer would be to, and a handover
+    // lets the machine go; and what passes a run still follows what was
+    // said before it that doesn't.
+    #[test]
+    fn a_steer_passes_nothing_kept_but_a_run_and_nothing_said_before_it_that_follows_one() {
+        let share = want_of("QEST-20261126-SKIFF1", "one");
+        let carry = Frame::Carry {
+            ask: 2,
+            quest: "QEST-20261126-SKIFF1".to_owned(),
+            to: "dory".to_owned(),
+            checked: true,
+        };
+        for kept in [
+            start_of(1),
+            carry,
+            Frame::HandedOver,
+            Frame::Have {
+                messages: Vec::new(),
+                living: None,
+            },
+            Frame::Hello(realm("tern").hello()),
+        ] {
+            for said in [
+                vec![share.clone(), kept.clone(), steer_to(3)],
+                vec![share.clone(), run_for(4, None), kept.clone(), steer_to(3)],
+                vec![share.clone(), kept.clone(), run_for(4, None), steer_to(3)],
+            ] {
+                let mut queued: VecDeque<io::Result<Frame>> = said.into_iter().map(Ok).collect();
+                let next = next_waiting(&mut queued).expect("a frame").expect("read");
+                assert_eq!(next, share, "a steer went ahead of {kept:?}");
+            }
+        }
+        let mut queued: VecDeque<io::Result<Frame>> = [
+            share.clone(),
+            run_for(4, None),
+            Frame::Unrun { ask: 4 },
+            steer_to(3),
+        ]
+        .into_iter()
+        .map(Ok)
+        .collect();
+        let mut heard = Vec::new();
+        while let Some(next) = next_waiting(&mut queued) {
+            heard.push(next.expect("read"));
+        }
+        assert_eq!(
+            heard,
+            [
+                share,
+                run_for(4, None),
+                Frame::Unrun { ask: 4 },
+                steer_to(3)
+            ],
+            "a steer said after what stops a run follows it, as the asks were said"
+        );
+    }
+
+    #[test]
+    fn an_end_yet_to_say_its_machine_has_a_steer_pass_a_run_but_never_its_first_facts() {
+        let share = want_of("QEST-20261126-SKIFF1", "one");
+        let facts = Frame::Machine(Box::new(facts::measure("tern", &facts::Sources::nowhere())));
+        let mut queued: VecDeque<io::Result<Frame>> =
+            [share.clone(), run_for(1, None), steer_to(2)]
+                .into_iter()
+                .map(Ok)
+                .collect();
+        let next = next_unheard(&mut queued).expect("a frame").expect("read");
+        assert_eq!(next, steer_to(2), "a steer goes ahead of the run and its share");
+        for said in [
+            vec![share.clone(), facts.clone(), run_for(1, None), steer_to(2)],
+            vec![share.clone(), run_for(1, None), facts, steer_to(2)],
+        ] {
+            let mut queued: VecDeque<io::Result<Frame>> = said.into_iter().map(Ok).collect();
+            let next = next_unheard(&mut queued).expect("a frame").expect("read");
+            assert_eq!(next, share, "a steer went ahead of the first facts");
+        }
+    }
+
     // Our council on #482: a carried session's start, or the handover
     // that lets its machine go, said behind shares and taken ahead of
     // them, finds the quest's files not yet written. A carry hands a
