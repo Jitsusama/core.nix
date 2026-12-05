@@ -103,52 +103,49 @@ function ended(move, at, ending, from = SAID_FROM) {
     };
 }
 
-// A move said beside the one its frame's line is about, as another key's,
-// with how long it took, since the line's "searching" isn't its.
-function beside(move, before) {
-    const where = before ? "before" : "after";
-    return `a key ${where} it in its frame moved in ${move.took} ms: ${move.spoken}`;
-}
-
-// The frame's newest key as a clause of the line about an arrow before it,
-// which follows what that arrow's move spent: `shown`, the key as its own
-// line would say it (Presented.timedShown), and how long it took to the
-// frame. Worded apart from a line's own "took", which what reads lines
-// reads first.
-function after(shown, took) {
-    return `; ${shown} after it, in ${took} ms to its frame`;
+// A move as the frame's line about the key at `about` words it: plainly
+// where it's that key's own and said first, as its own where another is
+// said first, and else as another key's, before it or after, with how
+// long it took, since the line's "searching" isn't its.
+function worded(one, about, first) {
+    if (one.at === about) {
+        return first ? one.move.spoken : `its own: ${one.move.spoken}`;
+    }
+    const where = one.at < about ? "before" : "after";
+    return `a key ${where} it in its frame moved in ${one.move.took} ms: ${one.move.spoken}`;
 }
 
 // What a frame's line says of its keys' moves, each what `ended` gave,
 // oldest first, or null for a key that moved nothing: the parts the newest
 // move timed, for a case; `at`, which key the line is about; and what it
-// says of their moves. A frame's line is its newest key's, and whether
-// it's written at all is judged by that key's own time to the frame. A
-// held arrow's next repeat is made only once a stalled move lets the
-// thread go, so it's drawn in the stall's frame and is quick to it: the
-// line was then the repeat's, which says nothing, and Joel's stall went
-// unsaid. So where a move says anything the line is about the key whose
-// move took longest, the stall being what the line is for, and one more
-// that says anything is said beside it, as a key before or after it. A
-// frame that drew more than one key says how many, so a stall several
-// repeats share reads as one frame's and not one slow key's.
-function framed(moves) {
+// says of their moves, the slowest first, since the stall is what it's
+// for, and at most FRAMED. A frame's line is its newest key's wherever
+// that key is said at all (`felt`, its own time to the frame being one
+// Joel could feel), so a letter's or a step's line keeps its own figures
+// and a slow move before it is said as an earlier key's. A held arrow's
+// next repeat is made only once a stalled move lets the thread go, so
+// it's drawn in the stall's frame and is quick to it: no line was then
+// written, and Joel's stall went unsaid. So where the newest key isn't
+// felt and a move says anything, the line is about the key whose move
+// took longest. A frame that drew more than one key says how many, so a
+// stall several repeats share reads as one frame's and not one slow
+// key's.
+function framed(moves, felt) {
+    const last = moves.length - 1;
     const moved = moves.filter(move => move);
     const saying = moves
         .map((move, at) => ({ move, at }))
         .filter(one => one.move && one.move.spoken !== "")
         .sort((one, other) => other.move.took - one.move.took)
         .slice(0, FRAMED);
-    const lead = saying[0]?.at ?? moves.length - 1;
-    let line = saying
-        .map(one => (one.at === lead ? one.move.spoken : beside(one.move, one.at < lead)))
-        .join("; and ");
+    const about = felt || saying.length === 0 ? last : saying[0].at;
+    let line = saying.map((one, nth) => worded(one, about, nth === 0)).join("; and ");
     if (line !== "" && moves.length > 1) {
         line += `; its frame drew ${moves.length} keys`;
     }
     return {
         parts: moved[moved.length - 1]?.parts ?? null,
-        at: lead,
+        at: about,
         said: line === "" ? "" : ` (${line})`
     };
 }

@@ -2162,11 +2162,13 @@ ARROW_MOVE = (
 )
 # What a frame of one arrow says, asked to say every move.
 ARROW_SAID = re.compile(rf"\({ARROW_MOVE}\)")
-# What a frame of several says: the slowest, one more beside it, and how many keys it drew.
-ARROWS_SAID = re.compile(
-    rf"\({ARROW_MOVE}; and a key (?:before|after) it in its frame moved in \d+ ms:"
-    rf" {ARROW_MOVE}; its frame drew [23] keys\)"
+# A move as a frame of several says it: the line's own key's plainly, or as its own after a
+# slower one, and another key's as before it or after, with how long it took.
+ARROW_AMONG = (
+    rf"(?:its own: |a key (?:before|after) it in its frame moved in \d+ ms: )?{ARROW_MOVE}"
 )
+# What a frame of several says: the slowest, one more, and how many keys it drew.
+ARROWS_SAID = re.compile(rf"\({ARROW_AMONG}; and {ARROW_AMONG}; its frame drew [23] keys\)")
 
 
 def test_an_arrows_move_times_each_of_its_parts(shell: Shell) -> None:

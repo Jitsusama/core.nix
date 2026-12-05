@@ -111,26 +111,38 @@ QtObject {
         Expect.same("a quick move ended carries no words", brief,
             { parts: "placing", took: 3, spoken: "" });
 
-        // A frame's line is about its newest key (`at`), but where a move
-        // says anything, about the key whose move took longest: a held
-        // arrow's repeat drawn in the stalled move's frame is quick to it,
-        // and a line about the repeat would go unwritten. A key that moved
-        // nothing, as a letter, carries none.
+        // A frame's line is about its newest key (`at`) wherever that key
+        // is said at all, a slow move of a key before it said as that
+        // key's. A key that moved nothing, as a letter, carries none.
+        const before = `a key before it in its frame moved in 153 ms: ${words}`;
         Expect.same("a frame of one key says its move plainly",
-            Arrowed.framed([stall]), { parts: "showing", at: 0, said: ` (${words})` });
+            Arrowed.framed([stall], true), { parts: "showing", at: 0, said: ` (${words})` });
         Expect.same("a frame's newest key says its own move, and how many keys it drew",
-            Arrowed.framed([brief, stall]),
+            Arrowed.framed([brief, stall], true),
             { parts: "showing", at: 1, said: ` (${words}; its frame drew 2 keys)` });
-        Expect.same("a stall before the frame's newest key makes the line the stalled key's",
-            Arrowed.framed([stall, brief]),
-            { parts: "placing", at: 0, said: ` (${words}; its frame drew 2 keys)` });
-        Expect.same("and before a letter too, which names no parts of its own",
-            Arrowed.framed([stall, null]),
-            { parts: "showing", at: 0, said: ` (${words}; its frame drew 2 keys)` });
+        Expect.same("a stall before a newest key that's felt is said as an earlier key's",
+            Arrowed.framed([stall, brief], true),
+            { parts: "placing", at: 1, said: ` (${before}; its frame drew 2 keys)` });
+        Expect.same("and before a letter too, whose line stays its own",
+            Arrowed.framed([stall, null], true),
+            { parts: "showing", at: 1, said: ` (${before}; its frame drew 2 keys)` });
 
-        // Where two moves of a frame say something the line is about the
-        // slowest, the other said beside it as a key after or before it,
-        // and a third is left unsaid.
+        // A held arrow's repeat drawn in the stalled move's frame is quick
+        // to it, so no line of its own is written: the line is then about
+        // the key whose move took longest, and says it plainly.
+        Expect.same("a stall before a newest key too quick to be said takes the line",
+            Arrowed.framed([stall, brief], false),
+            { parts: "placing", at: 0, said: ` (${words}; its frame drew 2 keys)` });
+        Expect.same("and before a letter too quick to be said",
+            Arrowed.framed([stall, null], false),
+            { parts: "showing", at: 0, said: ` (${words}; its frame drew 2 keys)` });
+        Expect.same("a stalled newest key keeps its line though it wasn't felt",
+            Arrowed.framed([brief, stall], false),
+            { parts: "showing", at: 1, said: ` (${words}; its frame drew 2 keys)` });
+
+        // Where two moves of a frame say something the slowest is said
+        // first, the line's own key's as its own where it isn't, another
+        // key's as before it or after, and a third is left unsaid.
         const slowish = Arrowed.begun(0, {}, 0);
         Arrowed.spent(slowish, "following", 0, 9);
         const lesser = Arrowed.ended(slowish, 9, none);
@@ -138,23 +150,20 @@ QtObject {
         const less = "0 placing its ground, 0 showing its row, 9 following it, 0 in what reads the"
             + " selection; 0 rows built, 0 made";
         const more = less.replace("0 in what", "1 in what");
-        Expect.same("the slowest leads where it came first, the other as a key after it",
-            Arrowed.framed([stall, lesser]), { parts: "following", at: 0,
+        Expect.same("the slowest is said first, then the felt newest key's as its own",
+            Arrowed.framed([stall, lesser], true), { parts: "following", at: 1,
+                said: ` (${before}; and its own: ${less}; its frame drew 2 keys)` });
+        Expect.same("the line the stall takes says the other as a key after it",
+            Arrowed.framed([stall, lesser], false), { parts: "following", at: 0,
                 said: ` (${words}; and a key after it in its frame moved in 9 ms: ${less};`
                     + " its frame drew 2 keys)" });
-        Expect.same("and where it came last, the next slowest as a key before it, a third unsaid",
-            Arrowed.framed([lesser, least, stall]), { parts: "showing", at: 2,
+        Expect.same("the next slowest is said as a key before the newest, a third unsaid",
+            Arrowed.framed([lesser, least, stall], true), { parts: "showing", at: 2,
                 said: ` (${words}; and a key before it in its frame moved in 10 ms: ${more};`
                     + " its frame drew 3 keys)" });
         Expect.same("quick moves say nothing, and the line stays the newest key's",
-            Arrowed.framed([brief, brief]), { parts: "placing", at: 1, said: "" });
+            Arrowed.framed([brief, brief], false), { parts: "placing", at: 1, said: "" });
         Expect.same("a frame of letters names no parts and says nothing",
-            Arrowed.framed([null, null]), { parts: null, at: 1, said: "" });
-
-        // The frame's newest key, felt behind the arrow its line is about,
-        // is a clause of that line, in words no reader of a line's own
-        // "took" trips on.
-        Expect.same("a key after the arrow the line is about is a clause of its line",
-            Arrowed.after("3 letters", 12), "; 3 letters after it, in 12 ms to its frame");
+            Arrowed.framed([null, null], false), { parts: null, at: 1, said: "" });
     }
 }

@@ -5,8 +5,7 @@
   selection, how many rows the list built and how many the sources made, the most first by
   name; a quicker move says nothing and reads no second tally, unless a case asks for every
   move; a part timed with no move under way is kept nowhere; and a frame's line is about
-  its newest key, or the key whose move took longest where a move says anything, with one
-  more such move beside it as a key before or after it, how many keys the frame drew
-  where more than one, and the frame's newest key in a clause of a line about an arrow
-  before it
+  its newest key where that key is said at all, and else about the key whose move took
+  longest where a move says anything, saying the slowest move first and one more, another
+  key's as before it or after, and how many keys the frame drew where more than one
 ''

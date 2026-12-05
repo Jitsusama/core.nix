@@ -7974,7 +7974,9 @@ Scope {
             key.rendered = rendered;
     }
 
-    // A frame was swapped: the keys it drew are timed by the newest of them.
+    // A frame was swapped: the keys it drew are timed by the newest of
+    // them, or by a stalled arrow before a newest too quick to be said
+    // (keyDrawn's `told`).
     function keysFrameSwapped() {
         const swapped = Pacing.frameSwapped(keysDrawing);
         if (swapped.shown.length === 0)
@@ -8039,14 +8041,16 @@ Scope {
         // its frame, and what the frame's line says of its keys' moves, each
         // said for a case to hold the launcher to timing each and to saying
         // a slow one (Arrowed.framed).
-        const moved = Arrowed.framed(drawnKeys.map(key => key.moved));
+        const moved = Arrowed.framed(drawnKeys.map(key => key.moved),
+            trials.felt(trials.fromPress(drawn, newest, feltFrom).took));
         if (moved.parts !== null)
             Report.say(`arrow moved ${moved.parts}`);
         if (moved.said !== "")
             Report.say(`arrow said${moved.said}`);
-        // The key the frame's line is about: its newest, but an arrow whose
-        // move took long where one did, since the repeat drawn behind a
-        // stall is quick to its frame and its line would go unwritten.
+        // The key the frame's line is about: its newest, as ever, wherever
+        // that key's line is written at all; else an arrow whose move took
+        // long, where one did, since the repeat drawn behind a stall is
+        // quick to its frame and the stall would go unsaid.
         const told = drawnKeys[moved.at];
         keyCollecting = Heap.collected() - told.collected;
         // Pressed into an idle collection, a key may have waited for one of
@@ -8064,14 +8068,6 @@ Scope {
         // the opening's start, where usable is measured from, so a wait
         // before usable is charged to the opening alone.
         const felt = trials.fromPress(drawn, told, feltFrom);
-        // The frame's newest key, where the line is about an arrow before
-        // it, is said in a clause of that line if it was felt, so nothing
-        // Joel typed goes unsaid (Y2YBTS, 2026-12-05).
-        const behind = told === newest ? null : trials.fromPress(drawn, newest, feltFrom);
-        const after = behind !== null && trials.felt(behind.took)
-            ? Arrowed.after(Presented.timedShown(newest.text, newest.step ?? "",
-                Options.reports || newest.own === true, newest.stepKey ?? ""), behind.took)
-            : "";
         // Its time after its own work said apart, as a drawer's is: waiting
         // for the frame that drew it, then drawing it, so a key whose frame
         // came 80 ms after a 30 ms search says which held it (Joel's "ag",
@@ -8083,7 +8079,7 @@ Scope {
                 waiting: Math.round(told.begun - told.done),
                 drawing: Math.round(shown - told.begun),
                 // What an arrow's move spent, where it took long (Arrowed.js).
-                moved: moved.said + after,
+                moved: moved.said,
                 collecting: Math.round(keyCollecting),
                 idleInto: Collector.idleIntoSaid(Collector.idleInto(idleCycle, told.pressed)),
                 thread: told.thread,
@@ -8169,7 +8165,8 @@ Scope {
     property var keysHeard: []
     property var keysDone: []
     property int keysTimed: 0
-    // What the collector ran of the newest key framed, from its being
+    // What the collector ran of the key its frame's line is about, the
+    // newest framed but behind a stalled arrow (keyDrawn's `told`), from its being
     // heard to its frame, as a slow key's line says it, kept for a key too
     // quick to be said too, so the check that an idle opening collects
     // between keys reads the key after it whatever it took
