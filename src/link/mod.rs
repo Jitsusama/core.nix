@@ -13463,6 +13463,264 @@ mod tests {
         );
     }
 
+    // On 5 December a room started again on a store nine hours old
+    // held each seat's name for a session on a room retired since, out
+    // of reach all that time, and kept eight live seats by their ids
+    // without their names; their harnesses gave the names up.
+    #[tokio::test(start_paused = true)]
+    async fn a_session_seen_long_out_of_reach_holds_no_name_against_a_workers_word() {
+        let skiff = Memory::default();
+        let now = now();
+        // Each left nine hours ago; this node has seen heron gone for
+        // eleven minutes and kite for one.
+        for (session, machine, name, seen_for) in [
+            ("heron61", "heron", "QUEST61", 11 * 60_000),
+            ("kite61", "kite", "QUEST62", 60_000),
+        ] {
+            let left = json!({"session": session, "addresses": [name], "groups": []});
+            skiff
+                .put_presence(session, machine, &left)
+                .expect("its machine's word of it is kept");
+            store::out_of_reach(&skiff, machine, now - 9 * 3_600_000, Some(now - seen_for));
+        }
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let lane = |session: &str, addresses: &[&str]| Frame::Presence {
+            session: session.to_owned(),
+            body: json!({"session": session, "addresses": addresses, "groups": []}),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        // One word comes ahead of its sender's presence, as a link
+        // opens, and waits for it; one comes after. One is signed
+        // with the id of the session long out of reach.
+        let (early, word) = (recent(0, "QUEST61", 60), recent(0, "QUEST61", 61));
+        let as_its_id = recent(0, "heron61", 62);
+        let said = vec![
+            signed(&early, "QUEST61"),
+            lane("wren61", &["QUEST61", "W6W6W6W1"]),
+            lane("wren62", &["QUEST62", "W6W6W6W2"]),
+            signed(&as_its_id, "heron61"),
+            signed(&word, "QUEST61"),
+        ];
+        says(&mut far_writing, &opens_saying("wren", said)).await;
+        until(&skiff, |store| {
+            let words = store.message(&early).is_some() && store.message(&word).is_some();
+            words && holds(store, "wren62")
+        })
+        .await;
+        let listed = |session: &str| {
+            let held = skiff.presences();
+            let held = held.iter().find(|presence| presence.session == session);
+            held.map(|presence| presence.body["addresses"].clone())
+        };
+        assert_eq!(
+            listed("wren61"),
+            Some(json!(["QUEST61", "W6W6W6W1"])),
+            "a name whose holder is long out of reach is the live lane's: {:?}",
+            crate::lines::said()
+        );
+        assert_eq!(
+            listed("wren62"),
+            Some(json!(["W6W6W6W2"])),
+            "a name whose holder's link dropped a minute ago is held still"
+        );
+        assert_eq!(
+            said_times("wren spoke for wren61 as"),
+            0,
+            "and nothing says it was kept without it"
+        );
+        assert_eq!(
+            said_times(" as heron61, which a session living elsewhere answers to"),
+            1,
+            "its id a session long out of reach holds for as long as it stands: {:?}",
+            crate::lines::said()
+        );
+        assert_eq!(skiff.message(&as_its_id), None, "a word signed with it");
+    }
+
+    // A holder comes to be long out of reach as time passes, which no
+    // change in presence says: a lane kept without its name a moment
+    // short of the ten minutes was left without it until the lane's
+    // own presence next changed, which an idle lane's never does.
+    #[tokio::test]
+    async fn a_name_comes_to_a_lane_as_its_holder_comes_to_be_long_out_of_reach() {
+        let skiff = Memory::default();
+        let now = now();
+        let left = json!({"session": "heron61", "addresses": ["QUEST61"], "groups": []});
+        skiff
+            .put_presence("heron61", "heron", &left)
+            .expect("its machine's word of it is kept");
+        // Seen gone ten seconds short of the ten minutes: a link's
+        // opening has stalled past five on a loaded machine.
+        let short = 10 * 60_000 - 10_000;
+        store::out_of_reach(&skiff, "heron", now - 9 * 3_600_000, Some(now - short));
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let lane = lane_of("wren61", &["QUEST61", "W6W6W6W1"]);
+        says(&mut far_writing, &opens_saying("wren", vec![lane])).await;
+        let listed = |store: &Memory| {
+            let held = store.presences();
+            let held = held.iter().find(|presence| presence.session == "wren61");
+            held.map(|presence| presence.body["addresses"].clone())
+        };
+        until(&skiff, |store| listed(store).is_some()).await;
+        assert_eq!(
+            listed(&skiff),
+            Some(json!(["W6W6W6W1"])),
+            "a name whose holder is ten seconds short of long gone is held still"
+        );
+        // Nothing more is said to this end, nor of any session here.
+        until(&skiff, |store| {
+            listed(store) == Some(json!(["QUEST61", "W6W6W6W1"]))
+        })
+        .await;
+        assert_eq!(
+            said_times("wren spoke for wren61 as a name another session held"),
+            1,
+            "the lane was judged again as the ten minutes ended: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    // The ordinary order: a lane is kept without a name while its
+    // holder's machine is linked, and that machine drops after. What
+    // was read as the lane was stripped said no holder out of reach,
+    // so only the change in presence the drop makes says when the ten
+    // minutes end.
+    #[tokio::test]
+    async fn a_name_comes_to_a_lane_whose_holder_went_out_of_reach_after_it_was_kept_without() {
+        let skiff = Memory::default();
+        let left = json!({"session": "heron63", "addresses": ["QUEST63"], "groups": []});
+        skiff
+            .put_presence("heron63", "heron", &left)
+            .expect("its machine's word of it is kept");
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let lane = lane_of("wren63", &["QUEST63", "W6W6W6W3"]);
+        says(&mut far_writing, &opens_saying("wren", vec![lane])).await;
+        let listed = |store: &Memory| {
+            let held = store.presences();
+            let held = held.iter().find(|presence| presence.session == "wren63");
+            held.map(|presence| presence.body["addresses"].clone())
+        };
+        until(&skiff, |store| listed(store).is_some()).await;
+        assert_eq!(
+            listed(&skiff),
+            Some(json!(["W6W6W6W3"])),
+            "a name a session on a linked machine holds is held"
+        );
+        // Long enough for this end to have told of that presence, so
+        // the drop below is the only change it hears after.
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        // Its machine drops, seen gone two seconds short of the ten
+        // minutes by then.
+        let now = now();
+        let short = 10 * 60_000 - 2_000;
+        store::out_of_reach(&skiff, "heron", now - 9 * 3_600_000, Some(now - short));
+        until(&skiff, |store| {
+            listed(store) == Some(json!(["QUEST63", "W6W6W6W3"]))
+        })
+        .await;
+        assert!(
+            super::now() - now >= 2_000,
+            "and not before the ten minutes ended"
+        );
+    }
+
+    // A machine long out of reach may link again, and its session then
+    // holds its names as before, while a worker's lane kept with one
+    // meanwhile lists it until its presence is next said. What that
+    // lane signs with the name is refused, and nobody was told, since
+    // only a lane kept without a name was.
+    #[tokio::test]
+    async fn a_lane_kept_with_a_name_is_told_of_it_once_its_holder_is_back() {
+        let skiff = Memory::default();
+        let now = now();
+        let left = json!({"session": "heron61", "addresses": ["QUEST61"], "groups": []});
+        skiff
+            .put_presence("heron61", "heron", &left)
+            .expect("its machine's word of it is kept");
+        store::out_of_reach(
+            &skiff,
+            "heron",
+            now - 9 * 3_600_000,
+            Some(now - 11 * 60_000),
+        );
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let lane = || lane_of("tern61", &["QUEST61", "T6T6T6T1"]);
+        let (with_it, first) = (recent(0, "QUEST61", 1), recent(0, "T6T6T6T1", 2));
+        let said = vec![
+            lane(),
+            signed(&with_it, "QUEST61"),
+            signed(&first, "T6T6T6T1"),
+        ];
+        says(&mut far_writing, &opens_saying("tern", said)).await;
+        until(&skiff, |store| store.message(&first).is_some()).await;
+        assert!(
+            skiff.message(&with_it).is_some(),
+            "a word signed with a name whose holder is long out of reach is taken: {:?}",
+            crate::lines::said()
+        );
+        // Heron links again and says its session as it left it.
+        skiff
+            .put_presence("heron61", "heron", &left)
+            .expect("its machine's word of it is kept");
+        let (refused, after) = (recent(0, "QUEST61", 3), recent(0, "T6T6T6T1", 4));
+        let said = [signed(&refused, "QUEST61"), signed(&after, "T6T6T6T1")];
+        says(&mut far_writing, &said).await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        assert_eq!(
+            skiff.message(&refused),
+            None,
+            "a word signed with a name its holder is back for"
+        );
+        assert_eq!(
+            told_signed_as(&skiff, "QUEST61"),
+            [(refused, "T6T6T6T1".to_owned())],
+            "the lane is told at an address of its own, never at the name: {:?}",
+            crate::lines::said()
+        );
+        // Its presence said again is kept without the name.
+        let mut again = lane();
+        if let Frame::Presence { body, .. } = &mut again {
+            body["title"] = json!("a lane");
+        }
+        says(&mut far_writing, &[again]).await;
+        until(&skiff, |store| {
+            let held = store.presences();
+            let held = held.iter().find(|presence| presence.session == "tern61");
+            held.is_some_and(|presence| presence.body["addresses"] == json!(["T6T6T6T1"]))
+        })
+        .await;
+    }
+
     // The other order: kestrel's stub of tern's session stood first, so
     // tern's own word of it, said over the link tern keeps with skiff,
     // was refused as not tern's to say, and its leases with it.
@@ -17203,9 +17461,9 @@ mod tests {
         // address it is for though this end kept that session without
         // the name: a seat's successor on a room, while the seat's last
         // session still stands on a machine out of reach ten minutes,
-        // is kept without the seat's address and hears it on its room
-        // all the same; and that no other worker's session having said
-        // it, the message waits.
+        // of which this node has seen one, is kept without the seat's
+        // address and hears it on its room all the same; and that no
+        // other worker's session having said it, the message waits.
         let skiff = Memory::default();
         skiff
             .put_presence(
@@ -17218,7 +17476,7 @@ mod tests {
             &skiff,
             "osprey",
             now() - usable::UNREACHED_STILL_COUNTS,
-            None,
+            Some(now() - 60_000),
         );
         let (_skiff_end, mut far_writing, mut lines) = skiff_linked_to_a_worker(&skiff).await;
         let (seats, marker) = (recent(0, "16V6F4", 0), recent(0, "16V6F4", 1));
@@ -21372,9 +21630,15 @@ mod tests {
             ["C0FFEE12", "t3"],
             "each session kept without it there, at its own address or its id"
         );
+        assert_eq!(
+            refused_to(&stripped, &presences, "tern", "TERN01"),
+            ["t1"],
+            "a session that lists the name still, kept with it before another came \
+             to hold it, is told too, and never at the name"
+        );
         assert!(
-            refused_to(&stripped, &presences, "tern", "TERN01").is_empty(),
-            "a name no session was kept without tells nobody"
+            refused_to(&stripped, &presences, "tern", "OSPREY").is_empty(),
+            "a name no session there lists or was kept without tells nobody"
         );
         let told = refusal_told("skiff", "tern", "m1", "QUEST1", "C0FFEE12").expect("told");
         assert_eq!(mesh::target_for(&told.groups[0]), "@C0FFEE12");

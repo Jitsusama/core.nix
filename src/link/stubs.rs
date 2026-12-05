@@ -1088,6 +1088,44 @@ mod tests {
         assert_eq!(to_wren.stubs.len(), MOST, "and the cap still holds");
     }
 
+    // A lane kept with a name whose holder's machine is long out of
+    // reach was told to every other link without it, as a name two
+    // sessions go by, so no session past its own room could reach it
+    // by the name it was given.
+    #[test]
+    fn a_session_long_out_of_reach_takes_no_address_from_a_lane_told() {
+        let now = jiff::Timestamp::now().as_millisecond();
+        let left = now - 9 * 3_600_000;
+        let gone = |session: &str, machine: &str, name: &str, seen_for: i64| Presence {
+            unreachable_since: Some(left),
+            ..presence(
+                session,
+                Some(machine),
+                json!({
+                    "session": session,
+                    "addresses": [name],
+                    "unreachableSince": left,
+                    "unreachableSeen": now - seen_for,
+                }),
+            )
+        };
+        // This node has seen heron gone eleven minutes and kite one.
+        let presences = [
+            gone("heron61", "heron", "QUEST61", 11 * 60_000),
+            gone("kite61", "kite", "QUEST62", 60_000),
+            lane("w1", "wren", &["QUEST61", "QUEST62", "W1W1W1"]),
+        ];
+
+        let to_tern = told(&presences, "tern", false, workers, |_| false);
+
+        assert_eq!(
+            to_tern.stubs["w1"]["addresses"],
+            json!(["QUEST61", "W1W1W1"]),
+            "a name whose holder is long out of reach is the lane's alone, and one \
+             whose holder's link dropped a minute ago is two sessions' still"
+        );
+    }
+
     #[test]
     fn a_stub_told_keeps_its_place_at_a_cap_ahead_of_a_new_one() {
         // Our round on #739 (A): a new session whose id sorts first took
