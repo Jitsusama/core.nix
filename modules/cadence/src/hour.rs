@@ -205,7 +205,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     }
     let (asking, owners) = switches(&home, &mut measures);
     if !realms.is_empty() {
-        read_realms(&mut measures, realms, to, &state_home);
+        read_realms(&mut measures, realms, to, &state_home, &mut kept.cell_less);
     }
     // Once every measure is read, a miss whose check names one stays open
     // until it judges, so Joel isn't told it's fixed before it is; one
@@ -350,12 +350,16 @@ fn after_card(
 /// Reads what the nodes of `realms` say into `measures`: how crowded their
 /// machines are, their cells and where each runs, the map, the looks and
 /// the spend, with `to` the owner where no cell is named. A realm whose
-/// node doesn't answer says nothing of its machines.
+/// node doesn't answer says nothing of its machines. `cell_less` holds
+/// the quests no cell ran at the last read and is left holding those
+/// none runs at this one (see `measures::cells_since`), unless a pi host
+/// is resuming, whose cells the node hasn't all listed again.
 fn read_realms(
     measures: &mut Vec<Measure>,
     realms: &[String],
     to: Option<&str>,
     state_home: &Path,
+    cell_less: &mut Vec<String>,
 ) {
     let answers: Vec<String> = realms
         .iter()
@@ -378,16 +382,22 @@ fn read_realms(
     let here = terminal_kit::environment::machine();
     measures.push(measures::carried(&sessions, &answers, &here));
     measures.push(measures::world_here(&sessions, &answers, &here));
-    measures.extend(measures::cells(
+    let mut less = cell_less.clone();
+    measures.extend(measures::cells_since(
         &sessions,
         quests.as_deref(),
         &here,
         &TimeZone::system(),
         now,
         fallback,
+        &mut less,
     ));
     // A host just started still has cells the node hasn't listed again.
-    measures::mid_resume(measures, measures::hosts_started(now).as_deref(), now);
+    let hosts = measures::hosts_started(now);
+    if !measures::resuming(hosts.as_deref(), now) {
+        *cell_less = less;
+    }
+    measures::mid_resume(measures, hosts.as_deref(), now);
     let (exit, out) = exit_and_out("mycelium-map-check", &["--json"]);
     measures.push(measures::mapped(exit, &out, fallback));
     let looks = looks(&state_home.join("pi/agentic-harness.pi/looks"));

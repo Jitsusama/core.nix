@@ -716,6 +716,28 @@ in
       touch $out
     '';
 
+  # An arrow whose move took long says in its key's line what the move
+  # spent, its timed parts, the rest and the rows built and made meanwhile,
+  # and a quick one says nothing, as modules/quickshell/tests/arrowed.qml
+  # holds launcher/Arrowed.js to, in Qt's engine. That the launcher times
+  # each part of a move is the-launcher-answers-whats-typed-on-niri's to
+  # show, and that the key's line carries what's said is
+  # the-launcher-keeps-its-trials-one-by-one's.
+  an-arrow-says-what-its-move-spent =
+    let
+      qt = pkgs.qt6.qtdeclarative;
+    in
+    pkgs.runCommandLocal "an-arrow-says-what-its-move-spent" { } ''
+      cp ${../tests/arrowed.qml} arrowed.qml
+      ${copied [ "launcher/Arrowed.js" ]}
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts}
+      ${shellFolderLint}
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml arrowed.qml
+      touch $out
+    '';
+
   # Answers a key's sources find after its search, heard in one turn, are taken
   # in once, and a key's own search drops what's gathered (VKCF3Z's owed red for
   # #4647). Three sources answering in one turn can't be made to on niri, so
@@ -1037,8 +1059,8 @@ in
   # shell starting carries the old list into lines and lets the oldest go
   # (modules/quickshell/tests/trials-kept.qml, through Quickshell). With
   # reports off, a slow key's line says how many letters were typed and a
-  # slow step's keeps its arrow, so neither names the row
-  # (modules/quickshell/tests/trials-kept-heard.sh).
+  # slow step's keeps its arrow, so neither names the row, and an arrow's
+  # says what its move spent (modules/quickshell/tests/trials-kept-heard.sh).
   the-launcher-keeps-its-trials-one-by-one =
     # procps gives the case pkill, to end the pipe as a full disk would.
     pkgs.runCommandLocal "the-launcher-keeps-its-trials-one-by-one"

@@ -2155,6 +2155,27 @@ def test_an_arrow_lights_its_row_with_the_selection_in_its_first_frame(shell: Sh
     assert arrow["onRow"], f"the selection was off its lit row in the arrow's first frame: {arrow}"
 
 
+def test_an_arrows_move_times_each_of_its_parts(shell: Shell) -> None:
+    """An arrow's move times placing its ground, showing its row and what follows its selection.
+
+    Joel's ↓ held at home took 110 to 153 ms in the one write that moves the selection,
+    three openings in two days, and its line said nothing of where (2026-12-05). The launcher
+    times the handlers that write wakes into the move under way and says which it timed, so
+    this holds that each ran inside the move; what each took is the journal's to say where a
+    move took long (launcher/Arrowed.js, which an-arrow-says-what-its-move-spent holds).
+    """
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_ready()
+    shell.type_in("o")
+    shell.launcher_until(lambda shown: len(shown["rows"]) > 1)
+    since = shell.mark()
+    shell.send_key("down")
+    try:
+        shell.reported("arrow moved ", lambda said: said == "placing showing following", since)
+    finally:
+        shell.close_launcher()
+
+
 def test_the_selection_is_drawn_on_its_row_as_rows_above_it_change(shell: Shell) -> None:
     """Letters typed in a list scrolled down leave the selection drawn on its selected row.
 
