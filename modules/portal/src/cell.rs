@@ -283,16 +283,16 @@ fn drawn(cell: &Cell, colours: &Colors) -> Square {
 /// place is left to the window's terminal, whose palette is the theme's,
 /// unless the cell set that place a colour of its own.
 fn colour(said: Said, colours: &Colors) -> (Color, bool) {
-    let rgb = |Rgb { r, g, b }| Color::Rgb { r, g, b };
+    let exact = |Rgb { r, g, b }| Color::Rgb { r, g, b };
     match said {
-        Said::Spec(spec) => (rgb(spec), false),
+        Said::Spec(spec) => (exact(spec), false),
         Said::Indexed(index) => (
-            colours[usize::from(index)].map_or(Color::AnsiValue(index), rgb),
+            colours[usize::from(index)].map_or(Color::AnsiValue(index), exact),
             false,
         ),
         Said::Named(name) => {
             if let Some(set) = colours[name as usize] {
-                return (rgb(set), false);
+                return (exact(set), false);
             }
             let place = name as usize;
             match name {

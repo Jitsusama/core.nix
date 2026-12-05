@@ -230,7 +230,7 @@ mod tests {
             session("MIRROR", "π - The Mirror Builds - world", "needs-you"),
             session("ROOMS1", "π - Rooms Link to Rooms - mycelium", "stuck"),
             session("ROOMS2", "π - Keys for Rooms - mycelium", "needs-you"),
-            {"key": "cell:optimus", "kind": "cell", "type": "machine", "name": "optimus"},
+            {"key": "cell:lighthouse", "kind": "cell", "type": "machine", "name": "lighthouse"},
         ]))
     }
 
@@ -270,7 +270,7 @@ mod tests {
 
     #[test]
     fn a_machine_is_never_the_cell_a_name_means() {
-        let failure = found(&some(), "optimus").expect_err("a machine holds no session");
+        let failure = found(&some(), "lighthouse").expect_err("a machine holds no session");
         assert_eq!(failure.code(), Exit::NotFound.code());
     }
 

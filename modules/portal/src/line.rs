@@ -152,15 +152,19 @@ fn cut_clean(name: &str, room: usize) -> String {
     }
 }
 
-/// How many cells of one standing there are besides the one shown, and
-/// the word that says so where the shown cell is one of them: the cell
-/// in the window says its own standing at the left, so the right counts
-/// only what is elsewhere, and nothing is said twice.
-fn elsewhere(count: usize, shown: bool) -> (usize, &'static str) {
-    if shown {
-        (count.saturating_sub(1), "more ")
-    } else {
-        (count, "")
+/// What the right side counts of one standing. With its words it counts
+/// the cells besides the one shown, and says "more" where the shown cell
+/// is one of them: the cell in the window says its own standing at the
+/// left, so nothing is said twice. As a number alone it counts every
+/// such cell, the figure the launcher and the map give, since no word
+/// is left to say one was left out. Nothing either way while none is
+/// elsewhere.
+fn counted(count: usize, shown: bool, bare: bool) -> (usize, &'static str) {
+    let elsewhere = count.saturating_sub(usize::from(shown));
+    match (elsewhere, bare, shown) {
+        (0, _, _) => (0, ""),
+        (_, true, _) | (_, false, false) => (count, ""),
+        (_, false, true) => (elsewhere, "more "),
     }
 }
 
@@ -179,12 +183,13 @@ fn right(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
         spans.push(("the node isn't answering".to_owned(), muted));
         return spans;
     };
-    let (needs, more_need) = elsewhere(needs, says.cell.standing == Standing::NeedsYou);
-    let (stuck, more_stuck) = elsewhere(stuck, says.cell.standing == Standing::Stuck);
+    let bare = given.steps >= STEPS;
+    let (needs, more_need) = counted(needs, says.cell.standing == Standing::NeedsYou, bare);
+    let (stuck, more_stuck) = counted(stuck, says.cell.standing == Standing::Stuck, bare);
     let mut spans = Vec::new();
     if needs > 0 {
         spans.extend(marked(theme, &["waitsOnJoel", "on"], "alert"));
-        let words = match (given.steps >= STEPS, needs) {
+        let words = match (bare, needs) {
             (true, _) => needs.to_string(),
             (false, 1) => format!("1 {more_need}needs you"),
             (false, _) => format!("{needs} {more_need}need you"),
@@ -196,7 +201,7 @@ fn right(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
             spans.push((format!(" {} ", theme.mark(&["separator"])), muted));
         }
         spans.extend(marked(theme, &["caution"], "warning"));
-        let words = if given.steps >= STEPS {
+        let words = if bare {
             stuck.to_string()
         } else {
             format!("{stuck} {more_stuck}stuck")
@@ -443,6 +448,25 @@ mod tests {
         assert_eq!(
             at(80, &resting(&stuck)).trim_end().rsplit("  ").next(),
             Some("W 7 need you \u{b7} ! 1 more stuck")
+        );
+    }
+
+    #[test]
+    fn a_count_left_without_its_words_is_of_every_cell() {
+        let needing = cell(Standing::NeedsYou);
+        assert_eq!(
+            at(40, &resting(&needing)).trim_end().rsplit("  ").next(),
+            Some("W 7 \u{b7} ! 2"),
+            "the figure the launcher gives, with no word left to say one was left out"
+        );
+        let alone = Says {
+            wanting: Some((1, 0)),
+            ..resting(&needing)
+        };
+        assert_eq!(
+            at(30, &alone).trim_end(),
+            " W Gate on a Room\u{2026}",
+            "a cell that alone needs him gains no count as the window narrows"
         );
     }
 

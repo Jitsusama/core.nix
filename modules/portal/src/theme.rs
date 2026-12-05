@@ -108,25 +108,33 @@ fn pigment(hex: &str) -> Option<Color> {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use serde_json::{Value, json};
     use terminal_kit::ink::Ink;
 
     use super::*;
 
+    /// A theme as the theme module writes one: the file the terminal
+    /// kit's own tests read, so no colour is spelled here.
+    fn written() -> Value {
+        serde_json::from_str(include_str!("../../terminal-kit/tests/osaka-jade.json"))
+            .expect("the theme parses")
+    }
+
     #[test]
     fn a_role_is_the_colour_the_theme_gives_it() {
-        let theme = json!({"colours": {"accent": "#509475", "alert": "nonsense"}});
+        let mut theme = written();
+        theme["colours"]["warning"] = json!("nonsense");
         let read = Theme::read(Some(&theme), &Pen::new(Ink::sixteen(), Some(&theme)));
         assert_eq!(
-            read.ink("accent"),
+            read.ink("alert"),
             Color::Rgb {
-                r: 0x50,
-                g: 0x94,
-                b: 0x75
+                r: 255,
+                g: 111,
+                b: 95
             }
         );
         assert_eq!(
-            read.ink("alert"),
+            read.ink("warning"),
             Color::Reset,
             "a colour that can't be read"
         );
@@ -141,9 +149,9 @@ mod tests {
 
     #[test]
     fn a_stream_that_takes_no_ink_is_given_none() {
-        let theme = json!({"colours": {"accent": "#509475"}});
+        let theme = written();
         let read = Theme::read(Some(&theme), &Pen::plain());
-        assert_eq!(read.ink("accent"), Color::Reset);
+        assert_eq!(read.ink("alert"), Color::Reset);
     }
 
     #[test]

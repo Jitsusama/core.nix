@@ -4,7 +4,8 @@
 # side every daemon shares (../daemon-serve) and takes its shape from the
 # terminal kit (../terminal-kit), and its tests bound their waits by how
 # busy the host is (../test-pace), so the source is cut from the modules
-# folder holding them, and built from this one.
+# folder holding them, and built from this one. Its tests read a theme as
+# the kit's own do, from the kit's file, so none spells a colour.
 { lib, rustPlatform }:
 rustPlatform.buildRustPackage rec {
   pname = "portal";
@@ -22,6 +23,7 @@ rustPlatform.buildRustPackage rec {
       ../daemon-serve/src
       ../terminal-kit/Cargo.toml
       ../terminal-kit/src
+      ../terminal-kit/tests/osaka-jade.json
       ../test-pace/Cargo.toml
       ../test-pace/src
     ];
