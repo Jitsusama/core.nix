@@ -16,10 +16,11 @@
 //! names is not told.
 //!
 //! What is told is bounded, since any session can send to an address
-//! nobody holds. Only a line whose every target is an address is
-//! watched, from a sender that is a session's name, so never a
-//! group's line, a machine-wide one, a receptor's or one of the
-//! node's own, this telling among them. One whose id says it was sent
+//! nobody holds. Only a line whose every target is an address, or a
+//! peer's own group, which counts as its address, is watched, from a
+//! sender that is a session's name, so never another group's line, a
+//! machine-wide one, a receptor's or one of the node's own, this
+//! telling among them. One whose id says it was sent
 //! over [`STAMPED_WITHIN`] ago came with a catch-up and is not told.
 //! At most [`WATCHED_MOST`] are watched at once, and a sender is told
 //! once a minute: the lines of its that went the same way meanwhile

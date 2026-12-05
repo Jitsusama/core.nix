@@ -378,6 +378,26 @@ same code, each line a JSON value:
    message. One let go stays kept, within the week, until a later
    link's Have lists it, since a link dropping as it was sent may not
    have delivered it. An older end sent every message.
+
+   A sender is told when its line reached nobody. A node looks at
+   each line it keeps as a change, not one read as it starts, a
+   minute after keeping it, where every target is a peer's address
+   or a peer's own group (`#peer/ADDR`, counted as `@ADDR`), the
+   sender is no node and the line was stamped within five minutes.
+   Where no link of this node sent it on, no far end is known to
+   hold it, and no session living here answers to an address it
+   names, the node says a `finding` from `mycelium@<machine>` to the
+   sender alone, its `re` the line's id, naming each address and
+   which it is: no presence anywhere in the realm names it; the
+   session known by it here has ended; its session's machine isn't
+   in reach; or its session's machine is in reach and no link has
+   sent it there. The line stays kept, and a link still sends it on
+   if a session where it leads comes to answer within the hour. A
+   sender is told at most once a minute, the next telling counting
+   the lines that went untold; a node that can no longer say what
+   the far ends had, having noted more than it keeps, tells nobody
+   for fifteen minutes. A line that stays on its machine is never
+   told of, nor one a node says itself.
 4. `{"Presence": {"session", "body", "leases", "held", "started_by"}}`:
    a living session of the sending end's machine, or one parked as the
    Have counts it. It goes again at once when its leases, its `held`
