@@ -70,6 +70,12 @@ pub fn queue() -> Option<PathBuf> {
     login_runtime().map(|dir| found(&record(dir), former_runtime().map(record)))
 }
 
+/// Where a node told of no queue's record looks for one another account
+/// keeps, within the data home `data_home`.
+fn found_queue_in(_data_home: &Path) -> Option<PathBuf> {
+    None
+}
+
 /// The status of the machine's disk guard, which says how full each disk
 /// is, where the guard keeps it: in `XDG_RUNTIME_DIR`, or on macOS the
 /// account's temporary folder, so nowhere on another system with none.
@@ -401,6 +407,26 @@ mod tests {
     )]
     fn temporary() -> Option<PathBuf> {
         Some(PathBuf::from(TEMPORARY))
+    }
+
+    #[test]
+    fn a_queues_record_is_looked_for_in_mycelium_s_folder_of_the_data_home() {
+        assert_eq!(
+            found_queue_in(Path::new("/world/node/share")),
+            Some(PathBuf::from("/world/node/share/mycelium/queue.json")),
+            "a record another account keeps is looked for at one name in the data home"
+        );
+        assert_eq!(
+            found_queue_in(Path::new("share")),
+            None,
+            "and nowhere under a data home not named whole from the root, which would be \
+             read from wherever the node was started"
+        );
+        assert_eq!(
+            found_queue_in(Path::new("")),
+            None,
+            "as under one named empty"
+        );
     }
 
     #[test]
