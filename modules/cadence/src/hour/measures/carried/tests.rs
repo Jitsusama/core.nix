@@ -284,10 +284,11 @@ fn with_node(node: &str, state: &str) -> String {
 }
 
 #[test]
-fn busy_world_cells_here_are_held_to_none_once_a_world_node_is_live() {
+fn busy_world_cells_here_are_shown_against_those_elsewhere_and_never_judged() {
     // On the evening of 27 November 30 World cells were busy here and none
     // on the World node up since 18:00, and no line said so (WCJQSG,
-    // 764e2e74).
+    // 764e2e74). Held to none while a node was live, it asked each hour
+    // for what nobody could do, so it's shown only (WCJQSG, 5 December).
     let work = answer(&[
         world("a", "here"),
         world("b", "here"),
@@ -301,14 +302,13 @@ fn busy_world_cells_here_are_held_to_none_once_a_world_node_is_live() {
     let live = world_here(&sessions, &[with_node("v2s-gcp-1", "ready")], "here");
     assert_eq!(
         judged(&live),
-        ("2".to_owned(), Some("0".to_owned())),
-        "busy World cells here were miscounted, or not held to none with a node live: {}",
+        ("2".to_owned(), None),
+        "busy World cells here were miscounted, or judged with a node live: {}",
         live.says
     );
     assert_eq!(
         live.says,
-        "busy World cells on this machine while a World node is live, \
-         against 1 on World nodes and 1 elsewhere"
+        "busy World cells on this machine, against 1 on World nodes and 1 elsewhere"
     );
     assert_eq!(
         live.behind,
@@ -326,8 +326,12 @@ fn busy_world_cells_here_are_held_to_none_once_a_world_node_is_live() {
     ]}});
     let reached = world_here(&sessions, &[marked.to_string()], "here");
     assert_eq!(
-        reached.target,
-        Some(0.0),
+        reached.behind,
+        [
+            "here: 2 busy World cells",
+            "v2s-gcp-1 (World node): 1",
+            "mac: 1"
+        ],
         "a node its node reached as a worker, declaring no cost, wasn't a World node: {}",
         reached.says
     );
@@ -335,13 +339,11 @@ fn busy_world_cells_here_are_held_to_none_once_a_world_node_is_live() {
     assert_eq!(
         judged(&gone),
         ("2".to_owned(), None),
-        "a World node not ready held this machine to none: {}",
+        "busy World cells here were judged with no node ready: {}",
         gone.says
     );
     assert_eq!(
-        gone.says,
-        "busy World cells on this machine (no World node is live, so unjudged), \
-         against 2 elsewhere",
+        gone.says, "busy World cells on this machine, against 2 elsewhere (no World node is live)",
         "a cell on a node not ready wasn't counted elsewhere"
     );
 }
@@ -357,9 +359,7 @@ fn a_world_node_two_realms_list_is_counted_once() {
     let node = with_node("v2s-gcp-1", "ready");
     let twice = world_here(&sessions, &[node.clone(), node], "here");
     assert_eq!(
-        twice.says,
-        "busy World cells on this machine while a World node is live, \
-         against 2 on World nodes and 0 elsewhere",
+        twice.says, "busy World cells on this machine, against 2 on World nodes and 0 elsewhere",
         "a node two realms list was counted twice"
     );
     assert_eq!(
@@ -381,7 +381,7 @@ fn world_cells_unread_are_said_rather_than_counted_none() {
 }
 
 #[test]
-fn a_realm_or_the_nodes_unread_leave_world_cells_unjudged_and_say_so() {
+fn a_realm_or_the_nodes_unread_are_said_beside_the_world_cells_counted() {
     // A realm unread may hold the cells busy here, and machines unread
     // say nothing of whether a node is live (#7485's second round, F36,
     // F49).
@@ -401,9 +401,7 @@ fn a_realm_or_the_nodes_unread_leave_world_cells_unjudged_and_say_so() {
     let blind = world_here(&sessions, &["not json".to_owned()], "here");
     assert_eq!(judged(&blind), ("1".to_owned(), None), "{}", blind.says);
     assert!(
-        blind
-            .says
-            .contains("no node's machines could be read, so unjudged"),
+        blind.says.contains("(no node's machines could be read)"),
         "machines unread read as no World node live: {}",
         blind.says
     );
@@ -414,7 +412,7 @@ fn a_realm_or_the_nodes_unread_leave_world_cells_unjudged_and_say_so() {
     let read = world_here(&sessions, &[with_node("v2s-gcp-1", "ready")], "here");
     assert_eq!(judged(&read), ("0".to_owned(), None), "{}", read.says);
     assert!(
-        read.says.contains("1 naming no machine, so unjudged"),
+        read.says.contains("(1 naming no machine)"),
         "a busy World cell naming no machine wasn't said: {}",
         read.says
     );
@@ -431,8 +429,8 @@ fn a_realm_or_the_nodes_unread_leave_world_cells_unjudged_and_say_so() {
     assert_eq!(judged(&read), ("0".to_owned(), None), "{}", read.says);
     assert!(
         read.says
-            .contains("no node names this machine, this machine, so unjudged"),
-        "a machine no one names passed at none: {}",
+            .contains("(no node names this machine, this machine)"),
+        "a machine no one names went unsaid: {}",
         read.says
     );
 }

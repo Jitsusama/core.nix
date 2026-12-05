@@ -136,14 +136,18 @@ pub fn carried(sessions: &[(String, String)], machines: &[String], here: &str) -
 const WORLD: &str = "repo.world";
 
 /// The busy World cells on `here` against those off it, from the same
-/// answers as [`carried`]: held to none here while a World node is live,
-/// a worker of the realm (one its node reached as a worker, or one that
-/// costs money or leaves) whose node says it's ready,
-/// and shown unjudged while none is, while no node's machines can be
-/// read, while a realm's sessions can't be, or while a busy one names no
-/// machine. On 27 November 30 World cells were
-/// busy here all evening and none on the World node, and nothing said so
-/// (WCJQSG, 764e2e74), against A210E4CA's bar of under 40 here.
+/// answers as [`carried`], shown and never judged: those on the World
+/// nodes that are live, each a worker of the realm (one its node reached
+/// as a worker, or one that costs money or leaves) whose node says it's
+/// ready, and those elsewhere. On 27 November 30 World cells were busy
+/// here all evening and none on the World node, and nothing said so
+/// (WCJQSG, 764e2e74). It was held to none here while a node was live
+/// until 5 December, which nobody could reach: the busy World cells here
+/// are Joel's own attended windows and the sessions that must run here,
+/// none of which moves to a room, so its line asked each hour for what
+/// couldn't be done. What it stood for, heavy work started here, is
+/// [`super::heavy`]'s to hold to none. Whatever may leave the count
+/// here short is said, as [`carried`] says it.
 #[must_use]
 pub fn world_here(sessions: &[(String, String)], machines: &[String], here: &str) -> Measure {
     // A node each realm lists is one node, so a set.
@@ -157,7 +161,7 @@ pub fn world_here(sessions: &[(String, String)], machines: &[String], here: &str
         .collect();
     let (listed, unread) = listings(sessions, here);
     // One no node nor listing names may have its cells listed under
-    // another name, so none counted here is no pass, as `carried` says.
+    // another name, so the count here may be short, as `carried` says.
     let named_here = listed.iter().any(|l| l.machine == here)
         || machines
             .iter()
@@ -172,7 +176,7 @@ pub fn world_here(sessions: &[(String, String)], machines: &[String], here: &str
         *each.entry(listing.machine).or_default() += 1;
     }
     let mine = each.remove(here).unwrap_or_default();
-    // One naming no machine may be busy here, so none counted is no pass.
+    // One naming no machine may be busy here, so the count may be short.
     let unplaced = each.get("").copied().unwrap_or_default();
     let (on_nodes, elsewhere) = each.iter().fold((0, 0), |(on, off), (name, busy)| {
         if nodes.contains(name) {
@@ -190,23 +194,22 @@ pub fn world_here(sessions: &[(String, String)], machines: &[String], here: &str
         against.push(format!("{on_nodes} on World nodes"));
     }
     against.push(format!("{elsewhere} elsewhere"));
-    let when = if live {
-        " while a World node is live"
+    let mut unsure = if live {
+        String::new()
     } else if machines_read {
-        " (no World node is live, so unjudged)"
+        " (no World node is live)".to_owned()
     } else {
-        " (no node's machines could be read, so unjudged)"
+        " (no node's machines could be read)".to_owned()
     };
-    // A realm unread may hold cells busy here, so none counted is no pass.
-    let judged = live && unread.is_empty() && unplaced == 0 && named_here;
-    let so = if live { ", so unjudged" } else { "" };
-    let mut unsure: String =
-        silent(&unread).map_or_else(String::new, |why| format!(" ({why}{so})"));
+    // A realm unread may hold cells busy here, so the count may be short.
+    if let Some(why) = silent(&unread) {
+        let _ = write!(unsure, " ({why})");
+    }
     if unplaced > 0 {
-        let _ = write!(unsure, " ({unplaced} naming no machine{so})");
+        let _ = write!(unsure, " ({unplaced} naming no machine)");
     }
     if machines_read && !named_here {
-        let _ = write!(unsure, " (no node names this machine, {here}{so})");
+        let _ = write!(unsure, " (no node names this machine, {here})");
     }
     let mut behind = vec![format!("{here}: {mine} busy World cells")];
     behind.extend(
@@ -228,11 +231,11 @@ pub fn world_here(sessions: &[(String, String)], machines: &[String], here: &str
         key: "world-here".to_owned(),
         class: Class::Apps,
         says: format!(
-            "busy World cells on this machine{when}, against {}{unsure}",
+            "busy World cells on this machine, against {}{unsure}",
             against.join(" and ")
         ),
         now: count(mine),
-        target: judged.then_some(0.0),
+        target: None,
         owner: OWNER.to_owned(),
         behind,
     }

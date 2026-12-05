@@ -380,6 +380,14 @@ fn read_realms(
     let here = terminal_kit::environment::machine();
     measures.push(measures::carried(&sessions, &answers, &here));
     measures.push(measures::world_here(&sessions, &answers, &here));
+    // The queue's record is this machine's own, so every run in it
+    // started here.
+    let outcomes = tail(
+        &state_home.join("pi/agentic-harness.pi/priority-workflow/outcomes.jsonl"),
+        RECORD_READ,
+    );
+    let heavy = measures::heavy::heavy(outcomes.as_deref(), &sessions, now, fallback);
+    measures.push(heavy);
     let mut less = cell_less.clone();
     measures.extend(measures::cells_since(
         &sessions,
