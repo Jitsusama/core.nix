@@ -523,14 +523,19 @@ fn a_note_its_keeper_isnt_sent_costs_the_pains_behind_it_no_try() {
 fn a_late_pain_that_passes_a_day_old_with_no_note_sent_is_said_given_up() {
     let place = Place::new("noted-aged");
     place.routes();
-    let kept = json!({"key": "s-live/old", "session": "s-live", "entry": "old",
-        "at": AT - DAY_MS + 6 * 60_000, "carried": false, "words": "page 1 is broken",
-        "kinds": ["corrected"], "hits": 1});
-    fs::write(
-        place.root.join("state/heard.jsonl"),
-        kept.to_string() + "\n",
-    )
-    .expect("kept");
+    // One a ledger line carries is no pain of the keeper's, so it is none
+    // given up on as it ages.
+    let said = [
+        ("old", false, "page 1 is broken"),
+        ("carried", true, "the bar is tight"),
+    ];
+    let kept = said.map(|(entry, carried, words)| {
+        json!({"key": format!("s-live/{entry}"), "session": "s-live", "entry": entry,
+            "at": AT - DAY_MS + 6 * 60_000, "carried": carried, "words": words,
+            "kinds": ["corrected"], "hits": 1})
+        .to_string()
+    });
+    fs::write(place.root.join("state/heard.jsonl"), kept.join("\n") + "\n").expect("kept");
     let aged = "gave up on 1 pains that passed a day old with no note of them sent to their keeper";
     // A run so many `minutes` on, its keeper's note answered `answer`:
     // how many notes it sent, and whether the hour said the pain aged.
