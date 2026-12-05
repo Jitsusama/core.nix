@@ -118,12 +118,12 @@ pub fn replay(records: &[Record], readings: &[Reading], weights: &Weights) -> Re
         // answered again filling one, every run kept among rooms to fill
         // would read as answered elsewhere. A start kept before rooms
         // were filled is still replayed filling one.
-        let as_weighed = Weights {
+        let keeping_nothing = Weights {
             keeps: None,
             ..*weights
         };
         let unfilled = !record.start && record.decision.weights.keeps.is_none();
-        let decision = decide(if unfilled { &as_weighed } else { weights });
+        let decision = decide(if unfilled { &keeping_nothing } else { weights });
         let drawn = draws(&decision, kept);
         let change = Change {
             at: record.at.clone(),
@@ -274,7 +274,7 @@ mod tests {
     }
 
     #[test]
-    fn a_record_kept_before_running_was_said_replays_as_it_was_weighed() {
+    fn a_record_kept_before_running_was_said_replays_as_it_wkeeping_nothing() {
         // A cool machine with many sessions in a turn, against a pressed
         // one with few: weighed as starts, they sent the ask to osprey.
         let mut cool = pressed(machine("kestrel", "linux", 32, &[]), 10.0);

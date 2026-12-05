@@ -149,8 +149,9 @@ The harness mesh's messages and presence, carried between machines:
   is flattered, and the count of changes says by how far. Every other
   kept answer, an ask of where or a run, is answered again too, and
   counted with those that would have differed, but only starts are
-  judged. One weighed filling no room, as every run is, is answered
-  again filling none. An answer today's rules wouldn't give under the weights that
+  judged. An answer that was no start and was weighed filling no room,
+  as every run is, is answered again filling none, by the other weights
+  given. An answer today's rules wouldn't give under the weights that
   gave it, as work on a worker that didn't name it, is counted as stale
   and left as it was, so a rule's change isn't read as the weights'.
 - `mycelium unanswered` shows what holds the mesh up, oldest first:
