@@ -11510,12 +11510,7 @@ mod tests {
         // other worker's session and its message count as between
         // workers, and nothing skiff sends the peer does.
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, kestrel, wren, tern) = (
-            Memory::default(),
-            Memory::default(),
-            Memory::default(),
-            Memory::default(),
-        );
+        let [skiff, kestrel, wren, tern]: [Memory; 4] = std::array::from_fn(|_| Memory::default());
         kestrel.start_here(
             "kest01",
             json!({"session": "kest01", "addresses": ["K1K1K1"], "groups": []}),
@@ -11555,25 +11550,27 @@ mod tests {
         );
         until(&kestrel, |store| store.message(&said).is_some()).await;
         // What moves of the other worker's session goes between
-        // workers as its stub did: its fence, which a link sends as
-        // soon as it moves.
+        // workers as its stub did: an address, which a link sends as
+        // soon as it moves. Its fence no worker is told.
+        let moved = json!(["W1W1W1", "W1W1W2"]);
         wren.start_here(
             "wren01",
-            json!({
-                "session": "wren01",
-                "addresses": ["W1W1W1"],
-                "groups": [],
-                "fence": "strict",
-            }),
+            json!({"session": "wren01", "addresses": moved, "groups": [], "fence": "strict"}),
             true,
         );
         until(&kestrel, |store| {
             store
                 .presences()
                 .iter()
-                .any(|presence| presence.session == "wren01" && presence.body["fence"] == "strict")
+                .any(|presence| presence.session == "wren01" && presence.body["addresses"] == moved)
         })
         .await;
+        assert!(
+            kestrel.presences().iter().all(
+                |presence| presence.session != "wren01" || presence.body.get("fence").is_none()
+            ),
+            "a worker was told the fence of another worker's session"
+        );
 
         kestrel_end.abort();
         tern_end.abort();
@@ -11621,9 +11618,11 @@ mod tests {
         // whose the session is as each change goes, not whose it was
         // first: skiff tells kestrel, a worker, of a session living on
         // wren, another worker, which then stands as tern's, a peer's,
-        // as wren's once more, and at last as skiff's own, its fence
-        // moving each time. Only the fence that moved while a worker
-        // had it, and its coming back to one, count. Round
+        // as wren's once more, and at last as skiff's own, an address
+        // of its moving each time, which a link sends at once as it
+        // does a fence, and a worker is told no stub's fence. Only the
+        // address that moved while a worker had it, and its coming
+        // back to one, count. Round
         // judge-20261205T045916367-000050 (F2) found nothing that
         // followed a session past its first presence. A link says
         // whose a session has become only as it next looks over what
@@ -11631,12 +11630,13 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, kestrel) = (Memory::default(), Memory::default());
         skiff.mark_worker("wren", true);
-        let body = |fence: &str| json!({"session": "wren01", "addresses": ["W1W1W1"], "groups": [], "fence": fence});
-        let told = |fence: &'static str, from: Option<&'static str>| {
+        let body =
+            |also: &str| json!({"session": "wren01", "addresses": ["W1W1W1", also], "groups": []});
+        let told = |also: &'static str, from: Option<&'static str>| {
             until(&kestrel, move |store| {
                 store.presences().iter().any(|presence| {
                     presence.session == "wren01"
-                        && presence.body["fence"] == fence
+                        && presence.body["addresses"] == json!(["W1W1W1", also])
                         && presence
                             .body
                             .get(stubs::RELAYED_FROM)
@@ -11645,23 +11645,23 @@ mod tests {
                 })
             })
         };
-        skiff.start_elsewhere("wren01", "wren", body("none"));
+        skiff.start_elsewhere("wren01", "wren", body("W1W1W2"));
         let (to_kestrel, kestrel_end) = home_linked(&skiff, &kestrel, "kestrel", true, dir.path());
-        told("none", Some("wren")).await;
-        skiff.start_elsewhere("wren01", "wren", body("strict"));
-        told("strict", Some("wren")).await;
-        // To a peer, and a fence moved while the peer has it.
-        skiff.start_elsewhere("wren01", "tern", body("strict"));
-        told("strict", Some("tern")).await;
-        skiff.start_elsewhere("wren01", "tern", body("none"));
-        told("none", Some("tern")).await;
-        // Back to the worker, then skiff's own, and a fence moved then.
-        skiff.start_elsewhere("wren01", "wren", body("none"));
-        told("none", Some("wren")).await;
-        skiff.start_here("wren01", body("none"), true);
-        told("none", None).await;
-        skiff.start_here("wren01", body("strict"), true);
-        told("strict", None).await;
+        told("W1W1W2", Some("wren")).await;
+        skiff.start_elsewhere("wren01", "wren", body("W1W1W3"));
+        told("W1W1W3", Some("wren")).await;
+        // To a peer, and an address moved while the peer has it.
+        skiff.start_elsewhere("wren01", "tern", body("W1W1W3"));
+        told("W1W1W3", Some("tern")).await;
+        skiff.start_elsewhere("wren01", "tern", body("W1W1W2"));
+        told("W1W1W2", Some("tern")).await;
+        // Back to the worker, then skiff's own, and one moved then.
+        skiff.start_elsewhere("wren01", "wren", body("W1W1W2"));
+        told("W1W1W2", Some("wren")).await;
+        skiff.start_here("wren01", body("W1W1W2"), true);
+        told("W1W1W2", None).await;
+        skiff.start_here("wren01", body("W1W1W3"), true);
+        told("W1W1W3", None).await;
 
         kestrel_end.abort();
         let _ended = tokio::time::timeout(PATIENCE, to_kestrel)
@@ -11687,7 +11687,7 @@ mod tests {
         // Proves, frame by frame, what a home machine's link to a
         // worker counts as sent between workers. Skiff tells kestrel,
         // a worker, of two sessions living on wren, another worker,
-        // and two on tern, a peer; one of each then moves its fence
+        // and two on tern, a peer; one of each then takes an address
         // and the other ends; and skiff sends kestrel a message said
         // on wren and one said on kestrel itself. All of it is passed
         // on, and only wren's half counts as between workers: nothing
@@ -11695,7 +11695,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = Memory::default();
         skiff.mark_worker("wren", true);
-        let living = |session: &str, fence: &str| json!({"session": session, "addresses": [], "groups": [], "fence": fence});
+        let living = |session: &str, addresses: &[&str]| json!({"session": session, "addresses": addresses, "groups": []});
         let sessions = [
             ("wren01", "wren"),
             ("wren02", "wren"),
@@ -11704,7 +11704,7 @@ mod tests {
         ];
         for (session, machine) in sessions {
             skiff
-                .put_presence(session, machine, &living(session, "none"))
+                .put_presence(session, machine, &living(session, &[]))
                 .expect("the session kept");
         }
         let (skiff_end, far_reading, mut far_writing) = home_over(skiff.clone(), true, dir.path());
@@ -11744,10 +11744,12 @@ mod tests {
         )
         .await;
 
-        for (session, machine) in [("wren01", "wren"), ("tern01", "tern")] {
+        for (session, machine, address) in
+            [("wren01", "wren", "W1W1W1"), ("tern01", "tern", "T1T1T1")]
+        {
             skiff
-                .put_presence(session, machine, &living(session, "strict"))
-                .expect("its fence moved");
+                .put_presence(session, machine, &living(session, &[address]))
+                .expect("it took an address");
         }
         heard_all(&mut lines, &["wren01", "tern01"], |frame| match frame {
             Frame::Patch { session, .. } => Some(session),

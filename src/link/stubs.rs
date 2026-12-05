@@ -17,25 +17,25 @@
 //! added to a presence later crosses unasked: its id, the addresses this
 //! node judged and kept that no other session standing goes by, the machine
 //! it lives on as `relayedFrom`, its state, its title shown as a log line
-//! shows it, and its fence where it is one of [`FENCES`]. It says no
-//! `at`: a stub that said an address and the time it was written would
-//! read at the node it lands on as a session of the machine that relayed
-//! it, told again each time that moved, and a stub is read by what else
-//! it says. It is in no group, which it says as a list of none, since
-//! the mesh reads a presence only where it lists its groups, and one that
-//! lists none at all reads as nobody: a send to its address is then
-//! refused where the stub landed. It holds no lease
-//! and is held by no holder, so no group send and no hold's count reaches
-//! it. It gives no name the right to speak through the link it went over:
-//! what is said to it still crosses this node, which judges each word as
-//! ever.
+//! shows it, and its fence where it is one of [`FENCES`] and the link isn't
+//! one to a worker. It says no `at`: a stub that said an address and the
+//! time it was written would read at the node it lands on as a session of
+//! the machine that relayed it, told again each time that moved, and a stub
+//! is read by what else it says. It is in no group, which it says as a list
+//! of none, since the mesh reads a presence only where it lists its groups,
+//! and one that lists none at all reads as nobody: a send to its address is
+//! then refused where the stub landed. It holds no lease and is held by no
+//! holder, so no group send and no hold's count reaches it. It gives no
+//! name the right to speak through the link it went over: what is said to
+//! it still crosses this node, which judges each word as ever.
 //!
-//! A stub says the same to every link told it, so it is made once for
-//! each reading of presence and shared by the links that read it, and
-//! one made again that says what it said is the stub made before: a
-//! link sees by that alone that it has nothing new to send. Made by
-//! each link at each pass, a node of 46 links spent a fifth of a core
-//! on 5 December making them and as much again judging each as moved.
+//! A stub says the same to every link told it, but its fence to a worker,
+//! so it is made once a reading of presence, with it and without, and
+//! shared by the links that read it, and one made again that says what it
+//! said is the stub made before: a link sees by that alone that it has
+//! nothing new to send. Made by each link at each pass, a node of 46 links
+//! spent a fifth of a core on 5 December making them and as much again
+//! judging each as moved.
 //!
 //! Long because its tests, over half of it, each tell a link of a realm
 //! of sessions made by hand.
@@ -62,10 +62,54 @@ pub const MOST: usize = 256;
 /// The most characters of a title a stub carries.
 const TITLE_MOST: usize = 120;
 
-/// The fences a stub carries, as the harness writes them, so a room can
-/// read what ground a laptop's lane runs on; any other word is dropped,
-/// since none carries text a session chose.
+/// The fences a stub carries, as the harness writes them, so a machine
+/// that is no worker can read what ground a room's lane runs on; any
+/// other word is dropped, since none carries text a session chose. A
+/// worker is told none ([`Stub`]).
 const FENCES: [&str; 3] = ["none", "fence", "strict"];
+
+/// The field a stub says its session's fence in.
+const FENCE: &str = "fence";
+
+/// A session's stub, as each kind of link is told it.
+#[derive(Clone)]
+struct Stub {
+    /// As a machine that is no worker is told it.
+    whole: Arc<Value>,
+    /// As a link reached as a worker is told it, with no fence: a
+    /// worker is lent, and told to one a fence said only which lanes
+    /// of other machines run unfenced. The same stub as `whole` where
+    /// that says none.
+    bare: Arc<Value>,
+}
+
+impl Stub {
+    /// `whole` with the stub a worker is told of it, which is the one
+    /// `before` held where that says the same: a fence that moves
+    /// alone makes no worker's stub anew, so a worker's link still
+    /// sees by the pointer that nothing it is told moved.
+    fn new(whole: Value, before: Option<&Self>) -> Self {
+        let mut bare = whole.clone();
+        let fenced = bare
+            .as_object_mut()
+            .is_some_and(|said| said.remove(FENCE).is_some());
+        let bare = before
+            .filter(|was| *was.bare == bare)
+            .map_or_else(|| Arc::new(bare), |was| Arc::clone(&was.bare));
+        let whole = if fenced {
+            Arc::new(whole)
+        } else {
+            Arc::clone(&bare)
+        };
+        Self { whole, bare }
+    }
+
+    /// The stub a link to a `worker`, or not, is told: by how the link
+    /// was reached, its way in, which nothing the far end says moves.
+    fn told(&self, worker: bool) -> &Arc<Value> {
+        if worker { &self.bare } else { &self.whole }
+    }
+}
 
 /// What a link is told of the sessions living through the others.
 #[derive(Debug, Default, PartialEq)]
@@ -88,7 +132,7 @@ pub struct Told {
 /// of one no link is told a stub of. By its place and not its session,
 /// since two presences may name one session, on two machines, and each
 /// link is told the stub of the one its own rule lets by.
-type Made = Vec<Option<Arc<Value>>>;
+type Made = Vec<Option<Stub>>;
 
 /// The most stubs kept to be said again as they were, past which only
 /// those last made are.
@@ -98,7 +142,7 @@ const KEPT_MOST: usize = 4096;
 #[derive(Default)]
 struct Kept {
     /// Each stub last made, by its session's id.
-    stubs: HashMap<String, Arc<Value>>,
+    stubs: HashMap<String, Stub>,
     /// The stubs of the reading last asked for, and its id.
     read: Option<(u64, Arc<Made>)>,
 }
@@ -137,7 +181,7 @@ fn made(reading: &Reading, now: i64, linked: impl Fn(&str) -> Option<i64>) -> Ar
 /// `linked` once a machine, and only of one whose own hold is spent.
 fn make(
     presences: &[Presence],
-    before: &mut HashMap<String, Arc<Value>>,
+    before: &mut HashMap<String, Stub>,
     now: i64,
     linked: impl Fn(&str) -> Option<i64>,
 ) -> Made {
@@ -150,8 +194,9 @@ fn make(
                 return None;
             }
             let stub = stub_of(presence, presence.elsewhere.as_deref()?, &held);
-            let same = before.get(&presence.session).filter(|was| ***was == stub);
-            Some(same.map_or_else(|| Arc::new(stub), Arc::clone))
+            let was = before.get(&presence.session);
+            let same = was.filter(|was| *was.whole == stub);
+            Some(same.cloned().unwrap_or_else(|| Stub::new(stub, was)))
         })
         .collect();
     if before.len() + made.iter().flatten().count() > KEPT_MOST {
@@ -159,7 +204,7 @@ fn make(
     }
     for (presence, stub) in presences.iter().zip(&made) {
         if let Some(stub) = stub {
-            before.insert(presence.session.clone(), Arc::clone(stub));
+            before.insert(presence.session.clone(), stub.clone());
         }
     }
     made
@@ -167,8 +212,9 @@ fn make(
 
 /// What `there` is told of `reading`'s sessions at `now`, in
 /// milliseconds since the epoch, as [`chosen`] says, each stub the one
-/// every link is told of that reading ([`made`]). `linked` says when a
-/// link was last let in with a machine, in the same measure.
+/// every link of its kind, a worker's or not, is told of that reading
+/// ([`made`]). `linked` says when a link was last let in with a
+/// machine, in the same measure.
 pub fn told_of(
     reading: &Reading,
     there: &str,
@@ -264,7 +310,7 @@ fn chosen(
         .filter(|(presence, stub)| stub.is_some() && presence.unreachable_since.is_none())
         .map(|(presence, _)| presence.session.as_str())
         .collect();
-    let mut sorted: Vec<(bool, bool, &str, &Presence, &Arc<Value>)> = presences
+    let mut sorted: Vec<(bool, bool, &str, &Presence, &Stub)> = presences
         .iter()
         .zip(made)
         .filter_map(|(presence, stub)| {
@@ -320,7 +366,7 @@ fn chosen(
         }
         *count += 1;
         told.stubs
-            .insert(presence.session.clone(), Arc::clone(stub));
+            .insert(presence.session.clone(), Arc::clone(stub.told(worker)));
     }
     told
 }
@@ -471,11 +517,11 @@ fn stub_of(presence: &Presence, machine: &str, held: &HashMap<String, usize>) ->
         stub.insert("title".to_owned(), json!(shown(title)));
     }
     if let Some(fence) = body
-        .get("fence")
+        .get(FENCE)
         .and_then(Value::as_str)
         .filter(|fence| FENCES.contains(fence))
     {
-        stub.insert("fence".to_owned(), json!(fence));
+        stub.insert(FENCE.to_owned(), json!(fence));
     }
     Value::Object(stub)
 }
@@ -578,6 +624,70 @@ mod tests {
         assert_eq!(
             to_kestrel.stubs["w1"][RELAYED_FROM], "wren",
             "and is told which machine it lives on"
+        );
+    }
+
+    // A fence says what ground a lane runs on, and a worker was told
+    // it of every lane living through another link: a room so learnt
+    // which of a laptop's lanes, and of another room's, ran unfenced
+    // (R-stub-tells-worker-other-lanes-fence).
+    #[test]
+    fn a_worker_is_told_no_fence_of_another_links_session() {
+        let fenced = |session: &str, machine: &str, fence: &str| {
+            let mut lane = lane(session, machine, &[]);
+            Arc::make_mut(&mut lane.body)["fence"] = json!(fence);
+            lane
+        };
+        let lanes = [
+            fenced("fence-t1", "tern", "none"),
+            fenced("fence-w1", "wren", "strict"),
+            lane("fence-w2", "wren", &[]),
+        ];
+
+        let to_kestrel = told(&lanes, "kestrel", true, workers, |_| false);
+        let to_tern = told(&lanes, "tern", false, workers, |_| false);
+
+        assert_eq!(
+            to_tern.stubs["fence-w1"]["fence"], "strict",
+            "a machine that is no worker is told a worker's lane's fence"
+        );
+        for session in ["fence-t1", "fence-w1"] {
+            let stub = &to_kestrel.stubs[session];
+            assert!(
+                stub.get("fence").is_none(),
+                "a worker was told the fence of another link's session: {stub}"
+            );
+        }
+        let mut bare = (*to_tern.stubs["fence-w1"]).clone();
+        bare.as_object_mut().expect("a stub").remove("fence");
+        assert_eq!(
+            *to_kestrel.stubs["fence-w1"], bare,
+            "a worker's stub says all the rest as any other's does"
+        );
+        // A lane that says no fence is one stub, whoever is told it.
+        assert!(
+            Arc::ptr_eq(&to_kestrel.stubs["fence-w2"], &to_tern.stubs["fence-w2"]),
+            "a stub with no fence was made twice"
+        );
+        // And a worker's is made once, as every stub is.
+        let again = told(&lanes, "kestrel", true, workers, |_| true);
+        assert!(
+            Arc::ptr_eq(&to_kestrel.stubs["fence-w1"], &again.stubs["fence-w1"]),
+            "a worker's stub said again as it was was made anew"
+        );
+        // Its fence alone moved, a worker's stub says what it said,
+        // so it is the one made before; the other kind says the new.
+        let mut moved = lanes.clone();
+        Arc::make_mut(&mut moved[1].body)["fence"] = json!("none");
+        let after = told(&moved, "kestrel", true, workers, |_| true);
+        assert!(
+            Arc::ptr_eq(&to_kestrel.stubs["fence-w1"], &after.stubs["fence-w1"]),
+            "a fence that moved made a worker's stub anew"
+        );
+        let to_tern = told(&moved, "tern", false, workers, |_| true);
+        assert_eq!(
+            to_tern.stubs["fence-w1"]["fence"], "none",
+            "a machine that is no worker is told the fence that moved"
         );
     }
 
