@@ -1213,7 +1213,24 @@ Three seams shape a link:
   them so already for a session that speaks through its worker
   socket, and this end cuts them again, since a worker's node may
   be older than the rule or not what it says it is, and a session
-  may write its presence past that socket. A link
+  may write its presence past that socket. A worker's reply is kept
+  only in a talk of a name that a session kept through its machine
+  answers to, by its id or an address it is kept listing, and that
+  no session living, parked or woken elsewhere does: judged as each
+  reply comes, as a word it signs is. Of the talks this node follows
+  a worker is told, as its link opens, only such, so a talk a
+  dropped link left open is carried on with; one of a session the
+  node keeps no presence of by then is not, until a steer in it
+  comes. A reply dropped so leaves the worker's end past it, so
+  once the talk's name is the worker's own this end tells it of
+  that talk again, from where its own copy ends, at its next look
+  after presence moved. It keeps 64 such talks a link, each one
+  this machine has open, and a 65th takes the place of the one kept
+  longest, which then waits for the next link. A reading of
+  presence that came up short judges no talk a worker's own: a
+  reply is dropped by it, and what it would have told of as the
+  link opens is told at the first look a whole one is read by,
+  however many talks are open. A link
   judges a message to a group by the presences kept, so a worker is
   carried one that a session within reach lists only where a
   session of its own is kept listing it; a group no presence names

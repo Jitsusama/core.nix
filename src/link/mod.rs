@@ -142,6 +142,46 @@ pub(crate) const SILENT_AFTER: Duration = Duration::from_secs(3 * 60);
 /// How often this end looks for changes in the quests it shares.
 const LOOK_EVERY: Duration = Duration::from_secs(1);
 
+/// How many talks a worker replied in that weren't its own as it did
+/// are kept to be asked for again ([`End::follow_again`]). One past
+/// them takes the place of the one kept longest, which is then
+/// carried on with at the next link, so talks that never become the
+/// worker's own don't end the asking for as long as the link stands.
+const UNFOLLOWED_MOST: usize = 64;
+
+/// What a worker is yet to be told of the talks this end follows
+/// ([`End::follow_again`]).
+#[derive(Default)]
+struct Unfollowed {
+    /// The talks, by address and id, the worker replied in that
+    /// weren't its own as it did, whose replies were dropped, the one
+    /// kept longest first. Each is a talk this machine has open, so
+    /// what a worker has this end keep is held to names of files
+    /// here, whatever it says.
+    talks: Vec<(String, String)>,
+    /// The reading these were last judged by.
+    judged: Option<u64>,
+    /// Whether the telling that opens a link is still owed, the
+    /// reading of presence as this one opened having come up short
+    /// ([`End::send_follow`]).
+    opening: bool,
+}
+
+impl Unfollowed {
+    /// Keeps the talk `id` of `address` to ask the worker for again,
+    /// letting go of the one kept longest where they are
+    /// [`UNFOLLOWED_MOST`], and has them judged at the next look.
+    fn keep(&mut self, address: &str, id: &str) {
+        if !(self.talks.iter()).any(|(kept, talk)| kept == address && talk == id) {
+            if self.talks.len() >= UNFOLLOWED_MOST {
+                self.talks.remove(0);
+            }
+            self.talks.push((address.to_owned(), id.to_owned()));
+        }
+        self.judged = None;
+    }
+}
+
 /// How long a home node holds a worker's word that a session ended,
 /// or a Have of its that doesn't name one it had, before carrying it
 /// out, for the session's return ([`End::ending`]). Two measures size
@@ -1245,6 +1285,7 @@ async fn run_paced(
         hearing: Hearing::from_now(membership.hello().facts && other.facts, began),
         arrived,
         following: inboxes.clone().map(Following::new),
+        unfollowed: Unfollowed::default(),
         awaited_follow: None,
         inboxes,
         parked: parked_of(starting.as_ref()),
@@ -2682,6 +2723,9 @@ struct End<S: Store> {
     worker_wakes: VecDeque<i64>,
     /// The talks this end carries back to the other.
     following: Option<Following>,
+    /// The talks a worker is yet to be told of
+    /// ([`Self::follow_again`]).
+    unfollowed: Unfollowed,
     /// The talks the other end asked to follow while what it asks was
     /// refused, kept until it says what it declares
     /// ([`Self::follow_awaited`]).
@@ -3829,11 +3873,32 @@ impl<S: Store> End<S> {
                 Ok(reading) => self.presence_judged(frame, &reading),
                 Err(error) => Some(unjudged(other, session, &error)),
             },
-            Frame::Replies(replies) if !self.carries(&replies.address) => {
-                Some(Refused::Dropped(format!(
-                    "{other} replied in a talk of {}, which isn't a session of its own",
-                    replies.address
-                )))
+            Frame::Replies(replies) => {
+                let why = match self.reading().await {
+                    Ok(reading) => self
+                        .talk_refused(&replies.address, &reading)
+                        .map(str::to_owned),
+                    Err(error) => Some(format!("which couldn't be judged as its own: {error}")),
+                };
+                why.map(|why| {
+                    // The worker has moved on past what is dropped
+                    // here, so the talk is asked for again once it is
+                    // its own: only one this machine has open, since
+                    // a worker says what it likes and no other could
+                    // be asked for.
+                    let here = (self.inboxes.as_deref())
+                        .and_then(|inboxes| {
+                            crate::steer::replies(inboxes, &replies.address, &replies.id)
+                        })
+                        .is_some_and(|talk| talk.is_file());
+                    if here {
+                        self.unfollowed.keep(&replies.address, &replies.id);
+                    }
+                    Refused::Dropped(format!(
+                        "{other} replied in a talk of {}, {why}",
+                        cut(&replies.address)
+                    ))
+                })
             }
             Frame::Message { id, body } => match self.reading().await {
                 Ok(reading) => self
@@ -3857,7 +3922,6 @@ impl<S: Store> End<S> {
             | Frame::Ended { .. }
             | Frame::Share(_)
             | Frame::Machine(_)
-            | Frame::Replies(_)
             | Frame::HandedOver
             | Frame::Started { .. }
             // What a run this machine asked of the worker says, and how a
@@ -4440,12 +4504,25 @@ impl<S: Store> End<S> {
         )
     }
 
-    /// Whether `address` is a session of the other end's own that this
-    /// link carries here.
-    fn carries(&self, address: &str) -> bool {
-        self.carried
-            .iter()
-            .any(|session| session.eq_ignore_ascii_case(address))
+    /// Why a talk of `address` isn't the other end's, a worker's, to
+    /// reply in or be told of, if it isn't: judged as a word it signs
+    /// is ([`Self::speaks_as`]), by `presences` as they stand now, so
+    /// a session kept through its machine answers to `address`, by an
+    /// address it is kept listing or its id, and none standing
+    /// elsewhere does. An id as the mesh writes one is no address, so
+    /// by its sessions' ids alone no talk was a worker's own. A
+    /// reading that came up short says nothing of the sessions it
+    /// leaves out, one elsewhere that answers to `address` among
+    /// them, so by it no talk is the worker's.
+    fn talk_refused(&self, address: &str, reading: &Reading) -> Option<&'static str> {
+        if !reading.whole {
+            return Some("which a reading of presence that came up short can't judge its own");
+        }
+        match self.speaks_as(address, &reading.presences) {
+            (true, false) => None,
+            (_, true) => Some("which a session living elsewhere answers to"),
+            (false, false) => Some("which isn't a session of its own"),
+        }
     }
 
     /// Asks the other machine to start what this machine's node placed
@@ -5960,10 +6037,87 @@ impl<S: Store> End<S> {
         let mut talks = tokio::task::spawn_blocking(move || crate::steer::open_talks(&inboxes))
             .await
             .map_err(io::Error::other)?;
-        // A worker hears only of its own sessions' talks, never which talks
-        // this machine's sessions have open.
+        if talks.is_empty() {
+            return Ok(());
+        }
+        // A worker hears only of its own sessions' talks, never which
+        // talks this machine's sessions have open. This is said as the
+        // link opens, before the worker has said a session over it, so
+        // its own are those the store keeps through its machine, as an
+        // earlier link left them: the talks a dropped link left open.
         if self.worker {
-            talks.retain(|talk| self.carries(&talk.address));
+            let reading = self.reading().await?;
+            // By a reading that came up short none can be judged its
+            // own, so the telling is owed until a look reads a whole
+            // one, rather than left for the next link. The talks are
+            // listed again then: however many are open, none is kept
+            // meanwhile.
+            if !reading.whole {
+                self.unfollowed.opening = true;
+                self.unfollowed.judged = None;
+                return Ok(());
+            }
+            talks.retain(|talk| self.talk_refused(&talk.address, &reading).is_none());
+            if talks.is_empty() {
+                return Ok(());
+            }
+        }
+        send(writing, &Frame::Follow { talks }).await
+    }
+
+    /// Asks a worker again for each talk it replied in while the talk
+    /// wasn't its own ([`Self::talk_refused`]), once it is, from where
+    /// this end's copy ends. The worker's end moves on past what it
+    /// sends, and this end writes nothing that would leave a gap, so
+    /// without this one reply dropped would silence its talk for as
+    /// long as the link stood. Judged again only by a reading made
+    /// since, so a talk that is never the worker's costs a look
+    /// nothing while presence stands still. The telling a link opens
+    /// with is made here too where a short reading left it owed, by
+    /// the first whole one.
+    async fn follow_again(
+        &mut self,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        let Some(inboxes) = self
+            .inboxes
+            .as_ref()
+            .filter(|_| self.unfollowed.opening || !self.unfollowed.talks.is_empty())
+        else {
+            return Ok(());
+        };
+        let inboxes = inboxes.clone();
+        let reading = self.reading().await?;
+        if self.unfollowed.judged.replace(reading.id) == Some(reading.id) {
+            return Ok(());
+        }
+        let mut own: Vec<(String, String)> = (self.unfollowed.talks.iter())
+            .filter(|(address, _)| self.talk_refused(address, &reading).is_none())
+            .cloned()
+            .collect();
+        if self.unfollowed.opening && reading.whole {
+            self.unfollowed.opening = false;
+            let folder = inboxes.clone();
+            let open = tokio::task::spawn_blocking(move || crate::steer::open_talks(&folder))
+                .await
+                .map_err(io::Error::other)?;
+            for talk in open {
+                let named = (talk.address, talk.id);
+                if !own.contains(&named) && self.talk_refused(&named.0, &reading).is_none() {
+                    own.push(named);
+                }
+            }
+        }
+        let mut talks = Vec::new();
+        for (address, id) in own {
+            let has = crate::steer::replies(&inboxes, &address, &id)
+                .and_then(|path| std::fs::metadata(path).ok())
+                .map(|meta| meta.len());
+            (self.unfollowed.talks).retain(|(kept, talk)| (kept, talk) != (&address, &id));
+            // One whose file is gone is a talk no more.
+            if let Some(has) = has {
+                talks.push(crate::steer::Talk { address, id, has });
+            }
         }
         if talks.is_empty() {
             return Ok(());
@@ -5990,6 +6144,7 @@ impl<S: Store> End<S> {
             self.put_unkept().await;
         }
         self.end_held();
+        self.follow_again(writing).await?;
         self.take_waiting(writing).await?;
         self.share(Exchange::look, writing).await?;
         let Some(mut following) = self.following.take() else {
