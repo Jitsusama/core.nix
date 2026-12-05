@@ -203,10 +203,11 @@ in
   # settings sit behind such a link though they name a program the
   # node runs, the one that says a call is on, and two files it
   # reads; and a running node reads them again, so a file put there
-  # is taken within seconds, not at the node's next start. It widens
+  # is taken within seconds, not at the node's next start. For
+  # whatever can write the account's configuration it widens
   # nothing, as home.nix says of the vias file: the program runs as
-  # the account, and whatever can write the account's configuration
-  # can already run one so, with the same key's agent beside it,
+  # the account, and such a writer can already run one so, with the
+  # same key's agent beside it,
   # through a user unit of its own on Linux and a launch agent of
   # its own on a Mac, whose agents are the account's files too. A
   # fenced run on Linux writes nothing outside its folder, this
@@ -244,9 +245,10 @@ in
   # mycelium that reads it was: such a change says so, and the
   # check holds each key to the locked mycelium's.
   #
-  # A node starting reads the file once, asking then only that it
-  # holds these settings and not whose it is, which the locked
-  # mycelium asks at each read after. It doesn't start with none, or
+  # A node starting reads the file once, and the locked mycelium
+  # asks of it then what it asks at each read after: that it holds
+  # these settings, and is this account's or root's with no other
+  # able to write it. It doesn't start with none, or
   # with one that isn't these settings: its service starts it again
   # every few seconds until the file is back. So a missing file
   # never has it share unpaced, though it holds no link meanwhile.
