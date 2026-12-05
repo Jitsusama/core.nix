@@ -6519,6 +6519,16 @@ this, which writes the file itself, keeps it. A node from before this
 answers `{"Err": "not an ask of the worker socket: ..."}`, which this
 one never answers to `{"Leases": {...}}`, whatever its `leases`
 holds, so those words tell a harness to go on writing the file.
+`{"Tidies": {}}` asks what of the mesh's folder this node tidies,
+on the connection that holds its presence: answered `{"Ok":
+{"Tidies": {"kinds": ["messages", "markers", "staged"]}}}`, each a
+kind of file the node's hourly tidy clears as a harness's sweep
+does: the messages, the read markers and the staged writes. A
+harness leaves each kind named to the node and sweeps any other
+itself. One opening a connection is refused. A node from before
+this, which may tidy none of them, answers `{"Err": "not an ask of
+the worker socket: ..."}`, which this one never answers to it, so
+those words tell a harness to go on sweeping them all.
 `{"AgainOwn": {"command": [<program>, <argument>...], "at_once"?:
 <bool>}}` names the command the hold its asker runs in, found as
 `EndOwn` finds it, starts with next, as its
