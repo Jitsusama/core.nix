@@ -13,8 +13,8 @@
 //! above a quest is answered yet: a quest's parent is its README's
 //! word, and the store keeps no lasting record of whose word a README
 //! is, so a worker that once wrote one could name any quest above it.
-//! Any quest of
-//! the realm is a wider reach still, a rule to loosen by its own
+//! A quest that keeps its documents home is reached only where it was
+//! itself given, since its record names them. Any quest of the realm is a wider reach still, a rule to loosen by its own
 //! ruling and not where this one ends.
 //!
 //! An answer is one line, sent straight: it waits behind no share and
@@ -32,6 +32,7 @@ use tokio::time::Instant;
 
 use crate::client::Client;
 use crate::forage;
+use crate::node::document::kept_home;
 use crate::share::exchange::Places;
 use crate::share::ledger::{Ledger, is_quest};
 use crate::wire::{Document, Kept, Reply, Request, Response};
@@ -331,10 +332,18 @@ fn answered(
 ) -> (Reply, Went) {
     let Between { here, other } = between;
     match read {
-        Ok(Ok(Some(Ok(response)))) => match written(response) {
+        Ok(Ok(Some(Ok(response @ Response::Hypha(_))))) => match written(response) {
             Ok(response) => (Ok(response), Went::Answered),
             Err(why) => (Err(why), Went::Long),
         },
+        // Only a quest's answer crosses, and only one keeps a turn
+        // until the link writes it.
+        Ok(Ok(Some(Ok(_)))) => (
+            Err(format!(
+                "{here}'s node gave no answer for the quest; ask again"
+            )),
+            Went::Gone("what it said is no answer to a quest's ask".to_owned()),
+        ),
         Ok(Ok(Some(Err(why)))) => (Err(why), Went::Kept),
         Ok(Ok(None)) => (Err(unreached(here, other)), Went::Unreached),
         Ok(Err(error)) => (
@@ -400,7 +409,14 @@ const LONG: &str = "the quest's record is past what a link answers in one line";
 ///   machine knows may be a worker's word: none of a quest `other` was
 ///   given, which it may write, none of a quest any worker began, none
 ///   its quest's ledger says a worker wrote ([`Ledger::written`]), and
-///   none of a quest a person stopped sharing here.
+///   none of a quest a person stopped sharing here. Nor is a quest
+///   reached this way that keeps its documents home, or whose README
+///   can't be read to say it doesn't ([`kept_home`]): its record names
+///   them, and the share sends that record only where it was given. The
+///   mark is read once the walk is seen to read that README, so it is
+///   never a worker's word, and it is this machine's own reading, made
+///   before its node is asked: a node of any build is asked only for a
+///   quest this end may be answered.
 ///
 /// Nothing above a quest is reached: its parent is its README's word,
 /// and nothing here says for good whose word a README is. What a
@@ -427,7 +443,7 @@ pub(super) fn reaches(places: &Places, other: &str, quest: &str) -> bool {
     let walked = |id: &str| {
         !places.given(other, id) && !places.begun(id) && stands(id, |ledger| !wrote_readme(ledger))
     };
-    if !walked(quest) {
+    if !walked(quest) || kept_home(&places.quests, quest) {
         return false;
     }
     for above in places.above(quest) {
@@ -443,6 +459,15 @@ pub(super) fn reaches(places: &Places, other: &str, quest: &str) -> bool {
 
 /// Whether `ledger` says a worker wrote its quest's README, which is
 /// then that worker's word, the parent it names with it.
+///
+/// The share writes a README it takes from a worker and then keeps the
+/// ledger that says so, both under the ledger's hold, so for a moment
+/// between the two the README is walked as the person's. It gives an
+/// asker nothing its writer couldn't hand it: a worker's write is
+/// taken only of a quest it is given to write, so the README's quest
+/// is one its writer reaches at that moment, with all under it, and
+/// the quest the README names above it is answered to nobody by the
+/// name.
 fn wrote_readme(ledger: &Ledger) -> bool {
     (ledger.written.values()).any(|written| written.contains_key("README.md"))
 }

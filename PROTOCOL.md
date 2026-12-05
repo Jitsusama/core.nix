@@ -837,6 +837,19 @@ same code, each line a JSON value:
     this end's quest above its own, its quest and what hangs under
     that are answered, and nothing more. The quests above come back
     once the store keeps that record.
+    A quest that keeps its documents home
+    ([One Document of a Quest](#one-document-of-a-quest)) is answered
+    only where it was itself given to this end and is shared still:
+    its record names its documents, and the share already sends that
+    end the record. Reached only as under another, it is a quest this
+    end doesn't reach, its record and a document alike. The
+    answering end reads the mark itself, in the README its own
+    machine holds and as its node reads it, before its node is
+    asked, so the rule holds whatever its node was built to say, and
+    a README it can't read keeps its quest's documents home. The
+    mark is read as the ask is answered: a README marked after that
+    read and before the node's answer is not caught for that one
+    ask, whose record crosses.
     Any other quest, held there or not, is refused in one line that
     names no quest, the same for one held and one not, and says to
     ask for a share of it, and the answering machine's node never
@@ -8856,9 +8869,10 @@ names no document, `{"Hypha": {"quest": "QEST-20261116-KESTRL"}}`,
 is answered by the quest's record alone, `{"Ok": {"Hypha":
 {"record"}}}`, and is refused, given its turn and said in the log as
 one that names a document is. A `document` said as null names none,
-and nor does one under a key the socket doesn't know, which is
-skipped as in every ask: an answer holds a `document` only where one
-was asked for, so its asker tells which it was answered. A node from
+and nor does one under a key this ask doesn't know, which the node's
+own socket skips in this ask, though not in every one: an answer
+holds a `document` only where one was asked for, so its asker tells
+which it was answered. A node from
 before 5 December 2026 refuses an ask that names none, as one it
 can't read. A room's session asks for a document
 of the worker socket, as `Hyphae` with a quest and a document, and
@@ -8899,7 +8913,9 @@ one is asked for:
 - A quest whose README's front matter says `documents: home` keeps
   its documents home: whatever document is asked of it, one it names
   or not, is answered `{"Kept": "Home"}` with its record, and its
-  record asked alone is answered as any quest's is. The
+  record asked alone is answered as any quest's is. Over a link
+  such a quest is answered only to an end it was given ([A
+  Link](#a-link)). The
   front matter is found where the index finds it, and the mark is
   looked for in each of its lines as written, through no reader of
   YAML, which would pass over a key written another way than it
