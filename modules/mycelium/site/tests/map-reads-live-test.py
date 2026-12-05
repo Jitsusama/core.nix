@@ -86,8 +86,9 @@ REDRAWN_MS = 2500
 COUNTED = "8 cells, 2 moving, 1 stuck"
 CELLS = 8
 # What a first visit to the map may cost, drawn from the stand-in's cells: its
-# measured cost when this line was last set, 36 files, 710.0 KB and 626
-# elements, once the node's networks of ties are drawn, plus room for four
+# measured cost when this line was last set, 38 files, 731.6 KB and 626
+# elements, once the map is laid out by its cells with the layout by quest
+# still carried beside it for the older cases, plus room for four
 # files, 8 KB and 16 elements, so most changes never touch the line and
 # parallel ones never clash on it. The room lets the
 # map grow that much unnoticed. Every run's summary says what the map cost, and
@@ -97,7 +98,7 @@ CELLS = 8
 # neither moves this file, so a change that grows the map runs this test again
 # at its head over main once main's moves have changed this check's derivation
 # since (local-sites/AGENTS.md).
-BUDGET = Budget(files=40, kilobytes=718, elements=642)
+BUDGET = Budget(files=42, kilobytes=740, elements=642)
 # The twin's size, past which the map once misdrew, and its orchestrations.
 TWIN_CELLS = 10_000
 TWIN_NETWORKS = 200
@@ -4904,7 +4905,7 @@ STANDS = (
 )
 PAINTED = "document.getElementById('map-ground').painted()"
 # Where the middle of each cell's mark is on the page, by its key.
-PLACED = """() => Object.fromEntries(
+EACH_CELL_PLACED = """() => Object.fromEntries(
   [...document.querySelectorAll('#world circle.cell.m-hit')].map((mark) => {
     const box = mark.getBoundingClientRect();
     const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
@@ -4974,7 +4975,7 @@ def placed(browser: Browser, root: str) -> dict[str, list[int]]:
             timeout=PACE_MS,
         )
         page.wait_for_timeout(REDRAWN_MS)
-        where: dict[str, list[int]] = page.evaluate(PLACED)
+        where: dict[str, list[int]] = page.evaluate(EACH_CELL_PLACED)
     finally:
         opened.close()
     return where
