@@ -725,8 +725,11 @@ const ATTACHED: &[u8] = b"attachments\n";
 /// How many files of a worker's may be staged here in pieces before
 /// each no ask awaits now is dropped ([`Exchange::room_for`]): two
 /// quests' turns of what it wrote. A crossing that ended unfinished
-/// leaves its pieces until the link is made again, so without a bound a
-/// worker that never finishes one could fill this machine's disk.
+/// leaves its pieces for a link made again to ask on from, for
+/// [`STAGED_FOR`], so without a bound a worker that never finishes
+/// one could fill this machine's disk. The bound drops those an
+/// earlier link left too, where no ask of this link awaits them
+/// yet, and a file so dropped is asked from its start.
 const WORKER_CROSSINGS: usize = 16;
 
 /// What became of a quest a worker began ([`Places::begin_for`]).
@@ -1090,6 +1093,11 @@ pub struct Exchange {
     findings: Vec<Draft>,
     /// The large files crossing from the other end, a piece at a time.
     pieces: Pieces,
+    /// What an earlier link left staged of files this one hasn't asked
+    /// yet: the hash each is staged under, by the file's name
+    /// ([`Pieces::name_of`]). One the other end still says under that
+    /// hash is asked on from where it stopped ([`Self::ask_more`]).
+    left: BTreeMap<String, String>,
     /// The shared scratch folders, watched so a look walks only those that
     /// changed.
     watch: Watch,
@@ -1136,7 +1144,9 @@ pub struct Exchange {
     /// asked in its turn ([`Self::ask_more`]).
     to_want: BTreeMap<String, BTreeSet<String>>,
     /// How many pieces of each file crossing in pieces are kept asked at
-    /// once, from its first piece on ([`Self::ahead_of`]).
+    /// once, from its first piece on ([`Self::ahead_of`]): none yet of
+    /// one asked on from where an earlier link left it, whose next
+    /// piece is counted as a first is.
     ahead: BTreeMap<(String, String), u64>,
     /// The files asked of the other end that went unanswered, by quest
     /// and file, still waited on but no longer holding a turn.
@@ -1379,6 +1389,14 @@ const ANSWERED_WITHIN: Duration = Duration::from_secs(120);
 /// again: each hash reads the whole file, under its quest's ledger lock.
 const REHASHED_FOR: Duration = Duration::from_secs(60);
 
+/// How long what a link left staged of a file crossing in pieces is
+/// kept for the next link to its machine to ask on from
+/// ([`Pieces::left`]): a day, which outlasts a night's lost link. It
+/// is judged only as a link to that machine starts, so one that
+/// stands keeps what it found, and what a machine that links no
+/// more left stays.
+const STAGED_FOR: Duration = Duration::from_secs(24 * 60 * 60);
+
 /// How often a file sent in pieces is hashed again within a
 /// [`REHASHED_FOR`]: the first ask from its start, and the one ask again
 /// a doubt makes ([`Exchange::doubt`]), so a file replaced again as it
@@ -1501,15 +1519,18 @@ fn shares_said(shares: &BTreeMap<String, Told>) -> Say {
 }
 
 impl Exchange {
-    /// `machine`'s end of the talk with `other`, clearing any crossing an
-    /// earlier link to `other` left unfinished, since nothing goes on with
-    /// it.
+    /// `machine`'s end of the talk with `other`, keeping what an earlier
+    /// link to `other` left staged of a file within [`STAGED_FOR`], so
+    /// its crossing goes on from there, and clearing what is older.
     #[must_use]
     pub fn new(places: Places, machine: String, other: String) -> Self {
         let pieces = Pieces::from(&places.state, &other);
-        if let Err(error) = pieces.clear() {
-            said!("couldn't clear what an earlier link to {other} left staged: {error}");
-        }
+        // Unread, none is known to be staged, so each is asked from its
+        // start, which drops what was staged of it.
+        let left = pieces.left(STAGED_FOR).unwrap_or_else(|error| {
+            said!("couldn't read what an earlier link to {other} left staged: {error}");
+            BTreeMap::new()
+        });
         Self {
             watch: Watch::new(places.scratch.clone(), places.quests.clone()),
             places,
@@ -1518,6 +1539,7 @@ impl Exchange {
             told: BTreeMap::new(),
             findings: Vec::new(),
             pieces,
+            left,
             unsaid: BTreeMap::new(),
             too_large: BTreeMap::new(),
             home: BTreeMap::new(),
@@ -1939,6 +1961,20 @@ impl Exchange {
         says
     }
 
+    /// Queues file `key` of quest `id`, which the other end says it
+    /// holds under `theirs`, to be asked in its quest's turn
+    /// ([`Self::ask_more`]). What an earlier link left staged of it is
+    /// asked on only under the hash it is said now, a node's file or a
+    /// worker's: under another, its pieces would go astray off what
+    /// was staged, and it would cross only once that had aged out.
+    fn queue(&mut self, id: &str, key: String, theirs: &State) {
+        let staged = Pieces::name_of(id, &key);
+        if self.left.get(&staged) != theirs.hash.as_ref() {
+            self.left.remove(&staged);
+        }
+        self.to_want.entry(id.to_owned()).or_default().insert(key);
+    }
+
     /// Queues `file`, which the worker says it holds under `theirs`, to
     /// be asked in its quest's turn ([`Self::ask_more`]), so one past the
     /// [`ASKED_AT_ONCE`] asked at once waits for a turn rather than for
@@ -1958,7 +1994,7 @@ impl Exchange {
     fn ask_of_worker(&mut self, file: (String, String), theirs: &State) -> Option<Say> {
         let (id, key) = (file.0.clone(), file.1.clone());
         if !self.wanted.contains_key(&file) {
-            self.to_want.entry(id).or_default().insert(key);
+            self.queue(&id, key, theirs);
             return None;
         }
         if !self
@@ -5079,9 +5115,7 @@ impl Exchange {
                             at: Some(0),
                         });
                     }
-                    None => {
-                        self.to_want.entry(id.to_owned()).or_default().insert(key);
-                    }
+                    None => self.queue(id, key, &theirs),
                 },
             }
         }
@@ -5163,14 +5197,31 @@ impl Exchange {
             let Some(key) = queued.pop_first() else {
                 break;
             };
-            // Asked from its start, what a lapsed crossing of it staged
-            // answers no ask, so it can't be taken for one going on.
-            drop_staged(&self.pieces, id, &key);
-            self.wanted.insert((id.to_owned(), key.clone()), now);
+            // What an earlier link left staged of it, still said under
+            // that hash, is asked on from where it stopped: the whole
+            // is hashed as it lands, and asked again from its start
+            // if it isn't what was said. That link is over, so no ask
+            // of its is still to be answered, as one of this link's
+            // lapsed ask may be: at most the one act it was in may
+            // yet stage a piece, behind which this link's piece
+            // doesn't follow, and its ask lapses.
+            let file = (id.to_owned(), key.clone());
+            let staged = self.left.remove(&Pieces::name_of(id, &key));
+            let staged = staged.and_then(|hash| self.pieces.staged_to(id, &key, &hash));
+            let at = staged.filter(|staged| *staged > 0).unwrap_or(0);
+            if at == 0 {
+                // Asked from its start, what a lapsed crossing of it
+                // staged answers no ask, so it can't be taken for one
+                // going on.
+                drop_staged(&self.pieces, id, &key);
+            } else {
+                self.ahead.insert(file.clone(), 0);
+            }
+            self.wanted.insert(file, now);
             wants.push(Say::Want {
                 quest: id.to_owned(),
                 file: key,
-                at: Some(0),
+                at: Some(at),
             });
         }
         if queued.is_empty() {
@@ -5549,8 +5600,13 @@ impl Exchange {
         let body = STANDARD
             .decode(body)
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
-        if at == 0 && self.worker {
-            self.room_for(id, key, hash);
+        if at == 0 {
+            // Begun from its start on this link, by whatever ask, it
+            // leaves nothing an earlier link staged of it to ask on.
+            self.left.remove(&Pieces::name_of(id, key));
+            if self.worker {
+                self.room_for(id, key, hash);
+            }
         }
         match self.pieces.stage(id, key, hash, at, len, &body)? {
             Staged::More(next) => {
@@ -5573,11 +5629,19 @@ impl Exchange {
                     return Ok(Vec::new());
                 }
                 let stride = u64::try_from(body.len()).unwrap_or(u64::MAX);
-                let ahead = self.ahead_of(&file, (at, stride), lapsed);
+                // The first piece of one asked on from where an earlier
+                // link left it is its first on this one, so it takes
+                // the quest's free turns as one at the start does.
+                let begun = if self.ahead.get(&file) == Some(&0) {
+                    0
+                } else {
+                    at
+                };
+                let ahead = self.ahead_of(&file, (begun, stride), lapsed);
                 if lapsed || self.wanted.contains_key(&file) {
                     self.wanted.insert(file, now);
                 }
-                Ok(asked_after(at, next, stride, ahead)
+                Ok(asked_after(begun, next, stride, ahead)
                     .take_while(|from| *from < len)
                     .map(|from| Say::Want {
                         quest: id.to_owned(),
@@ -6291,8 +6355,9 @@ impl Exchange {
     /// than [`WORKER_LARGEST`], so a worker can fill none of this
     /// machine's disk with what it wasn't asked for. One whose ask waits
     /// its turn, as a lapsed ask put back does, isn't taken either, and
-    /// is said as that rather than as unasked: it is asked from its
-    /// start in its turn, and what comes before then follows nothing.
+    /// is said as that rather than as unasked: it is asked in its
+    /// turn, from its start or on from what an earlier link left
+    /// staged of it, and what comes before then follows nothing.
     fn worker_sends(&self, id: &str, key: &str, len: u64) -> bool {
         let file = (id.to_owned(), key.to_owned());
         let asked = self.wanted.contains_key(&file) || self.unanswered.contains(&file);
@@ -6309,7 +6374,7 @@ impl Exchange {
         {
             said!(
                 "{}, a worker, sent {} of {} while its ask waits its turn, so it isn't \
-                 taken, and is asked for from its start in its turn",
+                 taken, and is asked for in its turn",
                 self.other,
                 crate::declared::controls_escaped(key),
                 crate::declared::controls_escaped(id),
