@@ -96,6 +96,9 @@ pub(super) fn short_id(id: &str) -> &str {
 /// One session as the node says it, with what the measures read of it.
 struct Cell<'a> {
     address: &'a str,
+    /// Every address its presence lists, its own among them: a seat's
+    /// successor keeps the seat's beside its own.
+    also: Vec<&'a str>,
     /// Its session's id, as a quest it is attached to names it.
     id: Option<&'a str>,
     quest: Option<&'a str>,
@@ -141,6 +144,18 @@ impl Cell<'_> {
         (self.state != "ended" && !self.parked()) || self.coming_or_going(now)
     }
 
+    /// Whether its presence lists `address`, in any case, among those it
+    /// keeps, as the mesh finds a session by any name it keeps.
+    fn lists(&self, address: &str) -> bool {
+        self.also.iter().any(|a| a.eq_ignore_ascii_case(address))
+    }
+
+    /// Whether a line can be put to it at `now`: it runs, or is parked,
+    /// which a question wakes, on a machine the node still reaches.
+    fn there(&self, now: i64) -> bool {
+        self.state != "unreachable" && (self.runs(now) || self.parked())
+    }
+
     /// Whether the node calls it ended while its presence, written within
     /// `CHANGING` before `now`, says it works, listens or waits: a hosted
     /// cell passes through this as its host starts it again for a message,
@@ -168,6 +183,12 @@ fn read(session: &Value) -> Option<Cell<'_>> {
     let presence = &session["presence"];
     Some(Cell {
         address: session["address"].as_str()?,
+        also: presence["addresses"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect(),
         id: session["id"].as_str(),
         quest: session["quest"].as_str(),
         state,
@@ -229,13 +250,14 @@ fn judged(
 /// The five measures of the cells, from each realm's `mycelium sessions`
 /// answer, by the realm's name, and the quests' READMEs, at `now`; the
 /// quests are none where their store couldn't be read. A cell no
-/// orchestrator or parent owns goes to `fallback`. A node names the
-/// sessions of every machine it hears from, so a cell on a machine other
-/// than `here` says which: on 19 November A210QS was counted idle from
-/// another machine through the personal realm's node, and its owner
-/// looked for it in vain among this machine's cells. A step's date is
-/// read in `zone`. A router is known by its README in this machine's
-/// store, which holds those of quests whose cells run elsewhere too.
+/// orchestrator or parent owns goes to `fallback`, and each line to whom
+/// `Owners` says. A node names the sessions of every machine it hears
+/// from, so a cell on a machine other than `here` says which: on 19
+/// November A210QS was counted idle from another machine through the
+/// personal realm's node, and its owner looked for it in vain among this
+/// machine's cells. A step's date is read in `zone`. A router is known by
+/// its README in this machine's store, which holds those of quests whose
+/// cells run elsewhere too.
 #[must_use]
 pub fn cells(
     answers: &[(String, String)],
@@ -264,38 +286,27 @@ pub fn cells(
         .iter()
         .map(|q| (q.id.as_str(), q))
         .collect();
-    // A quest's cells are owned by the orchestration one of them names, else
-    // the quest's parent, which is the address of the parent's own cell.
-    let owner = |quest: Option<&str>, orchestrator: Option<&str>| -> String {
-        orchestrator
-            .or_else(|| {
-                all.iter()
-                    .filter(|c| c.quest.is_some() && c.quest == quest)
-                    .find_map(|c| c.orchestrator)
-            })
-            .or_else(|| {
-                quest
-                    .and_then(|q| readme.get(q))
-                    .and_then(|q| q.parent.as_deref())
-                    .map(short_id)
-            })
-            .unwrap_or(fallback)
-            .to_owned()
+    let owners = Owners {
+        all: &all,
+        readme: &readme,
+        quests: quests.unwrap_or_default(),
+        fallback,
+        now,
     };
     let idle = idle(
         &all,
         (&readme, quests.unwrap_or_default()),
         here,
         (now, zone),
-        &owner,
+        &owners,
     );
-    let parked_done = parked_done(&all, &readme, &owner);
+    let parked_done = parked_done(&all, &readme, &owners);
     let [never, ended, past_start] = unrun(
         quests.unwrap_or_default(),
         &all,
         &realms,
         (now, zone),
-        &|q| owner(Some(q), None),
+        &|q, stuck| owners.of_quest(q, stuck),
     );
     // A realm that didn't answer would read as one whose cells all went,
     // closing their owners' drags; and without the READMEs owners fall
@@ -340,8 +351,167 @@ pub fn cells(
     .collect()
 }
 
+/// How many names one climb tries, the one it starts from and the quests
+/// above it: a tree of quests rarely runs four deep, and a bound keeps
+/// two READMEs naming each other as parents finite.
+const CLIMBED_AT_MOST: usize = 8;
+
+/// Whom the cells' lines go to, as the node's cells at `now`, the quests'
+/// READMEs and the hour's orchestrator, `fallback`, say.
+struct Owners<'a> {
+    all: &'a [Cell<'a>],
+    readme: &'a BTreeMap<&'a str, &'a Quest>,
+    quests: &'a [Quest],
+    fallback: &'a str,
+    now: i64,
+}
+
+impl Owners<'_> {
+    /// The names a quest's lines may be laid to, first to last: the
+    /// orchestration `orchestrator` names, the one a cell of the quest
+    /// names, and the quest's parent, which is the address of the
+    /// parent's own cell.
+    fn named<'b>(
+        &'b self,
+        quest: Option<&'b str>,
+        orchestrator: Option<&'b str>,
+    ) -> [Option<&'b str>; 3] {
+        let mates = self
+            .all
+            .iter()
+            .filter(|c| c.quest.is_some() && c.quest == quest)
+            .find_map(|c| c.orchestrator);
+        let parent = quest
+            .and_then(|q| self.readme.get(q))
+            .and_then(|q| q.parent.as_deref())
+            .map(short_id);
+        [orchestrator, mates, parent]
+    }
+
+    /// Whom a line about the quest `q` goes to: the nearest cell above it
+    /// (see `above`), never one on it, since the line is about them all;
+    /// else `stuck`, a cell of its own that is there to be asked, where
+    /// its tree names anyone, as `of_cell` asks a cell of itself; else the
+    /// first name it has (see `named`), which the mesh passes on where no
+    /// session goes by it, since no cell of the quest's is left to ask in
+    /// its place; else the hour's orchestrator.
+    fn of_quest(&self, q: &Quest, stuck: Option<&Cell>) -> String {
+        let named = self.named(Some(q.id.as_str()), None);
+        let [_, mates, parent] = named;
+        let itself = stuck
+            .filter(|c| named.iter().any(Option::is_some) && c.there(self.now))
+            .map(|c| c.address);
+        self.above(named, &|c| c.on(q))
+            .or(itself)
+            .or(mates)
+            .or(parent)
+            .unwrap_or(self.fallback)
+            .to_owned()
+    }
+
+    /// Whom a line about the cell `c` goes to: the nearest cell above it
+    /// (see `above`); else `c` itself, which can take its own step or end,
+    /// where its quest names anyone and it is there to be asked; else the
+    /// hour's orchestrator, as before where nothing names anyone. At
+    /// 22:10 on 4 December FXLDGN's idle line was laid to 1GB1PI, its
+    /// quest's parent, an orchestration's label that no cell goes by, and
+    /// so went on to the hour's orchestrator, which holds nothing of that
+    /// lane and said to ask the lane itself.
+    fn of_cell(&self, c: &Cell) -> String {
+        let named = self.named(c.quest, c.orchestrator);
+        let itself = named.iter().any(Option::is_some) && c.there(self.now);
+        self.above(named, &|x| x.address.eq_ignore_ascii_case(c.address))
+            .unwrap_or(if itself { c.address } else { self.fallback })
+            .to_owned()
+    }
+
+    /// The address of the nearest cell above what a line is about, whose
+    /// own cells `about` knows: each of `named` is climbed (see `climb`),
+    /// and the first name a line reaches a cell by (see `reaches`) is
+    /// taken, the names themselves before the quests one above them, and
+    /// so on up, each row in the names' own order. So a cell's own parent,
+    /// there, outranks whoever is above an orchestrator that has gone. The
+    /// hour's orchestrator is taken at its name, since its cell may run in
+    /// a realm whose node wasn't asked: in its turn where a line names it
+    /// outright, and where a climb ends at it only once no cell is found
+    /// on any other, since it holds nothing of a lane it sits that far
+    /// above.
+    fn above(&self, named: [Option<&str>; 3], about: &dyn Fn(&Cell) -> bool) -> Option<&str> {
+        let climbs: Vec<Vec<&str>> = named
+            .into_iter()
+            .flatten()
+            .map(|from| self.climb(from))
+            .collect();
+        let mut ends = false;
+        for height in 0..CLIMBED_AT_MOST {
+            for at in climbs.iter().filter_map(|climb| climb.get(height)) {
+                match (at.eq_ignore_ascii_case(self.fallback), height) {
+                    (true, 0) => return Some(self.fallback),
+                    (true, _) => ends = true,
+                    (false, _) => {
+                        if let Some(cell) = self.reaches(at, about) {
+                            return Some(cell);
+                        }
+                    }
+                }
+            }
+        }
+        ends.then_some(self.fallback)
+    }
+
+    /// The names a climb from `named` tries, nearest first: it and the
+    /// quests above it, by their READMEs' parents, `CLIMBED_AT_MOST` in
+    /// all, none past the hour's orchestrator.
+    fn climb<'b>(&'b self, named: &'b str) -> Vec<&'b str> {
+        std::iter::successors(Some(named), |&at| {
+            if at.eq_ignore_ascii_case(self.fallback) {
+                return None;
+            }
+            self.quests
+                .iter()
+                .find(|q| short_id(&q.id).eq_ignore_ascii_case(at))
+                .and_then(|q| q.parent.as_deref())
+                .map(short_id)
+        })
+        .take(CLIMBED_AT_MOST)
+        .collect()
+    }
+
+    /// The address a line laid to `name` reaches, none where it reaches
+    /// no cell that is there (see `Cell::there`): one ended or lost is
+    /// climbed past, since the mesh would pass its lines on by its
+    /// presence's word, not by the tree, and so to the hour's
+    /// orchestrator. A cell in a realm whose node wasn't asked isn't
+    /// seen. A cell whose own address it is comes first. One that only
+    /// lists it counts where every cell there that lists it sits on one
+    /// quest, that of the cell named by it where the node knows one: a
+    /// cell that lists another's address from another quest takes none of
+    /// its lines, after the rule agents' cells.rs holds a look to, save
+    /// that a cell ended or lost lists nothing here, since no line
+    /// reaches it. Never a cell `about` knows, which isn't above itself
+    /// though it keeps the name.
+    fn reaches(&self, name: &str, about: &dyn Fn(&Cell) -> bool) -> Option<&str> {
+        let own = |c: &&Cell| c.address.eq_ignore_ascii_case(name);
+        let there = |c: &&Cell| c.there(self.now) && !about(c);
+        if let Some(cell) = self.all.iter().filter(there).find(own) {
+            return Some(cell.address);
+        }
+        let mut listing = self.all.iter().filter(there).filter(|c| c.lists(name));
+        let first = listing.next()?;
+        let shared = first.quest.is_some()
+            && self
+                .all
+                .iter()
+                .find(own)
+                .is_none_or(|c| c.quest == first.quest)
+            && listing.all(|c| c.quest == first.quest);
+        shared.then_some(first.address)
+    }
+}
+
 /// The cells idle `IDLE_AT_MOST` or more with a step no one else holds,
-/// at `now` in its zone, each with its owner and, off `here`, its machine.
+/// at `now` in its zone, each with whom its line goes to (see
+/// `Owners::of_cell`) and, off `here`, its machine.
 /// A step that names Joel waits on him, which no orchestrator can move; a
 /// quest that routes is idle by design, and one that rests was parked there
 /// by its cell save while its dated step is due; and a step dated ahead counts
@@ -355,7 +525,7 @@ fn idle(
     (readme, quests): (&BTreeMap<&str, &Quest>, &[Quest]),
     here: &str,
     (now, zone): (i64, &TimeZone),
-    owner: &dyn Fn(Option<&str>, Option<&str>) -> String,
+    owners: &Owners,
 ) -> Vec<String> {
     all.iter()
         .filter(|c| c.state == "idle" && !c.parked() && !c.wanting)
@@ -390,19 +560,15 @@ fn idle(
                 "{}{on} idle {minutes} min: {} · {}",
                 c.address,
                 short(next),
-                owner(c.quest, c.orchestrator)
+                owners.of_cell(c)
             ))
         })
         .collect()
 }
 
 /// The cells parked on a quest already concluded or retired, each with
-/// its owner.
-fn parked_done(
-    all: &[Cell],
-    readme: &BTreeMap<&str, &Quest>,
-    owner: &dyn Fn(Option<&str>, Option<&str>) -> String,
-) -> Vec<String> {
+/// whom its line goes to (see `Owners::of_cell`).
+fn parked_done(all: &[Cell], readme: &BTreeMap<&str, &Quest>, owners: &Owners) -> Vec<String> {
     all.iter()
         .filter(|c| c.parked())
         .filter_map(|c| {
@@ -417,7 +583,7 @@ fn parked_done(
                 format!(
                     "{} parked, its quest {status} · {}",
                     c.address,
-                    owner(c.quest, c.orchestrator)
+                    owners.of_cell(c)
                 )
             })
         })
@@ -427,7 +593,8 @@ fn parked_done(
 /// The quests meant to be moving, in a realm whose node answered, that no
 /// live cell runs: those no cell ever took up, those whose every cell
 /// ended, and those whose cells all parked with a step that started by
-/// `now`, read in its zone, each with its owner. A parked cell wakes to a
+/// `now`, read in its zone, each with whom `owner` says of the quest and,
+/// for one parked, of the cell whose step started. A parked cell wakes to a
 /// question, so it is no miss until a start it named has passed: at 11:10
 /// on 19 November nine parked quests were said ended beside eight that
 /// were. A parked step's weekday and day are read near when its cell last
@@ -439,7 +606,7 @@ fn unrun(
     all: &[Cell],
     realms: &BTreeSet<&str>,
     (now, zone): (i64, &TimeZone),
-    owner: &dyn Fn(&str) -> String,
+    owner: &dyn Fn(&Quest, Option<&Cell>) -> String,
 ) -> [Vec<String>; 3] {
     // A step waiting on Joel is no cell's to start, parked or not.
     let started = |c: &Cell| {
@@ -461,24 +628,30 @@ fn unrun(
             continue;
         }
         let named = short_id(&q.id);
-        let to = owner(&q.id);
         if of_quest.is_empty() {
             // The node forgets sessions long ended, so this says only that
             // it knows of none, not that none ever ran.
             never.push(format!(
-                "{named} {}, no cell the node knows · {to}",
-                q.priority
+                "{named} {}, no cell the node knows · {}",
+                q.priority,
+                owner(q, None)
             ));
         } else if of_quest.iter().all(|c| c.parked()) {
-            if let Some(next) = of_quest.iter().find(|c| started(c)).and_then(|c| c.next) {
+            let stuck = of_quest.iter().copied().find(|c| started(c));
+            if let Some((stuck, next)) = stuck.and_then(|c| c.next.map(|next| (c, next))) {
                 parked.push(format!(
-                    "{named} {}, parked past its start: {} · {to}",
+                    "{named} {}, parked past its start: {} · {}",
                     q.priority,
-                    short(next)
+                    short(next),
+                    owner(q, Some(stuck))
                 ));
             }
         } else {
-            ended.push(format!("{named} {}, every cell ended · {to}", q.priority));
+            ended.push(format!(
+                "{named} {}, every cell ended · {}",
+                q.priority,
+                owner(q, None)
+            ));
         }
     }
     [never, ended, parked]
@@ -783,6 +956,13 @@ pub(super) mod tests {
         })
     }
 
+    /// A cell going by ORCH, at work: listed beside cells that name that
+    /// orchestration, so a line about one of them has a cell above it to
+    /// go to (see `Owners::of_cell`).
+    fn orch() -> Value {
+        cell("ORCH", "busy", "ORCH")
+    }
+
     fn measure<'a>(all: &'a [Measure], key: &str) -> &'a Measure {
         all.iter()
             .find(|m| m.key == key)
@@ -970,6 +1150,7 @@ pub(super) mod tests {
             idle("CCCCCC", 30, Some("Joel answers A to E"), Value::Null),
             idle("DDDDDD", 30, Some("merge it"), json!({"kind": "approval"})),
             idle("EEEEEE", 30, None, Value::Null),
+            orch(),
         ])];
         let all = cells(&answers, Some(&[]), HERE, &zone(), NOW, "FALLBACK");
         let idle = measure(&all, "cells-idle");
@@ -1009,6 +1190,7 @@ pub(super) mod tests {
             on("TTTTTT", "busy", Some(HERE)),
             seat("CCCCCC", None),
             on("UUUUUU", "busy", Some("room")),
+            orch(),
         ])];
         let under = |short: &str, parent: &str| {
             let mut q = quest_of(short, "active", "active", None);
@@ -1082,6 +1264,7 @@ pub(super) mod tests {
             lost,
             seat("PPPPPP"),
             parked,
+            orch(),
         ])];
         let quests = [
             quest_of("PPPPPP", "active", "driving", None),
@@ -1156,6 +1339,7 @@ pub(super) mod tests {
             far,
             near,
             idle("EEEEEE", "merge it, its quest ended"),
+            orch(),
         ])];
         let mut router = quest_of("RRRRRR", "active", "driving", None);
         router.routes = true;
@@ -1195,6 +1379,7 @@ pub(super) mod tests {
             parked("AAAAAA", "concluded"),
             parked("BBBBBB", "retired"),
             parked("CCCCCC", "active"),
+            cell("PARENT", "busy", "PARENT"),
         ])];
         let quests = [
             quest_of("AAAAAA", "concluded", "someday", Some("PARENT")),
@@ -1311,8 +1496,9 @@ pub(super) mod tests {
         );
         assert_eq!(
             measure(&all, "quests-parked-past-start").behind,
-            ["FFFFFF driving, parked past its start: Judge it at Fri 15 02:30 · ORCH"],
-            "a cell parked a minute ago past its step's start was taken as waking"
+            ["FFFFFF driving, parked past its start: Judge it at Fri 15 02:30 · FFFFFF"],
+            "a cell parked a minute ago past its step's start was taken as waking, or \
+             wasn't asked of it itself where no cell goes by its orchestrator"
         );
         assert_eq!(
             measure(&all, "quests-cells-ended").behind,
@@ -1404,14 +1590,15 @@ pub(super) mod tests {
         assert_eq!(
             measure(&all, "quests-parked-past-start").behind,
             [
-                "AAAAAA driving, parked past its start: Judge it at Fri 15 02:30 · ORCH",
-                "FFFFFF driving, parked past its start: Judge it at Sun 27 09:00 · ORCH",
-                "HHHHHH driving, parked past its start: Judge it at Fri 15 03:00 · ORCH",
-                "JJJJJJ driving, parked past its start: Judge it at Fri 15 01:00 · ORCH",
+                "AAAAAA driving, parked past its start: Judge it at Fri 15 02:30 · AAAAAA",
+                "FFFFFF driving, parked past its start: Judge it at Sun 27 09:00 · FFFFFF",
+                "HHHHHH driving, parked past its start: Judge it at Fri 15 03:00 · HHHHHH",
+                "JJJJJJ driving, parked past its start: Judge it at Fri 15 01:00 · JJJJJ2",
             ],
             "a parked quest counted before its step started, with no dated step, on a \
              step waiting on Joel or beside a cell that ended; or one was missed whose \
-             start passed long ago, this moment, or on another of its parked cells"
+             start passed long ago, this moment, or on another of its parked cells; or, \
+             no cell going by its orchestrator, the cell whose step started wasn't asked"
         );
         assert_eq!(
             measure(&all, "quests-cells-ended").behind,
@@ -1455,6 +1642,7 @@ pub(super) mod tests {
             ),
             // The control: idle and listening, which counts.
             with("FFFFFF", "idle", "listening", "FFFFFF", "merge it"),
+            orch(),
         ])];
         let quests = ["AAAAAA", "BBBBBB", "DDDDDD", "EEEEEE", "FFFFFF"]
             .map(|short| quest_of(short, "active", "driving", None))
@@ -1528,9 +1716,15 @@ pub(super) mod tests {
             c["orchestrated_by"] = json!("");
             c
         };
-        let quests = [quest_of("AAAAAA", "active", "driving", Some("PARENT"))];
+        let quests = [
+            quest_of("AAAAAA", "active", "driving", Some("PARENT")),
+            quest_of("BBBBBB", "active", "driving", Some("NOCELL")),
+        ];
+        let parent = || cell("PARENT", "busy", "PARENT");
+        let mut ended = cell("BBBBBB", "ended", "BBBBBB");
+        ended["orchestrated_by"] = json!("");
         let all = cells(
-            &[answer(&[idle(), idle()])],
+            &[answer(&[idle(), idle(), parent(), ended])],
             Some(&quests),
             HERE,
             &zone(),
@@ -1540,11 +1734,20 @@ pub(super) mod tests {
         assert_eq!(
             measure(&all, "cells-idle").behind,
             ["AAAAAA idle 30 min: write it · PARENT"],
-            "a cell listed twice counted twice, or an empty orchestrator was taken as one"
+            "a cell listed twice counted twice"
+        );
+        assert_eq!(
+            measure(&all, "quests-cells-ended").behind,
+            ["BBBBBB driving, every cell ended · NOCELL"],
+            "an empty orchestrator was taken as one"
         );
         // Listed ended first and live after, the live listing is the cell.
         let all = cells(
-            &[answer(&[cell("AAAAAA", "ended", "AAAAAA"), idle()])],
+            &[answer(&[
+                cell("AAAAAA", "ended", "AAAAAA"),
+                idle(),
+                parent(),
+            ])],
             Some(&quests),
             HERE,
             &zone(),
@@ -1558,6 +1761,337 @@ pub(super) mod tests {
             ),
             (1.0, 0.0),
             "an ended listing outranked a live one"
+        );
+    }
+
+    /// A cell idle half an hour on a step of its own, which `orchestrator`
+    /// orchestrates.
+    fn idling(address: &str, orchestrator: Option<&str>) -> Value {
+        let mut c = cell(address, "idle", address);
+        c["at"] = json!(at(30));
+        c["doing"] = json!({"next": "write it"});
+        c["orchestrated_by"] = json!(orchestrator);
+        c
+    }
+
+    /// A quest between two others, benched so it is no line of its own.
+    fn between(short: &str, parent: &str) -> Quest {
+        quest_of(short, "active", "bench", Some(parent))
+    }
+
+    /// Whom the idle cells' lines go to, each as "cell · owner".
+    fn asked(all: &[Measure]) -> Vec<String> {
+        measure(all, "cells-idle")
+            .behind
+            .iter()
+            .map(|line| {
+                let (about, _) = line.split_once(' ').expect("a cell");
+                let (_, owner) = line.rsplit_once(" · ").expect("an owner");
+                format!("{about} · {owner}")
+            })
+            .collect()
+    }
+
+    /// At 22:10 on 4 December FXLDGN's idle line was laid to 1GB1PI, its
+    /// quest's parent and an orchestration's label that no cell goes by,
+    /// and so went on to the hour's orchestrator, which holds none of it.
+    #[test]
+    fn a_line_about_a_cell_goes_to_the_nearest_cell_above_it_else_to_the_cell_itself() {
+        let mut parked = cell("EEEEEE", "ended", "EEEEEE");
+        parked["presence"]["state"] = json!("parked");
+        parked["orchestrated_by"] = json!("LABEL");
+        let answers = [answer(&[
+            idling("AAAAAA", Some("LABEL")),
+            idling("BBBBBB", None),
+            idling("DDDDDD", None),
+            idling("GGGGGG", None),
+            idling("HHHHHH", None),
+            idling("IIIIII", None),
+            idling("KKKKKK", None),
+            idling("NNNNNN", Some("LABEL")),
+            parked,
+            cell("TOPPPP", "busy", "TOPPPP"),
+            cell("NEARER", "busy", "NEARER"),
+        ])];
+        let quests = [
+            // Four quests up, past three no cell goes by.
+            quest_of("BBBBBB", "active", "active", Some("MIDDLE")),
+            between("MIDDLE", "MIDDL2"),
+            between("MIDDL2", "MIDDL3"),
+            between("MIDDL3", "TOPPPP"),
+            quest_of("DDDDDD", "active", "active", Some("UNDERF")),
+            between("UNDERF", "FALLBK"),
+            // Two quests naming each other as parents end the climb.
+            quest_of("GGGGGG", "active", "active", Some("CYCLE1")),
+            between("CYCLE1", "CYCLE2"),
+            between("CYCLE2", "CYCLE1"),
+            // FXLDGN's: a parent that is a label, no cell's and no quest's.
+            quest_of("IIIIII", "active", "active", Some("1LABEL")),
+            // A cell above, and one above that.
+            quest_of("KKKKKK", "active", "active", Some("NEARER")),
+            between("NEARER", "TOPPPP"),
+            // Orchestrated by a label, beneath a quest with a cell.
+            quest_of("NNNNNN", "active", "active", Some("TOPPPP")),
+            quest_of("EEEEEE", "concluded", "someday", None),
+            quest_of("ZZZZZZ", "active", "driving", Some("LABEL")),
+        ];
+        let all = cells(&answers, Some(&quests), HERE, &zone(), NOW, "FALLBK");
+        assert_eq!(
+            asked(&all),
+            [
+                "AAAAAA · AAAAAA",
+                "BBBBBB · TOPPPP",
+                "DDDDDD · FALLBK",
+                "GGGGGG · GGGGGG",
+                "HHHHHH · FALLBK",
+                "IIIIII · IIIIII",
+                "KKKKKK · NEARER",
+                "NNNNNN · TOPPPP",
+            ],
+            "an idle cell's line went to a name no cell goes by, stopped short of a cell \
+             four quests up, passed the nearest cell for one above it, left its quest's \
+             parent untried where its orchestrator is a label, or left the hour's \
+             orchestrator where the tree or nothing names it; or a parent cycle didn't \
+             end at the cell"
+        );
+        assert_eq!(
+            measure(&all, "cells-parked-done").behind,
+            ["EEEEEE parked, its quest concluded · EEEEEE"],
+            "a parked cell's line went to a name no cell goes by"
+        );
+        assert_eq!(
+            measure(&all, "quests-without-cells").behind,
+            ["ZZZZZZ driving, no cell the node knows · LABEL"],
+            "a quest with no cell to ask left the name its tree gives it"
+        );
+    }
+
+    /// The mesh passes an ended cell's line on by its presence's word, or
+    /// to the hour's orchestrator, never up the quests: a line stopped at
+    /// one would land where FXLDGN's did.
+    #[test]
+    fn a_line_about_a_cell_climbs_past_a_cell_gone_and_finds_one_by_any_name_it_keeps() {
+        let mut lost = cell("LOST01", "unreachable", "LOST01");
+        lost["machine"] = json!("room");
+        // Listed ahead of TOPPPP, whose address it keeps beside a seat's
+        // no cell is named by.
+        let mut heir = cell("HEIR01", "busy", "HEIR01");
+        heir["presence"]["addresses"] = json!(["HEIR01", "OLDSEA", "TOPPPP"]);
+        // Keeps the address of a cell that ended on another quest.
+        let mut thief = cell("THIEF1", "busy", "THIEF1");
+        thief["presence"]["addresses"] = json!(["THIEF1", "GONE03"]);
+        // Keeps the address of the seat its own quest sits under.
+        let mut seated = idling("JJJJJJ", None);
+        seated["presence"]["addresses"] = json!(["JJJJJJ", "SEAT01"]);
+        let mut asleep = cell("ASLEEP", "ended", "ASLEEP");
+        asleep["presence"]["state"] = json!("parked");
+        let answers = [answer(&[
+            idling("AAAAAA", Some("GONE01")),
+            idling("BBBBBB", None),
+            idling("CCCCCC", Some("LOST01")),
+            idling("DDDDDD", Some("OLDSEA")),
+            idling("EEEEEE", Some("topppp")),
+            idling("FFFFFF", Some("ASLEEP")),
+            idling("GGGGGG", Some("GONE03")),
+            seated,
+            cell("GONE01", "ended", "GONE01"),
+            cell("GONE02", "ended", "GONE02"),
+            thief,
+            cell("GONE03", "ended", "GONE03"),
+            lost,
+            heir,
+            asleep,
+            cell("TOPPPP", "busy", "TOPPPP"),
+        ])];
+        let quests = [
+            quest_of("BBBBBB", "active", "active", Some("GONE02")),
+            between("GONE02", "TOPPPP"),
+            between("ASLEEP", "TOPPPP"),
+            quest_of("JJJJJJ", "active", "active", Some("SEAT01")),
+            between("SEAT01", "TOPPPP"),
+        ];
+        let all = cells(&answers, Some(&quests), HERE, &zone(), NOW, "FALLBK");
+        assert_eq!(
+            asked(&all),
+            [
+                "AAAAAA · AAAAAA",
+                "BBBBBB · TOPPPP",
+                "CCCCCC · CCCCCC",
+                "DDDDDD · HEIR01",
+                "EEEEEE · TOPPPP",
+                "FFFFFF · ASLEEP",
+                "GGGGGG · GGGGGG",
+                "JJJJJJ · TOPPPP",
+            ],
+            "an idle cell's line stopped at a cell ended or on a machine the node lost, \
+             didn't climb past an ended one to the cell above it, missed a cell by a name \
+             its presence keeps or in another case, passed a parked cell, which a \
+             question wakes, went to a cell that only lists a name before the cell named \
+             by it, or lists it from another quest, or went to the cell itself by a name \
+             it keeps"
+        );
+    }
+
+    /// A cell's names are tried in their order, nearest first across them
+    /// all, and a line about a quest no cell runs climbs as a cell's does.
+    #[test]
+    fn a_line_takes_the_nearest_of_its_names_in_their_order_and_a_quests_line_climbs_too() {
+        let mut mate = cell("BBBBB2", "busy", "BBBBBB");
+        mate["orchestrated_by"] = json!("ORCH");
+        let mut ended = cell("XXXXXX", "ended", "XXXXXX");
+        ended["orchestrated_by"] = json!("LABEL");
+        let mut lost = cell("LLLLLL", "unreachable", "LLLLLL");
+        lost["presence"]["state"] = json!("parked");
+        lost["orchestrated_by"] = json!("LABEL");
+        let answers = [answer(&[
+            idling("AAAAAA", Some("ORCH")),
+            idling("BBBBBB", None),
+            mate,
+            idling("CCCCCC", Some("GONE01")),
+            idling("DDDDDD", Some("FALLBK")),
+            idling("EEEEEE", Some("GONE01")),
+            idling("FFFFFF", Some("GONE01")),
+            ended,
+            lost,
+            cell("GONE01", "ended", "GONE01"),
+            cell("TOPPPP", "busy", "TOPPPP"),
+            orch(),
+        ])];
+        let quests = [
+            quest_of("AAAAAA", "active", "active", Some("TOPPPP")),
+            quest_of("BBBBBB", "active", "active", Some("TOPPPP")),
+            quest_of("CCCCCC", "active", "active", Some("TOPPPP")),
+            quest_of("DDDDDD", "active", "active", Some("TOPPPP")),
+            // Two quests under a cell, which is as far up as the hour's
+            // orchestrator is above the orchestrator that went.
+            quest_of("FFFFFF", "active", "active", Some("MIDDLE")),
+            // The orchestrator that went sat under the hour's.
+            between("GONE01", "FALLBK"),
+            quest_of("XXXXXX", "active", "driving", Some("TOPPPP")),
+            quest_of("YYYYYY", "active", "driving", Some("MIDDLE")),
+            between("MIDDLE", "TOPPPP"),
+            quest_of("LLLLLL", "concluded", "someday", None),
+        ];
+        let all = cells(&answers, Some(&quests), HERE, &zone(), NOW, "FALLBK");
+        assert_eq!(
+            asked(&all),
+            [
+                "AAAAAA · ORCH",
+                "BBBBBB · ORCH",
+                "CCCCCC · TOPPPP",
+                "DDDDDD · FALLBK",
+                "EEEEEE · FALLBK",
+                "FFFFFF · TOPPPP",
+            ],
+            "a cell's parent outranked its orchestrator or a quest-mate's, both there; \
+             whoever is above an orchestrator gone outranked the cell's own parent; the \
+             hour's orchestrator, named outright or the only one above, was passed; or, \
+             where a climb ends at it, it outranked a cell as far up another"
+        );
+        assert_eq!(
+            measure(&all, "quests-cells-ended").behind,
+            ["XXXXXX driving, every cell ended · TOPPPP"],
+            "a quest's line stayed with a label though a cell is above it"
+        );
+        assert_eq!(
+            measure(&all, "quests-without-cells").behind,
+            ["YYYYYY driving, no cell the node knows · TOPPPP"],
+            "a quest's line didn't climb to the cell two quests up"
+        );
+        assert_eq!(
+            measure(&all, "cells-parked-done").behind,
+            ["LLLLLL parked, its quest concluded · FALLBK"],
+            "a cell on a machine the node lost was asked of itself"
+        );
+    }
+
+    /// A name no cell goes by may be one a cell keeps beside its own, as
+    /// an orchestration's seat keeps its label: of 148 sessions the node
+    /// named at 04:15 on 5 December, fourteen such names were each kept by
+    /// one cell.
+    #[test]
+    fn a_name_cells_only_keep_reaches_one_where_they_all_sit_on_one_quest() {
+        let keeping = |address: &str, quest: &str, name: &str| {
+            let mut c = cell(address, "busy", quest);
+            c["presence"]["addresses"] = json!([address, name]);
+            c
+        };
+        let mut questless = keeping("LONE01", "LONE01", "NOQUES");
+        questless["quest"] = Value::Null;
+        let answers = [answer(&[
+            idling("AAAAAA", Some("SPLIT1")),
+            idling("BBBBBB", Some("PAIRED")),
+            idling("CCCCCC", Some("OLDSE2")),
+            idling("DDDDDD", Some("NOQUES")),
+            idling("EEEEEE", Some("oldse3")),
+            idling("FFFFFF", Some("gone05")),
+            keeping("KEEP01", "QQQQQ1", "SPLIT1"),
+            keeping("KEEP02", "QQQQQ2", "SPLIT1"),
+            keeping("KEEP03", "QQQQQ3", "PAIRED"),
+            keeping("KEEP04", "QQQQQ3", "PAIRED"),
+            cell("OLDSE2", "ended", "QQQQQ4"),
+            keeping("HEIR02", "QQQQQ4", "OLDSE2"),
+            questless,
+            keeping("HEIR03", "QQQQQ5", "OLDSE3"),
+            cell("GONE05", "ended", "GONE05"),
+        ])];
+        let quests = [between("GONE05", "KEEP03")];
+        let all = cells(&answers, Some(&quests), HERE, &zone(), NOW, "FALLBK");
+        assert_eq!(
+            asked(&all),
+            [
+                "AAAAAA · AAAAAA",
+                "BBBBBB · KEEP03",
+                "CCCCCC · HEIR02",
+                "DDDDDD · DDDDDD",
+                "EEEEEE · HEIR03",
+                "FFFFFF · KEEP03",
+            ],
+            "a line went to one of two cells keeping a name from two quests, passed the \
+             first of two keeping it on one, passed the cell keeping an ended cell's name \
+             on that cell's quest, went to a cell on no quest, or missed a name kept, or \
+             a quest climbed from, in another case"
+        );
+    }
+
+    /// A quest's line is about every cell on it, so none of them is above
+    /// it, whatever name it keeps; and its parked cell whose step started
+    /// is asked as an idle cell is, where no cell is above.
+    #[test]
+    fn a_quests_line_passes_its_own_cells_and_falls_to_the_parked_one_whose_step_started() {
+        let parked = |address: &str, quest: &str, next: Option<&str>| {
+            let mut c = cell(address, "ended", quest);
+            c["presence"]["state"] = json!("parked");
+            c["doing"] = json!({"next": next});
+            c
+        };
+        // Keeps the address of the seat its own quest sits under.
+        let mut seated = parked("AAAAAA", "AAAAAA", Some("Judge it at Fri 15 02:30"));
+        seated["presence"]["addresses"] = json!(["AAAAAA", "SEAT01"]);
+        let answers = [answer(&[
+            seated,
+            parked("BBBBB1", "BBBBBB", None),
+            parked("BBBBB2", "BBBBBB", Some("Judge it at Fri 15 02:30")),
+            parked("CCCCCC", "CCCCCC", Some("Judge it at Fri 15 02:30")),
+            cell("TOPPPP", "busy", "TOPPPP"),
+        ])];
+        let quests = [
+            quest_of("AAAAAA", "active", "driving", Some("SEAT01")),
+            between("SEAT01", "TOPPPP"),
+            quest_of("BBBBBB", "active", "driving", Some("LABEL")),
+            quest_of("CCCCCC", "active", "driving", None),
+        ];
+        let all = cells(&answers, Some(&quests), HERE, &zone(), NOW, "FALLBK");
+        assert_eq!(
+            measure(&all, "quests-parked-past-start").behind,
+            [
+                "AAAAAA driving, parked past its start: Judge it at Fri 15 02:30 · TOPPPP",
+                "BBBBBB driving, parked past its start: Judge it at Fri 15 02:30 · BBBBB2",
+                "CCCCCC driving, parked past its start: Judge it at Fri 15 02:30 · FALLBK",
+            ],
+            "a quest's line went to a cell of its own by a name that cell keeps, left \
+             the parked cell whose step started where only a label is above it, or left \
+             the hour's orchestrator where nothing names anyone"
         );
     }
 
