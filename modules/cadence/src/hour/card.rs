@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use super::falling::Hour;
 use super::lines::{figure, shown_lines};
+use super::measures::asked::{self, Seen};
 use super::measures::{Class, FINDINGS, FIRST_WORK, HELD, Measure, UNRUN, UNSEEN, drag, worst};
 use super::owing::by_owner;
 use super::stuck::{Out, THREE_DAYS};
@@ -52,9 +53,10 @@ pub struct Kept {
     #[serde(default)]
     pub told: Vec<String>,
     /// The misses the last hour to judge them held caught, their checks
-    /// merged and running here, by what it names each. Kept anew by each
-    /// such hour, never added to, so Asked For drops a pain whose check
-    /// ran before any hour listed it open, which `told` never holds.
+    /// merged and running here, each by what it names it and that check.
+    /// Kept anew by each such hour, never added to, so Asked For drops a
+    /// pain whose check ran before any hour listed it open, which `told`
+    /// never holds.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub caught: Vec<String>,
     /// When the hour itself last took mycelium's main, oldest first, so a
@@ -142,15 +144,33 @@ impl Kept {
         write_whole(path, &serde_json::to_string(next)?)
     }
 
+    /// What this hour kept of his misses, for the hour after and Asked
+    /// For to judge by; none where it couldn't be read, as then nothing
+    /// says which were open, told fixed or held caught.
+    #[must_use]
+    pub fn seen(&self) -> Option<Seen<'_>> {
+        self.unread.is_none().then_some(Seen {
+            open: &self.open,
+            told: &self.told,
+            caught: &self.caught,
+        })
+    }
+
     /// Keeps the misses of `text`, the ledger this hour read, that it
-    /// holds caught, by the open misses kept here (see
-    /// [`asked::caught`](super::measures::asked::caught)). Only an hour
-    /// whose `measures` judged the misses can say, so one that couldn't
-    /// keeps those the last did, as it carries the open ones.
-    pub fn catch(&mut self, text: &str, measures: &[Measure]) {
-        if misses_judged(measures) {
-            self.caught = super::measures::asked::caught(text, &self.open);
+    /// holds caught, by the open misses kept here and what the `last`
+    /// hour kept (see [`asked::caught`](super::measures::asked::caught)),
+    /// and tells the journal which are new. Only an hour whose `measures`
+    /// judged the misses can say, so one that couldn't keeps those the
+    /// last did, as it carries the open ones.
+    pub fn catch(&mut self, text: &str, measures: &[Measure], last: &Self) {
+        if !misses_judged(measures) {
+            return;
         }
+        let caught = asked::caught(text, &self.open, measures, last.seen());
+        if let Some(new) = asked::newly(&caught, &last.caught) {
+            eprintln!("cadence: {new}");
+        }
+        self.caught = caught;
     }
 }
 
@@ -771,14 +791,14 @@ mod tests {
         let mut judged = measure("misses", Class::Miss, 1.0, Some(0.0));
         judged.behind = vec!["the map had no network · KNURBN".to_owned()];
         let kept = Kept {
-            caught: vec!["held caught last hour".to_owned()],
+            caught: vec!["held caught last hour\tcore #9".to_owned()],
             ..Kept::default()
         };
         let (_, mut next) = compose("19:10", std::slice::from_ref(&judged), &kept, &none());
-        next.catch(&text, std::slice::from_ref(&judged));
+        next.catch(&text, std::slice::from_ref(&judged), &kept);
         assert_eq!(
             next.caught,
-            ["caught before any hour"],
+            ["caught before any hour\tcore #1"],
             "a miss with a check named that the hour doesn't list open wasn't kept caught, \
              one it lists open was, or last hour's stayed"
         );
@@ -787,7 +807,7 @@ mod tests {
             ..judged
         };
         let (_, mut carried) = compose("19:10", std::slice::from_ref(&unjudged), &kept, &none());
-        carried.catch(&text, std::slice::from_ref(&unjudged));
+        carried.catch(&text, std::slice::from_ref(&unjudged), &kept);
         assert_eq!(
             carried.caught, kept.caught,
             "an hour that couldn't judge the misses forgot those caught, or held more"

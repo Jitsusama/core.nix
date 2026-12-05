@@ -49,7 +49,7 @@ use super::words::Words;
 use crate::findings::order::{self, Rank};
 use crate::findings::standing::Standing;
 use crate::findings::{self, Entry};
-use crate::hour::measures::asked::{Pain, Seen, asked as pains};
+use crate::hour::measures::asked::{Pain, asked as pains};
 use crate::hour::measures::cited::agent_folder;
 use crate::hour::measures::first_owner;
 use crate::hour::{Kept, measures};
@@ -72,11 +72,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
     // Read, never written: the hour alone keeps what it saw.
     let kept = folder.join(crate::hour::KEPT);
     let hour = Kept::last(&kept);
-    let seen = (kept.exists() && hour.unread.is_none()).then_some(Seen {
-        open: &hour.open,
-        told: &hour.told,
-        caught: &hour.caught,
-    });
+    let seen = hour.seen().filter(|_| kept.exists());
     // Read by the hour's own rule: a ledger gone, emptied or torn under
     // the misses the hour last listed open is broken, not empty, so it
     // isn't served as nothing open (#8227's round, F15). With the hour's
@@ -228,7 +224,8 @@ fn open(pains: Vec<Pain>, ledger: &[Entry], now: i64) -> Vec<Open> {
             // or with those helping it, is one row.
             let owner = first_owner(entry.owner.as_deref().unwrap_or_default());
             Open {
-                id: format!("must:{}", entry.key),
+                // On one line, as its row shows and copies it.
+                id: format!("must:{}", one_line(&entry.key)),
                 owner: owner.to_ascii_uppercase(),
                 name: one_line(&entry.words),
                 what: Kind::Must {
@@ -431,7 +428,8 @@ fn row(one: &Open, seats: &Seats<'_>, words: &Words) -> Value {
             let mut side = vec!["must"];
             side.extend(past.then_some("past"));
             // Its words are its session's, so what's copied for him to
-            // say to its seat is the key that session knows it by.
+            // say to its seat is the key that session knows it by, which
+            // its drawer shows, so he sees what a copy holds.
             let key = one.id.strip_prefix("must:").unwrap_or(&one.id);
             ("must", "must", side, key)
         }
@@ -442,12 +440,19 @@ fn row(one: &Open, seats: &Seats<'_>, words: &Words) -> Value {
         .collect();
     // Return talks to the seat, which the shell does through Agents and
     // drops where no session of the seat is there to hear it, so the act
-    // after, copying what to say to it, is always there.
+    // after, copying what to say to it, is there wherever it says
+    // anything.
     let mut acts = Vec::new();
     if !one.owner.is_empty() {
         acts.push(json!({"key": "verb:agent:talk", "ask": {"ask": "talk", "address": one.owner}}));
     }
-    acts.push(json!({"key": "verb:copy", "copy": copied}));
+    let mut nerd = vec![json!({"label": "owner", "value": one.owner})];
+    if !copied.is_empty() {
+        acts.push(json!({"key": "verb:copy", "copy": copied}));
+        if kind == "must" {
+            nerd.push(json!({"label": "key", "value": copied}));
+        }
+    }
     let parent = seat_key(&one.owner);
     let mut row = json!({
         "key": format!("{parent}:{}", one.id),
@@ -464,7 +469,7 @@ fn row(one: &Open, seats: &Seats<'_>, words: &Words) -> Value {
             "eyebrow": words.said("asked:drawer", eyebrow, &[]),
             "title": one.name,
             "facts": facts,
-            "nerd": [{"label": "owner", "value": one.owner}],
+            "nerd": nerd,
         },
     });
     if matches!(one.what, Kind::Must { past: true, .. }) {

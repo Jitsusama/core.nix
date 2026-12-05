@@ -1,7 +1,8 @@
 //! Whether a miss whose check merged is still held open by a measure the
 //! check names: a merge closes a miss only once that measure judges it gone.
 
-use super::{Class, Measure, first_owner, lines, named_as};
+use super::asked::Seen;
+use super::{Class, Measure, closed, first_owner, left_unfixed, lines, named_as};
 
 /// The keys of the hour's measures a check can name to hold its miss.
 /// Only a key with a hyphen is one, since a bare key such as broken is also
@@ -39,35 +40,25 @@ pub const BLIND: [&str; 2] = ["wasn't read this hour", "can't judge it yet"];
 /// made, so a new measure holds its miss before the list names it, named
 /// whole in any case; one of `JUDGES` the hour didn't make, as on a look by
 /// hand with no realm, holds it too. A zone's keys, `clean:repo:measure`,
-/// are named by no check. Only a miss on last hour's open lines, `was_open`,
-/// is held: one closed before was judged gone, so a later drift of its
-/// measure for another cause doesn't reopen it. A hold counts only while
-/// its measure still finds the fault; one `BLIND` stays on the card
-/// uncounted, so the hour's own outage can't become the drag.
-pub fn held(text: &str, measures: &mut [Measure], was_open: &[String]) {
+/// are named by no check. Only a miss the `last` hour didn't judge gone is
+/// held: one on its open lines, or one it neither told fixed nor held
+/// caught, whose check so merged before any hour listed it open, which
+/// #8246 held caught whatever its measure read (its round, F1, F12, F19).
+/// One the last hour told fixed or held caught was judged gone, so a later
+/// drift of its measure for another cause doesn't reopen it; nor is one
+/// held, where it wasn't open last hour, that its owner said was none or
+/// the listener closed on its fix. With nothing the last hour
+/// kept to read, none says which were judged gone, so only what this hour
+/// lists is open. A hold counts only while its measure still finds the
+/// fault; one `BLIND` stays on the card uncounted, so the hour's own
+/// outage can't become the drag.
+pub fn held(text: &str, measures: &mut [Measure], last: Option<Seen<'_>>) {
+    let Some(last) = last else {
+        return;
+    };
     let words = |line: &str| line.rsplit_once(" · ").map_or(line, |(w, _)| w).to_owned();
-    let was_open: Vec<String> = was_open.iter().map(|line| words(line)).collect();
-    let mut keys: Vec<String> = JUDGES.iter().map(|&key| key.to_owned()).collect();
-    for m in measures.iter() {
-        if m.key.contains('-') && !m.key.contains(':') && !keys.contains(&m.key) {
-            keys.push(m.key.clone());
-        }
-    }
-    let judging: Vec<(&str, &str)> = keys
-        .iter()
-        .map(String::as_str)
-        .filter_map(|key| {
-            let why = match measures.iter().find(|m| m.key == key) {
-                None => BLIND[0],
-                Some(m) => match m.target {
-                    None => BLIND[1],
-                    Some(target) if m.now > target => "still finds it",
-                    Some(_) => return None,
-                },
-            };
-            Some((key, why))
-        })
-        .collect();
+    let was_open: Vec<String> = last.open.iter().map(|line| words(line)).collect();
+    let judging = judging(measures);
     let Some(open) = measures.iter_mut().find(|m| m.class == Class::Miss) else {
         return;
     };
@@ -76,16 +67,10 @@ pub fn held(text: &str, measures: &mut [Measure], was_open: &[String]) {
             continue;
         };
         let what = named_as(&miss);
-        let already = open.behind.iter().any(|line| words(line) == what)
-            || !was_open.iter().any(|w| w == what);
-        let check = check.to_lowercase();
-        // A key that still finds the fault outranks one the hour couldn't
-        // read, so a blind key named first doesn't mask the real hold.
-        let found = judging
-            .iter()
-            .filter(|(key, _)| names_whole(&check, key))
-            .min_by_key(|(_, why)| BLIND.contains(why));
-        let (false, Some((key, why))) = (already, found) else {
+        let judged_gone = !was_open.iter().any(|w| w == what)
+            && (left_unfixed(&miss) || closed(&miss) || last.gone(&miss));
+        let already = open.behind.iter().any(|line| words(line) == what) || judged_gone;
+        let (false, Some((key, why))) = (already, holding(check, &judging)) else {
             continue;
         };
         let owner = first_owner(miss["owner"].as_str().unwrap_or_default());
@@ -99,6 +84,45 @@ pub fn held(text: &str, measures: &mut [Measure], was_open: &[String]) {
             open.owner = owner;
         }
     }
+}
+
+/// Each key a check can name that holds its miss this hour, with why: one
+/// of `JUDGES`, or any hyphenated key among `measures` that is no zone's,
+/// which the hour didn't make, couldn't judge, or judged past its target.
+pub(super) fn judging(measures: &[Measure]) -> Vec<(String, &'static str)> {
+    let mut keys: Vec<String> = JUDGES.iter().map(|&key| key.to_owned()).collect();
+    for m in measures {
+        if m.key.contains('-') && !m.key.contains(':') && !keys.contains(&m.key) {
+            keys.push(m.key.clone());
+        }
+    }
+    keys.into_iter()
+        .filter_map(|key| {
+            let why = match measures.iter().find(|m| m.key == key) {
+                None => BLIND[0],
+                Some(m) => match m.target {
+                    None => BLIND[1],
+                    Some(target) if m.now > target => "still finds it",
+                    Some(_) => return None,
+                },
+            };
+            Some((key, why))
+        })
+        .collect()
+}
+
+/// The key of `judging` that `check` names whole, in any case, and why it
+/// holds. A key that still finds the fault outranks one the hour couldn't
+/// read, so a blind key named first doesn't mask the real hold.
+pub(super) fn holding<'a>(
+    check: &str,
+    judging: &'a [(String, &'static str)],
+) -> Option<&'a (String, &'static str)> {
+    let check = check.to_lowercase();
+    judging
+        .iter()
+        .filter(|(key, _)| names_whole(&check, key))
+        .min_by_key(|(_, why)| BLIND.contains(why))
 }
 
 /// Whether `text` names `key` as a whole word, not inside a longer one.
@@ -122,6 +146,18 @@ mod tests {
     /// Last hour's open misses, as the card kept them, with `miss`'s open.
     fn was_open() -> Vec<String> {
         vec!["the cat waits · XY9H5C".to_owned()]
+    }
+
+    /// What the last hour kept: its `open` misses, with none told fixed
+    /// or held caught.
+    fn last(open: &[String]) -> Option<Seen<'_>> {
+        kept(open, &[], &[])
+    }
+
+    /// What the last hour kept: its `open` misses, those it `told` fixed
+    /// and those it held `caught`.
+    fn kept<'a>(open: &'a [String], told: &'a [String], caught: &'a [String]) -> Option<Seen<'a>> {
+        Some(Seen { open, told, caught })
     }
 
     fn judged(key: &str, now: f64, target: Option<f64>) -> Measure {
@@ -154,7 +190,7 @@ mod tests {
                 misses(&text, &repos(), &merged, &BTreeSet::new()),
                 judged("map-cells", now, target),
             ];
-            held(&text, &mut hour, &was_open());
+            held(&text, &mut hour, last(&was_open()));
             assert_eq!(
                 hour[0].behind,
                 [format!(
@@ -172,7 +208,7 @@ mod tests {
             misses(&text, &repos(), &merged, &BTreeSet::new()),
             judged("map-cells", 0.0, Some(0.0)),
         ];
-        held(&text, &mut hour, &was_open());
+        held(&text, &mut hour, last(&was_open()));
         assert!(
             hour[0].behind.is_empty(),
             "a merged check whose measure judges and reads within target kept its miss: {:?}",
@@ -187,10 +223,10 @@ mod tests {
         let text = miss("core #5252 red-lines-falling: the red lines fall each week");
         let merged = BTreeSet::from([change("core", 5252)]);
         let mut hour = vec![misses(&text, &repos(), &merged, &BTreeSet::new())];
-        held(&text, &mut hour, &was_open());
+        held(&text, &mut hour, last(&was_open()));
         hour.push(judged("red-lines-falling", 2.0, Some(0.0)));
-        held(&text, &mut hour, &was_open());
-        held(&text, &mut hour, &was_open());
+        held(&text, &mut hour, last(&was_open()));
+        held(&text, &mut hour, last(&was_open()));
         assert_eq!(
             (hour[0].behind.clone(), hour[0].now),
             (
@@ -214,7 +250,7 @@ mod tests {
         );
         let merged = BTreeSet::from([change("core", 5252)]);
         let mut hour = vec![misses(&text, &repos(), &merged, &BTreeSet::new())];
-        held(&text, &mut hour, &was_open());
+        held(&text, &mut hour, last(&was_open()));
         assert_eq!(
             hour[0].behind,
             ["the cat waits · XY9H5C, though its check reports-unasked wasn't read this hour"],
@@ -225,7 +261,7 @@ mod tests {
             misses(&shouted, &repos(), &merged, &BTreeSet::new()),
             judged("map-cells", 0.0, None),
         ];
-        held(&shouted, &mut hour, &was_open());
+        held(&shouted, &mut hour, last(&was_open()));
         assert_eq!(
             hour[0].behind.len(),
             1,
@@ -241,7 +277,7 @@ mod tests {
             misses(&text, &repos(), &merged, &BTreeSet::new()),
             judged("pains-untaken", 2.0, Some(0.0)),
         ];
-        held(&text, &mut hour, &was_open());
+        held(&text, &mut hour, last(&was_open()));
         assert_eq!(
             hour[0].behind,
             ["the cat waits · XY9H5C, though its check pains-untaken still finds it"],
@@ -249,31 +285,92 @@ mod tests {
         );
     }
 
-    /// A miss closed before, told fixed or closed before the card told
-    /// anything, was judged gone; its measure drifting later for another
-    /// cause doesn't reopen it, nor does an hour.json from before `told`.
+    /// A miss the last hour judged gone, telling it fixed or holding it
+    /// caught by the check it names, stays closed when its measure drifts
+    /// later for another cause. One it neither listed, told nor caught
+    /// wasn't judged: its check merged before any hour listed it open,
+    /// and #8246 held it caught whatever its measure read (its round, F1,
+    /// F12, F19).
     #[test]
-    fn a_miss_not_open_last_hour_stays_closed_when_its_measure_drifts_later() {
+    fn a_miss_stays_closed_when_its_measure_drifts_only_if_the_last_hour_judged_it_gone() {
         let text = miss("core #5252 map-cells");
         let merged = BTreeSet::from([change("core", 5252)]);
-        let mut hour = vec![
-            misses(&text, &repos(), &merged, &BTreeSet::new()),
-            judged("map-cells", 2.0, Some(0.0)),
-        ];
-        held(&text, &mut hour, &["another miss · WCJQSG".to_owned()]);
-        assert!(
-            hour[0].behind.is_empty(),
-            "a miss closed before last hour was reopened by its measure's drift: {:?}",
-            hour[0].behind
-        );
-        // Held last hour, it's open last hour, and stays held.
+        let other = ["another miss · WCJQSG".to_owned()];
+        let told = ["the cat waits".to_owned()];
+        let caught = ["the cat waits\tcore #5252 map-cells".to_owned()];
+        let by_another = ["the cat waits\tcore #9".to_owned()];
         let held_line = "the cat waits · XY9H5C, though its check map-cells still finds it";
-        held(&text, &mut hour, &[held_line.to_owned()]);
-        assert_eq!(
-            hour[0].behind,
-            [held_line],
-            "a miss held last hour wasn't held again"
-        );
+        let was_held = [held_line.to_owned()];
+        let held_open = vec![held_line];
+        for (what, seen, behind) in [
+            ("told it fixed", kept(&other, &told, &[]), vec![]),
+            (
+                "held it caught by its check",
+                kept(&other, &[], &caught),
+                vec![],
+            ),
+            ("kept nothing that reads", None, vec![]),
+            (
+                "neither listed, told nor caught it",
+                last(&other),
+                held_open.clone(),
+            ),
+            // As the hours before a caught miss named its check kept it.
+            (
+                "held it caught by its name alone",
+                kept(&other, &[], &told),
+                held_open.clone(),
+            ),
+            (
+                "held it caught by another check",
+                kept(&other, &[], &by_another),
+                held_open.clone(),
+            ),
+            ("held it open", last(&was_held), held_open.clone()),
+        ] {
+            let mut hour = vec![
+                misses(&text, &repos(), &merged, &BTreeSet::new()),
+                judged("map-cells", 2.0, Some(0.0)),
+            ];
+            held(&text, &mut hour, seen);
+            assert_eq!(
+                hour[0].behind, behind,
+                "where the last hour {what}, a miss it judged gone was reopened by its \
+                 measure's drift, or one it never judged closed on its check's merge alone"
+            );
+            assert!(
+                (hour[0].now - if behind.is_empty() { 0.0 } else { 1.0 }).abs() < 0.5,
+                "where the last hour {what}, the open misses counted {}",
+                hour[0].now
+            );
+        }
+    }
+
+    /// A miss its owner said was none, or the listener closed on its fix,
+    /// that no hour listed open isn't held by the measure its check
+    /// names: nothing of it is left to fix.
+    #[test]
+    fn a_miss_said_none_or_closed_that_no_hour_listed_is_not_held_by_its_measure() {
+        let said_none = serde_json::json!({"at": "2026-11-14T17:34:00-05:00", "words": "w",
+            "what": "the cat waits", "owner": "XY9H5C", "check": "core #5252 map-cells",
+            "none": "a kindness", "none_at_ms": 1});
+        let closed = serde_json::json!({"at": "2026-11-14T17:34:00-05:00", "words": "w",
+            "what": "the cat waits", "owner": "XY9H5C", "check": "core #5252 map-cells",
+            "heard_by": "pain-points", "closed_by": "255494bb414c"});
+        let merged = BTreeSet::from([change("core", 5252)]);
+        for line in [said_none, closed] {
+            let text = line.to_string();
+            let mut hour = vec![
+                misses(&text, &repos(), &merged, &BTreeSet::new()),
+                judged("map-cells", 2.0, Some(0.0)),
+            ];
+            held(&text, &mut hour, last(&[]));
+            assert!(
+                hour[0].behind.is_empty(),
+                "a miss said none or closed, which no hour listed open, was held: {:?}",
+                hour[0].behind
+            );
+        }
     }
 
     /// A check naming a measure the hour couldn't read and one that still
@@ -287,7 +384,7 @@ mod tests {
             judged("cells-idle", 0.0, None),
             judged("map-cells", 2.0, Some(0.0)),
         ];
-        held(&text, &mut hour, &was_open());
+        held(&text, &mut hour, last(&was_open()));
         assert_eq!(
             (hour[0].behind.clone(), hour[0].now),
             (
@@ -308,7 +405,7 @@ mod tests {
             misses(&text, &repos(), &merged, &BTreeSet::new()),
             judged("clean:core-nix:long-files", 9.0, Some(0.0)),
         ];
-        held(&text, &mut hour, &was_open());
+        held(&text, &mut hour, last(&was_open()));
         assert!(
             hour[0].behind.is_empty(),
             "a zone's key, which no check names, held a miss: {:?}",
@@ -349,7 +446,7 @@ mod tests {
             judged("map-cells", 3.0, Some(0.0)),
             judged("reports-unasked", 0.0, Some(0.0)),
         ];
-        held(&words, &mut hour, &was_open());
+        held(&words, &mut hour, last(&was_open()));
         assert!(
             hour[0].behind.is_empty(),
             "a plain word, a key inside a longer word, or a judged key held a miss: {:?}",
@@ -360,7 +457,7 @@ mod tests {
             misses(&open, &repos(), &BTreeSet::new(), &BTreeSet::new()),
             judged("map-cells", 0.0, None),
         ];
-        held(&open, &mut hour, &was_open());
+        held(&open, &mut hour, last(&was_open()));
         assert_eq!(
             hour[0].behind,
             ["the cat waits · XY9H5C"],

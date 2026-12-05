@@ -202,8 +202,8 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     }
     // Once every measure is read, a miss whose check names one stays open
     // until it judges, so Joel isn't told it's fixed before it is; one
-    // closed before last hour stays so.
-    measures::held(&misses, &mut measures, &kept.open);
+    // the last hour judged gone stays so.
+    measures::held(&misses, &mut measures, kept.seen());
     // The loop itself, judged by its red lines falling against a week back,
     // counted once the misses are held, so it counts the lines the card
     // shows; only the definition's own count, which must hold this one to
@@ -218,10 +218,10 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     measures.push(good::undefined(&measures));
     // Held again, so a miss whose check names one of those two is held by
     // it as by any other; a miss already held isn't held twice.
-    measures::held(&misses, &mut measures, &kept.open);
+    measures::held(&misses, &mut measures, kept.seen());
     let said = measures::said(&misses, &TimeZone::system());
     let (mut card, mut next) = compose(&clock(now), &measures, &kept, &said);
-    next.catch(&misses, &measures);
+    next.catch(&misses, &measures, &kept);
     after_card(&mut card, &kept, &mut next, &measures, &state_home, now);
     next.red = falling::kept(&kept.red, this_hour);
     // The card is written before the journal is told where it is kept,

@@ -155,14 +155,28 @@ fn his_open_pains_and_filed_musts_are_read_from_cadences_own_records() {
     );
 
     // The hour holds it caught, its fix having run before any hour listed
-    // it open, so the hour never told him of it: it leaves the same.
-    let caught = json!({"open": open, "caught": told}).to_string();
+    // it open, so the hour never told him of it: it leaves the same, by
+    // the check it names or, as an earlier hour kept it, its name alone.
+    let by_check = ["the bar hid, as its owner put it\tbar::opens_in_a_frame"];
+    for caught in [&by_check, &told] {
+        let caught = json!({"open": open, "caught": caught}).to_string();
+        fs::write(&hour, caught).expect("the hour's record");
+        let held = made(&asked(folder, &[]));
+        assert_eq!(
+            keys(&held)[4..],
+            ["row:asked:HOLDER", "row:asked:HOLDER:1795712401"],
+            "a pain the hour holds caught stayed: {held}"
+        );
+    }
+    // Caught by another check than the one it names now, it stays.
+    let by_another = ["the bar hid, as its owner put it\tbar::closes"];
+    let caught = json!({"open": open, "caught": by_another}).to_string();
     fs::write(&hour, caught).expect("the hour's record");
-    let held = made(&asked(folder, &[]));
+    let renamed = made(&asked(folder, &[]));
     assert_eq!(
-        keys(&held)[4..],
-        ["row:asked:HOLDER", "row:asked:HOLDER:1795712401"],
-        "a pain the hour holds caught stayed: {held}"
+        keys(&renamed).len(),
+        7,
+        "a pain left on a check it no longer names: {renamed}"
     );
 
     // With the hour's record unreadable nothing says a named fix runs,

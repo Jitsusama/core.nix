@@ -506,9 +506,12 @@ fn a_miss_whose_check_ran_before_any_hour_listed_it_is_kept_caught() {
     let carried: serde_json::Value = serde_json::from_str(&carried).expect("the hour as JSON");
     assert_eq!(
         (&carried["caught"], carried["open"].as_array().map(Vec::len)),
-        (&serde_json::json!(["the talk line hid"]), Some(1)),
-        "a miss whose check runs here wasn't kept caught, or one whose check the hour \
-         can't see was: {carried}"
+        (
+            &serde_json::json!(["the talk line hid\tcore #4481"]),
+            Some(1)
+        ),
+        "a miss whose check runs here wasn't kept caught with that check, or one whose \
+         check the hour can't see was: {carried}"
     );
 }
 
