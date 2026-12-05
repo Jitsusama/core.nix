@@ -92,7 +92,7 @@ pub(super) fn client_of(room: &Shared<Memory>) -> Client {
         room.clone(),
         super::super::socket::Answers {
             uid: own_uid(),
-            wanted: false,
+            senses: false,
         },
         super::super::Holdings::default(),
     ));

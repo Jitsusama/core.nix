@@ -229,7 +229,7 @@ fn worker_beside(dir: &Path, uid: u32) -> Given {
         worker: Some(Worker {
             socket: dir.join("worker").join("socket"),
             uid,
-            says_wanted: false,
+            senses: false,
         }),
         ..bare(dir.join("steer"), None)
     }

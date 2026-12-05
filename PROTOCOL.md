@@ -6591,7 +6591,7 @@ machine's cells want of outside sources, as a room's reader asks it
 where it has no node socket: `{"Ok": {"Wanted": {"units": [...]}}}`,
 each unit of the cover as it is written, and nothing of which cell
 wants one, what it waits for, or anything else a presence holds. Only a
-node started with `--worker-says-wanted` answers it. That is the word
+node started with `--worker-senses` answers it. That is the word
 of whoever wrote the node's start line and of nothing said on the
 socket: a node started without it refuses the ask whatever it names, so
 a home node, whose worker socket an agent in a fence reaches, never

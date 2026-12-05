@@ -37,7 +37,7 @@ fn room(dir: &Path, program: Option<u32>, opens: bool) -> Given {
     }
     let mut given = worker_within(dir, program);
     if let Some(worker) = &mut given.worker {
-        worker.says_wanted = opens;
+        worker.senses = opens;
     }
     given.senses = Some(table);
     given.receptors = Some(dir.join("receptors"));

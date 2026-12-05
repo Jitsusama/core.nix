@@ -1138,7 +1138,7 @@ struct Node {
     /// without it the worker socket refuses the ask, whatever is said
     /// to it.
     #[arg(long, requires = "worker_socket")]
-    worker_says_wanted: bool,
+    worker_senses: bool,
     /// The program, by its absolute path, that answers the gates the
     /// workers `--answers-for` names ask of this machine, and the lends
     /// those `--lends-for` names ask: the one start a worker may ask, run
@@ -3174,16 +3174,12 @@ fn settles_kept(state: &Path, realm: &str) -> Settles {
 
 /// The worker socket the node serves on, answering only `uid`, where it
 /// was given both; clap asks for each with the other. It says the
-/// cover only where the node's start line `says_wanted`.
-fn worker_given(
-    socket: Option<PathBuf>,
-    uid: Option<u32>,
-    says_wanted: bool,
-) -> Option<node::Worker> {
+/// cover only where the node's start line says it `senses`.
+fn worker_given(socket: Option<PathBuf>, uid: Option<u32>, senses: bool) -> Option<node::Worker> {
     socket.zip(uid).map(|(socket, uid)| node::Worker {
         socket,
         uid,
-        says_wanted,
+        senses,
     })
 }
 
@@ -3435,7 +3431,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         feeds_to: feeds_to(&node.feeds_dir)?,
         // Read below, sealed by the declarers its runs trust.
         lend: None,
-        worker: worker_given(node.worker_socket, node.worker_uid, node.worker_says_wanted),
+        worker: worker_given(node.worker_socket, node.worker_uid, node.worker_senses),
         gates: gates_given(node.answers_with, node.answers_for, node.lends_for)?,
         builds: builds.clone(),
         secret_asks: node.secret_asks_with.unwrap_or_default(),
@@ -6658,7 +6654,7 @@ mod tests {
         );
         let says = |started_to| {
             super::worker_given(Some("/run/work/socket".into()), Some(1001), started_to)
-                .map(|worker| worker.says_wanted)
+                .map(|worker| worker.senses)
         };
         assert_eq!(says(false), Some(false), "a start line without says none");
         assert_eq!(says(true), Some(true), "and one with does");
