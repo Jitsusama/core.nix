@@ -15055,13 +15055,15 @@ mod tests {
         let (_tern_end, _reading, mut writing) = home_over(skiff.clone(), true, dir.path());
         says(&mut writing, &opening("tern")).await;
         let long = format!("#{}", "a".repeat(128));
+        let wide = format!("#peer/{}", "a".repeat(100));
         let listed = json!([
+            "words",
+            wide,
             "#harness",
             "#Repo.Mycelium",
             "#peer/wcjqsg",
             "@WCJQSG",
             "#peer.wcjqsg/x",
-            "words",
             7,
             long,
             "#harness",
@@ -15074,12 +15076,19 @@ mod tests {
             json!(["#harness", "#repo/mycelium", "#quest/4uhc5q"]),
             "what a worker's presence is kept listing"
         );
+        // Our round on the cut (F28, F31): a peer's own are named
+        // ahead of the rest, as those that would have carried
+        // another's words, and each word is cut to 40 characters.
         let line = said_holding("groups for lane01").await;
+        let cut = format!("\"#peer/{} (a peer's own", "a".repeat(33));
         assert!(
-            line.contains("tern listed 6 groups for lane01")
+            line.contains("tern listed 7 groups for lane01")
+                && line.contains("4 of them a peer's own")
+                && line.contains(&cut)
                 && line.contains("\"#peer/wcjqsg\" (a peer's own")
                 && line.contains("\"@WCJQSG\" (a peer's own")
-                && !line.contains("words"),
+                && !line.contains("words")
+                && !line.contains("wcjqsg/x"),
             "which don't count, the first three with why: {line}"
         );
     }
@@ -15120,15 +15129,258 @@ mod tests {
         let more = [with(lane(), "groups", json!(many)), present("third")];
         says(&mut writing, &more).await;
         until(&skiff, |store| standing(store, "third")).await;
-        let said = crate::lines::said();
-        let said: Vec<&String> = (said.iter())
-            .filter(|line| line.contains("groups for lane01"))
-            .collect();
+        let said = said_of("groups for lane01");
         assert!(
             said.len() == 2 && said[1].contains("8 groups"),
             "what was said of lane01: {said:?}"
         );
         assert_eq!(groups_kept(&skiff, "lane01"), json!(many[..64]));
+
+        // Our round on the cut (F30): another minute on, as many
+        // again, or fewer, is no more than was said, so nothing is.
+        passes(&skiff, &mut writing, Duration::from_secs(61), "fourth").await;
+        let same = [
+            with(with(lane(), "groups", json!(many)), "title", json!("again")),
+            with(lane(), "groups", json!(many[..71])),
+            present("fifth"),
+        ];
+        says(&mut writing, &same).await;
+        until(&skiff, |store| standing(store, "fifth")).await;
+        let said = said_of("groups for lane01");
+        assert_eq!(said.len(), 2, "what was said of lane01: {said:?}");
+    }
+
+    /// The lines said on this thread that hold `words`.
+    fn said_of(words: &str) -> Vec<String> {
+        let said = crate::lines::said().into_iter();
+        said.filter(|line| line.contains(words)).collect()
+    }
+
+    /// What a worker's link changes of `key` in lane01's presence.
+    fn lane_patched(key: &str, value: Value) -> Frame {
+        Frame::Patch {
+            session: "lane01".to_owned(),
+            set: serde_json::Map::from_iter([(key.to_owned(), value)]),
+            unset: Vec::new(),
+            leases: None,
+            held: None,
+            started_by: None,
+        }
+    }
+
+    // Our round on the cut (F25): it stands where a worker's word is
+    // first taken, so a presence made whole from a patch is cut as one
+    // said whole is, whichever of its fields the patch moved. What the
+    // worker said is kept whole to patch against, so each is cut anew.
+    #[tokio::test]
+    async fn a_workers_presence_made_whole_from_a_patch_is_cut_too() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_tern_end, _reading, mut writing) = home_over(skiff.clone(), true, dir.path());
+        says(&mut writing, &opening("tern")).await;
+        let said = [
+            with(lane(), "groups", json!(["#harness"])),
+            lane_patched("groups", json!(["#harness", "@WCJQSG"])),
+            present("first"),
+        ];
+        says(&mut writing, &said).await;
+        until(&skiff, |store| standing(store, "first")).await;
+        assert_eq!(
+            groups_kept(&skiff, "lane01"),
+            json!(["#harness"]),
+            "as a patch moves its groups"
+        );
+        let moved = [lane_patched("title", json!("moved")), present("second")];
+        says(&mut writing, &moved).await;
+        until(&skiff, |store| standing(store, "second")).await;
+        let mut kept = skiff.presences().into_iter();
+        let kept = kept.find(|one| one.session == "lane01").expect("kept");
+        assert_eq!(kept.body["title"], "moved", "the patch is taken");
+        assert_eq!(
+            kept.body["groups"],
+            json!(["#harness"]),
+            "as a patch moves something else"
+        );
+    }
+
+    // And one kept without a name another session holds is kept cut,
+    // then and as it is judged again once the name comes free.
+    #[tokio::test]
+    async fn a_workers_lane_kept_without_a_name_lists_the_groups_that_count_alone() {
+        let skiff = Memory::default();
+        let hub = json!({"session": "hub001", "addresses": ["QUEST1"]});
+        skiff.start_here("hub001", hub.clone(), true);
+        let (_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let [hello, have] = opening("tern");
+        let lane = with(
+            lane_of("lane01", &["QUEST1", "LANE01"]),
+            "groups",
+            json!(["#harness", "#peer/wcjqsg"]),
+        );
+        says(&mut far_writing, &[hello, have, lane]).await;
+        until(&skiff, |store| lane_answers_to(store, "LANE01")).await;
+        assert!(!lane_answers_to(&skiff, "QUEST1"), "kept without it");
+        assert_eq!(groups_kept(&skiff, "lane01"), json!(["#harness"]));
+
+        skiff.start_here("hub001", hub, false);
+        until(&skiff, |store| lane_answers_to(store, "QUEST1")).await;
+        assert_eq!(
+            groups_kept(&skiff, "lane01"),
+            json!(["#harness"]),
+            "judged again as the name came free"
+        );
+    }
+
+    // And one held back, as while the carries told go unread, is put
+    // cut once it lands, though it is put from what was held and
+    // never taken as a presence again.
+    #[tokio::test]
+    async fn a_workers_presence_held_back_lands_listing_the_groups_that_count_alone() {
+        let skiff = Memory::default();
+        let session = json!({"session": "moved", "addresses": ["MOVED1"],
+                             "groups": ["#harness", "#peer/wcjqsg"]});
+        skiff.start_here("moved", session.clone(), true);
+        skiff
+            .put_told_carries("skiff", &[json!({"session": "moved", "to": "tern"})])
+            .expect("skiff's carries told");
+        skiff.fail_told_reads(true);
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let [hello, have] = opening("tern");
+        let moved = with(
+            lane_of("moved", &["MOVED1"]),
+            "groups",
+            session["groups"].clone(),
+        );
+        let after = lane_of("zz-after", &["ZZAFTR"]);
+        says(&mut far_writing, &[hello, have, moved, after]).await;
+        until(&skiff, |store| standing(store, "zz-after")).await;
+
+        skiff.fail_told_reads(false);
+        skiff.start_here("moved", session, false);
+        until(&skiff, |store| through(store, "moved", "tern")).await;
+        assert_eq!(groups_kept(&skiff, "moved"), json!(["#harness"]));
+    }
+
+    // Our round on the cut (F32): only a worker's presence is cut. A
+    // realm machine's is kept as its one writer says it, a worker's
+    // that lists nothing or only what counts is kept as said, and
+    // nothing is said of either.
+    #[tokio::test]
+    async fn only_what_a_worker_lists_that_does_not_count_is_cut_and_said() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_kestrel_end, _kestrel_reading, mut kestrel) =
+            home_over(skiff.clone(), false, dir.path());
+        let (_tern_end, _tern_reading, mut tern) = home_over(skiff.clone(), true, dir.path());
+        says(&mut kestrel, &opening("kestrel")).await;
+        says(&mut tern, &opening("tern")).await;
+        let wide = json!(["#Repo.Mycelium", "#machine", "@WCJQSG"]);
+        let realms = with(lane_of("realm01", &["REALM1"]), "groups", wide.clone());
+        says(&mut kestrel, &[realms]).await;
+        until(&skiff, |store| standing(store, "realm01")).await;
+        assert_eq!(groups_kept(&skiff, "realm01"), wide, "a realm machine's");
+
+        let counts = json!(["#harness", "#repo/mycelium"]);
+        let said = [
+            with(lane_of("lane02", &["SAK9G2"]), "groups", Value::Null),
+            with(lane_of("lane03", &["SAK9G3"]), "groups", counts.clone()),
+            with(lane(), "groups", json!(["#harness", "@WCJQSG"])),
+        ];
+        says(&mut tern, &said).await;
+        until(&skiff, |store| standing(store, "lane01")).await;
+        assert_eq!(groups_kept(&skiff, "lane02"), Value::Null, "none listed");
+        assert_eq!(groups_kept(&skiff, "lane03"), counts, "all that count");
+        assert_eq!(groups_kept(&skiff, "lane01"), json!(["#harness"]));
+        let said = said_of("groups for");
+        assert!(
+            said.len() == 1 && said[0].contains("groups for lane01"),
+            "what was said of groups: {said:?}"
+        );
+    }
+
+    // Our round on the cut (F28): the line is the home node's only
+    // telling, so a peer's own group a worker lists is said though
+    // more that doesn't count was said of its session before.
+    #[tokio::test]
+    async fn a_peers_own_group_a_worker_lists_is_said_though_more_was_said_before() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_tern_end, _reading, mut writing) = home_over(skiff.clone(), true, dir.path());
+        says(&mut writing, &opening("tern")).await;
+        says(&mut writing, &[with(lane(), "groups", json!([1, 2, 3, 4]))]).await;
+        let line = said_holding("groups for lane01").await;
+        assert!(
+            line.contains("4 groups") && line.contains("0 of them a peer's own"),
+            "{line}"
+        );
+        let peers = [with(lane(), "groups", json!(["@WCJQSG"])), present("seen")];
+        says(&mut writing, &peers).await;
+        until(&skiff, |store| standing(store, "seen")).await;
+        let said = said_of("groups for lane01");
+        assert!(
+            said.len() == 2
+                && said[1].contains("1 of them a peer's own")
+                && said[1].contains("\"@WCJQSG\" (a peer's own"),
+            "what was said of lane01: {said:?}"
+        );
+    }
+
+    // Our round on the cut (F29): a record an earlier build kept of a
+    // worker's session, its groups uncut, that the worker names living
+    // and never says again stays out of reach as its last link left
+    // it, so it counts nowhere ten minutes on; said again, it is cut.
+    #[tokio::test]
+    async fn a_workers_record_kept_uncut_stays_out_of_reach_until_said_and_cut() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let old = with(
+            lane_of("old01", &["OLD001"]),
+            "groups",
+            json!(["#harness", "#peer/wcjqsg"]),
+        );
+        let Frame::Presence { body, .. } = &old else {
+            unreachable!("a lane is a presence");
+        };
+        skiff.put_presence("old01", "tern", body).expect("kept");
+        let since = jiff::Timestamp::now().as_millisecond() - 1000;
+        (skiff.mark_unreachable("old01", "tern", since, None)).expect("marked");
+        let reached = |store: &Memory| {
+            let kept = store.presences().into_iter();
+            kept.filter(|one| one.session == "old01")
+                .any(|one| one.unreachable_since.is_none())
+        };
+        let (_tern_end, _reading, mut writing) = home_over(skiff.clone(), true, dir.path());
+        let [hello, _] = opening("tern");
+        let have = Frame::Have {
+            messages: Vec::new(),
+            living: Some(vec!["old01".to_owned()]),
+        };
+        says(&mut writing, &[hello, have, present("seen")]).await;
+        until(&skiff, |store| standing(store, "seen")).await;
+        assert!(!reached(&skiff), "named living, it is still out of reach");
+        assert_eq!(
+            groups_kept(&skiff, "old01"),
+            json!(["#harness", "#peer/wcjqsg"]),
+            "and stands as it was kept"
+        );
+
+        says(&mut writing, &[old]).await;
+        until(&skiff, reached).await;
+        assert_eq!(groups_kept(&skiff, "old01"), json!(["#harness"]));
     }
 
     /// A machine's word that `session` ended there.
