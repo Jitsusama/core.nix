@@ -180,12 +180,10 @@ fn went(outcome: &Value, what: &str) -> Went {
     {
         return Went::Said;
     }
-    match outcome["believedSent"].as_bool() {
-        Some(true) => Went::Believed,
-        Some(false) => Went::Here,
-        None if worded_away(what) => Went::Believed,
-        None => Went::Here,
-    }
+    let believed = outcome["believedSent"]
+        .as_bool()
+        .unwrap_or_else(|| worded_away(what));
+    if believed { Went::Believed } else { Went::Here }
 }
 
 /// Whether a step's words alone send its whole work elsewhere: it opens

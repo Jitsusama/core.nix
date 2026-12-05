@@ -3112,7 +3112,12 @@ mod tests {
         // Any other measure an hour couldn't judge keeps its ask.
         let mut ledger = Vec::new();
         let other = measure("sessions-there", Class::Apps, 3.0, Some(0.0));
-        file(&mut ledger, &[other.clone()], "2026-12-04", 1000);
+        file(
+            &mut ledger,
+            std::slice::from_ref(&other),
+            "2026-12-04",
+            1000,
+        );
         let unjudged = Measure {
             target: None,
             ..other
