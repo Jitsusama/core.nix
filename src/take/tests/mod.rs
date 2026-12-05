@@ -12,6 +12,7 @@ use super::*;
 mod asking;
 mod floor;
 mod linking;
+mod needing;
 mod owning;
 mod proving;
 mod rooting;
@@ -123,11 +124,20 @@ impl Stood {
 /// nix writes it, and any other as signed, as a newer one does, its
 /// hash `sha256-AAAA`; but the hash of a path naming `unhashed` it
 /// spells as an older nix does, and one naming `unspelled` as no word.
+///
+/// Asked what a path needs, its `nix-store` says the lines of its file
+/// `needs`, or the path alone where there is none; asked what the
+/// running system needs, the lines of its file `system`, and refuses
+/// where there is none. Its `nix`, asked of a path and all it needs,
+/// finds unsigned whichever of `needs` names `unsigned`, and asked of
+/// paths alone, whichever of them does.
 fn stood() -> Stood {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let at = |name: &str| dir.path().join(name);
     let asked = at("asked").display().to_string();
     let held = at("held").display().to_string();
+    let needs = at("needs").display().to_string();
+    let system = at("system").display().to_string();
     crate::stand_in::program(
         &at("nix-store"),
         &format!(
@@ -139,7 +149,11 @@ fn stood() -> Stood {
              *mycelium.before*unheld*|*mycelium.taken*unrooted*) \
              echo \"error: path '$last' can't be held\" >&2; exit 1;; \
              *mycelium.fetched*slow*) cat '{held}' > /dev/null;; esac\n\
-             case \"$1\" in --add-root) ln -sfn \"$last\" \"$2\";; esac\n"
+             case \"$1\" in --add-root) ln -sfn \"$last\" \"$2\";; esac\n\
+             case \"$1 $last\" in '--query /run/current-system') \
+             cat '{system}' 2> /dev/null || {{ \
+             echo \"error: path '$last' is not in the Nix store\" >&2; exit 1; }};; \
+             --query*) cat '{needs}' 2> /dev/null || echo \"$last\";; esac\n"
         ),
     );
     crate::stand_in::program(
@@ -149,8 +163,13 @@ fn stood() -> Stood {
              *trusted-public-keys*stranger*) \
              echo \"error: path '${{11}}' is untrusted\" >&2; exit 1;; \
              *trusted-public-keys*) ;; \
-             *unsigned*) \
+             *--recursive*unsigned*) \
              echo \"error: path '$6' is untrusted\" >&2; exit 1;; \
+             *--recursive*) for need in $(cat '{needs}' 2> /dev/null); do \
+             case \"$need\" in *unsigned*) \
+             echo \"error: path '$need' is untrusted\" >&2; exit 1;; esac; done;; \
+             store\\ verify*unsigned*) for one; do case \"$one\" in *unsigned*) \
+             echo \"error: path '$one' is untrusted\" >&2;; esac; done; exit 1;; \
              path-info*unhashed*) printf '{{\"%s\":{{\"narHash\":\"sha256:1bbb\",\
              \"ca\":null}}}}\\n' \"$3\";; \
              path-info*unspelled*) printf '{{\"%s\":{{\"narHash\":{{\"algorithm\":\
@@ -312,6 +331,7 @@ async fn a_signed_build_of_mycelium_is_pointed_at_and_restarted_on() {
                 path.display()
             ),
             signing::asked_by_key(&path),
+            needing::ASKED_OF_THE_SYSTEM.to_owned(),
             format!(
                 "nix store verify --sigs-needed 1 --recursive {}",
                 path.display()
@@ -329,9 +349,10 @@ async fn a_signed_build_of_mycelium_is_pointed_at_and_restarted_on() {
             ),
         ],
         "the path is fetched and held while it is checked: as signed by the node's own key \
-         and no key of the machine's own, with all it needs by a key nix trusts, and asked \
-         what it is, with no key of the ask's. Only then are the build its link names and \
-         the build itself held as the node's"
+         and no key of the machine's own, with all it needs by a key nix trusts, since \
+         nix can't say what this machine's system holds, and asked what it is, with no \
+         key of the ask's. Only then are the build its link names and the build itself \
+         held as the node's"
     );
     assert_eq!(
         tern.linked(),

@@ -5,7 +5,8 @@
 //! and no command. The node fetches the path from the cache its nix
 //! already substitutes from (`nix-store --realise`), then has nix check
 //! that it and all it needs are signed by a key nix's own configuration
-//! trusts (`nix store verify --sigs-needed 1 --recursive`). A path that
+//! trusts (`nix store verify --sigs-needed 1`), but for what the
+//! machine's running system already holds (`needed.rs`). A path that
 //! is no entry of the store, spelled as nix spells one, is refused
 //! before either runs ([`spelled`], [`checked`]), and what nix refuses
 //! is refused in nix's words.
@@ -71,6 +72,7 @@ use serde_json::Value;
 
 pub mod asked;
 pub mod harness;
+mod needed;
 pub mod pointed;
 mod rooted;
 pub mod started;
@@ -630,7 +632,8 @@ fn names_take(said: &[u8]) -> bool {
 
 /// Fetches `path` from the cache nix substitutes from, held against
 /// nix's collection as `root` where one is given, then has nix check it
-/// and all it needs are signed by a key nix trusts, and that it is no
+/// and all it needs beyond the running system are signed by a key nix
+/// trusts ([`needed::signed`]), and that it is no
 /// content-addressed path itself, of which nix asks none. Where it must
 /// be signed by the one `key`, nix is first asked of the path alone
 /// with that key alone trusted. Answers what nix described it as.
@@ -656,8 +659,7 @@ async fn fetched(
         let could = format!("find a signature of {name} on");
         said(&given.verify, &by_key, path, &could).await?;
     }
-    let verify = ["store", "verify", "--sigs-needed", "1", "--recursive"].map(OsStr::new);
-    said(&given.verify, &verify, path, "find signed").await?;
+    needed::signed(given, path).await?;
     let describe = ["path-info", "--json"].map(OsStr::new);
     let described = said(&given.verify, &describe, path, "describe").await?;
     signed(path, &described)?;
