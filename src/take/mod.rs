@@ -41,12 +41,10 @@
 //! Nor is a build taken back to an older one: a signed build that lacks
 //! a later fix is no less signed. A cache's times are signed by
 //! nothing, so the age comes from inside the build, its commit's time
-//! as [`REVISION`] says it, and a build older than the one the node
+//! as it says it ([`floored`]), and a build older than the one the node
 //! runs, or saying none, is refused, before its own program is run to
-//! ask what it knows. That orders builds by when they were committed,
-//! not by which came of which. One timed more than a day past this
-//! machine's clock is refused too, since it would be the floor for
-//! every build made before then.
+//! ask what it knows. A harness is held to the same floor against the
+//! harness its profile names, before its unit is asked anything.
 //!
 //! How a take ended is kept in a file the machine says as its `taken`
 //! fact, as its `updated` fact is kept: that, not what an asker heard, is
@@ -73,6 +71,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 pub mod asked;
+mod floored;
 pub mod harness;
 mod needed;
 pub mod pointed;
@@ -110,14 +109,6 @@ const NIX_WITHIN: Duration = Duration::from_secs(15 * 60);
 /// How long a build has to say which acts it knows before it is refused
 /// as one that doesn't say.
 const SAYS_WITHIN: Duration = Duration::from_secs(10);
-
-/// The file in a build that says its revision, the time of the commit
-/// it was built from in whole seconds, as `nix/package.nix` writes it.
-pub const REVISION: &str = "share/mycelium/revision";
-
-/// How far past this machine's clock a build's revision may be: a
-/// builder's clock may run ahead of a node's, by far less than a day.
-const AHEAD: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// The line of `mycelium ssh --acts` that a build knowing a take says.
 const TAKES: &str = "frame Take";
@@ -453,8 +444,16 @@ pub async fn here(given: &Given, take: &Take) -> Result<Value, String> {
     match take.kind {
         Kind::Mycelium => mycelium(given, take).await,
         Kind::Harness => {
+            let linked = std::fs::canonicalize(given.harness.profiles.join(harness::NAME)).ok();
+            let floor = || floored::HARNESS.passes(&take.path, linked.as_deref(), floored::now());
+            // Refused before nix is asked wherever the store holds it
+            // already; one it lacks says its revision only once fetched.
+            if take.path.exists() {
+                floor()?;
+            }
             // What its unit takes it by, so root takes the build signed.
             let described = fetched(given, &take.path, None, None).await?;
+            floor()?;
             let hash = harness::hash_said(&take.path, &described)?;
             harness::ask(&given.harness, &take.path, &hash).await?;
             let taken = Taken::now(take, TOOK, None);
@@ -528,9 +527,8 @@ async fn passes(
     ran: Option<&Path>,
 ) -> Result<(), String> {
     fetched(given, path, Some(apart), Some(key)).await?;
-    let now = u64::try_from(jiff::Timestamp::now().as_second()).unwrap_or(0);
     // Before its own program is asked anything: the floor only reads.
-    floor(path, ran, now)?;
+    floored::MYCELIUM.passes(path, ran, floored::now())?;
     takes_builds(path, given.realm.as_deref()).await
 }
 
@@ -589,46 +587,9 @@ async fn takes_builds(path: &Path, realm: Option<&str>) -> Result<(), String> {
     ))
 }
 
-/// Why the build at `path` would take the node back, if it would: it
-/// says no revision, or one older than the build `ran` says, where the
-/// node runs a build that says one. Or why it would keep the node from
-/// going on: it says one more than [`AHEAD`] after `now`, in seconds
-/// as a revision counts them, and once taken would be the floor for
-/// every build timed before it.
-fn floor(path: &Path, ran: Option<&Path>, now: u64) -> Result<(), String> {
-    let Some(revision) = revision_of(path) else {
-        return Err(format!(
-            "{} says no revision in {REVISION}, as every build that keeps take's floor does, \
-             so it isn't taken: one that says none could be any build, of any age",
-            path.display()
-        ));
-    };
-    if revision > now.saturating_add(AHEAD.as_secs()) {
-        return Err(format!(
-            "{} is revision {revision}, more than a day after {now}, the time by this \
-             machine's clock, so it isn't taken: once it was, no build timed before it could be",
-            path.display()
-        ));
-    }
-    match ran.and_then(revision_of) {
-        Some(running) if revision < running => Err(format!(
-            "{} is revision {revision}, older than the {running} this node runs, so it isn't \
-             taken: a take never goes back to an older build",
-            path.display()
-        )),
-        _ => Ok(()),
-    }
-}
-
-/// The revision the build at `path` says, if it says one: 0, said by a
-/// build from a tree with no commit to time, is none.
+/// The revision the build of mycelium at `path` says, if it says one.
 fn revision_of(path: &Path) -> Option<u64> {
-    std::fs::read_to_string(path.join(REVISION))
-        .ok()?
-        .trim_end()
-        .parse()
-        .ok()
-        .filter(|&revision| revision > 0)
+    floored::MYCELIUM.said_by(path)
 }
 
 /// Whether the acts a build `said` it knows name a take.

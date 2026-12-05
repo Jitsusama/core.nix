@@ -6161,8 +6161,7 @@ taken, whichever commit either came of. Where the node runs no build
 that says one, as an image's own mycelium from before the floor may,
 any that says one is taken. One that says a revision more than a day
 past the machine's own clock is refused too: once taken it would be
-the floor, and no build made before then could be taken after it. A
-`harness` is held to its own floor by the harness's unit, not here.
+the floor, and no build made before then could be taken after it.
 Then, and only of a build the floor passed, the node runs the build's
 own program: only a build that can prove itself is taken, so its
 `bin/mycelium ssh --acts` must name `frame Take`, and one from before
@@ -6170,6 +6169,23 @@ takes, or another program of that name, is refused. The acts are the
 build's own and no realm's, so a build lists them with no realm said;
 the node names its own realm in `MYCELIUM_REALM` as it asks all the
 same, for a build from before that, which lists them only in a realm.
+
+A `harness` is held to the same floor, before its unit is asked
+anything: it says its revision as the file
+`share/agentic-harness/revision`, as a build of mycelium says its
+own, and is held against the harness the profile
+`/nix/var/nix/profiles/node-harness` names, through its links. One
+that says a revision older than that harness says, or one more than a
+day past the machine's own clock, is refused. One that says none is
+refused only where the harness the profile names says one: a machine
+whose harness says none, as every harness did before any said its
+time, takes another that says none as it did before, and from the
+first it takes that says one, never one that doesn't. The refusal
+comes before nix is asked to fetch the path wherever the store holds
+it already; a path the store lacks says its revision only once
+fetched, so it is refused then, before nix describes it and before
+the unit is asked. The unit itself holds no floor: it starts
+whatever the profile names, and only a take moves the profile.
 
 The floor refuses the build before a bad one, so the way back from a
 build that passed its trial and is wrong all the same is by hand, on

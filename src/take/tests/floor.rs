@@ -70,7 +70,7 @@ fn a_build_timed_more_than_a_day_ahead_isnt_taken() {
     let ahead = now + DAY + 1;
     let path = tern.build_at("ggg-ahead", true, Some(&format!("{ahead}\n")));
     assert_eq!(
-        floor(&path, None, now),
+        floored::MYCELIUM.passes(&path, None, now),
         Err(format!(
             "{} is revision {ahead}, more than a day after {now}, the time by this machine's \
              clock, so it isn't taken: once it was, no build timed before it could be",
@@ -79,7 +79,7 @@ fn a_build_timed_more_than_a_day_ahead_isnt_taken() {
     );
     let soon = tern.build_at("hhh-soon", true, Some(&format!("{}\n", now + DAY)));
     assert_eq!(
-        floor(&soon, None, now),
+        floored::MYCELIUM.passes(&soon, None, now),
         Ok(()),
         "a clock a little behind the builder's refuses nothing"
     );
