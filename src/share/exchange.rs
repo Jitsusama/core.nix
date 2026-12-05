@@ -11023,6 +11023,119 @@ mod tests {
         );
     }
 
+    // 259FDF08 4775517a, on council 000013's F14 and F16: a worker asked
+    // for one file could send first pieces of it under any number of
+    // hashes, each staged as a file of its own until the link was made
+    // again, so a room could fill this machine's disk. A first piece
+    // under another hash takes the place of what was staged of its file.
+    // And what a crossing that ended unfinished left stayed too, so with
+    // sixteen files staged, each that no ask awaits goes as the next
+    // begins. One this machine asks for now is never turned away: the
+    // council on the first cut found an honest worker's files lost for
+    // the link by a bound that refused them.
+    #[test]
+    fn a_workers_pieces_fill_no_more_of_this_disk_than_their_bound() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        let quests = [QUEST, "QEST-20261204-PIECE1", "QEST-20261204-PIECE2"];
+        for quest in quests {
+            shared(&skiff, quest, "# Given\n");
+            skiff
+                .places
+                .give_to_write("tern", quest)
+                .expect("the quest given to write");
+        }
+        let mut near = skiff.exchange(&tern).for_worker();
+        let staged = || {
+            fs::read_dir(skiff.places.state.join("pieces").join("tern")).map_or(0, Iterator::count)
+        };
+        let piece = usize::try_from(PIECE).expect("a piece fits");
+        let sent = |near: &mut Exchange, quest: &str, key: &str, (fill, at): (u8, usize)| {
+            let body = vec![fill; 2 * piece];
+            near.hear(Say::Piece {
+                quest: quest.to_owned(),
+                file: key.to_owned(),
+                state: holding(&body),
+                at: u64::try_from(at).expect("fits"),
+                len: 2 * PIECE,
+                body: STANDARD.encode(&body[at..at + piece]),
+                mode: None,
+            })
+            .expect("skiff hears a piece")
+        };
+        let first = |near: &mut Exchange, quest: &str, key: &str, fill: u8| {
+            sent(near, quest, key, (fill, 0));
+        };
+        let name = |nth: usize| format!("record/attachments/large-{nth}.bin");
+        for quest in quests {
+            let files = (0..ASKED_AT_ONCE)
+                .map(|nth| (name(nth), holding(&vec![b'0'; 2 * piece])))
+                .collect();
+            let quest = quest.to_owned();
+            near.hear(Say::Holds { quest, files })
+                .expect("skiff hears what tern holds");
+        }
+
+        for fill in b'0'..b'5' {
+            first(&mut near, QUEST, &name(0), fill);
+        }
+        assert_eq!(
+            staged(),
+            1,
+            "one asked file is staged under one hash at a time"
+        );
+        sent(&mut near, QUEST, &name(0), (b'4', piece));
+        let taken = skiff
+            .places
+            .quests
+            .join(QUEST)
+            .join("attachments/large-0.bin");
+        assert_eq!(
+            fs::read(taken).ok(),
+            Some(vec![b'4'; 2 * piece]),
+            "and it is the last begun that goes on, and is taken whole"
+        );
+
+        for quest in quests {
+            for nth in 0..ASKED_AT_ONCE {
+                first(&mut near, quest, &name(nth), b'0');
+            }
+        }
+        assert_eq!(
+            staged(),
+            23,
+            "each file asked now is staged, past sixteen as they are"
+        );
+        let later = Instant::now() + ANSWERED_WITHIN;
+        assert!(near.ask_in_turn_at(later).is_empty(), "each ask lapses");
+        assert_eq!(staged(), 23, "its pieces kept for a late one to go on from");
+
+        // The worker writes another, which is asked, and begins.
+        let before = crate::lines::said().len();
+        let quest = QUEST.to_owned();
+        let files = BTreeMap::from([(name(8), holding(&vec![b'0'; 2 * piece]))]);
+        near.hear(Say::Holds { quest, files })
+            .expect("skiff hears what tern holds");
+        first(&mut near, QUEST, &name(8), b'0');
+        assert_eq!(
+            staged(),
+            1,
+            "with sixteen staged, each that no ask awaits goes as the next begins"
+        );
+        let said = crate::lines::said()[before..].join("\n");
+        assert!(
+            said.contains("tern, a worker, had 23 files staged here in pieces"),
+            "which is said: {said}"
+        );
+        let again = near.ask_in_turn_at(Instant::now());
+        let from_start = |say: &&Say| matches!(say, Say::Want { at: Some(0), .. });
+        assert_eq!(
+            again.iter().filter(from_start).count(),
+            23,
+            "and each lapsed ask whose pieces went is made again from its start: {again:?}"
+        );
+    }
+
     // #729 round 9 F: a worker's file said again while its ask was out was
     // passed over, so one that changed as it crossed in pieces, whose later
     // pieces then come under another hash and go astray, was never asked
