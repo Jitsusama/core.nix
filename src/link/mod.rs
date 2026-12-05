@@ -22944,16 +22944,11 @@ mod tests {
         says(&mut far_writing, &[want_readme(CHILD)]).await;
         heard_until(&mut lines, |frame| carries_of(frame, CHILD)).await;
 
-        // A steer may be heard ahead of the share said before it. That
-        // share is read by then, and is the next thing skiff takes.
-        let steer = Frame::Steer {
-            ask: 7,
-            address: "16V6F4".to_owned(),
-            steer: json!({"text": "carry on"}),
-            checked: false,
-        };
-        says(&mut far_writing, &[want_readme(CHILD), steer]).await;
-        let answered = |frame: &Frame| matches!(frame, Frame::Started { ask: 7, .. });
+        // A run keeps its place behind the share said before it, as a
+        // steer no longer does, so its answer says skiff heard the
+        // second ask first.
+        says(&mut far_writing, &[want_readme(CHILD), run_for(7, None)]).await;
+        let answered = |frame: &Frame| matches!(frame, Frame::Ran { ask: 7, .. });
         let mut heard = heard_until(&mut lines, answered).await;
         let id = recent(0, "16V6F4", 0);
         said(&skiff, &id, "@20KSI7");
