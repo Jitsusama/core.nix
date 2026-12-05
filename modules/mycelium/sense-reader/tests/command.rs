@@ -3,10 +3,13 @@
 //! told of a round, and what of its own environment a host's program is
 //! handed, which only a process with an environment of its own can show.
 
+mod common;
+
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Command;
+
+use common::executable;
 
 use serde_json::json;
 
@@ -92,11 +95,6 @@ impl Machine {
             .trim_end()
             .to_owned()
     }
-}
-
-fn executable(file: &Path, script: &str) {
-    fs::write(file, script).expect("the script is written");
-    fs::set_permissions(file, fs::Permissions::from_mode(0o755)).expect("it is made runnable");
 }
 
 /// How `command` ended, with what it said of itself for a failed

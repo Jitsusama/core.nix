@@ -1,10 +1,13 @@
 //! Rounds made against a stand-in mycelium and stand-in programs, each a
 //! script in a folder of the test's own that keeps what it was asked.
 
+mod common;
+
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
+
+use common::executable;
 
 use sense_reader::hosts::{Host, Told};
 use sense_reader::round::{Outcome, Patience, Round};
@@ -139,27 +142,6 @@ fn a_line_each<Said: ToString>(said: &[Said]) -> String {
         .collect()
 }
 
-/// Makes `script` a stand-in at `path`, copied into place by `cp` so this
-/// process never holds it open for writing. The cases run on threads, and
-/// a child one of them forks keeps every file open here until it runs its
-/// own program; a stand-in run meanwhile is refused as busy (ETXTBSY),
-/// which read as a node that didn't answer on a loaded machine.
-fn executable(path: &Path, script: &str) {
-    let aside = path.with_extension("written");
-    fs::write(&aside, script).expect("the stand-in is written aside");
-    let copying = std::process::Command::new("cp")
-        .arg(&aside)
-        .arg(path)
-        .status()
-        .expect("cp runs");
-    assert!(
-        copying.success(),
-        "cp put no stand-in at {}",
-        path.display()
-    );
-    fs::set_permissions(path, fs::Permissions::from_mode(0o755)).expect("it is made to run");
-}
-
 fn holds(unit: &str, fields: &Value) -> Value {
     json!({"unit": unit, "fields": fields})
 }
@@ -172,7 +154,10 @@ fn names(names: &[&str]) -> Vec<String> {
 fn each_wanted_host_is_read_once_and_each_node_handed_what_its_own_cells_want() {
     let mut machine = Machine::new();
     machine.wants("home", &[TERN, "changes/forge/a/b/7"]);
-    machine.wants("work", &["changes/git.example/jsama/tern/12"]);
+    machine.wants(
+        "work",
+        &["changes/git.example/jsama/tern/12", "changes/forge/a/b/7"],
+    );
     let open = json!({"state": "open"});
     let git = machine.program(
         "git",
@@ -206,6 +191,11 @@ fn each_wanted_host_is_read_once_and_each_node_handed_what_its_own_cells_want() 
         "one read for both realms, a change wanted beside its repository named too"
     );
     assert_eq!(
+        machine.lines("forge.asked"),
+        [holds("changes/forge/a/b/7", &json!({}))],
+        "a unit both realms want is named once"
+    );
+    assert_eq!(
         machine.text("git.given"),
         format!(
             "read|{}|none|none\n",
@@ -222,7 +212,10 @@ fn each_wanted_host_is_read_once_and_each_node_handed_what_its_own_cells_want() 
     );
     assert_eq!(
         machine.lines("found-work"),
-        [holds("changes/git.example/jsama/tern/12", &open)]
+        [
+            holds("changes/forge/a/b/7", &open),
+            holds("changes/git.example/jsama/tern/12", &open),
+        ]
     );
     assert_eq!(
         notes,
@@ -535,6 +528,48 @@ fn a_node_that_refuses_a_line_is_said_once_the_rest_is_done() {
         notes,
         "sense-reader: the home realm's node didn't take all that was found: it ended 1: \
          moved 1, same 0, unwanted 0, refused 0: a line named a field it has none of\n"
+    );
+}
+
+#[test]
+fn a_wide_unit_refused_beside_a_narrower_one_read_hands_on_what_was_read() {
+    let mut machine = Machine::new();
+    machine.wants("home", &["changes/git.example/jsama"]);
+    machine.wants("work", &[TERN]);
+    let open = json!({"state": "open"});
+    let said = holds("changes/git.example/jsama/tern/12", &open);
+    let git = machine.program(
+        "git",
+        &[
+            json!({"unit": "changes/git.example/jsama", "refused": "too many beneath it"}),
+            said.clone(),
+        ],
+        1,
+    );
+    machine.reads("git.example", vec![git], None);
+
+    let (outcome, notes) = machine.round(&["home", "work"], 1000);
+
+    assert_eq!(outcome.short(), None, "a refusal doesn't fail the round");
+    assert_eq!(
+        machine.lines("git.asked"),
+        [
+            holds("changes/git.example/jsama", &json!({})),
+            holds(TERN, &json!({})),
+        ],
+        "the program is handed both, and covers neither with the other"
+    );
+    // Each node is handed what is beneath what its own cells want, the
+    // one whose own unit was refused too.
+    for realm in ["found-home", "found-work"] {
+        assert_eq!(machine.lines(realm), std::slice::from_ref(&said), "{realm}");
+    }
+    assert_eq!(
+        notes,
+        format!(
+            "sense-reader: {} refused changes/git.example/jsama: too many beneath it\n",
+            machine.at("git").display()
+        )
     );
 }
 
