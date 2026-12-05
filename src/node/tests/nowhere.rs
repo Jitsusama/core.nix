@@ -442,7 +442,9 @@ async fn a_line_a_link_apart_from_the_node_may_have_carried_is_never_told() {
 // on that no session was known. A link apart from its node marks that
 // it stands, where the node reads it, and a node tells nobody of a
 // line bound past its store that such a link may have carried: one
-// sent while it stood, or a little before it last did.
+// sent while it stood, or a little before it last did. One that ends
+// in its own store it tells of still, so its silence is of those
+// lines alone.
 #[tokio::test(start_paused = true)]
 async fn a_line_a_link_apart_carried_is_never_told_though_that_link_has_dropped() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -477,8 +479,12 @@ async fn a_line_a_link_apart_carried_is_never_told_though_that_link_has_dropped(
     .await
     .expect("each node hears of the other's session");
 
+    far_store.start_here("s-old", answers_to("s-old", "OLD001"), false);
     let delivered = says(&far_store, "KES001", &["@OWN001"]);
     let sent_on = says(&far_store, "KES001", &["@NOBODY"]);
+    // From another sender, so that what its sender is told is paced
+    // apart from the two above.
+    let ended_here = says(&far_store, "KES002", &["@OLD001"]);
     tokio::time::timeout(PATIENCE, async {
         while store.message(&delivered).is_none() || store.message(&sent_on).is_none() {
             tokio::time::sleep(Duration::from_millis(20)).await;
@@ -501,6 +507,12 @@ async fn a_line_a_link_apart_carried_is_never_told_though_that_link_has_dropped(
     .expect("kestrel's end of the link marks skiff's session out of reach");
 
     tokio::time::sleep(A_WHILE).await;
+    let words = told_once(&far_store, &ended_here).await;
+    assert!(
+        words.contains("the session known by that address here has ended"),
+        "kestrel's node tells of a line that ends in its own store: {words}"
+    );
+    assert_eq!(told(&far_store, &ended_here)[0]["from"], "mycelium@kestrel");
     for id in [delivered, sent_on] {
         assert!(
             told(&far_store, &id).is_empty(),
@@ -515,7 +527,8 @@ async fn a_line_a_link_apart_carried_is_never_told_though_that_link_has_dropped(
 // out, each of which may stand as it did, yet the node judged by it
 // as by any other, and told the sender of a line a living session
 // here had that no session was known by its address. A line due while
-// the presences read short is passed over.
+// the presences read short is passed over, and one due once they read
+// whole again is told as any is.
 #[tokio::test(start_paused = true)]
 async fn a_line_due_while_the_presences_read_short_is_never_told() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -531,6 +544,15 @@ async fn a_line_due_while_the_presences_read_short_is_never_told() {
     assert!(
         told(&store, &id).is_empty(),
         "the session it names may stand, unread: {:?}",
+        told(&store, &id)
+    );
+
+    store.refuse_presences(&[]);
+    let dead = says(&store, "OWN001", &["@NOBODY"]);
+    told_once(&store, &dead).await;
+    assert!(
+        told(&store, &id).is_empty(),
+        "and the line passed over stays untold: {:?}",
         told(&store, &id)
     );
 }
