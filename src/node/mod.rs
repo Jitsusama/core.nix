@@ -16654,7 +16654,7 @@ mod tests {
     /// Runs a node of skiff in the work realm on `socket`, as `given`
     /// says and linked to nothing, until `stop` is dropped.
     pub(super) fn alone_with(
-        store: &Memory,
+        store: &impl Store,
         socket: &Path,
         given: Given,
     ) -> (

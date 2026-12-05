@@ -6177,6 +6177,43 @@ as by the session in that hold. It may open a connection, as
 `mycelium holds self end` asks, so a command the session runs ends the
 hold it runs in though it holds no presence, and it ends that
 connection either way. A session can't end another's hold by it.
+`{"Leases": {"leases": [...]}}` says the leases the session holds,
+the whole of them, each as the mesh writes one, on the connection
+that holds its presence: after the presence that opens it, an empty
+list where it holds none, and again whenever they change. It is
+answered `{"Ok": "Leased"}`. The node writes them as the session's
+holding, `leases/<session>.json`, which the session's account may
+not, as a session of this machine writes its own: `{"session",
+"leases"}`, naming no machine, so every link carries them as this
+machine's. The session is the one the connection holds, whatever the
+leases say, and the node keeps each lease as said, of whatever kind,
+vouching for nothing in it. An empty list takes away a holding that
+reads as the session's own, so one a node kept before it started
+again goes as the session's harness opens its next connection. The
+node takes away what it last kept as it lets the session's presence
+go, where that still stands as it wrote it: as the connection closes,
+as its hold of the session ends under another's file, and as it comes
+to hold another session. One written since by another process is
+left. A holding another machine carried here under the session's id
+gives way to what the session says here, and is not taken away for
+an empty list; a hand's holding, which names the session it is a hand
+of, and one naming another session are neither written over nor taken
+away, and a hand's is not said so yet. At most 256 leases are said,
+each an object of at most 4096 bytes as the node writes it, with no
+space between its parts, and 65536 bytes in all; a list past that is
+refused whole with `{"Err": "why"}` and what was kept stands. So is
+one said while the session's presence here is not the node's own, as
+when another process has taken the session. A list said again as it
+was kept writes nothing. A connection's leases are kept anew at most
+60 times a minute, and one past that is refused, saying in how many
+seconds to say it again. Leases opening a connection, or said on one
+whose hold has ended, are refused. They are never read from the
+presence, whose own `leases` says something else. A connection that
+says none leaves the holding as it stands, so a harness from before
+this, which writes the file itself, keeps it. A node from before this
+answers `{"Err": "not an ask of the worker socket: ..."}`, which this
+one never answers to `{"Leases": {...}}`, whatever its `leases`
+holds, so those words tell a harness to go on writing the file.
 `{"Cells": {}}`, a connection's first and only ask, reads this
 machine's cells for a process the kernel shows below a hold here,
 as `mycelium cells` reads them where the session has no node socket:
