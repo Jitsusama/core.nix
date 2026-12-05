@@ -360,8 +360,13 @@ fn ready(commit: &str) -> Result<ExitCode, String> {
 /// is green, with the round running beside them and its findings landing as
 /// the next change, so an unread head is told, not held. A head moving
 /// flake.lock to pins not vouched for as ours is held, since what it
-/// brings in nobody of ours wrote, and the `Err` says why.
+/// brings in nobody of ours wrote, and the `Err` says why. So is one a
+/// round left a critical finding for, which its owner decides before the
+/// merge (`earlier/critical.rs`): asked first, on each way to a merge.
 fn round_beside(commit: &str, main: &str, files: &[String]) -> Result<(), String> {
+    if let Some(said) = earlier::critical::held(commit) {
+        return Err(said);
+    }
     let judged = earlier::same::read_by_a_round(commit, main, files);
     if let Some(told) = earlier::same::beside(judged)? {
         eprintln!("merge-net: {told}");
@@ -394,12 +399,6 @@ fn may_merge(commit: &str, main: &str, passes: &[&str], files: &[String], said: 
             return ExitCode::FAILURE;
         }
         if let Err(said) = round_beside(commit, main, files) {
-            eprintln!("merge-net: {said}");
-            return ExitCode::FAILURE;
-        }
-        // The round runs beside the gate, but a finding it marked
-        // critical is decided before the merge (`earlier/critical.rs`).
-        if let Some(said) = earlier::critical::held(commit) {
             eprintln!("merge-net: {said}");
             return ExitCode::FAILURE;
         }
