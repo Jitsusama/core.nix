@@ -17,7 +17,7 @@ use crate::plan::{Candidate, Class};
 use crate::pool::pool;
 use crate::survey::{Action, Offer, named};
 use crate::{dedupe, garbage, generations, state};
-use std::collections::{BTreeSet, HashSet};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::TryRecvError;
