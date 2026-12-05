@@ -2461,7 +2461,11 @@ the asked end's own folder of the handover of a quest given to the
 asker, and an ask by name never. The log says the first of each kind
 refused of a quest, once a link, of 1,024 at most. A file half
 crossed as the link drops is asked on from where it stopped when the
-link is made again, as any file crossing in pieces is. An end on a
+link is made again, as any file crossing in pieces is. Neither end
+takes the other's word that its machine has handed over: what a
+machine holds beyond a carry's handover is never said between them,
+so an end that took the word would let the machine go with its other
+files untaken. An end on a
 build before this one shares nothing with another worker and lets go
 what one says of a quest. Three things this leaves as they are: a
 machine whose hostname differs from the name its link gives it hands

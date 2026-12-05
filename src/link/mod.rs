@@ -963,6 +963,18 @@ impl Homed {
         matches!(self.course, Course::Waiting { .. } | Course::Over)
     }
 
+    /// Whether the other end's word that its machine has handed over
+    /// proves nothing to this one: they carry no quest with each other
+    /// ([`Self::apart`]), or only carries' handovers, as two workers
+    /// neither of which made the other do, where what either machine
+    /// holds beyond those is never said. An end that took such a word
+    /// would let the machine go with every other file it holds
+    /// untaken. Neither says it to the other: a machine hands over
+    /// only to an end that can let it go, which made it.
+    const fn hands_nothing(&self) -> bool {
+        self.apart() || matches!(self.course, Course::Carrying(Carrying::ForCarries))
+    }
+
     /// What this end does with a word its machine heard over a link
     /// ([`End::passing`]). A machine that declares itself a worker
     /// passes none on to an end that takes its words as a worker's: the
@@ -7332,8 +7344,9 @@ impl<S: Store> End<S> {
         self.handover.kept_heard = 0;
         // Frames cross in the order they are said only to an end that
         // hears them: one that carries no quest with the other let go of
-        // all it said it holds, so its word proves nothing here.
-        if self.homed.apart() {
+        // all it said it holds, and a worker beside it heard of a
+        // carry's handover alone, so its word proves nothing here.
+        if self.homed.hands_nothing() {
             if self.homed.unheard_said() {
                 said!(
                     "{} says it has handed over, but no quest is shared with it, so nothing it \
