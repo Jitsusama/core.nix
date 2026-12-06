@@ -58,6 +58,19 @@ pub struct Content {
     pub len: u64,
 }
 
+/// What a walk of a quest meets ([`Quest::each_met`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Met {
+    /// A file this machine carries.
+    File(Shared),
+    /// A folder this machine may not list, as one made for another
+    /// account alone, under which a file it carries could lie: by its
+    /// path, which is empty for the record's own folder. What it holds
+    /// can't be told, so none of it is there to read and none of it is
+    /// gone.
+    Shut(Shared),
+}
+
 /// Where one machine keeps a quest.
 #[derive(Debug, Clone)]
 pub struct Quest {
@@ -173,8 +186,45 @@ impl Quest {
     }
 
     /// Calls `each` with every file of this quest this machine carries; a
-    /// folder that isn't here yet holds none.
+    /// folder that isn't here yet holds none, and one this machine may
+    /// not list is passed over ([`Self::each_met`] tells of it).
     pub fn each_file(&self, each: &mut impl FnMut(Shared) -> io::Result<()>) -> io::Result<()> {
+        self.each_met(&mut |met| match met {
+            Met::File(shared) => each(shared),
+            Met::Shut(_) => Ok(()),
+        })
+    }
+
+    /// Calls `each` with every file of this quest's scratch this machine
+    /// carries, for whoever counts what a folder holds.
+    ///
+    /// # Errors
+    ///
+    /// Where a folder of the scratch may not be listed, naming it: what
+    /// it holds can't be counted, and a count that passed over it, as a
+    /// look does, would say less than is there.
+    pub fn each_counted(&self, each: &mut impl FnMut(Shared) -> io::Result<()>) -> io::Result<()> {
+        self.each_met(&mut |met| match met {
+            Met::File(shared) if shared.place == Place::Scratch => each(shared),
+            Met::Shut(folder) if folder.place == Place::Scratch => {
+                let at = self.path_of(&folder)?;
+                Err(io::Error::new(
+                    io::ErrorKind::PermissionDenied,
+                    format!(
+                        "this machine may not list {}, so what it holds can't be counted",
+                        at.display()
+                    ),
+                ))
+            }
+            Met::File(_) | Met::Shut(_) => Ok(()),
+        })
+    }
+
+    /// Calls `each` with every file of this quest this machine carries,
+    /// and with every folder it may not list that could hold one; a
+    /// folder that isn't here yet holds none. One such folder costs the
+    /// walk only what lies under it: the rest is walked as ever.
+    pub fn each_met(&self, each: &mut impl FnMut(Met) -> io::Result<()>) -> io::Result<()> {
         let folders = self.scratch.iter().flat_map(|root| {
             self.folders
                 .iter()
@@ -182,17 +232,43 @@ impl Quest {
         });
         let record = (Place::Record, &self.record, self.record.clone());
         for (place, root, folder) in std::iter::once(record).chain(folders) {
-            walk(root, &folder, &mut |found| {
-                if let Found::File(path) = found {
+            walk(root, &folder, &mut |found| match found {
+                Found::File(path) => {
                     let shared = Shared { place, path };
                     if self.carries(&shared) {
-                        each(shared)?;
+                        each(Met::File(shared))?;
                     }
+                    Ok(())
                 }
-                Ok(())
+                Found::Unlisted(path) => {
+                    let shared = Shared { place, path };
+                    if self.could_carry_under(&shared) {
+                        each(Met::Shut(shared))?;
+                    }
+                    Ok(())
+                }
+                Found::Clone(_) => Ok(()),
             })?;
         }
         Ok(())
+    }
+
+    /// Whether a file this machine carries could lie under `folder`, a
+    /// folder a walk reached: the record's own folder, a folder of its
+    /// documents, its attachments or anything within them, and anything
+    /// in the scratch, where a walk reaches only the folders it shares.
+    /// A walk never reaches a hidden folder or build output, so neither
+    /// is asked of here.
+    fn could_carry_under(&self, folder: &Shared) -> bool {
+        let names: Vec<&str> = folder.path.split('/').collect();
+        match (folder.place, names.as_slice()) {
+            (Place::Record, _) if self.record_waits => false,
+            (Place::Record, [""]) | (Place::Scratch, [_, ..]) => true,
+            (Place::Record, _) if self.readme_alone => false,
+            (Place::Record, [name]) => *name == ATTACHMENTS || DOCUMENT_FOLDERS.contains(name),
+            (Place::Record, [first, ..]) => *first == ATTACHMENTS,
+            (_, []) => false,
+        }
     }
 
     /// Whether a file of this quest's that isn't there may be taken as
@@ -334,7 +410,8 @@ pub fn content(bytes: &[u8]) -> Content {
 /// Each plain file under `folder`, by its path from `root`, leaving out
 /// links, hidden folders and build output, so none of those is ever looked
 /// through, and each folder holding a git clone, which is told of but not
-/// looked through either.
+/// looked through either. A folder this machine may not list is told of
+/// and passed over, so it costs the walk only what lies under it.
 fn walk(
     root: &Path,
     folder: &Path,
@@ -343,6 +420,12 @@ fn walk(
     let entries = match fs::read_dir(folder) {
         Ok(entries) => entries,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
+            return match relative(root, folder) {
+                Some(within) => each(Found::Unlisted(within)),
+                None => Ok(()),
+            };
+        }
         Err(error) => return Err(error),
     };
     if folder != root && folder.join(".git").exists() {
@@ -374,6 +457,8 @@ enum Found {
     File(String),
     /// A folder holding a git clone, which isn't walked.
     Clone(String),
+    /// A folder this machine may not list, which is empty for the root.
+    Unlisted(String),
 }
 
 fn relative(root: &Path, path: &Path) -> Option<String> {
@@ -382,9 +467,125 @@ fn relative(root: &Path, path: &Path) -> Option<String> {
     Some(names?.join("/"))
 }
 
+/// For tests: a file or folder shut to every user, as one a seat made
+/// for itself alone is to a node that runs as another.
+#[cfg(test)]
+pub(crate) mod shut {
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+    use std::path::{Path, PathBuf};
+
+    /// A path shut, given the bits it had again once this is dropped, so
+    /// the folder a test made it in can be taken away.
+    pub struct Shut {
+        path: PathBuf,
+        mode: u32,
+    }
+
+    impl Shut {
+        /// Shuts `path`, or nothing where whoever runs the test reads
+        /// past permissions, as root does, and so can't be shut out.
+        pub fn at(path: &Path) -> Option<Self> {
+            let had = fs::metadata(path).expect("the path is there");
+            let shut = Self {
+                path: path.to_owned(),
+                mode: had.permissions().mode() & 0o7777,
+            };
+            fs::set_permissions(path, fs::Permissions::from_mode(0o000)).expect("shut");
+            let read = if had.is_dir() {
+                fs::read_dir(path).is_ok()
+            } else {
+                fs::read(path).is_ok()
+            };
+            if read {
+                // Said, so a run as root isn't taken for one that held.
+                said!(
+                    "{} can't be shut to whoever runs this test, which holds nothing",
+                    path.display()
+                );
+            }
+            (!read).then_some(shut)
+        }
+
+        /// Gives the path the bits it had again.
+        pub fn open(self) {
+            drop(self);
+        }
+    }
+
+    impl Drop for Shut {
+        fn drop(&mut self) {
+            let _ = fs::set_permissions(&self.path, fs::Permissions::from_mode(self.mode));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // 6 Dec, a room's node met one file a seat had made for itself alone
+    // and shared nothing of any quest for as long as it stood: a folder
+    // the walk may not list failed the whole walk, and the look with it.
+    #[test]
+    fn a_folder_that_may_not_be_listed_is_passed_over_and_the_rest_walked() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let scratch = dir.path().join("scratch");
+        let quest = Quest::new(dir.path().join("record"), dir.path().join("home"))
+            .sharing(scratch.clone(), BTreeSet::from(["notes".to_owned()]));
+        for path in [
+            "README.md",
+            "attachments/open/a.md",
+            "attachments/shut/b.md",
+            "zz-own/c.md",
+        ] {
+            write(&quest.record, path, path);
+        }
+        for path in ["notes/plan.md", "notes/shut/d.md", "notes/ttc/.git/HEAD"] {
+            write(&scratch, path, path);
+        }
+        let folders = [
+            quest.record.join("attachments/shut"),
+            quest.record.join("zz-own"),
+            scratch.join("notes/shut"),
+        ];
+        let Some(shut) = folders
+            .iter()
+            .map(|path| shut::Shut::at(path))
+            .collect::<Option<Vec<_>>>()
+        else {
+            return;
+        };
+        let mut walked = Vec::new();
+        quest
+            .each_file(&mut |shared| {
+                walked.push((shared.place, shared.path));
+                Ok(())
+            })
+            .expect("the walk passes over what it may not list");
+        walked.sort();
+        assert_eq!(
+            walked,
+            [
+                (Place::Record, "README.md".to_owned()),
+                (Place::Record, "attachments/open/a.md".to_owned()),
+                (Place::Scratch, "notes/plan.md".to_owned()),
+            ],
+            "each file it may read is still walked, in the record and the scratch"
+        );
+        // By hand: with the clones' walk failing on such a folder, as it
+        // did, this fails, and a look fails with it.
+        assert_eq!(
+            quest
+                .clones()
+                .expect("its clones are found past it")
+                .into_keys()
+                .collect::<Vec<_>>(),
+            ["notes/ttc"],
+            "and the clone beside the folder is found"
+        );
+        drop(shut);
+    }
 
     fn write(root: &Path, path: &str, text: &str) {
         let path = root.join(path);

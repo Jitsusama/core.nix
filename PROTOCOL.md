@@ -1254,7 +1254,25 @@ The lines are:
     it is told it leaves. Work is a session living
     there or a program held there, such as a build; a start this end
     answered counts as some having run, however soon it ended. The
-    sender first says all it holds of the quests it shares. The other
+    sender first says all it holds of the quests it shares, and
+    doesn't send this while it holds something of them it can't say:
+    a path its look passed over because its node may not read it
+    (A Shared Quest, below), which may be a file no other machine
+    holds, or all its last look would have said, where that failed.
+    The end told it had handed over would let the machine go with
+    that. It says why in its log, naming the end not told and each
+    quest by one path and how many more, once for as long as the
+    same stands, and says once when nothing is held back for that
+    any longer; the lines of a machine dialled through a provider's
+    program are said in the dialling node's own log, as
+    `link to PLACE:`, so whoever would let the machine go reads why
+    it isn't. That log carries a line's first 4096 bytes, so the
+    line names at most eight quests, and only those whose words fit
+    in 3072 bytes together, and counts the rest. The word is sent at
+    a later minute's Machine, once each path can be read or is taken
+    away. No word lets such a machine go unsaid: with neither, it is
+    let go as the node that made it lets any go at its `until`, and
+    what it alone held goes with it. The other
     end takes its word only where what it last heard the machine
     declare is such a leaving, saying in its log the leaving it took
     the word on; otherwise it says in its log, the first time and each
@@ -1297,9 +1315,10 @@ The lines are:
     strictly fenced where a person works, whoever it says asked,
     and not at all where none does. A run
     saying `asked_by` is asked
-    only of an end saying `plain_runs`. Only the end that dialled asks a
-    run: the dialled end refuses one its node asks, since its link runs
-    outside the node. Either way it answers `{"Ran": {"ask", "ran"}}` a line for
+    only of an end saying `plain_runs`. Either end asks a run: the
+    dialled end, whose link runs outside its node, asks one its node
+    hands it over the `Carry` connection (The Socket). The end asked
+    answers `{"Ran": {"ask", "ran"}}` a line for
     each `Ran` the run says, the last its `Exited` or `Failed`; a
     `Failed` for what its node refused names its machine first, as
     `"osprey refused the run: "` and the node's why. It sends
@@ -1461,7 +1480,7 @@ The lines are:
     later, keeping the first asker's name, is refused: what proves
     the asker is the pinned key alone. It is sent
     only to an end saying `takes`, and only by the end that dialled:
-    the dialled end refuses one its node asks, as it does a run. No
+    the dialled end refuses one its node asks. No
     time limits the answer, since a fetch takes minutes. A machine
     that takes mycelium restarts its node, which may end the link
     before the answer crosses; where the other end asked its node and
@@ -1780,7 +1799,7 @@ that skip.
 
 Only one link joins two machines, and whichever dialled first holds it,
 so each end carries what its own node asks of the other machine: starts,
-steers, updates, carries, ends, lends and quests, and runs and takes
+steers, updates, carries, ends, lends, quests and runs, and takes
 from the dialling end only. The
 dialling end runs in its node and takes them there. The dialled end runs
 in a process SSH started, outside its node, so it holds a `Carry`
@@ -2477,9 +2496,9 @@ Three seams shape a link:
   lets nothing run until that node
   takes the mark; a machine that declares itself a worker where a
   person works runs it as any run a proven machine asks,
-  strictly fenced. A run is asked only by the end that dialled
-  (frame 15), so of two rooms only the one that dialled asks the
-  other a run. One end is taken of a sibling: of a start, for the
+  strictly fenced. Either end asks a run (frame 15), so each of
+  two rooms asks the other, whichever dialled. One end is taken of
+  a sibling: of a start, for the
   cell the asking node's book names its starter (frame 18,
   `{"Starter": address}`), where a pinned key proved the sibling by
   either proof its whole start goes by and this end answers no
@@ -3760,8 +3779,47 @@ Once a second, each end looks at its shared quests and says what changed,
 as `Share` frames. A look walks a quest's record, or a named scratch
 folder, only when a watch heard it change, when it is first looked at or
 newly named, or when it can't be watched; a watch that fails or
-overflows has every record and folder walked. A change found while
-hearing the other end is said at the next look:
+overflows has every record and folder walked.
+
+A look passes over a file it may not read and a folder it may not
+list, as one a session made for its own account alone is to a node
+that runs as another, and shares the rest of that quest, and every
+other quest, as before. What the ledger last held of such a file
+stands, and so does every file under such a folder, and every clone
+it held at or under one: none is said deleted or gone, since whether
+it is there can't be told. A file never held is not entered, and not
+shared until it can be read; one whose size and time stand as the
+ledger holds them isn't read, so it isn't passed over. What the
+other end says it holds at a path this machine can't look at is
+passed over as it is heard, too: the `Holds` that names it settles
+every other file it names, the quest isn't refused for it, and what
+was said of the path is kept, and heard again before each look again
+until the path can be looked at. The log names the quest and each
+path, up to eight and then a count, once for as long as the same ones
+are passed over, and says once when none is any longer: each read,
+gone, or in a folder shared no longer, which holds nothing passed
+over, as a quest shared no longer holds none. Nothing is heard of a
+path's bits changing, so the quest is walked whole again two seconds
+after a look first passes over one, and then twice as long after each
+such walk that finds the same ones, to once a minute; a look that
+heard a change moves none of that. A folder that couldn't be listed
+was never watched, so once a path is passed over no longer the quest
+is watched anew. Each link keeps this of its own, so each link
+sharing the quest names it in the log. A machine about to leave
+doesn't say `HandedOver` while any path is passed over (A Link,
+above).
+
+Only a look and what it hears pass over. Naming a scratch folder for
+sharing, counting what a handover folder holds, and telling what of a
+quest reached a machine each fail at a folder that may not be listed,
+naming it, and the last at a file that may not be read too: each must
+have looked at all of it. A look that fails for another cause, as one
+that can't read its ledgers or walk a folder, still fails whole for
+that link, at each look, and says so. What it found changed before it
+failed is said by the next look that stands, and the quest it failed
+at is walked whole by each look until one looks at it to the end.
+
+A change found while hearing the other end is said at the next look:
 
 - `{"Shares": {"quests", "scratch", "clones", "ended", "above",
   "given"}}`: every quest it shares, the other machines given each
@@ -5819,7 +5877,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Watch": {"groups", "recent"}}` | `"Watching"`, then events; no `groups`, no messages |
 | `"Present"` | `"Present"`, then held open while its process runs |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses"}}` | `"Carrying"`, then what it asks of `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs"}}` | `"Carrying"`, then what it asks of `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -5868,7 +5926,8 @@ carries what its node asks of that machine. The node writes each ask as
 start}`, `{"Steer": {"address", "steer", "checked"}}`, `{"Hypha":
 {"quest", "document", "by"}}` for a quest asked of that machine,
 `{"Senses": {"source", "units", "after"}}` for what a room asks that
-machine to tell it of a source, or
+machine to tell it of a source, `{"Run": run}` for a command to run
+there, or
 `"Update"`, and the link writes back `{"ask", "reply"}` with the other end's reply.
 The link writes `{"hands": hands}` too, the last lend the other end
 handed it, as it connects and each time it is handed another, which
@@ -5892,8 +5951,25 @@ does. That machine's own end is kept in its node, and takes one
 where it says `senses` in its hello. A link
 that can't read a line ends its connection, and every ask waiting on
 it hears the link dropped, so the node answers such an ask and writes
-the link nothing of it. A run isn't carried, nor a take: each goes
-only where this machine dialled. The connection lasts
+the link nothing of it. A link says `runs` as it connects too,
+since one older can't read a `Run`, and to one that doesn't the node
+answers a run itself as `<machine>'s link here is too old to carry
+a run`. A run's `reply` is the link's own, given as it asks the
+other end and before that end says anything:
+`{"Ok": {"Running": {"machine"}}}`, or an `Err` where that end is
+too old to be asked one or the link drops first. The link writes
+`{"ask", "ran"}` a line for each `Ran` the other end says, before
+that reply or after it, the last its `Exited` or `Failed`, and no
+more than eight ahead of those the node wrote `{"took": ask}` for,
+one as each piece goes into the backlog of four its asker reads
+from, so a run writing faster than its asker reads waits. Once that
+asker hangs up the node writes `{"unrun": ask}` and the link lets
+the run go. The node keeps eight pieces waiting to go on, and lets
+go the run of a link that writes one more while it does, too; its
+asker hears that the run was let go before it ended, as the asker
+of a run still going hears once the connection ends. A take isn't
+carried: it goes only where this machine
+dialled. The connection lasts
 until either hangs up, or until another link reaching the machine
 takes its place; an ask still waiting then hears that the link
 dropped.
