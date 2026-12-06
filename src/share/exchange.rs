@@ -22,7 +22,9 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde::{Deserialize, Serialize};
 
-use super::aside::{Filesystem, KEPT_BYTES, KEPT_FILES, Keeping, Mover, Went, aside, held_to};
+use super::aside::{
+    Filesystem, KEPT_BYTES, KEPT_FILES, KEPT_WITH_TIMES, Keeping, Mover, Went, aside, held_to,
+};
 use super::clones::{Clone, Cloning};
 use super::disk::{BESIDE_AT_MOST, Put};
 use super::ended::{Processes, Removal, Users, take_away_keeping_aside};
@@ -9223,9 +9225,12 @@ impl Deleted {
     }
 
     /// Holds what is kept of quest `id`'s files that went at another
-    /// machine's word to [`KEPT_FILES`] and [`KEPT_BYTES`], the oldest
-    /// going first and never those just kept ([`held_to`]), saying
-    /// each lot taken away. Done as a lot is kept, so nothing sweeps.
+    /// machine's word to [`KEPT_FILES`] and [`KEPT_BYTES`], and what
+    /// the hour before those just kept keeps to [`KEPT_WITH_TIMES`]
+    /// times that, the oldest going first and never those just kept
+    /// ([`held_to`]), saying each lot taken away with both sizes,
+    /// since it went for one of them. Done as a lot is kept, so
+    /// nothing sweeps.
     fn hold_kept(&self, id: &str) {
         let Some(aside) = self.aside.as_deref().filter(|_| self.kept > 0) else {
             return;
@@ -9238,8 +9243,9 @@ impl Deleted {
                 for (stamp, files) in taken {
                     said!(
                         "took away the {files} files of {id} kept since {stamp} under {}, the \
-                         oldest, as a quest's are held to {KEPT_FILES} files and {KEPT_BYTES} \
-                         bytes",
+                         oldest that may go, as a quest's are held to {KEPT_FILES} files and \
+                         {KEPT_BYTES} bytes, and to {KEPT_WITH_TIMES} times that within the \
+                         hour before the one just kept",
                         quest.display()
                     );
                 }
@@ -14147,7 +14153,8 @@ mod tests {
             taken_away(before),
             [format!(
                 "took away the 8190 files of {QUEST} kept since {oldest} under {}, the \
-                 oldest, as a quest's are held to 8192 files and 1073741824 bytes",
+                 oldest that may go, as a quest's are held to 8192 files and 1073741824 \
+                 bytes, and to 4 times that within the hour before the one just kept",
                 quest.display()
             )],
             "and the log says which lot went, and why"
@@ -14193,6 +14200,73 @@ mod tests {
             (true, false, true),
             "what was kept within the hour stays, though the quest's are past a \
              gibibyte with it, and only the lot kept long before goes"
+        );
+    }
+
+    // Council 000008 of 6 December: nothing above `held_to` put what
+    // an hour keeps past four times the size, and the line said of a
+    // lot of the hour that went gave the size itself as why.
+    #[test]
+    fn what_an_hour_keeps_of_a_quest_is_held_to_four_times_the_size() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Shared\n");
+        put_in_scratch(&skiff, "notes/a.md", "notes\n");
+        share(&skiff, QUEST);
+        skiff.places.name_scratch(QUEST, "notes").expect("named");
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        let quest = kestrel
+            .places
+            .state
+            .join("before-share/deleted")
+            .join(QUEST);
+        // A file with nothing written, kept so many seconds ago, as an
+        // earlier word of the same sweep leaves it.
+        let ago = |seconds: i64, size: u64| {
+            let at = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(seconds);
+            let stamp = at.strftime("%Y%m%dT%H%M%SZ").to_string();
+            let lot = quest.join(&stamp).join("scratch/old");
+            fs::create_dir_all(&lot).expect("made");
+            let big = fs::File::create(lot.join("big.bin")).expect("made");
+            big.set_len(size).expect("sized");
+            stamp
+        };
+        // Three gibibytes and one: with any byte more the hour's are
+        // past four times what a quest's are held to.
+        let (first, second) = (ago(30, 3 << 30), ago(20, 1 << 30));
+        let before = crate::lines::said().len();
+
+        fs::remove_file(scratch_of(&skiff, "notes/a.md")).expect("removed");
+        talk(&mut near, &mut far);
+
+        let said = crate::lines::said();
+        let of_it = |line: &&String| line.contains("took away the");
+        let taken: Vec<_> = said[before..].iter().filter(of_it).cloned().collect();
+        // By hand: with what an hour keeps held to no size, this
+        // fails; so it does with the line giving the size itself
+        // alone as why the lot went.
+        assert_eq!(
+            (
+                quest.join(&first).exists(),
+                quest.join(&second).exists(),
+                kept_in(&kept_lots(&kestrel), "scratch/notes/a.md"),
+                taken,
+            ),
+            (
+                false,
+                true,
+                true,
+                vec![format!(
+                    "took away the 1 files of {QUEST} kept since {first} under {}, the \
+                     oldest that may go, as a quest's are held to 8192 files and \
+                     1073741824 bytes, and to 4 times that within the hour before the \
+                     one just kept",
+                    quest.display()
+                )],
+            ),
+            "past four gibibytes the oldest lot of the hour goes, whole, and no \
+             other, and the log says which went and why"
         );
     }
 
