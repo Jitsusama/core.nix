@@ -10,8 +10,9 @@
 # restarted the shell and dictation then, perhaps under Joel's eyes. A
 # screen something keeps awake never locks, and someone watching or
 # listening is there. A session signed out is gone from logind, so it
-# holds nothing, and root reads no file an account wrote but the mark's
-# name. A machine with neither has nobody at it.
+# holds nothing, as does one logind says is closing, whose processes
+# outlived its sign-out; root reads no file an account wrote but the
+# mark's name. A machine with neither has nobody at it.
 #
 #   someone-is-here.sh
 #
@@ -37,30 +38,37 @@ for mark in "${runtime}"/*/someone-at-the-machine; do
   fi
 done
 
-# A session logind can't say whole ends it 2 under errexit, as one gone
-# between the list and its read does, and the switch waits for the next
-# ask.
+# A session logind can't say whole ends it 2, under errexit as one gone
+# between the list and its read does, or as one missing any of the four
+# keys it's asked does, and the switch waits for the next ask.
 sessions=$(loginctl list-sessions --no-legend)
 ids=$(awk '{ print $1 }' <<< "${sessions}")
 while IFS= read -r id; do
   [[ -n ${id} ]] || continue
-  said=$(loginctl show-session "${id}" -p Class -p Type -p Remote -p LockedHint)
+  said=$(loginctl show-session "${id}" -p Class -p Type -p Remote -p LockedHint -p State)
   class=''
   type=''
   remote=''
   locked=''
+  state=''
   while IFS='=' read -r key value; do
     case ${key} in
       Class) class=${value} ;;
       Type) type=${value} ;;
       Remote) remote=${value} ;;
       LockedHint) locked=${value} ;;
+      State) state=${value} ;;
       *) ;;
     esac
   done <<< "${said}"
+  if [[ -z ${class} || -z ${type} || -z ${remote} || -z ${locked} ]]; then
+    echo "logind didn't say session ${id}'s class, type, remote and lock: ${said}" >&2
+    exit 2
+  fi
   # Only a person's own session on this machine's screens counts: not an
-  # account's manager, a login over the network or a text console.
-  if [[ ${class} != user || ${remote} != no ]]; then
+  # account's manager, a login over the network, a text console or one
+  # signed out and closing.
+  if [[ ${class} != user || ${remote} != no || ${state} == closing ]]; then
     continue
   fi
   case ${type} in

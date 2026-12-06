@@ -364,7 +364,11 @@ fi
 say list "update-to-main: the switch to ${system} would stop or restart only ${rest:-nothing}, none it spares, so it goes with someone at the machine once none of its checks waits"
 
 words=${list}.words
-temporaries+=("${words}")
+# What a check last said on its error stream, which a wait it couldn't
+# tell for names, cut to 200 characters, so the journal says why it
+# ended as it did rather than only its number.
+checksaid=${list}.check-said
+temporaries+=("${words}" "${checksaid}")
 count=$(jq '.waitsWhile | length' "${settings}")
 for ((check = 0; check < count; check++)); do
   # A word is ended by NUL, so one holding a newline stays one word.
@@ -373,11 +377,14 @@ for ((check = 0; check < count; check++)); do
   why=$(jq -r --argjson at "${check}" '.waitsWhile[$at].why' "${settings}")
   budget
   answer=0
-  timeout -k 2 "${left}" "${command[@]}" < /dev/null > /dev/null 2>&1 || answer=$?
+  timeout -k 2 "${left}" "${command[@]}" < /dev/null > /dev/null 2> "${checksaid}" || answer=$?
   case ${answer} in
     0) waits "${why}" ;;
     1) ;;
-    *) waits "it can't tell whether ${why}: it ended ${answer}" ;;
+    *)
+      last=$(tail -n 1 "${checksaid}" | cut -c 1-200)
+      waits "it can't tell whether ${why}: it ended ${answer}${last:+, saying ${last}}"
+      ;;
   esac
 done
 

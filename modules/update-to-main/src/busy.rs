@@ -155,11 +155,11 @@ fn refused_for_at_most(config: &Config, busy: &Busy, why: Option<String>) -> Opt
 /// command is told `system`, the one that would switch.
 pub fn quiet(config: &Config, following: &dyn Fn() -> bool, system: &Path) -> Option<String> {
     let began = Instant::now();
-    let mut said = None;
+    let mut said: Option<(String, &Busy)> = None;
     while !run::stopping() {
         let waited = began.elapsed();
         let follower = following();
-        let Some(why) = config
+        let Some((why, busy)) = config
             .refuse_while
             .iter()
             .filter(|busy| {
@@ -169,10 +169,14 @@ pub fn quiet(config: &Config, following: &dyn Fn() -> bool, system: &Path) -> Op
                         .follower_waits_at_most
                         .is_none_or(|most| waited < Duration::from_secs(most))
             })
-            .find_map(|busy| is_busy(busy, Some(system)))
+            .find_map(|busy| is_busy(busy, Some(system)).map(|why| (why, busy)))
         else {
-            if said.is_some() {
-                eprintln!("the switch waited {} s, and goes", waited.as_secs());
+            if let Some((_, busy)) = said {
+                eprintln!(
+                    "the switch waited {} s, and goes, as {}",
+                    waited.as_secs(),
+                    the_wait_ended(busy, waited, follower)
+                );
             }
             return None;
         };
@@ -181,13 +185,30 @@ pub fn quiet(config: &Config, following: &dyn Fn() -> bool, system: &Path) -> Op
                 "{why} for an hour, so what was built waits in the store for the next ask"
             ));
         }
-        if said.as_ref() != Some(&why) {
+        if said.as_ref().map(|(said, _)| said) != Some(&why) {
             eprintln!("the switch waits while {why}");
-            said = Some(why);
+            said = Some((why, busy));
         }
         thread::sleep(WAITS_EVERY);
     }
     None
+}
+
+/// Why a wait last held by `busy` ended after `waited`, `follower` saying
+/// whether only the follower has asked still: a person asked, its time ran
+/// out, or it no longer says so. K205V7 found on 5 December that the line
+/// saying a switch goes named none of these, so a wait that ended for its
+/// limit read the same as one Joel ended by leaving.
+fn the_wait_ended(busy: &Busy, waited: Duration, follower: bool) -> String {
+    if !follower && !busy.every_ask_waits {
+        return "a person asked for it".to_owned();
+    }
+    match busy.follower_waits_at_most {
+        Some(most) if waited >= Duration::from_secs(most) => {
+            format!("it may wait {most} s at most while {}", busy.why)
+        }
+        _ => format!("nothing says {} any more", busy.why),
+    }
 }
 
 /// What `busy` says the machine is busy with, if anything, telling it the
@@ -278,4 +299,60 @@ fn saying(said: &Receiver<String>) -> String {
     }
     let cut: String = last.chars().take(SAID_AT_MOST).collect();
     format!(", saying {cut}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Someone at the machine, held for at most `at_most` seconds.
+    fn someone_here(at_most: Option<u64>, every_ask_waits: bool) -> Busy {
+        Busy {
+            command: vec!["true".to_owned()],
+            why: "someone is at the machine".to_owned(),
+            follower_waits: true,
+            follower_waits_at_most: at_most,
+            every_ask_waits,
+            refuses_the_ask_alone: false,
+            refuses_at_most: None,
+            says: Says::default(),
+        }
+    }
+
+    #[test]
+    fn a_wait_that_ran_out_says_how_long_it_may_last() {
+        let ended = the_wait_ended(
+            &someone_here(Some(2700), false),
+            Duration::from_secs(2700),
+            true,
+        );
+        assert_eq!(
+            ended,
+            "it may wait 2700 s at most while someone is at the machine"
+        );
+    }
+
+    #[test]
+    fn a_wait_its_command_let_go_of_says_nothing_holds_it() {
+        let ended = the_wait_ended(
+            &someone_here(Some(2700), false),
+            Duration::from_secs(90),
+            true,
+        );
+        assert_eq!(ended, "nothing says someone is at the machine any more");
+    }
+
+    #[test]
+    fn a_wait_a_person_ended_says_they_asked() {
+        let busy = someone_here(None, false);
+        let ended = the_wait_ended(&busy, Duration::from_secs(90), false);
+        assert_eq!(ended, "a person asked for it");
+    }
+
+    #[test]
+    fn a_wait_every_ask_keeps_isnt_ended_by_a_person_asking() {
+        let busy = someone_here(None, true);
+        let ended = the_wait_ended(&busy, Duration::from_secs(90), false);
+        assert_eq!(ended, "nothing says someone is at the machine any more");
+    }
 }
