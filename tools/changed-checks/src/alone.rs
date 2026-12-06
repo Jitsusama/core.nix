@@ -573,9 +573,15 @@ pub fn recorded(root: &str, base: &str, system: &str) -> Option<(String, Derivat
 }
 
 /// Note in the run the head `recorded` judges from and how many files moved
-/// from it to the base and to the working tree, so a gate that evaluated
-/// many checks can be traced to a record main had left behind.
-pub fn note(root: &str, base: &str, recorded: Option<&(String, Derivations)>, noted: &mut Run) {
+/// from it to the base and to the tree, at `to` where it is its commit,
+/// so a gate that evaluated many checks can be traced to a record main
+/// had left behind.
+pub fn note(
+    root: &str,
+    (base, to): (&str, Option<&str>),
+    recorded: Option<&(String, Derivations)>,
+    noted: &mut Run,
+) {
     let Some((head, _)) = recorded else {
         return;
     };
@@ -585,7 +591,7 @@ pub fn note(root: &str, base: &str, recorded: Option<&(String, Derivations)>, no
     } else {
         moved(Some(base))
     };
-    noted.recorded(head, main, moved(None));
+    noted.recorded(head, main, moved(to));
 }
 
 /// The checks of `ordinary` whose reads at `head` the change from it to
@@ -637,17 +643,19 @@ fn known_of<'a>(
 /// The recorded head's derivation of each of the tree's ordinary checks,
 /// `ordinary`, whose reads there the change from it reaches none of, and the
 /// checks left to evaluate: all of them when there's no record, it was made
-/// from another tree, or git can't say what changed.
+/// from another tree, or git can't say what changed. The change is the one
+/// to `to`, the commit the tree is, or to the tree as it stands when none.
 pub fn unreached(
     root: &str,
     recorded: Option<&(String, Derivations)>,
+    to: Option<&str>,
     system: &str,
     (ordinary, what): (Vec<String>, &str),
 ) -> (Derivations, Vec<String>) {
     let Some((head, known)) = recorded else {
         return (Derivations::new(), ordinary);
     };
-    let Some((unreached, left)) = partitioned(root, (head, known), None, system, &ordinary) else {
+    let Some((unreached, left)) = partitioned(root, (head, known), to, system, &ordinary) else {
         return (Derivations::new(), ordinary);
     };
     if !unreached.is_empty() {

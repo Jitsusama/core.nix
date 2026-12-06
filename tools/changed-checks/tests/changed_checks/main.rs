@@ -14,6 +14,7 @@ mod evaluating;
 mod keeping;
 mod lending;
 mod obtaining;
+mod pinning;
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -44,7 +45,10 @@ fn starting() -> MutexGuard<'static, ()> {
 /// by tree does, git gives `tree.<commit>`'s, or one of the commit's own;
 /// the change from the base
 /// is `diff`, and the base holds the paths `based` lists. A commit's
-/// `flake.lock` is `lock.<commit>`, once a test writes it.
+/// `flake.lock` is `lock.<commit>`, once a test writes it. The commit a
+/// clean tree is holds what the tree does: the change to it is `diff`
+/// too, a folder is in it where the tree has one, and its lock is the
+/// tree's. Each change asked for is kept in `diffs`, from and to.
 const GIT: &str = r#"#!/bin/sh
 case "$1" in
   rev-parse)
@@ -75,11 +79,19 @@ case "$1" in
           cat "$STAND_IN/tree.$commit" 2>/dev/null || echo "tree-of-$commit"
         else cat "$STAND_IN/tree" 2>/dev/null || echo basetree; fi ;;
       diff)
-        if [ -n "$7" ]; then cat "$STAND_IN/diff.between" 2>/dev/null
+        echo "$6 ${7:-the tree}" >> "$STAND_IN/diffs"
+        if [ -n "$7" ] && [ "$7" != fedcba9876543210fedc ]; then
+          cat "$STAND_IN/diff.between" 2>/dev/null
         else cat "$STAND_IN/diff" 2>/dev/null; fi ;;
-      cat-file) grep -qxF "${5#*:}" "$STAND_IN/based" 2>/dev/null ;;
+      cat-file)
+        case "$5" in
+          fedcba9876543210fedc:*) [ -d "$STAND_IN/repo/${5#*:}" ] ;;
+          *) grep -qxF "${5#*:}" "$STAND_IN/based" 2>/dev/null ;;
+        esac ;;
       show)
         case "$4" in
+          fedcba9876543210fedc:flake.lock)
+            cat "$STAND_IN/repo/flake.lock" 2>/dev/null || exit 128 ;;
           *:flake.lock) cat "$STAND_IN/lock.${4%%:*}" 2>/dev/null || exit 128 ;;
           *) cat "$STAND_IN/quarantine.json" 2>/dev/null || exit 128 ;;
         esac ;;
@@ -88,7 +100,9 @@ esac
 "#;
 
 /// nix as changed-checks asks it: a side's checks by name, then their
-/// derivations, the base's being any flake at a revision; and a build,
+/// derivations, the base's being any flake at a revision but the commit
+/// a clean tree is, which is the working side's; each flake it was
+/// asked to evaluate is kept in `evaluated`; and a build,
 /// which it records, and which fails when it names a check `failing` lists,
 /// saying `failing.said` as its log. It refuses an evaluation through its evaluation
 /// cache, which two at once would find busy. Once a test writes `meet`, an
@@ -110,7 +124,17 @@ esac
 /// build and by none after it, and one `collected-later` lists is
 /// removed once a build has read its words, as a store that goes on
 /// collecting between two builds does. A build of a check `throws` lists builds nothing, saying
-/// `throws.said`, as a flake that fails as it is evaluated. Asked how many
+/// `throws.said`, as a flake that fails as it is evaluated. A build
+/// asked for `--json` that ends well says on its standard output what
+/// nix 2.35.6 said on 6 December, a list with an entry a word and each
+/// entry's `drvPath`, and one that fails says nothing there. A word's
+/// derivation is its file, or what the tree's checks have for the check
+/// it names, written from the root as a store writes one; once a test
+/// writes `moved`, each check that lists comes to another, as a tree
+/// that changed since it was evaluated gives. It says `json-said`
+/// in the list's place once a test writes that, and the list six
+/// hundred times over, more than a pipe holds, once one writes
+/// `says-much`. Asked how many
 /// checks each system has, it answers `systems.json`, or x86_64-linux's
 /// alone. Every evaluation and build must be pure and take no flake's
 /// config, since a fenced session's flake is evaluated on a lent builder.
@@ -152,10 +176,21 @@ case "$1" in
       rmdir "$STAND_IN/building.$$"
     fi
     lost=
+    json=
+    entry() { json="$json${json:+,}{\"drvPath\":\"$1\",\"outputs\":{\"out\":\"${1%.drv}\"}}"; }
     for word in "$@"; do
       case "$word" in
+        *'#checks.'*)
+          name=${word##*.}
+          if grep -qxF "$name" "$STAND_IN/moved" 2>/dev/null; then
+            entry "$STAND_IN/moved-$name.drv"
+          else
+            drv=$(sed -n "s/.*\"$name\": \"\([^\"]*\)\".*/\1/p" "$STAND_IN/working.json")
+            case "$drv" in /*) entry "$drv" ;; *) entry "$STAND_IN/$drv" ;; esac
+          fi ;;
         *'^*')
           file=${word%??}
+          entry "$file"
           if [ ! -f "$file" ] || grep -qxF "$file" "$STAND_IN/unobtained" 2>/dev/null; then
             lost="$lost $file"
           elif [ "$(wc -l < "$STAND_IN/built")" -ge 2 ] &&
@@ -184,15 +219,25 @@ case "$1" in
         case "$word" in
           *".$check")
             cat "$STAND_IN/failing.said" >&3 2>/dev/null
-            echo "error: builder for '/nix/store/$check.drv' failed with exit code 1" >&3
+            echo "error: Cannot build '/nix/store/$check.drv'." >&3
+            echo "       Reason: builder failed with exit code 1." >&3
             [ -n "$lost" ] && summed $lost "/nix/store/$check.drv" >&3
             exit 1 ;;
         esac
       done < "$STAND_IN/failing"
     done 2>/dev/null
+    case " $* " in *" --json "*) ;; *) json= ;; esac
     set -- $lost
     [ $# -ge 2 ] && summed "$@" >&2
-    [ $# -eq 0 ]; exit ;;
+    [ $# -eq 0 ] || exit 1
+    [ -n "$json" ] || exit 0
+    if [ -e "$STAND_IN/json-said" ]; then cat "$STAND_IN/json-said"; exit 0; fi
+    times=1
+    [ -e "$STAND_IN/says-much" ] && times=600
+    printf '['
+    while [ "$times" -gt 1 ]; do printf '%s,' "$json"; times=$((times - 1)); done
+    printf '%s]\n' "$json"
+    exit 0 ;;
 esac
 if [ "$2" = --raw ]; then echo "$STAND_IN/source"; exit 0; fi
 case "$3" in
@@ -205,8 +250,12 @@ case "$5" in
 esac
 [ "$5" = builtins.currentSystem ] && { echo "asked Nix for this machine's system" >&2; exit 1; }
 [ "$6" = --no-eval-cache ] || { echo "evaluated through the cache" >&2; exit 1; }
+echo "$3" >> "$STAND_IN/evaluated"
 side=working
-case "$3" in *'?rev='*|path:*) side=base ;; esac
+case "$3" in
+  *'?rev=fedcba9876543210fedc#'*) ;;
+  *'?rev='*|path:*) side=base ;;
+esac
 under_way() { find "$STAND_IN" -maxdepth 1 -name 'evaluating.*' | wc -l; }
 case "$5" in
   builtins.attrNames) cat "$STAND_IN/$side-names.json" ;;
@@ -251,7 +300,9 @@ esac
 /// builder takes a build after the first it was sent. The flake of each
 /// build sent is kept in `sent-each`, and once one is sent the tree's
 /// commit becomes what `head-once-sent` holds, where a test wrote it,
-/// as a checkout that moves under a run does.
+/// as a checkout that moves under a run does, and the tree has a
+/// change in it again where a test wrote `dirty-once-sent`, as one
+/// worked in under a run does.
 const NIX_OFFLOAD: &str = r#"#!/bin/sh
 [ -f "$STAND_IN/refuses" ] && exit 64
 [ -f "$STAND_IN/unsent" ] && exit 75
@@ -273,6 +324,7 @@ printf '%s\n' "$4" >> "$STAND_IN/sent-each"
 if [ -f "$STAND_IN/head-once-sent" ]; then
   mv "$STAND_IN/head-once-sent" "$STAND_IN/head"
 fi
+if [ -f "$STAND_IN/dirty-once-sent" ]; then rm -f "$STAND_IN/clean"; fi
 mkdir -p "$XDG_STATE_HOME/nix-offload"
 echo "{\"flake\":\"$4\",\"on\":\"lent\",\"sent\":4321}" \
   >> "$XDG_STATE_HOME/nix-offload/there.jsonl"

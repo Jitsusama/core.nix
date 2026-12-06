@@ -60,6 +60,7 @@ pub fn boards(
         // Only a head main moved files of since its pass boards here.
         offer: &|branch| train::offer(commit, branch, true),
         fell: &|| train::fell_said(commit),
+        yields: &train::yields_by_its_files,
     })
 }
 

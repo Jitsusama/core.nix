@@ -16,13 +16,46 @@
 //! commit when the run compared it, the word names that commit, so what
 //! is built is what was compared; a tree with changes no commit holds
 //! can only be built as it stands, and the line says which.
+//!
+//! So Nix is asked which derivations this build built, and each check
+//! is held to the one the run compared for it. Built as another, the
+//! tree moved under the run: what passed is something the run never
+//! compared, and the run fails saying so, though the build passed.
+//! Nix names them only where every build passed: under `--keep-going`
+//! with one build failed, nix 2.35.6 names none, so a build once more
+//! that failed is told by how it ended alone, and held to nothing.
 
 use std::collections::{BTreeMap, BTreeSet};
+
+use serde_json::Value;
 
 use super::{NO_FILE, from_the_flake, is_a_file, named};
 
 /// How much of a line of Nix's is said again.
 const SAID_AT_MOST: usize = 300;
+
+/// What is said of checks a build once more that passed built as
+/// other derivations than the run compared for them.
+const MOVED: &str = "built once more, they came to other derivations than this run compared, so \
+                     the tree has moved since and the run fails though that build passed";
+
+/// What is said of checks a build once more that passed is held to,
+/// where Nix named no derivation it built.
+const UNNAMED: &str = "Nix didn't say which derivations the build once more built, so whether \
+                       they are the ones this run compared isn't known, and the run fails \
+                       though that build passed";
+
+/// The derivations Nix said a build built, in `said`, what it wrote on
+/// its standard output asked for `--json`: nix 2.35.6 writes a list,
+/// an entry a word it was handed, each with its `drvPath`, and writes
+/// an entry more than once where two words came to one derivation.
+/// None where what it wrote isn't that, to the letter: a Nix that
+/// words it otherwise has named nothing this can hold a check to.
+pub(super) fn derivations(said: &[u8]) -> Option<BTreeSet<String>> {
+    let entries: Vec<Value> = serde_json::from_slice(said).ok()?;
+    let derivation = |entry: &Value| entry["drvPath"].as_str().map(str::to_owned);
+    entries.iter().map(derivation).collect()
+}
 
 /// What Nix said it couldn't obtain of the derivations a build handed
 /// it by their files (`lost`).
@@ -111,13 +144,15 @@ fn again_said(line: &str) -> String {
 /// A build that failed, as `build` made it: `targets` of the flake
 /// `flake` for `system`, each handed to Nix by the word beside it in
 /// `words`, in a tree that was `commit` when the run compared it, if it
-/// was a commit.
+/// was a commit, where the run compared each check in `compared` as
+/// the derivation beside it.
 pub(super) struct Failed<'a> {
     pub flake: &'a str,
     pub system: &'a str,
     pub commit: Option<&'a str>,
     pub targets: &'a [&'a str],
     pub words: &'a [String],
+    pub compared: BTreeMap<&'a str, &'a str>,
 }
 
 /// The one build more a failed build is given.
@@ -130,6 +165,9 @@ pub(super) struct Again<'a> {
     alone: bool,
     /// What the first build said beside, where the run can't.
     beside: Option<String>,
+    /// Each check it builds that it is held to a derivation for, the
+    /// one the run compared, with it.
+    compared: Vec<(&'a str, &'a str)>,
 }
 
 impl<'a> Failed<'a> {
@@ -192,22 +230,55 @@ impl<'a> Failed<'a> {
         if !gone.is_empty() {
             eprintln!("changed-checks: {}", named(NO_FILE, &gone));
         }
+        // Every check it builds is held to what was compared, a file
+        // handed over among them: Nix names that file for it.
+        let compared = targets
+            .iter()
+            .filter_map(|name| Some((*name, *self.compared.get(name)?)))
+            .collect();
         Some(Again {
             targets,
             words,
             alone: lost.alone,
             beside: lost.beside,
+            compared,
         })
     }
 }
 
 impl Again<'_> {
+    /// Why this build, having passed and written `said` on its
+    /// standard output, passed nothing the run compared: the checks
+    /// Nix didn't name the derivation compared among those it built,
+    /// or named no derivation of. None where each was built as the
+    /// derivation compared for it.
+    fn unheld(&self, said: &[u8]) -> Option<String> {
+        let built = derivations(said);
+        let unbuilt = |compared: &str| built.as_ref().is_none_or(|built| !built.contains(compared));
+        let other: Vec<&str> = self
+            .compared
+            .iter()
+            .filter(|(_, compared)| unbuilt(compared))
+            .map(|(name, _)| *name)
+            .collect();
+        let why = if built.is_some() { MOVED } else { UNNAMED };
+        (!other.is_empty()).then(|| named(why, &other))
+    }
+
     /// Whether the run passed by this build, which ended `rebuilt`,
-    /// having said `errors`, its lines that begin `error:`. Why a run
-    /// stays failed where this build passed, and that this build lost
-    /// a file too, are said here, since Nix's own lines say neither.
-    pub fn passed(&self, rebuilt: bool, errors: &[String]) -> bool {
+    /// having said `errors`, its lines that begin `error:`, and
+    /// written `said` on its standard output. Why a run stays failed
+    /// where this build passed, that it built another derivation than
+    /// was compared, and that it lost a file too, are said here,
+    /// since Nix's own lines say none of them.
+    pub fn passed(&self, rebuilt: bool, errors: &[String], said: &[u8]) -> bool {
         if rebuilt {
+            // Said in place of that it passed, which would be said of
+            // what the run never compared.
+            if let Some(unheld) = self.unheld(said) {
+                eprintln!("changed-checks: {unheld}");
+                return false;
+            }
             if let Some(beside) = self.beside.as_deref().filter(|_| !self.alone) {
                 eprintln!(
                     "changed-checks: what was built once more passed, and the run stays \

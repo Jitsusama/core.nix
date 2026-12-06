@@ -515,10 +515,10 @@ fn unrecorded(system: &str, base: &str, why: &str) {
 }
 
 /// The base's derivation of each VM test, when the tree's VM tests, `vm`,
-/// are the base's and the change from it reaches nothing they read.
+/// are the base's and the change from it to `to` reaches nothing they read.
 pub fn unread(
     root: &str,
-    base: &str,
+    (base, to): (&str, Option<&str>),
     system: &str,
     before: &Derivations,
     vm: &[String],
@@ -530,7 +530,7 @@ pub fn unread(
         .collect();
     let named: BTreeSet<&String> = vm.iter().collect();
     let at = keeping(&crate::cache(), base, system);
-    if !kept.keys().eq(named) || !touched::untouched(&at, root, base, None) {
+    if !kept.keys().eq(named) || !touched::untouched(&at, root, base, to) {
         return None;
     }
     let short = base.get(..12).unwrap_or(base);

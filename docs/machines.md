@@ -245,6 +245,27 @@ jitsusama.update-to-main.switchesWhileHere = {
 };
 ```
 
+A screen something keeps awake never locks, so a switch naming a unit it
+spares waited its whole 45 minutes while the person slept. With `away`,
+such a switch goes once the account of each unlocked session on the
+screens has a mark in its runtime folder saying `says`, written at least
+`seconds` ago, and no swayidle mark beside it. The shell's
+`quickshell-away` says `away` ten minutes after the last key or pointer,
+a screen kept awake or not, so `seconds = 600` goes twenty minutes after
+it; a call or a video holds it at `here`. A mark missing, a link, saying
+another word or newer waits. `waitsAtMost` raises the 45 minutes, and
+past the hour the whole wait runs as long, since such a switch no longer
+needs the cap to go overnight.
+The journal's line saying a switch went opens with what let it: nobody
+there, the person away, or none it spares:
+
+```nix
+jitsusama.update-to-main.switchesWhileHere = {
+  away = { mark = "quickshell-away"; says = "away"; seconds = 600; };
+  waitsAtMost = 3 * 60 * 60;
+};
+```
+
 A repository whose host signs nothing is followed by what the host names
 instead. With `hosted` set, root asks the host for main over TLS with a
 token the account's `token` command prints, reads that commit's objects from
