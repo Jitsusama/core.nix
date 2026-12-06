@@ -539,4 +539,85 @@ mod tests {
             "and why is said"
         );
     }
+
+    #[test]
+    fn the_nearest_row_is_one_open_to_the_cell_and_most_like_the_unit() {
+        let (open, why) = table(
+            r#"{"open": ["changes/git.example/jsama/tern",
+                         "changes/git.example/jsama/kestrel"],
+                "fenced": ["refs/git.example/jsama/tern"],
+                "unfenced": ["changes/depot/jsama/skiff"]}"#,
+        );
+        assert_eq!(why, None, "the table is taken");
+        for (said, named, what) in [
+            ("changes/depot/jsama/skiff/7", true, "one beneath a row"),
+            ("changes/depot/jsama/skiff", true, "the row itself"),
+            ("changes/depot/jsama", false, "one above a row"),
+            ("changes/depot.example/jsama/skiff/7", false, "one beside it"),
+            ("tides/depot/jsama/skiff", false, "another source's"),
+        ] {
+            assert_eq!(
+                open.names(&unit(said)),
+                named,
+                "{what} is held by a row or by none, whoever the row is open to: {said}"
+            );
+        }
+        let nearest = |said: &str, fence: Kind| {
+            open.nearest(&unit(said), fence)
+                .map(ToString::to_string)
+                .unwrap_or_default()
+        };
+        for (said, fence, row, what) in [
+            (
+                "changes/depot.example/jsama/skiff/7",
+                Kind::None,
+                "changes/depot/jsama/skiff",
+                "the row agreeing in the most places",
+            ),
+            (
+                "changes/depot.example/jsama/kestrel/1",
+                Kind::None,
+                "changes/git.example/jsama/kestrel",
+                "places agreeing before how the first part to differ opens",
+            ),
+            (
+                "changes/depot.example/jsama/skiff/7",
+                Kind::Strict,
+                "changes/git.example/jsama/tern",
+                "never a row shut to the fence, and the table's first among rows as alike",
+            ),
+            (
+                "changes/git.example/jsama/Kestrel/3",
+                Kind::Strict,
+                "changes/git.example/jsama/kestrel",
+                "a part in another case opens as its row's does",
+            ),
+            (
+                "changes/git.example/jsama/kestral/3",
+                Kind::Fence,
+                "changes/git.example/jsama/kestrel",
+                "the row whose first part to differ opens most alike",
+            ),
+            (
+                "changes/harbour/crew/dinghy/1",
+                Kind::None,
+                "",
+                "none where no row agrees in a place or opens alike",
+            ),
+            (
+                "refs/git.example/jsama/tern/main",
+                Kind::Strict,
+                "",
+                "none where every row of the source is shut to the fence",
+            ),
+            (
+                "tides/harbour/3",
+                Kind::None,
+                "",
+                "none of a source the table names nowhere",
+            ),
+        ] {
+            assert_eq!(nearest(said, fence), row, "{what}: {said}");
+        }
+    }
 }
