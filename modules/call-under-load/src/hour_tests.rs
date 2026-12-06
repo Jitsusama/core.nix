@@ -313,29 +313,54 @@ fn usable_of(read: &Opened) -> Measure {
 }
 
 #[test]
-fn an_opening_that_never_could_be_used_is_the_hour_s_slowest_and_is_said() {
-    // Four on screen: one usable in 80 ms, one never in the 15 s the
-    // launcher watches, and two he shut first.
+fn an_opening_never_told_usable_and_past_the_bar_counts_and_is_said() {
+    // Five on screen: one usable in 20 ms, one never in the 15 s the
+    // launcher watches, one he shut after 3 s of a stall, and two ended
+    // too soon to tell, one of them 30 ms past the telling and so on the
+    // bar, not past it. One line more said a time past a minute.
     let usable = usable_of(&Opened {
-        gave_up: 1,
-        shut: 2,
-        ..opened(&[20.0, 22.0, 25.0, 31.0], &[80.0, 15_016.0], None)
+        untold: vec![14_883.0, 2867.0, 0.0, 30.0],
+        over: 1,
+        ..opened(&[20.0, 22.0, 25.0, 31.0, 40.0], &[20.0], None)
     });
     assert_eq!(
         usable.now,
-        Some(15_016.0),
-        "the opening that never could be used was left out of the hour's slowest"
+        Some(14_883.0),
+        "an opening never told usable, and at least that late, was left out of the \
+         hour's slowest"
     );
     assert_eq!(
         usable.behind,
         [
-            "2 openings in the last hour, chord or ask to its list drawn and its keys taken",
-            "1 of them never could be used while the launcher was up, each counted as the \
-             ms it waited",
-            "2 more were shut before they could be used, untimed, as a pick that quick \
-             shuts one too",
+            "3 openings in the last hour, chord or ask to its list drawn and its keys taken",
+            "2 of them were shut, asked again or given up on before the launcher told them \
+             usable, each counted as the least it could have been: the ms it had waited \
+             less the 133 the launcher takes to tell",
+            "2 more ended too soon to tell, untimed, as a quick pick or a second ask ends one",
+            "1 said a time past 60 s, each counted as that",
         ],
         "the note doesn't say which openings the figure counts as waits, or leaves out"
+    );
+    // One usable in 20 ms and one shut after seconds: the shut one's wait
+    // is the hour's, which read as on target while it went untimed.
+    let shut = usable_of(&Opened {
+        untold: vec![2867.0],
+        ..opened(&[20.0, 22.0], &[20.0], None)
+    });
+    assert_eq!(
+        shut.now,
+        Some(2867.0),
+        "an hour whose one slow opening he shut read as on target"
+    );
+    // And one a second ask ended 61 ms in tells nothing, so it's no wait.
+    let asked_again = usable_of(&Opened {
+        untold: vec![0.0],
+        ..opened(&[20.0, 22.0], &[20.0], None)
+    });
+    assert_eq!(
+        asked_again.now,
+        Some(20.0),
+        "an opening ended too soon to tell was counted as late"
     );
 }
 
@@ -369,6 +394,13 @@ fn openings_that_said_nothing_of_when_usable_read_as_unread_and_say_so() {
         (in_flight.now, in_flight.behind.len()),
         (Some(90.0), 1),
         "one opening not yet said was read as openings gone unsaid"
+    );
+    // Two can't both be: the allowance is one.
+    let two = usable_of(&opened(&[20.0, 25.0, 31.0], &[90.0], None));
+    assert_eq!(
+        two.behind.get(1).map(String::as_str),
+        Some("3 openings were on screen, and only 1 said whether they could be used"),
+        "two openings gone unsaid passed as one not yet said"
     );
 }
 
