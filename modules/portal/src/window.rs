@@ -263,23 +263,10 @@ impl<Out: Write> Window<Out> {
 
     /// The last words on the cell's screen at its newest: its last few
     /// lines that hold anything, as one, since a failure is often said
-    /// in more than one. A row written to its last square is read on
-    /// into the next, as a line too long for the window wraps.
+    /// in more than one. A line too long for the window is read whole
+    /// where the screen wrapped it, for as many rows as lines are said.
     fn last_said(&self) -> String {
-        self.joined.scroll(Scroll::Bottom);
-        let size = self.joined.size();
-        let mut frame = Frame::new(size.columns, size.rows);
-        self.joined.draw(&mut frame);
-        let mut lines: Vec<String> = Vec::new();
-        let mut wraps = false;
-        for row in 0..size.rows {
-            let text = frame.row_text(row);
-            match lines.last_mut() {
-                Some(line) if wraps => line.push_str(&text),
-                _ => lines.push(text),
-            }
-            wraps = frame.fills(row);
-        }
+        let lines = self.joined.lines(SAID);
         let said: Vec<&str> = lines
             .iter()
             .map(|line| line.trim())
@@ -907,12 +894,14 @@ mod tests {
 
     #[test]
     fn a_join_s_last_words_are_its_newest_three_lines_with_a_wrapped_one_whole() {
-        // Thirty lines, then one too long for the window's sixty
-        // columns, which wraps, and two more.
-        let long = "the-machine-kestrel-stopped-answering ".repeat(2);
+        // Thirty lines, then one that fills the window's sixty columns
+        // to the last and ends there, one too long for them that wraps
+        // at a space, and one more.
+        let full = "x".repeat(60);
+        let long = format!("{} stopped answering", "y".repeat(59));
         let script = format!(
             "i=1; while [ $i -le 30 ]; do echo line $i; i=$((i+1)); done; \
-             echo '{long}'; echo next; echo last; sleep 30"
+             echo {full}; echo '{long}'; echo last; sleep 30"
         );
         let mut opened = opened(&script);
         opened.until("last");
@@ -926,8 +915,8 @@ mod tests {
         );
         assert_eq!(
             opened.window.last_said(),
-            format!("{}; next; last", long.trim()),
-            "not the newest three lines, each whole"
+            format!("{full}; {long}; last"),
+            "not the newest three lines, each whole and none run into the next"
         );
     }
 

@@ -177,6 +177,25 @@ fn hosted(session: &Value) -> (&str, &str) {
     (said("host"), said("conversation"))
 }
 
+/// Every host and conversation a record names, at its top level and in
+/// what its presence says, and no answer where one of them isn't text:
+/// read as nothing, a name of another shape would pass unseen into
+/// words the node composes from it.
+fn names(session: &Value) -> Option<Vec<&str>> {
+    let mut names = Vec::new();
+    for place in [session, &session["presence"]["hosted"]] {
+        for field in ["host", "conversation"] {
+            match place.get(field) {
+                None | Some(Value::Null) => {}
+                Some(Value::String(name)) if name.is_empty() => {}
+                Some(Value::String(name)) => names.push(name.as_str()),
+                Some(_) => return None,
+            }
+        }
+    }
+    Some(names)
+}
+
 /// How the words the portal builds itself reach the node it asked.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Asks<'a> {
@@ -214,14 +233,16 @@ fn given(session: &Value) -> Option<Vec<String>> {
 /// host and conversation, each held to what can't pass for a flag, since
 /// a session writes its own presence. The node composes its words for a
 /// session a pi host runs elsewhere from the same two, so there they are
-/// held to the same before its words are run.
+/// held to the same before its words are run, in each place the record
+/// names them.
 ///
 /// # Errors
 ///
 /// Not found, 66, for a session with nothing to join: one that ended,
 /// one no holder and no host keeps, or one whose record can't be
-/// trusted to say how. Unavailable, 69, for one on a machine the node
-/// can't reach.
+/// trusted to say how. Unavailable, 69, for one the node says is
+/// unreachable, and for one kept on another machine that came with no
+/// words, which is how the node says no link of its reaches there.
 pub fn joining(session: &Value, asks: Asks, cell: &Cell) -> Result<Vec<String>, Failure> {
     let refused = |why: &str| {
         Failure::new(
@@ -239,10 +260,26 @@ pub fn joining(session: &Value, asks: Asks, cell: &Cell) -> Result<Vec<String>, 
             "its record's words to join it aren't words through and through, so none are run",
         ));
     };
-    // The node gives no words for a machine no link of its reaches, and
-    // says a session unreachable once its machine is lost: a join then
-    // would only hang on a dial that can't be answered.
-    if state == "unreachable" || (!here && attach.is_empty() && state != "ended") {
+    let Some(names) = names(session) else {
+        return Err(refused(
+            "its record names a host or a conversation that isn't a word, \
+             so nothing it says of joining is trusted",
+        ));
+    };
+    let (host, conversation) = hosted(session);
+    let kept = !held.is_empty() || !names.is_empty();
+    // Each place a record names the two is held to plain, not only the
+    // one read first, since the node may compose from either; and one
+    // named without the other is no pair to compose from.
+    let flagged =
+        names.iter().any(|name| !plain(name)) || host.is_empty() != conversation.is_empty();
+    // The node says a session unreachable once its machine is lost, and
+    // gives no words for one kept on a machine no link of its reaches:
+    // a join then would only hang on a dial that can't be answered. One
+    // elsewhere that nothing keeps has no words either, and is said as
+    // that below.
+    let undialled = !here && kept && attach.is_empty() && state != "ended";
+    if state == "unreachable" || undialled {
         let machine = Some(text(session, "machine")).filter(|machine| !machine.is_empty());
         let why = machine.map_or_else(
             || "the node can't reach the machine its session runs on".to_owned(),
@@ -255,9 +292,7 @@ pub fn joining(session: &Value, asks: Asks, cell: &Cell) -> Result<Vec<String>, 
         .because(why)
         .try_this("mycelium health"));
     }
-    let (host, conversation) = hosted(session);
-    let hosted = !(host.is_empty() && conversation.is_empty());
-    if !here && hosted && !(plain(host) && plain(conversation)) {
+    if !here && flagged {
         return Err(refused(
             "its record names a host or a conversation that could pass for a flag, \
              and the node's words for a session elsewhere carry both",
@@ -539,6 +574,8 @@ mod tests {
             json!("mycelium attach h1"),
             json!({"0": "mycelium"}),
         ] {
+            // A record out of shape is trusted for nothing, its hold's
+            // name among it.
             let record = json!({"here": true, "held": "h1", "attach": attach});
             let failure = joining(&record, Asks::default(), &gate())
                 .expect_err("words were run with some of them left out");
@@ -573,13 +610,27 @@ mod tests {
                 "the failure doesn't name the machine"
             );
         }
-        let ended = json!({"here": false, "state": "ended"});
-        let failure = joining(&ended, work(), &gate()).expect_err("it ended");
-        assert_eq!(
-            failure.code(),
-            Exit::NotFound.code(),
-            "an ended one is said ended"
+        // A record that names no machine still says whose isn't answering.
+        let unnamed = json!({"here": false, "presence":
+            {"hosted": {"host": "work-attended", "conversation": "c1"}}});
+        let failure = joining(&unnamed, work(), &gate()).expect_err("no link reaches it");
+        assert_eq!(failure.code(), Exit::Unavailable.code(), "{unnamed}");
+        assert!(
+            failure
+                .json(false)
+                .to_string()
+                .contains("the machine its session runs on"),
+            "a machine with no name was named"
         );
+        // One elsewhere that nothing keeps, and one that ended, have
+        // nothing to join, whatever their machines answer.
+        for record in [
+            json!({"here": false, "machine": "kestrel"}),
+            json!({"here": false, "held": "h1", "state": "ended"}),
+        ] {
+            let failure = joining(&record, work(), &gate()).expect_err("nothing joins it");
+            assert_eq!(failure.code(), Exit::NotFound.code(), "{record}");
+        }
     }
 
     #[test]
@@ -595,9 +646,11 @@ mod tests {
             "--session",
         ];
         for (host, conversation) in [
-            ("work-attended", "c1;anything"),
-            ("--on", "c1"),
-            ("work-attended", ""),
+            (json!("work-attended"), json!("c1;anything")),
+            (json!("--on"), json!("c1")),
+            (json!("work-attended"), json!("")),
+            (json!(["--on"]), json!("c1")),
+            (json!("work-attended"), json!(7)),
         ] {
             let record = json!({"here": false, "attach": words,
                 "presence": {"hosted": {"host": host, "conversation": conversation}}});
@@ -605,6 +658,13 @@ mod tests {
                 .expect_err("words carrying what a session wrote unchecked were run");
             assert_eq!(failure.code(), Exit::NotFound.code(), "{record}");
         }
+        // The record's own two pass, and its presence names another.
+        let differing = json!({"here": false, "attach": words,
+            "host": "work-attended", "conversation": "c1",
+            "presence": {"hosted": {"host": "work-attended", "conversation": "--on"}}});
+        let failure =
+            joining(&differing, work(), &gate()).expect_err("the place read second went unchecked");
+        assert_eq!(failure.code(), Exit::NotFound.code(), "{differing}");
         let plain = json!({"here": false, "attach": words,
             "presence": {"hosted": {"host": "work-attended", "conversation": "c1"}}});
         assert_eq!(

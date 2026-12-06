@@ -12,6 +12,7 @@
 //! it does when the cell's session ends. Closing it leaves the cell
 //! running: its holder keeps it.
 
+use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::{Command, ExitCode};
 use std::sync::mpsc;
@@ -100,12 +101,7 @@ fn asked(args: &[String]) -> Result<Asked, Failure> {
             .because("it opens one cell, named by its address or by words of its name")
             .try_this("mycelium cells"));
     }
-    // A variable set to nothing names no folder.
-    let folder = |name: &str| {
-        std::env::var_os(name)
-            .filter(|folder| !folder.is_empty())
-            .map(PathBuf::from)
-    };
+    let folder = |name: &str| named(std::env::var_os(name));
     Ok(Asked {
         cell: words.join(" "),
         named: Named {
@@ -116,6 +112,15 @@ fn asked(args: &[String]) -> Result<Asked, Failure> {
                 .or_else(|| folder("HOME").map(|home| home.join(".local/state"))),
         },
     })
+}
+
+/// The folder a variable names: none where it is set to nothing, which
+/// would otherwise put the node's socket under the folder portal was
+/// typed in.
+fn named(variable: Option<OsString>) -> Option<PathBuf> {
+    variable
+        .filter(|folder| !folder.is_empty())
+        .map(PathBuf::from)
 }
 
 /// The runtime folder, as mycelium finds it (its PROTOCOL.md, The
@@ -185,7 +190,10 @@ fn open(context: &Context) -> Result<(), Failure> {
         .because(why.to_string())
     })?;
     if let Some(note) = ended_as(ended, &address)? {
-        eprintln!("{note}");
+        // Said the kit's way, which lets no control in a cell's name
+        // reach the terminal; a note that can't be written is left
+        // unsaid, since the window has already gone as it should.
+        let _ = context.tell("stopped", "muted", &note);
     }
     Ok(())
 }
@@ -200,10 +208,11 @@ fn ended_as(ended: Ended, address: &str) -> Result<Option<String>, Failure> {
     let cell = shell_word(address);
     match ended {
         Ended::Left | Ended::Went { code: Some(0), .. } => Ok(None),
-        // A pi host that lets its conversation go back to plain pi ends
-        // the join with 3, which is no failure of anyone's.
+        // What holds a session ends its joins with 3 as it lets the
+        // session go, as a pi host does when its conversation goes back
+        // to plain pi, which is no failure of anyone's.
         Ended::Went { code: Some(3), .. } => Ok(Some(format!(
-            "{address}'s pi host let its conversation go, which ended the join"
+            "{address} was let go by what held it, which ended the join"
         ))),
         Ended::Stopped => Err(Failure::new(
             Exit::Interrupted,
@@ -274,14 +283,23 @@ mod tests {
     fn a_join_its_host_released_says_so_and_a_window_joel_closed_says_nothing() {
         let note = ended_as(went(Some(3), ""), "GATE01").expect("a release is no failure");
         assert!(
-            note.as_deref().is_some_and(
-                |note| note.contains("GATE01") && note.contains("let its conversation go")
-            ),
+            note.as_deref()
+                .is_some_and(|note| note.contains("GATE01") && note.contains("was let go")),
             "a window that went by itself went without a word: {note:?}"
         );
         for ended in [Ended::Left, went(Some(0), "")] {
             assert_eq!(ended_as(ended, "GATE01").expect("no failure"), None);
         }
+    }
+
+    #[test]
+    fn a_variable_set_to_nothing_names_no_folder() {
+        assert_eq!(named(Some(OsString::new())), None);
+        assert_eq!(named(None), None);
+        assert_eq!(
+            named(Some(OsString::from("/run/user/1000"))),
+            Some(PathBuf::from("/run/user/1000"))
+        );
     }
 
     #[test]
