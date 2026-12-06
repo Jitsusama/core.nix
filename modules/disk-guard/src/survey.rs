@@ -469,11 +469,17 @@ const NEWS_REST: f64 = 3600.0;
 /// tec's cache gained a build every 12 minutes or so, and from 29 November
 /// to 6 December 638 of the 856 runs that set off freed nothing, at about
 /// a minute each, while its rule lets a build go only once it is a day
-/// old, so a run an hour later loses nothing. The news waits, unspent,
-/// and the clock is read first, so within the hour nothing is walked.
+/// old, so a run an hour later loses nothing. The hour holds in a pressed
+/// pass too, whose own window for a producer is an hour. What it watches
+/// is read again once the hour is up, and the clock is read first, so
+/// within the hour nothing is walked. A run stamped ahead of `now`, by a
+/// clock set back since, doesn't bar news: the schedule reads that run as
+/// just now, so news is the one way it runs again, and the run stamps a
+/// time that holds.
 #[must_use]
 pub fn news(watch: &[PathBuf], ran: Option<f64>, said_then: Option<u64>, now: f64) -> bool {
-    ran.is_none_or(|ran| now - ran >= NEWS_REST) && changed(watch, ran, said_then)
+    let rested = |ran: f64| !(0.0..NEWS_REST).contains(&(now - ran));
+    ran.is_none_or(rested) && changed(watch, ran, said_then)
 }
 
 /// How many levels below a watched folder are read.

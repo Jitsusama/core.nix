@@ -381,10 +381,11 @@ fn a_ledger_torn_at_another_length_is_noted_in_the_same_words() {
     assert_eq!(at.as_deref(), Some(stopped), "a fault below line 1");
 }
 
-// The line said of a ledger that can't be read is said whole, with a
+// The line made for a ledger that can't be read is whole, with a
 // warning's mark on Linux, since it keeps a quest's folders and `journalctl
 // -p warning` should find it; a folder of them not there keeps nothing, so
-// its line carries no mark.
+// its line carries no mark. It holds the line's making: the guard says
+// what `line` makes, and no test reads what it says.
 #[test]
 fn a_ledger_that_keeps_a_quest_is_said_whole_as_a_warning() {
     let home = Home::new();

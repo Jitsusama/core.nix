@@ -21,11 +21,12 @@
   # every account runs, at the builds' weight. Past the ceiling the kernel
   # kills in the unit, and systemd's default then stops the whole unit, a
   # guard that was only waiting on a command among it. The account's marks
-  # are held at no less than they are, 256M and 512M, so a raise passes and
-  # a lowering or a lost mark fails, which nothing else would see: at 128M
-  # its walks pushed the guard's own heap out to swap, and the ceiling is
-  # the room its producers have, which nothing has measured them needing
-  # less of.
+  # are held at no less than they are, 256M and 512M, and the ceiling above
+  # the high mark, so a raise that keeps that order passes and a lowering
+  # or a lost mark fails, which nothing else would see: at 128M its walks
+  # pushed the guard's own heap out to swap, the ceiling is the room its
+  # producers have, which nothing has measured them needing less of, and a
+  # high mark at the ceiling never reclaims before the kernel kills.
   disk-guard-stays-in-the-background =
     let
       inherit (workstation.config) systemd;
@@ -45,7 +46,7 @@
       ceiling = mib (user.MemoryMax or null);
     in
     holds "disk-guard-stays-in-the-background"
-      "A command overrunning the disk guard's memory would stop the guard, the account's guard's high mark is under 256M or its ceiling under 512M, either lost or not given in whole M or G, or a guard runs outside a background.slice at the builds' weight."
+      "A command overrunning the disk guard's memory would stop the guard, the account's guard's high mark is under 256M, its ceiling under 512M or not above the high mark, either lost or not given in whole M or G, or a guard runs outside a background.slice at the builds' weight."
       (
         system.OOMPolicy == "continue"
         && user.OOMPolicy == "continue"
@@ -54,6 +55,7 @@
         && high >= 256
         && ceiling != null
         && ceiling >= 512
+        && ceiling > high
         && (system.Slice or null) == "background.slice"
         && (systemd.slices.background.sliceConfig.CPUWeight or null) == 10
       );

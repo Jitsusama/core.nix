@@ -61,7 +61,8 @@ or launchd, and [`home.nix`][2] the account's.
   sooner than an hour after it last ran: tec's cache gained a build
   every 12 minutes or so, and 638 of the 856 runs that set off from 29
   November to 6 December freed nothing, while its rule lets a build go
-  only a day after it is written. The news waits until then. Upkeep
+  only a day after it is written. A pressed pass waits the hour too,
+  and what it watches is read again once the hour is up. Upkeep
   that kept something only the system daemon could have vouched for,
   while it couldn't be asked, as when a switch restarts both daemons,
   comes again ten minutes later, or once a survey's spacing ends if
