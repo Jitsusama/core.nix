@@ -499,7 +499,7 @@ pub(crate) mod shut {
             };
             if read {
                 // Said, so a run as root isn't taken for one that held.
-                eprintln!(
+                said!(
                     "{} can't be shut to whoever runs this test, which holds nothing",
                     path.display()
                 );
