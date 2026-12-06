@@ -7634,7 +7634,9 @@ fn forage(socket: &Path, asked: &ForageAsked) -> io::Result<()> {
 /// on a room was told and held in this realm asks instead. Asked for
 /// JSON, the node's answer is printed as it gave it. A document goes
 /// whole into a pipe, and to a terminal with what would steer it
-/// escaped.
+/// escaped; one a room's node read from another machine is said on
+/// stderr to be that machine's copy, where no pipe of it takes the
+/// line.
 fn hyphae(socket: &Path, roomed: Option<&Path>, act: HyphaeAct) -> io::Result<()> {
     use mycelium::hyphae::{self, Through};
     use std::io::IsTerminal as _;
@@ -7658,6 +7660,9 @@ fn hyphae(socket: &Path, roomed: Option<&Path>, act: HyphaeAct) -> io::Result<()
                 return print_line(&answer);
             }
             let shown = hyphae::shown(&answer, document.as_deref()).map_err(io::Error::other)?;
+            if let (Some(name), Some(from)) = (&document, hyphae::read_from(&answer)) {
+                tell!("{name} of {id} was read from {from}");
+            }
             if document.is_some() && io::stdout().is_terminal() {
                 return write!(io::stdout().lock(), "{}", hyphae::for_a_terminal(&shown));
             }

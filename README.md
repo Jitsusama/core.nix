@@ -328,7 +328,11 @@ The harness mesh's messages and presence, carried between machines:
   the worker socket it is told (`MYCELIUM_WORKER_SOCKET`). A node has
   30 seconds to answer, each piece of a machine's list within that,
   and a room's 110 for one quest or a document of one, since it may
-  ask the machine it hangs from. `-o json`
+  ask the machine it hangs from. A quest a room's node read from
+  another machine says which: `list` prints those under the quests
+  the node holds, each row opening with the machine it was last read
+  from, `show ID` says `read from` and the machine, and a document
+  read so is said on stderr to be that machine's copy. `-o json`
   prints the node's answer in one line, each field as it gave it:
   `{"records", "more"}` for a list and `{"record", "document"}` for a
   quest, with `document` only where one was asked for, a kept one
