@@ -40887,61 +40887,123 @@ exec sleep 30 >/dev/null 2>&1
                 record.decision.placement,
                 Placement::Placed { ref machine, .. } if machine == "wren"
             );
-            let after = shared.lock().starts.loads(&shared.machines(), [], at)["wren"];
+            let machines = shared.machines();
+            let after = shared.lock().starts.loads(&machines, [], at)["wren"];
             (placed, record.loads["wren"].cores, after.cores, at)
         };
-        let (preferring, needing) = (on_wren(&[], &[4]), on_wren(&[6], &[]));
         let told = |counts: Counts, work: &Work| {
             let (placed, before, after, _) = asked(counts, work);
             (placed, before, after)
         };
+        let (four, two) = (on_wren(&[], &[4]), on_wren(&[], &[2]));
         assert_eq!(
-            told(Counts::Never, &preferring),
+            told(Counts::Never, &four),
             (true, 0, 0),
             "an ask of where places nothing, so it counts nothing"
         );
-        let (placed, before, after, first) = asked(Counts::Run, &preferring);
+        let (placed, before, after, first) = asked(Counts::Run, &four);
         assert_eq!(
             (placed, before, after),
             (true, 0, 4),
             "a run counts the cores it prefers, which wren was read to have"
         );
         assert_eq!(
-            told(Counts::Never, &preferring),
+            told(Counts::Never, &four),
             (true, 4, 4),
             "an ask of where is weighed with them, and its record keeps them"
         );
         assert_eq!(
-            told(Counts::Run, &preferring),
-            (true, 4, 8),
+            told(Counts::Always, &two),
+            (true, 4, 4),
+            "a start takes no cores, so one placed with two still free counts none"
+        );
+        assert_eq!(
+            told(Counts::Run, &two),
+            (true, 4, 6),
             "a second run fits beside the first, and counts its own"
         );
         assert_eq!(
-            told(Counts::Run, &preferring),
-            (true, 8, 8),
-            "a third goes there as named, but prefers cores wren hasn't, so counts none"
+            told(Counts::Run, &four),
+            (true, 6, 6),
+            "a third goes there as named, but prefers cores wren hasn't free, so counts none"
         );
         assert_eq!(
-            told(Counts::Run, &needing),
-            (false, 8, 8),
-            "one that needs more than are left isn't placed, and counts none"
-        );
-        assert_eq!(
-            told(Counts::Always, &preferring).2,
-            8,
-            "and a start, which takes no cores, counts none"
+            told(Counts::Run, &on_wren(&[6], &[])),
+            (true, 6, 12),
+            "one that needs cores wren's room says free goes there whatever is counted"
         );
         shared.lock().starts.ended("wren", first);
         assert_eq!(
             told(Counts::Run, &on_wren(&[2], &[3])),
-            (true, 4, 6),
-            "once one ends, a run fits again, counted what it needs before what it prefers"
+            (true, 8, 10),
+            "one that ended counts no longer, and what is needed counts before what is preferred"
         );
         assert_eq!(
             told(Counts::Run, &on_wren(&[], &[])),
-            (true, 6, 6),
+            (true, 10, 10),
             "and a run naming no cores counts none"
         );
+    }
+
+    // KP0L6A 10ff695c, and our council's round on the count: the next
+    // run placed through the node reads the count, so a burst from one
+    // node spreads, and one with no room free of those counted is still
+    // sent to a room that says the cores free, for its queue to judge.
+    #[tokio::test]
+    async fn a_burst_of_runs_goes_where_cores_are_free_of_those_just_placed() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let rooms = [("wren", made::PERSON), ("osprey", made::PERSON)];
+        let shared = made_for(dir.path(), &rooms);
+        for (room, _) in rooms {
+            let said = saying_two_of_eight(room);
+            shared.store.put_machine(&said).expect("kept");
+        }
+        let person = Admits::Asker(made::PERSON.to_owned());
+        let four = Need::Cores(std::num::NonZeroU32::new(4).expect("more than none"));
+        // Of the two rooms, never of the node's own machine, whose cores
+        // are whatever the machine the test runs on has.
+        let run = work(vec![Need::Other("skiff".to_owned()), four]);
+        // Where a run of four cores went, and what each room then carries.
+        let placed = || {
+            let (record, at) =
+                shared.weigh(&run, Counts::Run, (None, Screen::Ground, &person), &[]);
+            let machine = match record.decision.placement {
+                Placement::Placed { machine, .. } => machine,
+                other => panic!("a room says four of its cores free: {other:?}"),
+            };
+            let machines = shared.machines();
+            let loads = shared.lock().starts.loads(&machines, [], at);
+            (machine, loads["wren"].cores, loads["osprey"].cores)
+        };
+        let (first, ..) = placed();
+        let (second, wren, osprey) = placed();
+        assert_eq!(
+            (wren, osprey, first == second),
+            (4, 4, false),
+            "the second goes to the room the first left its cores free in"
+        );
+        let (third, wren, osprey) = placed();
+        assert_eq!(
+            (wren + osprey, rooms.iter().any(|(room, _)| *room == third)),
+            (12, true),
+            "and a third, with neither free of those counted, is still sent to one"
+        );
+    }
+
+    /// What a run says of how it ended, none where it says no more.
+    async fn to_its_end(mut said: mpsc::Receiver<Ran>) -> Option<Ran> {
+        let ended = async {
+            loop {
+                match said.recv().await {
+                    Some(ran) if ran.ends() => break Some(ran),
+                    Some(_) => {}
+                    None => break None,
+                }
+            }
+        };
+        tokio::time::timeout(PATIENCE, ended)
+            .await
+            .expect("the run ends in time")
     }
 
     // Our council's round on the count: a run turned away or ended, or
@@ -40996,7 +41058,9 @@ exec sleep 30 >/dev/null 2>&1
                 .expect("the run is answered in time")
         };
 
-        let (machine, said) = begun(needing_one("tern", "sleep 30"))
+        // It outlasts the wait many times over, so only its asker's
+        // letting go ends it within it.
+        let (machine, said) = begun(needing_one("tern", "exec sleep 300"))
             .await
             .expect("it runs here");
         assert_eq!(
@@ -41010,29 +41074,37 @@ exec sleep 30 >/dev/null 2>&1
             "and no longer once its asker lets go"
         );
 
-        let (_, mut said) = begun(needing_one("tern", "true"))
+        let (_, said) = begun(needing_one("tern", "true"))
             .await
             .expect("it runs here");
-        let ended = async {
-            loop {
-                match said.recv().await {
-                    Some(ran) if ran.ends() => break Some(ran),
-                    Some(_) => {}
-                    None => break None,
-                }
-            }
-        };
         assert_eq!(
-            tokio::time::timeout(PATIENCE, ended).await,
-            Ok(Some(Ran::Exited(0))),
+            to_its_end(said).await,
+            Some(Ran::Exited(0)),
             "a run that ends says how, as before"
         );
         assert!(uncounted("tern").await, "and is counted no longer");
 
-        let unreached = begun(needing_one("osprey", "true")).await;
+        // The room's end here takes one run and ends it at once.
+        let taken = tern.asks.taking_a_run("osprey");
+        let (machine, said) = begun(needing_one("osprey", "true"))
+            .await
+            .expect("the room takes it");
+        let sent = tokio::time::timeout(PATIENCE, taken).await;
         assert!(
-            unreached.as_ref().is_err_and(|why| why.contains("osprey")),
-            "a run placed on a room no link reaches isn't begun: {unreached:?}"
+            machine == "osprey" && matches!(sent, Ok(Ok(_))),
+            "a run placed on a room is asked of it: {machine}"
+        );
+        to_its_end(said).await;
+        assert!(
+            uncounted("osprey").await,
+            "and one a room says no more of is counted there no longer"
+        );
+
+        let unreached = begun(needing_one("osprey", "true")).await;
+        let why = unreached.expect_err("no link reaches the room now");
+        assert!(
+            why.contains("no link reaches osprey"),
+            "a run placed on a room no link reaches isn't begun: {why}"
         );
         assert_eq!(counted("osprey"), 0, "so it is counted no longer either");
     }

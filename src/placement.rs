@@ -5802,46 +5802,64 @@ pub(crate) mod tests {
         };
         assert_eq!(loads["kestrel"], carried, "its cores, and no start");
         assert_eq!(loads["osprey"], Load::default(), "on its machine alone");
-        let alone = std::slice::from_ref(&kestrel);
-        let asking = |asked, loads: &Loads| {
-            place_at(
-                &needing(vec![cores(asked)]),
-                alone,
-                loads,
-                now(),
-                &mut first,
-            )
-        };
-        assert_eq!(
-            (placed(&asking(4, &loads)), placed(&asking(5, &loads))),
-            (Some("kestrel"), None),
-            "the greater of two said and four placed of eight leaves four"
-        );
-        assert_eq!(
-            placed(&asking(6, &Loads::new())),
-            Some("kestrel"),
-            "with no run placed, two said leave six"
-        );
-        let preferring = Work {
-            prefers: vec![cores(5)],
-            ..needing(Vec::new())
-        };
-        let preferred = |loads: &Loads| {
+        let decided = |work: &Work, loads: &Loads| {
             let unheard = (&[][..], &Kits::default());
             let run = Weights::for_a_run();
-            decide_at(&preferring, &realm, loads, unheard, now(), &mut first, &run)
+            decide_at(work, &realm, loads, unheard, now(), &mut first, &run)
         };
-        let (before, after) = (preferred(&Loads::new()), preferred(&loads));
+        let went = |work: &Work, loads: &Loads| match decided(work, loads).placement {
+            Placement::Placed { machine, .. } => machine,
+            _ => String::new(),
+        };
+        let before = Loads::new();
+        let needing_cores = |asked| needing(vec![cores(asked)]);
         assert_eq!(
-            (placed(&before.placement), placed(&after.placement)),
-            (Some("kestrel"), Some("osprey")),
-            "preferred, the roomier of two that fit, then the one that still fits"
+            (
+                went(&needing_cores(2), &before),
+                went(&needing_cores(2), &loads)
+            ),
+            ("kestrel".to_owned(), "kestrel".to_owned()),
+            "two said and four placed of eight leave two, on the roomier of the two"
         );
         assert_eq!(
-            before.judged[0].headroom.to_bits(),
-            after.judged[0].headroom.to_bits(),
+            (
+                went(&needing_cores(3), &before),
+                went(&needing_cores(3), &loads)
+            ),
+            ("kestrel".to_owned(), "osprey".to_owned()),
+            "a run that needs more than they leave goes first where they are free"
+        );
+        let preferring = Work {
+            prefers: vec![cores(3)],
+            ..needing(Vec::new())
+        };
+        assert_eq!(
+            (went(&preferring, &before), went(&preferring, &loads)),
+            ("kestrel".to_owned(), "osprey".to_owned()),
+            "as does one that prefers them"
+        );
+        let met = |work: &Work, loads: &Loads| {
+            let judged = decided(work, loads).judged;
+            (judged[0].preferred, judged[1].preferred)
+        };
+        assert_eq!(
+            (
+                met(&needing_cores(3), &before),
+                met(&needing_cores(3), &loads)
+            ),
+            ((1, 1), (0, 1)),
+            "kept as a preference each machine met, but kestrel once they are counted"
+        );
+        assert_eq!(
+            decided(&needing_cores(3), &before).judged[0]
+                .headroom
+                .to_bits(),
+            decided(&needing_cores(3), &loads).judged[0]
+                .headroom
+                .to_bits(),
             "and its headroom is weighed the same, by what is busy there"
         );
+        let alone = std::slice::from_ref(&kestrel);
         starts.ran("kestrel", 1, now());
         let half = jiff::SignedDuration::from_secs(30);
         let mut shown = kestrel.clone();
@@ -5869,34 +5887,49 @@ pub(crate) mod tests {
         );
     }
 
-    // Our council's round on the count: summed with what the room says,
-    // a run its room showed while it was still counted was counted
-    // twice, so a run that fit was refused, and a refusal isn't asked
-    // again.
+    // Our council's rounds on the count: held against a need, a run its
+    // room already showed was counted twice, so a run that fit was
+    // refused, which isn't asked again; and the last of a burst was
+    // refused at once where its machine's queue would have turned it
+    // away, which is.
     #[test]
-    fn a_run_its_room_already_shows_is_never_counted_twice() {
+    fn a_run_is_never_refused_for_the_cores_counted() {
         let mut kestrel = with_runs(machine("kestrel", "linux", 60, &[]), 8, None, None);
         kestrel.cpu.cores = Some(16);
-        let alone = std::slice::from_ref(&kestrel);
+        let osprey = with_runs(machine("osprey", "linux", 8, &[]), 2, None, None);
+        let realm = [kestrel, osprey];
+        // The eight kestrel's room says are the eight placed there, so
+        // they are counted twice.
         let mut starts = Starts::default();
-        let mut asking = |more, asked| {
-            starts.ran("kestrel", more, now());
-            let loads = starts.loads(alone, std::iter::empty(), now());
+        starts.ran("kestrel", 8, now());
+        let loads = starts.loads(&realm, std::iter::empty(), now());
+        let went = |asked, machines: &[Machine]| {
             let work = needing(vec![cores(asked)]);
-            let at = place_at(&work, alone, &loads, now(), &mut first);
-            (loads["kestrel"].cores, placed(&at).is_some())
+            match place_at(&work, machines, &loads, now(), &mut first) {
+                Placement::Placed { machine, .. } => machine,
+                _ => String::new(),
+            }
         };
         assert_eq!(
-            asking(8, 8),
-            (8, true),
-            "the eight its room says are the eight placed, so eight of sixteen are free"
+            went(4, &realm),
+            "osprey",
+            "a run goes first where its cores are free of those counted too"
         );
         assert_eq!(
-            asking(4, 5),
-            (12, false),
-            "four more placed that its room doesn't say leave four"
+            went(8, &realm),
+            "kestrel",
+            "one that only kestrel's room has the cores for goes there all the same"
         );
-        assert_eq!(asking(0, 4), (12, true), "which a run of four still fits");
+        assert_eq!(
+            went(4, &realm[..1]),
+            "kestrel",
+            "as does one with nowhere else to go, for its queue to take or turn away"
+        );
+        assert_eq!(
+            went(9, &realm),
+            "",
+            "and only what a room itself says of its cores refuses a run"
+        );
     }
 
     // Our council's round on the count: a run turned away, or ended, was
@@ -5911,8 +5944,8 @@ pub(crate) mod tests {
         let mut starts = Starts::default();
         let earlier = now() - jiff::SignedDuration::from_secs(1);
         starts.ran("kestrel", 4, now());
-        starts.ran("kestrel", 4, now());
-        starts.ran("kestrel", 1, earlier);
+        starts.ran("kestrel", 1, now());
+        starts.ran("kestrel", 2, earlier);
         starts.ran("osprey", 2, now());
         let counted = |starts: &mut Starts| {
             let loads = starts.loads(&realm, std::iter::empty(), now());
@@ -5920,10 +5953,10 @@ pub(crate) mod tests {
         };
         assert_eq!(
             counted(&mut starts),
-            (9, 2),
+            (7, 2),
             "each run placed, on its machine"
         );
-        starts.ended("kestrel", now());
+        starts.ended("kestrel", earlier);
         assert_eq!(
             counted(&mut starts),
             (5, 2),
@@ -5932,10 +5965,12 @@ pub(crate) mod tests {
         starts.ended("tern", now());
         starts.ended("osprey", earlier);
         assert_eq!(counted(&mut starts), (5, 2), "and no other in its place");
+        // Nothing tells two placed on one machine at one instant apart,
+        // so neither is left counted once the other's run has ended.
         starts.ended("kestrel", now());
-        starts.ended("kestrel", earlier);
-        starts.ended("kestrel", earlier);
-        assert_eq!(counted(&mut starts), (0, 2), "nor one ended twice");
+        assert_eq!(counted(&mut starts), (0, 2), "two placed at once, together");
+        starts.ended("kestrel", now());
+        assert_eq!(counted(&mut starts), (0, 2), "and none for one ended twice");
     }
 
     // Our council's round on the count: the first cores named were
@@ -5960,10 +5995,11 @@ pub(crate) mod tests {
             (
                 counted(&[2, 6, 3], &[], &kestrel, 0),
                 counted(&[2], &[4], &kestrel, 0),
+                counted(&[6], &[], &kestrel, 4),
                 counted(&[], &[], &kestrel, 0),
             ),
-            (Some(6), Some(2), None),
-            "the most it needs, before any it prefers, and none where it names none"
+            (Some(6), Some(2), Some(6), None),
+            "the most it needs, before any it prefers and whatever is counted, and none named none"
         );
         assert_eq!(
             (
@@ -5976,11 +6012,11 @@ pub(crate) mod tests {
         );
         assert_eq!(
             (
-                counted(&[], &[4, 5], &kestrel, 4),
-                counted(&[], &[5], &kestrel, 4),
+                counted(&[], &[2, 3], &kestrel, 4),
+                counted(&[], &[3], &kestrel, 4),
             ),
-            (Some(4), None),
-            "free of the cores already placed there too"
+            (Some(2), None),
+            "free of the cores already counted there too"
         );
         let unsaid = machine("kestrel", "linux", 60, &[]);
         assert_eq!(
