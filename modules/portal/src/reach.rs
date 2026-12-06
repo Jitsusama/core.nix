@@ -26,7 +26,8 @@ impl Reach {
     ///
     /// # Errors
     ///
-    /// The node isn't answering, or holds no such session.
+    /// The node isn't answering, refused to say the session, or holds
+    /// no such session.
     pub fn session(&self, cell: &Cell) -> Result<Value, Failure> {
         node::session(&self.node, &cell.session)
     }
@@ -53,11 +54,13 @@ impl Reach {
     /// of several asked in a row: a node that isn't answering is told
     /// apart from a cell that can't be joined, since the first is as
     /// true of every cell after it and each would wait as long to hear
-    /// it.
+    /// it. A node that answers it won't say this cell's session has
+    /// answered, and said nothing of the next, so that is this cell's.
     ///
     /// # Errors
     ///
-    /// The node isn't answering.
+    /// The node isn't answering: nothing listens, or it says nothing
+    /// in time, or hangs up, or says what can't be read.
     pub fn joins(&self, cell: &Cell) -> Result<Result<Vec<String>, Failure>, Failure> {
         let answered = told_apart(self.session(cell))?;
         Ok(answered.and_then(|session| cells::joining(&session, self.asks(), cell)))
@@ -65,7 +68,8 @@ impl Reach {
 }
 
 /// What the node said of a session, with a node that didn't answer told
-/// apart from one that answered it holds no such session.
+/// apart from one that answered: that it holds no such session, or
+/// that it won't say this one.
 fn told_apart(session: Result<Value, Failure>) -> Result<Result<Value, Failure>, Failure> {
     match session {
         Err(silent) if silent.exit == Exit::Unavailable => Err(silent),
@@ -167,6 +171,13 @@ mod tests {
             told.map(|answered| answered.map_err(|unheld| unheld.exit)),
             Ok(Err(Exit::NotFound)),
             "a session the node doesn't hold was taken for its silence"
+        );
+        let unsaid = Failure::new(Exit::Refused, "the node refused to say session s1");
+        let told = told_apart(Err(unsaid)).map_err(|silent| silent.exit);
+        assert_eq!(
+            told.map(|answered| answered.map_err(|unsaid| unsaid.exit)),
+            Ok(Err(Exit::Refused)),
+            "a session the node wouldn't say was taken for its silence"
         );
         let held = told_apart(Ok(Value::Null)).map_err(|silent| silent.exit);
         assert_eq!(held.map(|answered| answered.is_ok()), Ok(true));
