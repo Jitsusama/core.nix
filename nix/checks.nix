@@ -78,6 +78,20 @@ let
       ''}
     '';
 
+  # What holds of the static command and its tests, weighed as the check
+  # that reads them is asked for and as `merge-gate-holds` is, a check a
+  # merge waits for, so a head that parts them is refused before it lands
+  # and not found on main after: the command runs no test as it builds,
+  # its tests run in the derivation of their own, and both are built for
+  # one target with one set of flags. The gate fails to evaluate
+  # otherwise.
+  staticIsSplit =
+    assert !static.doCheck;
+    assert staticTested.doCheck;
+    assert staticTested.RUSTFLAGS == static.RUSTFLAGS;
+    assert staticTested.stdenv.hostPlatform.config == static.stdenv.hostPlatform.config;
+    true;
+
   checks = {
     # The dev shell's cargo, built over a stand-in that says its words, sends
     # only an agent's through nix-offload (cargo-for-agents-test.sh says each
@@ -324,16 +338,16 @@ let
     # The command linked in whole needs no library, so it runs where no Nix
     # is. It runs no test as it builds, so a machine that builds it to take
     # it builds the command alone; its tests pass in a derivation of their
-    # own (flake.nix), which this asks for by name, so main is green only
-    # once they passed: it is the only build their musl branches get, so
-    # the gate fails to evaluate when the command runs tests or that
-    # derivation none. Those tests drive a command built as `tested`, so
+    # own (flake.nix), which this names, so it is built before this runs
+    # and main is green only once they passed: it is the only build their
+    # musl branches get (`staticIsSplit` above holds the two as they
+    # are). Those tests drive a command built as `tested`, so
     # the one shipped, built as release, is run here once and must name
     # its acts: the one run any check gives a command as shipped.
     mycelium-needs-no-libraries =
-      assert !static.doCheck;
-      assert staticTested.doCheck;
+      assert staticIsSplit;
       pkgs.runCommand "mycelium-needs-no-libraries" { nativeBuildInputs = [ pkgs.file ]; } ''
+        # Named so the static command's tests are built, and passed, first.
         test -e ${staticTested}
         said=$(file --brief --dereference ${static}/bin/mycelium)
         case $said in
@@ -349,4 +363,9 @@ let
       '';
   };
 in
-checks // { merge-gate-holds = gateHolds (builtins.attrNames checks); }
+checks
+// {
+  merge-gate-holds =
+    assert static == null || staticIsSplit;
+    gateHolds (builtins.attrNames checks);
+}
