@@ -35776,6 +35776,13 @@ exec sleep 30 >/dev/null 2>&1
                 );
             };
             if stops_first {
+                // The node takes clients before it stops, so what it
+                // would pass a build on by waits to be told of one: a
+                // node stopped before it ran at all has nothing that
+                // could outlive it (our council 000130, F2). The paused
+                // clock moves only once each task waits, this one's
+                // passing among them.
+                tokio::time::sleep(Duration::from_millis(1)).await;
                 stop().await;
                 proved(&shared.builds, &take);
                 tokio::time::sleep(window).await;
