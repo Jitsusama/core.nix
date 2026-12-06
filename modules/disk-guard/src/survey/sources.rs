@@ -9,12 +9,15 @@ use crate::band::Band;
 use crate::config::{CacheProtocol, Nix, Source};
 use crate::git;
 use crate::plan::{Candidate, Class};
+use crate::shared::Shared;
 use crate::units::Span;
 use crate::{
     age, caches, coredumps, logs, nix_builds, scratch, snapshots, store_roots, temp, trash,
     workspaces,
 };
+use std::cell::OnceCell;
 use std::collections::HashSet;
+use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -262,6 +265,16 @@ fn offer_profiles(
     }
 }
 
+/// What the quest `id` shares, by its ledger in `ledgers`: nothing where
+/// no ledgers are named, or the workspace isn't named for a quest one
+/// could be.
+fn shared_by(ledgers: Option<&Path>, id: Option<&str>) -> Shared {
+    match (ledgers, id) {
+        (Some(ledgers), Some(id)) => Shared::read(ledgers, id),
+        _ => Shared::Nothing,
+    }
+}
+
 /// Dates `entry` by what was heard opened or run in it, as a write does:
 /// a script a timer runs a minute at a time is in use, though nothing
 /// writes it and no survey meets it running.
@@ -281,11 +294,16 @@ fn heard(world: &World, entry: &mut scratch::Entry) {
 /// that can't be told, keeps all it left beside `tmp/`, and in `tmp/` what
 /// was written within `scratch::LIVE_QUEST_UNWRITTEN` anywhere in it or
 /// holds work, as `scratch::live_reading` reads it; what goes is read
-/// again just before it does.
+/// again just before it does. Nothing a quest shares through mycelium, as
+/// its ledger in `ledgers` names it, is offered beside `tmp/`, nor its
+/// whole workspace once it's over. A quest at work has its ledger read
+/// only once an entry beside `tmp/` is old enough to offer, as one can run
+/// to megabytes.
 pub(super) fn offer_workspaces(
     path: &Path,
     quests: &Path,
     worked: &Worked,
+    ledgers: Option<&Path>,
     world: &World,
     offers: &mut Vec<Offer>,
 ) {
@@ -350,30 +368,65 @@ pub(super) fn offer_workspaces(
                 });
             }
         }
-        if live {
-            continue;
-        }
-        for mut entry in scratch::beside_tmp(&workspace.path) {
-            heard(world, &mut entry);
-            let idle = scratch::idle(&entry, world.awake, world.now);
-            if idle < scratch::QUEST_SCRATCH_UNWRITTEN || worked_in(&entry.path) {
-                continue;
-            }
-            let size = || sized(&entry.path, entry.written, world);
-            if let Some(candidate) =
-                scratch::quest_scratch_candidate(&entry, size, world.awake, world.now)
-            {
-                offers.push(Offer {
-                    candidate,
-                    action: Action::Entry {
-                        root: resolved(&workspace.path),
-                    },
-                    device,
-                });
-            }
+        if !live {
+            offer_beside_tmp(&workspace.path, ledgers, &worked_in, device, world, offers);
         }
     }
+    offer_over(over, path, ledgers, device, world, offers);
+}
+
+/// Offers what a quest at work, but not by a live session, left beside
+/// its `workspace`'s `tmp/` and no longer writes, but for what a process
+/// is `worked_in` or the quest shares, by its ledger in `ledgers`.
+fn offer_beside_tmp(
+    workspace: &Path,
+    ledgers: Option<&Path>,
+    worked_in: &dyn Fn(&Path) -> bool,
+    device: u64,
+    world: &World,
+    offers: &mut Vec<Offer>,
+) {
+    let id = workspace.file_name().and_then(|name| name.to_str());
+    let ledger = OnceCell::new();
+    let in_ledger = |name: &OsStr| ledger.get_or_init(|| shared_by(ledgers, id)).holds(name);
+    for mut entry in scratch::beside_tmp(workspace) {
+        heard(world, &mut entry);
+        let idle = scratch::idle(&entry, world.awake, world.now);
+        let shared = || entry.path.file_name().is_none_or(in_ledger);
+        if idle < scratch::QUEST_SCRATCH_UNWRITTEN || shared() || worked_in(&entry.path) {
+            continue;
+        }
+        let size = || sized(&entry.path, entry.written, world);
+        if let Some(candidate) =
+            scratch::quest_scratch_candidate(&entry, size, world.awake, world.now)
+        {
+            offers.push(Offer {
+                candidate,
+                action: Action::Entry {
+                    root: resolved(workspace),
+                },
+                device,
+            });
+        }
+    }
+}
+
+/// Offers each workspace in `root` whose quest is `over`, whole, but for
+/// one sharing any of its scratch: the share takes that away itself once
+/// the quest has ended on every machine holding it.
+fn offer_over(
+    over: Vec<workspaces::Workspace>,
+    root: &Path,
+    ledgers: Option<&Path>,
+    device: u64,
+    world: &World,
+    offers: &mut Vec<Offer>,
+) {
     for workspace in over {
+        let id = workspace.path.file_name().and_then(|name| name.to_str());
+        if shared_by(ledgers, id).any() {
+            continue;
+        }
         let written = age::last_write(&workspace.path, WRITE_DEPTH, WRITE_BUDGET);
         let size = sized(&workspace.path, written, world);
         if let Some(candidate) =
@@ -382,7 +435,7 @@ pub(super) fn offer_workspaces(
             offers.push(Offer {
                 candidate,
                 action: Action::Workspace {
-                    root: path.to_owned(),
+                    root: root.to_owned(),
                 },
                 device,
             });

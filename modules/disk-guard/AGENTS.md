@@ -186,7 +186,14 @@ or launchd, and [`home.nix`][2] the account's.
   goes the same way after a week, two days once the disk is nearly full
   and twelve hours once it's critically full, but for its handover and a
   folder of GC roots, whose links keep what running programs read. A
-  quest a live session works on keeps all it left beside `tmp/`, and in
+  folder mycelium's ledger says the quest shares between machines stays
+  too, and so does a whole workspace sharing any once its quest is over:
+  a quest at work on one machine is idle on the others, and on 6 December
+  a laptop's guard took three shared folders 12 hours unwritten, which
+  the share then took from the machine at work on them. The share takes
+  them away itself once the quest has ended everywhere, and a ledger
+  there but unreadable keeps every folder. A quest a live session works
+  on keeps all it left beside `tmp/`, and in
   `tmp/` what it wrote within two days awake: on 16 November a laptop's
   guard took 188 entries of a working session's `tmp/`, a script it wrote
   that evening among them. Past two days with nothing changed anywhere in

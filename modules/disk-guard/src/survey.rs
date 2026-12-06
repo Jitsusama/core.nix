@@ -292,10 +292,12 @@ pub fn survey(config: &Config, world: &mut World) -> Vec<Offer> {
                 quests,
                 sessions,
                 rosters,
+                shared,
                 ..
             } => {
                 let worked = Worked::read(sessions.as_deref(), rosters.as_deref(), world);
-                offer_workspaces(path, quests, &worked, world, &mut offers);
+                let ledgers = shared.as_deref();
+                offer_workspaces(path, quests, &worked, ledgers, world, &mut offers);
             }
             Source::Temp { path } => offer_temp(path, world, &mut offers),
             Source::Trash { path } => offer_trash(path, world, &mut offers),

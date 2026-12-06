@@ -40,9 +40,9 @@ pub struct Quest {
     /// The sessions attached to it and not detached, by id, which carry
     /// it whatever quest each names as its own.
     pub attached: Vec<String>,
-    /// When its README was last written, where the store says so, which
-    /// `quest` can't: one written moments ago is in a move (see
-    /// `in_a_move`).
+    /// When its README, or what a machine keeps of its sessions beside
+    /// it, was last written, where the store says so, which `quest`
+    /// can't: one written moments ago is in a move (see `in_a_move`).
     pub written: Option<i64>,
 }
 

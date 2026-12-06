@@ -18,7 +18,9 @@
 //! Slack's daemon ([`daemon`]), beside each message wanting Joel, held
 //! until he's read it in Slack ([`messages`]). Each round also says
 //! Slack's receptor to the realm's mycelium node, naming each change a
-//! waiting message links to ([`receptor`]).
+//! waiting message links to ([`receptor`]), and reads for the node the
+//! units of Slack its cells sense, handing it a stamp, a count and ids
+//! alone ([`sense`]).
 
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -37,6 +39,7 @@ pub mod posted;
 pub mod receptor;
 pub mod rows;
 pub mod search;
+pub mod sense;
 pub mod unreads;
 
 /// The harness's Slack sign-in, as its credentials file keeps it: the

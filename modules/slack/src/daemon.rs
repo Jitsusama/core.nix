@@ -344,7 +344,9 @@ impl Asking {
         match Slack::new(self.origin.clone()).ask(&account, "conversations.history", &query) {
             Ok(history) => json!({"post": posted::posted(&history, text("words"), at)}),
             Err(why) => {
-                eprintln!("<4>couldn't read #{name}'s history: {why:?}");
+                // By its id: a channel's name is a word of Slack's, which
+                // the journal holds none of.
+                eprintln!("<4>couldn't read the history of the channel {id}: {why:?}");
                 error(&Value::Null, "refused", "Slack couldn't be reached")
             }
         }

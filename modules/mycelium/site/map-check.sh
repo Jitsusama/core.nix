@@ -1,11 +1,15 @@
 # shellcheck shell=bash
 # mycelium-map-check: whether the map this machine serves reaches every
 # cell of its realm, from the map's own drawing, read in headless Chromium
-# (tests/live-reach-test.py). As text it says how many cells the map
-# reaches and names each it misses; with --json it prints what the map
-# said as one line, {"at","cells","count","failures":[{"cell",
-# "orchestration","owner","why"}]}, each why "alone", "unnamed network",
-# "unreachable", "unnamed" or "ungrouped", and the owner a mesh address.
+# (tests/live-reach-test.py), which opens the layout by quest the map had
+# first: the whys below are that layout's, and the ones the hour counts.
+# As text it says how many cells the map reaches and names each it misses;
+# with --json it prints what the map said as one line, {"at","cells",
+# "count","failures":[{"cell","orchestration","owner","why"}],"talk"},
+# each why "alone", "unnamed network", "unreachable", "unnamed" or
+# "ungrouped", and the owner a mesh address. "talk" is how many ties the
+# node had said when the map answered, or null, and this layout judges
+# nothing by it.
 # For a session named only by where it runs ("unnamed") or drawn in no
 # network with only its machine's cells ("ungrouped"), the owner is its
 # starter, else the lead of its orchestration, and never the session
