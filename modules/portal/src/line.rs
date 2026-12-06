@@ -64,7 +64,7 @@ fn spans_width(spans: &[Span]) -> usize {
 /// A mark and the space after it, which a wide mark needs to be drawn
 /// whole (docs/commands.md, A mark and its space); nothing for a mark
 /// this terminal doesn't draw.
-fn marked(theme: &Theme, names: &[&str], role: &str) -> Option<Span> {
+pub(crate) fn marked(theme: &Theme, names: &[&str], role: &str) -> Option<Span> {
     let mark = theme.mark(names);
     (!mark.is_empty()).then(|| (format!("{mark} "), Style::inked(theme.ink(role))))
 }
@@ -72,7 +72,7 @@ fn marked(theme: &Theme, names: &[&str], role: &str) -> Option<Span> {
 /// The mark a standing wears and the role it's drawn in: what needs Joel
 /// in the alert's, as everything waiting on him is, a stuck cell in the
 /// warning's, and one that's quiet or dormant muted.
-fn standing_mark(standing: Standing) -> (&'static [&'static str], &'static str) {
+pub(crate) fn standing_mark(standing: Standing) -> (&'static [&'static str], &'static str) {
     match standing {
         Standing::NeedsYou => (&["waitsOnJoel", "on"], "alert"),
         Standing::Stuck => (&["caution"], "warning"),

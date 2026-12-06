@@ -167,6 +167,136 @@ fn the_store_is_asked_once_a_run_however_many_checks_are_built_alone() {
     );
 }
 
+/// A stand-in whose changed check `a` and new check `new` are kept as
+/// files, `a2.drv` and `n.drv`, main quarantining each of `alone`.
+fn kept_as_files(test: &str, alone: &[&str]) -> StandIn {
+    let stand_in = StandIn::new(test);
+    for file in ["n.drv", "a2.drv"] {
+        fs::write(stand_in.path(file), "").expect("a derivation");
+    }
+    stand_in.checks("base", BASE);
+    stand_in.checks(
+        "working",
+        &format!(
+            r#"{{"a": "{}", "b": "b.drv", "new": "{}", "vm-x": "v2.drv"}}"#,
+            stand_in.path("a2.drv").display(),
+            stand_in.path("n.drv").display()
+        ),
+    );
+    let held: Vec<String> = alone
+        .iter()
+        .map(|test| format!(r#"{{"test": "{test}", "reason": "r", "owner_pr": 7}}"#))
+        .collect();
+    fs::write(
+        stand_in.path("quarantine.json"),
+        format!("[{}]", held.join(",")),
+    )
+    .expect("written");
+    stand_in
+}
+
+// A run whose checks are all quarantined has no build before those made
+// beside each other, so they meet at the ask, none having asked yet.
+#[test]
+fn builds_made_beside_each_other_that_meet_at_the_ask_ask_once_between_them() {
+    let stand_in = kept_as_files("meet-at-the-ask", &["new", "a"]);
+    let (new, changed) = (stand_in.path("n.drv"), stand_in.path("a2.drv"));
+    let repo = stand_in.path("repo");
+    let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
+    // The store dwells on its answer, so each is at the ask in that time.
+    fs::write(stand_in.path("store-slow"), "").expect("written");
+    fs::write(stand_in.path("invalid"), format!("{}\n", new.display())).expect("written");
+    let asks = || {
+        fs::read_to_string(stand_in.path("validity-asked"))
+            .unwrap_or_default()
+            .lines()
+            .count()
+    };
+
+    let ran = stand_in.run(&["--system", "x86_64-linux", "--build", "--no-vm"]);
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    let mut built: Vec<String> = stand_in.built().lines().map(str::to_owned).collect();
+    built.sort();
+    assert_eq!(
+        built,
+        [
+            format!("{BUILT} {}^*", changed.display()),
+            format!("{BUILT} {flake}.new")
+        ],
+        "each wasn't built by what the store said of its derivation"
+    );
+    assert_eq!(asks(), 1, "builds that met at the ask each asked");
+
+    fs::write(stand_in.path("store-down"), "").expect("written");
+    fs::remove_file(stand_in.path("validity-asked")).expect("removed");
+    let ran = stand_in.run(&["--system", "x86_64-linux", "--build", "--no-vm"]);
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    assert_eq!(asks(), 1, "a store that couldn't be asked was asked again");
+    assert_eq!(
+        text(&ran.stderr).matches("couldn't be asked").count(),
+        1,
+        "that the store couldn't be asked was said by each build: {}",
+        text(&ran.stderr)
+    );
+}
+
+// The store is asked when the first build here starts, and a check
+// built alone is built after that build ends, minutes on. A derivation
+// only evaluated has no root, and a store that collects beside a build
+// removes it: handed to Nix by its path then, the build fails with no
+// test named, and the gate reads red with no build failed.
+#[test]
+fn a_derivation_collected_since_the_store_was_asked_is_built_from_the_flake() {
+    let stand_in = kept_as_files("collected", &["new"]);
+    let (new, changed) = (stand_in.path("n.drv"), stand_in.path("a2.drv"));
+    fs::write(stand_in.path("collected"), format!("{}\n", new.display())).expect("written");
+
+    let ran = stand_in.run(&["--system", "x86_64-linux", "--build", "--no-vm"]);
+
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    let repo = stand_in.path("repo");
+    let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
+    assert_eq!(
+        stand_in.built(),
+        format!("{BUILT} {}^*\n{BUILT} {flake}.new\n", changed.display()),
+        "a derivation gone since the store was asked was handed to Nix by its path"
+    );
+    let said = text(&ran.stderr);
+    assert!(
+        said.contains("changed-checks: new's derivation")
+            && said.contains("gone since the store was asked, so new is built from the flake"),
+        "that new's derivation was gone wasn't said: {said}"
+    );
+}
+
+// A run the lent builder takes builds nothing here, so it has nothing
+// to ask this machine's store, and no 20 s to wait on it for.
+#[test]
+fn a_run_the_lent_builder_takes_asks_this_machines_store_nothing() {
+    let stand_in = kept_as_files("lent-asks-nothing", &[]);
+    let offload = stand_in.path("offload");
+    fs::create_dir_all(&offload).expect("its folder");
+    fs::write(offload.join("machines-with-standing"), "").expect("written");
+    let lent = "ssh-ng://lent?compress=true&ssh-key=/the/key\n";
+    fs::write(offload.join("store"), lent).expect("written");
+    for step in ["clean", "pushed"] {
+        fs::write(stand_in.path(step), "").expect("written");
+    }
+
+    let ran = stand_in.run(&["--system", "x86_64-linux", "--build", "--no-vm"]);
+
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    assert!(
+        stand_in.path("sent").exists() && stand_in.built().is_empty(),
+        "the run wasn't built on the lent builder: {}",
+        text(&ran.stderr)
+    );
+    assert!(
+        !stand_in.path("validity-asked").exists(),
+        "a run that built nothing here asked this machine's store"
+    );
+}
+
 #[test]
 fn a_check_main_quarantines_is_built_alone_and_its_failure_blocks_nothing() {
     let stand_in = StandIn::new("quarantined");

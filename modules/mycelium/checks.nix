@@ -4214,10 +4214,16 @@ onLinux {
   # their timer are part of that unit and ordered after it, so systemd
   # ends a round in flight before the off is said, and a switch that only
   # changes the unit keeps it standing, so a reader that stays is never
-  # said off.
+  # said off. That is what systemd and sd-switch do given those words,
+  # which nothing here runs (readers.nix says where each was read), so
+  # the unit is held to what they rest on: no word of its own lets
+  # another unit's stop or restart take it down, its stop is given at
+  # least as long as saying the reader off can take, by the reader's own
+  # source, and the timer names no switch method, so a switch that
+  # stopped it starts it again.
   mycelium-changes-reader-makes-its-rounds =
     holds "mycelium-changes-reader-makes-its-rounds"
-      "A Linux machine opening a change to its cells' senses has no reader on a timer begun a minute after its units start and counted from its last round's end, the reader isn't told its hosts from the store or doesn't ask every realm's node, runs in a slice agents run in, doesn't load a host's credential by name, no unit started with the account's says the reader off to every realm's node as it stops, the rounds or their timer aren't stopped before that unit is, a switch that changes that unit restarts it, GitHub's program isn't first for github.com on a machine with the broker or is named on a Mac, a machine opening no change, one with no node, or a Mac, has a reader, or the switch doesn't warn of exactly the hosts it opens that no program reads."
+      "A Linux machine opening a change to its cells' senses has no reader on a timer begun a minute after its units start and counted from its last round's end, the reader isn't told its hosts from the store or doesn't ask every realm's node, runs in a slice agents run in, doesn't load a host's credential by name, no unit started with the account's says the reader off to every realm's node as it stops, the rounds or their timer aren't stopped before that unit is, a switch that changes that unit restarts it or another unit's stop or restart takes it down, its stop is given less time than saying the reader off can take, the timer names a switch method, GitHub's program isn't first for github.com on a machine with the broker or is named on a Mac, a machine opening no change, one with no node, or a Mac, has a reader, or the switch doesn't warn of exactly the hosts it opens that no program reads."
       (
         let
           forge = "/run/current-system/sw/bin/forge-changes";
@@ -4290,6 +4296,35 @@ onLinux {
           # What the switch says of the hosts an account opens and nothing
           # reads.
           warnedOf = account: lib.filter (lib.hasInfix "which no program reads") account.warnings;
+          # A unit no switch stops or restarts and no other unit's stop
+          # or restart takes down, as `kept` holds of a node in
+          # mycelium-lends-from-the-store.
+          stays =
+            unit:
+            unit.X-SwitchMethod or null == "keep-old"
+            && unit.X-Restart-Triggers or [ ] == [ ]
+            && !(unit ? PartOf)
+            && !(unit ? BindsTo)
+            && !(unit ? Requires);
+          # The seconds the one line of FILE that opens as NAMED gives,
+          # more than any stop is given where no line or several do.
+          secs =
+            file: named:
+            let
+              said = "${named}Duration::from_secs\\(([0-9]+)\\)[,;]";
+              lines = lib.splitString "\n" (builtins.readFile file);
+              found = lib.filter (words: words != null) (map (builtins.match said) lines);
+            in
+            if lib.length found == 1 then lib.toInt (lib.head (lib.head found)) else 86400;
+          # How long saying the reader off can take: each of the two
+          # realms' nodes in turn, given the reader's patience for a
+          # saying and then its grace to be ended in.
+          off =
+            2
+            * (
+              secs ./sense-reader/src/round.rs " *saying: "
+              + secs ./sense-reader/src/run.rs "const GRACE: Duration = "
+            );
         in
         home.systemd.user.sockets ? github-broker
         &&
@@ -4313,6 +4348,7 @@ onLinux {
         && stands.Service.Type == "oneshot"
         && stands.Service.RemainAfterExit
         && stands.Service.TimeoutStopSec == "90s"
+        && off <= 90
         && stands.Service.Slice == "background.slice"
         && stands.Install.WantedBy == [ "default.target" ]
         # A round in flight and the timer that would start another stop
@@ -4329,7 +4365,17 @@ onLinux {
               services.sense-reader-changes
               timers.sense-reader-changes
             ]
-        && stands.Unit.X-SwitchMethod == "keep-old"
+        && stays stands.Unit
+        && !stays (removeAttrs stands.Unit [ "X-SwitchMethod" ])
+        && !stays (stands.Unit // { X-SwitchMethod = "restart"; })
+        && !stays (stands.Unit // { X-Restart-Triggers = [ "/nix/store/reader" ]; })
+        && !stays (stands.Unit // { PartOf = [ "other.service" ]; })
+        && !stays (stands.Unit // { BindsTo = [ "other.service" ]; })
+        && !stays (stands.Unit // { Requires = [ "other.service" ]; })
+        # A switch to an account from before that unit stops it, and the
+        # timer with it; sd-switch starts the timer again only as a
+        # unit that names no method of its own.
+        && !(timers.sense-reader-changes.Unit ? X-SwitchMethod)
         &&
           hosts."github.com".programs == [
             github

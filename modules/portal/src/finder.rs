@@ -1,0 +1,872 @@
+//! The finder: a float over the cell that lists the node's cells as Joel
+//! types, the chosen one's standing and its three lines beside it, and
+//! says which he chose. It is laid as his Neovim's finder is
+//! (docs/design.md, Neovim's finder is a float like the rest): on the
+//! floats' shade with a step of it round the list and the preview, never
+//! a line round it and nothing dimmed behind it, the prompt's mark in the
+//! accent, a hairline under what's typed and the chosen row on the
+//! selection's colour. The cell's own background shows on every side of
+//! it, and a row of the cell stays between its foot and the portal's
+//! line, which holds still.
+//!
+//! Long because where each thing is drawn is tested here beside it, a
+//! size of window at a time.
+
+use crossterm::style::Color;
+use serde_json::Value;
+use terminal_kit::layout::{cut, one_line, width};
+
+use crate::cells::{Cell, Standing};
+use crate::frame::{Caret, Frame, Looks, Shape, Style};
+use crate::line::{marked, standing_mark};
+use crate::theme::Theme;
+
+/// The squares of shade kept clear at each side of the float's words,
+/// and the rows of it over and under them.
+const STEP: (u16, u16) = (2, 1);
+/// The squares of the cell left showing at each side of the float, and
+/// the rows of it over and under.
+const AROUND: (u16, u16) = (2, 1);
+/// The rows the float's title, its prompt and its hairline take.
+const HEAD: u16 = 3;
+/// The fewest squares across the float's words, and the fewest rows of
+/// list, that make a finder worth floating.
+const LEAST: (u16, u16) = (26, 1);
+/// The fewest squares across the float's words that hold the list and
+/// the preview side by side.
+const BESIDE: u16 = 100;
+/// The squares of shade between a list and the preview beside it.
+const GUTTER: u16 = 4;
+/// The rows a preview takes: the cell's name, how it stands, a row of
+/// shade, and its three lines.
+const PREVIEW: u16 = 6;
+/// The rows a preview takes under a list, a row of shade over it.
+const UNDER: u16 = PREVIEW + 1;
+/// The fewest rows of list a preview under it leaves.
+const LISTED: u16 = 3;
+/// The fewest squares a name is cut to before its address gives way.
+const NAME: usize = 12;
+
+/// The three lines a cell keeps above its prompt, as its presence says
+/// them (the harness's `strip`), each by what the preview calls it.
+const LINES: [(&str, &str); 3] = [
+    ("landed", "landed"),
+    ("now", "now"),
+    ("waitingOn", "waits on"),
+];
+
+/// How soon a standing is listed: what needs Joel first, then what's
+/// stuck, so the cells he would go to are the ones under his hand.
+fn rank(standing: Standing) -> u8 {
+    match standing {
+        Standing::NeedsYou => 0,
+        Standing::Stuck => 1,
+        Standing::Moving => 2,
+        Standing::Quiet => 3,
+        Standing::Unsaid => 4,
+        Standing::Dormant => 5,
+    }
+}
+
+/// The cells that answer what's typed: each whose name or address holds
+/// every word of it, whatever the case, in the order the list shows.
+pub fn matching(all: &[Cell], typed: &str) -> Vec<Cell> {
+    let words: Vec<String> = typed.split_whitespace().map(str::to_lowercase).collect();
+    let mut found: Vec<Cell> = all
+        .iter()
+        .filter(|cell| {
+            let said = format!("{} {}", cell.name, cell.address).to_lowercase();
+            words.iter().all(|word| said.contains(word))
+        })
+        .cloned()
+        .collect();
+    found.sort_by(|one, other| {
+        rank(one.standing)
+            .cmp(&rank(other.standing))
+            .then_with(|| one.name.to_lowercase().cmp(&other.name.to_lowercase()))
+            .then_with(|| one.address.cmp(&other.address))
+    });
+    found
+}
+
+/// Which of the cells found is chosen. It follows its cell as the node's
+/// changes move the list, so nothing moves from under Joel's hand.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Choice {
+    at: usize,
+    address: Option<String>,
+}
+
+impl Choice {
+    /// Chooses the first found, as a list just typed into starts.
+    pub fn first(&mut self, found: &[Cell]) {
+        self.at = 0;
+        self.address = found.first().map(|cell| cell.address.clone());
+    }
+
+    /// Moves the choice by some rows, on where it's more than none, and
+    /// stops at the list's ends.
+    pub fn by(&mut self, rows: i32, found: &[Cell]) {
+        let last = found.len().saturating_sub(1);
+        let moved = if rows < 0 {
+            self.at
+                .saturating_sub(usize::try_from(rows.unsigned_abs()).unwrap_or(usize::MAX))
+        } else {
+            self.at
+                .saturating_add(usize::try_from(rows).unwrap_or(usize::MAX))
+        };
+        self.at = moved.min(last);
+        self.address = found.get(self.at).map(|cell| cell.address.clone());
+    }
+
+    /// Keeps the choice on its cell where the list changed under it, and
+    /// on the row it stood at where its cell has gone.
+    pub fn settle(&mut self, found: &[Cell]) {
+        let kept = self
+            .address
+            .as_ref()
+            .and_then(|address| found.iter().position(|cell| cell.address == *address));
+        self.at = kept.unwrap_or_else(|| self.at.min(found.len().saturating_sub(1)));
+        self.address = found.get(self.at).map(|cell| cell.address.clone());
+    }
+
+    /// The row chosen.
+    pub fn at(&self) -> usize {
+        self.at
+    }
+
+    /// The cell chosen, where any was found.
+    pub fn cell<'a>(&self, found: &'a [Cell]) -> Option<&'a Cell> {
+        found.get(self.at)
+    }
+}
+
+/// What the finder shows.
+pub struct Shows<'a> {
+    pub typed: &'a str,
+    /// The cells that answer what's typed, in the list's order.
+    pub found: &'a [Cell],
+    /// How many cells the node holds.
+    pub all: usize,
+    pub chosen: usize,
+    /// The chosen cell's session as the node holds it, once it has said.
+    pub seen: Option<&'a Value>,
+}
+
+/// Where the float lies, and what it holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Laid {
+    /// The float's first square and row, and its size.
+    left: u16,
+    top: u16,
+    across: u16,
+    down: u16,
+    /// The squares across the list, and its rows.
+    list: (u16, u16),
+    /// Where the preview starts and how wide it is, where there's one.
+    preview: Option<(u16, u16, u16)>,
+}
+
+/// Lays the float in a window of `columns` whose cell has `rows`: four
+/// fifths of each, centred, with the cell showing on every side. A wide
+/// float holds its preview beside its list and a narrow one under it; a
+/// short one gives up its preview, then rows of its list, and none is
+/// laid where not even one row of list would fit.
+fn laid(columns: u16, rows: u16) -> Option<Laid> {
+    let room = (
+        columns.checked_sub(2 * (AROUND.0 + STEP.0))?,
+        rows.checked_sub(2 * (AROUND.1 + STEP.1) + HEAD)?,
+    );
+    if room.0 < LEAST.0 || room.1 < LEAST.1 {
+        return None;
+    }
+    let wanted = |all: u16| u16::try_from(u32::from(all) * 4 / 5).unwrap_or(all);
+    let within = wanted(columns)
+        .saturating_sub(2 * STEP.0)
+        .clamp(LEAST.0, room.0);
+    let inside = wanted(rows)
+        .saturating_sub(2 * STEP.1 + HEAD)
+        .clamp(LEAST.1, room.1);
+    let across = within + 2 * STEP.0;
+    let down = inside + 2 * STEP.1 + HEAD;
+    let left = (columns - across) / 2;
+    let top = (rows - down) / 2;
+    let first = left + STEP.0;
+    // Beside the list a preview starts at the title's row, so it has
+    // the head's rows and the list's to be said in.
+    let (list, preview) = if within >= BESIDE && HEAD + inside >= PREVIEW {
+        let list = (within - GUTTER) / 2;
+        let from = first + list + GUTTER;
+        (
+            (list, inside),
+            Some((from, top + STEP.1, within - list - GUTTER)),
+        )
+    } else if inside >= LISTED + UNDER {
+        let list = inside - UNDER;
+        (
+            (within, list),
+            Some((first, top + STEP.1 + HEAD + list + 1, within)),
+        )
+    } else {
+        ((within, inside), None)
+    };
+    Some(Laid {
+        left,
+        top,
+        across,
+        down,
+        list,
+        preview,
+    })
+}
+
+/// Whether a window of `columns` whose cell has `rows` has room for the
+/// float at all.
+pub fn fits(columns: u16, rows: u16) -> bool {
+    laid(columns, rows).is_some()
+}
+
+/// A count as it's read, its thousands apart.
+fn counted(count: usize) -> String {
+    let figures = count.to_string();
+    let mut said = String::new();
+    for (at, figure) in figures.chars().enumerate() {
+        if at > 0 && (figures.len() - at).is_multiple_of(3) {
+            said.push(',');
+        }
+        said.push(figure);
+    }
+    said
+}
+
+/// The styles the float draws in, each on the floats' shade.
+struct Inks {
+    shade: Style,
+    strong: Style,
+    text: Style,
+    muted: Style,
+    rule: Style,
+    accent: Style,
+    /// The chosen row's ground, under its name and under its address,
+    /// which is a hint and so drawn in text there, since muted words
+    /// can't be read on the selection.
+    chosen: Style,
+    chosen_name: Style,
+}
+
+impl Inks {
+    fn of(theme: &Theme) -> Self {
+        let ground = theme.ink("sunken");
+        let on = |role: &str| Style::inked(theme.ink(role)).on(ground);
+        let selection = theme.ink("selection");
+        // A terminal with no theme has no selection's colour to draw,
+        // so the chosen row is turned about instead.
+        let chosen = if selection == Color::Reset {
+            on("text").looking(Looks::INVERSE)
+        } else {
+            Style::inked(theme.ink("text")).on(selection)
+        };
+        let chosen_name = if selection == Color::Reset {
+            chosen.looking(Looks::BOLD)
+        } else {
+            Style::inked(theme.ink("strong")).on(selection)
+        };
+        Self {
+            shade: on("text"),
+            strong: on("strong").looking(Looks::BOLD),
+            text: on("text"),
+            muted: on("muted"),
+            rule: on("rule"),
+            accent: on("accent"),
+            chosen,
+            chosen_name,
+        }
+    }
+}
+
+/// Draws the float over the cell's `rows` rows of the frame, and says
+/// where its caret stands; nothing where the window has no room for it.
+pub fn draw(frame: &mut Frame, rows: u16, shows: &Shows, theme: &Theme) -> Option<Caret> {
+    let laid = laid(frame.columns, rows)?;
+    let inks = Inks::of(theme);
+    for row in laid.top..laid.top + laid.down {
+        frame.fill(laid.left, row, laid.across, inks.shade);
+    }
+    let first = laid.left + STEP.0;
+    let title = laid.top + STEP.1;
+    let (across, listed) = laid.list;
+    frame.write(first, title, "Cells", inks.strong, across);
+    let count = format!("{} of {}", counted(shows.found.len()), counted(shows.all));
+    let counted = u16::try_from(width(&count)).unwrap_or(u16::MAX);
+    if counted + 7 <= across {
+        frame.write(first + across - counted, title, &count, inks.muted, counted);
+    }
+    let prompt = title + 1;
+    let mark = theme.mark(&["cursor"]);
+    let marked_to = if mark.is_empty() {
+        0
+    } else {
+        frame.write(first, prompt, mark, inks.accent, across) + 1
+    };
+    let typed = one_line(shows.typed);
+    let room = across.saturating_sub(marked_to + 1);
+    // What's typed is shown from its end, where the caret is, when it
+    // is longer than the prompt.
+    let end = tail(&typed, usize::from(room));
+    let wrote = frame.write(first + marked_to, prompt, end, inks.text, room);
+    frame.write(
+        first,
+        prompt + 1,
+        &"\u{2500}".repeat(usize::from(across)),
+        inks.rule,
+        across,
+    );
+    list(
+        frame,
+        (first, prompt + 2),
+        (across, listed),
+        shows,
+        theme,
+        &inks,
+    );
+    if let Some((from, row, across)) = laid.preview {
+        preview(frame, (from, row), across, shows, theme, &inks);
+    }
+    Some(Caret {
+        column: first + marked_to + wrote,
+        row: prompt,
+        shape: Shape::Bar,
+        blinks: false,
+    })
+}
+
+/// The end of some words that fits `room` squares.
+fn tail(words: &str, room: usize) -> &str {
+    let mut from = words.len();
+    let mut taken = 0;
+    for (at, character) in words.char_indices().rev() {
+        taken += width(character.encode_utf8(&mut [0; 4]));
+        if taken > room {
+            break;
+        }
+        from = at;
+    }
+    &words[from..]
+}
+
+/// Draws the page of the list the chosen row is on: each cell's mark in
+/// its standing's colour, its name, and its address at the row's end.
+fn list(
+    frame: &mut Frame,
+    (first, top): (u16, u16),
+    (across, rows): (u16, u16),
+    shows: &Shows,
+    theme: &Theme,
+    inks: &Inks,
+) {
+    if shows.found.is_empty() {
+        frame.write(first, top, "no cell answers that", inks.muted, across);
+        return;
+    }
+    let page = usize::from(rows.max(1));
+    let from = shows.chosen / page * page;
+    for (row, (at, cell)) in (top..top + rows).zip(shows.found.iter().enumerate().skip(from)) {
+        let chosen = at == shows.chosen;
+        let (name, hint, ground) = if chosen {
+            (inks.chosen_name, inks.chosen, inks.chosen)
+        } else {
+            (inks.text, inks.muted, inks.shade)
+        };
+        if chosen {
+            // The chosen row's colour runs a square past its words at
+            // each side, inside the step of shade.
+            frame.fill(first - 1, row, across + 2, ground);
+        }
+        let (marks, role) = standing_mark(cell.standing);
+        let mut at = first;
+        if let Some((mark, style)) = marked(theme, marks, role) {
+            // A mark keeps its colour on the chosen row's ground.
+            let style = Style {
+                ground: ground.ground,
+                looks: ground.looks,
+                ..style
+            };
+            at += frame.write(at, row, &mark, style, across);
+        }
+        let room = usize::from(first + across - at);
+        // An address is a word from outside, as a name is.
+        let address = one_line(&cell.address);
+        let wide = width(&address);
+        let named = if room >= NAME + 2 + wide {
+            let from = first + across - u16::try_from(wide).unwrap_or(across);
+            frame.write(from, row, &address, hint, across);
+            room - wide - 2
+        } else {
+            room
+        };
+        frame.write(
+            at,
+            row,
+            &cut(&cell.name, named),
+            name,
+            u16::try_from(named).unwrap_or(across),
+        );
+    }
+}
+
+/// Draws the chosen cell beside the list or under it: its name, how it
+/// stands and its address, then the three lines it keeps above its
+/// prompt, each where its session says one.
+fn preview(
+    frame: &mut Frame,
+    (first, top): (u16, u16),
+    across: u16,
+    shows: &Shows,
+    theme: &Theme,
+    inks: &Inks,
+) {
+    let Some(cell) = shows.found.get(shows.chosen) else {
+        return;
+    };
+    let room = usize::from(across);
+    frame.write(first, top, &cut(&cell.name, room), inks.strong, across);
+    let stands = top + 1;
+    let (names, role) = standing_mark(cell.standing);
+    let mut at = first;
+    if let Some((mark, style)) = marked(theme, names, role) {
+        at += frame.write(at, stands, &mark, style.on(inks.shade.ground), across);
+    }
+    let word = cell.standing.word();
+    if !word.is_empty() {
+        at += frame.write(at, stands, word, inks.text, first + across - at);
+        let separator = format!(" {} ", theme.mark(&["separator"]));
+        at += frame.write(at, stands, &separator, inks.muted, first + across - at);
+    }
+    let address = one_line(&cell.address);
+    frame.write(at, stands, &address, inks.muted, first + across - at);
+    let said = shows.seen.map(|seen| &seen["presence"]["strip"]);
+    // Each line's words start at one column, a gap past the longest of
+    // their names.
+    let names = LINES.iter().map(|(_, name)| width(name)).max().unwrap_or(0);
+    let from = first + u16::try_from(names).unwrap_or(0) + 2;
+    let mut row = top + 3;
+    for (field, name) in LINES {
+        let Some(words) = said.and_then(|said| said[field]["text"].as_str()) else {
+            continue;
+        };
+        frame.write(first, row, name, inks.muted, across);
+        let room = first + across - from;
+        frame.write(from, row, &cut(words, usize::from(room)), inks.text, room);
+        row += 1;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    fn cell(address: &str, name: &str, standing: Standing) -> Cell {
+        Cell {
+            address: address.to_owned(),
+            name: name.to_owned(),
+            session: format!("id-{address}"),
+            standing,
+        }
+    }
+
+    fn some() -> Vec<Cell> {
+        vec![
+            cell("GATE01", "Gate on a Room", Standing::Moving),
+            cell("MIRROR", "The Mirror Builds", Standing::NeedsYou),
+            cell("ROOMS1", "Rooms Link to Rooms", Standing::Stuck),
+            cell("ROOMS2", "Keys for Rooms", Standing::NeedsYou),
+            cell("OLDONE", "An Old Room", Standing::Dormant),
+        ]
+    }
+
+    fn addresses(found: &[Cell]) -> Vec<&str> {
+        found.iter().map(|cell| cell.address.as_str()).collect()
+    }
+
+    fn theme() -> Theme {
+        Theme::of(
+            &[],
+            &[
+                ("separator", "\u{b7}"),
+                ("cursor", ">"),
+                ("waitsOnJoel", "W"),
+                ("caution", "!"),
+                ("running", "~"),
+                ("stopped", "#"),
+            ],
+        )
+    }
+
+    /// The frame's rows as a finder over an empty cell draws them.
+    fn drawn(columns: u16, rows: u16, shows: &Shows) -> (Vec<String>, Option<Caret>) {
+        let mut frame = Frame::new(columns, rows + 1);
+        let caret = draw(&mut frame, rows, shows, &theme());
+        ((0..=rows).map(|row| frame.row_text(row)).collect(), caret)
+    }
+
+    /// What a finder over `found` shows at rest on its second cell.
+    fn resting<'a>(found: &'a [Cell], seen: Option<&'a Value>) -> Shows<'a> {
+        Shows {
+            typed: "",
+            found,
+            all: 5,
+            chosen: 1,
+            seen,
+        }
+    }
+
+    /// A session that says each of its three lines.
+    fn said() -> Value {
+        json!({"presence": {"strip": {
+            "landed": {"text": "The hourly build is green"},
+            "now": {"text": "Nothing: it waits"},
+            "waitingOn": {"text": "Joel, to say which rooms"},
+        }}})
+    }
+
+    /// Whether a finder in a window of this size shows its preview.
+    fn previews(columns: u16, rows: u16) -> bool {
+        let found = matching(&some(), "");
+        let shows = resting(&found, None);
+        let (rows, _) = drawn(columns, rows, &shows);
+        rows.iter()
+            .any(|row| row.trim_end().ends_with("MIRROR") && row.contains("needs you"))
+    }
+
+    #[test]
+    fn a_preview_is_shown_from_the_least_window_that_holds_it_whole_and_in_none_smaller() {
+        // A hundred squares of words is 130 of window; six rows of
+        // preview beside a list is ten of cell, and under one, nineteen.
+        assert!(previews(130, 10), "the least window with one beside");
+        assert!(!previews(130, 9), "a wide window too short for one kept it");
+        assert!(previews(129, 19), "the least window with one under");
+        assert!(
+            !previews(129, 18),
+            "a narrow window too short for one kept it"
+        );
+    }
+
+    #[test]
+    fn a_wide_window_too_short_for_the_preview_keeps_its_lines_off_the_cell() {
+        let found = matching(&some(), "");
+        let seen = said();
+        let shows = resting(&found, Some(&seen));
+        for cell_rows in [8, 9] {
+            let (rows, _) = drawn(140, cell_rows, &shows);
+            assert!(
+                !rows.iter().any(|row| row.contains("Joel, to say")),
+                "a line of the preview was drawn in {cell_rows} rows: {rows:#?}"
+            );
+            assert_eq!(
+                rows[usize::from(cell_rows) - 1],
+                "",
+                "the cell's row was drawn on"
+            );
+        }
+        let (rows, _) = drawn(140, 10, &shows);
+        assert!(
+            rows[7].ends_with("waits on  Joel, to say which rooms"),
+            "{rows:#?}"
+        );
+        assert_eq!(
+            rows[8..],
+            ["", "", ""],
+            "the third line took the step, or the cell's row"
+        );
+    }
+
+    #[test]
+    fn the_float_covers_what_the_cell_shows_under_it_and_nothing_beside_it() {
+        let found = matching(&some(), "");
+        let shows = resting(&found, None);
+        let mut frame = Frame::new(80, 25);
+        for row in 0..24 {
+            frame.write(0, row, &"x".repeat(80), Style::default(), 80);
+        }
+        draw(&mut frame, 24, &shows, &theme());
+        // Sixty-four across from 8 and nineteen down from 2.
+        for row in 0..24 {
+            let text = frame.row_text(row);
+            let under: String = text.chars().skip(8).take(64).collect();
+            if (2..21).contains(&row) {
+                assert!(
+                    !under.contains('x'),
+                    "the cell shows through row {row}: {text:?}"
+                );
+                assert!(
+                    text.starts_with("xxxxxxxx") && text.ends_with("xxxxxxxx"),
+                    "the float took the cell's squares beside it on row {row}: {text:?}"
+                );
+            } else {
+                assert_eq!(text, "x".repeat(80), "the float drew on row {row}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_chosen_row_alone_is_drawn_as_chosen_in_the_selection_s_colour() {
+        let found = matching(&some(), "");
+        let shows = resting(&found, None);
+        let selection = Color::AnsiValue(8);
+        let themed = Theme::of(&[("selection", selection)], &[("waitsOnJoel", "W")]);
+        let mut frame = Frame::new(80, 25);
+        draw(&mut frame, 24, &shows, &themed);
+        // The list starts on row 6, at the tenth square.
+        let grounds: Vec<bool> = (6..11)
+            .map(|row| frame.get(12, row).style.ground == selection)
+            .collect();
+        assert_eq!(grounds, [false, true, false, false, false]);
+        assert!(
+            frame.row_text(7).contains("The Mirror Builds"),
+            "the wrong row"
+        );
+        // With no theme, the chosen row is turned about instead.
+        let mut frame = Frame::new(80, 25);
+        draw(&mut frame, 24, &shows, &theme());
+        let turned: Vec<bool> = (6..11)
+            .map(|row| frame.get(12, row).style.looks.has(Looks::INVERSE))
+            .collect();
+        assert_eq!(turned, [false, true, false, false, false]);
+    }
+
+    #[test]
+    fn what_needs_joel_is_listed_first_then_what_s_stuck_each_by_its_name() {
+        assert_eq!(
+            addresses(&matching(&some(), "")),
+            ["ROOMS2", "MIRROR", "ROOMS1", "GATE01", "OLDONE"]
+        );
+    }
+
+    #[test]
+    fn a_cell_answers_when_its_name_or_address_holds_every_word_typed() {
+        assert_eq!(
+            addresses(&matching(&some(), "room")),
+            ["ROOMS2", "ROOMS1", "GATE01", "OLDONE"]
+        );
+        assert_eq!(addresses(&matching(&some(), "ROOMS link")), ["ROOMS1"]);
+        assert_eq!(addresses(&matching(&some(), "mirror  ")), ["MIRROR"]);
+        assert_eq!(addresses(&matching(&some(), "rooms2")), ["ROOMS2"]);
+        assert_eq!(addresses(&matching(&some(), "nothing so named")), [""; 0]);
+    }
+
+    #[test]
+    fn the_choice_stops_at_the_list_s_ends_and_follows_its_cell_as_the_list_moves() {
+        let found = matching(&some(), "");
+        let mut choice = Choice::default();
+        choice.first(&found);
+        choice.by(-1, &found);
+        assert_eq!(
+            choice.cell(&found).map(|cell| cell.address.as_str()),
+            Some("ROOMS2")
+        );
+        choice.by(2, &found);
+        assert_eq!(
+            choice.cell(&found).map(|cell| cell.address.as_str()),
+            Some("ROOMS1")
+        );
+        // The cell above it stops needing Joel, and so is listed after.
+        let mut moved = some();
+        moved[1].standing = Standing::Quiet;
+        let found = matching(&moved, "");
+        choice.settle(&found);
+        assert_eq!(
+            (
+                choice.at(),
+                choice.cell(&found).map(|cell| cell.address.as_str())
+            ),
+            (1, Some("ROOMS1")),
+            "the choice stayed on its row and not on its cell"
+        );
+        // Its own cell goes, and the choice stays on the row it had.
+        let found = matching(&moved[..2], "");
+        choice.settle(&found);
+        assert_eq!(choice.at(), 1);
+        choice.by(40, &found);
+        assert_eq!(choice.at(), 1, "the choice passed the list's end");
+        choice.settle(&[]);
+        assert_eq!(choice.cell(&[]), None);
+    }
+
+    #[test]
+    fn a_wide_window_holds_the_preview_beside_the_list_with_the_cell_on_every_side() {
+        let found = matching(&some(), "");
+        let seen = json!({"presence": {"strip": {
+            "landed": {"text": "The keys check is merged"},
+            "now": {"text": "Cutting the rooms' keys"},
+            "waitingOn": {"text": "Joel, to say which rooms"},
+        }}});
+        let shows = Shows {
+            typed: "ro",
+            found: &found,
+            all: 1012,
+            chosen: 0,
+            seen: Some(&seen),
+        };
+        let (rows, caret) = drawn(140, 30, &shows);
+        // Four fifths of 140 is 112 across, from 14, and of 30 is 24
+        // down, from 3; its words start two squares in.
+        assert_eq!(
+            rows[..3],
+            ["", "", ""],
+            "the cell doesn't show over the float"
+        );
+        assert_eq!(rows[27..], ["", "", "", ""], "nor under it, over the line");
+        // The list is 52 squares from 16, and the preview 52 from 72.
+        let beside = |row: &str| -> (String, String) {
+            let squares: Vec<char> = row.chars().collect();
+            let part = |from: usize, to: usize| -> String {
+                let part: String = squares.iter().take(to).skip(from).collect();
+                part.trim_end().to_owned()
+            };
+            assert_eq!(part(0, 16), "", "the float's words start early: {row:?}");
+            assert_eq!(part(68, 72), "", "no shade parts the two: {row:?}");
+            (part(16, 68), part(72, 140))
+        };
+        let both = |list: &str, preview: &str| (list.to_owned(), preview.to_owned());
+        let count = format!("Cells{}5 of 1,012", " ".repeat(37));
+        assert_eq!(beside(&rows[4]), both(&count, "Keys for Rooms"));
+        assert_eq!(beside(&rows[5]), both("> ro", "W needs you \u{b7} ROOMS2"));
+        assert_eq!(caret.map(|caret| (caret.column, caret.row)), Some((20, 5)));
+        assert_eq!(beside(&rows[6]), both(&"\u{2500}".repeat(52), ""));
+        let listed = |mark: &str, name: &str, address: &str| {
+            let gap = 52 - mark.len() - 1 - name.len() - address.len();
+            format!("{mark} {name}{}{address}", " ".repeat(gap))
+        };
+        assert_eq!(
+            beside(&rows[7]),
+            both(
+                &listed("W", "Keys for Rooms", "ROOMS2"),
+                "landed    The keys check is merged"
+            )
+        );
+        assert_eq!(
+            beside(&rows[8]),
+            both(
+                &listed("W", "The Mirror Builds", "MIRROR"),
+                "now       Cutting the rooms' keys"
+            )
+        );
+        assert_eq!(
+            beside(&rows[9]),
+            both(
+                &listed("!", "Rooms Link to Rooms", "ROOMS1"),
+                "waits on  Joel, to say which rooms"
+            )
+        );
+        assert_eq!(
+            beside(&rows[11]),
+            both(&listed("#", "An Old Room", "OLDONE"), "")
+        );
+    }
+
+    #[test]
+    fn a_narrow_window_holds_the_preview_under_the_list_and_a_short_one_gives_it_up() {
+        let found = matching(&some(), "");
+        let seen = said();
+        let shows = resting(&found, Some(&seen));
+        let (rows, _) = drawn(80, 24, &shows);
+        // Sixty-four across from 8, nineteen down from 2: three rows of
+        // head, fourteen rows less seven of list, then the preview.
+        // The last of its rows is the step's, under a third line.
+        assert!(
+            rows[6].trim_start().starts_with("W Keys for Rooms"),
+            "{:?}",
+            rows[6]
+        );
+        assert!(
+            rows[7].trim_start().starts_with("W The Mirror Builds"),
+            "{:?}",
+            rows[7]
+        );
+        assert_eq!(
+            rows[13], "",
+            "no row of shade parts the list from the preview"
+        );
+        assert_eq!(rows[14].trim(), "The Mirror Builds", "{:?}", rows[14]);
+        assert_eq!(rows[15].trim(), "W needs you \u{b7} MIRROR");
+        assert_eq!(rows[19].trim(), "waits on  Joel, to say which rooms");
+        assert_eq!(
+            rows[20..],
+            ["", "", "", "", ""],
+            "the preview's last line took the step under it, or the cell's row"
+        );
+        let (rows, _) = drawn(80, 12, &shows);
+        assert!(
+            !rows.iter().any(|row| row.trim() == "The Mirror Builds"),
+            "a short window kept its preview: {rows:#?}"
+        );
+        assert_eq!(rows[0], "", "the cell doesn't show over a short float");
+        assert_eq!(rows[10..], ["", "", ""], "nor between it and the line");
+    }
+
+    #[test]
+    fn a_window_with_no_room_for_one_row_of_list_floats_nothing() {
+        assert!(fits(34, 8), "the least window that floats one");
+        assert!(!fits(33, 8) && !fits(34, 7), "a smaller one floated one");
+        let shows = Shows {
+            typed: "",
+            found: &[],
+            all: 0,
+            chosen: 0,
+            seen: None,
+        };
+        let (rows, caret) = drawn(33, 8, &shows);
+        assert_eq!((rows.concat().as_str(), caret), ("", None));
+    }
+
+    #[test]
+    fn a_list_longer_than_its_rows_shows_the_page_the_choice_is_on() {
+        let many: Vec<Cell> = (0..40)
+            .map(|at| {
+                cell(
+                    &format!("CELL{at:02}"),
+                    &format!("Cell {at:02}"),
+                    Standing::Quiet,
+                )
+            })
+            .collect();
+        let shows = Shows {
+            typed: "",
+            found: &many,
+            all: 40,
+            chosen: 17,
+            seen: None,
+        };
+        // Thirty-four columns by eleven rows of cell hold three of list.
+        let (rows, _) = drawn(34, 11, &shows);
+        let listed: Vec<&str> = rows[5..9].iter().map(|row| row.trim()).collect();
+        let row = |at: u8| format!("Cell {at}             CELL{at}");
+        assert_eq!(listed, [row(15), row(16), row(17), String::new()]);
+    }
+
+    #[test]
+    fn nothing_found_is_said_and_what_s_typed_past_the_prompt_shows_its_end() {
+        let typed = "a very long line of words typed into a narrow prompt";
+        let shows = Shows {
+            typed,
+            found: &[],
+            all: 5,
+            chosen: 0,
+            seen: None,
+        };
+        let (rows, caret) = drawn(34, 9, &shows);
+        assert_eq!(rows[3].trim(), "> ed into a narrow prompt");
+        assert_eq!(rows[5].trim(), "no cell answers that");
+        assert_eq!(caret.map(|caret| caret.row), Some(3));
+    }
+
+    #[test]
+    fn a_count_is_read_with_its_thousands_apart() {
+        assert_eq!(
+            [0, 9, 999, 1000, 1012, 123_456, 1_000_000].map(counted),
+            ["0", "9", "999", "1,000", "1,012", "123,456", "1,000,000"]
+        );
+    }
+}

@@ -64,6 +64,8 @@ fn a_pin_whose_hash_nix_gives_beside_its_lock_needs_no_round() {
         matches!(&told, Some(Pinned::Alone(said)) if said.contains("gave as its `hash`")),
         "a pin whose hash Nix gave beside its lock, the lock's own, was told {told:?}"
     );
+    // This holds the wording alone: the words are said whoever answered,
+    // and that the fetch was afresh is `afresh`'s cases' to show.
     assert!(
         matches!(
             &told,
@@ -405,6 +407,45 @@ fn a_locks_hash_that_hasnt_a_hashs_shape_is_none_named_and_isnt_said() {
         ),
         "a hash of Nix's that hasn't a hash's shape was told {told:?}"
     );
+    fs::remove_dir_all(&repo).unwrap();
+}
+
+// Nix naming the hash in one place and, in the other, something that
+// is there and is no hash has said two things of one fetch. A null or
+// a place left out is none given; a value that can't be read is not.
+#[test]
+fn a_hash_of_nixs_beside_one_that_is_there_and_unreadable_needs_a_round() {
+    let (repo, head) = pinned_to_b("hash-unreadable", None);
+    let long = format!("sha256-{}", "a".repeat(65));
+    for unreadable in [json!(long), json!("sha512-x"), json!(""), json!(7)] {
+        let mut given = prefetched_beside(&format!("sha256-{B}"));
+        given["locked"]["narHash"] = unreadable.clone();
+        let asks = Fake {
+            prefetched: Ok(given),
+            ..Fake::vouching()
+        };
+        declined(
+            &repo,
+            &head,
+            &asks,
+            "gave a `locked.narHash` that is no hash, beside its `hash`",
+            &EVERY_ASK,
+        );
+        let mut given = prefetched_beside("");
+        given["hash"] = unreadable;
+        given["locked"]["narHash"] = json!(format!("sha256-{B}"));
+        let asks = Fake {
+            prefetched: Ok(given),
+            ..Fake::vouching()
+        };
+        declined(
+            &repo,
+            &head,
+            &asks,
+            "gave a `hash` that is no hash, beside its `locked.narHash`",
+            &EVERY_ASK,
+        );
+    }
     fs::remove_dir_all(&repo).unwrap();
 }
 

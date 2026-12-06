@@ -79,20 +79,20 @@ fn account(team: &str) -> Account {
     }
 }
 
-/// Slack's lists of the person's conversations: `all` of them, and
-/// those of them that are `direct`.
-pub(super) fn lists(all: &[&str], direct: &[&str]) -> Listed {
-    Listed::new(
-        all.iter().map(|id| (*id).to_owned()),
-        direct.iter().map(|id| (*id).to_owned()).collect(),
-    )
+/// Slack's list of the person's conversations that are `direct`.
+pub(super) fn lists(direct: &[&str]) -> Listed {
+    Listed::new(direct.iter().map(|id| (*id).to_owned()).collect())
 }
 
-/// How Slack sorts the conversations of what waits here: `C2` and `C3`
-/// channels, `D1` one person's direct message, `G1` a group's, `C7` a
-/// group's lettered as a channel is, and `C8` listed nowhere.
+/// What Slack has said the conversations of what waits here are: `C2`
+/// and `C3` channels, `D1` one person's direct message, `G1` a group's,
+/// `C7` a group's lettered as a channel is, and `C8` nothing yet.
 pub(super) fn sorted(id: &str) -> Option<Sort> {
-    lists(&["C2", "C3", "D1", "G1", "C7"], &["D1", "G1", "C7"]).sort(id)
+    match id {
+        "C2" | "C3" => Some(Sort::Channel),
+        "D1" | "G1" | "C7" => Some(Sort::Direct),
+        _ => None,
+    }
 }
 
 /// `units`, each as a unit read here with what it asks.
@@ -155,16 +155,16 @@ fn a_conversation_slack_says_is_direct_is_read_for_no_cell() {
         "slack/harbour/channels/G1",
         "slack/harbour/mentions/U0",
     ]);
-    let listed = lists(&["C2", "D1", "G1"], &["D1", "G1"]);
+    let listed = lists(&["D1", "G1"]);
     let read = sense.read_for_cells(&wants, &listed);
     assert_eq!(
         asked(&mut sense, &read),
         ["C2", "1796497200.000200", "C8"],
-        "those Slack lists as direct are asked nothing of; one it doesn't list is asked \
-         what it is in its turn"
+        "those Slack lists as direct are asked nothing of; any other is asked what it \
+         is in its turn"
     );
     // Slack answers that C7 is a group's direct message.
-    sense.learned.insert("C7".to_owned(), Sort::Direct);
+    sense.sorts.learn("C7", Sort::Direct);
     let c7 = unit("slack/harbour/channels/C7/1796497200.000200");
     assert!(
         sense.answered(&c7, Some(Short::Direct), &mut Vec::new()),
@@ -270,6 +270,61 @@ fn what_waited_before_the_daemon_started_is_counted_and_never_the_newest_told() 
             .map(Value::Object),
         Some(json!({"waiting": 2, "latest": "1796497000.000000", "where": "C3"})),
         "one said from its start on is"
+    );
+}
+
+#[test]
+fn slack_is_asked_what_only_the_newest_message_that_could_be_told_is_in() {
+    let rests = |id: &str| id == "C9";
+    let unsorted = |waits: &Waits, messages: Vec<Raised>| {
+        waits
+            .unsorted(&said(messages), sorted, rests)
+            .map(str::to_owned)
+    };
+    let at = |channel: &str, after: u64| {
+        let stamp = format!("17964972{after:02}.000100");
+        message(channel, &stamp, STARTED + after * 1_000)
+    };
+    let waits = Waits::since(STARTED);
+    assert_eq!(
+        unsorted(&waits, vec![at("C8", 1), at("C5", 2), at("C6", 3)]),
+        Some("C6".to_owned()),
+        "of three Slack has said nothing of, only the newest is asked of"
+    );
+    assert_eq!(
+        unsorted(&waits, vec![at("C8", 1), at("D1", 2), at("C9", 3)]),
+        Some("C8".to_owned()),
+        "a direct message and a conversation at rest are passed over for the next newest"
+    );
+    assert_eq!(
+        unsorted(&waits, vec![at("C8", 1), at("C2", 2)]),
+        None,
+        "beneath a channel's nothing is asked of: the channel's is the one told"
+    );
+    assert_eq!(
+        unsorted(&waits, vec![read(at("C8", 1))]),
+        None,
+        "nor of a message that waits no longer"
+    );
+    assert_eq!(
+        unsorted(
+            &waits,
+            vec![message("C8", "1796496000.000100", STARTED - 1)]
+        ),
+        None,
+        "nor of one said before the daemon started, which is never told"
+    );
+    let mut waits = Waits::since(STARTED);
+    waits.fields(&said(vec![at("C2", 5)]), sorted);
+    assert_eq!(
+        unsorted(&waits, vec![at("C8", 4), at("C2", 5)]),
+        None,
+        "nor of one older than the newest told, which it would never displace"
+    );
+    assert_eq!(
+        unsorted(&waits, vec![at("C2", 5), at("C8", 6)]),
+        Some("C8".to_owned()),
+        "a newer one is asked of"
     );
 }
 
@@ -434,6 +489,13 @@ fn a_stop_ends_the_round_rests_the_asking_and_keeps_the_unit_its_turn() {
         ["C3", "C4", "C5", "C6", "C7", "C8"],
         "a unit that stopped two rounds running is passed over, so the rest have their turns"
     );
+    assert!(
+        sense
+            .refused
+            .contains_key(&unit("slack/harbour/channels/C2")),
+        "and it rests as one Slack wouldn't read, so the rounds after ask the others \
+         without meeting it"
+    );
     assert_eq!(
         answer(&mut sense, &after[..1], None),
         "<5>Slack answers for cells again\n",
@@ -510,49 +572,6 @@ fn a_fault_of_slack_s_own_stops_the_round_and_rests_no_unit() {
         None,
         "an answer that is ok is short of nothing"
     );
-}
-
-#[test]
-fn the_rounds_are_said_in_counts_that_dont_turn_with_which_units_were_asked() {
-    for (wanted, unread, refused, line) in [
-        (
-            0,
-            0,
-            0,
-            "<5>cells sense no unit of Slack, so it is asked nothing for them",
-        ),
-        (
-            1,
-            0,
-            0,
-            "<5>cells sense 1 unit of Slack, read for the node as they change",
-        ),
-        (
-            5,
-            2,
-            0,
-            "<5>cells sense 5 units of Slack: 2 of no unit read here, the rest read for the \
-             node as they change",
-        ),
-        (
-            5,
-            1,
-            2,
-            "<5>cells sense 5 units of Slack: 1 of no unit read here, 2 Slack wouldn't read \
-             with this sign-in, the rest read for the node as they change",
-        ),
-    ] {
-        let round = Round {
-            wanted,
-            unread,
-            refused,
-        };
-        assert_eq!(
-            round.line(),
-            line,
-            "{wanted} wanted, {unread} unread here and {refused} Slack refused"
-        );
-    }
 }
 
 #[test]
@@ -705,8 +724,9 @@ fn the_node_s_refusal_is_said_once_through_rounds_it_comes_and_goes_in() {
     }
     assert_eq!(
         String::from_utf8(notes.clone()).expect("text"),
-        format!("{refusal}\n"),
-        "a refusal met again within the rounds it is kept for is said the once"
+        format!("{refusal}. {STARTS_AGAIN}\n"),
+        "a refusal met again within the rounds it is kept for is said the once, with \
+         where to look first"
     );
     sense.refused_by_the_node(&mut notes, "<4>another reason");
     for _ in 0..FORGETS_AFTER {
@@ -716,8 +736,9 @@ fn the_node_s_refusal_is_said_once_through_rounds_it_comes_and_goes_in() {
     assert_eq!(
         String::from_utf8(notes).expect("text"),
         format!(
-            "{refusal}\n<4>another reason\n<5>the node says what its cells sense of Slack \
-             and takes what is found again\n<4>another reason\n"
+            "{refusal}. {STARTS_AGAIN}\n<4>another reason. {STARTS_AGAIN}\n<5>the node says \
+             what its cells sense of Slack and takes what is found again\n<4>another \
+             reason. {STARTS_AGAIN}\n"
         ),
         "another reason is news, and so is the same one once the node took every round between"
     );
@@ -741,15 +762,15 @@ fn a_refusal_whose_counts_turn_with_the_round_is_one_refusal() {
     sense.refused_by_the_node(&mut notes, &refusal(12, 0));
     assert_eq!(
         String::from_utf8(notes.clone()).expect("text"),
-        format!("{}\n", refusal(3, 2)),
-        "said once, with the counts it first came with"
+        format!("{}. {STARTS_AGAIN}\n", refusal(3, 2)),
+        "said once, with the counts it first came with and where to look first"
     );
     let other = refusal(3, 2).replace("no field name", "no field title");
     sense.refused_by_the_node(&mut notes, &other);
     assert!(
         String::from_utf8(notes)
             .expect("text")
-            .ends_with(&format!("{other}\n")),
+            .ends_with(&format!("{other}. {STARTS_AGAIN}\n")),
         "a reason that differs in more than its numbers is news"
     );
 }

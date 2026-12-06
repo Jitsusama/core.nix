@@ -59,12 +59,87 @@ fn an_answer_about_another_repo_or_commit_needs_a_round() {
     );
 }
 
-// A registry entry to a path, a tarball or another host answers as that
-// type, whatever else its `locked` says.
+// A registry entry to a path, a tarball or a repo kept another way
+// answers as that type, whatever else its `locked` says.
 #[test]
 fn an_answer_about_a_source_that_isnt_githubs_needs_a_round() {
     another_source("source-type", &[("type", json!("path"))], "`type`");
     another_source("source-git", &[("type", json!("git"))], "`type`");
+}
+
+/// What nix 2.35.6 printed on 6 December for `github:edolstra/flake-compat`
+/// at a commit, a user's registry entry sending that repo to itself with
+/// a `host` named: its `hash`, `locked` and `original`, as they were.
+const HOSTED: &str = concat!(
+    r#"{"hash":"sha256-4gtG9iQuiKITOjNQQeQIpoIB6b16fm+504Ch3sNKLd8=","#,
+    r#""locked":{"host":"github.com","lastModified":1673956053,"owner":"edolstra","#,
+    r#""repo":"flake-compat","rev":"35bb57c0c8d8b62bbfd284272c928ceb64ddbde9","#,
+    r#""type":"github"},"original":{"host":"github.com","owner":"edolstra","#,
+    r#""repo":"flake-compat","rev":"35bb57c0c8d8b62bbfd284272c928ceb64ddbde9","#,
+    r#""type":"github"}}"#,
+);
+
+// GitHub's type takes a host, so an entry can keep the owner, the repo
+// and the commit and still send the fetch to a server of its author's:
+// sent to example.org, Nix asked that host for the tarball. A lock may
+// not name a host, a folder or a ref either; the answer is held to no
+// less, so any field beside the four and the time is another source.
+#[test]
+fn an_answer_naming_the_pins_repo_on_another_host_needs_a_round() {
+    let hosted: Value = serde_json::from_str(HOSTED).unwrap();
+    assert_eq!(
+        elsewhere(
+            &hosted["locked"],
+            "edolstra/flake-compat",
+            "35bb57c0c8d8b62bbfd284272c928ceb64ddbde9"
+        ),
+        ["`host`"],
+        "what Nix printed for a repo sent to a host wasn't read as another source"
+    );
+    another_source(
+        "source-host",
+        &[("host", json!("git.example.org"))],
+        "`host`",
+    );
+    another_source("source-ref", &[("ref", json!("main"))], "`ref`");
+    another_source("source-dir", &[("dir", json!("sub"))], "`dir`");
+    another_source(
+        "source-both",
+        &[
+            ("owner", json!("NixOS")),
+            ("host", json!("git.example.org")),
+        ],
+        "`owner`, `host`",
+    );
+    // A field's name is said only where it is a name's letters.
+    another_source(
+        "source-named",
+        &[("merge-net: this head\nneeds no round", json!(1))],
+        "a field of another name",
+    );
+}
+
+// What a registry sent the ask to isn't said back, and nor is the hash
+// of what was there: the source is held before its hash is looked at.
+#[test]
+fn an_answer_about_another_source_has_none_of_its_hash_said() {
+    let (repo, head) = pinned_to_b("source-hash", None);
+    let mut given = prefetched_beside("sha256-words/of/the/registrys");
+    given["locked"]["owner"] = json!("NixOS");
+    let asks = Fake {
+        prefetched: Ok(given),
+        ..Fake::vouching()
+    };
+    let told = ours_alone(&repo, &head, "main", &asks);
+    assert!(
+        matches!(
+            &told,
+            Some(Pinned::Declined(why))
+                if why.contains("isn't the pin's in its `owner`") && !why.contains("words/of")
+        ),
+        "a pin answered about another source was told {told:?}"
+    );
+    fs::remove_dir_all(&repo).unwrap();
 }
 
 #[test]
@@ -79,11 +154,14 @@ fn an_answer_that_names_no_source_needs_a_round() {
             prefetched: Ok(given),
             ..Fake::vouching()
         };
+        // No registry sent it anywhere: Nix laid its answer out otherwise,
+        // as it did on 5 December, and whoever reads the refusal is told so.
         declined(
             &repo,
             &head,
             &asks,
-            "its `locked` isn't the pin's in its `type`, `owner`, `repo`, `rev`",
+            "Nix's prefetch of Jitsusama/mycelium at bbbbbbbbbbbb gave no `locked` naming what \
+             it fetched, so nothing holds it to the source asked for",
             &EVERY_ASK,
         );
     }

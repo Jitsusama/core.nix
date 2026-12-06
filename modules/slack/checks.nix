@@ -245,16 +245,21 @@ onLinux {
       "Of what a machine says of sensing Slack: ${lib.concatStringsSep "; " wrong}."
       (wrong == [ ]);
   # The table a machine that senses Slack gives its node, handed to the
-  # node of the mycelium locked here, started on it, with a line of every
-  # shape and field senses.json says: plain, and at the longest id and
-  # stamp and the largest count the reader hands on (src/sense/unit.rs).
-  # The reader's own cases hold it to senses.json, and its stand-in
+  # node of the mycelium locked here, started on it, with each line as
+  # the reader hands one (a channel's newest, a thread's newest and
+  # replies, what waits on the person alone and with its newest and
+  # where; src/sense/unit.rs and waits.rs) and a line of every shape
+  # with every field senses.json says: plain, and at the longest id and
+  # stamp and the largest count written here. The reader's own cases
+  # hold it to senses.json and to those bounds (src/sense/unit/tests.rs
+  # refuses an id, a stamp and a count one past each), and its stand-in
   # mycelium takes anything, so this is where the grammar meets the
   # mycelium a machine runs: a table the locked node won't start on, a
-  # shape or a field it refuses, or a bound of the reader's past its own
-  # fails here and not on a machine, where a node refusing its table
-  # shuts every unit. Nothing but a stamp, a count or an id leaves for a
-  # cell by the node's own hand too: a line of a field the table doesn't
+  # shape or a field it refuses, a line of some fields and not others
+  # it won't take, or a longest it holds shorter fails here and not on
+  # a machine, where a node refusing its table shuts every unit. Nothing
+  # but a stamp, a count or an id leaves for a cell by the node's own
+  # hand too: a line of a field the table doesn't
   # say, of words where a stamp belongs or of a shape of no unit must be
   # refused, and the node still take a sound line after. No cell wants
   # anything, so a line taken is passed over, which is all a reader's
@@ -310,7 +315,27 @@ onLinux {
           );
           fields = lib.mapAttrs (_: kind: of.${kind}) grammar.fields;
         };
-      sound = map (line plain) grammar.units ++ map (line longest) grammar.units;
+      # A line of UNIT with FIELDS alone, as the reader hands one.
+      said =
+        unit: fields:
+        builtins.toJSON {
+          inherit fields;
+          unit = "slack/acme/${unit}";
+        };
+      handed = [
+        (said "channels/C0123ABCE" { latest = plain.stamp; })
+        (said "channels/C0123ABCF/1796497200.000300" {
+          latest = plain.stamp;
+          replies = plain.count;
+        })
+        (said "mentions/U0123ABCE" { waiting = 0; })
+        (said "mentions/U0123ABCF" {
+          waiting = plain.count;
+          latest = plain.stamp;
+          where = plain.id;
+        })
+      ];
+      sound = handed ++ map (line plain) grammar.units ++ map (line longest) grammar.units;
       one =
         fields:
         builtins.toJSON {

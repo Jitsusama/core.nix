@@ -13,25 +13,26 @@ each found unheld by the rounds after: the unit's line, slant and cut, the
 pair level and then stacked, the thread's numbers and their size, its line
 under the name alone and its names a target tall.
 
-A page's words stay hidden until every face of the families they are set
-in has loaded, and are shown only then, so no word is drawn in no face and
+A page's words stay hidden until every face of the families they are set in
+has loaded, and are shown only then, so no word is drawn in no face and
 moved when its face arrives, which the pixels probe would read as the
-sheet's own shift. So the shift that probe counts isn't held here, only
-its width. A face that doesn't load in WAITED_MS, or fails, refuses the
-page before anything is measured, since words in no face are no width to
-measure; one case spoils a face and one holds one back to show each. The
-wait is Playwright's own, so a face that never arrives ends it rather than
-hanging it, and the check running this ends the whole run should a wait
-ever have no end. One property is set on the page's root after the kit's
-sheets: the voice's softness, to a figure no theme gives, since the theme
-this is built over cuts the voice as it cuts a title and the two couldn't
-be told apart. The kit's path comes from WEB_KIT and the skill's from
-WEB_SKILL, as the check running this sets them, and its browser from
+sheet's own shift. So the shift that probe counts isn't held here, only its
+width. A face that doesn't load in WAITED_MS, or fails, refuses the page
+before anything is measured, since words in no face are no width to measure;
+one case spoils a face and one holds one back to show each. The wait is
+Playwright's own, on the faces themselves, so a face that never arrives ends
+it rather than hanging it, and the check running this ends the whole run
+should a wait ever have no end. One property is set on the page's root after
+the kit's sheets: the voice's softness, to a figure no theme gives, since
+the theme this is built over cuts the voice as it cuts a title and the two
+couldn't be told apart. The kit's path comes from WEB_KIT and the skill's
+from WEB_SKILL, as the check running this sets them, and its browser from
 probe_browser.py, loaded as a plugin.
 """
 
 import os
 import re
+import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -53,19 +54,17 @@ SERVED = {
 # The voice's softness on this test's pages, which is neither a title's nor
 # the words' in any theme, so a part cut as the voice can be told from both.
 VOICE_SOFT = 37
-# How long a page's faces may take to load before the page is refused, and
-# a held face to be asked for: some fifty times what a page takes on an
-# idle machine, where these cases ran at five a second on 6 December 2026.
+# How long a page's faces may take to load before the page is refused:
+# some fifty times what a page takes on an idle machine, where these
+# cases ran at five a second on 6 December 2026.
 WAITED_MS = 10_000
 # How long a case that holds a face back waits for it.
 SHORT_MS = 500
+# How long a held face may take to be asked for, once the page's words
+# have been read. One case shortens it, to show a face no page asks for.
+ASKED_MS = WAITED_MS
 # What a refusal says of a wait that ended by itself.
 ENDED = "no wait was given up"
-# A page that can never say its faces settled: the name ASKED writes is
-# kept false, whatever is written to it.
-NEVER_SETTLED = (
-    '<script>Object.defineProperty(window, "settled", { get: () => false, set() {} })</script>'
-)
 PHONE: ViewportSize = {"width": 390, "height": 844}
 # A window between a phone's and a desk's, where a count's two columns are
 # at their narrowest.
@@ -108,14 +107,14 @@ EDGES = """([selector, words]) => {
   const box = words ? range.getBoundingClientRect() : found.getBoundingClientRect();
   return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
 }"""
-# Asks for every face of the families the page's words are set in, each
-# the first its element names, and gives those families; `window.faces`
-# holds the faces asked for and `window.settled` turns true once each has
-# loaded or failed. Words an element draws before or after itself count as
-# its own, since a number a sheet counts is set in a face its element may
-# not name. A stand-in, there for the moment before a face arrives, is no
-# element's first, and fails where the machine has no face of its own, as
-# the build's sandbox hasn't, so it isn't asked.
+# Asks for every face of the families the page's words are set in, each the
+# first its element names, and gives those families; `window.faces` holds
+# the faces asked for, and a face that fails says so in its status, so what
+# its load would say of that is dropped. Words an element draws before or
+# after itself count as its own, since a number a sheet counts is set in a
+# face its element may not name. A stand-in, there for the moment before a
+# face arrives, is no element's first, and fails where the machine has no
+# face of its own, as the build's sandbox hasn't, so it isn't asked.
 ASKED = """() => {
   const named = (family) => family.split(",")[0].trim().replace(/^["']|["']$/g, "");
   const setIn = new Set();
@@ -131,12 +130,16 @@ ASKED = """() => {
     }
   }
   window.faces = [...document.fonts].filter((face) => setIn.has(named(face.family)));
-  window.settled = false;
-  Promise.allSettled(window.faces.map((face) => face.load())).then(() => {
-    window.settled = true;
-  });
+  for (const face of window.faces) {
+    face.load().catch(() => {});
+  }
   return [...setIn].sort();
 }"""
+# Whether each face asked for has loaded or failed. The faces are read
+# themselves, and no word the page would have to say of them: the case
+# that spoils a face holds that one failed and the rest loaded end the
+# wait, and the case that holds one back that one loading doesn't.
+LANDED = '() => window.faces.every((face) => face.status !== "loading")'
 # Shows the words, and gives how each face asked for ended: loaded, failed
 # as "error", or still "loading".
 SHOWN = """() => {
@@ -173,10 +176,14 @@ def opened(
     face of one didn't load in `waited_ms`. `spoiled` names a file under
     kit/ to answer with bytes that are no face, as a face that arrives and
     can't be drawn, and `held` the faces to leave unanswered, as faces
-    that never arrive. Gives the addresses refused, empty as this returns, which
-    grows should the page, once shown, ask for more.
+    that never arrive. The wait for a held face starts once one has been
+    asked for; where none is in ASKED_MS the case itself is at fault, and
+    fails as pytest's own failure rather than as a page refused, so a case
+    that expects a refusal can't take it for one. A `waited_ms` of nothing
+    is refused before a page opens. Gives the addresses refused, empty as
+    this returns, which grows should the page, once shown, ask for more.
     """
-    assert min(waited_ms, WAITED_MS) > 0, "a wait of no length is a wait with no end to Playwright"
+    assert waited_ms > 0, "a wait of no length is a wait with no end to Playwright"
     links = "".join(f'<link rel="stylesheet" href="kit/{sheet}">' for sheet in SHEETS)
     told_apart = f"<style>:root {{ --voice-soft: {VOICE_SOFT}; }}</style>"
     page = (
@@ -210,12 +217,14 @@ def opened(
         # The wait starts once a held face has been asked for, so how long
         # a busy host takes to ask is no part of it.
         try:
-            with tab.expect_request(lambda asked: held_back(asked.url, held), timeout=WAITED_MS):
+            with tab.expect_request(lambda asked: held_back(asked.url, held), timeout=ASKED_MS):
                 set_in = tab.evaluate(ASKED)
         except Late:
             pytest.fail(
-                f"the page asked for no face held back in {WAITED_MS} ms, so nothing was shown"
-                f" to never arrive: its words are set in none of {', '.join(sorted(held))}"
+                f"none of the faces held back ({', '.join(sorted(held))}) was asked for in"
+                f" {ASKED_MS} ms of the page's words being read, so nothing was shown to never"
+                f" arrive; left unanswered before: {', '.join(unanswered) or 'nothing'}. With"
+                " nothing left, the page's words are set in none of them"
             )
     else:
         set_in = tab.evaluate(ASKED)
@@ -223,7 +232,7 @@ def opened(
     # rest, beside what Playwright said of the wait it gave up.
     gave_up = ENDED
     try:
-        tab.wait_for_function("() => window.settled", timeout=waited_ms)
+        tab.wait_for_function(LANDED, timeout=waited_ms)
     except Late as late:
         gave_up = late.message.splitlines()[0]
     faces = tab.evaluate(SHOWN)
@@ -247,12 +256,9 @@ def opened(
         " Chromium was given no FONTCONFIG_FILE (checks.nix). One still loading never arrived;"
         f" this test left unanswered: {', '.join(unanswered) or 'nothing'}"
     )
-    # A wait given up though every face loaded is a page that never said
-    # its faces had settled, and each page would wait its longest unseen.
-    assert gave_up == ENDED, (
-        f"every face loaded, yet the wait for them was given up ({gave_up}): the page never said"
-        " its faces had settled, or on a starved host the last landed just after the wait"
-    )
+    # A wait given up with every face loaded is a last face that landed
+    # between the wait and this reading: the words are in their faces, so
+    # the page stands.
     return refused
 
 
@@ -500,11 +506,16 @@ def test_a_page_is_refused_when_its_words_are_set_in_no_face_of_the_kits(tab: Pa
         opened(tab, sample() + '<p style="font-family: Nowhere">words in no face</p>')
 
 
-def test_a_page_is_refused_when_it_never_says_its_faces_settled(tab: Page) -> None:
-    # The wait is the longest, as any page's is, so a busy host's faces
-    # are in before it is given up and the refusal is this one.
-    with pytest.raises(AssertionError, match=r"every face loaded, yet .*Timeout \d+ms exceeded"):
-        opened(tab, sample() + NEVER_SETTLED)
+def test_a_case_fails_when_no_face_it_holds_back_is_asked_for(
+    tab: Page, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    held = "fonts/held-by-no-page.woff2"
+    monkeypatch.setattr(sys.modules[__name__], "ASKED_MS", SHORT_MS)
+    # The words are the case's own, and the failure pytest's, which no
+    # case that expects a page refused would take for a refusal.
+    said = rf"\({re.escape(held)}\) was asked for in {SHORT_MS} ms .* before: nothing\."
+    with pytest.raises(pytest.fail.Exception, match=said):
+        opened(tab, sample(), held=frozenset({held}))
 
 
 def test_a_wait_of_no_length_is_refused_before_a_page_opens(tab: Page) -> None:

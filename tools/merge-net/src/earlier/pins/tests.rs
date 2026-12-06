@@ -8,6 +8,7 @@ use super::*;
 use crate::tests::git_in;
 
 mod hash;
+mod said;
 mod source;
 
 const A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
