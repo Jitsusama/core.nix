@@ -184,6 +184,20 @@ fn out_of_reach(linked: Option<&crate::facts::Machine>) -> bool {
     linked.is_some_and(|one| one.state != crate::facts::Readiness::Ready && one.heard.is_unheard())
 }
 
+/// Gives machine `to` a seat on `quest` for a carry of it this node
+/// asks `from`'s node to make.
+///
+/// # Errors
+///
+/// Never yet.
+pub fn seat_for_asked(
+    _shares: &Places,
+    (_quest, _from): (&str, &str),
+    _to: &crate::facts::Machine,
+) -> Result<(), String> {
+    Ok(())
+}
+
 impl Hands for Through {
     fn machines(&mut self) -> Result<Vec<String>, String> {
         match self.ask(&Request::Machines)? {
@@ -2255,6 +2269,93 @@ mod tests {
             "a handover holding a login is refused a room, as a worker, naming it"
         );
         assert!(!places.given("osprey", quest), "and nothing is given");
+    }
+
+    // A session carried from one room to another writes its quest's
+    // record where it lands, and the node that asked the carry takes
+    // nothing a worker says of a quest it wasn't given.
+    #[test]
+    fn a_carry_asked_of_another_node_seats_the_worker_it_goes_to() {
+        use super::{Places, seat_for_asked};
+        use crate::declared::Declared;
+        use crate::facts;
+        let dir = tempfile::tempdir().expect("places");
+        let places = Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        let quest = "QEST-20261115-HARBOR";
+        let named = |name: &str| facts::measure(name, &facts::Sources::nowhere());
+        // Lent by a provider's link, as a room is, and named by its node.
+        let room = |name: &str| facts::Machine {
+            worker: true,
+            held_for: facts::HeldFor::Agents,
+            declared: Some(Declared {
+                costs_money: true,
+                ..Declared::default()
+            }),
+            ..named(name)
+        };
+        let asked = (quest, "tern");
+
+        seat_for_asked(&places, asked, &room("osprey")).expect("seated");
+        assert!(
+            places.given_a_seat("osprey", quest),
+            "a room is served only what it was given, so it is given a seat on the quest \
+             a carry asked of another node brings it, and what its session writes comes back"
+        );
+
+        // By hand: with the check for a worker dropped, this leg fails.
+        seat_for_asked(&places, asked, &named("wren")).expect("nothing to give");
+        assert!(
+            !places.given("wren", quest),
+            "one of the person's own is served every quest, so it is given none"
+        );
+
+        // By hand: with one that takes no carries seated as any worker
+        // is, this leg fails.
+        let takes_none = facts::Machine {
+            worker: true,
+            ..named("crane")
+        };
+        seat_for_asked(&places, asked, &takes_none).expect("nothing to give");
+        assert!(
+            !places.given("crane", quest),
+            "a worker that takes no carries is refused the carry by the node asked, \
+             so no seat is left with it"
+        );
+
+        places.give("heron", quest).expect("given to read");
+        seat_for_asked(&places, asked, &room("heron")).expect("seated");
+        assert!(
+            places.given_a_seat("heron", quest),
+            "a room given the quest only to read is given the seat too"
+        );
+
+        places
+            .give_to_write("egret", quest)
+            .expect("given to write");
+        seat_for_asked(&places, asked, &room("egret")).expect("left as it stands");
+        assert!(
+            places.given_to_write("egret", quest),
+            "a room given the quest whole keeps it whole, a seat being less"
+        );
+
+        // No folder can be made under a file, so the mark can't be.
+        fs::remove_dir_all(places.state.join("given")).expect("the gifts taken away");
+        fs::write(places.state.join("given"), "").expect("a file where the gifts go");
+        let refused = seat_for_asked(&places, asked, &room("osprey"))
+            .expect_err("a seat that can't be marked refuses the carry");
+        assert!(
+            refused.starts_with(&format!(
+                "{quest} couldn't be given to osprey as a seat, so what a session carried \
+                 there wrote of it wouldn't come back here, and nothing is asked of tern; \
+                 carry again once it can be: "
+            )),
+            "said before anything is asked, with what to do: {refused}"
+        );
     }
 
     // 8855BD77's council (23 November): hands made once the session was
