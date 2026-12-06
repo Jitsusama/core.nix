@@ -40,6 +40,19 @@ fn told_every(every: u64) -> Machine {
     machine
 }
 
+/// Has a round of `machine` read, for home's cells, a program that
+/// puts a folder where the count's draft goes: a count kept as the
+/// round began can't be kept as it ends.
+fn spoiled_as_it_reads(machine: &mut Machine) {
+    machine.wants("home", &[TERN]);
+    let spoils = machine.at("spoils");
+    executable(
+        &spoils,
+        "#!/bin/sh\ncat > /dev/null\nmkdir \"$(dirname \"$0\")/state/silent.json.new\"\n",
+    );
+    machine.reads("git.example", vec![spoils], None);
+}
+
 /// What a round for home and work at `now` fell short by, and its
 /// notes.
 fn round_at(machine: &Machine, now: u64) -> (Option<String>, String) {
@@ -152,6 +165,10 @@ fn only_a_node_mycelium_says_gave_no_answer_may_be_starting() {
     for gone in [
         "1 mycelium: no node answers at /run/work.sock: no such file",
         "1 mycelium: the node at /run/work.sock didn't answer within 4s",
+        // As it says a hang-up at the node's own socket, naming none,
+        // and at a worker socket, naming it.
+        "1 mycelium: the node hung up before it answered",
+        "1 mycelium: the node at /run/work.sock hung up before it answered",
         "1 mycelium: the node at /run/work.sock hung up unanswered: reset",
         "1 mycelium: the node at /run/work.sock hung up before it read the ask whole: reset",
     ] {
@@ -167,6 +184,8 @@ fn only_a_node_mycelium_says_gave_no_answer_may_be_starting() {
         // quoted from something else, or said of something else.
         "1 mycelium: the node refused it: a change is titled the node at CI hung up again",
         "1 mycelium: it was told that no node answers at /run/work.sock",
+        "1 mycelium: it was told that the node hung up before it answered",
+        "1 mycelium: the node hung upon its own word",
         "1 mycelium: the node at /run/work.sock answered what can't be read",
         "1 no node answers at /run/work.sock: refused",
         // And not on the line the round says, which is its first.
@@ -193,17 +212,12 @@ fn only_a_node_mycelium_says_gave_no_answer_may_be_starting() {
 }
 
 #[test]
-fn the_words_of_no_answer_count_only_after_the_socket_and_from_a_plain_failure() {
+fn the_words_of_no_answer_count_only_straight_after_the_socket() {
     for other in [
         // Said of the node at its socket, but further on than where
         // mycelium says a node gave none: of something else.
         "1 mycelium: the node at /run/work.sock refused it: its store hung up again",
         "1 mycelium: the node at /run/work.sock answered that it didn't answer within 4s",
-        // As mycelium says a node gave none, but not ending as it
-        // ends then, on 1: a mycelium that ends otherwise met
-        // something else, whatever it had written.
-        "64 mycelium: no node answers at /run/work.sock: refused",
-        "70 mycelium: the node at /run/work.sock didn't answer within 4s",
         // A socket is read up to its first space, so one whose path
         // holds a space is read as said of something else.
         "1 mycelium: the node at /run/my node/work.sock hung up unanswered: reset",
@@ -214,8 +228,8 @@ fn the_words_of_no_answer_count_only_after_the_socket_and_from_a_plain_failure()
         assert_eq!(
             (outcome.short().as_deref(), outcome.starting),
             (SHORT, names(&[])),
-            "{other}: only mycelium's plain failure, saying straight after the socket \
-             that its node gave no answer, is a node that may be starting: {notes}"
+            "{other}: only mycelium saying straight after the socket that its node gave \
+             no answer is a node that may be starting: {notes}"
         );
     }
 }
@@ -328,16 +342,7 @@ fn a_round_that_ran_long_lets_no_silence_go_by_its_own_length() {
 fn a_silence_that_cant_be_held_to_the_rounds_end_is_given_no_time_after_all() {
     let mut machine = told_every(60);
     machine.ran = Duration::from_secs(1);
-    machine.wants("home", &[TERN]);
-    // A program that, while the round reads, puts a folder where the
-    // count's draft goes: kept as the round began, it can't be kept as
-    // the round ends.
-    let spoils = machine.at("spoils");
-    executable(
-        &spoils,
-        "#!/bin/sh\ncat > /dev/null\nmkdir \"$(dirname \"$0\")/state/silent.json.new\"\n",
-    );
-    machine.reads("git.example", vec![spoils], None);
+    spoiled_as_it_reads(&mut machine);
 
     let (short, notes) = round_at(&machine, 1000);
 
@@ -353,6 +358,35 @@ fn a_silence_that_cant_be_held_to_the_rounds_end_is_given_no_time_after_all() {
              as a start after all"
         ),
         "and the round says why: {notes}"
+    );
+}
+
+#[test]
+fn a_count_kept_anew_that_cant_be_held_to_the_rounds_end_takes_back_no_start() {
+    let mut machine = told_every(60);
+    machine.ran = Duration::from_secs(1);
+    fs::write(machine.at("state/silent.json"), "{\"work\": ").expect("half a file");
+    spoiled_as_it_reads(&mut machine);
+
+    let (short, notes) = round_at(&machine, 1000);
+
+    assert_eq!(
+        short.as_deref(),
+        SHORT,
+        "a count that can't be read gives no silence any time: {notes}"
+    );
+    assert!(
+        notes.contains("silent.json couldn't be read, so no node's silence is taken as a start")
+            && notes.contains(
+                "silent.json couldn't be kept as the round ended, so no node's silence is \
+                 taken as a start: "
+            ),
+        "the round says both that it couldn't read the count and that it couldn't hold \
+         the one it kept anew to its end: {notes}"
+    );
+    assert!(
+        !notes.contains("after all"),
+        "and takes back no start, having given none: {notes}"
     );
 }
 
@@ -483,6 +517,11 @@ fn a_silence_that_cant_be_kept_is_given_no_time() {
                 && !notes.contains("couldn't be read")
                 && notes.ends_with(&unsaid("")),
             "at {now}: {notes}"
+        );
+        assert!(
+            !notes.contains("as the round ended"),
+            "at {now}: and the round's end is handed no count to hold, so it says \
+             nothing of one: {notes}"
         );
     }
 }
