@@ -18,6 +18,16 @@ a module of `tests.rs` that shares its helpers:
   together each take their own, a unit two records take moves at
   the count of the last, a move no record took wakes no wait, and
   counts that rest as no map of whole numbers are counts of none.
+- `rooms.rs`: what a room is told of the units its own cells sense.
+  Only the node's own process is answered, as a link it keeps asks;
+  a room is told each held unit beneath those it asks that moved
+  after its count, lowest first, with the count to ask after next,
+  and all where its count is past the node's; a unit the table
+  doesn't open to every cell is said shut and nothing of it told; an
+  ask of what is no unit of its source, of more units than one names
+  or before the table is read is refused, saying why and no unit
+  back; and an answer is cut to its most lines and its longest line,
+  saying the count its last line moved at.
 - `sources.rs`: a source the machine's table says. A line is held to
   the table's kinds, one outside them refused whole and said once with
   a count; what rested is taken up again only under a table that
