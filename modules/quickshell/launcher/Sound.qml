@@ -612,7 +612,7 @@ Provider {
     // a device's key too, but holds devices, not parts, and says where it's
     // from.
     readonly property var watched: {
-        const steps = launcher && launcherOpen ? launcher.held ?? [] : [];
+        const steps = launcher && openHere() ? launcher.held ?? [] : [];
         const last = steps.length > 0 ? steps[steps.length - 1].row : null;
         if (!last || last.from)
             return null;
@@ -826,7 +826,7 @@ Provider {
     // recording from it, by the device's node's name, or "". How nodes keep
     // time is watched only while one shows, since the sound server measures
     // every cycle while it's watched.
-    readonly property string timedDevice: timedBy(launcher !== null && launcherOpen
+    readonly property string timedDevice: timedBy(launcher !== null && openHere()
         && launcher.drawerOut ? String(launcher.selected?.key ?? "") : "", devices)
 
     // Which of the devices the row by this key times, by its node's name,
@@ -1295,7 +1295,7 @@ Provider {
     // Whether Choose by Ear's step is held, so leaving it, by Escape or by
     // closing the launcher, discards the trial (ByEar.leaving).
     readonly property bool choosing: {
-        const steps = launcher && launcherOpen ? launcher.held ?? [] : [];
+        const steps = launcher && openHere() ? launcher.held ?? [] : [];
         return steps.some(step => String(step?.row?.key ?? "").endsWith(":by-ear"));
     }
     onChoosingChanged: {

@@ -108,8 +108,8 @@ Scope {
     // to its change, which Qt tells after everything bound to it has run,
     // and nothing else may write it. The launcher's
     // own handler runs before any source, as it always did, so through it
-    // a binding that reads this beside something the handler moves still
-    // says the old state where it said the new.
+    // this still says the old state: read alone that harms nothing, and
+    // beside something else that must hold, a binding asks openHere.
     readonly property var launcherTurn: ({ from: 0 })
     readonly property bool launcherOpen: {
         launcherTurn.from = KeyTimes.now();
@@ -122,6 +122,24 @@ Scope {
         }
     }
     Component.onCompleted: launcherOpenChanged.connect(provider.launcherTurned)
+    // Whether the launcher is open and this source has followed it there,
+    // for a binding that needs something else to hold beside it (a step
+    // held, a drawer out, a row selected). As the launcher shuts, its own
+    // handler and each source made before this one run while
+    // `launcherOpen` still says open, and move what such a binding reads
+    // beside it: read with `launcherOpen` alone it would say, shutting,
+    // what it never said on the launcher's own open, as Agents' landing
+    // drawn naming a row Joel never drew, which marks it read. So this
+    // says shut as soon as the launcher does, as that binding on the
+    // launcher's open did, and open only once the source has followed, so
+    // what it then does is still felt as the source's. A function, since
+    // a property here would be told in its own place and be as late; and
+    // it reads `launcherOpen` first, shut or not, so the binding asking is
+    // the one that gives that its place, as one reading it alone would.
+    function openHere() {
+        const followed = provider.launcherOpen;
+        return provider.launcher?.open === true && followed;
+    }
     // Work run and felt as "<its name> <what>", giving what it gives and
     // throwing what it throws. A launcher that feels nothing, as a test's
     // stand-in, just has it run.

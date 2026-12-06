@@ -566,7 +566,7 @@ Provider {
 
         interval: 1000
         repeat: true
-        running: provider.profileAsked && provider.launcherOpen
+        running: provider.profileAsked && provider.openHere()
         // Forgotten once running has settled, since running reads profileAsked
         // and clearing it while running changes is a binding loop.
         onRunningChanged: {

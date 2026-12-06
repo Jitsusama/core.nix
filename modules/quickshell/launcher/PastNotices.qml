@@ -638,7 +638,7 @@ Provider {
     Binding {
         target: Notices
         property: "gathered"
-        value: provider.launcher !== null && provider.launcherOpen
+        value: provider.launcher !== null && provider.openHere()
             && provider.launcher.held.some(step => step.row.from === provider
                 || step.row.gathers === true)
     }

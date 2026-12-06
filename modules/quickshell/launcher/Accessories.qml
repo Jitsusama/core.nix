@@ -94,7 +94,7 @@ Provider {
     // heard.
     readonly property bool looksNearby: {
         const launcher = provider.launcher;
-        return on && launcher !== null && (provider.launcherOpen
+        return on && launcher !== null && (provider.openHere()
             && (launcher.held ?? []).some(step => step.row.key === "bluetooth:nearby")
             || terminalLooks);
     }
@@ -832,7 +832,7 @@ Provider {
     // there, and never otherwise.
     readonly property var looking: {
         const launcher = provider.launcher;
-        if (!launcher || !provider.launcherOpen || launcher.held.length === 0)
+        if (!launcher || !provider.openHere() || launcher.held.length === 0)
             return null;
         const row = launcher.held[launcher.held.length - 1].row;
         if (row.from !== undefined && row.from !== provider)
@@ -842,7 +842,7 @@ Provider {
         const shown = row.device ?? null;
         return shown && shown.connected ? shown : null;
     }
-    readonly property bool answering: launcher !== null && launcherOpen
+    readonly property bool answering: launcher !== null && openHere()
         && launcher.held.length === 0 && launcher.answer?.live === provider
 
     function verbs(device) {

@@ -249,7 +249,7 @@ Provider {
     // Whether a light's answer shows, out at the top, which the launcher
     // asks again as the light moves, so what follows the room moves as it
     // does.
-    readonly property bool lightShown: launcher !== null && launcherOpen
+    readonly property bool lightShown: launcher !== null && openHere()
         && (launcher.held ?? []).length === 0 && launcher.answer?.live === provider
 
     // What the light's rows inside the screen holding it say, the

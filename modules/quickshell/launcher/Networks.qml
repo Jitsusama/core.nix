@@ -810,7 +810,7 @@ Provider {
     // whether one is: stepped into, one of its parts, or the cards on a
     // cable asked alone.
     readonly property var connections: (links ?? []).map(link => `networks:${link.name}`)
-    readonly property bool watching: launcher !== null && launcherOpen
+    readonly property bool watching: launcher !== null && openHere()
         && ((launcher.held ?? []).some(step => cableHeld(step.row))
             || ((launcher.held ?? []).length === 0 && cableHeld(launcher.answer)))
 

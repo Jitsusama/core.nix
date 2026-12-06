@@ -279,12 +279,29 @@ ShellRoot {
         }
     }
 
+    // A source whose binding needs more of the launcher than its open to
+    // hold, asked as sources ask it.
+    Component {
+        id: besides
+
+        Launcher.Provider {
+            readonly property bool direct: launcher?.open === true
+            readonly property string drawn: openHere() ? launcher.row : "none"
+            readonly property bool rows: wanted
+        }
+    }
+
     // A launcher that wants a source's rows only while it's open, as the
-    // launcher's own `wants` reads its `open`.
+    // launcher's own `wants` reads its `open`, and whose own handler, run
+    // before any source hears, moves its row as it shuts, as the
+    // launcher's moves what it holds.
     QtObject {
         id: openWants
 
         property bool open: false
+        property string row: "first"
+
+        onOpenChanged: row = open ? "first" : "other"
 
         function wants(source) {
             return open;
@@ -548,14 +565,26 @@ ShellRoot {
             made.destroy();
             return told.join(", ");
         };
+        const first = order(drawnFirst);
         Expect.expect("a source that reads the launcher's open first follows it before wanted",
-            order(drawnFirst) === "direct true, drawn true, wanted true, direct false, "
+            first === "direct true, drawn true, wanted true, direct false, "
                 + "drawn false, wanted false",
-            order(drawnFirst));
-        Expect.expect("and one that reads wanted first follows it after, as its own did",
-            order(wantedFirst) === "wanted true, direct true, drawn true, wanted false, "
+            first);
+        const second = order(wantedFirst);
+        Expect.expect("and one that reads wanted first follows it after",
+            second === "wanted true, direct true, drawn true, wanted false, "
                 + "direct false, drawn false",
-            order(wantedFirst));
+            second);
+        // A binding that needs more than the open to hold says shut as the
+        // launcher does, though the launcher's own handler moved its row
+        // first: it never draws the row moved to, as it would reading
+        // `launcherOpen` alone, which still said open then. Opening, it
+        // holds its place before `wanted` all the same.
+        const beside = order(besides);
+        Expect.expect("a binding needing more than the open says shut as the launcher does",
+            beside === "direct true, drawn first, wanted true, drawn none, direct false, "
+                + "wanted false",
+            beside);
         displays.felt("unheard", () => 1);
         theLauncher.open = true;
         const unheard = displays.launcherOpen;

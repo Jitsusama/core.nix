@@ -110,7 +110,7 @@ Provider {
             return false;
         if (terminalLooks)
             return true;
-        if (!provider.launcherOpen)
+        if (!provider.openHere())
             return false;
         const held = launcher.held ?? [];
         if (held.length > 0)
@@ -426,7 +426,7 @@ Provider {
         if (!launcher)
             return "";
         const network = row => row?.key === `wifi:${row?.network}`;
-        const open = provider.launcherOpen;
+        const open = provider.openHere();
         const step = open ? launcher.held.find(step => network(step.row)) : undefined;
         const walked = step?.row ?? (launcher.terminalSees?.walked ?? []).find(network);
         if (walked)
@@ -446,7 +446,7 @@ Provider {
     // The network whose row is selected, joined or not, so its parts are
     // ready by the time it's stepped into.
     readonly property string selected: {
-        const at = provider.launcherOpen ? provider.launcher?.selected : null;
+        const at = provider.openHere() ? provider.launcher?.selected : null;
         return at?.key === `wifi:${at?.network}` ? at.network : "";
     }
 
@@ -455,7 +455,7 @@ Provider {
     // key draws them in its own frame rather than a round trip on ("→
     // Network" took 112 ms on 2026-11-13, wifid telling it 46 ms after the
     // key's work).
-    readonly property string joinedAhead: on && provider.launcherOpen
+    readonly property string joinedAhead: on && provider.openHere()
         ? Wifi.joined?.network ?? "" : ""
 
     // The networks wifid is told are ahead, so it reads their links and

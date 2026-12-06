@@ -282,7 +282,7 @@ Provider {
 
     // While the time here is shown, as the answer or a step held in it,
     // it's asked again each second, so its figures count; never for a key.
-    readonly property bool shown: launcher !== null && launcherOpen
+    readonly property bool shown: launcher !== null && openHere()
         && (launcher.answer?.live === provider
             || (launcher.held ?? []).some(step => step.row?.live === provider))
 
@@ -296,7 +296,7 @@ Provider {
     // While home or the time here is shown, chrony's keeping is watched,
     // so stepping into Clock or Servers finds it there; never while the
     // launcher is closed or elsewhere.
-    readonly property bool keepingWatched: launcher !== null && launcherOpen
+    readonly property bool keepingWatched: launcher !== null && openHere()
         && (launcher.atHome === true || shown)
     onKeepingWatchedChanged: Timekeeping.watching += keepingWatched ? 1 : -1
 

@@ -494,7 +494,7 @@ Provider {
     LazyLoader {
         id: entries
 
-        active: provider.entryWanted !== "" && provider.launcherOpen
+        active: provider.entryWanted !== "" && provider.openHere()
 
         Daemon {
             socket: `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/programs.sock`
@@ -817,7 +817,7 @@ Provider {
     LazyLoader {
         id: trees
 
-        active: provider.treesWanted.length > 0 && provider.launcherOpen
+        active: provider.treesWanted.length > 0 && provider.openHere()
 
         Daemon {
             socket: `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/machine.sock`

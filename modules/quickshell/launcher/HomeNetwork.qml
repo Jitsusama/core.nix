@@ -53,7 +53,7 @@ Provider {
 
     // While the place, or anything in it, is open, the daemon is held to
     // read eero every 30 seconds (Eero.qml), and never otherwise.
-    readonly property bool looking: launcher !== null && launcherOpen
+    readonly property bool looking: launcher !== null && openHere()
         && (launcher.held ?? []).some(step => step.row.from === provider)
     onLookingChanged: Eero.watching = looking
 

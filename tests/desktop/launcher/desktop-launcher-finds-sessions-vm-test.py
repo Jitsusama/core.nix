@@ -61,6 +61,8 @@ LIGHTHOUSE = "A quest of its own & whole"
 IN_SESSIONS = "kitten @ --to unix:$XDG_RUNTIME_DIR/pi-sessions/kitty.sock launch --type=os-window"
 # The sessions' kitty's own process, by the socket it listens on.
 SESSIONS_KITTY = "pi-sessions/kitty[.]sock"
+# A wait until the sessions' kitty listens, cut by the ask it's run in.
+SESSIONS_LISTEN = "until [ -S $XDG_RUNTIME_DIR/pi-sessions/kitty.sock ]; do sleep 1; done"
 
 
 # Each test closes the launcher after it, so one failing with it open fails alone.
@@ -1682,18 +1684,19 @@ def test_agents_reopens_each_session_where_it_sat_though_joel_opens_a_terminal(
     finally:
         desktop.as_account(
             f"{sessions_kitty.format('CONT')}; rm -f $XDG_RUNTIME_DIR/pi-stays;"
-            " pkill -f 'sleep 60[0]'; true"
+            " pkill -f 'sleep 60[0]'; rm -rf ~/first ~/second ~/third; true"
         )
         kept(desktop, "~/.local/state/pi/restore.json", {"v": 1, "boot": boot, "sessions": []})
-        desktop.as_account("rm -rf ~/first ~/second ~/third")
         # The sessions' kitty held still here is started afresh, so no later
         # session opens in it, and by its unit, which answers only once the
         # old one is gone and the new one started: ended by a signal and
         # left, it was still leaving on a loaded builder as the next
         # subtest asked for its session, took it, opened its window and
-        # went with it, in 10 of the net's 32 runs (2026-12-06). Last here,
-        # so a restart that fails skips no tidying.
-        desktop.as_account("systemctl --user restart sessions-kitty")
+        # went with it, in 10 of the net's 32 runs (2026-12-06). The unit
+        # is active before its kitty listens, and a session asked of no
+        # socket waits some 17 s and is not asked again, so the socket is
+        # waited for here. Last, so a restart that fails skips no tidying.
+        desktop.as_account(f"systemctl --user restart sessions-kitty && {SESSIONS_LISTEN}")
 
 
 def test_a_session_opens_in_the_agents_slice(desktop: Desktop) -> None:

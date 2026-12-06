@@ -610,7 +610,7 @@ Provider {
 
     // While one of its answers is shown, each load tells it, so its figures
     // move.
-    readonly property bool shown: launcher !== null && launcherOpen && launcher.held.length === 0
+    readonly property bool shown: launcher !== null && openHere() && launcher.held.length === 0
         && launcher.answer?.live === provider
 
     Connections {
