@@ -5,7 +5,7 @@
 //! under the sibling's name, and keeps half of its day for its own
 //! sessions.
 
-use super::apart::{call, hands, relay_at, said};
+use super::apart::{call, hands, relay_answering, relay_at, said};
 use super::*;
 
 /// How the kernel tells of the asker in [`a_room`], a link's end as a
@@ -80,25 +80,44 @@ fn a_room(dir: &Path, asker: &str, requests: u64) -> Shared<Memory> {
     shared
 }
 
-/// What skiff's node first answers a model call asked of it on its
-/// socket for `sibling`, a room beside it, by the process [`a_room`]
-/// tells of.
-async fn lent_beside(shared: &Shared<Memory>, sibling: &str) -> Value {
+/// What skiff's node answers a lend asked of it on its socket, a line
+/// each, and the half that asked it, which lets the lend go once
+/// dropped.
+type Answering = (
+    tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
+    tokio::net::unix::OwnedWriteHalf,
+);
+
+/// Asks skiff's node on its socket for `lend` for `sibling`, a room
+/// beside it, as the process [`a_room`] tells of.
+async fn asked_beside(shared: &Shared<Memory>, sibling: &str, lend: Lend) -> Answering {
     let (ours, nodes) = UnixStream::pair().expect("a pair of sockets");
     tokio::spawn(serve(nodes, shared.clone()));
     let (reading, mut writing) = ours.into_split();
-    let asked = json!({"LendBeside": {"from": sibling, "lend": call()}});
+    let asked = json!({"LendBeside": {"from": sibling, "lend": lend}});
     writing
         .write_all(format!("{asked}\n").as_bytes())
         .await
         .expect("the link's end asks it");
-    let mut lines = BufReader::new(reading).lines();
-    let line = tokio::time::timeout(PATIENCE, lines.next_line())
+    (BufReader::new(reading).lines(), writing)
+}
+
+/// What skiff's node answers next of the lend `answering` asked.
+async fn next_of(answering: &mut Answering) -> Value {
+    let line = tokio::time::timeout(PATIENCE, answering.0.next_line())
         .await
         .expect("the node answers in time")
         .expect("the connection holds")
         .expect("a line");
     serde_json::from_str(&line).expect("a line of JSON")
+}
+
+/// What skiff's node first answers a model call asked of it on its
+/// socket for `sibling`, a room beside it, by the process [`a_room`]
+/// tells of.
+async fn lent_beside(shared: &Shared<Memory>, sibling: &str) -> Value {
+    let mut answering = asked_beside(shared, sibling, call()).await;
+    next_of(&mut answering).await
 }
 
 /// The status of the head `lent` is, and nothing where it is no head.
@@ -182,6 +201,10 @@ async fn a_rooms_node_lends_a_room_beside_it_of_its_hand_when_a_links_end_asks()
     let lent = lent_beside(&shared, "tern").await;
     let (status, why) = refusal_of(&lent).unwrap_or_else(|| panic!("a refusal, not {lent}"));
     assert_eq!(status, 503, "its relay can't be reached: {why}");
+    assert!(
+        why.starts_with("this machine's model relay isn't answering"),
+        "said by skiff's own hand, which borrows it of nobody for tern: {why}"
+    );
     assert_eq!(
         counted(dir.path()),
         json!({"skiff": 1, "tern": 1}),
@@ -358,4 +381,166 @@ async fn a_room_beside_cut_off_is_refused_and_one_lent_is_named_in_the_lends_lin
         json!({"skiff": 330, "tern": 330}),
         "settled to what it was charged, $0.00033, under both names"
     );
+}
+
+// Council 000037 (F1, F9, F18, F24): a cut looked at the room beside
+// only before its ask went upstream, so `mycelium lend cut` of a room
+// beside left a model's stream it was being answered running to its
+// end, charged whole, where PROTOCOL.md says a cut ends each lend being
+// answered within a second.
+#[tokio::test]
+async fn a_room_beside_cut_off_while_its_answer_streams_has_it_ended_short() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = a_room(dir.path(), SSHDS_CHILD, 4);
+    // A relay whose answer begins and never ends, as a model's stream.
+    let slow = dir.path().join("slow");
+    fs::create_dir_all(&slow).expect("the slow relay's folder is made");
+    let begun = "HTTP/1.1 200 OK\r\ntransfer-encoding: chunked\r\n\r\n5\r\nhello\r\n";
+    relay_answering(&slow.join("relay.sock"), begun.to_owned());
+    shared
+        .handed
+        .hand(hands(&slow, 4))
+        .expect("a lend through the slow relay is taken");
+
+    let mut answering = asked_beside(&shared, "tern", call()).await;
+    let head = next_of(&mut answering).await;
+    assert_eq!(head_of(&head), Some(200), "its answer begins: {head}");
+    let body = next_of(&mut answering).await;
+    assert!(body.get("Body").is_some(), "and streams: {body}");
+
+    let cut = crate::lend::lender::Cut::Machine("tern".to_owned());
+    crate::lend::lender::cut(&dir.path().join("own"), &cut).expect("tern is cut off");
+
+    let ended = next_of(&mut answering).await;
+    assert_eq!(
+        refusal_of(&ended),
+        Some((403, "tern is cut off from this machine's lend")),
+        "the cut ends what tern was being answered: {ended}"
+    );
+}
+
+// Council 000037 (F2, F14, F17): the half was weighed on what the day
+// held before the lend, so a room beside was lent the only request of
+// a day of one, two of a day of three, and a request whose most took
+// the day's dollars past half. The room keeps its half whole: a lend
+// that would pass it is refused.
+#[tokio::test]
+async fn a_room_beside_is_lent_nothing_that_would_take_the_day_past_the_half_it_keeps() {
+    let one = tempfile::tempdir().expect("a temporary folder");
+    let shared = a_room(one.path(), SSHDS_CHILD, 1);
+    let lent = lent_beside(&shared, "tern").await;
+    assert_eq!(
+        refusal_of(&lent),
+        Some((
+            429,
+            "skiff lends tern, a room beside it, no more for now: 0 of its 1 requests a day \
+             are made, and one more would pass the one part in 2 it lends the rooms beside it"
+        )),
+        "a day of one request is the room's own: {lent}"
+    );
+
+    let three = tempfile::tempdir().expect("a temporary folder");
+    let shared = a_room(three.path(), SSHDS_CHILD, 3);
+    let lent = lent_beside(&shared, "tern").await;
+    assert_eq!(head_of(&lent), Some(200), "one of three is lent: {lent}");
+    let lent = lent_beside(&shared, "tern").await;
+    assert_eq!(
+        refusal_of(&lent).map(|(status, _)| status),
+        Some(429),
+        "a second of three would leave the room less than half: {lent}"
+    );
+    assert_eq!(
+        counted(three.path()),
+        json!({"skiff": 1, "tern": 1}),
+        "and the one refused is counted under no name"
+    );
+
+    // A tenth of a cent short of half the $10 a day it was handed, and
+    // the call's most, $0.00111, would take it past.
+    let dollars = tempfile::tempdir().expect("a temporary folder");
+    let shared = a_room(dollars.path(), SSHDS_CHILD, 4);
+    let kept = dollars.path().join("own").join("handed");
+    fs::create_dir_all(&kept).expect("the counts' folder is made");
+    let day = jiff::Timestamp::now().strftime("%Y-%m-%d").to_string();
+    fs::write(
+        kept.join(format!("spent-{day}.json")),
+        json!({"skiff": 4_999_000}).to_string(),
+    )
+    .expect("what skiff spent today is written");
+    let lent = lent_beside(&shared, "tern").await;
+    assert_eq!(
+        refusal_of(&lent),
+        Some((
+            429,
+            "skiff lends tern, a room beside it, no more for now: $4.99 of its $10.00 a day \
+             is spent or held, and this request at its most would pass the one part in 2 it \
+             lends the rooms beside it"
+        )),
+        "what the request may cost is weighed with what is spent: {lent}"
+    );
+}
+
+// Council 000037 (F4): a room holding nothing handed it, as one home
+// never reached, answered a room beside it 503 in the words it tells
+// its own sessions, "this machine holds no lend handed it now", which
+// the borrower's agent reads as its own machine's.
+#[tokio::test]
+async fn a_room_holding_nothing_handed_it_refuses_a_room_beside_it_in_its_own_name() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = a_room(dir.path(), SSHDS_CHILD, 4);
+    shared
+        .handed
+        .hand(crate::lend::Hands::taken_back())
+        .expect("a take-back is taken");
+
+    let lent = lent_beside(&shared, "tern").await;
+
+    assert_eq!(
+        refusal_of(&lent),
+        Some((
+            403,
+            "skiff holds nothing handed it to lend now, so it lends tern, a room beside it, \
+             nothing"
+        )),
+        "a no that stands, naming the room that says it: {lent}"
+    );
+    assert_eq!(counted(dir.path()), json!({}), "nothing is counted for it");
+}
+
+// Council 000037 (F6): a room beside is lent the room's model calls,
+// as PROTOCOL.md says, yet nothing kept it from a forge's budget the
+// hand held too, whose key it then pushed with.
+#[tokio::test]
+async fn a_room_beside_is_lent_model_calls_alone_and_nothing_of_a_forges_budget() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = a_room(dir.path(), SSHDS_CHILD, 4);
+    let mut with_a_forge = hands(dir.path(), 4);
+    with_a_forge.lend["vms"][0]["also"] = json!(["forge"]);
+    with_a_forge.lend["budgets"]["forge"] = json!({
+        "upstream": dir.path().join("relay.sock"), "host": "forge.example",
+        "paths": ["/push"], "auth_header": "authorization", "kind": "forge",
+    });
+    shared
+        .handed
+        .hand(with_a_forge)
+        .expect("a lend with a forge's budget is taken");
+    let push = Lend {
+        budget: Some("forge".to_owned()),
+        path: "/push".to_owned(),
+        ..call()
+    };
+
+    let mut answering = asked_beside(&shared, "tern", push).await;
+    let lent = next_of(&mut answering).await;
+
+    assert_eq!(
+        refusal_of(&lent),
+        Some((
+            403,
+            "skiff lends tern, a room beside it, its model calls alone, and forge is a \
+             forge's budget"
+        )),
+        "a forge's key is the room's own: {lent}"
+    );
+    assert_eq!(counted(dir.path()), json!({}), "nothing is counted for it");
 }
