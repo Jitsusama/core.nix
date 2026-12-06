@@ -11935,9 +11935,24 @@ One it comes to serve as it reads its table is so held as it reads
 it: the reading has its receptors judged again at once. One it
 doesn't serve is held only in the room those it serves leave, and
 said left out only while it is held, so one past the 17 is in no
-record and, once so judged, no line of the log: one the judging the
-table's reading asks for is about to drop may be said first. Such a
-receptor reads for what cells want and counts nothing for its person:
+record and, once so judged, no line of its own: one the judging the
+table's reading asks for is about to drop may be said first. That
+files are past the 17 is said in one line of the log once the node
+has read its table, before which it may yet come to serve one it
+would leave out: how many such receptors are written, how many of
+them it leaves out, and three of those by name as it then judged
+them. Those it serves are held first, so each one left out is of a
+source its table doesn't say. The line is said again where it has
+changed, or the node has left none out since, and never within an
+hour of the last, so what writes files there lengthens the line not
+at all and adds it to the log once an hour at most. What comes and
+goes between two lines is said by neither, and the line a source
+held and left out has is not paced so. A judging that couldn't open
+the folder or list it whole says nothing of this and unsays nothing;
+a file that can't be read is no receptor, whatever kept it from
+being read. To have one that is left out read, its source is said in
+the table, or files of sources the table doesn't say are taken away.
+Such a receptor reads for what cells want and counts nothing for its person:
 the table of which sources speak may name none of them, so it never
 signals, and it feeds no cell an item.
 

@@ -6211,11 +6211,13 @@ fn keep_receptors(
     let held = receptor::Held::default();
     let keeping = folder.map(|folder| {
         let (telling, serving) = (Arc::clone(said), Arc::clone(sensing));
+        let asked = Arc::clone(sensing);
         tokio::spawn(receptor::keep(
             folder,
             realm.to_owned(),
             Arc::clone(&held),
             move |source| serving.keeps(source),
+            move || asked.table_read(),
             sensing.serves_more(),
             move || telling.receptors_moved(),
         ))
