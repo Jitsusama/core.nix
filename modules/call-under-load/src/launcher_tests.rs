@@ -275,6 +275,19 @@ fn an_opening_never_told_usable_is_at_least_what_its_line_allows() {
             12,
             "not usable 900 ms from the chord, x, its longest stall 20 ms, closed first",
         ),
+        // Shut 120 ms in, its longest gap a tick's own: no stall ended
+        // 70 ms in, so it tells nothing.
+        line(
+            13,
+            "not usable 120 ms from the chord, its longest stall 20 ms, 50 ms in: x, \
+             closed first",
+        ),
+        // Shut, a number after its stall that isn't where it began.
+        line(
+            14,
+            "not usable 700 ms from the chord, its longest stall 400 ms, 40 ms of it x, \
+             closed first",
+        ),
     ]
     .concat();
     let read = from(Some(0), &stdout, "");
@@ -287,12 +300,13 @@ fn an_opening_never_told_usable_is_at_least_what_its_line_allows() {
     assert_eq!(
         read.untold,
         [
-            14_916.0, 2940.0, 0.0, 0.0, 0.0, 10.0, 2840.0, 440.0, 9200.0, 0.0
+            14_916.0, 2940.0, 0.0, 0.0, 0.0, 10.0, 2840.0, 440.0, 9200.0, 0.0, 0.0, 200.0
         ],
         "an opening given up on isn't at least its wait less the launcher's 100 ms of \
          calm; one shut isn't at least where its own stall ended, or its wait less \
-         its longest stall and that calm; a pick's closing, a second ask or a stall \
-         read from among the line's names counts as the opening's lateness"
+         its longest stall and that calm; a pick's closing, a second ask, a gap no \
+         longer than a tick's, or a stall read from among the line's names counts as \
+         the opening's lateness"
     );
     assert!(
         read.opens.is_empty(),
