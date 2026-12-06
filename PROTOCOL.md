@@ -4371,7 +4371,9 @@ Where the quest's sessions run on another machine, the one-act carry
 is asked of that machine's node through the link, which keeps it so.
 Before it asks, a node that shares quests gives the machine the carry
 goes to a seat on the quest, where it knows that machine as one its
-links serve as a worker, a room among them: the session carried
+links serve as a worker, or as a room it names for agents, which
+reads as no worker from this node's start until its link is back:
+the session carried
 there writes the quest's record where it lands, and this node takes
 nothing a worker says of a quest it never gave it. Whether that
 worker takes carries is the asked node's to judge, so one this node
@@ -4383,7 +4385,13 @@ the carry is refused or its answer never comes. Nothing is shared
 with this node's links again for it, so a sharing the person stopped
 stays stopped. A seat that can't be marked refuses the carry before
 anything is asked. A machine of the person's own is given nothing,
-nor is one this node doesn't know.
+nor is one this node doesn't know. No seat is given on a quest this
+machine doesn't share, one that ended among them, since none of it
+is served and no end would take the seat back; nor on a quest a
+worker began, which is here by that worker's word alone, so a gift
+of it to another worker would let that one ask its gates. The carry
+is asked all the same, and the log says the seat withheld and that
+what is written where the session lands stays there.
 Once that node answers that it carried, the node that asked keeps a
 line too, in `carries-asked.jsonl` beside `carries.jsonl`, of each
 session the answer names by address that it saw living there in that

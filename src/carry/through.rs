@@ -186,8 +186,10 @@ fn out_of_reach(linked: Option<&crate::facts::Machine>) -> bool {
 
 /// Gives machine `to` a seat on `quest` ([`Places::give_a_seat`]) for
 /// a carry of it this node is about to ask `from`'s node to make,
-/// where `to` is one this node's links serve as a worker, a room
-/// among them ([`ground::kept_as_lent`]). The session carried there
+/// where `to` is one this node's links serve as a worker
+/// ([`ground::kept_as_lent`]) or a room it names for agents, whose
+/// link is a worker's whenever it links and which reads as no worker
+/// from this node's start until that link is back. The session carried there
 /// writes the quest's record where it lands, and this node takes
 /// nothing a worker says of a quest it never gave it; the handover
 /// comes from `from`, so a seat is enough, and it is sent no scratch
@@ -199,6 +201,9 @@ fn out_of_reach(linked: Option<&crate::facts::Machine>) -> bool {
 /// the log says with how it is taken back. Nothing here shares the quest
 /// with this machine's links again, so a sharing the person stopped
 /// stays stopped, and the seat stands whatever the carry comes to.
+/// No seat is given on a quest this machine doesn't share or a
+/// worker began ([`unseated`]): the carry is asked all the same, and
+/// the log says that what is written where it lands stays there.
 ///
 /// # Errors
 ///
@@ -208,11 +213,20 @@ pub fn seat_for_asked(
     (quest, from): (&str, &str),
     to: &crate::facts::Machine,
 ) -> Result<(), String> {
-    if !ground::kept_as_lent(to) {
+    let a_room = to.held_for == crate::facts::HeldFor::Agents;
+    if !(ground::kept_as_lent(to) || a_room) {
         return Ok(());
     }
     let to = &to.name[..];
     if shares.given_a_seat(to, quest) || shares.given_to_write(to, quest) {
+        return Ok(());
+    }
+    if let Some(why) = unseated(shares, quest) {
+        said!(
+            "mycelium: {to} is given no seat on {quest} for the carry there asked of \
+             {}, since {why}; what a session carried there writes of it stays there",
+            crate::declared::controls_escaped(from)
+        );
         return Ok(());
     }
     let whole = shares.given_attachments(to, quest);
@@ -235,6 +249,26 @@ pub fn seat_for_asked(
         crate::declared::controls_escaped(from)
     );
     Ok(())
+}
+
+/// Why no worker is given a seat on `quest` for a carry this node
+/// asks, or `None` where one may be. A quest this machine doesn't
+/// share, one that ended and stopped among them, is served to no
+/// link, so a seat on it would bring nothing home, and no end of it
+/// would take the seat back ([`Places::take_back_from_all`] runs as
+/// a shared quest's end stops it). A quest a worker began is here by
+/// that worker's word alone, and a gift of it to another worker
+/// would read as a person's, letting that worker ask its gates
+/// ([`crate::share::exchange::Exchange::gives`]); a mark that can't
+/// be looked at counts as one that stands.
+fn unseated(shares: &Places, quest: &str) -> Option<&'static str> {
+    if !crate::share::ledger::is_quest(quest) || !shares.ledgers().shares(quest) {
+        return Some("this machine doesn't share it");
+    }
+    if shares.begun_read(quest).unwrap_or(true) {
+        return Some("a worker began it, so it is here by that worker's word alone");
+    }
+    None
 }
 
 impl Hands for Through {
