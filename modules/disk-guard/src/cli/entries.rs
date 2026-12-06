@@ -41,13 +41,6 @@ pub(super) fn said(entry: &Value) -> [String; 4] {
                     .map_or_else(String::new, |seconds| format!(" in {}", span(seconds))),
             ),
         ],
-        // A pass at work has freed nothing it can say yet.
-        Some("start") => [
-            "started".to_owned(),
-            entry["why"].as_str().unwrap_or_default().to_owned(),
-            String::new(),
-            entry["path"].as_str().unwrap_or("?").to_owned(),
-        ],
         // A walk frees nothing, so its size is what it read from disk, and
         // a walk that couldn't tell leaves it empty.
         Some("walk") => [
