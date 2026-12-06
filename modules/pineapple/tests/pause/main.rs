@@ -58,6 +58,11 @@ struct Machine {
 /// What a run says when mycelium couldn't run the command there at all.
 const NEVER_RAN: &str = "mycelium: mac's mycelium is too old to run commands (exit status: 255)";
 
+/// What `mycelium run` says when it can't reach this machine's own node:
+/// its client ends 1 on an error, as mycelium's `main` ends any error of
+/// `run`, where a run its node never began ends 255.
+const NODE_DOWN: &str = "mycelium: No such file or directory (os error 2) (exit status: 1)";
+
 /// Why a run failed when the node hung up on it, once it began.
 const DROPPED: &str = "mycelium: the node hung up before the run ended (exit status: 255)";
 

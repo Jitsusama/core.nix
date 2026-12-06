@@ -10,7 +10,7 @@ use pineapple::pause;
 use pineapple::pause::carry::{AGAIN_MOST_MS, AGAIN_MS, Carried, Carrier, Gift, WAITS, unreached};
 
 use super::carry::{carry, gave, heard, keep, runs_on_mac};
-use super::{Machine, machine, scratch};
+use super::{Machine, NODE_DOWN, machine, scratch};
 
 #[test]
 fn a_machine_that_cant_take_a_stop_is_tried_again_after_a_minute() {
@@ -489,9 +489,10 @@ fn a_stop_said_again_under_a_name_whose_resume_waits_goes_at_the_minute() {
 }
 
 #[test]
-fn a_give_that_cant_be_noted_holds_the_machine_a_minute_not_a_look() {
+fn a_give_that_cant_be_noted_holds_that_stop_a_minute_and_no_other() {
     let state = scratch("carry-unnoted");
     keep(&state, C1, &heard("slack:C1:1.000000"));
+    keep(&state, C2, &heard("slack:C2:2.000000"));
     fs::create_dir_all(state.join(format!("carried/{C1}.new")))
         .expect("a folder in the note's way");
     let mut here = machine();
@@ -499,24 +500,26 @@ fn a_give_that_cant_be_noted_holds_the_machine_a_minute_not_a_look() {
 
     let first = carry(&mut carrier, &state, 0, &mut here);
     assert!(
-        first.len() == 2
+        first.len() == 3
             && first[0] == gave(C1, "mac", Gift::Stop)
             && first[1].machine.is_empty()
-            && first[1].failed.is_some(),
-        "the Mac takes the stop, and what it holds can't be noted: {first:?}"
+            && first[1].failed.is_some()
+            && first[2] == gave(C2, "mac", Gift::Stop),
+        "the Mac takes the first stop, what it holds can't be noted, and the next stop \
+         still reaches it in the same look: {first:?}"
     );
     let asked = runs_on_mac(&here);
     let next = carry(&mut carrier, &state, 5_000, &mut here);
     assert_eq!(
         runs_on_mac(&here),
         asked,
-        "it isn't given again at the next look, five seconds on: {next:?}"
+        "neither is given again at the next look, five seconds on: {next:?}"
     );
-    carry(&mut carrier, &state, AGAIN_MS, &mut here);
+    let again = carry(&mut carrier, &state, AGAIN_MS, &mut here);
     assert_eq!(
-        runs_on_mac(&here),
-        asked + 1,
-        "but once the minute is out, while the note still can't be written"
+        (runs_on_mac(&here), again.first()),
+        (asked + 1, Some(&gave(C1, "mac", Gift::Stop))),
+        "but the first is, once the minute is out, while its note still can't be written"
     );
 }
 
@@ -552,6 +555,25 @@ fn a_stop_that_cant_start_here_holds_no_other_stop_back() {
         ],
         "nothing of the first was sent, so the machine isn't held, and the next stop \
          reaches it in the same look"
+    );
+    let asked = runs_on_mac(&here);
+    let next = carry(&mut carrier, &state, 5_000, &mut here);
+    assert_eq!(
+        runs_on_mac(&here),
+        asked,
+        "the first isn't tried again at the next look, five seconds on: {next:?}"
+    );
+    let again = carry(&mut carrier, &state, AGAIN_MS, &mut here);
+    assert_eq!(
+        (runs_on_mac(&here), again),
+        (
+            asked + 1,
+            vec![Carried {
+                failed: Some(TOO_LONG.to_owned()),
+                ..gave(C1, "mac", Gift::Stop)
+            }]
+        ),
+        "but is once the minute is out, as any other failure is"
     );
 }
 
@@ -697,11 +719,16 @@ fn a_run_that_failed_here_or_once_it_began_waits_a_minute_each_time() {
     resumes_owed(&state, &["slack-C1-1.000000"], &mut carrier, &mut here);
     let mut at = 10;
 
-    for (failing, how) in [("refusing", "failed here"), ("dropped", "began there")] {
+    for (failing, how) in [
+        ("refusing", "failed here"),
+        ("node_down", "found this machine's node down"),
+        ("dropped", "began there"),
+    ] {
         // Backed off out of reach first, so each kind has a wait to cut, and
         // out of reach no longer, since the fake answers a run out of reach
         // before a link that dropped.
         here.refusing = None;
+        here.refusal = None;
         here.dropped = None;
         here.unreached = Some("machine=mac");
         let mut waits = Vec::new();
@@ -718,7 +745,10 @@ fn a_run_that_failed_here_or_once_it_began_waits_a_minute_each_time() {
             "a machine out of reach has backed off four minutes or more: {waits:?}"
         );
         here.unreached = None;
-        here.refusing = (failing == "refusing").then_some("machine=mac");
+        // Mycelium's own words when this machine's node is down, read as
+        // neither a run that never ran nor one that couldn't start here.
+        here.refusing = (failing != "dropped").then_some("machine=mac");
+        here.refusal = (failing == "node_down").then_some(NODE_DOWN);
         here.dropped = (failing == "dropped").then_some("machine=mac");
         for _ in 0..3 {
             let tried = carry(&mut carrier, &state, at, &mut here);
