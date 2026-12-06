@@ -1637,9 +1637,10 @@ struct ForageAsked {
 #[derive(clap::Args)]
 struct Attaching {
     /// A held session's id, as `holds` lists it; or a cell's name, its
-    /// address or words of its title, as `cells` finds it.
-    #[arg(required_unless_present = "host", conflicts_with = "host")]
-    id: Option<String>,
+    /// address or words of its title, as `cells` finds it. None joins
+    /// the cell that has needed you longest.
+    #[arg(conflicts_with = "host")]
+    id: Vec<String>,
     /// The pi host holding the conversation, by its key, such as
     /// `work-attended`.
     #[arg(long, requires = "session")]
@@ -1757,6 +1758,8 @@ enum Tree {
     },
     /// The session held by this id, joined from this terminal.
     Attach(String),
+    /// The cell that has needed its person longest, joined so.
+    AttachNext,
     /// The program the session held as `id` runs at its next start.
     Again { id: String, command: Vec<String> },
     /// The session held by this id, here or elsewhere, ended for good,
@@ -1789,10 +1792,15 @@ fn tree(action: &Action) -> Option<Result<Tree, String>> {
         Action::Holds(holds) => return Some(holds_asked(holds)),
         Action::Held => Tree::Holds,
         Action::Attach(Attaching {
-            id: Some(id),
+            id,
             on: None,
+            host: None,
             ..
-        }) => Tree::Attach(id.clone()),
+        }) if id.is_empty() => Tree::AttachNext,
+        // Every word is one name, as `cells` takes a title's.
+        Action::Attach(Attaching { id, on: None, .. }) if !id.is_empty() => {
+            Tree::Attach(id.join(" "))
+        }
         Action::Again { id, command } => Tree::Again {
             id: id.clone(),
             command: command.clone(),
@@ -3813,6 +3821,7 @@ fn in_tree(socket: &Path, realm: &str, asked: Tree) -> io::Result<ExitCode> {
             command,
         } => hold(realm, folder, detached, &command),
         Tree::Attach(id) => return attach_named(socket, realm, &held, &id),
+        Tree::AttachNext => return attach_next(socket, realm, &held),
         Tree::End(id, tree) => print_reply(socket, &Request::End { held: id, tree }),
         Tree::EndOwn => end_own(),
         Tree::ParkOwn => park_own(),
@@ -6932,7 +6941,8 @@ fn ended_for(dir: &Path, id: &str, joining: Joining) -> io::Error {
 /// looked for in no cell's title: the words a node says join a hold
 /// here are this command asked again with that id, which a window
 /// keeps, so a session whose title held one would otherwise be joined
-/// in a gone hold's place, or its own without end. Only one word that
+/// in a gone hold's place, or its own without end, and where nothing is
+/// held as it, that no cell was looked for is said. Only one word that
 /// is no path is looked for among the holds at all.
 fn attach_named(socket: &Path, realm: &str, held: &Path, asked: &str) -> io::Result<ExitCode> {
     if asked.trim().is_empty() {
@@ -6944,10 +6954,81 @@ fn attach_named(socket: &Path, realm: &str, held: &Path, asked: &str) -> io::Res
     let its_own = a_word
         && (hold::socket(held, asked).exists()
             || !matches!(hold::outcome::read(held, asked), Ok(None)));
-    if its_own || shaped_as_a_holds_id(asked) {
+    if its_own {
         return attach(held, asked, Joining::Here).map(|()| ExitCode::SUCCESS);
     }
-    let joined = cell_joined_by(socket, realm, asked)?;
+    if shaped_as_a_holds_id(asked) {
+        return attach(held, asked, Joining::Here)
+            .map(|()| ExitCode::SUCCESS)
+            .map_err(|error| {
+                not_found(format!(
+                    "{error}; a word shaped as a hold's id names a hold alone, so no cell was \
+                     looked for"
+                ))
+            });
+    }
+    join(realm, held, cell_joined_by(socket, realm, asked)?)
+}
+
+/// Joins the cell that has needed its person longest, from this
+/// terminal: of the sessions the node at `socket` says wait on their
+/// person, as `cells --standing needs-you` lists them, the one whose
+/// want its node says began first, joined as [`attach_named`] joins a
+/// cell by its name. One that has waited longer and isn't joined from
+/// here, as a session in a window of its own isn't, is said with why
+/// and passed over for the next, so what is joined is always said
+/// after what was not. One whose want says no time it began is taken
+/// last, and of two that began together the one whose name sorts
+/// first.
+fn attach_next(socket: &Path, realm: &str, held: &Path) -> io::Result<ExitCode> {
+    use mycelium::networks;
+    let mycelium = networks::read(socket, realm, SWARM_WITHIN)
+        .map_err(|error| not_found(format!("no cell that needs you is read: {error}")))?;
+    let needs = ["needs-you".to_owned()];
+    let mut waiting: Vec<&networks::Cell> = mycelium
+        .cells
+        .iter()
+        .filter(|cell| cell.stands_as(&needs))
+        .collect();
+    if waiting.is_empty() {
+        return Err(not_found("nothing needs you".to_owned()));
+    }
+    let stands = stands(socket).map_err(|(what, why)| {
+        not_found(format!(
+            "{} of its cells need you, but the node didn't say {what} to join one by: {why}",
+            waiting.len()
+        ))
+    })?;
+    let since = |cell: &networks::Cell| {
+        let session = stands
+            .sessions
+            .iter()
+            .find(|each| Some(&each.id) == cell.id.as_ref());
+        session
+            .and_then(|session| session.wants.as_ref())
+            .and_then(|wants| wants.since.parse::<jiff::Timestamp>().ok())
+    };
+    waiting.sort_by_cached_key(|cell| {
+        let since = since(cell);
+        (since.is_none(), since, cell.name.clone())
+    });
+    for cell in waiting {
+        match session_of(cell).and_then(|id| joined(cell, id, &stands)) {
+            Ok(joined) => return join(realm, held, joined),
+            Err(why) => tell!(
+                "mycelium: {} needs you and isn't joined from here: {why}",
+                cell.name
+            ),
+        }
+    }
+    Err(not_found(
+        "no cell that needs you is joined from here".to_owned(),
+    ))
+}
+
+/// Joins the session `joined` names from this terminal, once it has
+/// said which session that is and what of it is joined.
+fn join(realm: &str, held: &Path, joined: Joined) -> io::Result<ExitCode> {
     tell!("mycelium: joining {}", joined.said);
     let name = joined.name;
     match joined.by {
@@ -7008,13 +7089,78 @@ enum By {
 /// thousands of them, each with its presence whole.
 const SESSIONS_AT_MOST: u64 = 64 << 20;
 
+/// What a node says of its sessions and of itself, to join one by.
+struct Stands {
+    /// Its sessions, as `Sessions` answers them.
+    sessions: Vec<mycelium::record::Session>,
+    /// Its own machine, as `Machine` answers it.
+    here: String,
+}
+
+/// The sessions of the node at `socket` and its own machine, each
+/// answer whole within [`SWARM_WITHIN`]; or which of the two it didn't
+/// say and why, a wait that ran out said as one rather than as the
+/// system names it.
+fn stands(socket: &Path) -> Result<Stands, (&'static str, String)> {
+    let asks = |request: &Request| {
+        Client::connect_whole_within(socket, SWARM_WITHIN, SESSIONS_AT_MOST)?
+            .ask(request)?
+            .map_err(io::Error::other)
+    };
+    let why = |error: &io::Error| {
+        if timed_out(error) {
+            format!("it didn't answer within {SWARM_WITHIN:?}")
+        } else {
+            error.to_string()
+        }
+    };
+    let other = || "it answered something else".to_owned();
+    let sessions = match asks(&Request::Sessions) {
+        Ok(Response::Sessions(sessions)) => sessions,
+        Ok(_) => return Err(("its sessions", other())),
+        Err(error) => return Err(("its sessions", why(&error))),
+    };
+    let here = match asks(&Request::Machine) {
+        Ok(Response::Machine(machine)) => machine.name,
+        Ok(_) => return Err(("its machine", other())),
+        Err(error) => return Err(("its machine", why(&error))),
+    };
+    Ok(Stands { sessions, here })
+}
+
+/// The id of the session `cell` is, which its node's sessions are
+/// found by; or that it is no session, or says none.
+fn session_of(cell: &mycelium::networks::Cell) -> io::Result<&str> {
+    use mycelium::networks::Is;
+    let name = &cell.name;
+    match (cell.is, &cell.id) {
+        (Is::Session, Some(id)) => Ok(id),
+        (Is::Session, None) => Err(not_found(format!(
+            "{name}'s node says no id to find the words that join it by"
+        ))),
+        (is, _) => {
+            let is = match is {
+                Is::Machine => "a machine",
+                Is::Receptor => "a receptor",
+                Is::Builder | Is::Session => "a builder",
+            };
+            Err(not_found(format!(
+                "{name} is {is}, and only a session is joined"
+            )))
+        }
+    }
+}
+
 /// The one session `asked` names among the cells of the node at
-/// `socket`, and what joins it ([`joined_by`]); or why nothing joins
-/// it: no cell or several go by it, it is no session, it isn't held,
-/// no link reaches the machine that holds it, or its node didn't say
-/// its sessions or its machine whole in time.
+/// `socket`, and what joins it ([`joined`]); or why nothing joins it:
+/// no cell or several go by it, it is no session, it isn't held, no
+/// link reaches the machine that holds it, or its node didn't say its
+/// sessions or its machine whole in time. An address that is another
+/// cell's but for its case names both, whichever was typed: a session
+/// says its own address, and one saying another's in lower case would
+/// else take the join from it.
 fn cell_joined_by(socket: &Path, realm: &str, asked: &str) -> io::Result<Joined> {
-    use mycelium::networks::{self, Is};
+    use mycelium::networks;
     let unheld = format!("nothing is held as {asked}; `mycelium holds` lists what is");
     let mycelium = networks::read(socket, realm, SWARM_WITHIN).map_err(|error| {
         not_found(format!(
@@ -7031,55 +7177,34 @@ fn cell_joined_by(socket: &Path, realm: &str, asked: &str) -> io::Result<Joined>
         Err(several) => return Err(not_found(several)),
     };
     let name = &cell.name;
-    let id = match (cell.is, &cell.id) {
-        (Is::Session, Some(id)) => id,
-        (Is::Session, None) => {
-            return Err(not_found(format!(
-                "{name}'s node says no id to find the words that join it by"
-            )));
-        }
-        (is, _) => {
-            let is = match is {
-                Is::Machine => "a machine",
-                Is::Receptor => "a receptor",
-                Is::Builder | Is::Session => "a builder",
-            };
-            return Err(not_found(format!(
-                "{name} is {is}, and only a session is joined"
-            )));
-        }
-    };
-    let unread = |what: &str, why: String| {
+    let mut alike: Vec<String> = mycelium
+        .cells
+        .iter()
+        .filter(|each| each.name.eq_ignore_ascii_case(name))
+        .map(|each| each.name.escape_debug().to_string())
+        .collect();
+    alike.sort_unstable();
+    if alike.len() > 1 {
+        return Err(not_found(format!(
+            "{asked} could be {}",
+            alike.join(" or ")
+        )));
+    }
+    let id = session_of(cell)?;
+    let stands = stands(socket).map_err(|(what, why)| {
         not_found(format!(
             "{name} is a session, but its node didn't say {what} to join it by: {why}"
         ))
-    };
-    let asks = |request: &Request| {
-        Client::connect_whole_within(socket, SWARM_WITHIN, SESSIONS_AT_MOST)?
-            .ask(request)?
-            .map_err(io::Error::other)
-    };
-    let sessions = match asks(&Request::Sessions) {
-        Ok(Response::Sessions(sessions)) => sessions,
-        Ok(_) => {
-            return Err(unread(
-                "its sessions",
-                "it answered something else".to_owned(),
-            ));
-        }
-        Err(error) => return Err(unread("its sessions", error.to_string())),
-    };
-    let here = match asks(&Request::Machine) {
-        Ok(Response::Machine(machine)) => machine.name,
-        Ok(_) => {
-            return Err(unread(
-                "its machine",
-                "it answered something else".to_owned(),
-            ));
-        }
-        Err(error) => return Err(unread("its machine", error.to_string())),
-    };
-    let Some(session) = sessions.into_iter().find(|each| each.id == *id) else {
+    })?;
+    joined(cell, id, &stands)
+}
+
+/// The session `cell` is, by its `id`, as its node `stands`, and what
+/// joins it ([`joined_by`]); or that it went as it was read, or why
+/// nothing joins it.
+fn joined(cell: &mycelium::networks::Cell, id: &str, stands: &Stands) -> io::Result<Joined> {
+    let name = &cell.name;
+    let Some(session) = stands.sessions.iter().find(|each| each.id == id).cloned() else {
         return Err(not_found(format!(
             "{name} went as it was read: `mycelium cells` lists what stands"
         )));
@@ -7098,7 +7223,7 @@ fn cell_joined_by(socket: &Path, realm: &str, asked: &str) -> io::Result<Joined>
     Ok(Joined {
         name: name.clone(),
         said,
-        by: joined_by(&here, name, session)?,
+        by: joined_by(&stands.here, name, session)?,
     })
 }
 
@@ -7110,7 +7235,10 @@ fn cell_joined_by(socket: &Path, realm: &str, asked: &str) -> io::Result<Joined>
 /// the words its own presence says view it, which are that session's
 /// text and may be any at all, so one held here is joined by its hold
 /// and one in a pi host here by its host's conversation, by this
-/// process. Where it runs is the node's word, never the session's.
+/// process. Where it runs, and the hold it is held as here, are what
+/// its node read of it, which a file laid in the mesh's folder may
+/// say: so a hold is joined only by an id shaped as a hold's, which
+/// names nothing outside the folder of this login's holds.
 fn joined_by(here: &str, name: &str, session: mycelium::record::Session) -> io::Result<By> {
     let machine = &session.machine;
     let local = machine == here;
@@ -7120,6 +7248,9 @@ fn joined_by(here: &str, name: &str, session: mycelium::record::Session) -> io::
         session.conversation,
         session.attach,
     ) {
+        (Some(held), _, _, _) if local && !shaped_as_a_holds_id(&held) => {
+            format!("{name} says it is held as {held:?}, which is no hold's id")
+        }
         (Some(held), _, _, _) if local => return Ok(By::Hold(held)),
         (None, Some(host), Some(conversation), _) if local => {
             return Ok(By::Host { host, conversation });
@@ -7264,6 +7395,7 @@ fn attach_asked(realm: &str, socket: &Path, asked: Attaching) -> io::Result<Exit
         words,
         first_wait,
     } = asked;
+    let id = (!id.is_empty()).then(|| id.join(" "));
     let target = match (id, host, session) {
         (Some(id), _, _) => rejoin::Target::Held(id),
         (None, Some(host), Some(conversation)) => {
@@ -7274,7 +7406,13 @@ fn attach_asked(realm: &str, socket: &Path, asked: Attaching) -> io::Result<Exit
             hosted_attach::host_of(realm, &host).map_err(asked_wrongly_by)?;
             rejoin::Target::Hosted { host, conversation }
         }
-        _ => unreachable!("an attach names a held id or a host and a session"),
+        // Only `--on` comes here with neither: bare `attach` is read
+        // as its tree.
+        _ => {
+            return Err(asked_wrongly_by(
+                "attach --on takes a hold's id, or --host and --session",
+            ));
+        }
     };
     match (on, target) {
         (Some(on), target) => {

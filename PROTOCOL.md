@@ -300,14 +300,15 @@ hello that is admitted and then send a line that never ends. Nor does
 the reading wait on admission: lines after the first are read as they
 come, until an end turned away has its reading dropped.
 
-No line after the first has a most length yet. Two frames an end
-sends as it should have no largest: a `Have`, which names no more
-than 48 MiB of message ids, but every session living on its machine;
-and a `Holds`, which a look cuts at 4 MiB of keys and states, but
-which is longer where one file's state is, where it answers with the
-deletions an end took, and where a worker's settled versions are
-joined into it. A `Replies` says no more than 4 MiB of a talk at a
-look, the rest at the looks after. A `File` sent whole, to an
+No line after the first has a most length yet. One frame an end
+sends as it should has no largest: a `Holds`, which a look cuts at
+4 MiB of keys and states, but which is longer where one file's state
+is, where it answers with the deletions an end took, and where a
+worker's settled versions are joined into it. A `Have` names no more
+than 48 MiB of message ids and 8 MiB of its machine's living
+sessions, so its line is under 57 MiB. A `Replies` says no more than
+4 MiB of a talk at a look, the rest at the looks after. A `File`
+sent whole, to an
 end built before files crossed in pieces, carries no more than 32 MiB
 of the file, so its line is under 45 MiB but for the file's state,
 which is as long as the machines its version names. A most over every
@@ -427,11 +428,34 @@ The lines are:
    is in the reach for as long as its message is held, so past the
    most that message is sent again at every opening. And a `Have` at
    the most has to cross inside the three minutes any line has, some
-   270 KiB a second, so a slower link to a machine that holds as much
-   doesn't open, as it didn't before there was a most.
+   270 KiB a second, or 320 where its living sessions are at their
+   most too, so a slower link to a machine that holds as much doesn't
+   open, as it didn't before there was a most.
 
-   The sessions a `Have` names as living have no most: they are as
-   many as the machine runs.
+   A `Have` names as living at most 8 MiB of its machine's sessions'
+   ids, counted as the messages' are: those of the shortest ids that
+   fit, each as long as it is counted, and of ids as long the first,
+   so an id too long leaves out only itself. The end's log says how
+   many it left, the first of them, from which every one as long that
+   follows by id and every one longer was left, and the longest, each
+   cut short. That is over 200,000 sessions as the mesh names them,
+   so it is a ceiling over the line that no machine is meant to
+   reach. One left unnamed is, to the other end, one that ended: what
+   an earlier link kept of it there is let go with its leases, which
+   a session there may then take, and kept among the gone, or has its
+   end held 20 seconds where that end is a worker's home node. A
+   presence of it has it kept anew, and the presences of those left
+   unnamed are the first an end sends of those it tells the other of,
+   in the order they would have been named; the other end takes them
+   once its own catch-up to the `Have` is written, so each is ended
+   there that long at the least. A worker's home node holds back a
+   message for a session it counts as gone, as it counts one left
+   unnamed until its presence comes: one over an hour old, held back
+   across a minute's keep that falls in that wait, is set aside and
+   not sent. A worker's end telling another worker few of its
+   sessions sends a presence only of those, and says the rest ended;
+   one yet to hear what the other end is tells it few too, and those
+   left unnamed keep their place until it tells of them.
 3. `{"Message": {"id", "body"}}`: a message the other end lacks, first
    for each the Have didn't list, then each new one as it lands, and
    each minute any since the link began that it hasn't yet sent or
@@ -1769,8 +1793,9 @@ Three seams shape a link:
   and names each left out once in its log. One left out that this
   link never told is said ended to that end once as well: a link
   before it may have told it, and the Have that opens a link names
-  every session living, so that end would keep it, out of reach,
-  until a later link opened. That end is said only once the other
+  the sessions living, up to its most, so that end would keep it,
+  out of reach, until a later link opened. That end is said only
+  once the other
   end says a machine that declares itself a worker: one that turns
   out lasting is told the session instead, and an end said ahead of
   its word had it let go a living session and its leases each time
@@ -2768,8 +2793,11 @@ marked is refused whole; what it said is kept, the quests it named,
 1,024 at most, and what it holds of their handovers, 10,000 files in
 all at most, and heard at the first look after the mark is made,
 since that end says nothing twice; what it says it holds between the
-mark and that look is kept for it the same way. An ask is answered
-only for a file under
+mark and that look is kept for it the same way. Where its shares
+were said again first, what is kept of a marked quest is heard
+with that end's next word of the quest, under it, or at the next
+look, whichever comes first. An ask is answered only for a file
+under
 the asked end's own folder of the handover of a quest given to the
 asker, and an ask by name never. The log says the first of each kind
 refused of a quest, once a link, of 1,024 at most. A file half
@@ -2791,7 +2819,8 @@ link and still asked counted by the length it is to hold. And it
 hears of no more than 10,000 files of the handover named on one
 link. Past any of these, or where its handover can't be measured,
 the quest is refused whole for the rest of that link: nothing more
-of it is taken or asked, and the log says why once. A link made
+of it is taken or asked, the next look hears that end's shares once
+more, without it, and the log says why once. A link made
 again hears it afresh. The pieces staged of a room's files are held
 to sixteen files, or as many as are asked at once, as a worker's
 are. A file sent unasked is said once a link for its quest. So is
@@ -5005,8 +5034,13 @@ the host's restarts), says its `host` and `conversation` too, and is
 never `held`: its process is the host's, which many share, so the
 host's holder is none of its own. A part of `hosted` it can't read is
 left out. Its `attach` is `mycelium --realm REALM attach --host HOST
---session CONVERSATION`, or the dial's words for it elsewhere, which
-joins it through its host's socket in the login's runtime folder,
+--session CONVERSATION`, or the dial's words for it elsewhere; on
+this machine, where its presence says the words that view it
+(`hosted.view`), its `attach` is those words in their place, the
+session's own text and no word of the node's, which a launcher
+opens a window with and `mycelium attach` never runs (A Held
+Session). The node's words
+join it through its host's socket in the login's runtime folder,
 `pi-host/HOST.sock`, or the folder it moved from while only that has
 one (The Socket); closing that terminal only leaves, and a frame of
 a kind it doesn't know is passed over rather than ending the join. Its
@@ -8939,6 +8973,28 @@ link that came in by that room's own key ([A Link](#a-link), `Hypha`),
 so a room with the smaller name is refused by one with a larger until
 a dialled line its maker told a room is taken for proof too.
 
+A quest another machine answered says which:
+`{"Ok": {"Hypha": {"record", "from"}}}`, `from` the machine's name as
+the link that answered knows it, never a word the record carries, and
+left out where this node's own index answered. The node remembers the
+last 64 quests it read so, each with its record and that machine, and
+the index's first page lists them beside what it holds:
+`{"Ok": {"Hyphae": {"records", "more", "elsewhere"}}}`, `elsewhere`
+each `{"from", "record"}` in the order of their ids, left out where
+there is none and on a page asked from after an id. A room's node
+knows a quest it doesn't hold only by having read it, so that is all
+its list says of one, and it is kept in memory alone: gone as the
+node stops. Each is listed as it was last read, from the machine that
+answered then: a quest refused since is listed still, so the list
+says where a quest was heard of and never that it is answered now.
+Past 64 the one read longest ago goes. A record longer than 16 KiB as
+written is read by its asker and not remembered, nor what was
+remembered of its quest before, and the list says nothing of it. One
+the node's own index comes to hold is listed as its own from then on.
+These are beside the page's own most, so a first page is at most
+about 2 MiB as written: 1 MiB of what the node holds and 64 records
+of 16 KiB.
+
 What an asker costs the node is bounded as its answer is. The store
 is looked at off the node's thread, and two of these asks at once
 wait on a look, neither longer than five seconds; one that finds two
@@ -11636,10 +11692,13 @@ started, and a closing window hangs up on its own session only.
 `mycelium attach <name>`, where no hold of this login's has or had
 `<name>` as its id, joins a session by its cell's name. It reads the
 node's cells, finds the one `<name>` names as `mycelium cells <name>`
-does, by its address in either case or by words of its title, which
-are one argument, and reads that session in the node's `Sessions`
-and the node's own machine in its `Machine` (The Socket), each
-answer whole within four seconds. A session on another machine is
+does, by its address in either case or by words of its title, and
+reads that session in the node's `Sessions` and the node's own
+machine in its `Machine` (The Socket). Each of those two answers is
+waited for whole for four seconds, and one that doesn't come is said
+as `it didn't answer within 4s`; the cells are read as `mycelium
+cells` reads them. The words after `attach` are one name, joined by
+a space, so a title needs no quotes. A session on another machine is
 joined by becoming its `attach` words, which its node builds, so it
 is joined on whichever machine holds it. One on the node's own
 machine is joined by this command itself and its `attach` is never
@@ -11649,7 +11708,14 @@ is joined as `attach <id>` joins its hold, and one in a pi host
 there as `mycelium attach --host <key> --session <conversation>`
 does, ending as that does, 3 once its host releases the
 conversation and 69 where no host answers. Where a session runs is
-its node's word, never its presence's. It first says which session
+what its node says of it, never what its cell's line does. On the
+node's own machine the node reads that from the session's presence,
+which names the process or the wake of the hold that keeps it and
+the pi host and conversation it runs in, so there the hold or host
+joined is one the session chose among those that stand. A hold said
+for a session here is joined only where it is shaped as a hold's id,
+and refused otherwise as `NAME says it is held as "ID", which is no
+hold's id`. It first says which session
 the name picked and what of it is joined, as `mycelium: joining
 FAR001 (Far Harbour) on tern, held as 5e55aaaa` or `..., in its pi
 host work-attended as c0ffee`, since a title, a hold and a
@@ -11659,7 +11725,11 @@ ended here says how, whatever cell goes by the same name. A word
 shaped as a hold's id, eight digits of lower-case hex, names a hold
 alone and is looked for in no cell: the words a node says join a
 hold here are this command with that id, which a window keeps past
-its hold, and a cell's address is said in capitals. A name
+its hold, and a cell's address is said in capitals; where nothing
+is held as such a word, what is said ends `a word shaped as a
+hold's id names a hold alone, so no cell was looked for`. An
+address that is another cell's but for its case joins neither,
+whichever was typed: `<name> could be A or B`. A name
 that picks no session to join runs nothing and exits 1, saying why: that
 nothing is held as it and no cell is named it, or why no cell could
 be read; `<name> could be A or B` where several go by it, as every
@@ -11673,7 +11743,24 @@ machine; that it went as it was read; or that the words that join
 it didn't run, naming them. One picked whose hold has gone says, as
 `attach <id>` does, that nothing is held as it. `holds <name>
 attach` reads the same. An attach asked through a machine's link
-key takes a hold's id alone.
+key takes a hold's id alone, and `attach --on` that names neither a
+hold's id nor a host and its conversation is a usage error, 64.
+
+`mycelium attach`, with no name, joins the cell that has needed its
+person longest. Of the cells standing `needs-you` (`mycelium cells
+--standing needs-you`), it takes the one whose session's want began
+first, as `wants.since` in the node's `Sessions` says, one that says
+no time after those that do, and of two that began together the one
+whose name sorts first. It joins that session as a name joins it.
+One that can't be joined from here, as a session in a window of its
+own can't, is said, `mycelium: NAME needs you and isn't joined from
+here: WHY`, and passed over for the next, so what is joined is said
+after what was not. It keeps nothing: a cell joined and left
+unanswered is the one joined again. Where no cell needs the person
+it says `nothing needs you`; where none that does is joined from
+here, `no cell that needs you is joined from here`; where the cells
+can't be read, `no cell that needs you is read:` and why; and it
+exits 1 at each, having run nothing.
 
 A holder whose program has ended for good keeps how, beside where its
 record was, as `<id>.ended` (mode 0600): `{"id", "command", "since",
