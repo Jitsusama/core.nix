@@ -19,7 +19,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::{Command, Output, Stdio};
 
 /// Each crate, by its folder, and the crates it reads.
 #[derive(Debug, Default)]
@@ -31,23 +31,53 @@ pub struct Crates {
 /// has, and each path it names.
 const ASKED: [&str; 4] = ["-e", r"^\[package\]", "-e", r#"path *= *""#];
 
+/// What git's search of every manifest at `commit` of the git tree
+/// `top` gave, or why git couldn't be run.
+fn searched(top: &Path, commit: &str) -> std::io::Result<Output> {
+    Command::new("git")
+        .arg("-C")
+        .arg(top)
+        .args(["grep", "-n"])
+        .args(ASKED)
+        .args([commit, "--", "*Cargo.toml"])
+        .stdin(Stdio::null())
+        .output()
+}
+
 impl Crates {
     /// The crates at `commit` of the git tree `top`, or none when git
     /// can't say.
     #[must_use]
     pub fn at(top: &Path, commit: &str) -> Self {
-        let grep = Command::new("git")
-            .arg("-C")
-            .arg(top)
-            .args(["grep", "-n"])
-            .args(ASKED)
-            .args([commit, "--", "*Cargo.toml"])
-            .stdin(Stdio::null())
-            .stderr(Stdio::null())
-            .output()
-            .map(|out| String::from_utf8_lossy(&out.stdout).into_owned())
-            .unwrap_or_default();
-        Self::of(&grep)
+        searched(top, commit)
+            .map(|grep| Self::of(&String::from_utf8_lossy(&grep.stdout)))
+            .unwrap_or_default()
+    }
+
+    /// The crates at `commit` of the git tree `top`, for a reader that
+    /// must not take a tree git couldn't read for one with no crates:
+    /// the train keeps a merge on main by what these say stands apart.
+    ///
+    /// # Errors
+    ///
+    /// Where git couldn't be run, or its search ended otherwise than
+    /// one that read every manifest does: 0, or 1 where none matched,
+    /// and no word of complaint. A manifest git couldn't read ends
+    /// the search 1 too, as no match does, and only its complaint
+    /// tells the two apart.
+    pub fn read(top: &Path, commit: &str) -> Result<Self, String> {
+        let grep = searched(top, commit).map_err(|error| {
+            format!("git couldn't be run to read the crates at {commit}: {error}")
+        })?;
+        let complaint = String::from_utf8_lossy(&grep.stderr);
+        if matches!(grep.status.code(), Some(0 | 1)) && complaint.trim().is_empty() {
+            Ok(Self::of(&String::from_utf8_lossy(&grep.stdout)))
+        } else {
+            Err(format!(
+                "git couldn't read the crates at {commit}: {}",
+                complaint.trim()
+            ))
+        }
     }
 
     /// The crates `grep` says, its lines as `git grep -n` gives them,
