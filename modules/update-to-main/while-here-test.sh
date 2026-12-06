@@ -544,9 +544,19 @@ away_set
 printf 'would restart the following units: niri.service\n' > "${work}/system-said"
 : > "${work}/user-said"
 # Someone there by two unlocked sessions of two accounts, and a third
-# account with a manager running and no session.
+# account with a manager running, a greeter, a text console, a login
+# over the network and a session signed out, closing and inactive, none
+# of them on the screens, and no mark.
 rm "${work}/run/1000/someone-at-the-machine"
-printf '2 user wayland no no active yes 1000\n3 user wayland no no active yes 1001\n' > "${sessions}"
+going='2 user wayland no no active yes 1000
+3 user wayland no no active yes 1001
+4 manager unspecified no no active yes 1002
+9 greeter wayland no no active yes 1002
+5 user tty no no active yes 1002
+6 user wayland yes no active yes 1002
+7 user x11 no no closing no 1002
+'
+printf '%b' "${going}" > "${sessions}"
 mkdir -p "${work}/run/1002"
 touch "${work}/run/1002/bus"
 now=$(date +%s)
@@ -570,14 +580,24 @@ run
 [[ ${answer} == 0 && ${said} == *"account 1000 pressed a key or touched within two minutes"* ]] \
   || fail "an old mark beside swayidle's let it go: ${said}"
 rm "${work}/run/1000/someone-at-the-machine"
-away 1000 here "${long}"
+# Someone typing at one account's lock, beside another account unlocked
+# and long away, waits.
+printf '2 user wayland no yes active yes 1000\n3 user wayland no no active yes 1001\n' > "${sessions}"
+touch "${work}/run/1000/someone-at-the-machine"
+run
+[[ ${answer} == 0 && ${said} == *"account 1000 pressed a key or touched within two minutes"* ]] \
+  || fail "a key at one account's lock let another's away go: ${said}"
+rm "${work}/run/1000/someone-at-the-machine"
+printf '%b' "${going}" > "${sessions}"
+away 1000 zz-not-away-zz "${long}"
 run
 [[ ${answer} == 0 && ${said} == *"account 1000's away doesn't say away"* ]] \
-  || fail "the first account's mark saying here let it go, the second's away: ${said}"
-if [[ ${said} == *"says here"* ]]; then
+  || fail "the first account's mark saying another word let it go, the second's away: ${said}"
+if [[ ${said} == *zz-not-away-zz* ]] || grep -q zz-not-away-zz "${journal}"; then
   fail "it said back what the mark holds: ${said}"
 fi
 away 1000 away "${long}"
+now=$(date +%s)
 away 1001 away $((now - 500))
 run
 [[ ${answer} == 0 && ${said} == *"which it spares, and account 1001's away has said away for under 600 s"* ]] \
@@ -595,15 +615,25 @@ run
 [[ ${answer} == 0 && ${said} == *"account 1001 has no away"* ]] || fail "a mark that is a link let it go: ${said}"
 rm "${work}/run/1001/away"
 away 1001 away "${long}"
-# Someone there by swayidle's mark alone, with every session locked: no
-# account at the screens to ask, so it waits.
-printf '2 user wayland no yes active yes 1000\n' > "${sessions}"
-touch "${work}/run/1000/someone-at-the-machine"
+# Someone there by a lock logind says neither yes nor no of: no account
+# said unlocked to ask, so it waits.
+printf '2 user wayland no unsure active yes 1000\n' > "${sessions}"
 run
 [[ ${answer} == 0 && ${said} == *"no unlocked session on the screens"* ]] \
   || fail "with no unlocked session to ask, it went: ${said}"
-rm "${work}/run/1000/someone-at-the-machine"
-printf '2 user wayland no no active yes 1000\n3 user wayland no no active yes 1001\n' > "${sessions}"
+# A session gone between the list and its read, or one logind says
+# short, after one someone-is-here.sh counts, waits.
+printf '%b' "${going}" > "${sessions}"
+echo 19 > "${work}/listed-only"
+run
+[[ ${answer} == 0 && ${said} == *"couldn't ask logind whose sessions are on the screens"* ]] \
+  || fail "a session gone before its read was passed over: ${said}"
+: > "${work}/listed-only"
+printf '%b8 user wayland no - active yes 1003\n' "${going}" > "${sessions}"
+run
+[[ ${answer} == 0 && ${said} == *"couldn't ask logind whose sessions are on the screens"* ]] \
+  || fail "a session said with no lock was passed over: ${said}"
+printf '%b' "${going}" > "${sessions}"
 # A mark named with a slash, a word it can't read, or seconds that aren't
 # a plain whole number, isn't read.
 for broken in 's|"mark": "away"|"mark": "../away"|' 's|"says": "away"|"says": "a/way"|' \

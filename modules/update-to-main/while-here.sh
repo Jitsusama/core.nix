@@ -183,20 +183,33 @@ if ! flock -w 5 9; then
   waits "another read of what this switch would restart is under way"
 fi
 
-# Sets away_for to the seconds away's mark asks for when every account
-# with a manager running has a mark of its shell's, a file and not a
+# Sets away_for to the seconds away's mark asks for when no account has
+# swayidle's mark up and the account of each unlocked session on the
+# screens (at_the_screens) has a mark of its shell's, a file and not a
 # link, saying away's word since at least that long ago, and to nothing
 # otherwise, with why in not_away unless away isn't set. A mark from the
-# clock's future is no one away. Its words name no count, so a wait it
-# causes reads the same each second and is said once.
+# clock's future is no one away, which the age's arithmetic says alone;
+# the first half of it is for the reader. Its words name no count, so a
+# wait it causes reads the same each second and is said once.
 away_enough() {
-  local mark says seconds now uids uid folder written word
+  local mark says seconds now uids uid folder written word key
   away_for=
   not_away=
   mark=$(jq -r '.away.mark // ""' "${settings}")
   [[ -n ${mark} ]] || return 0
   says=$(jq -r '.away.says' "${settings}")
   seconds=$(jq -r '.away.seconds' "${settings}")
+  # swayidle's mark is up for two minutes from a key or touch, in any
+  # account's folder, as someone-is-here.sh reads it: someone typing at
+  # a lock, or a hung shell's mark beside an honest one, waits.
+  for key in "${runtime}"/*/someone-at-the-machine; do
+    if [[ -e ${key} ]]; then
+      uid=${key%/someone-at-the-machine}
+      not_away="account ${uid##*/} pressed a key or touched within two minutes, by swayidle's mark"
+      return 0
+    fi
+  done
+  budget
   uids=$(at_the_screens)
   if [[ ${uids} == *"?"* ]]; then
     not_away="it couldn't ask logind whose sessions are on the screens"
@@ -209,12 +222,6 @@ away_enough() {
   now=$(date +%s)
   while IFS= read -r uid; do
     folder=${runtime}/${uid}
-    # swayidle's mark is up for two minutes from a key or touch, which an
-    # honest mark long away can't stand beside: one a hung shell left is.
-    if [[ -e ${folder}/someone-at-the-machine ]]; then
-      not_away="account ${uid} pressed a key or touched within two minutes, by swayidle's mark"
-      return 0
-    fi
     if [[ -L ${folder}/${mark} || ! -f ${folder}/${mark} ]]; then
       not_away="account ${uid} has no ${mark} to say it is away"
       return 0
@@ -239,35 +246,46 @@ away_enough() {
 }
 
 # Prints the accounts, by id, of each unlocked local graphical session,
-# those someone-is-here.sh counts as someone at the machine, once each,
-# or a ? when logind can't say. Wall-clock time counts a sleep as time
-# away, but a session going to sleep locks first, and a locked one counts
-# as nobody there.
+# skipping one closing and inactive as someone-is-here.sh does, once
+# each, or a ? when logind can't say, says a session short, or the time
+# runs out: it runs in a subshell, where budget's wait would end only
+# that. It is stricter than someone-is-here.sh in counting only a lock
+# said no. Wall-clock time counts a sleep as time away, but a session
+# going to sleep locks first, and a locked one counts as nobody there.
 at_the_screens() {
-  local sessions id uid said key value class type remote locked found=
-  budget
-  if ! sessions=$(timeout -k 2 "${left}" loginctl list-sessions --no-legend 9>&-); then
+  local sessions id uid said key value class type remote locked state active found=
+  left=$((deadline - SECONDS))
+  if ((left < 1)) || ! sessions=$(timeout -k 2 "${left}" loginctl list-sessions --no-legend 9>&-); then
     echo '?'
     return 0
   fi
   while read -r id uid _; do
     [[ -n ${id} ]] || continue
-    budget
-    if ! said=$(timeout -k 2 "${left}" loginctl show-session "${id}" \
-      -p Class -p Type -p Remote -p LockedHint 9>&-); then
+    left=$((deadline - SECONDS))
+    if ((left < 1)) || ! said=$(timeout -k 2 "${left}" loginctl show-session "${id}" \
+      -p Class -p Type -p Remote -p LockedHint -p State -p Active 9>&-); then
       echo '?'
       return 0
     fi
-    class='' type='' remote='' locked=''
+    class='' type='' remote='' locked='' state='' active=''
     while IFS='=' read -r key value; do
       case ${key} in
         Class) class=${value} ;;
         Type) type=${value} ;;
         Remote) remote=${value} ;;
         LockedHint) locked=${value} ;;
+        State) state=${value} ;;
+        Active) active=${value} ;;
         *) ;;
       esac
     done <<< "${said}"
+    if [[ -z ${class} || -z ${type} || -z ${remote} || -z ${locked} ]]; then
+      echo '?'
+      return 0
+    fi
+    if [[ ${state} == closing && ${active} == no ]]; then
+      continue
+    fi
     [[ ${class} == user && ${remote} == no && ${locked} == no ]] || continue
     case ${type} in
       wayland | x11 | mir) found+="${uid}"$'\n' ;;
