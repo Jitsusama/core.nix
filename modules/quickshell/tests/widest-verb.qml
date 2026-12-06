@@ -5,8 +5,10 @@
 // this file and runs `qml -platform offscreen widest-verb.qml`. Each
 // distinct verb, a state's included, is measured once; the widest is kept,
 // the earlier where two are as wide; "connect" is the least; and a verb
-// that isn't a string is left out.
+// that isn't a string is left out. The check copies the launcher's own
+// words.json beside this file too, whose widest verb is held short.
 import QtQuick
+import "Beside.js" as Beside
 import "Expect.js" as Expect
 import "WidestVerb.js" as WidestVerb
 
@@ -81,7 +83,27 @@ QtObject {
         Expect.same("only strings measured", tally.asked, { connect: 1, open: 1 });
     }
 
+    // The most letters a verb the words name may have. The foot holds the
+    // widest one's room after Return in every opening, wherever it's said,
+    // and takes it from the facts at its left: "open on the map", 15
+    // letters where the widest had 12, took 27 pixels there, and the count
+    // of agents working gave way to its glyph alone (2026-12-05). A longer
+    // verb is said shorter, its act's name saying the rest, or this is
+    // raised knowing what the foot gives up for it.
+    readonly property int longest: 12
+
+    function theWordsOwnWidestVerbIsShort() {
+        // The launcher's own words, which the check copies beside this file.
+        const things = Beside.json(Qt.resolvedUrl("words.json")).things ?? [];
+        Expect.same("the words' own verbs are read",
+            things.some(thing => thing.verb === "go to"), true);
+        const widest = WidestVerb.among(things, verb => verb.length);
+        Expect.same(`the widest verb the words name, "${widest}", is ${longest} letters at most`,
+            widest.length <= longest, true);
+    }
+
     function cases() {
+        theWordsOwnWidestVerbIsShort();
         measuresEachDistinctVerbOnce();
         keepsTheWidest();
         keepsTheEarlierOfTwoAsWide();

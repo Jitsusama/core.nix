@@ -25,6 +25,10 @@
 let
   package = pkgs.callPackage ./package.nix { };
   realm = config.jitsusama.mycelium.realm or null;
+  # Whether the account serves the realm's map (modules/local-sites, which
+  # mounts it only in a realm). Read as it may not be there, since a
+  # machine may hold the daemon and no local sites.
+  mapped = ((config.jitsusama.local-sites or { }).mounts or { }) ? mycelium;
 in
 lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
   systemd.user.services.agents = {
@@ -48,6 +52,13 @@ lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
         ++ lib.optionals (realm != null) [
           "--node"
           "%t/mycelium/${realm}.sock"
+        ]
+        # The realm's map as local-sites serves it, which each session's
+        # Map act opens its place on. Told only where the map is
+        # served, so no row offers a link that leads nowhere.
+        ++ lib.optionals mapped [
+          "--map"
+          "http://sites.localhost:8484/mycelium/"
         ]
         ++ [
           "--to-do"

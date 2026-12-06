@@ -8,6 +8,7 @@
 // as the command starts, and an address in one is a documentation address,
 // so no owner's answer can go stale (Y2YBTS, f7ea4559).
 import QtQuick
+import "Beside.js" as Beside
 import "CommandRow.js" as CommandRow
 import "Expect.js" as Expect
 
@@ -25,15 +26,6 @@ QtObject {
     // may name: 192.0.2.0/24, 198.51.100.0/24 and 203.0.113.0/24 (RFC
     // 5737) and 2001:db8::/32 (RFC 3849).
     readonly property var documented: [/^192\.0\.2\./u, /^198\.51\.100\./u, /^203\.0\.113\./u]
-
-    // The vocabulary as the shell reads it, which the check writes beside
-    // this file.
-    function vocabulary() {
-        const request = new XMLHttpRequest();
-        request.open("GET", Qt.resolvedUrl("words.json"), false);
-        request.send();
-        return JSON.parse(request.responseText);
-    }
 
     // Every address of four numbers an example says.
     function addresses(text) {
@@ -90,7 +82,9 @@ QtObject {
     }
 
     function run() {
-        const words = vocabulary();
+        // The vocabulary as the shell reads it, which the check writes
+        // beside this file.
+        const words = Beside.json(Qt.resolvedUrl("words.json"));
         Expect.expect("the vocabulary offers commands", words.commands.length > 0,
             "it offers none");
         for (const command of words.commands)

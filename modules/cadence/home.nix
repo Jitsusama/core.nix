@@ -101,6 +101,10 @@
 # place, inside the launcher's Agents after Budgets, saying how many axes
 # are out. It serves Asked For beside it, from `cadence axes --asked`: what
 # he asked for that is still open, a row a seat, in his order.
+#
+# Long because it's one module: every option beside the words saying what
+# it reaches, and each timed run's unit taking the same owner lines, order
+# and switches from one place, so no two runs can be handed different ones.
 { quickshell }:
 {
   config,
@@ -247,8 +251,14 @@ in
         them, and the tick's flags and the file are both split at the first
         `=`, so a prefix holds no `=` and neither holds a newline.
         A prefix opening `hour:` names who `cadence hour` asks of a measure
-        instead of the owner its figure's writer names: the longest whose
-        rest opens the measure's key, as `hour:apps:launcher`.
+        it asks one owner of (a figure of his apps, a queue, a count), in
+        place of the owner its writer names: the longest whose rest opens
+        the measure's key, by its letters, as `hour:apps:launcher`; one
+        with no address keeps its measures out of a shorter line. It moves
+        no measure asked line by line (his misses, the findings, clean
+        zones, cells) nor a switch hold's, and a bare `hour:` is refused.
+        The day ranks by the same lines, read against the whole ledger key,
+        `hour:<measure>[:owner]`.
       '';
     };
     order = lib.mkOption {
@@ -470,11 +480,20 @@ in
     };
 
     # A newline would split one owner into lines the flags never had, and an
-    # `=` in a prefix would move where the tick and a reader split it.
+    # `=` in a prefix would move where the tick and a reader split it. In
+    # each unit's ExecStart, which no shell reads, systemd reads a `%` as a
+    # specifier and may take a `$` for a variable, and a bare `hour:` would
+    # name every measure of the hour's.
     assertions = lib.mapAttrsToList (prefix: address: {
       assertion =
-        !(lib.hasInfix "\n" prefix) && !(lib.hasInfix "=" prefix) && !(lib.hasInfix "\n" address);
-      message = "jitsusama.cadence.owners: `${prefix}` holds an `=` or a newline, or its address one.";
+        prefix != "hour:"
+        && !(lib.hasInfix "=" prefix)
+        && lib.all (mark: !(lib.hasInfix mark "${prefix}${address}")) [
+          "\n"
+          "%"
+          "$"
+        ];
+      message = "jitsusama.cadence.owners: `${prefix}` is a bare `hour:` or holds an `=`, or it or its address holds a newline, a `%` or a `$`.";
     }) cfg.owners;
 
     systemd.user.services.cadence = {

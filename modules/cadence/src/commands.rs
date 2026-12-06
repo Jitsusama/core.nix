@@ -159,7 +159,7 @@ fn hour() -> Help {
         )
         .option(
             "--owner PREFIX=ADDRESS",
-            "who is asked of a measure whose key, after hour:, starts so",
+            "who is asked of a one-owner measure whose key, after hour:, starts so",
         )
         .exit(Exit::Usage, "a flag it doesn't take, or one with no value")
         .exit(Exit::Failed, "the hour couldn't be read, kept or sent")

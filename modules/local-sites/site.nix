@@ -45,7 +45,8 @@ in
   /**
     What every live site shares, mounted at /local-sites/: the kit, and the
     theme's web kit `webKit` beside it as web/, where each page reads
-    theme.css, base.css and the fonts. One copy at one address, rather than
+    theme.css, base.css and the fonts, and parts.css where it draws the
+    kit's parts. One copy at one address, rather than
     one in every site, so the browser fetches the fonts once for them all
     and holds them once. Each is linked rather than copied, so a file keeps
     the real path of its own build, which the server's tag names: a change
