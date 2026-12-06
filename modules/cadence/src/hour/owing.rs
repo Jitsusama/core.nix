@@ -1286,8 +1286,17 @@ const UNHELD: [&str; 1] = [WORLD_HERE];
 /// Whether `key`, filed without its `hour:`, asks of a measure among
 /// [`UNHELD`] that this hour's `measures` show and hold to nothing. One
 /// held to a target again, should it be, keeps its ask as any other.
+/// So does it of the rounds median while too few of the day's merges
+/// have a record to judge it by (`rounds::too_few`): the ask was filed
+/// of the median of the few that had one, as on 6 December of two of
+/// 213, the measure is still made, and no fix its owner names can be
+/// shown while it is unjudged, so nothing else would close it. A day
+/// judged again and past its target is asked of anew, which a share
+/// that crosses one in ten hour by hour would do each time it crossed.
 fn unheld(key: &str, measures: &[Measure]) -> bool {
-    UNHELD.contains(&key) && measures.iter().any(|m| m.key == key && m.target.is_none())
+    let held_to_nothing = |m: &Measure| m.key == key && m.target.is_none();
+    (UNHELD.contains(&key) && measures.iter().any(held_to_nothing))
+        || (key == rounds::KEY && measures.iter().any(rounds::too_few))
 }
 
 /// Whether `key`, filed without its `hour:`, asks of the routed measure
@@ -3230,6 +3239,58 @@ mod tests {
         assert!(
             ledger.iter().any(|e| e.open),
             "an hour that couldn't judge a measure closed its ask: {ledger:?}"
+        );
+    }
+
+    /// On 6 December the median of the two merges of 213 with a record
+    /// asked the orchestrator about rounds no change had taken. Unjudged
+    /// for want of records, the measure is still made, so that ask could
+    /// never come back in: the hour closes it, and keeps one whose
+    /// records couldn't be read, which is an hour that couldn't look.
+    #[test]
+    fn an_ask_of_the_rounds_median_is_closed_once_too_few_merges_have_a_record() {
+        let median = |says: &str, target: Option<f64>| {
+            let mut made = measure(rounds::KEY, Class::Ship, 4.0, target);
+            made.owner = "ORCH".to_owned();
+            says.clone_into(&mut made.says);
+            made
+        };
+        let judged = median(
+            "median council rounds per change merged in the last day, of 2 with a review \
+             record, 18 with none",
+            Some(3.0),
+        );
+        let few = median(
+            "median council rounds per change merged in the last day, of 2 with a review \
+             record, 211 with none, too few with a record to judge the day by",
+            None,
+        );
+        let unread = median(
+            "median council rounds per change merged in the last day, of 0 with a review \
+             record, 213 with none, this machine's review records unread, too few with a \
+             record to judge the day by",
+            None,
+        );
+        let open = |ledger: &[Entry]| {
+            ledger
+                .iter()
+                .any(|e| e.open && e.key == format!("hour:{}", rounds::KEY))
+        };
+        let mut ledger = Vec::new();
+        let told = file(&mut ledger, &[judged.clone()], "2026-12-06", 1000);
+        assert!(
+            owners(&told) == ["ORCH"] && open(&ledger),
+            "a median past its target wasn't asked of: {told:?}"
+        );
+        file(&mut ledger, &[unread], "2026-12-06", 4600);
+        assert!(
+            open(&ledger),
+            "an hour that couldn't read the records closed the median's ask: {ledger:?}"
+        );
+        file(&mut ledger, &[few], "2026-12-06", 8200);
+        assert!(
+            !open(&ledger),
+            "an ask of a median too few merges have a record to judge stayed open: {ledger:?}"
         );
     }
 

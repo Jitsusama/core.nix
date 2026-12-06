@@ -266,18 +266,24 @@ fn a_name_that_leaves_doubt_is_behaviour() {
 }
 
 /// Each extension the rule for tests turns on has a case of its own,
-/// so one dropped from either list is seen, and one outside them says
-/// what a file is about and is behaviour.
+/// spelled here and not read from the rule's lists, so one dropped
+/// from either list is seen, and one outside them says what a file is
+/// about and is behaviour.
 #[test]
 fn every_program_and_script_extension_marks_its_tests_and_no_other_does() {
-    let marked = SCRIPTS.iter().flat_map(|extension| {
+    let scripts = ["ts", "tsx", "js", "jsx", "mjs", "cjs"];
+    let programs = [
+        "rs", "go", "py", "rb", "sh", "bash", "lua", "java", "kt", "c", "cc", "cpp", "h",
+    ];
+    let marked = scripts.iter().flat_map(|extension| {
         [
             format!("panels/guard.test.{extension}"),
             format!("panels/guard.spec.{extension}"),
         ]
     });
-    let aside: Vec<String> = PROGRAMS
+    let aside: Vec<String> = programs
         .iter()
+        .chain(&scripts)
         .map(|extension| format!("node/src/tests.{extension}"))
         .chain(marked)
         .collect();
