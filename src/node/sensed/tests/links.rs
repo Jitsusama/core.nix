@@ -22,8 +22,9 @@ const PATIENCE: Duration = Duration::from_secs(30);
 const NO_LINK: &str = "keeps no link in its own process to the machine";
 
 /// A link another process carries to `shared`'s node, reaching
-/// `machine`, as any client of the node's socket that says `Carry`
-/// makes one, once the node's asks of `machine` go through it: the
+/// `machine`, as the end of a link with it that says `Carry` to the
+/// node's socket makes one, once the node's asks of `machine` go
+/// through it: the
 /// client's end, which hangs up as it is dropped, and the carrying,
 /// which ends then.
 async fn carried_to(
@@ -108,8 +109,8 @@ async fn a_room_only_a_link_another_process_carries_reaches_is_told_and_kept_not
     let told = asks_as(&shared, "gannet", "changes", &[TERN], 0);
 
     let why = told.expect_err(
-        "any client of the node's socket may say it carries a link to a machine, so only \
-         a link the node keeps itself makes that machine a room it answers",
+        "a link another process carries proves the end of a link and no room, so only a \
+         link the node keeps itself makes that machine a room it answers",
     );
     assert!(
         why.contains(NO_LINK) && !why.contains("gannet"),

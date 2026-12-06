@@ -24,14 +24,121 @@ fn node(dir: &Path) -> Shared<Memory> {
     .0
 }
 
+/// Where the stand-in for a link's end apart from `shared`'s node is
+/// kept: beside the node's socket.
+fn ends_folder(shared: &Shared<Memory>) -> PathBuf {
+    shared.node.with_file_name("links-ends")
+}
+
+/// Stands this process, in `procs`, a stand-in for `/proc`, as the
+/// end of a link `machine` dialled: one sshd started, which nothing
+/// marks a session's or a fence's, holding the claim on `machine`
+/// that a node keeping its state in `state` reads, open and locked
+/// whole, as a link's end holds it while it runs.
+pub(in crate::node) fn stands_as_end(procs: &Path, state: &Path, machine: &str) {
+    use std::os::unix::fs::MetadataExt;
+    let claims = state.join("claims");
+    fs::create_dir_all(&claims).expect("the claims' folder is made");
+    let claim = claims.join(format!("{machine}.lock"));
+    fs::write(&claim, "").expect("the claim's file is made");
+    let pid = std::process::id();
+    let process = procs.join(pid.to_string());
+    for folder in ["fd", "fdinfo"] {
+        fs::create_dir_all(process.join(folder)).expect("its folder is made");
+    }
+    let before = "S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0";
+    fs::write(
+        process.join("stat"),
+        format!("{pid} (mycelium) {before} 4242 0 0\n"),
+    )
+    .expect("its stat is written");
+    fs::write(
+        process.join("status"),
+        "Name:\tmycelium\nState:\tS (sleeping)\nPPid:\t1\n",
+    )
+    .expect("its status is written");
+    fs::write(process.join("cgroup"), "0::/system.slice/sshd.service\n")
+        .expect("its group is written");
+    let numbered = fs::metadata(&claim).expect("the claim is read").ino();
+    // Named by its machine, so the end of each link holds its own.
+    let _ = std::os::unix::fs::symlink(&claim, process.join("fd").join(machine));
+    fs::write(
+        process.join("fdinfo").join(machine),
+        format!(
+            "pos:\t0\nflags:\t0100001\nmnt_id:\t29\nino:\t{numbered}\n\
+             lock:\t1: FLOCK  ADVISORY  WRITE 31 00:1d:{numbered} 0 EOF\n"
+        ),
+    )
+    .expect("its lock is written");
+}
+
+/// Runs `asking` while this process stands in `procs` as the end of a
+/// link `machine` dialled ([`stands_as_end`]), and sets back the
+/// `stat`, `status` and `cgroup` that `procs` said of it before: for
+/// a test whose one process is a session of its node's too, since a
+/// node judges an end once, when it asks to carry.
+pub(in crate::node) fn as_end_while<T>(
+    procs: &Path,
+    state: &Path,
+    machine: &str,
+    asking: impl FnOnce() -> T,
+) -> T {
+    let own = procs.join(std::process::id().to_string());
+    let said = ["stat", "status", "cgroup"].map(|file| (file, fs::read(own.join(file)).ok()));
+    stands_as_end(procs, state, machine);
+    let answered = asking();
+    for (file, before) in said {
+        match before {
+            Some(before) => fs::write(own.join(file), before).expect("it is set back"),
+            None => fs::remove_file(own.join(file)).expect("it is taken away"),
+        }
+    }
+    answered
+}
+
+/// `shared` as its node serves the end of its link with `machine`,
+/// which that machine dialled: this process, told by a stand-in for
+/// `/proc` of the end's own as one sshd started that holds the
+/// machine's claim ([`stands_as_end`]), whatever `shared` itself reads
+/// of this process, as a session's below a hold or nothing at all.
+pub(in crate::node) fn ends_link(shared: &Shared<Memory>, machine: &str) -> Shared<Memory> {
+    let (procs, state) = (
+        ends_folder(shared).join("proc"),
+        ends_folder(shared).join("state"),
+    );
+    stands_as_end(&procs, &state, machine);
+    let mut keeps = shared.keeps().expect("where the node keeps its folders");
+    keeps.state = state;
+    let mut end = shared.clone();
+    end.keeps = Arc::new(Ok(keeps));
+    end.processes = Arc::new(match &*shared.processes {
+        Processes::Unattended(_) => Processes::Folder(procs).unattended(),
+        _ => Processes::Folder(procs),
+    });
+    end
+}
+
+/// What the node answers a process that asks to carry as `carry`
+/// says, read as `shared` reads who asks.
+async fn asks_to_carry(shared: &Shared<Memory>, carry: &Value) -> Value {
+    let (ours, nodes) = UnixStream::pair().expect("a pair of sockets");
+    tokio::spawn(serve(nodes, shared.clone()));
+    let (reading, mut writing) = ours.into_split();
+    let mut lines = BufReader::new(reading).lines();
+    said(&mut writing, carry).await;
+    heard(&mut lines).await
+}
+
 /// A link's end of a `Carry` connection to `shared`'s node, opened
-/// saying `carry`, once the node has said it carries.
+/// saying `carry` by the end of the link with the machine it names,
+/// once the node has said it carries.
 async fn carried(
     shared: &Shared<Memory>,
     carry: &Value,
 ) -> (Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf) {
+    let machine = carry["Carry"]["machine"].as_str().expect("its machine");
     let (ours, nodes) = UnixStream::pair().expect("a pair of sockets");
-    tokio::spawn(serve(nodes, shared.clone()));
+    tokio::spawn(serve(nodes, ends_link(shared, machine)));
     let (reading, mut writing) = ours.into_split();
     let mut lines = BufReader::new(reading).lines();
     said(&mut writing, carry).await;
@@ -287,4 +394,258 @@ async fn a_run_is_handed_only_to_a_link_that_says_it_carries_it() {
         json!({"unrun": 0}),
         "and lets the run go once that asker hangs up"
     );
+}
+
+/// A link's own way of saying it carries all a node asks of tern.
+fn carry_tern() -> Value {
+    json!({"Carry": {
+        "machine": "tern", "reopens": true, "hyphae": true, "senses": true, "runs": true,
+    }})
+}
+
+// KP0L6A ac2c7c8d, the security desk's row and J181AW's findings
+// af255d90 and ce86d78e, 6 December 2026: the node took a `Carry`
+// from any process that could open its socket. Whoever carries a
+// machine's asks is handed every ask the node makes of it, a start,
+// a steer, a run, a lend, a quest's ask, and answers each as that
+// machine; and it took the place of the link that reached the
+// machine before, which was asked nothing again until it ended. So
+// a `Carry` is taken only from the end of this node's link with the
+// machine, by what the kernel says of the process that connected:
+// one that may speak as a link's end and holds the machine's claim.
+// One refused takes no link's place.
+#[tokio::test]
+async fn a_carry_is_taken_only_from_the_end_of_the_nodes_link_with_its_machine() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = node(dir.path());
+    let quest = "QEST-20261124-SKIFF1";
+    let mut kept = shared.asks.quests_asked_of("tern");
+    let unproved = |answer: &Value, why: &str| {
+        let said = answer["Err"].as_str().unwrap_or_default();
+        said.starts_with(
+            "the process that asked to carry this node's asks of tern isn't proved the end \
+             of its link with it: ",
+        ) && said.contains(why)
+            && said.ends_with(", so it carries none")
+    };
+
+    // A process the kernel's folder, as this node reads it, holds
+    // nothing of.
+    let answer = asks_to_carry(&shared, &carry_tern()).await;
+    assert!(
+        unproved(&answer, "when it started couldn't be read"),
+        "one nothing is read of: {answer}"
+    );
+    // The end of the link with wren holds wren's claim, and none on
+    // tern, though tern's is there to be held.
+    let wrens = ends_link(&shared, "wren");
+    let claims = ends_folder(&shared).join("state").join("claims");
+    fs::write(claims.join("tern.lock"), "").expect("tern's claim is made");
+    for _ in 0..2 {
+        let answer = asks_to_carry(&wrens, &carry_tern()).await;
+        assert!(
+            unproved(&answer, "it holds no claim on that machine"),
+            "with another machine's claim: {answer}"
+        );
+    }
+    // Whoever asks may ask as often as it likes and names the machine
+    // it likes, so the log says the first refused in an hour and no
+    // other, whichever machine each names.
+    for named in ["gull", "osprey"] {
+        let answer = asks_to_carry(&shared, &json!({"Carry": {"machine": named}})).await;
+        assert!(answer["Err"].is_string(), "one naming {named}: {answer}");
+    }
+    let said: Vec<String> = (crate::lines::said().into_iter())
+        .filter(|line| line.contains("asked to carry this node's asks of "))
+        .collect();
+    assert!(
+        said.len() == 1
+            && said[0].contains("asks of tern isn't proved")
+            && said[0].ends_with("; said once an hour, however many are refused"),
+        "the log says so once: {said:?}"
+    );
+
+    // The link that reached tern before is the one asked still.
+    let mut asking = std::pin::pin!(shared.asks.hypha("tern", quest, None, "5e551011"));
+    let (asked, answer) = tokio::select! {
+        biased;
+        handed = kept.recv() => handed.expect("the link the node keeps stands"),
+        read = &mut asking => panic!("the link that reached tern was asked nothing: {read:?}"),
+    };
+    assert_eq!(asked, quest, "it is asked what the node asks of tern");
+    drop(answer);
+    let _ = asking.await;
+
+    // The end that holds tern's claim carries, and is handed what the
+    // node asks of tern from then on.
+    let (mut lines, _writing) = carried(&shared, &carry_tern()).await;
+    let mut asking = std::pin::pin!(shared.asks.hypha("tern", quest, None, "5e551011"));
+    let asked = handed(&mut lines, &mut asking).await;
+    assert_eq!(
+        asked["asked"]["Hypha"]["quest"],
+        json!(quest),
+        "the end of tern's link is handed the ask: {asked}"
+    );
+}
+
+// Council 000037, 6 December 2026: where the kernel's own folder
+// tells no process, as on a Mac, no claim can be read of one, and the
+// one thing that keeps a process out there had no test. Where a
+// person works a `Carry` is taken there from the node's own process
+// or one judged the person's, and from no other; where none works it
+// is taken from any, as before, since no dialled end is the person's
+// there.
+#[tokio::test]
+async fn where_no_folder_tells_a_process_a_carry_is_the_persons_or_the_nodes_own() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut shared = node(dir.path());
+    shared.processes = Arc::new(Processes::Listed);
+    // The kernel names no process at the other end, so nothing judges
+    // it the person's.
+    shared.client = None;
+    let refused = (shared.carries_for("gull").await).expect_err("it carries nothing");
+    assert!(
+        refused.contains(
+            "the kernel's own folder tells no process here, and it isn't judged the person's"
+        ) && refused.contains("asks of gull isn't proved"),
+        "one not judged the person's: {refused}"
+    );
+    let answer = asks_to_carry(&shared, &json!({"Carry": {"machine": "gull"}})).await;
+    assert_eq!(
+        answer,
+        json!({"Ok": "Carrying"}),
+        "the node's own process, as this one is, with no claim held"
+    );
+    shared.processes = Arc::new(Processes::Listed.unattended());
+    assert_eq!(
+        shared.carries_for("gull").await,
+        Ok(()),
+        "any, where no person works and no folder tells one"
+    );
+}
+
+/// Any session writes its own presence, and may name any process as
+/// the one that owns it: one naming the end of tern's link costs that
+/// end no `Carry` (council 000037: counted, it cost a machine every
+/// link another machine dialled). Checked beside the test below,
+/// since an end carried before a `Carry` was judged too.
+async fn a_sessions_claim_on_a_links_end_costs_it_no_carry(terns: &Shared<Memory>) {
+    terns.store.start_here(
+        "s-forged",
+        json!({"session": "s-forged", "addresses": ["FORGED"], "groups": [],
+               "busy": false, "state": "listening",
+               "at": jiff::Timestamp::now().to_string(),
+               "owner": {"pid": std::process::id()}}),
+        true,
+    );
+    let answer = asks_to_carry(terns, &carry_tern()).await;
+    assert_eq!(
+        answer,
+        json!({"Ok": "Carrying"}),
+        "the end of tern's link, though a presence claims it"
+    );
+}
+
+// What is no mesh name, or longer than one gets, is said in no
+// refusal, nor in the line the log says of the first; the longest a
+// mesh name gets is said.
+#[tokio::test]
+async fn a_refused_carry_names_no_machine_that_is_no_mesh_name() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = node(dir.path());
+    let refused =
+        |answer: &Value, why: &str| (answer["Err"].as_str()).is_some_and(|said| said.contains(why));
+    for unnamed in ["../tern".to_owned(), "t".repeat(65)] {
+        let answer = asks_to_carry(&shared, &json!({"Carry": {"machine": unnamed}})).await;
+        assert!(
+            refused(&answer, "asks of a machine by no mesh name isn't proved")
+                && !refused(&answer, &unnamed),
+            "one that names no machine of the mesh: {answer}"
+        );
+    }
+    let said: Vec<String> = (crate::lines::said().into_iter())
+        .filter(|line| line.contains("asked to carry"))
+        .collect();
+    assert!(
+        said.len() == 1 && said[0].contains("asks of a machine by no mesh name isn't proved"),
+        "nor does the log name it: {said:?}"
+    );
+    let longest = "t".repeat(64);
+    let answer = asks_to_carry(&shared, &json!({"Carry": {"machine": longest}})).await;
+    assert!(
+        refused(&answer, &format!("asks of {longest} isn't proved")),
+        "one as long as a mesh name gets is named: {answer}"
+    );
+}
+
+// The same ruling: the claim alone proves nothing. Any process of
+// the node's account may open a machine's claim, and take one no
+// link holds, so a `Carry` is refused a process a fence marks though
+// it holds the claim, and one that opened the claim and holds no
+// lock on it, as any may while a link holds it.
+#[tokio::test]
+async fn a_carry_is_refused_to_a_fenced_process_and_to_a_claim_opened_and_not_held() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = node(dir.path());
+    let refused =
+        |answer: &Value, why: &str| (answer["Err"].as_str()).is_some_and(|said| said.contains(why));
+    let terns = ends_link(&shared, "tern");
+    a_sessions_claim_on_a_links_end_costs_it_no_carry(&terns).await;
+    let own = (ends_folder(&shared).join("proc")).join(std::process::id().to_string());
+    let status = fs::read_to_string(own.join("status")).expect("its status");
+    fs::write(own.join("status"), format!("{status}NoNewPrivs:\t1\n")).expect("it is barred");
+    let answer = asks_to_carry(&terns, &carry_tern()).await;
+    assert!(
+        refused(&answer, "it is barred from gaining privileges"),
+        "one a fence barred, the claim held: {answer}"
+    );
+    fs::write(own.join("status"), status).expect("it is barred no longer");
+
+    for open in fs::read_dir(own.join("fdinfo")).expect("what it holds open") {
+        let open = open.expect("one it holds open").path();
+        fs::write(open, "pos:\t0\nflags:\t0100001\n").expect("its lock is let go");
+    }
+    let answer = asks_to_carry(&terns, &carry_tern()).await;
+    assert!(
+        refused(&answer, "it holds no claim on that machine"),
+        "with the claim open and unlocked: {answer}"
+    );
+}
+
+// The claim a `Carry` is judged by is the one a link takes: what the
+// kernel says this process holds, read in the place of a stand-in,
+// proves the end of tern's link only while the store's own claim on
+// tern is held, taken as a link takes it (the council's 000036 F33).
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_carry_is_taken_while_the_claim_is_held_as_a_link_takes_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = node(dir.path());
+    let terns = ends_link(&shared, "tern");
+    let beside = ends_folder(&shared);
+    let pid = std::process::id().to_string();
+    let (own, kernel) = (
+        beside.join("proc").join(&pid),
+        Path::new("/proc").join(&pid),
+    );
+    for folder in ["fd", "fdinfo"] {
+        fs::remove_dir_all(own.join(folder)).expect("the stand-in's is taken away");
+        std::os::unix::fs::symlink(kernel.join(folder), own.join(folder))
+            .expect("the kernel's is set in its place");
+    }
+    let claims = beside.join("state").join("claims");
+    let kept = store::folders::Folders::open(&beside.join("mesh"), &claims)
+        .expect("a store whose claims are the node's");
+    let unheld = |answer: &Value| {
+        (answer["Err"].as_str()).is_some_and(|why| why.contains("it holds no claim on that"))
+    };
+
+    let answer = asks_to_carry(&terns, &carry_tern()).await;
+    assert!(unheld(&answer), "with no claim taken: {answer}");
+    let claim = (kept.claim("tern").expect("the claim is asked for")).expect("no link holds it");
+    let answer = asks_to_carry(&terns, &carry_tern()).await;
+    assert_eq!(answer, json!({"Ok": "Carrying"}), "with the claim held");
+    drop(claim);
+    let answer = asks_to_carry(&terns, &carry_tern()).await;
+    assert!(unheld(&answer), "with the claim let go: {answer}");
 }
