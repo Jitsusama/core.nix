@@ -20,11 +20,17 @@
 let
   cfg = config.jitsusama.update-to-main;
   whileHere = cfg.switchesWhileHere;
-  # Whether someone is at the machine, by swayidle's mark and the shell's
-  # lock (someone-is-here.sh); a machine without them has nobody at it.
+  # Whether someone is at the machine, by swayidle's mark and logind's word
+  # of the lock (someone-is-here.sh); a machine without them has nobody at
+  # it.
   someoneIsHere = pkgs.writeShellScript "update-to-main-someone-is-here" ''
+    PATH=${hereTools}
     exec ${lib.getExe pkgs.bash} ${./someone-is-here.sh}
   '';
+  hereTools = lib.makeBinPath [
+    pkgs.gawk
+    config.systemd.package
+  ];
   # The same, but a switch whose restart list names nothing it spares
   # goes with someone there (while-here.sh).
   readsWhatItRestarts = [
@@ -178,14 +184,16 @@ in
       }
       # A switch restarts the desktop's shell, and on 9 November a launcher
       # stopped taking keys after five switches the follower asked for in
-      # half an hour. So one it asked for waits, once built, until nobody
-      # has touched a key or the pointer for two minutes, which swayidle
-      # marks (../swayidle/home.nix). That evening no such gap came for two
-      # hours while 26 merges waited, so after 45 minutes it waits only
-      # for the launcher to close, which the shell writes in its
-      # quickshell-launcher file, and for no call. A machine without the
-      # marks never waits. With switchesWhileHere, a switch that restarts
-      # nothing the person sees doesn't wait for them at all.
+      # half an hour. So one it asked for waits, once built, while someone
+      # is at the machine: while swayidle's mark is up, two minutes from a
+      # key or touch (../swayidle/home.nix), and after it until the lock
+      # has the screens, as logind hears it (someone-is-here.sh). That
+      # evening no such gap came for two hours while 26 merges waited, so
+      # after 45 minutes it waits only for the launcher to close, which the
+      # shell writes in its quickshell-launcher file, and for no call. A
+      # machine with no mark and no graphical session never waits. With
+      # switchesWhileHere, a switch that restarts nothing the person sees
+      # doesn't wait for them at all.
       {
         command = if whileHere.enable then readsWhatItRestarts else [ "${someoneIsHere}" ];
         why = "someone is at the machine";

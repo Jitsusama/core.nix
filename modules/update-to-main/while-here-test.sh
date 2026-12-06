@@ -69,6 +69,19 @@ cat > "${work}/bin/id" << EOF
 #!${BASH}
 case "\$2" in someone) echo 1000 ;; some-one) echo 1001 ;; *) exit 1 ;; esac
 EOF
+# loginctl lists the test's sessions file, a line a session as "ID CLASS
+# TYPE REMOTE LOCKED", and says each one's four properties as logind
+# does, failing when it's told to.
+cat > "${work}/bin/loginctl" << EOF
+#!${BASH}
+[ ! -e ${work}/loginctl-fails ] || { echo 'Failed to connect to bus' >&2; exit 1; }
+case "\$1" in
+  list-sessions) awk '{ print \$1, 1000, "someone", "seat0", 1, \$2, "tty1", "no", "-" }' ${work}/sessions ;;
+  show-session) awk -v id="\$2" '\$1 == id { print "Class=" \$2; print "Type=" \$3; print "Remote=" \$4; print "LockedHint=" \$5 }' ${work}/sessions ;;
+  *) echo "loginctl: asked \$*" >&2; exit 3 ;;
+esac
+EOF
+: > "${work}/sessions"
 chmod +x "${work}/bin/"*
 : > "${work}/slices"
 : > "${work}/user-said"
@@ -145,26 +158,48 @@ if grep -q switch-to-configuration "${asked}"; then
   fail "nobody at the machine, it read the switch anyway"
 fi
 
-# Nobody's mark but the shell's lock on the screens: nobody there. A lock
-# let go, or a word it can't read, is someone there, two minutes idle or
-# not, so it reads what the switch restarts.
-locked=${work}/run/1000/quickshell-locked
-echo locked > "${locked}"
+# No mark, and every graphical session on the screens locked, or none but
+# an account's manager, a login over the network and a text console:
+# nobody there. A local graphical session not locked, among locked ones
+# or not, is someone there, two minutes idle or not, so it reads what the
+# switch restarts.
+sessions=${work}/sessions
+printf '1 manager unspecified no no\n2 user wayland no yes\n3 user wayland yes no\n4 user tty no no\n' > "${sessions}"
 run
-[[ ${answer} == 1 ]] || fail "the screens locked and no mark, it ended ${answer}, not 1"
+[[ ${answer} == 1 ]] || fail "the screens locked and no mark, it ended ${answer}, not 1: ${said}"
 if grep -q switch-to-configuration "${asked}"; then
   fail "the screens locked and no mark, it read the switch anyway"
 fi
-echo unlocked > "${locked}"
+printf '2 user wayland no no\n' > "${sessions}"
 run
 [[ ${answer} == 0 && ${said} == *"niri.service"* ]] \
   || fail "the screens unlocked and no mark, it took nobody there: ${said}"
-chmod 000 "${locked}"
-if ! cat "${locked}" > /dev/null 2>&1; then
-  run
-  [[ ${answer} == 0 ]] || fail "a lock's word it couldn't read was taken for nobody there: ${said}"
-fi
-rm -f "${locked}"
+printf '2 user wayland no yes\n5 user x11 no no\n' > "${sessions}"
+run
+[[ ${answer} == 0 && ${said} == *"niri.service"* ]] \
+  || fail "one session locked and another not, it took nobody there: ${said}"
+# A mark beside a locked session is someone typing at the lock.
+printf '2 user wayland no yes\n' > "${sessions}"
+touch "${work}/run/1001/someone-at-the-machine"
+run
+[[ ${answer} == 0 && ${said} == *"niri.service"* ]] \
+  || fail "a mark beside a locked session, it took nobody there: ${said}"
+rm "${work}/run/1001/someone-at-the-machine"
+# logind it can't ask, and a test for someone there that can't tell, wait.
+touch "${work}/loginctl-fails"
+run
+[[ ${answer} == 0 && ${said} == *"couldn't tell whether someone is at the machine: it ended 2"* ]] \
+  || fail "with logind it couldn't ask, it didn't wait for can't tell: ${said}"
+rm "${work}/loginctl-fails"
+sed -e "1s|.*|#!${BASH}|" -e "s|@path@|${work}/bin|g" -e "s|@here@|${BASH} -c 'exit 3'|g" \
+  "${script}" > "${work}/while-here-unsure"
+answer=0
+said=$(UPDATE_TO_MAIN_SYSTEM=${work}/new-${count} UPDATE_TO_MAIN_RUNTIME=${work}/run \
+  UPDATE_TO_MAIN_CURRENT=${work}/current UPDATE_TO_MAIN_CACHE=${work}/cache \
+  UPDATE_TO_MAIN_STORE=${store} "${BASH}" "${work}/while-here-unsure" "${settings}" 2>&1) || answer=$?
+[[ ${answer} == 0 && ${said} == *"couldn't tell whether someone is at the machine: it ended 3"* ]] \
+  || fail "a test for someone there that ended 3 didn't wait: ${said}"
+: > "${sessions}"
 : > "${asked}"
 
 touch "${work}/run/1000/someone-at-the-machine" "${work}/run/1000/bus"
@@ -270,6 +305,9 @@ run
 echo '{}' > "${settings}"
 run
 [[ ${answer} == 0 && ${said} == *"its settings don't hold"* ]] || fail "settings with no spares let it go: ${said}"
+echo '{"spares": [], "sparesSlices": [], "waitsWhile": []}' > "${settings}"
+run
+[[ ${answer} == 0 && ${said} == *"its settings don't hold"* ]] || fail "settings with no handsOver let it go: ${said}"
 plain
 
 # A list it can't read whole waits, either half, and why is kept a minute

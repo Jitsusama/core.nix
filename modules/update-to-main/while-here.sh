@@ -70,9 +70,12 @@ waits() {
 }
 
 # Whether someone is there is someone-is-here.sh's, as without
-# switchesWhileHere, so the two never differ on it.
+# switchesWhileHere, so the two never differ on it. It asks logind twice
+# a session, a second at most on a loaded machine, so ten of the 25
+# seconds are ample, and one that hangs is ended rather than left behind
+# once update-to-main kills this.
 here=0
-UPDATE_TO_MAIN_RUNTIME=${runtime} @here@ || here=$?
+UPDATE_TO_MAIN_RUNTIME=${runtime} timeout -k 2 10 @here@ || here=$?
 case ${here} in
   0) ;;
   1) goes ;;
@@ -163,13 +166,16 @@ listed() {
   grep "^$1 " "${list}" | cut -d' ' -f3- | paste -sd, - || true
 }
 
+# A glob of unit names as jq's regex, its * and ? matched as the shell
+# does and every other character as itself, for each list of globs.
+# shellcheck disable=SC2016 # The $ in it are jq's and the regex's, not the shell's.
+glob='def pattern: gsub("(?<c>[.+^$(){}|\\[\\]\\\\])"; "\\\(.c)")
+  | gsub("\\*"; ".*") | gsub("\\?"; ".");'
+
 # Prints yes when UNIT is one SETTINGS spares by its name, or by SLICE, a
-# spared slice or one under it, and no when it isn't. A glob's * and ? are
-# matched as the shell does, and every other character as itself.
+# spared slice or one under it, and no when it isn't.
 spared() {
-  jq -r --arg unit "$1" --arg slice "$2" '
-    def pattern: gsub("(?<c>[.+^$(){}|\\[\\]\\\\])"; "\\\(.c)")
-      | gsub("\\*"; ".*") | gsub("\\?"; ".");
+  jq -r --arg unit "$1" --arg slice "$2" "${glob}"'
     if any(.spares[]; pattern as $p | $unit | test("^" + $p + "$"))
       or ($slice != "" and any(.sparesSlices[]; . as $spared
         | $slice == $spared
@@ -210,9 +216,7 @@ handed_over() {
   listing=$(names "${1#*: }")
   while IFS= read -r unit; do
     [[ -n ${unit} ]] || continue
-    is=$(jq -r --arg unit "${unit}" '
-      def pattern: gsub("(?<c>[.+^$(){}|\\[\\]\\\\])"; "\\\(.c)")
-        | gsub("\\*"; ".*") | gsub("\\?"; ".");
+    is=$(jq -r --arg unit "${unit}" "${glob}"'
       if any(.handsOver[]; pattern as $p | $unit | test("^" + $p + "$"))
       then "yes" else "no" end' "${settings}")
     case ${is} in
