@@ -8727,6 +8727,41 @@ fn someone_who_stays_holds_the_switch_only_as_long_as_they_may() {
     assert_eq!(launcher, 5, "it switched while the launcher was open");
 }
 
+/// A command a switch waits on is told the system that would switch, so
+/// it can read what that switch restarts (`while-here.sh`); one asked
+/// once, before anything is built, is told none.
+#[test]
+fn a_switch_waits_on_commands_told_the_system_that_would_switch() {
+    let mut world = World::new();
+    let told = |name: &str, waits: bool| Busy {
+        command: vec![
+            shell(),
+            "-c".to_owned(),
+            format!(
+                "printf '%s' \"${{UPDATE_TO_MAIN_SYSTEM-none}}\" > {}; exit 1",
+                world.root.join(name).display()
+            ),
+        ],
+        follower_waits: waits,
+        ..waits_on(&world, "someone is at the machine", "asked", 0, None)
+    };
+    let commands = vec![told("waited", true), told("asked-now", false)];
+    world.config.refuse_while = commands;
+    let head = world.signed("one");
+    let system = world.system(&head);
+    assert_eq!(world.asked_by(&|| true).1, done(&head));
+    let waited = world.read("waited");
+    assert!(
+        !waited.is_empty() && fs::canonicalize(&waited).ok() == fs::canonicalize(&system).ok(),
+        "the command the switch waited on was told {waited:?}, not the system that switched"
+    );
+    assert_eq!(
+        world.read("asked-now"),
+        "none",
+        "a command asked before anything was built was told a system"
+    );
+}
+
 #[test]
 fn a_switch_the_follower_asked_for_waits_while_someone_is_at_the_machine() {
     let mut world = World::new();
