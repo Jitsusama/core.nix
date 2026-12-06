@@ -28,7 +28,8 @@ use crossterm::event::{
 };
 use crossterm::style::{Color, Print, ResetColor};
 use crossterm::terminal::{
-    self, EndSynchronizedUpdate, EnterAlternateScreen, LeaveAlternateScreen, SetTitle,
+    self, DisableLineWrap, EnableLineWrap, EndSynchronizedUpdate, EnterAlternateScreen,
+    LeaveAlternateScreen, SetTitle,
 };
 use crossterm::{execute, queue};
 use daemon_serve::watch::Held;
@@ -262,20 +263,29 @@ impl<Out: Write> Window<Out> {
 
     /// The last words on the cell's screen at its newest: its last few
     /// lines that hold anything, as one, since a failure is often said
-    /// in more than one.
+    /// in more than one. A row written to its last square is read on
+    /// into the next, as a line too long for the window wraps.
     fn last_said(&self) -> String {
         self.joined.scroll(Scroll::Bottom);
         let size = self.joined.size();
         let mut frame = Frame::new(size.columns, size.rows);
         self.joined.draw(&mut frame);
-        let mut said: Vec<String> = (0..size.rows)
-            .rev()
-            .map(|row| frame.row_text(row).trim().to_owned())
-            .filter(|row| !row.is_empty())
-            .take(SAID)
+        let mut lines: Vec<String> = Vec::new();
+        let mut wraps = false;
+        for row in 0..size.rows {
+            let text = frame.row_text(row);
+            match lines.last_mut() {
+                Some(line) if wraps => line.push_str(&text),
+                _ => lines.push(text),
+            }
+            wraps = frame.fills(row);
+        }
+        let said: Vec<&str> = lines
+            .iter()
+            .map(|line| line.trim())
+            .filter(|line| !line.is_empty())
             .collect();
-        said.reverse();
-        said.join("; ")
+        said[said.len().saturating_sub(SAID)..].join("; ")
     }
 
     /// The colour the cell is told a place holds: the one it set there
@@ -374,6 +384,11 @@ impl Terminal {
         execute!(
             stdout(),
             EnterAlternateScreen,
+            // Every square is written where it goes, so nothing here
+            // wraps; with wrapping off, a character the terminal draws
+            // wider than it was counted can't spill onto the row below,
+            // the portal's own line among them.
+            DisableLineWrap,
             EnableBracketedPaste,
             EnableFocusChange,
             PushKeyboardEnhancementFlags(keys::asked_of_terminal(
@@ -400,6 +415,7 @@ impl Terminal {
             PopKeyboardEnhancementFlags,
             DisableFocusChange,
             DisableBracketedPaste,
+            EnableLineWrap,
             SetCursorStyle::DefaultUserShape,
             Show,
             LeaveAlternateScreen
@@ -866,15 +882,52 @@ mod tests {
 
     #[test]
     fn a_panic_on_the_window_s_own_thread_is_said_and_doesn_t_end_the_process() {
+        // What a panic says to this process's other tests is put back
+        // once this one has looked, since the window's own is left set
+        // by a thread that panicked.
+        let before = panic::take_hook();
         let (tell, told) = mpsc::channel();
         let broke = panic::catch_unwind(|| {
             let _hooked = Hooked::set(tell);
             panic!("the window's thread broke, as this test means it to");
         });
-        assert!(broke.is_err(), "the panic went unsaid");
+        let said = told.try_recv();
+        panic::set_hook(before);
+        let broke = broke.expect_err("the panic never reached the one waiting on the window");
+        assert_eq!(
+            broke.downcast_ref::<&str>().copied(),
+            Some("the window's thread broke, as this test means it to"),
+            "what broke wasn't what was said"
+        );
         assert!(
-            matches!(told.try_recv(), Ok(Told::Broke)),
+            matches!(said, Ok(Told::Broke)),
             "the window wasn't told a thread broke"
+        );
+    }
+
+    #[test]
+    fn a_join_s_last_words_are_its_newest_three_lines_with_a_wrapped_one_whole() {
+        // Thirty lines, then one too long for the window's sixty
+        // columns, which wraps, and two more.
+        let long = "the-machine-kestrel-stopped-answering ".repeat(2);
+        let script = format!(
+            "i=1; while [ $i -le 30 ]; do echo line $i; i=$((i+1)); done; \
+             echo '{long}'; echo next; echo last; sleep 30"
+        );
+        let mut opened = opened(&script);
+        opened.until("last");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened.press(KeyCode::Char('g'), KeyModifiers::NONE);
+        opened.press(KeyCode::Char('g'), KeyModifiers::NONE);
+        assert_eq!(
+            opened.window.frame().row_text(0),
+            "line 1",
+            "the window isn't scrolled back"
+        );
+        assert_eq!(
+            opened.window.last_said(),
+            format!("{}; next; last", long.trim()),
+            "not the newest three lines, each whole"
         );
     }
 

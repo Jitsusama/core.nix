@@ -49,7 +49,16 @@ fn running(script: &str) -> Running {
             "attach": ["sh", "-c", script]}),
     );
     let home = Folder::new();
+    // Once the portal has gone, the shell it ran under says whether the
+    // terminal reads a line at a time and echoes again, as one given
+    // back does, and ends as the portal did.
+    let after = "\"$@\"; code=$?; stty -a | tr ' ;' '\\n\\n' | grep -x -e icanon -e echo \
+        | tr '\\n' ' '; exit $code";
     let words: Vec<String> = [
+        "sh",
+        "-c",
+        after,
+        "sh",
         "env",
         &format!("HOME={}", home.0.display()),
         "XDG_CONFIG_HOME=",
@@ -147,6 +156,7 @@ impl Running {
             ),
             (mode.contains(TermMode::BRACKETED_PASTE), "a paste's marks"),
             (mode.contains(TermMode::FOCUS_IN_OUT), "word of focus"),
+            (!mode.contains(TermMode::LINE_WRAP), "lines unwrapped"),
             (!mode.contains(TermMode::SHOW_CURSOR), "the cursor"),
         ]
         .into_iter()
@@ -189,7 +199,8 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
             "its other screen",
             "the keyboard's protocol",
             "a paste's marks",
-            "word of focus"
+            "word of focus",
+            "lines unwrapped"
         ],
         "the window didn't take its terminal whole"
     );
@@ -205,6 +216,11 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
         running.kept(),
         [""; 0],
         "closing it kept some of the terminal"
+    );
+    assert!(
+        running.rows().iter().any(|row| row == "icanon echo"),
+        "the terminal was left raw: {:#?}",
+        running.rows()
     );
 }
 
@@ -261,6 +277,14 @@ fn a_signal_ends_it_as_interrupted_with_the_terminal_given_back() {
         running.kept(),
         [""; 0],
         "a signal's end kept some of the terminal"
+    );
+    assert!(
+        running
+            .rows()
+            .iter()
+            .any(|row| row.ends_with("icanon echo")),
+        "a signal's end left the terminal raw: {:#?}",
+        running.rows()
     );
 }
 

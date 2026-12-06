@@ -254,6 +254,12 @@ impl Frame {
         square.held = Held::Cluster(joined.into_boxed_str());
     }
 
+    /// Whether a row is written to its last square, as a line that
+    /// wraps onto the next row is.
+    pub fn fills(&self, row: u16) -> bool {
+        self.columns > 0 && !matches!(self.get(self.columns - 1, row).held, Held::Blank)
+    }
+
     /// A row as its text alone, as a test reads the window.
     pub fn row_text(&self, row: u16) -> String {
         let mut text = String::new();

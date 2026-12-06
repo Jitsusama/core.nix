@@ -16,7 +16,7 @@ use std::path::PathBuf;
 use std::process::{Command, ExitCode};
 use std::sync::mpsc;
 
-use portal::cells;
+use portal::cells::{self, Asks};
 use portal::node::{self, Named};
 use portal::theme::Theme;
 use portal::window::{self, Ended, Opens, Told};
@@ -100,27 +100,42 @@ fn asked(args: &[String]) -> Result<Asked, Failure> {
             .because("it opens one cell, named by its address or by words of its name")
             .try_this("mycelium cells"));
     }
-    let folder = |name: &str| std::env::var_os(name).map(PathBuf::from);
+    // A variable set to nothing names no folder.
+    let folder = |name: &str| {
+        std::env::var_os(name)
+            .filter(|folder| !folder.is_empty())
+            .map(PathBuf::from)
+    };
     Ok(Asked {
         cell: words.join(" "),
         named: Named {
             socket,
             realm: realm.or_else(|| std::env::var("MYCELIUM_REALM").ok()),
-            runtime: folder("AGENTS_RUNTIME_DIR")
-                .or_else(|| folder("XDG_RUNTIME_DIR"))
-                .or_else(cache_folder),
+            runtime: runtime(folder, || cache_folder(Command::new("getconf"))),
             state: folder("XDG_STATE_HOME")
                 .or_else(|| folder("HOME").map(|home| home.join(".local/state"))),
         },
     })
 }
 
+/// The runtime folder, as mycelium finds it (its PROTOCOL.md, The
+/// Socket): the one the agents are told, else the login's, else the
+/// account's cache folder where `cache` finds one.
+fn runtime(
+    folder: impl Fn(&str) -> Option<PathBuf>,
+    cache: impl FnOnce() -> Option<PathBuf>,
+) -> Option<PathBuf> {
+    folder("AGENTS_RUNTIME_DIR")
+        .or_else(|| folder("XDG_RUNTIME_DIR"))
+        .or_else(cache)
+}
+
 /// The account's cache folder as a Mac names it, which is the runtime
-/// folder there, where no variable names one (mycelium's PROTOCOL.md,
-/// The Socket); none anywhere else, where `getconf` knows no such name.
-fn cache_folder() -> Option<PathBuf> {
+/// folder there where no variable names one; none anywhere else, where
+/// `getconf` knows no such name.
+fn cache_folder(mut getconf: Command) -> Option<PathBuf> {
     // No answer is no folder: the failure then says nothing names one.
-    let said = Command::new("getconf")
+    let said = getconf
         .arg("DARWIN_USER_CACHE_DIR")
         .output()
         .ok()
@@ -140,6 +155,7 @@ fn open(context: &Context) -> Result<(), Failure> {
             .because("its window is the terminal it's typed in, and this isn't one")
             .try_this("mycelium cells"));
     }
+    let socket = asked.named.socket.clone();
     let node = asked.named.node()?;
     let (tell, told) = mpsc::channel();
     let watch = tell.clone();
@@ -149,7 +165,11 @@ fn open(context: &Context) -> Result<(), Failure> {
     })?;
     let cell = cells::found(&held, &asked.cell)?;
     let session = node::session(&node, &cell.session)?;
-    let words = cells::joining(&session, node.realm.as_deref(), &cell)?;
+    let asks = Asks {
+        realm: node.realm.as_deref(),
+        socket: socket.as_deref(),
+    };
+    let words = cells::joining(&session, asks, &cell)?;
     let address = cell.address.clone();
     let opens = Opens {
         cell,
@@ -164,22 +184,27 @@ fn open(context: &Context) -> Result<(), Failure> {
         )
         .because(why.to_string())
     })?;
-    ended_as(ended, &address)
+    if let Some(note) = ended_as(ended, &address)? {
+        eprintln!("{note}");
+    }
+    Ok(())
 }
 
 /// How the window's end is the command's: closing it is no failure, nor
 /// is a join that ends as a session's end or its release ends one, and
 /// every other end says what happened, with the join's own last words
-/// where it failed, since the screen it said them on has gone.
-fn ended_as(ended: Ended, address: &str) -> Result<(), Failure> {
+/// where it failed, since the screen it said them on has gone. An end
+/// that is no failure but that Joel didn't ask for gives a line to say,
+/// so a window that goes by itself never goes without a word.
+fn ended_as(ended: Ended, address: &str) -> Result<Option<String>, Failure> {
     let cell = shell_word(address);
     match ended {
+        Ended::Left | Ended::Went { code: Some(0), .. } => Ok(None),
         // A pi host that lets its conversation go back to plain pi ends
         // the join with 3, which is no failure of anyone's.
-        Ended::Left
-        | Ended::Went {
-            code: Some(0 | 3), ..
-        } => Ok(()),
+        Ended::Went { code: Some(3), .. } => Ok(Some(format!(
+            "{address}'s pi host let its conversation go, which ended the join"
+        ))),
         Ended::Stopped => Err(Failure::new(
             Exit::Interrupted,
             format!("a signal stopped the window on {address}"),
@@ -235,7 +260,7 @@ mod tests {
     }
 
     fn code(ended: Ended) -> u8 {
-        ended_as(ended, "GATE01").map_or_else(|failure| failure.code(), |()| Exit::Done.code())
+        ended_as(ended, "GATE01").map_or_else(|failure| failure.code(), |_| Exit::Done.code())
     }
 
     #[test]
@@ -243,6 +268,65 @@ mod tests {
         for ended in [Ended::Left, went(Some(0), ""), went(Some(3), "released")] {
             assert_eq!(code(ended.clone()), Exit::Done.code(), "{ended:?}");
         }
+    }
+
+    #[test]
+    fn a_join_its_host_released_says_so_and_a_window_joel_closed_says_nothing() {
+        let note = ended_as(went(Some(3), ""), "GATE01").expect("a release is no failure");
+        assert!(
+            note.as_deref().is_some_and(
+                |note| note.contains("GATE01") && note.contains("let its conversation go")
+            ),
+            "a window that went by itself went without a word: {note:?}"
+        );
+        for ended in [Ended::Left, went(Some(0), "")] {
+            assert_eq!(ended_as(ended, "GATE01").expect("no failure"), None);
+        }
+    }
+
+    #[test]
+    fn the_runtime_folder_is_the_agents_then_the_login_s_then_the_cache_folder() {
+        let named = |set: &'static [(&'static str, &'static str)]| {
+            move |name: &str| {
+                let found = set.iter().find(|(named, _)| *named == name);
+                found.map(|(_, folder)| PathBuf::from(folder))
+            }
+        };
+        let cache = || Some(PathBuf::from("/cache"));
+        let both = [
+            ("XDG_RUNTIME_DIR", "/login"),
+            ("AGENTS_RUNTIME_DIR", "/agents"),
+        ];
+        let both: &'static [(&str, &str)] = Box::leak(Box::new(both));
+        assert_eq!(runtime(named(both), cache), Some(PathBuf::from("/agents")));
+        assert_eq!(
+            runtime(named(&both[..1]), cache),
+            Some(PathBuf::from("/login"))
+        );
+        assert_eq!(runtime(named(&[]), cache), Some(PathBuf::from("/cache")));
+        assert_eq!(runtime(named(&[]), || None), None);
+    }
+
+    #[test]
+    fn the_cache_folder_is_what_getconf_says_of_a_mac_s_and_none_where_it_says_none() {
+        // A shell stands in for getconf, and answers only to the name
+        // it is asked, which it reads as its own.
+        let stand_in = |script: &str| {
+            let mut shell = Command::new("sh");
+            shell.args(["-c", script]);
+            shell
+        };
+        let says = "[ \"$0\" = DARWIN_USER_CACHE_DIR ] && echo /var/folders/xy/C/";
+        assert_eq!(
+            cache_folder(stand_in(says)),
+            Some(PathBuf::from("/var/folders/xy/C/"))
+        );
+        assert_eq!(
+            cache_folder(stand_in("echo unknown name >&2; exit 1")),
+            None
+        );
+        assert_eq!(cache_folder(stand_in("true")), None);
+        assert_eq!(cache_folder(Command::new("no-such-program-as-this")), None);
     }
 
     #[test]

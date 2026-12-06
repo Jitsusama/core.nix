@@ -407,6 +407,49 @@ mod tests {
     }
 
     #[test]
+    fn the_key_that_gave_the_keys_back_repeats_into_nothing_and_types_once_pressed_anew() {
+        for back in [KeyCode::Char('i'), KeyCode::Enter] {
+            let mut modes = normal();
+            let now = Instant::now();
+            let held = Event::Key(KeyEvent::new_with_kind(back, NONE, KeyEventKind::Repeat));
+            let typed = [
+                key(back, NONE),
+                held.clone(),
+                held,
+                key(back, NONE),
+                released(back, NONE),
+            ];
+            let did: Vec<Does> = typed
+                .iter()
+                .flat_map(|key| modes.take(key, pi(), now))
+                .collect();
+            assert_eq!(
+                did.first(),
+                Some(&Does::Scroll(Move::Bottom)),
+                "{back:?} didn't give the keys back"
+            );
+            // Return's release is never said to a cell that didn't ask
+            // for every key as a sequence, so only the letter's follows.
+            let (typed, let_go): (&[u8], &[u8]) = match back {
+                KeyCode::Enter => (b"\r", b""),
+                _ => (b"i", b"\x1b[105;1:3u"),
+            };
+            let sent: Vec<u8> = did[1..]
+                .iter()
+                .flat_map(|did| match did {
+                    Does::Send(bytes) => bytes.clone(),
+                    _ => Vec::new(),
+                })
+                .collect();
+            assert_eq!(
+                sent,
+                [typed, let_go].concat(),
+                "{back:?} held was typed into the cell, or pressed anew wasn't"
+            );
+        }
+    }
+
+    #[test]
     fn ctrl_backslash_that_was_the_cell_s_own_is_pressed_before_it_s_let_go() {
         let mut modes = Modes::default();
         let now = Instant::now();
