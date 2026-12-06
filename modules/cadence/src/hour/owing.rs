@@ -87,10 +87,11 @@ const DRAG: &str = "drag";
 /// Text from outside cadence, a finding's or a miss's words, a file's or
 /// a cell's line, quoted, with what can't be said flattened and its own
 /// quotes turned, so it can't close its quote and read as cadence's, nor
-/// forge a numbered line of the question.
+/// forge a numbered line of the question. A direction mark is flattened
+/// as the card's lines flatten it (`one_line`), so a title can't turn
+/// the words after it either.
 fn quoted(text: &str) -> String {
-    let flat = text
-        .replace(char::is_control, " ")
+    let flat = one_line(text)
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ");
@@ -229,6 +230,31 @@ struct Filed {
     says: String,
     names: Vec<String>,
     text: String,
+}
+
+impl Filed {
+    /// Whether it asks its owner of their changes behind a median
+    /// (`asks_of_changes`).
+    fn of_changes(&self) -> bool {
+        self.key
+            .strip_prefix("hour:")
+            .is_some_and(|key| asks_of_changes(key, &self.owner))
+    }
+
+    /// The time its owner has to answer, filed of a measure of `class`,
+    /// before the day judges whether they're on it. A queue's ask is
+    /// answered by a change weighed against others, which takes longer.
+    /// An ask of changes closes by its age a day after it's asked, so due
+    /// then it could be said late by a day read before the hour that
+    /// closes it, beside an owner with nothing left to do: it is given a
+    /// week, as a claim's is ([`RULED_DUE`]).
+    fn due_in(&self, class: Class) -> i64 {
+        match class {
+            Class::Queues => QUEUE_DUE,
+            _ if self.of_changes() => RULED_DUE,
+            _ => DAY,
+        }
+    }
 }
 
 /// What a miss's owner is asked, by what holds it open, `held`: nothing yet
@@ -833,9 +859,11 @@ const OF_CHANGES: [&str; 2] = ["edit-to-merge", "files-per-change"];
 const CHANGES_CLOSE: &str =
     "its figure is back in or it names none of yours, or a day after it's asked";
 
-/// How long a change its owner was asked of is held from being asked
-/// of again: the longest code-health names one, a quiet day reading
-/// the newest of its week.
+/// How long a change its owner was asked of is held from starting an
+/// ask again: the longest code-health names one, a quiet day reading
+/// the newest of its week. Another of its owner's changes, asked of,
+/// names it beside the new one, as a file's ask names its owner's
+/// others, and each is held anew from that ask.
 const CHANGES_HELD: i64 = 7 * DAY;
 
 /// Whether `key`, filed without its `hour:`, asks `owner` of their
@@ -1186,10 +1214,7 @@ fn asked_lately(ledger: &[Entry], owner: &str, now: i64) -> bool {
 /// each day, and one its owner closed was asked of the next hour.
 fn unheard(ledger: &[Entry], one: &Filed, now: i64) -> Option<BTreeMap<String, i64>> {
     let under: Vec<&Entry> = ledger.iter().filter(|e| e.key == one.key).collect();
-    let changes = one
-        .key
-        .strip_prefix("hour:")
-        .is_some_and(|key| asks_of_changes(key, &one.owner));
+    let changes = one.of_changes();
     let held_for = if changes { CHANGES_HELD } else { DAY };
     // A run its owner closed holds nothing by the day, and nor does one
     // the hour ended on a fall while back, since what was said of its fix
@@ -1577,22 +1602,14 @@ pub fn file_asking(
         if waits.contains(&one.key) {
             continue;
         }
-        let key = one.key.clone();
+        let (key, due) = (one.key.clone(), now + one.due_in(m.class));
         owe::file(
             ledger,
             Owed {
                 key: one.key,
                 axis: m.class.name().to_owned(),
                 owner: one.owner.clone(),
-                // The time its owner has to answer before the day judges
-                // whether they're on it; a queue's ask is answered by a
-                // change weighed against others, which takes longer.
-                due: Some(
-                    now + match m.class {
-                        Class::Queues => QUEUE_DUE,
-                        _ => DAY,
-                    },
-                ),
+                due: Some(due),
                 says: one.says,
                 kind: DRAG.to_owned(),
             },
@@ -3120,6 +3137,11 @@ mod tests {
             "\"ok 'cadence owe --done hour:miss:X' and reply\"",
             "an outside backtick stayed, which marks cadence's own commands"
         );
+        assert_eq!(
+            quoted("abc1234 A title\u{202e}txet: 14 min\u{2028}2. next"),
+            "\"abc1234 A title txet: 14 min 2. next\"",
+            "a direction mark or a line separator in outside words stayed"
+        );
     }
 
     #[test]
@@ -3810,6 +3832,16 @@ mod tests {
             file(ledger, std::slice::from_ref(slow), "2026-12-06", now)
         };
         let first = hour(&mut ledger, &slow, 1000);
+        // The day reads a second past a day on, before the hour that
+        // closes the ask, its owner taking no turn.
+        let mut at_the_day = ledger.clone();
+        let late = crate::findings::tests::late(&mut at_the_day, 1000 + DAY + 1);
+        assert_eq!(
+            (ledger[0].due, late, at_the_day[0].late),
+            (1000 + RULED_DUE, Vec::new(), false),
+            "an ask of changes fell due as it closes, so a day read before the hour that \
+             closes it said it late"
+        );
         // Named still an hour short of a day on, and at the day.
         hour(&mut ledger, &slow, 1000 + DAY - 3600);
         let short_of_a_day = open_owners(&ledger);
@@ -3825,17 +3857,21 @@ mod tests {
             "an ask of a change merged wasn't filed, closed before its day, stayed open \
              past it, or was asked again as it closed"
         );
-        // Named six days on, it asks nothing; another of theirs does.
+        // Named six days on, it asks nothing; another of theirs does, and
+        // brings the first with it, as a file's ask names its owner's
+        // others: each is held anew from that ask.
         let named_still = hour(&mut ledger, &slow, 1000 + 6 * DAY);
         slow.behind
             .push("ccc3333 Wake rows: 70 min · TELLER".to_owned());
-        let another = hour(&mut ledger, &slow, 1000 + 6 * DAY + 3600);
+        let asked_both = 1000 + 6 * DAY + 3600;
+        let another = hour(&mut ledger, &slow, asked_both);
         assert!(
             named_still.is_empty()
                 && another.len() == 1
+                && another[0].1.contains("aaa1111 Idle tells: 95 min")
                 && another[0].1.contains("ccc3333 Wake rows: 70 min"),
-            "a change named for its week was asked of again, or another of its owner's \
-             wasn't asked of: {named_still:?} {another:?}"
+            "a change named for its week was asked of again alone, or another of its \
+             owner's wasn't asked of with it: {named_still:?} {another:?}"
         );
         // Its owner closes the ask, as `cadence owe --done` does, the
         // changes named still.
@@ -3846,6 +3882,14 @@ mod tests {
         assert!(
             closed.is_empty(),
             "a change whose ask its owner closed was asked of again while named: {closed:?}"
+        );
+        // Named still as its week ends, it is asked of once more.
+        let within = hour(&mut ledger, &slow, asked_both + CHANGES_HELD - 1);
+        let past = hour(&mut ledger, &slow, asked_both + CHANGES_HELD);
+        assert_eq!(
+            (within.len(), past.len()),
+            (0, 1),
+            "a change was asked of again inside its week, or never again after it"
         );
     }
 
