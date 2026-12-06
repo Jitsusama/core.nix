@@ -184,9 +184,10 @@ pub struct Filed {
 /// holding a space, is said on the log once and never dialled. Each
 /// may have a writer of its own. They are read in the order given, so
 /// a destination two of them name is dialled once, for the one given
-/// first: taken out of the file that dialled it, its link ends and the
-/// next read dials it afresh for the other. One that isn't there, or
-/// can't be read, is passed over until it can, and holds up no other.
+/// first: taken out of the file that dialled it, it is the first
+/// other's that names it at that read, its link going on, and where
+/// none does its link ends. One that isn't there, or can't be read, is
+/// passed over until it can, holds up no other and takes no line.
 #[derive(Debug, Clone)]
 pub struct SshFile {
     /// The files.
@@ -276,10 +277,11 @@ impl Reading {
 /// node stops. A line two files name is dialled for the first of them
 /// to be read naming it, so at one read for the one given first. Once
 /// that file names it no longer, the line is the first other file's
-/// whose last read named it, its link going on; where none did, its
-/// link ends, and should a file read later name it, the next read
-/// dials it afresh, never the same read, so the link that ends is over
-/// before its machine is dialled again.
+/// that names it at that read, its link going on; where none does, or
+/// the one that did can't be read, its link ends, and should a file
+/// come to name it, the next read dials it afresh, never the same
+/// read, so the link that ends is over before its machine is dialled
+/// again.
 fn follow(
     files: Vec<PathBuf>,
     reading: Reading,
@@ -296,12 +298,22 @@ fn follow(
                 () = sender.closed() => return,
             }
             let mut ended: HashSet<String> = HashSet::new();
-            for at in 0..files.len() {
+            // Each is read before a line changes hands, so what a
+            // file names, and whether it can be read, is this read's.
+            let mut read = Vec::with_capacity(files.len());
+            for file in &mut files {
+                let taken = file.read().await;
+                if let Some(taken) = &taken {
+                    file.names(taken, &reading);
+                }
+                read.push(taken);
+            }
+            for (at, taken) in read.into_iter().enumerate() {
                 // One that can't be read holds up none after it.
-                let Some(taken) = files[at].read().await else {
+                let Some(taken) = taken else {
                     continue;
                 };
-                for (gone, naming) in files[at].gone(&taken, &reading) {
+                for (gone, naming) in files[at].gone(&taken) {
                     if let Some(ends) = passed_on(&mut files, at, gone, naming) {
                         dialled.remove(&ends);
                         ended.insert(ends);
@@ -327,16 +339,18 @@ fn follow(
 }
 
 /// Passes the line `gone`, which the file at `from` of `files` names
-/// no longer, to the first other of them whose last read named it,
-/// with what names its machine, `naming`, so its link goes on as that
-/// file's. Where no other names it, its machine is named no longer,
-/// its link ends, and the line comes back.
+/// no longer, to the first other of them that was read this time and
+/// names it, with what names its machine, `naming`, so its link goes
+/// on as that file's. One that can't be read takes none, since nothing
+/// could take the line out of it after. Where no other names it, its
+/// machine is named no longer, its link ends, and the line comes back.
 fn passed_on(files: &mut [Followed], from: usize, gone: String, naming: Naming) -> Option<String> {
     let left = files[from].file.display().to_string();
     let other = files
         .iter_mut()
         .enumerate()
-        .find(|(at, file)| *at != from && file.named.contains(&gone));
+        .filter(|(at, file)| *at != from && file.unreadable.is_none())
+        .find(|(_, file)| file.named.contains(&gone));
     let Some((_, other)) = other else {
         said!("the links file {left} no longer names {gone}, so its link ends");
         naming.unname();
@@ -360,7 +374,7 @@ struct Followed {
     unreadable: Option<String>,
     /// The lines it said.
     lines: Lines,
-    /// What its last read named, each as it is known.
+    /// What the last read that took it named, each as it is known.
     named: HashSet<String>,
     /// What names each machine dialled from it.
     filed: Filing,
@@ -415,12 +429,16 @@ impl Followed {
         Some(Taken { said, lines })
     }
 
-    /// Each line dialled from the file that `taken` names no longer,
-    /// with what names its machine.
-    fn gone(&mut self, taken: &Taken, reading: &Reading) -> Vec<(String, Naming)> {
+    /// Keeps what `taken`, this read of the file, names.
+    fn names(&mut self, taken: &Taken, reading: &Reading) {
         let still = taken.lines.iter().map(String::as_str);
         let still = still.chain(self.lines.unended());
         self.named = still.filter_map(|line| reading.described(line)).collect();
+    }
+
+    /// Each line dialled from the file that `taken`, the read just
+    /// kept, names no longer, with what names its machine.
+    fn gone(&mut self, taken: &Taken) -> Vec<(String, Naming)> {
         self.filed.read(&taken.said, self.named.iter().cloned())
     }
 
