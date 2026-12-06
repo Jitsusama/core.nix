@@ -1,7 +1,22 @@
-use std::os::unix::process::ExitStatusExt;
+use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::process::ExitStatus;
 
 use super::*;
+
+/// The processes a child started in a group of its own, ended when this
+/// goes, so a case that fails leaves none of them running. A group
+/// keeps its number while any process in it lives, so the number names
+/// no other.
+struct Group(u32);
+
+impl Drop for Group {
+    fn drop(&mut self) {
+        let _ = Command::new("sh")
+            .args(["-c", "kill -- \"-$1\"", "sh", &self.0.to_string()])
+            .stderr(Stdio::null())
+            .status();
+    }
+}
 
 /// What a run of nix-store's that ended with `code`, having said these,
 /// is read as.
@@ -93,19 +108,72 @@ fn a_nix_store_that_ended_badly_is_a_store_that_couldnt_be_asked_and_says_why() 
 // the place of could never wait on a daemon.
 #[test]
 fn a_nix_store_that_doesnt_answer_in_time_is_ended_and_wasnt_asked() {
-    let mut slow = Command::new("sh");
-    slow.args(["-c", "sleep 3; echo /nix/store/a-x.drv"]);
+    // Whether a process is still there, running or ended and not reaped.
+    // The shell's own `kill` asks, so no program need be on the path,
+    // and a shell that couldn't be run fails the case.
+    let there = |process: u32| {
+        Command::new("sh")
+            .args(["-c", "kill -0 \"$1\"", "sh", &process.to_string()])
+            .stderr(Stdio::null())
+            .status()
+            .expect("sh runs")
+            .success()
+    };
+    assert!(
+        there(std::process::id()),
+        "a process that is there wasn't seen, so one that is gone can't be told"
+    );
+    let started = |script: &str| {
+        Command::new("sh")
+            .args(["-c", script])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .process_group(0)
+            .spawn()
+            .expect("sh runs")
+    };
+    // The child need do nothing within the wait: which process it is
+    // is known from its start, and it sleeps a minute where the wait is
+    // a fifth of a second, so a loaded machine has most of a minute to
+    // tell the two apart.
+    let slow = started("exec sleep 60");
+    let process = slow.id();
     let began = Instant::now();
-    let unanswered = answered(within(slow, Duration::from_millis(200)));
+    let unanswered = answered(heard_within(slow, Duration::from_millis(200)));
     assert_eq!(
         unanswered,
         Err("nix-store didn't answer within 0.2 s".to_owned()),
         "a nix-store that didn't answer in time was read otherwise"
     );
     assert!(
-        began.elapsed() < Duration::from_secs(2),
+        !there(process),
+        "a nix-store that didn't answer in time was left running, or ended and not reaped"
+    );
+    assert!(
+        began.elapsed() < Duration::from_secs(20),
         "a nix-store that didn't answer was waited on past its time"
     );
+    // One that ended while a child of its own holds what it says open,
+    // as an ssh an ssh store starts would: it answered nothing that can
+    // be read to its end, and isn't said not to have ended. It is 0.3 s
+    // in starting, longer than the wait, as a shell is on a machine
+    // running a gate beside the tests: the wait begins once it has
+    // ended, however long that took.
+    let mut held = started("sleep 0.3; sleep 600 & exit 0");
+    let its_own = Group(held.id());
+    let by = Instant::now() + Duration::from_secs(30);
+    while held.try_wait().expect("waited on").is_none() {
+        assert!(Instant::now() < by, "a shell didn't end within 30 s");
+        thread::sleep(Duration::from_millis(10));
+    }
+    let unread = answered(heard_within(held, Duration::from_millis(200)));
+    assert_eq!(
+        unread,
+        Err("nix-store ended, but what it started held what it said open past 0.2 s".to_owned()),
+        "a nix-store whose own child held its pipes was read otherwise"
+    );
+    drop(its_own);
     // One that answers in time is heard whole, however much it says.
     let mut wordy = Command::new("sh");
     wordy.args([
@@ -185,24 +253,61 @@ fn only_a_word_written_as_a_stores_path_is_taken_for_a_derivations_file() {
     }
 }
 
-// A run isn't told where its store is, and nix-store fails a whole ask
-// for one path outside it; asked of a file within a path the store
-// holds, it answered for that path.
+// nix-store fails a whole ask for one path outside its store, and
+// asked of a file within a path the store holds it answers for that
+// path. The store's folder is the one given, however many of a flake's
+// words name another: here most do, and one as many as the store's.
 #[test]
-fn the_stores_folder_is_the_one_most_derivations_are_written_as_being_in() {
+fn a_derivation_in_another_folder_than_the_stores_is_one_written_elsewhere() {
     let after: Derivations = [
         ("a", Some("/nix/store/a-x.drv")),
         ("b", Some("/nix/store/b-y.drv")),
         ("c", Some("/nix/store/c-source/within/c.drv")),
         ("d", Some("/proc/self/cwd/d.drv")),
-        ("e", Some("relative/relative/e.drv")),
-        ("f", Some("relative/relative/f.drv")),
-        ("g", Some("relative/relative/g.drv")),
-        ("h", None),
+        ("e", Some("/proc/self/cwd/e.drv")),
+        ("f", Some("/zzz/f.drv")),
+        ("g", Some("/zzz/g.drv")),
+        ("h", Some("/zzz/h.drv")),
+        ("i", Some("relative/i.drv")),
+        ("j", None),
     ]
     .into_iter()
     .map(|(name, derivation)| (name.to_owned(), derivation.map(str::to_owned)))
     .collect();
-    assert_eq!(stores_folder(&after), Some(Path::new("/nix/store")));
-    assert_eq!(stores_folder(&Derivations::new()), None);
+    let targets: Vec<&str> = after.keys().map(String::as_str).collect();
+    // None of these is a file, so nothing is asked of a store here.
+    let asked = asked(&targets, &after, Path::new("/nix/store"));
+    assert_eq!(
+        asked,
+        Asked {
+            elsewhere: BTreeSet::from(["c", "d", "e", "f", "g", "h", "i"]),
+            ..Asked::default()
+        }
+    );
+}
+
+#[test]
+fn the_checks_passed_over_are_named_eight_at_most_and_the_derivations_counted_as_they_are() {
+    let line = "built from the flake, as their derivations aren't written as paths in the \
+                store's folder: ";
+    assert_eq!(passed_over(&["a", "b"]), format!("{line}a, b"));
+    let nine = ["a", "b", "c", "d", "e", "f", "g", "h", "i"];
+    assert_eq!(
+        passed_over(&nine[..8]),
+        format!("{line}a, b, c, d, e, f, g, h")
+    );
+    assert_eq!(
+        passed_over(&nine),
+        format!("{line}a, b, c, d, e, f, g, h and 1 more")
+    );
+    assert_eq!(
+        unasked(1, "why"),
+        "the store couldn't be asked whether it holds the one derivation kept as a file, so \
+         that is built from its file if it is built here: why"
+    );
+    assert_eq!(
+        unasked(2, "why"),
+        "the store couldn't be asked which of the 2 derivations kept as files it holds, so \
+         each built here is built from its file: why"
+    );
 }
