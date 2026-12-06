@@ -138,6 +138,24 @@ fn a_stop_is_held_only_where_whoever_asked_says_it() {
 }
 
 #[test]
+fn a_stop_at_the_sort_asked_for_a_unit_is_no_stop_at_the_unit() {
+    let at = thread("000100");
+    let mut sorts = Sorts::default();
+    assert_eq!(
+        sorts.stopped("C4", Some(&at)),
+        Stop::Held,
+        "a first stop is held"
+    );
+    assert_eq!(sorts.took("C4", Some(&channel("C4"))), Ok(Sort::Channel));
+    assert_eq!(
+        sorts.stopped("C4", Some(&at)),
+        Stop::Held,
+        "with no sort said the first was at the asking of that, which Slack then \
+         answered, so a stop at what the unit holds is the unit's first"
+    );
+}
+
+#[test]
 fn a_rest_outlives_whatever_named_its_conversation() {
     let mut sorts = Sorts::default();
     let channel = json!({"ok": true, "channel": {"id": "C2", "is_channel": true}});
