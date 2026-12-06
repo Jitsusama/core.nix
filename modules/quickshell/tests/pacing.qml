@@ -1007,6 +1007,14 @@ QtObject {
             Pacing.stallSpent(small, 0, 5), "filling 2, smaller parts 1, 2 unnamed");
         check(failures, "and nothing is said of them where together they round to nothing",
             Pacing.stallSpent(small.slice(2), 0, 5), "filling 2, 3 unnamed");
+        // The launcher's own turn around three sources' parts of it: what's
+        // left it is four pieces of 0.3 ms, each rounding to nothing and
+        // together to 1, so a name is summed before it's judged small.
+        const pieces = [{ name: "opening", from: 0, to: 10 },
+            { name: "a opening", from: 0.3, to: 2.7 }, { name: "b opening", from: 3, to: 5.4 },
+            { name: "c opening", from: 5.7, to: 9.7 }];
+        check(failures, "a name's pieces are summed before it's judged small",
+            Pacing.stallSpent(pieces, 0, 10), "c opening 4, a opening 2, b opening 2, opening 1");
         // Some of the open handler's laps beside the slices after its frame,
         // which say "waking" and "joining" for their own work (2026-11-21),
         // in the order the launcher pushes them: the handler's join, felt

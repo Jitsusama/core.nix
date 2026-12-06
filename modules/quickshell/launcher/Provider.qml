@@ -71,8 +71,8 @@ Scope {
     // does in that turn stays the launcher's "opening", as does the work
     // of a source whose own handler doesn't come through here (Warp's);
     // what binds to `launcherOpen`, below, is felt as its source's.
-    // Applications, Capture, Displays, Networks, Now (its whole opening,
-    // its writes included), Orchestrators, Quests and Traffic come
+    // Applications, Capture, Displays, Meaning, Networks, Now (its whole
+    // opening, its writes included), Orchestrators, Quests and Traffic come
     // through here; Agents feels its wraps a frame on, through felt,
     // below. Asleep in a kept opening, Now's comes in its wake's slice,
     // or in the turn a notice is told before then, not the open's.
@@ -82,7 +82,9 @@ Scope {
     // Whether the launcher is open, as its `open` says, with what a source
     // binds to it timed as that changes, so the work those bindings do
     // (its rows drawn, its daemon watched, its clock run) is felt as
-    // "<its name> opening" rather than left in the launcher's. Over a day
+    // "<its name> opening" rather than left in the launcher's. Its handler
+    // through feltOpening, above, says that name too, so a stall's list
+    // adds the two up as the source's one figure. Over a day
     // of Joel's openings "opening" held 1112 ms of 61 longest stalls,
     // about 18 ms each, in bindings on `open` across some sixty sources
     // with nothing saying whose (2026-12-05); a lab's whole turn took
@@ -90,7 +92,9 @@ Scope {
     // than the launcher's `open`; a handler still reads the launcher's,
     // which has changed before any source hears of it. The few that are
     // true with no launcher at all (Queue's rows, Spend's listing, Windows'
-    // waiting) keep the launcher's own.
+    // waiting) keep the launcher's own. every-source-follows-the-launchers-open
+    // fails a binding that reads the launcher's own, or reads this beside
+    // something else, where openHere, below, is what to ask.
     //
     // It's a binding, so it turns where a source's own bindings on the
     // launcher's open did: Qt was seen to tell a change to bindings in the
