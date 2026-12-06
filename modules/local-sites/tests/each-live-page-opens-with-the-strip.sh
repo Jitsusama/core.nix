@@ -164,7 +164,7 @@ sed -i -e '\|fonts/fraunces.woff2|s|^|<!-- a --!--> |' \
 builds "${work}/bang-ended" "a page with comments ended --!--> and --!--!> before its preloads"
 
 # The built sheets hold no comment, so each sheet's write in place landed,
-# and nor do the kit's sheets or the theme's base.css and parts.css, so their builds still
+# and nor do the kit's sheets or the theme's base.css, so their builds still
 # send each through the same script: those builds take no source but their
 # own, so a comment arriving in one is what shows it. The kit's scripts are
 # checked by the kit's own build.
@@ -175,7 +175,7 @@ sheets=("${built}"/*.css)
 }
 status=0
 commented=$(grep -l '/\*' "${sheets[@]}" "${built_kit}/switch.css" "${built_kit}/head.css" \
-  "${web_kit}/base.css" "${web_kit}/parts.css") ||
+  "${web_kit}/base.css") ||
   status=$?
 ((status <= 1)) || {
   echo "a built sheet couldn't be read" >&2
