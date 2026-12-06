@@ -655,7 +655,7 @@ impl Guard {
     /// last look is noted for a pass of its own over that tree alone, as a
     /// producer whose watched files said something new, as a cache gaining
     /// a version ends an old one's use, is run on its own, since only it
-    /// has news.
+    /// has news, an hour or more after it last ran.
     pub(super) fn watch_owners(&mut self, tick: &Tick) {
         if self
             .owners_at
@@ -687,10 +687,11 @@ impl Guard {
             .sources
             .iter()
             .filter(|(name, source)| match source {
-                Source::Producer { watch, .. } => crate::survey::changed(
+                Source::Producer { watch, .. } => crate::survey::news(
                     watch,
                     self.memory.ran.get(*name).copied(),
                     self.memory.said.get(*name).copied(),
+                    tick.wall,
                 ),
                 _ => false,
             })

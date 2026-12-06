@@ -127,6 +127,33 @@ fn a_disk_resting_while_another_judged_what_was_spent_still_judges_its_own() {
     );
 }
 
+// News waits out the hour from a run, to the second, and a run stamped
+// ahead of now, by a clock set back since, doesn't hold it: the schedule
+// reads such a run as just now, so news is the one way it runs again.
+// Past the hour, what was said at the run, said again, is still no news.
+#[test]
+fn news_waits_the_hour_from_a_run_and_no_more_after_a_clock_set_back() {
+    let home = Home::new();
+    let stamp = home.root.join("stamp");
+    fs::write(&stamp, "").unwrap();
+    let watch = [stamp.clone()];
+    let said = disk_guard::survey::said(&watch);
+    fs::write(&stamp, "a version").unwrap();
+    let ran = 1_000_000.0;
+    let news = |then: u64, now: f64| disk_guard::survey::news(&watch, Some(ran), Some(then), now);
+    assert!(!news(said, ran), "news ran in the step that ran it");
+    assert!(!news(said, ran + 3599.0), "news ran within the hour");
+    assert!(news(said, ran + 3600.0), "news waited past the hour");
+    assert!(news(said, ran - 1.0), "a run a second ahead held news");
+    assert!(news(said, ran - 86_400.0), "a run a day ahead held news");
+    let said_at_run = disk_guard::survey::said(&watch);
+    let late = ran + 3600.0;
+    assert!(!news(said_at_run, late), "what the run saw read as news");
+    fs::write(&stamp, "a version").unwrap();
+    touch(&stamp, 1_000_000_000);
+    assert!(!news(said_at_run, late), "the same rewritten read as news");
+}
+
 #[test]
 fn a_producers_pass_leaves_what_a_boot_spent_to_be_judged() {
     // A producer's news walks only its own sources, so its pass is
@@ -151,9 +178,10 @@ fn a_producers_pass_leaves_what_a_boot_spent_to_be_judged() {
     let mut guard = home.guard(config);
     guard.step(&after(start, 0.0), &CALM).unwrap();
     fs::write(&stamp, "a version").unwrap();
+    // An hour on, since news within the hour of a run waits.
     let booted = Tick {
         boot: "another".into(),
-        ..after(start, 61.0)
+        ..after(start, 3661.0)
     };
     guard.step(&booted, &DRAINED).unwrap();
     let journal = home.journal();

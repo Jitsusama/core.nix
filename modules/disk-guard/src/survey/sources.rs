@@ -4,7 +4,7 @@
 //! trashes, core dumps and logs.
 
 use super::{
-    Action, LedgerNote, Offer, World, changed, device, named, resolved, since_ran, size, sized,
+    Action, LedgerNote, Offer, World, device, named, news, resolved, since_ran, size, sized,
 };
 use crate::activity;
 use crate::band::Band;
@@ -43,10 +43,11 @@ pub(super) fn offer_producer(name: &str, source: &Source, world: &World, offers:
         return;
     };
     let Some(device) = device(path) else { return };
-    let idle = if changed(
+    let idle = if news(
         watch,
         world.ran.get(name).copied(),
         world.said.get(name).copied(),
+        world.now,
     ) {
         f64::INFINITY
     } else {

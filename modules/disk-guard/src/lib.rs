@@ -16,6 +16,11 @@ pub fn tell(to: &mut impl std::io::Write, line: std::fmt::Arguments<'_>) {
     let _ = writeln!(to, "{line}");
 }
 
+/// What marks a line on the error stream as a warning for systemd's
+/// journal, so `journalctl -p warning` finds it. A Mac's log file would
+/// show it as written, so there it's left off.
+pub const WARNING_LEVEL: &str = if cfg!(target_os = "linux") { "<4>" } else { "" };
+
 pub mod activity;
 pub mod age;
 pub mod anchor;

@@ -376,18 +376,40 @@ fn a_ledger_torn_at_another_length_is_noted_in_the_same_words() {
     };
     let (short_place, long_place) = (where_in(short), where_in(long));
     assert_ne!(short_place, long_place, "both said one place: {notes:?}");
-    let ledger = home.ledgers.join(format!("{short}.json"));
-    let line = notes.noted.get(&ledger).map(|note| note.said_of(&ledger));
-    let said = format!(
-        "disk-guard: {} can't be read (missing field `files`), so all its \
-         quest left is kept until it can; its reader stopped at line 1 \
-         column 11",
-        ledger.display()
-    );
-    assert_eq!(line, Some(said), "the line said wasn't whole");
     let stopped = "; its reader stopped at line 2 column 26";
     let at = where_in(below);
     assert_eq!(at.as_deref(), Some(stopped), "a fault below line 1");
+}
+
+// The line made for a ledger that can't be read is whole, with a
+// warning's mark on Linux, since it keeps a quest's folders and `journalctl
+// -p warning` should find it; a folder of them not there keeps nothing, so
+// its line carries no mark. It holds the line's making: the guard says
+// what `line` makes, and no test reads what it says.
+#[test]
+fn a_ledger_that_keeps_a_quest_is_said_whole_as_a_warning() {
+    let home = Home::new();
+    let quest = "QEST-20200101-WARNED";
+    home.quest(quest, "active", &["lab"]);
+    home.ledger(quest, r#"{"other":1}"#);
+    let gone = home.ledgers.with_file_name("gone");
+    let notes = home.noted(&[&home.ledgers, &gone]);
+    let ledger = home.ledgers.join(format!("{quest}.json"));
+    let line = notes.noted.get(&ledger).map(|note| note.line(&ledger));
+    let level = if cfg!(target_os = "linux") { "<4>" } else { "" };
+    let said = format!(
+        "{level}disk-guard: {} can't be read (missing field `files`), so \
+         all its quest left is kept until it can; its reader stopped at \
+         line 1 column 11",
+        ledger.display()
+    );
+    assert_eq!(line, Some(said), "the line said wasn't whole");
+    let missing = notes.noted.get(&gone).map(|note| note.line(&gone));
+    let said = format!(
+        "disk-guard: {} isn't there, so no quest is read as shared through it",
+        gone.display()
+    );
+    assert_eq!(missing, Some(said), "a folder not there was marked");
 }
 
 // A reason is cut only where that shortens it, so one no longer than both
