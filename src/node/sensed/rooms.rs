@@ -33,10 +33,15 @@
 //! in a bounded number of lines ([`Refusals`]): each process that
 //! isn't the node's once, for sixteen at most, the sixteenth saying
 //! it is the last; the lanes' mark once a run, since it stands for
-//! good; and each bound on what rooms ask of once an hour at most,
-//! since it comes and goes, with what each room asks of where the
-//! rooms reached theirs between them. A room is told only that a
-//! bound is reached, never how many the others ask of.
+//! good; and each bound on what rooms ask of as it comes and goes:
+//! the rooms' once an hour at most, with what the sixteen rooms
+//! that ask of most ask of, and a room's own once an hour for each
+//! room, of sixteen rooms an hour at most, so one room's asks leave
+//! no other's unsaid. A room is told the bound it is past and no
+//! count. That keeps the count out of the words and not out of a
+//! room's reach: whether an ask of so many units fits tells a room
+//! how near the others are to the rooms' bound, once they hold
+//! three quarters of it.
 //!
 //! A room's cells run in fences this node can't see, so a room is
 //! told only of a unit the table opens to every cell, however fenced
@@ -128,25 +133,53 @@ enum Refusal {
     Lanes,
     /// Of an ask past what the rooms may ask of between them.
     Full,
-    /// Of an ask past what one room may ask of.
+    /// Of an ask past what one room may ask of, which the log says
+    /// a room at a time ([`Refusals::share`]).
     Share,
+}
+
+/// What the log said of refusals this run.
+#[derive(Default)]
+struct Said {
+    /// When it last said each.
+    last: BTreeMap<Refusal, Instant>,
+    /// When it last said each room past its own share, of those it
+    /// said within a [`SAID_AGAIN_AFTER`].
+    shares: BTreeMap<String, Instant>,
 }
 
 /// The refusals of what a room senses that the log said this run,
 /// each with when it last did, kept with the tray, so each node says
 /// its own.
 #[derive(Default)]
-pub(super) struct Refusals(Mutex<BTreeMap<Refusal, Instant>>);
+pub(super) struct Refusals(Mutex<Said>);
 
 impl Refusals {
-    fn lock(&self) -> MutexGuard<'_, BTreeMap<Refusal, Instant>> {
+    fn lock(&self) -> MutexGuard<'_, Said> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Whether the log is to say `refusal`, one that stands for
     /// good: the first of it this run.
     fn first(&self, refusal: Refusal) -> bool {
-        self.lock().insert(refusal, Instant::now()).is_none()
+        self.lock().last.insert(refusal, Instant::now()).is_none()
+    }
+
+    /// Which room said past its own share within the hour `room`
+    /// is, counted from one, where the log is to say so: each room
+    /// once a [`SAID_AGAIN_AFTER`], whatever another asks, so no
+    /// room's asks leave another's unsaid, and [`MOST_NAMED`] rooms
+    /// in one at most.
+    fn share(&self, room: &str) -> Option<usize> {
+        let now = Instant::now();
+        let mut said = self.lock();
+        let shares = &mut said.shares;
+        shares.retain(|_, last| now.duration_since(*last) < SAID_AGAIN_AFTER);
+        let new = shares.len() < MOST_NAMED && !shares.contains_key(room);
+        new.then(|| {
+            shares.insert(room.to_owned(), now);
+            shares.len()
+        })
     }
 
     /// Which stranger of this run the process `pid` is, counted from
@@ -155,6 +188,7 @@ impl Refusals {
     fn stranger(&self, pid: Option<i32>) -> Option<usize> {
         let stranger = Refusal::Stranger(pid);
         let mut said = self.lock();
+        let said = &mut said.last;
         let strangers = said
             .keys()
             .filter(|said| matches!(said, Refusal::Stranger(_)));
@@ -172,6 +206,7 @@ impl Refusals {
     fn again(&self, refusal: Refusal) -> bool {
         let now = Instant::now();
         let mut said = self.lock();
+        let said = &mut said.last;
         let due = said
             .get(&refusal)
             .is_none_or(|last| now.duration_since(*last) >= SAID_AGAIN_AFTER);
@@ -186,11 +221,18 @@ impl Refusals {
 struct Past {
     /// Which bound.
     refusal: Refusal,
-    /// Why it is refused, as its room is told: the bound, and never
-    /// how many are asked of, which would tell it of other rooms.
+    /// Why it is refused, as its room is told: the bound, and no
+    /// count of what is asked of, which would say what other rooms
+    /// hold.
     why: String,
-    /// How many would be asked of with it, for the log alone.
+    /// How many would be asked of with it, for the log alone, as
+    /// the two below are.
     would: usize,
+    /// How many it asked of.
+    asked: usize,
+    /// How many its room asked of that source before, whose place
+    /// it would take.
+    stood: usize,
 }
 
 /// What one room last asked of one source.
@@ -222,8 +264,8 @@ impl Rooms {
     }
 
     /// What each room asks of over all its sources, the most first
-    /// and rooms of as many by name: [`MOST_NAMED`] rooms, and how
-    /// many more there are.
+    /// and rooms of as many by name: the [`MOST_NAMED`] that ask of
+    /// most, and how many more rooms there are.
     fn by_room(&self) -> String {
         let mut rooms: BTreeMap<&str, usize> = BTreeMap::new();
         for ((room, _), asked) in &self.0 {
@@ -237,7 +279,7 @@ impl Rooms {
             .collect();
         match rooms.len().saturating_sub(MOST_NAMED) {
             0 => named.join(", "),
-            more => format!("{}, and {more} more rooms", named.join(", ")),
+            more => format!("{}, and {more} more", named.join(", ")),
         }
     }
 
@@ -257,6 +299,14 @@ impl Rooms {
         let key = (room.to_owned(), source.to_owned());
         // What stands beside this ask, which takes the place of the
         // room's last of the source: the room's own, and every room's.
+        let stood = self.0.get(&key).map_or(0, |asked| asked.units.len());
+        let past = |refusal, why, would| Past {
+            refusal,
+            why,
+            would,
+            asked: units.len(),
+            stood,
+        };
         let beside = self.0.iter().filter(|(asked, _)| **asked != key);
         let (mut own, mut all) = (units.len(), units.len());
         for ((asker, _), asked) in beside {
@@ -266,24 +316,18 @@ impl Rooms {
             }
         }
         if own > MOST_OF_A_ROOM {
-            return Err(Past {
-                refusal: Refusal::Share,
-                why: format!(
-                    "one room asks of at most {MOST_OF_A_ROOM} units over all its sources, \
-                     and this ask would pass that"
-                ),
-                would: own,
-            });
+            let why = format!(
+                "one room asks of at most {MOST_OF_A_ROOM} units over all its sources, and \
+                 this ask would pass that"
+            );
+            return Err(past(Refusal::Share, why, own));
         }
         if all > MOST_KEPT {
-            return Err(Past {
-                refusal: Refusal::Full,
-                why: format!(
-                    "the rooms of this machine ask of at most {MOST_KEPT} units between \
-                     them, and this ask would pass that"
-                ),
-                would: all,
-            });
+            let why = format!(
+                "the rooms of this machine ask of at most {MOST_KEPT} units between them, \
+                 and this ask would pass that"
+            );
+            return Err(past(Refusal::Full, why, all));
         }
         if units.is_empty() {
             self.0.remove(&key);
@@ -333,18 +377,20 @@ fn written(answer: &Reply) -> usize {
 /// The line that tells a room of `unit` as `kept` holds it, as its
 /// source's reader says one: with whether it ended only where
 /// `ends`, as a line of `changes` does and one of a source the table
-/// says doesn't. A change its reader ended with no state is held
-/// with the state it last had, and that reader says none both open
-/// and ended ([`changes::said`](crate::sense::changes::said)), so
-/// one held ended and open is told without its state, as it was
-/// said.
+/// says doesn't. That reader says no line whose state and ending
+/// disagree ([`changes::said`](crate::sense::changes::said)): none
+/// open and ended, as a change its reader ended with no state is
+/// held, with the state it last had; and none merged or closed and
+/// going on, as only a file at rest can have a node hold one. So a
+/// change held with a state its ending disagrees with is told
+/// without that state, as its ending was said.
 fn told(unit: &Unit, kept: &Kept, ends: bool) -> Value {
     let mut fields = shown(unit, &kept.fields);
+    // As that reader judges it: over where no state held is open.
     let state = kept.fields.get("state");
-    let open = state.is_some_and(|state| state.iter().any(|state| state == "open"));
+    let over = state.map(|state| state.iter().all(|state| state != "open"));
     if ends
-        && kept.ended
-        && open
+        && over.is_some_and(|over| over != kept.ended)
         && let Some(fields) = fields.as_object_mut()
     {
         fields.remove("state");
@@ -425,8 +471,9 @@ impl Tray {
     /// here couldn't be marked as; or when its rooms would ask of
     /// more between them than it keeps ([`MOST_KEPT`]), or the room
     /// of more than one may ([`MOST_OF_A_ROOM`]). An ask refused
-    /// keeps nothing, and the log says the lanes' mark once a run
-    /// and each bound once an hour at most, naming the room.
+    /// keeps nothing, and the log says the lanes' mark once a run,
+    /// the rooms' bound once an hour at most and a room's own once
+    /// an hour a room, naming the room.
     pub(super) fn told_a_room(
         &self,
         (room, source): (&str, &str),
@@ -451,9 +498,12 @@ impl Tray {
             return Err(self.lanes_tell_no_room(room));
         }
         if let Err(past) = held.rooms.keep((room, source), &open) {
-            let rooms = held.rooms.by_room();
+            let line = self.past_a_bound(room, &past, &held.rooms);
             drop(held);
-            return Err(self.past_a_bound(room, past, &rooms));
+            if let Some(line) = line {
+                said!("{line}");
+            }
+            return Err(past.why);
         }
         let after = if after > held.seq { 0 } else { after };
         // By the count each moved at, which no two share, so a unit
@@ -468,30 +518,50 @@ impl Tray {
         Ok(answered(moved, shut, held.seq, ends))
     }
 
-    /// Why `room`'s ask `past` a bound on what rooms ask of is
-    /// refused, said in the log where an hour passed since that
-    /// bound was last said, or it never was: with how many would be
-    /// asked of and, of the rooms' bound, what each of `rooms` asks
-    /// of, so the log names who holds it and not only whom it turned
-    /// away. The room is told the bound alone.
-    fn past_a_bound(&self, room: &str, past: Past, rooms: &str) -> String {
+    /// The line the log is to say of `room`'s ask `past` a bound on
+    /// what rooms ask of, where it is to say one: of the rooms'
+    /// bound, where an hour passed since it was last said or it
+    /// never was, with what each of `rooms` asks of, so the log
+    /// names who holds it and not only whom it turned away; of a
+    /// room's own, where that room wasn't said past it within the
+    /// hour, nor sixteen others. Either says how many would be
+    /// asked of, how many the ask named and how many its room asked
+    /// of that source before, so the counts can be held against
+    /// each other. The room is told the bound alone.
+    fn past_a_bound(&self, room: &str, past: &Past, rooms: &Rooms) -> Option<String> {
         let Past {
             refusal,
             why,
             would,
+            asked,
+            stood,
         } = past;
-        if self.refusals.again(refusal) {
-            let counted = match refusal {
-                Refusal::Full => format!("they would ask of {would}, and ask of: {rooms}"),
-                _ => format!("it would ask of {would}"),
+        let this = match stood {
+            0 => format!("the {asked} of this ask"),
+            stood => format!("the {asked} of this ask in place of {stood}"),
+        };
+        let counted = if matches!(refusal, Refusal::Share) {
+            let last = match self.refusals.share(room)? {
+                MOST_NAMED => ", and this is the last of them, so another goes unnamed",
+                _ => "",
             };
-            said!(
-                "mycelium: {room} asked what a room senses and is refused, as each such \
-                 ask is while this stands: {why}: {counted}; this is said once an hour at \
-                 most"
-            );
-        }
-        why
+            format!(
+                "it would ask of {would} with {this}; this is said once an hour a room, \
+                 of {MOST_NAMED} rooms at most an hour{last}"
+            )
+        } else if self.refusals.again(*refusal) {
+            let rooms = rooms.by_room();
+            format!(
+                "they would ask of {would} with {this}, and ask of: {rooms}; this is said \
+                 once an hour at most"
+            )
+        } else {
+            return None;
+        };
+        Some(format!(
+            "mycelium: {room} asked what a room senses and is refused, as each such ask \
+             is while this stands: {why}: {counted}"
+        ))
     }
 
     /// Why a tray lanes say into tells `room` nothing, said in the

@@ -2177,10 +2177,12 @@ The lines are:
     source the table says, each as its source's reader says a
     line: a unit the node holds beneath one asked that
     moved after `after`, as the file at rest says it, lowest count
-    first and each once. A change held as ended with its state
-    still open, as one its reader ended with no state is, is told
-    without `state`: that reader says none both open and ended, so
-    the asking end's would refuse the line. Every field is told
+    first and each once. A change held with a state its ending
+    disagrees with is told without `state`: one ended and still
+    open, as one its reader ended with no state is, and one merged
+    or closed and going on, as only a file at rest can have a node
+    hold one. That reader says neither, so the asking end's would
+    refuse the line. Every other field is told
     whole, a change's
     failed checks by name among them: which cell of the room wants
     what isn't asked, so the room's node cuts what each of its cells
@@ -2200,14 +2202,25 @@ The lines are:
     than 4,096 between them, over every source together; and a
     node whose own tray lanes say into refuses every such ask, a
     line carrying no mark of whose word it is. A room past a bound
-    is told the bound and never how many are asked of, which would
-    tell it of other rooms, and its refused ask takes no place of
-    what it asked of before, which lapses as it would have. The
+    is told the bound, in words that say no count. That keeps what
+    other rooms ask of out of the words and not out of a room's
+    reach: whether an ask of so many units fits tells a room how
+    near the others are to the rooms' bound, once they hold three
+    quarters of it. A refused ask takes no place of what its room
+    asked of before, which lapses as it would have. A room's share
+    is judged by what stands as the ask comes, so an end at its
+    share that moves units from one source to another is to ask
+    of fewer of the one before it asks of more of the other. The
     log says the lanes' mark once a run, naming the room and the
-    file the mark rests in; and each bound when an ask is refused
-    by it an hour or longer after it last said that bound, naming
-    the room and how many would be asked of, and of the rooms'
-    bound what each room asks of, the most first. What a
+    file the mark rests in. It says the rooms' bound when an ask
+    is refused by it an hour or longer after it last said so,
+    naming the room, how many would be asked of, how many the ask
+    named and in place of how many, and what the sixteen rooms
+    that ask of most ask of, the most first, with how many more
+    rooms there are. And it says a room past its own share once an
+    hour for each room, with the same counts of that room, for
+    sixteen rooms an hour at most, the sixteenth said as the last.
+    What a
     room asks of a source that the table opens to it
     the node keeps for five minutes past the ask, in place of what
     the room asked of that source before; of two asks of one room
@@ -2236,7 +2249,11 @@ The lines are:
     room: while the machine that reads a source sleeps, or its
     link is down, a room is told nothing of that source, and it
     is told what moved meanwhile only as it next asks. What it
-    asked of stays kept its five minutes though its link ends.
+    asked of stays kept its five minutes though its link ends,
+    and no longer: a line said after that of a unit no cell and no
+    other room senses is held for no one, so a room whose asks
+    stopped longer is told the unit as it stood, until its reader
+    says it again.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
