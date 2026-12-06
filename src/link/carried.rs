@@ -202,40 +202,55 @@ struct Answered {
     reply: Reply,
 }
 
+/// A kind of ask added after the first links ran, which a link says it
+/// carries as it connects, since one older than it can't read one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Newer {
+    /// A reopening.
+    Reopening,
+    /// A quest's ask.
+    Hypha,
+    /// An ask of what a room senses.
+    Senses,
+}
+
 /// What a link said it carries as it connected. A link runs apart from
 /// its node and may be older than it, so one that doesn't say it
 /// carries a kind of ask couldn't read the line that hands it one, and
 /// would end its connection on it, with every ask and lend it carries.
-#[derive(Debug, Clone, Copy)]
-pub struct Carries {
-    /// A reopening.
-    pub reopens: bool,
-    /// A quest's ask.
-    pub hyphae: bool,
-    /// An ask of what a room senses.
-    pub senses: bool,
-}
+#[derive(Debug, Clone)]
+pub struct Carries(Vec<Newer>);
 
 impl Carries {
+    /// What a link carries that said of each kind in `said` whether it
+    /// carries it.
+    #[must_use]
+    pub fn of(said: impl IntoIterator<Item = (Newer, bool)>) -> Self {
+        let carried = said
+            .into_iter()
+            .filter_map(|(kind, carries)| carries.then_some(kind));
+        Self(carried.collect())
+    }
+
     /// `carried` where the link can read it, or what its asker is told
     /// in place of handing the link reaching `machine` a line it can't.
-    fn reads<T>(self, carried: (Carried, T), machine: &str) -> Result<(Carried, T), String> {
-        let unread = match carried.0 {
-            Carried::Reopen(_) if !self.reopens => "a reopening",
-            Carried::Hypha { .. } if !self.hyphae => "a quest's ask",
-            Carried::Senses { .. } if !self.senses => "what a room senses",
+    fn reads<T>(&self, carried: (Carried, T), machine: &str) -> Result<(Carried, T), String> {
+        let (kind, unread) = match carried.0 {
+            Carried::Reopen(_) => (Newer::Reopening, "a reopening"),
+            Carried::Hypha { .. } => (Newer::Hypha, "a quest's ask"),
+            Carried::Senses { .. } => (Newer::Senses, "what a room senses"),
             // Each named, so a kind added later says here whether a
             // link older than it is handed one.
             Carried::Start(_)
-            | Carried::Reopen(_)
             | Carried::Steer { .. }
             | Carried::Update
             | Carried::Carry { .. }
             | Carried::End { .. }
-            | Carried::Lend(_)
-            | Carried::Hypha { .. }
-            | Carried::Senses { .. } => return Ok(carried),
+            | Carried::Lend(_) => return Ok(carried),
         };
+        if self.0.contains(&kind) {
+            return Ok(carried);
+        }
         Err(format!(
             "{machine}'s link here is too old to carry {unread}"
         ))
@@ -676,6 +691,13 @@ mod tests {
         }
     }
 
+    /// What a link said it carries that is older than each kind in
+    /// `unread`, and than no other.
+    fn older_than(unread: &[Newer]) -> Carries {
+        let kinds = [Newer::Reopening, Newer::Hypha, Newer::Senses];
+        Carries::of(kinds.map(|kind| (kind, !unread.contains(&kind))))
+    }
+
     /// A bare reopening of `s-gone`, asked of no machine in particular.
     fn reopening() -> Start {
         Start {
@@ -722,11 +744,7 @@ mod tests {
         let asks = Asks::default();
         let (node_end, link_end) = tokio::io::duplex(4096);
         let (reading, writing) = tokio::io::split(node_end);
-        let older = Carries {
-            reopens: false,
-            hyphae: true,
-            senses: true,
-        };
+        let older = older_than(&[Newer::Reopening]);
         let carrying = tokio::spawn({
             let asks = asks.clone();
             async move {
@@ -802,11 +820,7 @@ mod tests {
                 writing,
                 reached: Arc::clone(&reached),
             };
-            let newest = Carries {
-                reopens: true,
-                hyphae: true,
-                senses: true,
-            };
+            let newest = older_than(&[]);
             tokio::spawn(async move {
                 to_link(
                     &node_asks,
@@ -1289,11 +1303,7 @@ mod tests {
         let asks = Asks::default();
         let (node_end, link_end) = tokio::io::duplex(4096);
         let (reading, writing) = tokio::io::split(node_end);
-        let older = Carries {
-            reopens: true,
-            hyphae: true,
-            senses: false,
-        };
+        let older = older_than(&[Newer::Senses]);
         let carrying = tokio::spawn({
             let asks = asks.clone();
             async move {
