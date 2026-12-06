@@ -414,7 +414,8 @@ impl Told {
                 let (twice, from) = found_twice(counted, now);
                 if twice {
                     gone.insert(session, TWICE_UNREAD);
-                } else if counted.is_some() && now - first >= MISSED_AT_MOST {
+                // REDMUT: a day unread to the second keeps it
+                } else if counted.is_some() && now - first > MISSED_AT_MOST {
                     gone.insert(session, A_DAY_UNREAD);
                 } else {
                     unread.insert(session.clone(), from);
