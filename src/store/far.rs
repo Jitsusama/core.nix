@@ -29,7 +29,9 @@ use tokio::time::Instant;
 /// say it was sent and still be noted: twice what the node asks
 /// after ([`crate::node`] tells of no line stamped further from now),
 /// so the two clocks' reading a moment apart leaves none it asks
-/// after unnoted.
+/// after unnoted. A new link reaches back as long before its other
+/// end was last heard, so what goes over it and what is listed to
+/// it widen with this.
 pub const NOTED_WITHIN: i64 = 10 * 60 * 1000;
 
 /// How long a message's far ends are kept from when it was first

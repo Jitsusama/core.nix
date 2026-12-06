@@ -917,9 +917,9 @@ The lines are:
    past the mesh's week, so a link never hands back what the other
    end has let go. So a line an end kept minutes late, by another
    machine, while no link stood is sent over the next link or named
-   in the other end's `Have`; one stamped more than ten minutes
-   before the other end was last heard crosses no link, unless the
-   last link held it back. An end of a build that reaches back one
+   in the other end's `Have`; one so kept that is stamped more than
+   ten minutes before the other end was last heard crosses no link,
+   unless the last link held it back. An end of a build that reaches back one
    minute is sent again, as each link opens, what it holds of the
    nine before, and keeps each once. A link whose other
    end fell silent
@@ -2693,7 +2693,10 @@ Three seams shape a link:
   refused and logged again, and its sender is told again where the
   new link has written no telling for that name yet. A link that
   drops again before it has stood a minute leaves the reach where it
-  was, so the next brings all of that again. One whose name
+  was, so the next brings all of that again. Those said again count
+  toward the 64 that may wait, and past it the one that came first
+  is let go: one kept from the link before, where any was. One whose
+  name
   a session elsewhere has taken since it
   came
   waits on, within its time, until a session of the worker's is kept
