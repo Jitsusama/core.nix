@@ -12,6 +12,7 @@ mod carrying;
 mod command;
 mod evaluating;
 mod keeping;
+mod lending;
 mod obtaining;
 
 use std::fs;
@@ -37,7 +38,8 @@ fn starting() -> MutexGuard<'static, ()> {
 /// list is `quarantine.json`, once a test writes it, listed as `ls-tree
 /// -z` lists it, ended by a NUL. The working
 /// tree has a change in it, until a test writes `clean`, and then it's its
-/// commit; origin has that commit once a test writes `pushed`. A
+/// commit, which is `head`'s once a test writes that; origin has that
+/// commit once a test writes `pushed`. A
 /// commit's tree is `tree`'s, or `basetree`; asked to verify it, as keeping
 /// by tree does, git gives `tree.<commit>`'s, or one of the commit's own;
 /// the change from the base
@@ -46,7 +48,8 @@ fn starting() -> MutexGuard<'static, ()> {
 const GIT: &str = r#"#!/bin/sh
 case "$1" in
   rev-parse)
-    if [ "$2" = HEAD ]; then echo fedcba9876543210fedc; else echo "$STAND_IN/repo"; fi ;;
+    if [ "$2" != HEAD ]; then echo "$STAND_IN/repo"
+    else cat "$STAND_IN/head" 2>/dev/null || echo fedcba9876543210fedc; fi ;;
   status) [ -e "$STAND_IN/clean" ] || echo " M flake.nix" ;;
   branch) if [ -e "$STAND_IN/pushed" ]; then echo "  origin/topic"; fi ;;
   remote) echo https://github.com/someone/thing.git ;;
@@ -97,7 +100,9 @@ esac
 /// writes `builds-meet`, a build waits for another under way beside it,
 /// leaving `builds-met` once one is, and fails if none comes within ten
 /// seconds. Once a test writes `collected`, a build removes each file
-/// it lists, as a store that collects beside a build does. A build
+/// it lists, as a store that collects beside a build does. Once a test
+/// writes `clean-once-built`, a build leaves the tree its commit, and
+/// that commit on origin, as a tree committed and pushed under a run. A build
 /// handed a derivation by its file obtains none where that is no file,
 /// or one `unobtained` lists, as one the store stopped holding: it says
 /// what nix 2.35.6 said of each on 6 December and fails, having built
@@ -127,6 +132,9 @@ case "$1" in
       >> "$STAND_IN/built"
     if [ -e "$STAND_IN/collected" ]; then
       while read -r gone; do rm -f "$gone"; done < "$STAND_IN/collected"
+    fi
+    if [ -e "$STAND_IN/clean-once-built" ]; then
+      mv "$STAND_IN/clean-once-built" "$STAND_IN/clean"; : > "$STAND_IN/pushed"
     fi
     if [ -e "$STAND_IN/builds-meet" ]; then
       mkdir "$STAND_IN/building.$$"
@@ -240,7 +248,10 @@ esac
 /// sent so is recorded with the folder it started in, and whether it
 /// asked to wait for its turn in `changed-waits`, and exits with
 /// `changed-exit`'s number, or 0. Once a test writes `sends-once`, no
-/// builder takes a build after the first it was sent.
+/// builder takes a build after the first it was sent. The flake of each
+/// build sent is kept in `sent-each`, and once one is sent the tree's
+/// commit becomes what `head-once-sent` holds, where a test wrote it,
+/// as a checkout that moves under a run does.
 const NIX_OFFLOAD: &str = r#"#!/bin/sh
 [ -f "$STAND_IN/refuses" ] && exit 64
 [ -f "$STAND_IN/unsent" ] && exit 75
@@ -258,6 +269,10 @@ if [ "$2" = --changed ] || [ "$3" = --changed ] || [ "$4" = --changed ]; then
 fi
 [ -f "$STAND_IN/sends-once" ] && [ -f "$STAND_IN/sent" ] && exit 75
 printf '%s\n' "$@" > "$STAND_IN/sent"
+printf '%s\n' "$4" >> "$STAND_IN/sent-each"
+if [ -f "$STAND_IN/head-once-sent" ]; then
+  mv "$STAND_IN/head-once-sent" "$STAND_IN/head"
+fi
 mkdir -p "$XDG_STATE_HOME/nix-offload"
 echo "{\"flake\":\"$4\",\"on\":\"lent\",\"sent\":4321}" \
   >> "$XDG_STATE_HOME/nix-offload/there.jsonl"

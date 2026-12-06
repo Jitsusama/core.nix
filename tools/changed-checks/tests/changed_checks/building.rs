@@ -338,7 +338,7 @@ fn a_run_told_an_empty_stores_folder_takes_none_from_where_its_derivations_are()
 
 /// Make `stand_in` a machine with a lent builder standing, its tree
 /// clean and pushed, so a build is sent there.
-fn lent_a_builder(stand_in: &StandIn) {
+pub(super) fn lent_a_builder(stand_in: &StandIn) {
     let offload = stand_in.path("offload");
     fs::create_dir_all(&offload).expect("its folder");
     fs::write(offload.join("machines-with-standing"), "").expect("written");
