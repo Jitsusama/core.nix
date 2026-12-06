@@ -9,6 +9,7 @@ use std::path::Path;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
+use super::beside::Closed;
 use super::hub::{Hub, Unreverted};
 use super::{Merging, RECUTS, cut};
 use crate::state::short;
@@ -49,18 +50,22 @@ pub(super) enum Landing {
     Moved,
     /// Main refused it for this reason, though main stood still.
     Refused(String),
+    /// Its run couldn't be closed to a change that would merge beside
+    /// it, for this reason, so main was asked nothing.
+    Unclosed(String),
 }
 
 /// Land the passed `candidate`, cut on `base`, through `hub`'s merges of
 /// its riders once main is still its base, cutting it again on a main
 /// that moved while its pass still speaks for it, as many as `RECUTS`
-/// times.
+/// times. Its run was closed first to a change that would merge
+/// beside it, which `_closed` is the word of (`beside::landing`).
 pub(super) fn land(
+    _closed: &Closed,
     checkout: &Path,
     git: &dyn Fn(&[&str]) -> Result<String, String>,
     hub: &dyn Hub,
-    base: &str,
-    candidate: &str,
+    (base, candidate): (&str, &str),
     mergings: &[Merging],
     merged: &[String],
 ) -> Landing {

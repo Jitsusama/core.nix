@@ -377,7 +377,16 @@ fn cut_and_landed_asking(
     let done = cut(git, base, riding).unwrap();
     let candidate = git(&["rev-parse", "HEAD"]).unwrap();
     let hub = hub();
-    let landing = land(checkout, git, &hub, base, &candidate, riding, &done.merged);
+    let cut = (base, candidate.as_str());
+    let landing = land(
+        &beside::Closed::no_run(),
+        checkout,
+        git,
+        &hub,
+        cut,
+        riding,
+        &done.merged,
+    );
     (landing, hub, candidate)
 }
 
@@ -1334,7 +1343,11 @@ fn a_candidate_landed_cut_again_says_where_main_moved_and_whose_run_spoke() {
 // GitHub merges each rider on main as it is then, so a change told it
 // may merge beside the run once the train has looked lands between
 // the train's own merges. Left out of the ride, or made after the
-// look, the close failed no case, and every landing stood open.
+// look, the close failed no case, and every landing stood open. The
+// run itself stands through the landing, and ends after it: ended
+// before, no change would board, and each merges alone between the
+// train's merges. The ride can't leave the close out, as `land` takes
+// what only the close makes.
 #[test]
 fn a_landing_closes_its_run_to_a_change_beside_it_before_it_looks_at_main() {
     let (place, origin, checkout, base) = hubbed("github-closed");
@@ -1346,16 +1359,18 @@ fn a_landing_closes_its_run_to_a_change_beside_it_before_it_looks_at_main() {
     let now = crate::state::now();
     let begin = || right_of_way::run_begins(&root, now, &root.join("gate.log"));
     let open = || beside::runs_beside(&root, now).is_some();
+    let runs = || right_of_way::runs(&root, now).is_some();
     begin();
     assert!(
         open(),
         "a clear run with a rider aboard wasn't open to a change beside it"
     );
-    // Whether the run stood open at each look the landing took at main.
+    // Whether the run stood open, and whether it stood at all, at
+    // each look the landing took at main.
     let looks = RefCell::new(Vec::new());
     let git = |arguments: &[&str]| {
         if arguments.first() == Some(&"fetch") {
-            looks.borrow_mut().push(open());
+            looks.borrow_mut().push((open(), runs()));
         }
         git_in(&checkout, arguments)
     };
@@ -1363,25 +1378,19 @@ fn a_landing_closes_its_run_to_a_change_beside_it_before_it_looks_at_main() {
     let candidate = git(&["rev-parse", "HEAD"]).unwrap();
     let hub = Fake::of(&place, &origin);
     looks.borrow_mut().clear();
-    let landing = beside::landing(&root, || {
-        land(
-            &checkout,
-            &git,
-            &hub,
-            &base,
-            &candidate,
-            &riding,
-            &done.merged,
-        )
+    let landing = beside::landing(&root, |closed| {
+        let cut = (base.as_str(), candidate.as_str());
+        land(closed, &checkout, &git, &hub, cut, &riding, &done.merged)
     });
     assert!(
-        matches!(landing, Landing::Landed(_)),
+        matches!(landing, Ok(Landing::Landed(_))),
         "a passed candidate on a main that stood still didn't land: {landing:?}"
     );
-    assert_eq!(
-        *looks.borrow(),
-        [false],
-        "the run stood open to a change beside it as the landing looked at main"
+    let looks = looks.borrow();
+    assert!(
+        !looks.is_empty() && looks.iter().all(|look| *look == (false, true)),
+        "at a look the landing took at main its run stood open to a change beside it, or \
+         stood no more, so that every change merges alone between its merges: {looks:?}"
     );
     assert_eq!(
         right_of_way::runs(&root, now),
