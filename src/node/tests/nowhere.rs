@@ -471,6 +471,102 @@ async fn a_workers_line_for_a_session_long_out_of_reach_is_told() {
     );
 }
 
+/// Where the node of tern listens, a room no person works at that
+/// declares a worker, and the dial that reaches it as one, its link
+/// on `store`.
+fn room_of_tern(dir: &Path, store: &Memory) -> (PathBuf, PipedToWorker) {
+    let socket = socket_in(dir, "tern");
+    let declared = json!({"reach": [], "outlives": [], "costs_money": true, "taints": []});
+    fs::write(socket.with_file_name("declared.json"), declared.to_string())
+        .expect("what tern declares is written");
+    fs::write(socket.with_file_name("unattended"), "").expect("no person works there");
+    let dial = PipedToWorker(Piped {
+        machine: "tern",
+        store: store.clone(),
+        socket: socket.clone(),
+        held: dir.join("held"),
+        proven: false,
+        asks_back: false,
+        shares: None,
+    });
+    (socket, dial)
+}
+
+// KP0L6A's ruling (b4157c41), 6 December 2026: a room's line for a
+// session on a room beside it crossed the rooms' own link, and the
+// machine a person works at, which keeps every line a room's own
+// sessions say, judged it by its own presences. A session it never
+// saw, as one begun while it could not reach that room or one of a
+// room past those it is told of, read there as an address known
+// nowhere, and the sender was told its line reached nobody. The
+// room's end names, with the line, the machines it links itself
+// that a session answering it lives on, and the node that kept the
+// line tells nobody; a line for an address the room knows nowhere
+// either is still told of.
+#[tokio::test(start_paused = true)]
+async fn a_workers_line_whose_path_it_names_is_never_told() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let far_store = Memory::default();
+    let (far_socket, dial) = room_of_tern(dir.path(), &far_store);
+    let _far = alone(&far_store, "tern", &far_socket);
+    let store = Memory::default();
+    let _node = node(
+        &store,
+        "skiff",
+        vec![dial],
+        None,
+        &socket_in(dir.path(), "skiff"),
+    );
+    started(dir.path(), &["tern", "skiff"]).await;
+    far_store.start_here("s-tern", answers_to("s-tern", "TERN01"), true);
+    tokio::time::timeout(PATIENCE, async {
+        while !store.presences().iter().any(|one| one.session == "s-tern") {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("skiff hears of tern's session");
+    // Tern alone holds a session of wren's, by a link with wren that
+    // its node doesn't run: skiff never saw it.
+    let _linked = (far_store.claim("wren"))
+        .expect("wren's claim is asked for")
+        .expect("held as a link with wren holds it");
+    far_store.start_elsewhere("s-wren", "wren", answers_to("s-wren", "WREN01"));
+
+    let named = says(&far_store, "TERN01", &["@WREN01"]);
+    let ends_here = says(&far_store, "TERN01", &["@NOBODY"]);
+    tokio::time::timeout(A_WHILE, async {
+        while naming(&store, &ends_here).is_empty() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("the sender of a line that ends here is told of it");
+    let told = naming(&store, &ends_here);
+    let words = told[0]["text"].as_str().expect("it says words");
+    assert!(
+        words.contains("@NOBODY: no session is known by that address"),
+        "a room's line for an address it knows nowhere ends here: {words}"
+    );
+    assert!(
+        store.message(&named).is_some(),
+        "skiff keeps each line a room's own session says"
+    );
+    assert!(
+        !store.presences().iter().any(|one| one.session == "s-wren"),
+        "skiff never saw wren's session"
+    );
+    assert!(
+        naming(&store, &named).is_empty() && naming(&far_store, &named).is_empty(),
+        "tern names the line's path, so neither node tells its sender of it: {words}"
+    );
+    let line = logged("of its lines went on to wren").await;
+    assert!(
+        line.starts_with("skiff takes tern's word that 1 of its lines "),
+        "the log says whose word it took, of how many lines and for which machines: {line}"
+    );
+}
+
 // A burst to a dead address is one finding a minute for its sender,
 // and each line of it is named. A session that asked two seats that
 // had moved was told of the first; the second was only counted, and

@@ -39117,6 +39117,280 @@ mod tests {
         }
     }
 
+    /// The path the message `id` among `heard` was said with, as its
+    /// frame is written: null where it names none.
+    fn path_said(heard: &[Frame], id: &str) -> Value {
+        let frame = (heard.iter().find(|frame| message_of(frame, id)))
+            .unwrap_or_else(|| panic!("{id} never went: {heard:?}"));
+        let written = serde_json::to_value(frame).expect("a frame is written");
+        written["Message"]["path"].clone()
+    }
+
+    /// A line of skiff's own session, the `n`th, to each of `to`.
+    fn own_to(skiff: &Memory, n: usize, to: &[&str]) -> String {
+        let id = recent(1_000, "TIDE01", n);
+        skiff.send_here(
+            &id,
+            json!({"id": id, "from": "TIDE01", "to": to, "text": "a line"}),
+        );
+        id
+    }
+
+    // KP0L6A's ruling (b4157c41), 6 December 2026: a room's own word
+    // for a session of a room beside it goes whole where a person
+    // works, and that machine's node judged it by its own presences:
+    // a session it never saw read as an address known nowhere, and the
+    // sender was told its line reached nobody though the rooms' own
+    // link had carried it. The room knows where it sends the line, so
+    // it says so with it: the machines it links itself that a session
+    // answering the line lives on, as its store knows then. A session
+    // it holds by its home's word alone, one out of reach, and one of
+    // the far end's own name no machine, and a line that names none
+    // is written as it ever was.
+    #[tokio::test(start_paused = true)]
+    async fn a_rooms_own_word_names_the_machines_it_goes_on_to() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = skiff_among_rooms();
+        let held = |session: &str, machine: &str, body: Value| {
+            (skiff.put_presence(session, machine, &body)).expect("a memory store puts");
+        };
+        held(
+            "lane-3",
+            "osprey",
+            json!({"session": "lane-3", "addresses": ["OSPR03"]}),
+        );
+        held(
+            "lane-1",
+            "tern",
+            json!({"session": "lane-1", "addresses": ["TERN01"]}),
+        );
+        let relayed = json!({"session": "lane-7", "addresses": ["GULL07"], "relayedFrom": "gull"});
+        held("lane-7", "gull", relayed);
+        held(
+            "lane-5",
+            "heron",
+            json!({"session": "lane-5", "addresses": ["HERN05"]}),
+        );
+        (skiff.mark_unreachable("lane-5", "heron", now(), Some(now())))
+            .expect("a memory store marks");
+
+        let said = [
+            (own_to(&skiff, 0, &["@WREN09"]), json!(["wren"])),
+            (
+                own_to(&skiff, 1, &["#Peer.wren09", "@OSPR03", "@N0B0DY"]),
+                json!(["osprey", "wren"]),
+            ),
+            (own_to(&skiff, 2, &["@lane-3"]), json!(["osprey"])),
+            (own_to(&skiff, 3, &["@TERN01"]), Value::Null),
+            (own_to(&skiff, 4, &["@GULL07"]), Value::Null),
+            (own_to(&skiff, 5, &["@HERN05"]), Value::Null),
+            (own_to(&skiff, 6, &["@N0B0DY", "#wren09"]), Value::Null),
+        ];
+        let (_end, mut lines, _writing) =
+            skiff_linking(&skiff, (&dir.path().join("room"), true), HOME).await;
+        let heard = through_keeps(&mut lines, 2).await;
+        for (id, path) in said {
+            assert_eq!(
+                path_said(&heard, &id),
+                path,
+                "the path a room's own word is said with: {id}"
+            );
+        }
+    }
+
+    /// Gull, a room skiff's node dialled, so reached as a worker.
+    const DIALLED: Far = Far {
+        machine: "gull",
+        reached_as_a_worker: true,
+        ..SIBLING
+    };
+
+    /// Says over `writing` the message `id` as an end that names its
+    /// path writes it: `said` holds its body, the machines named and
+    /// whatever else the frame carries.
+    async fn says_pathed(writing: &mut WriteHalf<DuplexStream>, id: &str, mut said: Value) {
+        said["id"] = json!(id);
+        let mut line = json!({"Message": said}).to_string();
+        line.push('\n');
+        (writing.write_all(line.as_bytes()).await).expect("the far end speaks");
+    }
+
+    /// The machines `store` holds as far ends the message `id` was
+    /// sent to, in the order of their names.
+    fn sent_on(store: &Memory, id: &str) -> Vec<String> {
+        let far = store.far_has(id).unwrap_or_default();
+        let mut sent: Vec<String> = (far.into_iter())
+            .filter_map(|(machine, sent)| sent.then_some(machine))
+            .collect();
+        sent.sort();
+        sent
+    }
+
+    /// Skiff, a machine a person works at, linked with gull as a
+    /// worker it reached, which has said a session answering to
+    /// GULL02.
+    async fn skiff_hearing_gull(skiff: &Memory, kept: &std::path::Path) -> SkiffsLink {
+        let (end, lines, mut writing) = skiff_linking(skiff, (kept, false), DIALLED).await;
+        says(&mut writing, &[reached_by("lane-2", &["GULL02"])]).await;
+        until(skiff, |store| {
+            store.presences().iter().any(|one| one.session == "lane-2")
+        })
+        .await;
+        (end, lines, writing)
+    }
+
+    // The same ruling, at the end that keeps the room's word: it
+    // notes each machine the room names as a far end the line was
+    // sent to, which its node reads a minute on and tells nobody.
+    // The word is bounded, since a worker says what it likes: sixteen
+    // names, each plain and 64 bytes at most, and one past either is
+    // passed over whole, the line kept and judged as one with no
+    // word; the room's own name and this machine's count for
+    // nothing. An end before this rule writes no path and passes one
+    // over, and one after it may write more than this end reads.
+    #[tokio::test(start_paused = true)]
+    async fn a_workers_word_of_its_lines_path_is_noted_within_its_bounds() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_end, mut lines, mut writing) = skiff_hearing_gull(&skiff, dir.path()).await;
+        let many: Vec<String> = (0..17).map(|n| format!("room-{n}")).collect();
+        let cases = [
+            ("a room it links", json!(["heron"]), vec!["heron"]),
+            (
+                "itself and this machine among them",
+                json!(["skiff", "heron", "gull", "wren"]),
+                vec!["heron", "wren"],
+            ),
+            (
+                "itself and this machine alone",
+                json!(["gull", "skiff"]),
+                vec![],
+            ),
+            ("more than sixteen", json!(many), vec![]),
+            ("one of no plain name", json!(["heron", "a b"]), vec![]),
+            ("one too long", json!(["h".repeat(65)]), vec![]),
+            ("none", Value::Null, vec![]),
+        ];
+        let mut said = Vec::new();
+        for (n, (case, path, noted)) in cases.into_iter().enumerate() {
+            let (id, body) = line_to(n, "GULL02", "@HERN01");
+            let mut frame = json!({"body": body, "later": {"than": "this end reads"}});
+            if !path.is_null() {
+                frame["path"] = path;
+            }
+            says_pathed(&mut writing, &id, frame).await;
+            said.push((case, id, noted));
+        }
+        let last = &said[said.len() - 1].1;
+        until(&skiff, |store| store.message(last).is_some()).await;
+        for (case, id, noted) in &said {
+            assert!(skiff.message(id).is_some(), "a line naming {case} is kept");
+            assert_eq!(
+                &sent_on(&skiff, id),
+                noted,
+                "the far ends noted of a line whose path names {case}"
+            );
+        }
+        through_keeps(&mut lines, 1).await;
+        let log = crate::lines::said().join("\n");
+        assert!(
+            log.contains(
+                "skiff takes gull's word that 2 of its lines went on to heron, wren by links it \
+                 runs itself"
+            ) && log.contains("skiff passes over the path gull named for 3 of its lines"),
+            "the log says whose word was taken, of how many lines and machines: {log}"
+        );
+    }
+
+    // And whose word it is: a worker's, of a line this end keeps as
+    // said on that worker. A line this machine holds as another
+    // room's is no line of gull's to say again, with a path or
+    // without, and a machine not heard as a worker sends what it
+    // heard as well as what it said, so its path is passed over.
+    #[tokio::test(start_paused = true)]
+    async fn a_path_is_taken_of_a_worker_for_its_own_line_alone() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (wrens, body) = line_to(0, "WREN09", "@HERN01");
+        skiff.send_here(&wrens, said_on_worker(body.clone(), "wren"));
+        let (_end, _lines, mut writing) =
+            skiff_hearing_gull(&skiff, &dir.path().join("gull")).await;
+        says_pathed(
+            &mut writing,
+            &wrens,
+            json!({"body": body, "path": ["heron"]}),
+        )
+        .await;
+        let (own, body) = line_to(1, "GULL02", "@HERN01");
+        says_pathed(&mut writing, &own, json!({"body": body, "path": ["heron"]})).await;
+        until(&skiff, |store| store.message(&own).is_some()).await;
+        assert_eq!(
+            sent_on(&skiff, &own),
+            ["heron"],
+            "a worker's word of its own line's path is noted"
+        );
+        assert!(
+            sent_on(&skiff, &wrens).is_empty(),
+            "a worker's word of the path of another room's line is noted: {:?}",
+            skiff.far_has(&wrens)
+        );
+
+        let (_end, _lines, mut writing) =
+            skiff_linking(&skiff, (&dir.path().join("osprey"), false), DESK).await;
+        let (desks, body) = line_to(2, "0SPREY", "@HERN01");
+        says_pathed(
+            &mut writing,
+            &desks,
+            json!({"body": body, "path": ["heron"]}),
+        )
+        .await;
+        until(&skiff, |store| store.message(&desks).is_some()).await;
+        assert!(
+            sent_on(&skiff, &desks).is_empty(),
+            "a path is taken of a machine not heard as a worker: {:?}",
+            skiff.far_has(&desks)
+        );
+    }
+
+    // KP0L6A's ask on the same ruling (8668456e): the machines a
+    // worker names are noted as far ends its line was sent to, and
+    // this machine's own link with one of them goes on as if nothing
+    // were noted: it holds the line back while no session there
+    // answers it, and sends it once one does.
+    #[tokio::test(start_paused = true)]
+    async fn a_path_noted_moves_nothing_this_machines_own_link_sends() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_end, _heard, mut gull) = skiff_hearing_gull(&skiff, &dir.path().join("gull")).await;
+        let wren = Far {
+            reached_as_a_worker: true,
+            ..SIBLING
+        };
+        let (_own, mut lines, mut writing) =
+            skiff_linking(&skiff, (&dir.path().join("wren"), false), wren).await;
+        let (id, body) = line_to(0, "GULL02", "@WREN05");
+        says_pathed(&mut gull, &id, json!({"body": body, "path": ["wren"]})).await;
+        until(&skiff, |store| store.message(&id).is_some()).await;
+        let before = through_keeps(&mut lines, 1).await;
+        assert_eq!(
+            sent_on(&skiff, &id),
+            ["wren"],
+            "gull's word of its line's path is noted"
+        );
+        assert_eq!(
+            times(&before, &id),
+            0,
+            "this machine's own link holds it back while no session of wren's answers it"
+        );
+        says(&mut writing, &[reached_by("lane-5", &["WREN05"])]).await;
+        let after = through_keeps(&mut lines, 1).await;
+        assert_eq!(
+            times(&after, &id),
+            1,
+            "and sends it once one does, whatever was noted: {after:?}"
+        );
+    }
+
     /// The sessions `store` keeps through tern, in order.
     fn kept_of_tern(store: &Memory) -> Vec<String> {
         let mut kept: Vec<String> = (store.presences().into_iter())
