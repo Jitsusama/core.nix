@@ -30464,9 +30464,15 @@ mod tests {
         let starting = starting_declaring(&kept, &declares(true));
         tokio::spawn(async move {
             let kestrel_end = connection(far_reading, far_writing);
+            // Kestrel let the link in by a key pinned to skiff, as a
+            // room lets in the machine that made it.
+            let by_key = Proven {
+                by: realm("kestrel"),
+                far: "skiff".to_owned(),
+            };
             run(
                 Memory::default(),
-                &realm("kestrel"),
+                &by_key,
                 kestrel_end,
                 Some(kestrel),
                 Some(starting),
@@ -34260,25 +34266,52 @@ mod tests {
         );
     }
 
-    /// The far end's two halves of a link to skiff, which keeps what
-    /// it shares under `kept`: the test's end has said it is
-    /// `machine`, that its way in releases skiff, as the end that
-    /// made it does, and that `living` lives there.
-    async fn says_it_made_skiff(
-        skiff: &Memory,
-        kept: &std::path::Path,
-        (machine, living): (&str, &str),
-    ) -> (
+    /// The far end's two halves of a link it dialled to skiff, and
+    /// the task that runs skiff's end.
+    type DialledIn = (
         ReadHalf<DuplexStream>,
         WriteHalf<DuplexStream>,
         tokio::task::JoinHandle<io::Result<Ending>>,
-    ) {
+    );
+
+    /// The far end's two halves of a link to skiff, which keeps what
+    /// it shares under `kept`: the test's end has said it is
+    /// `machine`, that its way in releases skiff, as the end that
+    /// made it does, and that `living` lives there. Skiff let the
+    /// link in by a key pinned to `machine`, as a room lets in the
+    /// machine that made it.
+    async fn says_it_made_skiff(
+        skiff: &Memory,
+        kept: &std::path::Path,
+        said: (&str, &str),
+    ) -> DialledIn {
+        says_it_made_skiff_let_in(skiff, kept, said, true).await
+    }
+
+    /// As [`says_it_made_skiff`], skiff's end let in by a key pinned
+    /// to `machine` only where `keyed`, and else by no key that says
+    /// which machine dialled, as a way in a provider keeps may be.
+    async fn says_it_made_skiff_let_in(
+        skiff: &Memory,
+        kept: &std::path::Path,
+        (machine, living): (&str, &str),
+        keyed: bool,
+    ) -> DialledIn {
         let (near, far) = tokio::io::duplex(1 << 16);
         let (store, shares) = (skiff.clone(), places_in(kept));
+        let far_name = machine.to_owned();
         let link = tokio::spawn(async move {
             let (reading, writing) = tokio::io::split(near);
             let end = connection(reading, writing);
-            run(store, &realm("skiff"), end, Some(shares), None).await
+            if keyed {
+                let by_key = Proven {
+                    by: realm("skiff"),
+                    far: far_name,
+                };
+                run(store, &by_key, end, Some(shares), None).await
+            } else {
+                run(store, &realm("skiff"), end, Some(shares), None).await
+            }
         });
         let (far_reading, mut far_writing) = tokio::io::split(far);
         let hello = Hello {
@@ -34359,6 +34392,161 @@ mod tests {
             None,
             "the first end that said it made skiff is the one whose word is kept"
         );
+    }
+
+    // KP0L6A's ruling 96d6fd4c, 6 December 2026: an end says in its
+    // hello that its way in releases the machine it reaches, and this
+    // end took that word over a link its own node had dialled, where
+    // the far end has no way in at all. A machine so dialled that
+    // said the word was kept as the machine that made this one where
+    // none was; and where one was and it said that machine's name,
+    // the carries it told were kept as the maker's, by which a room
+    // beside is let start an arrival here.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_this_node_dialled_made_nobody_whatever_its_hello_says() {
+        for kept in [None, Some("kestrel")] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let shares = places_in(dir.path());
+            let made_by = shares.state.join("made-by");
+            if let Some(maker) = kept {
+                std::fs::create_dir_all(&shares.state).expect("its state");
+                std::fs::write(&made_by, maker).expect("its maker kept");
+            }
+            // A link skiff's node keeps, as it keeps each one it dials.
+            let there: starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+            let starting = Starting {
+                asking: Some(Asking::Kept(starts::Asks::default(), there)),
+                ..steering(dir.path())
+            };
+            let skiff = Memory::default();
+            let store = skiff.clone();
+            let (near, far) = tokio::io::duplex(1 << 16);
+            let _end = tokio::spawn(async move {
+                let (reading, writing) = tokio::io::split(near);
+                let end = connection(reading, writing);
+                run(store, &realm("skiff"), end, Some(shares), Some(starting)).await
+            });
+            let (_far_reading, mut far_writing) = tokio::io::split(far);
+            let hello = Hello {
+                releases: true,
+                ..realm("kestrel").hello()
+            };
+            let have = Frame::Have {
+                messages: Vec::new(),
+                living: Some(vec!["walgit".to_owned()]),
+            };
+            let mut told = told_to_skiff(jiff::SignedDuration::from_mins(5));
+            told.as_object_mut().expect("a line").remove("maker");
+            let carries = Frame::Carries {
+                carries: vec![told],
+            };
+            let before = crate::lines::said().len();
+            let opening = [Frame::Hello(hello), have, carries, present("walgit")];
+            says(&mut far_writing, &opening).await;
+            until(&skiff, |store| {
+                store.presences().iter().any(|p| p.session == "walgit")
+            })
+            .await;
+            // What it tells is kept at most as any machine's that
+            // shows its carries is, with no maker's mark, so by it no
+            // arrival tern asks is let start.
+            let told = skiff.told_carries();
+            let arrives = crate::carry::SiblingArrival {
+                arrives: crate::carry::Arrives {
+                    quest: CARRIED,
+                    from: "tern",
+                    session: "s1",
+                },
+                ordered: None,
+            };
+            let now = jiff::Timestamp::now();
+            let let_by = crate::carry::told_by_its_maker(&told, &arrives, "skiff", now);
+            assert!(
+                let_by.is_err(),
+                "kept {kept:?}: what an end skiff dialled tells is no maker's word: {let_by:?}"
+            );
+            assert_eq!(
+                std::fs::read_to_string(&made_by).ok().as_deref(),
+                kept,
+                "kept {kept:?}: and the record of which machine made skiff stands as it was"
+            );
+            let said = crate::lines::said();
+            let said: Vec<&String> = said[before..]
+                .iter()
+                .filter(|line| line.contains("says its way in releases this machine"))
+                .collect();
+            assert!(
+                said.len() == 1 && said[0].starts_with("kestrel says"),
+                "kept {kept:?}: the log says once that its word wasn't taken: {said:?}"
+            );
+        }
+    }
+
+    // The same ruling, and G2E0EI's finding 4cbf4395: a machine with
+    // no record of which machine made it kept the first end to say
+    // the word, whatever let that end's link in. So on a machine no
+    // maker had yet reached, any end that dialled in first was the
+    // one whose word of the machines beside it, and whose told
+    // carries, stood from then on.
+    #[tokio::test(start_paused = true)]
+    async fn the_first_word_of_which_machine_made_this_one_is_kept_only_from_a_keyed_link() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let made_by = places_in(dir.path()).state.join("made-by");
+        let makers = told_to_skiff(jiff::SignedDuration::from_mins(5));
+        let mut plain = makers.clone();
+        plain.as_object_mut().expect("a line").remove("maker");
+        let carries = || Frame::Carries {
+            carries: vec![plain.clone()],
+        };
+
+        // Osprey dials in by no key pinned to its name and says first
+        // that it made skiff.
+        let unkeyed = ("osprey", "gull");
+        let (_ospreys_reading, mut osprey, _) =
+            says_it_made_skiff_let_in(&skiff, dir.path(), unkeyed, false).await;
+        says(&mut osprey, &[carries(), present("gull")]).await;
+        until(&skiff, |store| {
+            store.presences().iter().any(|p| p.session == "gull")
+        })
+        .await;
+        assert!(
+            !made_by.exists(),
+            "no key proved osprey, so its word that it made skiff isn't kept"
+        );
+        assert_eq!(
+            skiff.told_carries().get("osprey"),
+            None,
+            "nor is what it tells kept as a maker's"
+        );
+
+        // Kestrel, which did make skiff, dials in by its pinned key.
+        let (_kestrels_reading, mut kestrel, _) =
+            says_it_made_skiff(&skiff, dir.path(), ("kestrel", "walgit")).await;
+        says(&mut kestrel, &[carries()]).await;
+        until(&skiff, |store| {
+            store.told_carries().get("kestrel") == Some(&vec![makers.clone()])
+        })
+        .await;
+        assert_eq!(
+            std::fs::read_to_string(&made_by).ok().as_deref(),
+            Some("kestrel"),
+            "the machine that made skiff, let in by its key, is kept as it by name"
+        );
+
+        // Kept, kestrel is the maker by that record over any link
+        // that says its name, as before: only the first word of it
+        // asks a key.
+        skiff
+            .put_told_carries("kestrel", &[])
+            .expect("what it told let go");
+        let (_again_reading, mut again, _) =
+            says_it_made_skiff_let_in(&skiff, dir.path(), ("kestrel", "walgit"), false).await;
+        says(&mut again, &[carries()]).await;
+        until(&skiff, |store| {
+            store.told_carries().get("kestrel") == Some(&vec![makers.clone()])
+        })
+        .await;
     }
 
     /// The quest tern carries to skiff where a room asks an arrival.
