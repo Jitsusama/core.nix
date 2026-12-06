@@ -5555,12 +5555,20 @@ def test_the_map_lays_cells_out_by_who_made_whom_and_who_talks(
 # The strand carries 6.4, a step warmer than its strongest pair alone, 5.4,
 # so a strand as warm as its strongest pair reads apart from one as warm as
 # all it carries.
+# A tie of 5.4 also trades the ring's head: HERON2 then carries more than
+# twice what HERON1 does, so HERON1 stands by it and the ring is keyed by
+# HERON2 in the reading the strand first appears in. The ring holds the
+# same cells, so what is read of the strand holds either way; the case
+# before this one tells the tie at 3, where nothing moves.
 STRAND = {("HERON2", "TERN02"): 5.4}
 STRAND_PX = 2 + 1.5 * math.log2(1 + 5.4 + 1)
 STRAND_ENDS = 2
 # Talk that stands HERON1's ring by TERN02, a cell of another ring, with two
 # more ties between the two rings: GULL01 and HERON2 stand by HERON1 and each
 # talks with TERN02 too.
+# TERN02, with a ring standing by it, heads a ring of one, so both
+# gathered pairs end at that one cell: no case here sees a strand beside
+# a stem whose pairs end at different cells of the far ring.
 STOOD_BY_TALK = {
     ("HERON1", "TERN02"): 5,
     ("HERON1", "HERON2"): 2,

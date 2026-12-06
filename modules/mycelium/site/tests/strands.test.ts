@@ -242,11 +242,20 @@ it("ends a strand at the one mark of a folded group that is no ring", () => {
 // of no length, and a longer one once they overlapped.
 it("keeps a tenth of the way for a strand between two marks that touch or nearly do", () => {
   const between = (gap: number): number => {
-    const [from, to] = [leaves([0, 0], 60, [100 + gap, 0], 40), leaves([100 + gap, 0], 40, [0, 0], 60)];
+    const [from, to] = [
+      leaves([0, 0], 60, [100 + gap, 0], 40),
+      leaves([100 + gap, 0], 40, [0, 0], 60),
+    ];
     return to[0] - from[0];
   };
-  assert.ok(Math.abs(between(0) - 10) < 1e-9, `two marks that touch drew ${between(0)} of a strand`);
-  assert.ok(Math.abs(between(0.001) - between(-0.001)) < 0.01, "no jump where two marks come to touch");
+  assert.ok(
+    Math.abs(between(0) - 10) < 1e-9,
+    `two marks that touch drew ${between(0)} of a strand`,
+  );
+  assert.ok(
+    Math.abs(between(0.001) - between(-0.001)) < 0.01,
+    "no jump where two marks come to touch",
+  );
   assert.ok(Math.abs(between(5) - 10.5) < 1e-9, "marks nearly touching share the way too");
   assert.ok(Math.abs(between(50) - 50) < 1e-9, "marks well apart each keep their edge");
 });
