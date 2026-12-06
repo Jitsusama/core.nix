@@ -362,11 +362,12 @@ fn runs_log_file(root: &Path) -> PathBuf {
 pub fn run_begins(root: &Path, began: u64, log: &Path) {
     let _ = crate::whole::write(&runs_log_file(root), &format!("{}\n", log.display()));
     let _ = crate::whole::write(&runs_file(root), &format!("{began}\n"));
+    super::beside::run_begins(root, began);
 }
 
 /// Say that the train under `root` runs nothing clear.
 pub fn run_ends(root: &Path) {
-    super::beside::landing_ends(root);
+    let _ = super::beside::closes(root);
     let _ = fs::remove_file(runs_file(root));
     let _ = fs::remove_file(runs_log_file(root));
 }
