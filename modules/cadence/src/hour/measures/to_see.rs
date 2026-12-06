@@ -228,10 +228,10 @@ impl Lines {
 }
 
 /// The changes landed at `since_ms` or later, each once, oldest first,
-/// from the mesh's `notes` in whatever order they come. A change is
-/// landed when the first note to land it was sent, is the session's a
-/// session's own line first names, else the one the mesh says merged it,
-/// and gave him what the first of its lines to say so says.
+/// from the mesh's `notes` in whatever order they come. A change landed
+/// when the first note to land it was sent. It is the session's that a
+/// session's own line first names, else the one the mesh says merged it.
+/// It gave him what the first of its lines to say so says.
 #[must_use]
 pub fn landings<'a>(notes: impl IntoIterator<Item = Note<'a>>, since_ms: i64) -> Vec<Landing> {
     let mut notes: Vec<Note<'a>> = notes.into_iter().collect();

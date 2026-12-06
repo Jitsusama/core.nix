@@ -187,6 +187,8 @@ holding a space, as one broken across two lines does, is counted too.
   work with."
 - Over costs him: work landing change after change that he can't see, try or steer, with
   nothing to tell him it is the work he wants.
+- A landing gave him something where its note says what after `For the person:`. Words
+  there that open with none, nothing, no or n/a say it gave him nothing.
 
 ## Council Rounds per Merge
 
