@@ -15,7 +15,8 @@
   read, a telling inside another leaving that one telling, none reading a clock or naming a
   part unless the launcher listens and a handler tells, which says how many asked either way,
   a listener beside the launcher's is noted the lines heard while it listens, each keeping
-  its own where one begins or ends inside the other, and only the newest such listens, and
+  its own where one begins or ends inside the other, only the newest such listening, a reader
+  told with it alone listening named, and no more than 512 kept, and
   a connection the shell lets go with an ask in flight is said let go, as information rather than
   a warning; and a binding's work wrapped as a reader gives what it gave, counts as one asked,
   and is noted with the work inside its span only where an opening listens, one that throws too

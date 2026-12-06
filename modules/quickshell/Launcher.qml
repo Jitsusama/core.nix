@@ -77,6 +77,7 @@ import "launcher/Parts.js" as Parts
 import "launcher/Rank.js" as Rank
 import "launcher/Shared.js" as Shared
 import "launcher/Showing.js" as Showing
+import "launcher/DrawerSaid.js" as DrawerSaid
 import "launcher/Felt.js" as Felt
 import "launcher/Flash.js" as Flash
 import "launcher/ActForms.js" as ActForms
@@ -10576,7 +10577,6 @@ Scope {
         // the report itself keeps the key whole.
         const said = Presented.rowShown(drawerRow, Options.reports);
         const made = KeyTimes.now();
-        const framing = drawerFraming();
         const came = cameAs ?? Pacing.drawerCame(drawerJoined, drawerRested, drawerAfterLetter);
         drawerRested = 0;
         drawerAfterLetter = false;
@@ -10602,6 +10602,8 @@ Scope {
                 console.info(Presented.drawerSaid(one));
             });
         }
+        // Begun last, so nothing that throws above leaves it listening.
+        const framing = drawerFraming();
         afterFrame((begun, frame, heard) => {
             const ran = root.drawerFramed(framing);
             if (presenting !== null && begun !== undefined)
@@ -10610,16 +10612,18 @@ Scope {
                 return;
             const now = KeyTimes.now();
             const took = Math.round(now - began);
+            // Only a slow drawer has the rest worked out, and first, so
+            // nothing done here after is counted as its thread's.
+            const slow = DrawerSaid.past(took, () => root.drawerSlow(
+                { frame, begun, heard, made, now }, ran, framing.clocks));
             const waiting = Math.round(begun - made);
             const drawing = Math.round(now - begun);
             root.drawerTimedLast = {
                 key, took, making, waiting, drawing, came,
                 count: root.drawerTimedLast.count + 1
             };
-            // Only a drawer slow enough to be said has the rest worked out.
-            trials.drawerTimed(said, took, Object.assign({ making, split, waiting, drawing, came },
-                trials.felt(took) ? root.drawerSlow({ frame, begun, heard, made, now }, ran,
-                    framing.clocks) : {}));
+            trials.drawerTimed(said, took,
+                Object.assign({ making, split, waiting, drawing, came }, slow));
         });
     }
     // The named work run while a drawer waits for its frame, `{ name, from,
@@ -10628,13 +10632,17 @@ Scope {
     // ms "drawing it", with nothing made and nothing waited for, and the
     // line named none of it (2026-12-06). Null while none waits, so nothing
     // is noted for it; the newest drawer's alone, so one made before
-    // another's frame says what it had by then. Nothing binds to its
-    // spans, so they're added in place.
+    // another's frame says what it had by then; and no more than
+    // DrawerSaid.takes lets in, as a frame may be long coming. Nothing
+    // binds to its spans, so they're added in place.
     property var drawerSpans: null
     // A drawer begins its wait for its frame: its spans, the daemons' lines
     // heard meanwhile, noted beside the opening's (Hearing.besideBegun), and
-    // the thread's clocks.
+    // the thread's clocks. Where nothing listened the frame noted is a
+    // fresh one, as an opening's and a held key's are (Awaited.frameHeld),
+    // or what a frame laid out while none listened would be said as its.
     function drawerFraming() {
+        feltFrame = Awaited.frameHeld(feltFrame, spansHeard);
         const spans = [];
         drawerSpans = spans;
         return { spans, lines: Hearing.besideBegun(), clocks: threadNow() };
@@ -10646,20 +10654,17 @@ Scope {
             drawerSpans = null;
         return framing.spans.concat(Hearing.besideEnded(framing.lines));
     }
-    // What a slow drawer's line says past its parts (Presented.drawerTook,
-    // Thread.afterMaking): its frame's drawing apart, as a key's is, by when
-    // its swap was heard; what ran from its making to now by name; and
-    // what the thread did meanwhile. "What else its swap told" is what the
-    // swap ran before this drawer's callback, the frame's keys, its acts
-    // and whatever else waited on it, which "drawing it" has always held:
-    // it's named so where no work inside it has a name of its own.
+    // What a slow drawer's line says past its parts (DrawerSaid.slow): its
+    // frame's drawing apart, as a key's is, to now, so the three add up
+    // to the drawing it says; what ran from its making to now by name;
+    // and what the thread did meanwhile, its clocks read before the rest
+    // is worked out, so that working out is no part of it. "What else its
+    // swap told" there is what the swap ran before this drawer's
+    // callback, the frame's keys, its acts and whatever else waited on it,
+    // which "drawing it" has always held.
     function drawerSlow(at, ran, clocks) {
-        const told = at.heard === undefined ? []
-            : [{ name: "what else its swap told", from: at.heard, to: at.now }];
-        return { apart: Thread.drawingApart(frameSplit(at, at.heard ?? at.now)),
-            tail: Thread.afterMaking(at.now - at.made,
-                Pacing.stallSpent(told.concat(ran), at.made, at.now),
-                Thread.spent(clocks, threadNow())) };
+        const thread = Thread.spent(clocks, threadNow());
+        return DrawerSaid.slow(at, ran, frameSplit(at, at.now), thread);
     }
     property bool drawerOut: false
     // A drawer put away ends the time it was read for (Trials.qml).
@@ -14958,7 +14963,7 @@ Scope {
             feltSpans.push(span);
         if (answersAwaited !== null)
             heldSpans.push(span);
-        if (drawerSpans !== null)
+        if (DrawerSaid.takes(drawerSpans))
             drawerSpans.push(span);
     }
     // What the frame being drawn has laid out and when its sync began
@@ -14974,7 +14979,7 @@ Scope {
                 feltSpans.push(span);
             if (answersAwaited !== null)
                 heldSpans.push(span);
-            if (drawerSpans !== null)
+            if (DrawerSaid.takes(drawerSpans))
                 drawerSpans.push(span);
         }
     }

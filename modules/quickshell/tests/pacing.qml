@@ -38,6 +38,7 @@ import "ActsSaid.js" as ActsSaid
 import "Beside.js" as Beside
 import "ChangesPresented.js" as ChangesPresented
 import "Collector.js" as Collector
+import "DrawerSaid.js" as DrawerSaid
 import "Felt.js" as Felt
 import "Flash.js" as Flash
 import "Laps.js" as Laps
@@ -1720,56 +1721,91 @@ QtObject {
         // as the lab's ' took ' reads it.
         const slow = { making: 200, waiting: 40, drawing: 60, came: "the frame after" };
         check(failures, "a slow drawer's line says where its time went, its key quoted",
-            Presented.drawerTook("window:a \"b\"\nlauncher: x", 300, slow, " (split)"),
+            DrawerSaid.took("window:a \"b\"\nlauncher: x", 300, slow, " (split)"),
             'launcher: drawer for "window:a \\"b\\"\\nlauncher: x" took 300 ms to its frame, '
             + "200 ms making (split), 40 waiting for its frame, 60 drawing it, the frame after");
         // Joel, 6 December: two drawers inside Start New Work took 864 and 820 ms
         // "drawing it", nothing made and nothing waited for, and the line named none
         // of it. A slow one now says its frame apart, what ran after its making by
-        // name and what its thread did of it, as an opening's stall does.
-        const stuck = { making: 0, waiting: 3, drawing: 860, came: "in the key's frame",
-            apart: Thread.drawingApart({ syncing: 2, rendering: 6, heard: 852 }),
-            tail: Thread.afterMaking(863, "agents changing 512, 351 unnamed",
-                { ran: 840, waited: 3, faulted: 0 }) };
+        // name and what its thread did of it, as an opening's stall does. Each on
+        // times given, so none is judged: here agents' rows are made anew before the
+        // swap is heard, and the frame's keys are timed in its swap before the drawer.
+        const moments = { made: 1000, heard: 1850, now: 1863 };
+        const ranThen = [{ name: "agents changing", from: 1100, to: 1612 },
+            { name: "timing its keys", from: 1852, to: 1860 }];
+        const stuck = DrawerSaid.slow(moments, ranThen, { syncing: 2, rendering: 6, heard: 852 },
+            { ran: 840, waited: 3, faulted: 0 });
         check(failures, "and its drawing apart, what ran after its making and its thread",
-            Presented.drawerTook("agents", 864, stuck, ""),
+            DrawerSaid.took("agents", 864, Object.assign({ making: 0, waiting: 3,
+                drawing: 860, came: "in the key's frame" }, stuck), ""),
             'launcher: drawer for "agents" took 864 ms to its frame, 0 ms making, 3 waiting '
             + "for its frame, 860 drawing it (2 syncing, 6 rendering, 852 before the shell "
             + "heard it swapped), in the key's frame; the 863 ms after its making ran into "
-            + "agents changing 512, 351 unnamed; its thread ran 840 ms of the 863 after its "
-            + "making, waited 3 for a CPU and slept 20, with no major page faults");
-        check(failures, "what wasn't read of it is left unsaid, work with no name too, and"
-            + " all of a wait not timed",
-            [Thread.afterMaking(863, "", null), Thread.afterMaking(863, "x 9", null),
-                Thread.afterMaking(Number.NaN, "x 9", { ran: 1, waited: 1 }),
-                Thread.afterMaking(0.4, "x 9", { ran: 1, waited: 1 }),
-                Thread.afterMaking(23, "23 unnamed", null),
-                Thread.afterMaking(23, "x 9, 14 unnamed", null)].join(" | "),
-            " | ; the 863 ms after its making ran into x 9 |  |  |  | "
-            + "; the 23 ms after its making ran into x 9, 14 unnamed");
-        // The launcher's own source, which the check copies beside this file, since no
-        // check short of his own use makes a drawer slow: the wait's spans, the
-        // daemons' lines and the thread's clocks are taken as it's made and ended at
-        // its frame or the shut, and the rest is worked out for a slow one alone.
+            + "agents changing 512, timing its keys 8, what else its swap told 5, 338 unnamed; "
+            + "its thread ran 840 ms of the 863 after its making, waited 3 for a CPU and "
+            + "slept 20, with no major page faults");
+        const waited = { made: 0, now: 23 };
+        check(failures, "work with no name is left unsaid, and a thread not read, and all"
+            + " of a wait not timed; what its swap told is named only where it was heard",
+            [DrawerSaid.slow(waited, [], null, { ran: 5, waited: 0, faulted: 0 }),
+                DrawerSaid.slow(waited, [], null, null),
+                DrawerSaid.slow({ made: 0, heard: 20, now: 23 }, [], null, null),
+                DrawerSaid.slow({ made: 0, heard: 20, now: Number.NaN }, ranThen, null,
+                    { ran: 5, waited: 0 })].map(one => `${one.apart}${one.tail}`).join(" | "),
+            "; its thread ran 5 ms of the 23 after its making, waited 0 for a CPU and slept "
+            + "18, with no major page faults |  | ; the 23 ms after its making ran into what "
+            + "else its swap told 3, 20 unnamed | ");
+        // Only a drawer past the bar every menu is held to says the rest: one at it
+        // says its line as it always has, byte for byte, with nothing worked out, so
+        // no reader of today's lines sees a change there.
+        const quick = { making: 0, waiting: 3, drawing: 47, came: "in the key's frame" };
+        const plain = 'launcher: drawer for "agents" took 50 ms to its frame, 0 ms making, '
+            + "3 waiting for its frame, 47 drawing it, in the key's frame";
+        check(failures, "a drawer at the bar says its line as on main, nothing worked out",
+            DrawerSaid.took("agents", 50, Object.assign({}, quick, DrawerSaid.past(50, () => {
+                throw new Error("worked out for a drawer within the bar");
+            })), ""), plain);
+        check(failures, "and one a millisecond past it says the three pieces after its parts",
+            DrawerSaid.took("agents", 51,
+                Object.assign({}, quick, DrawerSaid.past(51, () => stuck)), ""),
+            plain.replace("took 50 ms", "took 51 ms")
+                .replace("47 drawing it", `47 drawing it${stuck.apart}`) + stuck.tail);
+        // Its wait keeps no more spans than a listening keeps lines, however long its
+        // frame is in coming: the 512th is taken and the 513th is not.
+        check(failures, "a drawer's wait takes its 512th span and not its 513th, and none"
+            + " where no drawer waits",
+            [DrawerSaid.takes(null), DrawerSaid.takes([]),
+                DrawerSaid.takes(new Array(511).fill(0)),
+                DrawerSaid.takes(new Array(512).fill(0))].join(),
+            "false,true,true,false");
+        // The launcher's own source, which the check copies beside this file: the
+        // nested niri says drawers' lines, but none of its cases reads these pieces
+        // from a running shell yet, and no case may judge a time. The wait's spans,
+        // the daemons' lines and the thread's clocks are taken last as it's made,
+        // on a fresh frame where none listened, and ended at its frame or the shut;
+        // the rest is worked out for a slow one alone, its thread's clocks first.
         const source = viewed();
-        const wired = ["const made = KeyTimes.now(); const framing = drawerFraming();",
-            "afterFrame((begun, frame, heard) => { const ran = root.drawerFramed(framing);",
-            "trials.felt(took) ? root.drawerSlow({ frame, begun, heard, made, now }, ran,"
-                + " framing.clocks) : {}));",
+        const wired = ["const framing = drawerFraming(); afterFrame((begun, frame, heard) => {"
+                + " const ran = root.drawerFramed(framing);",
+            "const took = Math.round(now - began); const slow = DrawerSaid.past(took, () =>"
+                + " root.drawerSlow( { frame, begun, heard, made, now }, ran, framing.clocks));"
+                + " const waiting = Math.round(begun - made);",
+            "trials.drawerTimed(said, took, Object.assign({ making, split, waiting, drawing,"
+                + " came }, slow)); }); }",
             "readonly property bool spansHeard: feltTicking.running || answersAwaited !== null"
                 + " || drawerSpans !== null",
-            "if (drawerSpans !== null) drawerSpans.push(span); } property var feltFrame:",
-            "if (drawerSpans !== null) drawerSpans.push(span); } }",
-            "function drawerFraming() { const spans = []; drawerSpans = spans; return { spans,"
+            "if (DrawerSaid.takes(drawerSpans)) drawerSpans.push(span); } property var"
+                + " feltFrame:",
+            "if (DrawerSaid.takes(drawerSpans)) drawerSpans.push(span); } }",
+            "function drawerFraming() { feltFrame = Awaited.frameHeld(feltFrame, spansHeard);"
+                + " const spans = []; drawerSpans = spans; return { spans,"
                 + " lines: Hearing.besideBegun(), clocks: threadNow() }; }",
             "function drawerFramed(framing) { if (drawerSpans === framing.spans)"
                 + " drawerSpans = null;"
                 + " return framing.spans.concat(Hearing.besideEnded(framing.lines)); }",
-            "return { apart: Thread.drawingApart(frameSplit(at, at.heard ?? at.now)), tail:"
-                + " Thread.afterMaking(at.now - at.made, Pacing.stallSpent(told.concat(ran),"
-                + " at.made, at.now), Thread.spent(clocks, threadNow())) }; }",
-            "const told = at.heard === undefined ? [] : [{ name: \"what else its swap told\","
-                + " from: at.heard, to: at.now }];"];
+            "function drawerSlow(at, ran, clocks) { const thread = Thread.spent(clocks,"
+                + " threadNow()); return DrawerSaid.slow(at, ran, frameSplit(at, at.now),"
+                + " thread); }"];
         check(failures, "the launcher's source takes a drawer's wait as these read",
             wired.filter(line => !source.includes(line)).join(" | "), "");
         const drawers = Presented.drawersSaid([drawer,

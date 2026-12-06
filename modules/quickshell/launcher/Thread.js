@@ -114,25 +114,3 @@ function drawingApart(split) {
 function drawingIsFrame(firstDrawn, begun, frameBegun) {
     return firstDrawn < 0 && begun === frameBegun;
 }
-
-// What Pacing.stallSpent says of a span none of whose work had a name.
-const NONE_NAMED = /^\d+ unnamed$/u;
-
-// What a slow drawer's line says of the `all` ms after its making, its
-// wait for its frame and the frame's drawing: the named work that ran
-// then (`ranInto`, as Pacing.stallSpent says an opening's stall) and what
-// its thread did of it, as an opening's stall says both. Joel's two
-// drawers inside Start New Work took 864 and 820 ms "drawing it", with
-// nothing made and nothing waited for, and the line named none of it
-// (2026-12-06). Nothing of either where it wasn't read, nothing of the
-// work where none of it had a name, as a frame waited for has none, and
-// nothing at all of a wait that wasn't timed.
-function afterMaking(all, ranInto, inSpan) {
-    const whole = Math.round(all);
-    if (!(whole >= 1)) {
-        return "";
-    }
-    const named = ranInto && !NONE_NAMED.test(ranInto);
-    return (named ? `; the ${whole} ms after its making ran into ${ranInto}` : "")
-        + said(all, inSpan, `the ${whole} after its making`);
-}

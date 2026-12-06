@@ -15,6 +15,11 @@
 
 const bar = 50;
 
+// Whether `ms` is within the bar, as each menu, key and drawer is held to be.
+function inBar(ms) {
+    return ms <= bar;
+}
+
 // How long each of a set took, from `from` to `at`: how many, the median, the slowest, the p99 by
 // nearest rank and how many within the bar. The daily loop reads a day's p99 from these lines,
 // since one slow key in a hundred is what a median hides and the slowest overstates (7QEY1S,
@@ -26,7 +31,7 @@ function took(times) {
         median: median(ms),
         slowest: ms[ms.length - 1],
         p99: ms[Math.max(0, Math.ceil(ms.length * 0.99) - 1)],
-        within: ms.filter(each => each <= bar).length
+        within: ms.filter(inBar).length
     };
 }
 
@@ -314,16 +319,6 @@ function intoSaid(one) {
     return `launcher: into the drawer for ${key}${page} presented `
         + `${Math.round(one.at - one.from)} ms from the key${swap}, ${one.laid} `
         + `${one.laid === 1 ? "line" : "lines"} laid first${screensSaid([one])}`;
-}
-
-// A slow drawer's time from the work begun for it to the frame that drew it, said as a slow key
-// is, by its row's key, quoted so a title in it can't end the line early or forge another: `parts`
-// what of it went on making it, `split` what of that went on which, as Trials.makingSplit says it,
-// then waiting for its frame and drawing it, apart where read, and its `tail` (Thread.afterMaking).
-function drawerTook(key, ms, parts, split) {
-    return `launcher: drawer for ${quoted(key)} took ${ms} ms to its frame,`
-        + ` ${parts.making} ms making${split}, ${parts.waiting} waiting for its frame,`
-        + ` ${parts.drawing} drawing it${parts.apart ?? ""}, ${parts.came}${parts.tail ?? ""}`;
 }
 
 // A row's key quoted as JSON, so a quote or a line break in a row's name can't end the line early

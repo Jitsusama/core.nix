@@ -133,12 +133,15 @@ function besideEnded(mine) {
 // "hearing" whole, and inside it its "parsing" and its "comparing" with
 // what's held (Daemon.qml's said, hear and took).
 function noted(what, by, from, to) {
-    const lists = [noting.on ? noting.spans : null, noting.beside]
-        .filter(list => list !== null && list.length < NOTED_MOST);
-    if (lists.length > 0) {
+    const felt = noting.on && noting.spans.length < NOTED_MOST;
+    const beside = noting.beside !== null && noting.beside.length < NOTED_MOST;
+    if (felt || beside) {
         const span = { name: `${what} a line from ${by}`, from, to };
-        for (const list of lists) {
-            list.push(span);
+        if (felt) {
+            noting.spans.push(span);
+        }
+        if (beside) {
+            noting.beside.push(span);
         }
     }
 }

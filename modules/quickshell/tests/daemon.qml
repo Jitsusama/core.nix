@@ -381,11 +381,10 @@ ShellRoot {
         kind: "row"
         connects: false
     }
-    // The spans Hearing noted of a line `unlinked` is given, while the
-    // launcher listens or not; the listening is left off after.
     // What a listener beside the opening's is noted, each line said by its
     // end: alone; begun before an opening listens and ended after it has;
-    // begun and ended inside an opening's; and one made before another ends.
+    // begun and ended inside an opening's; one made before another ends; a
+    // reader run as a handler tells, with no opening listening; and a flood.
     function besideHeard() {
         const ends = spans => spans.map(span => span.to).join();
         const lone = Hearing.besideBegun();
@@ -411,11 +410,29 @@ ShellRoot {
         Hearing.besideEnded(older);
         const newest = Hearing.listening() ? "listens" : "ended";
         Hearing.besideEnded(newer);
+        const telling = Hearing.besideBegun();
+        const clock = { at: 30 };
+        const ticked = () => {
+            clock.at += 1;
+            return clock.at;
+        };
+        Hearing.telling("b", ticked, () => Hearing.reader("reading", () => 0));
+        const told = Hearing.besideEnded(telling)
+            .map(span => `${span.name} ${span.from} to ${span.to}`).join();
+        const flooded = Hearing.besideBegun();
+        for (let at = 0; at < 512; at += 1)
+            Hearing.noted("hearing", "b", 40 + at, 41 + at);
+        const full = flooded.length;
+        Hearing.noted("hearing", "b", 900, 901);
+        const kept = `${full} of 512, ${Hearing.besideEnded(flooded).length} of 513`;
         return [`alone ${alone}, ${quiet}`, `opening ${opening}, drawer ${drawer}`,
             `inside ${inside}, opening ${whole}`,
-            `newest ${newest}, then ${Hearing.listening() ? "one" : "none"}`];
+            `newest ${newest}, then ${Hearing.listening() ? "one" : "none"}`,
+            `told ${told}`, `kept ${kept}`];
     }
 
+    // The spans Hearing noted of a line `unlinked` is given, while the
+    // launcher listens or not; the listening is left off after.
     function notedOf(listens, line) {
         Hearing.listen(listens);
         unlinked.said(line);
@@ -978,9 +995,12 @@ ShellRoot {
             // wait while an opening is felt or with none.
             what: "a listener beside the opening's is noted the lines heard while it"
                 + " listens, with none listening or an opening's begun or ended inside it,"
-                + " each keeping its own, and only the newest drawer's listens",
+                + " each keeping its own, only the newest drawer's listens, a reader told"
+                + " with it alone listening is named, and it keeps its 512th line and not"
+                + " its 513th",
             holds: () => root.besideHeard().join("; ") === "alone 4, quiet; opening 15,"
-                + " drawer 12,15,18; inside 22, opening 22,25; newest listens, then none",
+                + " drawer 12,15,18; inside 22, opening 22,25; newest listens, then none;"
+                + " told reading a line from b 31 to 32; kept 512 of 512, 512 of 513",
             shows: () => `heard ${root.besideHeard().join("; ")}`
         },
         {
