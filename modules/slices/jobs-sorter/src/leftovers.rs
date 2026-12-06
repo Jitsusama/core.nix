@@ -26,25 +26,28 @@
 //! look finds its `cpu.stat` `usage_usec` moved or its directory a new one
 //! under the old name. The processor time counts everything that ran in or
 //! under it, so a command that started and ended between two looks is seen
-//! at the next. A command too short to be given a scope of its own runs in
-//! jobs.service and never enters a quest's slice, so it isn't seen; what it
-//! reads first is charged to jobs.service, not to the quest.
+//! at the next; on optimus a scope that came and went between two reads
+//! moved its slice's figure, and an idle slice's stayed the same. A command
+//! too short to be given a scope of its own runs in jobs.service and never
+//! enters a quest's slice, so it isn't seen: a quest that runs only such
+//! commands for ten minutes reads as idle, and gives up the cache its
+//! longer commands left, which the short ones may have been reading.
 //!
 //! Once the slice is within a step of the ceiling's own fill (src/ceiling.rs's
 //! `filled`), the highest cgroup of each branch idle for [`IDLE_FOR`] is
 //! asked through its `memory.reclaim` for file pages alone
-//! (`swappiness=0`), as many as its inactive cache less what's mapped, the
-//! largest first,
-//! until the slice is short of that again. A quest between two of its
+//! (`swappiness=0`), as many as its inactive cache or its file pages
+//! nothing maps, whichever is fewer, the largest first, until the slice
+//! is short of that again. A quest between two of its
 //! commands is idle seconds or minutes, so it keeps its cache for its next
 //! command. Acting a step before the ceiling would rise means the giver
 //! has its look before the ceiling, which looks every second, hands jobs
 //! more for cache nobody has read in ten minutes, unless jobs fills that
 //! step inside one look. The slice and each cgroup are read again before
 //! each ask, since an ask can take a second. A cgroup asked isn't asked
-//! again for [`AGAIN`], whatever it kept, so cache still being written
-//! back at an ask is taken at a later one, and memory reclaim can't take
-//! isn't asked for every look.
+//! again for [`AGAIN`], whatever it kept, nor is anything under it or
+//! above it, so cache still being written back at an ask is taken at a
+//! later one, and memory reclaim can't take isn't asked for every look.
 //!
 //! What's mapped is left out because nothing runs in an ended cgroup, so
 //! its mapped pages are mapped by work elsewhere, and a reclaim aimed at
@@ -53,8 +56,9 @@
 //! the kernel still chooses which pages go.
 //!
 //! It runs wherever the sorter is given `--ceiling`. It writes no state, so
-//! to turn it off alone its change is reverted, and a sorter started again
-//! waits its ten minutes before any ask.
+//! to turn it off alone its one call, `leftovers::watch` in main.rs's
+//! `run`, is taken out, and a sorter started again waits its ten minutes
+//! before any ask.
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -143,9 +147,10 @@ fn stat_of(stat: &str, key: &str) -> Result<u64, String> {
         .ok_or_else(|| format!("its memory.stat names no {key}"))
 }
 
-/// The inactive cache the cgroup at `cgroup` holds less what's mapped,
-/// from its `memory.stat`; none when it has no memory controller of its
-/// own, its pages being its parent's, or why it can't be read.
+/// The inactive cache the cgroup at `cgroup` holds, or its file pages
+/// nothing maps where those are fewer, from its `memory.stat`; none when
+/// it has no memory controller of its own, its pages being its parent's,
+/// or why it can't be read.
 fn cold(cgroup: &Path) -> Result<Option<u64>, String> {
     // No memory.stat is a cgroup without the memory controller, whose
     // pages its parent holds, so it has nothing of its own to give.
@@ -155,8 +160,9 @@ fn cold(cgroup: &Path) -> Result<Option<u64>, String> {
         Err(error) => return Err(error.to_string()),
     };
     let inactive = stat_of(&stat, "inactive_file")?;
+    let file = stat_of(&stat, "file")?;
     let mapped = stat_of(&stat, "file_mapped")?;
-    Ok(Some(inactive.saturating_sub(mapped)))
+    Ok(Some(inactive.min(file.saturating_sub(mapped))))
 }
 
 /// What a look sees of one cgroup under the slice.
@@ -194,14 +200,16 @@ fn walk(slice: &Path) -> Vec<Seen> {
             continue;
         };
         for entry in entries.flatten() {
-            // An entry's metadata doesn't follow a link, and cgroupfs
-            // holds none; one gone as it's read is passed over.
+            // The listing says which entries are directories with no call
+            // of its own, so only a cgroup's own directory is looked up.
+            if !entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                continue;
+            }
+            // Its metadata doesn't follow a link, and cgroupfs holds none;
+            // one gone as it's read is passed over.
             let Ok(meta) = entry.metadata() else {
                 continue;
             };
-            if !meta.is_dir() {
-                continue;
-            }
             let path = entry.path();
             let Some((ended, used)) = state(&path) else {
                 continue;
@@ -232,9 +240,10 @@ pub struct Giver {
     ask: Ask,
     /// Each cgroup seen ended, while it stays so unchanged.
     idle: HashMap<PathBuf, Idle>,
-    /// When each cgroup, by its inode, was last asked, until [`AGAIN`] has
-    /// passed.
-    asked: HashMap<PathBuf, (u64, Instant)>,
+    /// When each cgroup was last asked, until [`AGAIN`] has passed. One
+    /// made anew under an asked one's name keeps its entry, which holds
+    /// nothing back while [`IDLE_FOR`] is no shorter than [`AGAIN`].
+    asked: HashMap<PathBuf, Instant>,
     /// Whether the slice's use or ceiling couldn't be read at the last look,
     /// so that's said once rather than every look.
     blind: bool,
@@ -290,15 +299,11 @@ impl Giver {
 
     /// Notes what a look at `now` saw: each ended cgroup keeps its idle
     /// clock while nothing ran in it and it's the same directory, and one
-    /// asked is forgotten after [`AGAIN`], or once gone or made anew.
+    /// asked is forgotten after [`AGAIN`], or once gone.
     fn note(&mut self, seen: &[Seen], now: Instant) {
-        let here: HashMap<&Path, u64> = seen
-            .iter()
-            .map(|cgroup| (cgroup.path.as_path(), cgroup.inode))
-            .collect();
-        self.asked.retain(|cgroup, asked| {
-            let (inode, at) = *asked;
-            here.get(cgroup.as_path()) == Some(&inode) && now.saturating_duration_since(at) < AGAIN
+        let here: HashSet<&Path> = seen.iter().map(|cgroup| cgroup.path.as_path()).collect();
+        self.asked.retain(|cgroup, at| {
+            here.contains(cgroup.as_path()) && now.saturating_duration_since(*at) < AGAIN
         });
         let mut idle = HashMap::new();
         for cgroup in seen.iter().filter(|cgroup| cgroup.ended) {
@@ -321,29 +326,47 @@ impl Giver {
         self.idle = idle;
     }
 
-    /// The highest cgroup of each branch idle [`IDLE_FOR`] at `now` and
-    /// not asked lately, since one asked gives back what those under it
-    /// hold.
+    /// The highest cgroup of each branch idle [`IDLE_FOR`] at `now`, since
+    /// one asked gives back what those under it hold, by path. One asked
+    /// lately isn't due, nor is one under it or above it, so a branch is
+    /// asked once in [`AGAIN`].
     fn due(&self, now: Instant) -> Vec<PathBuf> {
-        let due: HashSet<&Path> = self
+        let idle: HashSet<&Path> = self
             .idle
             .iter()
-            .filter(|(cgroup, idle)| {
-                !self.asked.contains_key(*cgroup)
-                    && now.saturating_duration_since(idle.since) >= IDLE_FOR
-            })
+            .filter(|(_, idle)| now.saturating_duration_since(idle.since) >= IDLE_FOR)
             .map(|(cgroup, _)| cgroup.as_path())
             .collect();
-        due.iter()
-            .filter(|cgroup| {
-                !cgroup
+        let slice = self.slice.as_path();
+        let asked: HashSet<&Path> = self.asked.keys().map(PathBuf::as_path).collect();
+        let above_asked: HashSet<&Path> = self
+            .asked
+            .keys()
+            .flat_map(move |cgroup| {
+                cgroup
                     .ancestors()
                     .skip(1)
-                    .take_while(|above| *above != self.slice)
-                    .any(|above| due.contains(above))
+                    .take_while(move |above| *above != slice)
             })
-            .map(|cgroup| PathBuf::from(*cgroup))
-            .collect()
+            .collect();
+        let mut due = Vec::new();
+        for &cgroup in &idle {
+            if asked.contains(cgroup) || above_asked.contains(cgroup) {
+                continue;
+            }
+            let shadowed = cgroup
+                .ancestors()
+                .skip(1)
+                .take_while(|above| *above != slice)
+                .any(|above| idle.contains(above) || asked.contains(above));
+            if !shadowed {
+                due.push(cgroup.to_path_buf());
+            }
+        }
+        // By path, so the order the sort by size is handed is the same
+        // every look.
+        due.sort();
+        due
     }
 
     /// Looks once at `now`, and asks each cgroup idle for [`IDLE_FOR`] for
@@ -396,7 +419,7 @@ impl Giver {
                 .display()
                 .to_string(),
         );
-        let Some((inode, was)) = self.idle.get(cgroup).map(|idle| (idle.inode, idle.used)) else {
+        let Some(was) = self.idle.get(cgroup).map(|idle| idle.used) else {
             return true;
         };
         // A job started since the walk keeps its cgroup's cache, and one
@@ -419,7 +442,7 @@ impl Giver {
             Ok(_) => return true,
             Err(why) => {
                 // Held off as if asked, so this is said once in AGAIN.
-                self.asked.insert(cgroup.to_path_buf(), (inode, now));
+                self.asked.insert(cgroup.to_path_buf(), now);
                 said.push(format!(
                     "Can't read what {name} holds, so it isn't asked: {why}"
                 ));
@@ -427,7 +450,7 @@ impl Giver {
             }
         };
         let asked = (self.ask)(cgroup, inactive);
-        self.asked.insert(cgroup.to_path_buf(), (inode, now));
+        self.asked.insert(cgroup.to_path_buf(), now);
         let Ok(after) = figure(&cgroup.join("memory.current")) else {
             said.push(format!(
                 "{name} went as it was asked for its {} MiB of inactive cache.",
@@ -712,6 +735,44 @@ mod tests {
             )],
             "the line doesn't say what was given back"
         );
+        giver.step(began + IDLE_FOR + EVERY);
+        assert_eq!(
+            asks(&asked).len(),
+            1,
+            "a cgroup under one just asked was asked at the next look"
+        );
+    }
+
+    #[test]
+    fn a_parent_waits_again_after_a_cgroup_under_it_is_asked() {
+        let (_own, jobs) = jobs("parent-waits");
+        let tier = jobs.join("jobs-work-tier.slice");
+        let ended = tier.join("jobs-work-tier-ended.slice");
+        let working = tier.join("jobs-work-tier-working.slice");
+        cgroup(&tier, 9 * GIB, 4 * GIB, 100, true);
+        cgroup(&ended, 5 * GIB, 4 * GIB, 30, false);
+        cgroup(&working, 4 * GIB, 1, 70, true);
+        let (mut giver, asked) = giver(&jobs, |_, _| Ok(()));
+        let began = Instant::now();
+        giver.step(began);
+        // The sibling ends five minutes in, so the tier's clock starts then.
+        ran(&tier, 100, false);
+        ran(&working, 70, false);
+        let sibling_ended = began + Duration::from_mins(5);
+        giver.step(sibling_ended);
+        giver.step(began + IDLE_FOR);
+        giver.step(sibling_ended + IDLE_FOR);
+        assert_eq!(
+            asks(&asked),
+            vec![("jobs-work-tier-ended.slice".to_owned(), 4 * GIB)],
+            "the tier was asked inside AGAIN of a cgroup under it"
+        );
+        giver.step(began + IDLE_FOR + AGAIN);
+        assert_eq!(
+            asks(&asked).last(),
+            Some(&("jobs-work-tier.slice".to_owned(), 4 * GIB)),
+            "the tier wasn't asked once AGAIN had passed"
+        );
     }
 
     #[test]
@@ -756,6 +817,27 @@ mod tests {
         assert!(
             asks(&asked).is_empty(),
             "a cgroup made five minutes ago took the old one's clock"
+        );
+        giver.step(began + Duration::from_mins(5) + IDLE_FOR);
+        assert_eq!(
+            asks(&asked).len(),
+            1,
+            "a cgroup made anew wasn't asked once idle IDLE_FOR on its own clock"
+        );
+    }
+
+    #[test]
+    fn a_cgroup_whose_processor_time_cant_be_read_is_never_asked() {
+        let (_own, jobs) = jobs("no-cpu");
+        let quest = quest(&jobs);
+        fs::remove_file(quest.join("cpu.stat")).expect("its processor time can be taken away");
+        let (mut giver, asked) = giver(&jobs, |_, _| Ok(()));
+        let began = Instant::now();
+        giver.step(began);
+        giver.step(began + IDLE_FOR);
+        assert!(
+            asks(&asked).is_empty(),
+            "a cgroup that can't be shown idle was asked"
         );
     }
 
@@ -893,8 +975,9 @@ mod tests {
         fs::write(
             quest.join("memory.stat"),
             format!(
-                "file {}\nfile_mapped {GIB}\ninactive_file {}\n",
+                "file {}\nfile_mapped {}\ninactive_file {}\n",
                 5 * GIB,
+                2 * GIB,
                 4 * GIB
             ),
         )
@@ -931,7 +1014,8 @@ mod tests {
     #[test]
     fn each_due_cgroup_is_asked_largest_first_while_the_slice_stays_near() {
         let (_own, jobs) = jobs("in-order");
-        // Made in an order that is neither their size's nor their name's.
+        // Their names' order isn't their sizes', and the giver hands the sort
+        // its due cgroups by name, so with the sort undone a is asked first.
         for (name, held) in [("c", 3), ("a", 2), ("b", 4)] {
             let path = jobs.join(format!("jobs-work-{name}.slice"));
             cgroup(&path, held * GIB, held * GIB, 10, false);
@@ -987,7 +1071,7 @@ mod tests {
         // slice stays near.
         let starting = small.clone();
         let (mut giver, asked) = giver(&jobs, move |_, _| {
-            ran(&starting, 11, true);
+            ran(&starting, 10, true);
             Ok(())
         });
         let began = Instant::now();
@@ -1003,12 +1087,67 @@ mod tests {
             Some("\"jobs-work-small.slice\" runs work again, so its cache stays."),
             "the cgroup running again wasn't said"
         );
-        ran(&small, 11, false);
+        // Ended again with its processor time where it was, so only its
+        // clock, started afresh at the ask, keeps it from being asked.
+        ran(&small, 10, false);
         giver.step(began + IDLE_FOR + EVERY);
         assert_eq!(
             asks(&asked).len(),
             1,
             "its clock didn't start again once it ended"
+        );
+    }
+
+    #[test]
+    fn a_cgroup_that_ran_and_ended_as_another_is_asked_keeps_its_cache() {
+        let (_own, jobs) = jobs("ran-and-ended");
+        let large = jobs.join("jobs-work-large.slice");
+        let small = jobs.join("jobs-work-small.slice");
+        cgroup(&large, 4 * GIB, 3 * GIB, 10, false);
+        cgroup(&small, 3 * GIB, 2 * GIB, 10, false);
+        // A command starts and ends in the smaller while the larger is
+        // asked, so it reads ended again, but its processor time moved.
+        let starting = small.clone();
+        let (mut giver, asked) = giver(&jobs, move |_, _| {
+            ran(&starting, 11, false);
+            Ok(())
+        });
+        let began = Instant::now();
+        giver.step(began);
+        let said = giver.step(began + IDLE_FOR);
+        assert_eq!(
+            asks(&asked),
+            vec![("jobs-work-large.slice".to_owned(), 3 * GIB)],
+            "the cgroup that ran as another was asked was asked"
+        );
+        assert_eq!(
+            said.last().map(String::as_str),
+            Some("\"jobs-work-small.slice\" runs work again, so its cache stays."),
+            "the cgroup that ran wasn't said"
+        );
+    }
+
+    #[test]
+    fn a_cgroup_whose_mapped_pages_are_all_its_file_pages_isnt_asked() {
+        let (_own, jobs) = jobs("all-mapped");
+        let quest = quest(&jobs);
+        fs::write(
+            quest.join("memory.stat"),
+            format!(
+                "file {}\nfile_mapped {}\ninactive_file {}\n",
+                5 * GIB,
+                5 * GIB,
+                4 * GIB
+            ),
+        )
+        .expect("its stat can be written");
+        let (mut giver, asked) = giver(&jobs, |_, _| Ok(()));
+        let began = Instant::now();
+        giver.step(began);
+        let said = giver.step(began + IDLE_FOR);
+        assert!(
+            asks(&asked).is_empty() && said.is_empty(),
+            "a cgroup whose file pages are all mapped elsewhere was asked or said: {said:?}"
         );
     }
 
