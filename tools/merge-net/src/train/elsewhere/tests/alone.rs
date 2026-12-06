@@ -20,17 +20,20 @@ fn alone(state: &Path, git: Git, goes: Option<bool>) -> (Option<String>, Vec<Str
 // ref says a run, whatever it touches, and told which ref, how old,
 // and how it lets go: nothing here knows that train's riders. A ref
 // holds only to the age its name gives, as a train's own reading
-// has it, and one listing is all that is asked.
+// has it, and one listing is all that is asked. The push that takes
+// a ref away is said last, behind what tells its train is gone:
+// whoever is held reads these words to act on them, and against a
+// running train's ref that push opens main beside its run.
 #[test]
 fn a_run_said_in_another_checkout_holds_a_lone_merge_to_the_age_its_name_gives() {
     let rows = [
         (
             format!("{}-0000beef", NOW - 120),
-            Some("put up 2 minutes ago"),
+            Some(("put up 2 minutes ago", "for at most 178 more minutes")),
         ),
         (
             format!("{}-0000beef", NOW + 60),
-            Some("dated 1 minutes ahead"),
+            Some(("dated 1 minutes ahead", "for at most 181 more minutes")),
         ),
         (format!("{}-0000beef", NOW - LONGEST_RUN), None),
         (format!("{}-0000beef", NOW + AHEAD + 1), None),
@@ -49,22 +52,35 @@ fn a_run_said_in_another_checkout_holds_a_lone_merge_to_the_age_its_name_gives()
             "a change that would merge alone asked the remote more than one listing"
         );
         let said = said.unwrap_or_default();
+        let (age, left) = holds.unwrap_or_default();
         let wanted = [
             other.as_str(),
-            holds.unwrap_or_default(),
+            age,
             "aaaaaaaaaaaa doesn't merge alone",
             "ask merge-net ready again once that ref is gone",
-            "until its name is 3 hours old",
-            &format!("`git push origin :{other}`"),
+            left,
+            "a train still running puts up a younger one",
+            "Only whoever knows that train was killed, or lost its state folder",
+            "a merge-net ready asked in that train's checkout takes it back",
+            "where its unit reads stopped",
+            &format!("`git push origin :{other}` takes it away"),
         ];
+        // Each is said after the one before it, the push last.
+        let mut after = 0;
+        let in_order = wanted.iter().all(|words| {
+            let at = said[after..].find(words).map(|at| after + at);
+            after = at.unwrap_or(after);
+            at.is_some()
+        });
         assert!(
             match holds {
-                Some(_) => wanted.iter().all(|words| said.contains(words)),
+                Some(_) => in_order,
                 None => said.is_empty(),
             },
             "beside {other} on the remote a change that would merge alone was {}: {said:?}",
             if holds.is_some() {
-                "not held, or not told the ref, its age and how it lets go"
+                "not held, or not told in turn the ref, its age, how it lets go and, \
+                 last, what takes it away once its train is known gone"
             } else {
                 "held, by a ref that says no run"
             }

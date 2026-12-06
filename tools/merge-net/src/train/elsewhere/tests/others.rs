@@ -69,13 +69,16 @@ fn a_train_cuts_nothing_while_another_checkouts_train_says_it_runs() {
              it is dated ahead, or pushed a ref of its own first: {why:?}, {asks:?}"
         );
         // A ref up proves no run: the words give the wait its end,
-        // and what ends it sooner where the train behind it is gone.
+        // and what ends it sooner where the train behind it is gone,
+        // said behind what tells that it is.
         let lets_go = format!("for at most {} more minutes", [178, 181, 1, 185][row]);
         let taken = format!("`git push origin :{other}` takes it away");
+        let known = why.find("a merge-net ready asked in that train's checkout takes it back");
         assert!(
-            why.contains(&lets_go) && why.contains("killed") && why.contains(&taken),
+            why.contains(&lets_go) && known.is_some() && known < why.find(&taken),
             "a train held for another's run didn't say when that ref lets go at the \
-             latest, or what takes it away where its train is gone: {why:?}"
+             latest, or what takes it away where its train is gone, behind what tells \
+             that it is: {why:?}"
         );
         for folder in [&remote, &state] {
             fs::remove_dir_all(folder).unwrap();
