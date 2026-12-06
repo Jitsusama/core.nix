@@ -5,7 +5,41 @@
 //! refuses, and a node that won't say what is wanted or take what was
 //! found.
 
+use slack_people::sense::{RESTS_STOPPED, RESTS_UNREAD};
+
 use super::*;
+
+/// The rounds nothing is asked for cells after a stop, and those a
+/// unit or a conversation rests once Slack twice stopped at it.
+const STOPPED: usize = RESTS_STOPPED as usize;
+const UNREAD: usize = RESTS_UNREAD as usize;
+
+/// Whether each of the daemon's rounds `heard` holds whole asked Slack
+/// something whose line holds `what`. A round opens as Slack is asked
+/// what is unread, and the last heard may be going on yet, so it is
+/// left out. What a case counts over these is cut by the rounds
+/// themselves, so a daemon that ran on while the case's thread was
+/// held is judged no differently.
+fn rounds_asking(heard: &[Heard], what: &str) -> Vec<bool> {
+    let mut rounds: Vec<bool> = Vec::new();
+    for heard in heard {
+        if heard.line.contains("client.counts") {
+            rounds.push(false);
+        } else if heard.line.contains(what)
+            && let Some(round) = rounds.last_mut()
+        {
+            *round = true;
+        }
+    }
+    rounds.pop();
+    rounds
+}
+
+/// The rounds of `asking` that asked, each by its place.
+fn places(asking: &[bool]) -> Vec<usize> {
+    let asked = asking.iter().enumerate().filter(|(_, asked)| **asked);
+    asked.map(|(at, _)| at).collect()
+}
 
 #[test]
 fn once_slack_stops_a_round_what_was_read_is_handed_on_and_it_is_left_alone() {
@@ -74,24 +108,35 @@ fn once_slack_stops_a_round_what_was_read_is_handed_on_and_it_is_left_alone() {
         || sensing.found().len() == 3,
     );
     // And it rests as one Slack won't read does, so the rounds after
-    // read the others without meeting it, and the receptor reads again.
-    let heard = stand_in.heard();
-    let (rounds, read) = (
-        times(&heard, "client.counts"),
-        times(&heard, "channel=C2&limit=1 "),
-    );
+    // read the others without meeting it, and the receptor reads again:
+    // the ten rounds the asking rests after its second stop, and eight
+    // more.
+    let watched = STOPPED + 8;
+    let faulted = |heard: &[Heard]| rounds_asking(heard, "channel=C1&limit=1 ");
     until("the daemon made no more rounds", || {
-        times(&stand_in.heard(), "client.counts") >= rounds + 8
+        let faulted = faulted(&stand_in.heard());
+        places(&faulted)
+            .get(1)
+            .is_some_and(|second| faulted.len() > second + watched)
     });
     let heard = stand_in.heard();
+    let second = places(&faulted(&heard))[1];
+    let after = second + 1..=second + watched;
     assert!(
-        times(&heard, "channel=C2&limit=1 ") >= read + 6,
+        places(&rounds_asking(&heard, "channel=C2&limit=1 "))
+            .iter()
+            .filter(|at| after.contains(at))
+            .count()
+            >= 6,
         "one unit Slack keeps faulting on held the others to a read each time its \
          rest ended: {heard:?}"
     );
     assert_eq!(
-        times(&heard, "channel=C1&limit=1 "),
-        2,
+        places(&faulted(&heard))
+            .iter()
+            .filter(|at| after.contains(at))
+            .count(),
+        0,
         "passed over, it is asked nothing of while it rests: {heard:?}"
     );
     until("the receptor never said it reads again", || {
@@ -156,32 +201,45 @@ fn a_conversation_slack_twice_faults_on_sorting_rests_and_the_units_are_read_on(
     let wants = "slack/harbour/channels/C3\n\
                  slack/harbour/mentions/U0\n";
     let sensing = Sensing::started("unsortable", &stand_in, wants);
-    // The second stop running at the one conversation rests it. The
-    // daemon asks what the conversation is for the person's own list
-    // too, each round, so what is asked for cells is told by its stops.
-    let stops = || sensing.journalled("<4>Slack stopped a round of reading for cells");
-    until("Slack never stopped a second round", || stops() >= 2);
-    let heard = stand_in.heard();
-    let (rounds, read) = (
-        times(&heard, "client.counts"),
-        times(&heard, "channel=C3&limit=1 "),
-    );
-    // The ten rounds the asking rests after that stop, and eight more.
+    // The daemon asks what the conversation is for the person's own list
+    // too, each round, so what is asked for cells is told by its stops:
+    // a round that stops read the channel first, and the ten after it
+    // read nothing for cells.
+    let read = |heard: &[Heard]| rounds_asking(heard, "channel=C3&limit=1 ");
+    let stops = |read: &[bool]| -> Vec<usize> {
+        let stopped = |at: &usize| read[*at] && read.get(at + 1) == Some(&false);
+        (0..read.len()).filter(stopped).collect()
+    };
+    until("Slack never stopped a third round", || {
+        stops(&read(&stand_in.heard())).len() >= 3
+    });
     until("the daemon made no more rounds", || {
-        times(&stand_in.heard(), "client.counts") >= rounds + 18
+        let read = read(&stand_in.heard());
+        read.len() > stops(&read)[2] + STOPPED + 8
     });
     let heard = stand_in.heard();
+    let read = read(&heard);
+    let stopped = stops(&read);
     assert_eq!(
-        stops(),
-        2,
-        "a conversation Slack faulted on twice running, asked what it is, is asked \
-         nothing of for cells while it rests, so no round stops at it: {}",
-        sensing.kept("journal")
+        stopped[1] - stopped[0],
+        STOPPED + 1,
+        "what Slack is asked the conversation is stops a round, and the next that \
+         asks: {read:?}"
     );
+    // The second stop running at the one conversation rests it.
+    assert_eq!(
+        stopped[2] - stopped[1],
+        STOPPED + UNREAD,
+        "a conversation Slack faulted on twice running, asked what it is, is asked \
+         nothing of for cells while it rests, so no round stops at it and the units \
+         are read each round: {read:?}"
+    );
+    // And its rest over, the one stop rests it again.
+    let on = stopped[2] + STOPPED + 1..=stopped[2] + STOPPED + 8;
     assert!(
-        times(&heard, "channel=C3&limit=1 ") >= read + 6,
-        "so the units are read each round, where each was held to a read each time \
-         the rest after a stop ended: {heard:?}"
+        on.clone().all(|at| read[at]),
+        "once it has rested, a single stop rests it again, so each of its rests costs \
+         the units one stopped round and not two: rounds {on:?} of {read:?}"
     );
     let found = sensing.found();
     assert!(
