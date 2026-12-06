@@ -828,8 +828,10 @@ The lines are:
    end's machine, as a `"Start"` request says it. The other end hands it
    to its own node's socket as `{"Relayed": {"from", "start",
    "proven"}}`, `from` the machine that asked, with a need for its own
-   machine added, and `proven` true only once its link is proven, left
-   out otherwise.
+   machine added, and `proven` true only once its link is proven, or,
+   for a start a room takes of a sibling room, once this node's own
+   dial of a line of its SSH file reached it (below), left out
+   otherwise.
    That node takes `"Relayed"` as a linked node's only from its own
    process or one it judges the person's, as a link's end is: none in
    an agent's unit, below a pi or a session's claim, or barred or
@@ -840,7 +842,9 @@ The lines are:
    a machine made for it, and waits for no room, since the asking node
    stops waiting on its answer within 90 seconds. Where no person
    works, an agent's SSH login can't be told from a link's end, so
-   every relay but its own process's is taken so, and a machine made
+   every relay but its own process's is taken so, and its own
+   process's too where marked `proven`, as a sibling room's start is
+   over a link this node dialled, whose end it holds itself. A machine made
    from a basin still takes the starts placed on it, where its strict
    fence declares `runs` (The Socket). An agent's start relayed there
    starts strict, whatever fence it declares, but for one: where the
@@ -1842,11 +1846,12 @@ Three seams shape a link:
   itself a worker. An end that takes facts says its machine as the
   link opens, ahead of anything it asks, so the machine a worker
   works for is refused nothing by this, and a lasting machine weighs
-  a worker by its way in alone. So no room starts, steers, updates,
-  runs or ends anything on another room, follows its talks, holds
-  its sessions, or speaks as a session it holds no presence for
-  there. One start is taken of such a room all the same, once each
-  machine has said it declares itself a worker: the arrival of a
+  a worker by its way in alone. So no room steers, updates, runs or
+  ends anything on another room, follows its talks, holds its
+  sessions, or speaks as a session it holds no presence for there.
+  A start is the one thing a room is asked by a sibling, and two
+  are taken. One, once each machine has said it declares itself a
+  worker, is the arrival of a
   session carried from it, or of that quest's own trees, where all
   of this holds. Its command is word for word what a carry gives
   an arrival's start (see Carrying a Quest) in this machine's own
@@ -1900,9 +1905,34 @@ Three seams shape a link:
   a node that runs, so with
   the machine that made two rooms asleep no new carry between them
   starts, while one told before it slept still arrives within its
-  hour. Every other start of a room, and each steer, update, run
-  and end, is refused as before. What such an end tells the other
-  still goes by
+  hour. Any other start is taken of a sibling only where a pinned
+  key proved it: the key its link came in by, or, where
+  this room dialled it, the host key SSH held the far end to over a
+  line of this room's SSH file, since of two rooms one dials and the
+  other has no key that came in to go by. Such a start goes whole to
+  the room's node as one relayed from a proven machine, so the fence
+  it declares is weighed there as that machine's word, and never as
+  the person's carry; it is pinned to that room, which makes no
+  machine for it. That node takes it as an agent's start whichever
+  room dialled: stopped where the person stopped agents' starts,
+  counted and limited, and strict but where the room keeps a proven
+  relay's agent fence (above). The dialled half proves a place and
+  not a name: the name is the one that line's far end first said,
+  held to its line after, and SSH holds a far end to a told host key
+  only as the options the node dials with say, which it neither sets
+  nor checks. It rests on that line being the word
+  of whoever made the room, as every line is today, its host key
+  told by the same hand: a line written from a way another machine
+  passed on would read the same, so once a room's lines are written
+  from the ways its node holds, the dialled half holds only by the
+  way kept for that name (Discovery). An end that answers gates for
+  its workers, as only one its node dialled does, answers a sibling
+  by them alone, so a link that came in to a room takes a sibling's
+  start whole whatever gates that room answers. A sibling no
+  pinned key proved is refused its start, told that, and a start
+  that opens as an arrival is weighed as an arrival alone. Each
+  steer, update, run and end is refused as before. What such an end
+  tells the other still goes by
   the way in. All of it goes by what each end says of itself, so it
   holds between two machines that keep to it and binds none that
   says otherwise, as a way in does. An end that says its machine
@@ -1916,8 +1946,9 @@ Three seams shape a link:
   worker and that it didn't make, as a worker's ask is, naming it
   and saying it has yet to say what it declares, whether or not it
   has spoken of a quest since: it may be a worker, and a room is
-  asked nothing by its siblings. A start is refused whole, the gates
-  that machine answers its workers among it. The talks it asks to
+  asked nothing by one that may be a sibling and has yet to say so.
+  A start is refused whole, the gates that machine answers its
+  workers among it. The talks it asks to
   follow, said once as a link opens, wait: they are followed once it
   declares itself no worker, and let go where it declares itself
   one. The end that made a worker is refused nothing by this, nor is
@@ -3681,7 +3712,8 @@ in order and says each step:
    there for each it will carry, replacing whole any an earlier carry
    put there: `{"session", "cell", "ties", "talk", "formed"}`, where `cell` is
    the session's address, uppercase; `ties` every `tie` record it
-   holds with the cell at an end, whole and unfaded; and `talk` its
+   holds with the cell at an end and a name a cell could go by at the
+   other, whole and unfaded, so none a receptor made; and `talk` its
    `tie:<cell>` record, or null; and `formed` each `formed` record,
    whole, of a tree network the trees its presence holds make, so the
    node it arrives on can keep when that formed: at most 64, earliest
@@ -10160,6 +10192,63 @@ cells with fifty thousand ties make their records within 30 MB, each
 held as the bytes it is sent as, in time that grows with them. The
 node folds the messages it holds once it lets them go, so a watch
 holds it only to take them.
+
+A find ties too. Where what a receptor found moves a record of a cell
+([Sensing](#sensing)), the node ties that source's receptor to the
+cell: `tie:<CELL>~receptor:<source>@<machine>`. The receptor's end is
+its cell's name ([Receptors](#receptors)) under `receptor:`, in lower
+case, which no session's address is. The cell's end is the cell as
+its ties of talk name it, by its session's own address whichever it
+senses by, in capitals, and comes first. A cell whose name isn't 1 to
+32 capitals, digits, `-` and `_` is tied so to nothing, and a machine
+whose name holds a `~` has no such end. So a reader tells a find's tie
+from talk by the key alone. It is apart from [Feeding](#feeding),
+where a receptor's node speaks to a cell: that is a message, which
+ties the cell to the receptor as talk, named `<SOURCE>@<MACHINE>` as
+any sender is, and is woven. So one receptor is `<source>@<machine>`
+among the cells, that in capitals at an end of talk, and that under
+`receptor:` at the end of a find's tie; a reader joins the three by
+dropping `receptor:` and the case.
+
+Such a tie says `hour` and `today` as `[0, fed]`, how often the
+receptor's finds fed the cell, the cell's own count left at 0;
+`intents` as `["sense"]`, which no message's intent is; `groups` as
+none; and `strength`, one for each feeding counted, faded as talk's
+is. It is heard at the last feeding and never after now: a feeding
+counted by a clock since set back is taken as of now. It holds who,
+when and how many, never a unit, a field or a word of what was found,
+so a reader of ties learns which cells a source's finds reach, and
+when, and nothing of which unit. Where the lanes of a room said what
+was found ([The Worker Socket](#the-worker-socket)), every such record
+says `"by": "worker"` from then on, as the tray's do: a lane's word,
+never the source's own.
+
+One find counts once for a cell however many of its records it moved,
+and a cell is counted fed at most once a minute, so no source adds
+more to a cell's tie than 1,440 a day. A receptor is tied to at most
+128 cells, as many as a cell brings to another machine. Past them a
+cell newly fed takes the place of the one fed longest ago, the first
+by address of those, only where that one went an hour unfed, and is
+otherwise tied to nothing: a cell held keeps its count and its minute
+however many cells a find names. The receptor has a record of its
+own, `tie:receptor:<source>@<machine>`, saying what it fed the cells
+it is tied to in the last `hour` and `today` and how many `ties` it
+has, heard at the last feeding of any. A cell's own `tie:<CELL>`
+record counts none of it, and no hub is made by it. A tie fed by
+nothing in a day is gone, and the receptor's own record with its
+last. The kind is told as a feeding counts, too.
+
+These ties are held only while the node runs, as the time of each
+feeding counted: within 2.5 MB a source, so within 43 MB for the
+seventeen a node takes finds of. A node that starts again says none
+until a find next moves a record, and a find that moves nothing ties
+nothing. So a receptor tied to no cell fed none since its node
+started or in the last day, which is not to say it reads nothing: its
+own record's `wanted` ([Receptors](#receptors)) says what cells want
+of its source whether or not anything moved. These ties are woven
+into no network, since a source that feeds two cells is no talk
+between them, and a cell that moves to another machine brings none,
+since what fed it was where it was.
 
 The `hub` kind holds, for each subject the realm's cells declare, the
 cells a need on it goes to first, keyed `hub:<subject>`, the subject in

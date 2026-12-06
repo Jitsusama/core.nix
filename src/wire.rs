@@ -61,17 +61,21 @@ pub enum Request {
     /// was asked to start, has judged, counted and booked, and placed
     /// here, so it starts here alone, where this machine's facts as they
     /// are now still take it. Only this node's own process, or one judged
-    /// the person's, as a link's end is, relays it. From any other asker
-    /// it is taken as an agent's start: counted and limited here, started
-    /// here or nowhere, and never read for a carry. Where a person works,
-    /// one marked as the person's carry is refused instead.
+    /// the person's, as a link's end is, relays it, and neither does
+    /// where no person works and it is marked `proven`. From any other
+    /// asker, and so marked there, it is taken as an agent's start:
+    /// counted and limited here, started here or nowhere, and never read
+    /// for a carry. Where a person works, one marked as the person's
+    /// carry is refused instead.
     Relayed {
         /// The machine whose node was asked.
         from: String,
         /// What it was asked to start.
         start: Start,
-        /// Whether the link's key proved `from` the machine asking, said
-        /// by the link's end. Only a room's node takes it, where no
+        /// Whether the link's key proved `from` the machine asking, or,
+        /// of a sibling room's start, this node's own dial of a line of
+        /// its SSH file reached it, said by the link's end. Only a room's
+        /// node takes it, where no
         /// person works and its sessions run as an account of their own,
         /// so only its own account, as the link's end runs, opens its
         /// socket. Left out when not, so an older node still reads the

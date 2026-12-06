@@ -14,6 +14,7 @@ use crate::store::memory::Memory;
 
 mod rest;
 mod sources;
+mod ties;
 
 const TERN: &str = "changes/git.example/jsama/tern";
 

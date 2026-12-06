@@ -4217,8 +4217,9 @@ struct Said {
     /// Told as any of the sessions, the machines or the receptors are,
     /// whose records the cells are made of.
     cells: watch::Sender<u64>,
-    /// Told as the messages are, whose ties they make, and each minute,
-    /// as a message leaves a tie's hour or its day.
+    /// Told as the messages are, whose ties they make, as a find's
+    /// feeding of a cell counts, and each minute, as a message or a
+    /// feeding leaves a tie's hour or its day.
     ties: watch::Sender<u64>,
     /// Told as the sessions or the quests are, whose ends it tells, and
     /// each minute, as an end settles or leaves its day.
@@ -4680,8 +4681,9 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             forage::KIND => Some(self.said.forages.subscribe()),
             // A cell's purpose shows with its next murmur.
             murmur::KIND => Some(self.murmurs.told()),
-            // A tie moves as its messages come, and as one leaves its hour
-            // or its day, which the minute's tick tells.
+            // A tie moves as its messages come, as a find feeds a cell,
+            // and as either leaves its hour or its day, which the minute's
+            // tick tells.
             tie::KIND => Some(self.said.ties.subscribe()),
             // A cell is fed, or a feeding leaves its ten minutes, as the
             // node's feeding pass says.
@@ -7655,9 +7657,15 @@ impl<S: Store> Shared<S> {
     /// The ties between the realm's cells, and each cell's talk, as the
     /// messages held say of the last day, taken shared while the node is
     /// locked and folded once it is let go, since a fold of a busy day
-    /// takes milliseconds that every other reader would wait out.
+    /// takes milliseconds that every other reader would wait out. Beside
+    /// them, what each receptor here fed which cell (`sensed::Tied`),
+    /// which no network is woven of.
     fn tie_records(&self) -> BTreeMap<String, daemon::Record> {
-        self.ties_named(&self.who(), jiff::Timestamp::now().as_millisecond())
+        let now = jiff::Timestamp::now().as_millisecond();
+        let who = self.who();
+        let mut made = self.ties_named(&who, now);
+        made.extend(self.sensing.tied.records_as(&self.machine, &who, now));
+        made
     }
 
     /// Each name a cell goes by, by that name, as its ties name it: each
@@ -7680,10 +7688,12 @@ impl<S: Store> Shared<S> {
     }
 
     /// Each subject the realm's running cells declare, and its hubs, the
-    /// cells heard least lately first, by their own talk ([`hub::heard`]).
+    /// cells heard least lately first, by their own talk ([`hub::heard`]):
+    /// the ties of talk alone, so what a receptor fed is no cell's talk.
     fn hub_records(&self) -> BTreeMap<String, daemon::Record> {
+        let now = jiff::Timestamp::now().as_millisecond();
         let heard: HashMap<String, f64> = self
-            .tie_records()
+            .ties_named(&self.who(), now)
             .into_values()
             .filter_map(|record| hub::heard(&serde_json::from_str(record.as_str()).ok()?))
             .collect();
@@ -13840,12 +13850,24 @@ impl<S: Store> Shared<S> {
         Ok(holds)
     }
 
+    /// Whether the asker of a start relayed here, judged `by`, relays
+    /// it as the person's ([`asker::relays`]). Where no person works,
+    /// one its end says was `proven` never is, this node's own process
+    /// asking too: a room that dials a sibling room holds that link's
+    /// end in its own process, and a sibling's start is an agent's
+    /// whichever of the two rooms dialled. No end a node holds itself
+    /// says so of any other machine.
+    fn relays_as_the_persons(&self, by: By, proven: bool) -> bool {
+        asker::relays(self.client, by) && !(proven && self.processes.is_unattended())
+    }
+
     /// Starts what `from` relayed here, once any reopening in it is
     /// judged ([`Self::relayed_over`]), where `proven` says the link's
-    /// key proved `from`.
+    /// key proved `from`, or, of a sibling room, that this node's own
+    /// dial reached it.
     async fn relayed_start(&self, (from, proven): (&str, bool), asked: Start) -> Reply {
         let (by, claims, charged) = self.judged_charging().await?;
-        if !asker::relays(self.client, by) {
+        if !self.relays_as_the_persons(by, proven) {
             return self
                 .relayed_as_an_agents((from, proven), (by, &claims, charged), asked)
                 .await;
@@ -44400,6 +44422,48 @@ exec sleep 30 >/dev/null 2>&1
             fenced_as(&link, &given, true, fenced).await,
             Some("FENCED=strict"),
             "a fenced process saying its relay was proven, strict"
+        );
+    }
+
+    // Council 000026 on #1140 (F1, F7, F23): a room that dials a sibling
+    // room holds that link's end in its own process, the one asker a
+    // room took as relaying for the person. So a start that end said a
+    // key proved, as a sibling's is, started as the person's own: in
+    // the agent fence where it declared none, past the person's stop on
+    // agents' starts, and counted toward no cell.
+    #[tokio::test]
+    async fn a_room_takes_a_proven_relay_by_its_own_process_as_an_agents() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut link, fenced) = a_room_opening_nothing(dir.path());
+        let given = dir.path().join("given");
+        link.client = i32::try_from(std::process::id()).ok();
+        link.client_started = None;
+        let declaring_none = Start {
+            work: work(vec![Need::Machine("skiff".to_owned())]),
+            ..fenced
+        };
+        assert_eq!(
+            fenced_as(&link, &given, true, declaring_none.clone()).await,
+            Some("FENCED=strict"),
+            "a start declaring no fence starts strict, as from any link's end"
+        );
+        fs::write(dir.path().join("starts.stopped"), "").expect("the person's stop");
+        let stopped = link
+            .relayed_over("tern", declaring_none.clone(), true)
+            .await;
+        assert!(
+            stopped
+                .as_ref()
+                .is_err_and(|why| why.contains("the person stopped agents")),
+            "and the person's stop on agents' starts stops it: {stopped:?}"
+        );
+        // One its end says no key proved is left as it was, so a
+        // machine no person works on that dials one of the person's own
+        // still takes that machine's start as the person's.
+        assert_eq!(
+            fenced_as(&link, &given, false, declaring_none).await,
+            Some("FENCED=fence"),
+            "a relay no key proved, by this node's own process, is the person's still"
         );
     }
 

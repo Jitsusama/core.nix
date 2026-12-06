@@ -1412,6 +1412,7 @@ async fn run_paced(
     .await
     .map_err(turned_away)?;
     pinned(&store, named.as_deref(), way.as_deref(), &other.machine).map_err(turned_away)?;
+    let dialled = dialled_over(named.as_deref(), way.as_deref(), releases);
     if worker {
         let workers = store.clone();
         writing.reaches_worker(&other.machine, move |machine| workers.is_worker(machine));
@@ -1461,6 +1462,7 @@ async fn run_paced(
         here: membership.hello().machine,
         realm: membership.hello().realm,
         proven: membership.proves(),
+        dialled,
         worker,
         shows: membership.hello().shows && other.shows && !releases && !other.releases && !worker,
         handover: Handover::new(other.releases, skipped_shares),
@@ -2764,6 +2766,38 @@ fn pinned(
     Err(refusal(why))
 }
 
+/// What this node's own dial says of the machine at its far end,
+/// beside the key a link came in by ([`End::proven`]).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Dialled {
+    /// Nothing: the other end dialled this one, or this node's dial
+    /// pins no name, or a program dialled it.
+    Unpinned,
+    /// That it is the machine a line of this node's SSH file reaches:
+    /// the dial pins the first name said over it ([`pinned`]), and SSH
+    /// held the far end to a host key only as the options this node
+    /// dials with say, which it neither sets nor checks: on a room its
+    /// maker's image sets them and tells it the key. It says so of any
+    /// such line, whoever wrote it.
+    Line,
+}
+
+/// What this node's dial says of its far end ([`Dialled`]): a dial
+/// that pins a name, over no way a program keeps, of a machine it
+/// doesn't release, is a line of the SSH file, the one such dial
+/// there is.
+const fn dialled_over(
+    named: Option<&OnceLock<String>>,
+    way: Option<&str>,
+    releases: bool,
+) -> Dialled {
+    if named.is_some() && way.is_none() && !releases {
+        Dialled::Line
+    } else {
+        Dialled::Unpinned
+    }
+}
+
 /// Why the known name `said` is another machine's to a way in that
 /// `reached` others and not it, where it is: another way keeps it, or
 /// this one keeps other names.
@@ -3109,6 +3143,9 @@ struct End<S: Store> {
     /// Whether the other end is proven to be its machine, so may ask this
     /// one to update.
     proven: bool,
+    /// What this node's own dial says of the other end, where it
+    /// dialled it ([`Self::hears_a_proven_sibling`]).
+    dialled: Dialled,
     /// Whether the other end is a worker, which asks nothing of this
     /// machine and speaks only for its own sessions ([`Connection::worker`]).
     worker: bool,
@@ -4211,10 +4248,7 @@ impl<S: Store> End<S> {
             Frame::Start { ask, start } if self.asks_an_arrival(&start) => {
                 self.answer_arrival(ask, *start);
             }
-            Frame::Start { ask, start } if self.hears_a_worker() => {
-                self.answer_gate(ask, &start);
-            }
-            Frame::Start { ask, start } => self.answer(ask, *start),
+            Frame::Start { ask, start } => self.answer_start(ask, *start),
             Frame::Steer {
                 ask,
                 address,
@@ -4313,6 +4347,24 @@ impl<S: Store> End<S> {
         }
     }
 
+    /// How a start numbered `ask` is refused an end weighed as a worker
+    /// is: a sibling room nothing proved is told that, since its link
+    /// may be let in by a key, or dialled from here, another time, and
+    /// any other is refused as all else it asks is
+    /// ([`Self::refused`]).
+    fn start_refused(&self, ask: u64) -> Refused {
+        if self.worker || !self.homed.keeps_few() {
+            return self.refused(ask, "starts nothing for");
+        }
+        Refused::Answered(Box::new(Frame::Started {
+            ask,
+            reply: Err(format!(
+                "{} starts nothing for {}, a worker no pinned key proved to it",
+                self.here, self.other
+            )),
+        }))
+    }
+
     /// Why a worker may not say `frame`, if it may not: it is asked and
     /// asks nothing back, and speaks only for its own sessions
     /// ([`Self::hears_a_worker`]). Every frame is named, so one added
@@ -4330,7 +4382,10 @@ impl<S: Store> End<S> {
             // the gate: one from an end yet to say what it declares
             // would be answered as a peer's whole start.
             Frame::Start { .. } if self.gates.is_some() && self.hears_a_worker() => None,
-            Frame::Start { ask, .. } => Some(self.refused(*ask, "starts nothing for")),
+            // The other start a sibling room may ask: a whole start, of an
+            // end that answers no gates ([`Self::starts_for_a_sibling`]).
+            Frame::Start { .. } if self.starts_for_a_sibling() => None,
+            Frame::Start { ask, .. } => Some(self.start_refused(*ask)),
             Frame::Steer { ask, .. } => Some(self.refused(*ask, "takes no steers from")),
             Frame::Update { ask } => Some(self.refused(*ask, "updates nothing for")),
             Frame::Take { ask, .. } => Some(self.refused(*ask, "takes no build for")),
@@ -5437,6 +5492,39 @@ impl<S: Store> End<S> {
     /// sessions through a drop still goes by the way in.
     const fn hears_a_worker(&self) -> bool {
         self.worker || self.homed.hears_a_worker()
+    }
+
+    /// Whether the other end is a sibling a pinned key proved: both
+    /// machines declare themselves workers, the other neither made this
+    /// one nor is its worker by its way in ([`Homed::keeps_few`]), and
+    /// either the key its link came in by proved its name
+    /// ([`Self::proven`]) or it is the machine this node's own dial of
+    /// a line of its SSH file reached ([`Dialled::Line`]). Of two rooms
+    /// only one dials, so one half alone would hold for half of every
+    /// pair.
+    ///
+    /// The dialled half proves a place, not a name: the name is the
+    /// one that line's far end first said, held to the line after. On
+    /// a room each line of that file is its maker's word, and its host
+    /// key is told by the same hand. A line written from a way another
+    /// machine passed on would read the same here, so what first
+    /// writes one must hold this to the way kept for that name.
+    const fn hears_a_proven_sibling(&self) -> bool {
+        !self.worker
+            && self.homed.keeps_few()
+            && (self.proven || matches!(self.dialled, Dialled::Line))
+    }
+
+    /// Whether a start the other end asks goes whole to this machine's
+    /// node, though the other is heard as a worker: it is a sibling a
+    /// pinned key proved, and this end answers no worker's gates,
+    /// since one that does answers each worker by them alone
+    /// ([`Self::answer_gate`]). Only an end its node dialled ever
+    /// holds gates, so one a link came in by takes a sibling's start
+    /// whole whatever gates its machine answers elsewhere. Nothing
+    /// else such an end asks is let in by this.
+    const fn starts_for_a_sibling(&self) -> bool {
+        self.gates.is_none() && self.hears_a_proven_sibling()
     }
 
     /// Whether what this end sends the other is judged as a send to a
@@ -7020,8 +7108,14 @@ impl<S: Store> End<S> {
     /// from the link's own work, since starting waits on the holder. Its
     /// mark as the person's carry passes only where the other end is
     /// proven to be its machine, since the node reads the carry's cell as
-    /// that machine's word.
+    /// that machine's word. A sibling a pinned key proved is said to the
+    /// node as proven for its start, whichever of the two proved it
+    /// ([`Self::hears_a_proven_sibling`]): for a start alone, that
+    /// word means the key a link came in by or this node's dial of a
+    /// line of its SSH file, and the node takes either as an agent's
+    /// start where no person works.
     fn answer(&self, ask: u64, mut start: Start) {
+        let sibling = self.hears_a_proven_sibling();
         start.carries &= self.proven;
         let answering = self.answering.clone();
         let Some(node) = self.node.clone() else {
@@ -7030,7 +7124,8 @@ impl<S: Store> End<S> {
             let _ = answering.send((ask, refused));
             return;
         };
-        let (named, proven) = ((self.here.clone(), self.other.clone()), self.proven);
+        let named = (self.here.clone(), self.other.clone());
+        let proven = self.proven || sibling;
         tokio::spawn(async move {
             let reply = starts::answer(node, named, start, proven).await;
             // A link that dropped meanwhile has nobody to answer.
@@ -7038,13 +7133,33 @@ impl<S: Store> End<S> {
         });
     }
 
+    /// Answers a start the other end asks that is no arrival of a
+    /// carry. A proven sibling room's goes whole to this machine's
+    /// node ([`Self::starts_for_a_sibling`]), never as the person's
+    /// carry: a sibling's word is no carry's but for the arrival its
+    /// maker told of ([`Self::answer_arrival`]). A worker's is
+    /// answered by the gates alone ([`Self::answer_gate`]), and any
+    /// other's goes whole to the node.
+    fn answer_start(&self, ask: u64, mut start: Start) {
+        if self.starts_for_a_sibling() {
+            start.carries = false;
+            self.answer(ask, start);
+        } else if self.hears_a_worker() {
+            self.answer_gate(ask, &start);
+        } else {
+            self.answer(ask, start);
+        }
+    }
+
     /// Whether `start` is one a sibling room asks that opens as a
     /// carried session's arrival does: the other end is no worker of
     /// this machine's by its way in, and both machines have said they
     /// declare themselves workers ([`Homed::siblings`]). Such a start
     /// is weighed as an arrival and let or refused as one
-    /// ([`Self::answer_arrival`]); every other start of such an end,
-    /// and each of an end yet to say what it is, is refused as before.
+    /// ([`Self::answer_arrival`]); every other start of such an end is
+    /// let only where a pinned key proved it
+    /// ([`Self::starts_for_a_sibling`]), and each of an end yet to say
+    /// what it is is refused as before.
     fn asks_an_arrival(&self, start: &Start) -> bool {
         !self.worker && self.homed.siblings() && crate::carry::opens_as_an_arrival(&start.command)
     }
@@ -31051,14 +31166,14 @@ mod tests {
         assert_eq!(
             answers,
             BTreeMap::from([
-                (1, refused("starts nothing for")),
+                (1, Err(UNPROVEN_SIBLING.to_owned())),
                 (2, refused("takes no steers from")),
                 (3, refused("updates nothing for")),
                 (5, refused("carries nothing for")),
                 (6, refused("ends nothing for")),
             ]),
-            "a worker can't start, steer, update, carry or end anything on another worker, \
-             though it came in as a peer does"
+            "a worker no pinned key proved can't start, steer, update, carry or end anything \
+             on another worker, though it came in as a peer does"
         );
         assert_eq!(
             ran,
@@ -31126,6 +31241,310 @@ mod tests {
             refused("takes no steers from"),
             "a machine yet to hear what it declares takes no steer from a worker"
         );
+    }
+
+    /// What skiff, a room, answers a start asked by tern, a room no
+    /// pinned key proved to it.
+    const UNPROVEN_SIBLING: &str =
+        "skiff starts nothing for tern, a worker no pinned key proved to it";
+
+    /// What skiff, a room, answers a start tern asks it marked as the
+    /// person's carry, and what skiff's node was asked to start, if it
+    /// was, as [`a_room_asked`] tells both.
+    async fn a_start_asked_of_a_room(
+        membership: impl Membership + 'static,
+        shaped: impl FnOnce(Connection) -> Connection + Send + 'static,
+        declaring: (bool, bool),
+    ) -> (Reply, Option<(String, Start, bool)>) {
+        let (mut answers, relayed) = a_room_asked(membership, shaped, declaring, Vec::new()).await;
+        (answers.remove(&1).expect("its start is answered"), relayed)
+    }
+
+    /// All a worker asks past its start, as [`a_workers_frames`] numbers
+    /// it, a steer 2, an update 3, a run 4, a carry 5 and an end 6, and a
+    /// build to take, 7.
+    fn all_else_a_worker_asks() -> Vec<Frame> {
+        let mut asks: Vec<Frame> = a_workers_frames("QEST-20261013-4UHC5Q", "none")
+            .into_iter()
+            .skip(7)
+            .collect();
+        asks.push(Frame::Take {
+            ask: 7,
+            from: "tern".to_owned(),
+            kind: crate::take::Kind::Harness,
+            path: PathBuf::from("/nix/store/none"),
+        });
+        asks
+    }
+
+    /// What skiff, a room, answers a start numbered 1 that tern asks
+    /// it marked as the person's carry, and each of `also`, said after
+    /// it, a run by why it failed; and what skiff's node was asked to
+    /// start, if it was: the machine it is from, the start, and whether
+    /// the end says a key proved that machine. tern declares that it
+    /// `costs` money, as a room does, or that it doesn't; skiff's end
+    /// judges tern by `membership` over a connection as `shaped` makes
+    /// it, and answers the gates of a worker named wren where
+    /// `answers_gates`.
+    async fn a_room_asked(
+        membership: impl Membership + 'static,
+        shaped: impl FnOnce(Connection) -> Connection + Send + 'static,
+        (costs, answers_gates): (bool, bool),
+        also: Vec<Frame>,
+    ) -> (BTreeMap<u64, Reply>, Option<(String, Start, bool)>) {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().to_owned();
+        std::fs::write(
+            kept.join("declared.json"),
+            serde_json::to_vec(&declares(true)).expect("a declaration"),
+        )
+        .expect("what skiff declares is written");
+        let gates = answers_gates.then(|| {
+            let listed = kept.join("answers-for");
+            std::fs::write(&listed, "wren\n").expect("the list written");
+            Arc::new(Gates::new(PathBuf::from("/bin/sh"), listed).expect("the gates"))
+        });
+        let starting = Starting {
+            gates,
+            ..steering(&kept)
+        };
+        let (_node, mut heard) = keeping_node(&starting.node);
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let shares = places_in(&kept);
+        let skiff_end = tokio::spawn(async move {
+            let end = shaped(connection(reading, writing));
+            run(
+                Memory::default(),
+                &membership,
+                end,
+                Some(shares),
+                Some(starting),
+            )
+            .await
+            .map(|_| ())
+        });
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        let mut lines = BufReader::new(far_reading).lines();
+        let start: Start =
+            serde_json::from_value(json!({"work": {}, "command": ["pi"], "carries": true}))
+                .expect("a start");
+        let mut frames = tern_opening(Some(declares(costs)));
+        let start = Box::new(start);
+        frames.push(Frame::Start { ask: 1, start });
+        let asked = 1 + also.len();
+        frames.extend(also);
+        says(&mut far_writing, &frames).await;
+        let mut answers = BTreeMap::new();
+        let answered = async {
+            while answers.len() < asked {
+                let line = lines.next_line().await.expect("the pipe reads");
+                let line = line.expect("skiff answers");
+                match serde_json::from_str::<Frame>(&line).expect("a frame") {
+                    Frame::Started { ask, reply } => {
+                        answers.insert(ask, reply);
+                    }
+                    Frame::Ran {
+                        ask,
+                        ran: Ran::Failed(why),
+                    } => {
+                        answers.insert(ask, Err(why));
+                    }
+                    _ => {}
+                }
+            }
+        };
+        tokio::time::timeout(PATIENCE, answered)
+            .await
+            .expect("skiff answers each ask in time");
+        skiff_end.abort();
+        // A start handed on is answered only once the node answered it,
+        // so what the node was asked is all heard by now.
+        let mut relayed = None;
+        while let Ok(request) = heard.try_recv() {
+            if let crate::wire::Request::Relayed {
+                from,
+                start,
+                proven,
+            } = request
+            {
+                relayed = Some((from, start, proven));
+            }
+        }
+        (answers, relayed)
+    }
+
+    /// What skiff answers a sibling whose start its node answered as
+    /// `handed_on` says and [`all_else_a_worker_asks`]: all else
+    /// refused as a worker's is.
+    fn the_start_alone(handed_on: &Reply) -> BTreeMap<u64, Reply> {
+        let refused = |does: &str| Err(format!("skiff {does} a worker"));
+        BTreeMap::from([
+            (1, handed_on.clone()),
+            (2, refused("takes no steers from")),
+            (3, refused("updates nothing for")),
+            (4, refused("runs nothing for")),
+            (5, refused("carries nothing for")),
+            (6, refused("ends nothing for")),
+            (7, refused("takes no build for")),
+        ])
+    }
+
+    /// A connection as this node's dial of a line of its SSH file makes
+    /// it: pinned to the first name said over it.
+    fn dialled_by_a_line(connection: Connection) -> Connection {
+        Connection {
+            named: Some(Arc::default()),
+            ..connection
+        }
+    }
+
+    // KP0L6A's piece (3a087efa, 32933d9a): with home out of reach a
+    // seat on one room had no way to put work on another, since a room
+    // refused every start a sibling asked, whatever proved the sibling.
+    #[tokio::test]
+    async fn a_room_lets_in_a_start_from_a_sibling_the_key_its_link_came_in_by_proved() {
+        let proven = || Proven {
+            by: member("skiff"),
+            far: "tern".to_owned(),
+        };
+        let handed_on: Reply = Err("it starts nothing".to_owned());
+
+        let (reply, relayed) = a_start_asked_of_a_room(proven(), |end| end, (true, false)).await;
+        assert_eq!(reply, handed_on, "the start is answered by skiff's node");
+        let (from, start, key_proved) = relayed.expect("skiff's node is asked to start it");
+        assert_eq!(from, "tern", "as relayed from the room that asked");
+        assert!(key_proved, "by a machine a key proved");
+        assert!(
+            !start.carries,
+            "never marked as the person's carry, which no room's word makes it"
+        );
+
+        // All else a proven sibling asks stays refused, as a worker's
+        // is: its start alone is let in.
+        let (answers, relayed) =
+            a_room_asked(proven(), |end| end, (true, false), all_else_a_worker_asks()).await;
+        assert_eq!(
+            answers,
+            the_start_alone(&handed_on),
+            "a proven sibling steers, updates, runs, carries, ends and hands nothing"
+        );
+        assert!(relayed.is_some(), "and skiff's node is asked its start");
+
+        // A machine skiff borrowed is a worker by its way in, never a
+        // sibling, though both declare themselves workers.
+        let borrowed = |end| Connection {
+            worker: true,
+            ..end
+        };
+        let (reply, relayed) = a_start_asked_of_a_room(proven(), borrowed, (true, false)).await;
+        assert_eq!(
+            reply,
+            Err("skiff starts nothing for a worker".to_owned()),
+            "a worker by its way in starts nothing, whatever proved it"
+        );
+        assert!(relayed.is_none(), "and its node is asked nothing");
+    }
+
+    // The same piece, the other half of each pair: of two rooms only the
+    // larger name dials, so on that room the sibling's end is the node's
+    // own dial of a line of its SSH file, which no key came in by.
+    #[tokio::test]
+    async fn a_room_lets_in_a_start_from_a_sibling_it_dialled_over_a_line_of_its_ssh_file() {
+        let handed_on: Reply = Err("it starts nothing".to_owned());
+
+        let (reply, relayed) =
+            a_start_asked_of_a_room(member("skiff"), dialled_by_a_line, (true, false)).await;
+        assert_eq!(reply, handed_on, "the start is answered by skiff's node");
+        let (from, start, key_proved) = relayed.expect("skiff's node is asked to start it");
+        assert_eq!(from, "tern", "as relayed from the room that asked");
+        assert!(
+            key_proved,
+            "as from a machine a key proved, so its fence is taken as its sibling's is"
+        );
+        assert!(!start.carries, "and never marked as the person's carry");
+
+        // All else a sibling dialled so asks stays refused, as a
+        // worker's is: its start alone is let in.
+        let (answers, relayed) = a_room_asked(
+            member("skiff"),
+            dialled_by_a_line,
+            (true, false),
+            all_else_a_worker_asks(),
+        )
+        .await;
+        assert_eq!(
+            answers,
+            the_start_alone(&handed_on),
+            "a sibling dialled so steers, updates, runs, carries, ends and hands nothing"
+        );
+        assert!(relayed.is_some(), "and skiff's node is asked its start");
+
+        // An end that answers gates for workers, as only one its node
+        // dialled does, answers a sibling by them, as it did: its whole
+        // start stays refused.
+        let (reply, relayed) =
+            a_start_asked_of_a_room(member("skiff"), dialled_by_a_line, (true, true)).await;
+        assert_eq!(
+            reply,
+            Err(
+                "skiff starts nothing for a worker but a gate or lend it answers: this machine \
+                 answers no such ask for it (unlisted)"
+                    .to_owned()
+            ),
+            "an end answering gates answers a sibling it dialled by them"
+        );
+        assert!(relayed.is_none(), "and hands its node nothing");
+
+        // A room neither let in by its key nor dialled over such a line
+        // is refused, and told why.
+        let (reply, relayed) =
+            a_start_asked_of_a_room(member("skiff"), |end| end, (true, false)).await;
+        assert_eq!(
+            reply,
+            Err(UNPROVEN_SIBLING.to_owned()),
+            "a sibling no pinned key proved is refused, and told why"
+        );
+        assert!(relayed.is_none(), "and its node is asked nothing");
+
+        // A lasting machine reached over such a line is no sibling: its
+        // start goes on as a peer's does, on no key's word.
+        let (reply, relayed) =
+            a_start_asked_of_a_room(member("skiff"), dialled_by_a_line, (false, false)).await;
+        assert_eq!(
+            reply, handed_on,
+            "a lasting machine's start goes to the node"
+        );
+        let (_, _, key_proved) = relayed.expect("skiff's node is asked to start it");
+        assert!(
+            !key_proved,
+            "but no line this node dialled proves a machine that is no room"
+        );
+
+        // One dialled by a program, pinned to a name too, is no line of
+        // the SSH file: by the way it keeps, by the machine it releases,
+        // or by both.
+        let a_programs = [
+            (false, Some("a provider's")),
+            (true, None),
+            (true, Some("a provider's")),
+        ];
+        for (releases, way) in a_programs {
+            let made = move |end| Connection {
+                releases,
+                way: way.map(str::to_owned),
+                ..dialled_by_a_line(end)
+            };
+            let (reply, relayed) =
+                a_start_asked_of_a_room(member("skiff"), made, (true, false)).await;
+            assert_eq!(
+                reply,
+                Err(UNPROVEN_SIBLING.to_owned()),
+                "a way that is no line of the SSH file proves no sibling \
+                 (releases: {releases}, over: {way:?})"
+            );
+            assert!(relayed.is_none(), "and its node is asked nothing");
+        }
     }
 
     // Row 30 (b) (259FDF08 e190661e): an end that said its machine and
