@@ -2610,7 +2610,8 @@ Singleton {
                 const why = last.startsWith("opening ") ? "" : last;
                 const stayed = way === "stayed" ? { stayed: why } : {};
                 console.info(`sessions: ${one.id} opens in a window, since its decider `
-                    + (way === "stayed" ? `kept it out of a host: ${Viewers.wordsSaid(why, root.wholeShown)}`
+                    + (way === "stayed"
+                        ? `kept it out of a host: ${Viewers.wordsSaid(why, root.wholeShown)}`
                         : way === "late" ? "said nothing in time" : "failed"));
                 // Its mark stays as its decider gives it back, so a second
                 // hand-over before the walk begins it leaves it alone, and

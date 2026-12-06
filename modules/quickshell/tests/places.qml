@@ -1255,7 +1255,8 @@ QtObject {
         // left whole to start a journal line of its own, no control a
         // terminal acts on and no mark that turns the text's direction, and
         // a long one keeps its head and the tail that names it.
-        const forged = "/x\nsessions: A1 opened\r\u001b\u2028\u2029\u0085\u009b\u007f\u202e\u2066\"q";
+        const forged = "/x\nsessions: A1 opened"
+            + "\r\u001b\u2028\u2029\u0085\u009b\u007f\u202e\u2066\"q";
         expect("words from outside are said with no line end, control or turn whole",
             /[\n\r\u001b\u2028\u2029\u0085\u009b\u007f\u202e\u2066]/u
                 .test(Viewers.wordsSaid(forged, 80)), false);
