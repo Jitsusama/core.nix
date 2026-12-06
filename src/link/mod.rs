@@ -566,7 +566,9 @@ pub enum Frame {
     /// them from the other end's machine too. Sent only where both ends
     /// said they `shows`, and on a link that `releases` a machine, whose
     /// lent machine's person is not the person's own, only by the end
-    /// that releases it and only those that go to that machine.
+    /// that releases it: only those that go to that machine from
+    /// another than its own, and of each only what an arrival there
+    /// is held to rather than all [`kept::told`] says.
     Carries {
         /// The carries, at most [`kept::MOST_TOLD`].
         carries: Vec<Value>,
@@ -3108,16 +3110,19 @@ enum Arrivals {
     Neither,
     /// This end's way in releases the other end's machine, as the end
     /// that made it does, so it tells that machine of the carries its
-    /// node ordered or asked that go to it, and of no other; `told`
-    /// says whether it last told of any, so telling of none lets
-    /// those go.
+    /// node asked of another machine's that go to it, and of no
+    /// other, nor of one that leaves this machine itself
+    /// ([`arriving_there`]); `told` says whether it last told of
+    /// any, so telling of none lets those go.
     Tells {
         /// Whether it last told of any.
         told: bool,
     },
     /// The other end said it releases this machine, as the end that
     /// made it does: what it tells of carries that come here is kept
-    /// as this machine's maker's ([`crate::carry::MAKERS`]).
+    /// as this machine's maker's ([`crate::carry::MAKERS`]) where it
+    /// is the end kept as having made this machine, and refused
+    /// where it isn't.
     Keeps,
 }
 
