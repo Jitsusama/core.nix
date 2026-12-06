@@ -39,6 +39,21 @@ pub(super) fn waits_for(start: &Start, patience: Duration) -> Duration {
     }
 }
 
+/// The shell words that cut a tree and begin in it, given what they do
+/// `$otherwise`, where the program fails or prints no folder they
+/// enter: one opening and one close, so the two kinds differ in that
+/// alone and what proves one's cut and command proves the other's.
+macro_rules! cuts_or {
+    ($otherwise:literal) => {
+        concat!(
+            "here=$(\"$1\" \"$2\" \"$3\" </dev/null) && [ \"${here#/}\" != \"$here\" ] \
+             && cd -P -- \"$here\" || ",
+            $otherwise,
+            "; shift 3; exec \"$@\""
+        )
+    };
+}
+
 /// The shell words that cut a tree and begin in it: given the cut's
 /// program, the tree's name and the zone, then the command, they run the
 /// program, enter the folder it printed and run the command there; or,
@@ -49,16 +64,16 @@ pub(super) fn waits_for(start: &Start, patience: Duration) -> Duration {
 /// session's terminal, where nobody may be to answer what it asks, and
 /// only a whole folder it prints is entered, never one found through
 /// `CDPATH`.
-const CUTS_AND_ENTERS: &str = "here=$(\"$1\" \"$2\" \"$3\" </dev/null) && [ \"${here#/}\" != \"$here\" ] && cd -P -- \"$here\" \
-     || printf 'mycelium: no tree was cut for %s, so it begins in %s\\n' \"$3\" \"$PWD\" >&2; \
-     shift 3; exec \"$@\"";
+const CUTS_AND_ENTERS: &str = cuts_or!(
+    "printf 'mycelium: no tree was cut for %s, so it begins in %s\\n' \"$3\" \"$PWD\" >&2"
+);
 
 /// As [`CUTS_AND_ENTERS`], for a start with nowhere else to begin:
 /// where the program fails or prints no folder they enter, they say so
 /// last and end badly, running no command.
-const CUTS_OR_ENDS: &str = "here=$(\"$1\" \"$2\" \"$3\" </dev/null) && [ \"${here#/}\" != \"$here\" ] && cd -P -- \"$here\" \
-     || { printf 'mycelium: no tree was cut for %s, so it begins nowhere\\n' \"$3\" >&2; exit 1; }; \
-     shift 3; exec \"$@\"";
+const CUTS_OR_ENDS: &str = cuts_or!(
+    "{ printf 'mycelium: no tree was cut for %s, so it begins nowhere\\n' \"$3\" >&2; exit 1; }"
+);
 
 /// The words each run of a start carrying `zone` goes `within`, as
 /// `declared` has it: a launcher's, then, where the machine declares how
@@ -171,6 +186,10 @@ mod tests {
 
     use super::*;
 
+    /// What a start with nowhere else to begin says last where no tree
+    /// is cut for its zone.
+    const NOWHERE: &str = "mycelium: no tree was cut for areas/rows, so it begins nowhere";
+
     /// What `command`, begun in a tree `cut` cuts, said on stdout and
     /// stderr, run from `began`.
     fn ran(began: &Path, cut: &Path, command: &[&str]) -> (String, String) {
@@ -185,6 +204,25 @@ mod tests {
             .expect("it runs");
         assert!(out.status.success(), "the command's own end: {out:?}");
         (
+            String::from_utf8(out.stdout).expect("text"),
+            String::from_utf8(out.stderr).expect("text"),
+        )
+    }
+
+    /// As [`ran`], for a start with nowhere else to begin: whether its
+    /// words ended well too.
+    fn ran_or_ended(began: &Path, cut: &Path, command: &[&str]) -> (bool, String, String) {
+        let command: Vec<String> = command.iter().map(|&word| word.to_owned()).collect();
+        let zone = Path::new("areas/rows");
+        let words = cut_by(CUTS_OR_ENDS, (cut, "sprout-1-0a1b2c3d", zone), &command);
+        let (program, arguments) = words.split_first().expect("a program");
+        let out = Command::new(program)
+            .args(arguments)
+            .current_dir(began)
+            .output()
+            .expect("it runs");
+        (
+            out.status.success(),
             String::from_utf8(out.stdout).expect("text"),
             String::from_utf8(out.stderr).expect("text"),
         )
@@ -213,6 +251,24 @@ mod tests {
             "it begins in the zone's folder within the tree, its own words whole: {err}"
         );
         assert_eq!(err, "", "saying nothing more");
+        // One with nowhere else to begin begins there alike.
+        let (well, out, err) = ran_or_ended(
+            &began,
+            &cut,
+            &["sh", "-c", "pwd; echo \"$1\"", "pi", "the words"],
+        );
+        assert_eq!(
+            (well, out, err),
+            (
+                true,
+                format!(
+                    "{}\nthe words\n",
+                    began.join("w-sprout-1-0a1b2c3d/src/areas/rows").display()
+                ),
+                String::new()
+            ),
+            "one with nowhere else begins in its tree too, its words whole"
+        );
     }
 
     // A session sprouted begins where its folder was judged, never by a
@@ -267,6 +323,12 @@ mod tests {
                 err.contains("areas/rows") && err.contains("no tree was cut"),
                 "{named}: saying none was cut for its zone: {err}"
             );
+            let (well, out, err) = ran_or_ended(&began, &cut, &["pwd"]);
+            assert_eq!(
+                (well, out.as_str(), err.lines().next_back()),
+                (false, "", Some(NOWHERE)),
+                "{named}: one with nowhere else runs nothing, saying so last: {err}"
+            );
         }
         let missing = began.join("never-installed");
         let (out, err) = ran(&began, &missing, &["pwd"]);
@@ -276,6 +338,12 @@ mod tests {
             "a cut that isn't there"
         );
         assert!(err.contains("no tree was cut"), "{err}");
+        let (well, out, err) = ran_or_ended(&began, &missing, &["pwd"]);
+        assert_eq!(
+            (well, out.as_str(), err.lines().next_back()),
+            (false, "", Some(NOWHERE)),
+            "nor does one with nowhere else, where the cut isn't there: {err}"
+        );
     }
 
     // A cut that asks something on its terminal would hold the session
