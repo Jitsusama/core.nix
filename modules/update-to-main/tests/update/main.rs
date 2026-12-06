@@ -4730,6 +4730,26 @@ fn a_held_time_shortens_no_wait_every_ask_keeps() {
         3,
         "a follower's held time was counted against what every ask waits on"
     );
+    // A check with no cap still holds a follower's ask, however long its
+    // command held the system, and root's hour is its own.
+    world.config.refuse_while = vec![waits_on(&world, "the launcher is open", "open", 2, None)];
+    let uncapped = world.signed("held past the hour");
+    let path = built_apart(&world, &uncapped);
+    assert_eq!(
+        update::update_at(
+            &world.config,
+            &|| true,
+            &at(&uncapped, &path, "4000"),
+            &mut |_| {}
+        ),
+        done(&uncapped),
+        "a held time past root's hour refused a check with no cap at once"
+    );
+    assert_eq!(
+        world.read("open").trim().parse::<usize>().unwrap_or(0),
+        3,
+        "a held time shortened a check with no cap"
+    );
 }
 
 /// A system built elsewhere at `commit`, as `built_elsewhere` makes one,

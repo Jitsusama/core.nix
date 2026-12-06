@@ -1620,8 +1620,10 @@ pub(crate) mod tests {
     }
 
     /// The checks a door's held answers are read against: someone at the
-    /// machine, whom a follower's switch waits on 45 minutes at most, and
-    /// a call, which refuses any switch and no follower waits on.
+    /// machine, whom a follower's switch waits on 45 minutes at most; a
+    /// call, which refuses any switch, which no follower waits on though it
+    /// names a cap; and an open launcher, which a follower waits on with no
+    /// cap.
     fn held_on() -> Vec<crate::config::Busy> {
         let busy = |why: &str, follower_waits: bool, at_most: Option<u64>| crate::config::Busy {
             command: vec!["false".to_owned()],
@@ -1635,7 +1637,7 @@ pub(crate) mod tests {
         };
         vec![
             busy("someone is at the machine", true, Some(2700)),
-            busy("a call is on", false, None),
+            busy("a call is on", false, Some(2700)),
             busy("the launcher is open", true, None),
         ]
     }
@@ -1708,9 +1710,9 @@ pub(crate) mod tests {
             "the command said held at the ask",
         ] {
             held.held(why, &checks, then);
-            held.held(why, &checks, then + minutes(40));
+            held.held(why, &checks, then + minutes(20));
             assert_eq!(
-                held.for_how_long(Look::Ask, then + minutes(41)),
+                held.for_how_long(Look::Ask, then + minutes(21)),
                 Duration::ZERO,
                 "a hold on what no follower's switch waits on a while was counted: {why}"
             );
@@ -1718,9 +1720,9 @@ pub(crate) mod tests {
         let mut nameless = checks.clone();
         nameless[0].why = String::new();
         held.held("anything", &nameless, then);
-        held.held("anything", &nameless, then + minutes(40));
+        held.held("anything", &nameless, then + minutes(20));
         assert_eq!(
-            held.for_how_long(Look::Ask, then + minutes(41)),
+            held.for_how_long(Look::Ask, then + minutes(21)),
             Duration::ZERO,
             "a check saying no why named every hold"
         );
