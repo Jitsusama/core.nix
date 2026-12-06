@@ -47,7 +47,10 @@
 //! takes a `Closed` that only the close makes. And where a rider's
 //! head can't be had to judge, or where the run closed, ended or
 //! took a rider aboard while the change was judged: the mark is read
-//! again once the judging, which fetches, is done.
+//! again once the judging, which fetches, is done. And where a
+//! rider's file can't be read, as the train then rides with a rider
+//! nothing here judged. Each change told to merge beside a run is
+//! kept, with when, in `beside-log` in the train's folder.
 //!
 //! A change told it may merge that merges only once the landing began
 //! isn't held by that, as one told so before the run began never
@@ -107,35 +110,49 @@ fn decided(
         many => format!("{many} riders"),
     };
     let said = short(head);
-    let judged = apart(repo, main, head, &riders);
     // The judging fetches the riders this checkout lacks and reads
     // each, and the train goes on meanwhile: a run that closed to
     // land, or took aboard a rider nothing here judged, isn't the run
     // the head was judged beside.
-    if judged.is_ok() && runs_beside(root, now).as_ref() != Some(&riders) {
-        tell(format!(
-            "{said} doesn't merge beside the merge train's run, as that run ended, began to \
-             land or took a rider aboard while it was judged"
-        ));
-        return otherwise();
-    }
-    match judged {
-        Ok(()) => {
+    let why = match apart(repo, main, head, &riders) {
+        Ok(()) if runs_beside(root, now).as_ref() == Some(&riders) => {
             tell(format!(
                 "the merge train runs with {aboard} aboard, and {said} shares no file with \
                  any of them, nor a crate beside theirs, so it merges beside the run rather \
                  than board it: the train cuts its candidate again on the main this moves, \
                  and its run still speaks for it"
             ));
-            None
+            keeps(root, now, head, riders.len());
+            return None;
         }
-        Err(why) => {
-            tell(format!(
-                "{said} doesn't merge beside the merge train's run, as {why}"
-            ));
-            otherwise()
+        Ok(()) => {
+            "that run ended, began to land or took a rider aboard while it was judged".to_owned()
         }
+        Err(why) => why,
+    };
+    // Said to a change the train then holds: one that merges alone
+    // after all, as one asked on no branch does, waited on no run.
+    let waits = otherwise();
+    if waits.is_some() {
+        tell(format!(
+            "{said} doesn't merge beside the merge train's run, as {why}"
+        ));
     }
+    waits
+}
+
+/// Keep that the change at `head` was told at `now` it may merge
+/// beside a run of `riders` riders, a line for each in the train's
+/// folder under `root`: a main that moved under a run is then
+/// somebody's to trace. A line that can't be kept is let go, as the
+/// change was told, and merges, all the same.
+fn keeps(root: &Path, now: u64, head: &str, riders: usize) {
+    let line = format!("{now} {head} merges beside a run of {riders}\n");
+    let _ = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(super::folder(root).join("beside-log"))
+        .and_then(|mut kept| kept.write_all(line.as_bytes()));
 }
 
 /// Where the train under `root` says a change may merge beside its
@@ -235,7 +252,12 @@ pub(super) fn runs_beside(root: &Path, now: u64) -> Option<Vec<String>> {
         .into_iter()
         .map(|rider| rider.head)
         .collect();
-    (!riders.is_empty()).then_some(riders)
+    // The train drops a rider's file it can't read (`riders`), and
+    // one being written reads so for a moment: a rider nothing here
+    // would judge, though it may ride. So every file must have read
+    // as a rider, and where they can't be listed none is aboard.
+    let files = fs::read_dir(super::riders_folder(root)).ok()?.count();
+    (!riders.is_empty() && files == riders.len()).then_some(riders)
 }
 
 /// What a head changes from the main it branched from: its files, and
@@ -353,6 +375,15 @@ fn shared(repo: &Path, ours: &Judged, theirs: &Judged) -> Result<Vec<String>, St
 /// from another is, is fetched from the remote first, and where it
 /// can't be had nothing is judged.
 fn apart(repo: &Path, main: &str, head: &str, riders: &[String]) -> Result<(), String> {
+    // A rider's head is read as it lies in the state folder and goes
+    // to git as a word, where one opening with a dash is a flag.
+    let named = |rider: &&String| rider.len() == 40 && rider.bytes().all(|b| b.is_ascii_hexdigit());
+    if let Some(strange) = riders.iter().find(|rider| !named(rider)) {
+        return Err(format!(
+            "the rider {} is no commit's name, so it can't be judged apart",
+            super::manager::said_on(strange)
+        ));
+    }
     let here = |rider: &&String| {
         crate::git_at(repo, &["cat-file", "-e", &format!("{rider}^{{commit}}")]).is_ok()
     };
@@ -364,11 +395,15 @@ fn apart(repo: &Path, main: &str, head: &str, riders: &[String]) -> Result<(), S
     if let Some(first) = lacked.first() {
         let mut fetch = vec!["fetch", "--quiet", "origin"];
         fetch.extend(&lacked);
+        // One fetch asks for them all, so which it failed on is
+        // git's to say and not the first's to be blamed for.
+        let lacking = match lacked.len() {
+            1 => format!("the rider {} isn't", short(first)),
+            many => format!("{many} riders, {} the first, aren't", short(first)),
+        };
         crate::git_at(repo, &fetch).map_err(|why| {
             format!(
-                "the rider {} isn't in this checkout and couldn't be fetched to judge it \
-                 apart ({})",
-                short(first),
+                "{lacking} in this checkout and couldn't be fetched to judge apart ({})",
                 super::manager::said_on(&why)
             )
         })?;
