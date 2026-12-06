@@ -117,7 +117,7 @@
         "has": "{who} has it",
         "tookUp": "{who} took it up",
         "began": "{who} began from it",
-        "goesTo": "goes to {who}",
+        "follows": "follows it",
         "yesterday": "yesterday",
         "selection": "selection",
         "clipboard": "clipboard",

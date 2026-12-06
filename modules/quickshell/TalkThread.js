@@ -165,33 +165,13 @@ function footKeys({ listed, opens, threadOpen, typing, takes, follows }, words) 
     return keys;
 }
 
-// Ctrl+] as the foot offers it, naming whom it goes to by the session's own title, as
-// the launcher's rows do, or none where it goes nowhere.
+// Ctrl+] as the foot offers it where it goes somewhere, by a word of its own as every
+// key's is: the thread above says who began from the line or has it, and a name beside
+// the foot's other keys is more than its 632 px hold (at 8.65 px a letter, "Esc -",
+// "Esc Ctrl+]" and ":take" with their words come to 565 px, round -000399's F66).
 function followKeys(follows, typing, words) {
-    const who = footName(String(follows ?? ""));
-    return who === "" ? []
-        : [[typing ? "Esc Ctrl+]" : "Ctrl+]", Said.worded(words, "goesTo", who)]];
-}
-
-// A session's title as the foot holds it beside its other keys, on one line: its whole
-// words to FOOT_NAME_LONGEST characters, an ellipsis after them, or a first word longer
-// still cut inside it. A session sets its own title, so nothing else bounds it.
-const FOOT_NAME_LONGEST = 32;
-function footName(who) {
-    const name = who.replace(/\s+/gu, " ").trim();
-    if ([...name].length <= FOOT_NAME_LONGEST) {
-        return name;
-    }
-    let kept = "";
-    for (const word of name.split(" ")) {
-        const longer = kept === "" ? word : `${kept} ${word}`;
-        if ([...longer].length >= FOOT_NAME_LONGEST) {
-            break;
-        }
-        kept = longer;
-    }
-    const cut = kept === "" ? [...name].slice(0, FOOT_NAME_LONGEST - 1).join("") : kept;
-    return `${cut}\u2026`;
+    return follows === true
+        ? [[typing ? "Esc Ctrl+]" : "Ctrl+]", String(words?.follows ?? "")]] : [];
 }
 
 // Whether the thread may offer Ctrl+] at all: a thread open, and the launcher neither open
@@ -202,14 +182,26 @@ function followable(thread, launcher) {
 
 // The name Go To goes to `address` by, as Agents' goToFor asks it (TalkTo.goesTo): never
 // the void, which has no window to go to, and only a session still here, running or
-// parked, by its own title, else its address; null where there's none, or no Agents.
-// Whether that session has a window is Go To's to say as it goes, as from its own rows.
+// parked, by its own title, else its address, a blank title too; null where there's
+// none, or no Agents. Whether that session has a window is Go To's to say as it goes, as
+// from its own rows.
 function reachedBy(agents, address) {
     if ((agents ?? null) === null || agents.isVoid(address)) {
         return null;
     }
     const session = agents.heldAt(address) ?? null;
-    return session === null ? null : String(session.title || address);
+    return session === null ? null : String(session.title ?? "").trim() || address;
+}
+
+// What the journal says of a Ctrl+] once Go To answers (`going`, goToFor's answer, or
+// null where the session had gone by the press): by the address alone, a session's that
+// was here, since the void's words are outside's; "went" for a press Go To took, a wake
+// or a join asked included, which it may still refuse and say so as from its rows; and
+// whether the launcher says the session is gone, as Go To's own refusal does.
+function wentFor(going, address) {
+    const went = going?.went === true;
+    return { said: `talk line: ${went ? "went" : "couldn't go"} from a thread to ${address}`,
+        gone: (going ?? null) === null };
 }
 
 // Where Ctrl+] goes from the thread `key`, as Vim follows a tag (QueryKeys.js's follow):
@@ -217,8 +209,8 @@ function reachedBy(agents, address) {
 // here says; else to whoever has the line now, where they're here; else nowhere. A cell
 // named may have ended since, and the void writes no line saying so (8GYNJ6 [d7c2c7b0]).
 // `reach` gives the name Go To would go to an address by, the session's own title, or null
-// where it can't (the void, or nobody still here; reachedBy), so the foot names where it goes
-// and never the void's words for it. With no thread, `key` "", nothing is read; with one,
+// where it can't (the void, or nobody still here; reachedBy), so the key is offered only
+// where it goes somewhere. With no thread, `key` "", nothing is read; with one,
 // `reach` is asked once an address, since each asking walks every session, however often
 // the line was routed (0AC8C136 [804bd9fc]). Gives `{ address, who }`, or null.
 function followed(key, events, reach) {

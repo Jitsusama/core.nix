@@ -447,15 +447,10 @@ Scope {
     function goFollowed() {
         const address = follows.address;
         putAway();
-        const going = root.agents()?.goToFor(address) ?? null;
-        // Only the address, a session's that was here, since the void's words are outside's;
-        // said once Go To answers, so "went" counts the presses it took, a wake or a join
-        // asked included, which it may still refuse and say so as it does from its rows.
-        if (going?.went === true)
-            console.info(`talk line: went from a thread to ${address}`);
-        else
-            console.info(`talk line: couldn't go from a thread to ${address}`);
-        if (going === null)
+        // Said once Go To answers, as TalkThread.js's wentFor words it.
+        const went = Thread.wentFor(root.agents()?.goToFor(address) ?? null, address);
+        console.info(went.said);
+        if (went.gone)
             root.launcher.toldGone();
     }
 
@@ -796,7 +791,7 @@ Scope {
                     keys: Thread.footKeys({ listed: root.talks.length > 0,
                         opens: Thread.opening(root.picked, root.talks, root.opened) !== 0,
                         threadOpen: root.thread !== null, typing: prompt.mode === "insert",
-                        follows: root.follows?.who ?? "",
+                        follows: root.follows !== null,
                         takes: (root.talk?.undo ?? "") !== "" ? root.takes : "" }, root.said)
                 }
             }
@@ -836,7 +831,8 @@ Scope {
             top: up ? surface.margins.top + card.reach : -1,
             bottom: up ? surface.margins.top + card.reach + card.height : -1,
             screen: surface.screen?.height ?? 0, scrolled: spoken.scrolled, picked,
-            thread: root.thread, nerdy, threadScrolled: threadView.scrolled,
+            thread: root.thread, follows: root.follows, nerdy,
+            threadScrolled: threadView.scrolled,
             // Whether niri has given the surface the size it asks for, so a picture of it
             // isn't taken while it still stands at the last.
             sized: surface.height === surface.implicitHeight,

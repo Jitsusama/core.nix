@@ -4277,9 +4277,10 @@ def test_super_s_line_follows_an_open_thread_by_ctrl_bracket_to_the_cell_begun_f
     """Ctrl+] in an open thread puts the line away and goes to the cell the void began for it.
 
     Joel: "things that spawn from the void that i can track and then dive into" (2026-12-05
-    16:11). The foot names the cell by its session's own title while typing, as Esc Ctrl+],
-    and once out of typing as Ctrl+]. The cell runs in no window the sandbox can reach, so
-    Go To says so, which shows the key went to it; raising a window is the desktop VM tests'.
+    16:11). The foot offers it while typing as Esc Ctrl+], and once out of typing as Ctrl+],
+    going to the cell by its session's own title, never the void's words. The cell runs in
+    no window the sandbox can reach, so Go To says so, which shows the key went to it;
+    raising a window is the desktop VM tests'.
     The launcher opens to say it by itself, which it does only once the line is down.
     """
     # Minutes before the cases either side of it, so its thread holds its own events alone.
@@ -4299,11 +4300,12 @@ def test_super_s_line_follows_an_open_thread_by_ctrl_bracket_to_the_cell_begun_f
     ]  # fmt: skip
     answers_written(key, clock, events)
 
-    def goes_to(keys: list[list[str]], pressed: str) -> bool:
-        return any(
-            one[0] == pressed and "Listening Quest" in one[1] and "Tern" not in one[1]
-            for one in keys
-        )
+    def goes_to(line: Json, pressed: str) -> bool:
+        """Whether the foot offers `pressed`, and it goes to the cell by its session's title."""
+        return [pressed, "follows it"] in line["footKeys"] and (line["follows"] or {}) == {
+            "address": "LISTEN",
+            "who": "Listening Quest",
+        }
 
     line = shell.ipc("line")
     shell.as_account(line)
@@ -4321,14 +4323,12 @@ def test_super_s_line_follows_an_open_thread_by_ctrl_bracket_to_the_cell_begun_f
         shell.launcher_until(
             lambda shown: (
                 (shown["line"]["thread"] or {}).get("key") == key
-                and goes_to(shown["line"]["footKeys"], "Esc Ctrl+]")
+                and goes_to(shown["line"], "Esc Ctrl+]")
             )
         )
         shell.send_key("esc")
         shell.launcher_until(
-            lambda shown: (
-                shown["line"]["mode"] == "normal" and goes_to(shown["line"]["footKeys"], "Ctrl+]")
-            )
+            lambda shown: shown["line"]["mode"] == "normal" and goes_to(shown["line"], "Ctrl+]")
         )
         since = shell.mark()
         shell.send_key("ctrl-bracketright")

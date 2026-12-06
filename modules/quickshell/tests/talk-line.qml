@@ -408,7 +408,7 @@ QtObject {
                 letGo: "{who} let it go", taken: "taken back", sent: "sent",
                 waiting: "waiting on {who}", void: "the void", picks: "picks a line",
                 opens: "opens it", back: "back to the lines", began: "{who} began from it",
-                goesTo: "goes to {who}" };
+                follows: "follows it" };
             const threaded = Object.assign(Said.begun("VOID", "is the fix in?", "is the fix in?",
                 when(20, 30)), { key: "2026-11-13 20:30" });
             const threadEvents = [
@@ -675,14 +675,26 @@ QtObject {
             // Go To's reach as Agents answers it, over a stand-in holding the void and two
             // sessions, one with no title.
             const heldHere = { VOID: { title: "Void Quest" },
-                LISTEN: { title: "Listening Quest" }, BARE: { title: "" } };
+                LISTEN: { title: "Listening Quest" }, BARE: { title: "" },
+                BLANK: { title: " \t" } };
             const agents = { isVoid: address => address === "VOID",
                 heldAt: address => heldHere[address] ?? null };
             Expect.same("Go To reaches a session still here by its title, never the void",
                 [Thread.reachedBy(null, "LISTEN"), Thread.reachedBy(agents, "VOID"),
                     Thread.reachedBy(agents, "GONE"), Thread.reachedBy(agents, "BARE"),
-                    Thread.reachedBy(agents, "LISTEN")],
-                [null, null, null, "BARE", "Listening Quest"]);
+                    Thread.reachedBy(agents, "BLANK"), Thread.reachedBy(agents, "LISTEN")],
+                [null, null, null, "BARE", "BLANK", "Listening Quest"]);
+            // Nowhere is null itself, as the view asks it, never undefined.
+            Expect.same("a thread that goes nowhere gives null",
+                String(Thread.followed("2026-11-13 20:30", [], hereAre([]))), "null");
+            // The journal says whether Go To took the key, by the address alone, and the
+            // launcher says a session gone by the press is gone.
+            Expect.same("the journal says the key went only where Go To took it",
+                [Thread.wentFor({ went: true }, "LISTEN"), Thread.wentFor({ went: false }, "A1"),
+                    Thread.wentFor(null, "B1")],
+                [{ said: "talk line: went from a thread to LISTEN", gone: false },
+                    { said: "talk line: couldn't go from a thread to A1", gone: false },
+                    { said: "talk line: couldn't go from a thread to B1", gone: true }]);
             // Go To's telling waits while the launcher is up, so the key is offered only in
             // an open thread with the launcher neither open nor opening.
             const launcherAt = (open, opening) => ({ open, opening });
@@ -692,23 +704,16 @@ QtObject {
                     Thread.followable({ key: "k" }, launcherAt(false, true)),
                     Thread.followable({ key: "k" }, launcherAt(false, false))],
                 [false, false, false, true]);
-            Expect.same("in a thread that follows somewhere, the foot says Ctrl+] goes there",
-                [footed({ threadOpen: true, typing: false, follows: "Delta Deploy" }),
-                    footed({ threadOpen: true, follows: "Your Honour's Brief" }),
-                    footed({ threadOpen: false, opens: true, follows: "Delta Deploy" })],
-                [[["-", "back to the lines"], ["Ctrl+]", "goes to Delta Deploy"]],
-                    [["Esc -", "back to the lines"], ["Esc Ctrl+]", "goes to Your Honour's Brief"]],
-                    [["\u21b5", "opens it"]]]);
-            // A session sets its own title, so the foot holds it to one line it has room for.
-            const named = follows => footed({ threadOpen: true, typing: false, follows })
-                .slice(-1)[0][1];
-            Expect.same("the foot names a long title by its first words, on one line",
-                [named("A Launcher That Fits Joel Brains"),
-                    named("A Launcher That Fits Joel's Brain and Every Machine"),
-                    named("Supercalifragilisticexpialidocious-and-more"), named("Two\nLines")],
-                ["goes to A Launcher That Fits Joel Brains",
-                    "goes to A Launcher That Fits Joel's\u2026",
-                    "goes to Supercalifragilisticexpialidoci\u2026", "goes to Two Lines"]);
+            // Its word is the key's own, as every key's is: the thread above says who began
+            // from the line or has it, and a name beside the other keys outgrows the foot.
+            Expect.same("in a thread that follows somewhere, the foot says Ctrl+] follows it",
+                [footed({ threadOpen: true, typing: false, follows: true }),
+                    footed({ threadOpen: true, follows: true }),
+                    footed({ threadOpen: true, follows: false }),
+                    footed({ threadOpen: false, opens: true, follows: true })],
+                [[["-", "back to the lines"], ["Ctrl+]", "follows it"]],
+                    [["Esc -", "back to the lines"], ["Esc Ctrl+]", "follows it"]],
+                    [["Esc -", "back to the lines"]], [["\u21b5", "opens it"]]]);
             Qt.exit(0);
         } catch (error) {
             Expect.fail(error.message);
