@@ -8499,7 +8499,10 @@ mod tests {
     }
 
     // A waiter whose turns can't all be opened says so once and waits on
-    // the rest; with none it can open, it takes none, saying so.
+    // the rest; with none it can open, it takes none, saying so. A turn
+    // is freed only once the waiter has said it waits, and that it
+    // waited is read from the turn it comes back with: the one freed,
+    // held, which nothing has before it is let go.
     #[test]
     fn a_waiter_waits_on_the_turns_that_open_and_says_of_the_rest() {
         let folder = tempfile::tempdir().expect("a folder");
@@ -8515,22 +8518,30 @@ mod tests {
             })
             .collect();
         let at = folder.path().to_owned();
+        let (waits, said_it_waits) = std::sync::mpsc::channel();
         let waiting = std::thread::spawn(move || {
             let mut said = Vec::new();
             let had = turn_in(&at, "to b", Open::Small, TURN_SAID_EVERY, &mut |line| {
+                let waits_now = line.contains("this waits its turn to send");
                 said.push(line);
+                if waits_now {
+                    let _ = waits.send(());
+                }
             });
-            (had.is_some(), said)
+            (had, said)
         });
-        std::thread::sleep(Duration::from_millis(300));
-        assert!(
-            !waiting.is_finished(),
-            "it didn't wait on the turns that open"
-        );
+        said_it_waits
+            .recv_timeout(Duration::from_secs(20))
+            .expect("the waiter said nothing of waiting while the turns that open were held");
         let_go(&held.remove(1));
         let (had, said) = waiting.join().expect("the waiter");
+        let freed = fs::File::open(folder.path().join("uplink-3")).expect("the turn freed");
         assert!(
-            had && said.len() == 2
+            had.is_some() && held_elsewhere(&freed),
+            "it didn't come back with the turn that opened"
+        );
+        assert!(
+            said.len() == 2
                 && said[0].contains("uplink-2")
                 && said[0].contains("waits on the other 2")
                 && said[1].contains("2 copies already go up")
@@ -8670,7 +8681,11 @@ mod tests {
     // while another holds it, saying so once, and takes it once it's free.
     // The turn is freed only once the waiter has said it waits, so the
     // test waits on what it says rather than on the clock: a waiter slow
-    // to start would find a turn freed after a fixed while free.
+    // to start would find a turn freed after a fixed while free. It says
+    // so before it waits, so that it waited is read from what it comes
+    // back with: the net's turn, held. The first's is unlocked and
+    // closed by then, and nothing has the turn before that, so one that
+    // said it waits and came back without waiting holds nothing.
     #[test]
     fn the_nets_copies_wait_on_the_nets_one_turn() {
         let folder = tempfile::tempdir().expect("a folder");
@@ -8683,20 +8698,21 @@ mod tests {
                 said.push(line);
                 let _ = waits.send(());
             });
-            (had.is_some(), said)
+            (had, said)
         });
         said_it_waits
             .recv_timeout(Duration::from_secs(20))
             .expect("a second of the net's copies said nothing while the first held the turn");
-        assert!(
-            !waiting.is_finished(),
-            "a second of the net's copies didn't wait on the first"
-        );
         let_go(&held);
         drop(held);
         let (had, said) = waiting.join().expect("the waiter");
+        let theirs = fs::File::open(folder.path().join(NET_TURN)).expect("the net's turn");
         assert!(
-            had && said.len() == 1 && said[0].contains("waits for the net's turn"),
+            had.is_some() && held_elsewhere(&theirs),
+            "a second of the net's copies came back without the net's turn"
+        );
+        assert!(
+            said.len() == 1 && said[0].contains("waits for the net's turn"),
             "the wait on the net's turn wasn't said once: {said:?}"
         );
         let elsewhere = folder.path().join("elsewhere");
@@ -9001,7 +9017,9 @@ mod tests {
     }
 
     // A large copy waits only on the turns open to it, so its line counts
-    // and names those alone, not the small copy holding the kept one.
+    // and names those alone, not the small copy holding the kept one. A
+    // turn is freed only once it has said that line: one slow to start
+    // would find a turn freed after a fixed while free, and say nothing.
     #[test]
     fn a_large_copys_wait_names_only_the_turns_open_to_it() {
         let folder = tempfile::tempdir().expect("a folder");
@@ -9010,14 +9028,18 @@ mod tests {
             holding(turn, about);
         }
         let at = folder.path().to_owned();
+        let (waits, said_it_waits) = std::sync::mpsc::channel();
         let waiting = std::thread::spawn(move || {
             let mut said = Vec::new();
             let had = turn_in(&at, "to b", Open::Large, TURN_SAID_EVERY, &mut |line| {
                 said.push(line);
+                let _ = waits.send(());
             });
             (had.is_some(), said)
         });
-        std::thread::sleep(Duration::from_millis(300));
+        said_it_waits
+            .recv_timeout(Duration::from_secs(20))
+            .expect("a large copy said nothing while every turn open to it was held");
         let_go(&held.remove(0));
         let (had, said) = waiting.join().expect("the waiter");
         let pid = std::process::id();
@@ -11733,12 +11755,9 @@ mod tests {
         assert!(wanted(&dir), "a held want wasn't counted");
         assert!(wanted(&dir), "a held want was taken away");
         drop(held);
-        // As a lender's file is, below, a want's lock can outlive it
-        // briefly in a child another test forked.
-        let since = Instant::now();
-        while wanted(&dir) && since.elapsed() < Duration::from_secs(5) {
-            thread::sleep(Duration::from_millis(20));
-        }
+        // A want let go takes its file away before the file closes, so
+        // none is left to find held, whatever a child another test
+        // forked still has open.
         assert!(!wanted(&dir), "a want let go was still counted");
         assert_eq!(
             fs::read_dir(&wants).unwrap().count(),
@@ -11768,10 +11787,14 @@ mod tests {
         // moment before it execs holds one only closed a little longer:
         // under load on 16 November that read as a lender still running.
         // Unlocked, it is free at once, and it is asked once, since each
-        // ask takes a free lender's file for a moment and closes it.
+        // ask takes a free lender's file for a moment and closes it. A
+        // copy of the open file stays open across the ask, as that
+        // child's does, so the unlock taken out fails here every run.
+        let beside = holding.try_clone().expect("a copy, as a forked run holds");
         holding.unlock().unwrap();
         drop(holding);
         assert!(!lends(dir.path()), "a lender that let go was taken to run");
+        drop(beside);
     }
 
     #[test]
