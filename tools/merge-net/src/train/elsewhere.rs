@@ -23,6 +23,9 @@
 //! removal together, so no gap opens between two runs. A ref no run
 //! follows, as where the cut merged no rider or no builder took the
 //! candidate, is taken back unless the train holds the right of way.
+//! A way out asks the remote once, under a push's bound, and a name
+//! that push didn't take away stays kept: the next run's push, or
+//! the next ride's beginning, reads what is up and takes it away.
 //!
 //! Each name is kept in `runs-up` in the train's folder before it is
 //! pushed. A train that was killed leaves its ref up, and the next
@@ -34,6 +37,10 @@
 //!
 //! Reading the refs, and holding one to its age by its name, is
 //! `ready`'s, in a change of its own: until then a ref holds nothing.
+//! A ref up proves nothing of who put it there, nor that a train
+//! goes: a train that was killed, or whose state folder was lost,
+//! leaves one nothing takes back. So a reader holds a ref only to
+//! the age its name gives, from its first version on.
 
 use std::collections::hash_map::RandomState;
 use std::fs;
@@ -41,6 +48,7 @@ use std::hash::BuildHasher;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use super::landing::one_line;
 use super::right_of_way::{self, Ended, Way};
 
 /// Git in the train's checkout: what it says, or why it failed.
@@ -103,16 +111,20 @@ fn stopped(why: &str) -> bool {
 }
 
 /// What is said of a push that failed as `why` says while the remote
-/// listed its refs. Where git itself failed it, the remote refused:
-/// the one failure no pause mends, said so that one line of the log
-/// tells it from a link that stalls.
-fn refused(why: String) -> String {
-    if stopped(&why) {
-        return why;
+/// listed its refs: git's words as one bounded line, as a remote
+/// words its refusal as it likes and the reason reaches each asker.
+/// Where git itself failed it, the remote refused: the one failure
+/// no pause mends, said so that one line of the log tells it from a
+/// link that stalls, with where to look.
+fn refused(why: &str) -> String {
+    let said = one_line(why);
+    if stopped(why) {
+        return said;
     }
     format!(
-        "{why}; the remote lists its refs and took no push of a ref under {RUNS}, so a train \
-         whose git may not write there can never cut"
+        "{said}; the remote lists its refs and took no push of a ref under {RUNS}, so a train \
+         whose git may not write there can never cut: look at the git config its unit runs \
+         under and its leave to write there"
     )
 }
 
@@ -180,6 +192,7 @@ pub(super) fn put_up(root: &Path, git: Git, base: &str, now: u64) -> Result<Stri
             if !stopped(&why) {
                 let _ = keep(root, &before);
             }
+            let (why, unread) = (one_line(&why), one_line(&unread));
             return Err(format!("{why}; nor could what is up be read: {unread}"));
         }
     };
@@ -210,7 +223,7 @@ pub(super) fn put_up(root: &Path, git: Git, base: &str, now: u64) -> Result<Stri
         held.push(name.clone());
     }
     let _ = keep(root, &held);
-    pushed.map(|()| name).map_err(refused)
+    pushed.map(|()| name).map_err(|why| refused(&why))
 }
 
 /// Do to the ref of the train under `root`, through `git`, what a run
@@ -225,10 +238,14 @@ pub(super) fn follow(root: &Path, ended: &Ended, git: Git) -> Option<String> {
     }
 }
 
-/// A stand-in for the red: every way out of a run reads what is up
-/// and pushes once more, as a ride's beginning does.
+/// Take back, through `git`, every ref the train under `root` has
+/// up, in one push and no more: the next run waits on a way out of
+/// the last, and so does a change that boards as a ride ends. What
+/// is said of names that push didn't take away, which stay kept:
+/// the next run's push takes them away, or the next ride's
+/// beginning (`sweep`).
 pub(super) fn take_back(root: &Path, git: Git) -> Option<String> {
-    taken_back(root, git, true)
+    taken_back(root, git, false)
 }
 
 /// As `take_back` at a ride's beginning, where nothing waits on the
@@ -240,8 +257,8 @@ pub(super) fn sweep(root: &Path, git: Git) -> Option<String> {
 
 /// Take back, through `git`, every ref the train under `root` has
 /// up, reading what is up once that is refused where `thorough`:
-/// what is said of one that couldn't be, which stays kept for the
-/// next ride there.
+/// what is said of names it couldn't, which stay kept. A name kept
+/// may never have gone up, so it isn't said to stand there.
 fn taken_back(root: &Path, git: Git, thorough: bool) -> Option<String> {
     let names = match kept(root) {
         Ok(names) => names,
@@ -277,9 +294,10 @@ fn taken_back(root: &Path, git: Git, thorough: bool) -> Option<String> {
         more => format!(" and {more} more"),
     };
     Some(format!(
-        "the train couldn't take {first}{more} back from the remote ({why}), so it stands \
-         there until the next ride here takes it back: `git push origin :{first}` takes it \
-         away"
+        "the train couldn't take {first}{more} back from the remote ({}), so each name stays \
+         kept for the next run or ride here to take back: `git push origin :{first}` takes \
+         it away",
+        one_line(&why)
     ))
 }
 

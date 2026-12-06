@@ -71,6 +71,7 @@
 
 use std::fs;
 use std::io::{self, Write};
+use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -687,17 +688,28 @@ pub fn ride(url: &str) -> Result<ExitCode, String> {
     ride_out(&root, || ride_from(&root, url), &git)
 }
 
-/// A stand-in for the red: a ride ends though a change boarded while
-/// its ref was taken back.
+/// Ride as `ride` does under `root`, and as each ride ends take the
+/// way out of a train that stops, its ref on the remote taken back
+/// through `git`. That asks the remote, for as long as a push's
+/// bound at worst, while the unit still goes and reads no riders: a
+/// change that boards meanwhile hears a train that goes and starts
+/// none. So where one is aboard once the ref is back, and the ride
+/// didn't fail, the train rides again rather than leave it aboard a
+/// train that ended.
 fn ride_out(
     root: &Path,
     mut ride: impl FnMut() -> Result<ExitCode, String>,
     git: &dyn Fn(&[&str]) -> Result<String, String>,
 ) -> Result<ExitCode, String> {
-    let ridden = ride();
-    right_of_way::run_ends(root);
-    way_by(root, &Ended::Otherwise, git);
-    ridden
+    loop {
+        let ridden = ride();
+        right_of_way::run_ends(root);
+        way_by(root, &Ended::Otherwise, git);
+        if ridden.is_err() || riders(root).is_empty() {
+            return ridden;
+        }
+        say!("merge-net: a change boarded as the ride ended, so the train rides on");
+    }
 }
 
 /// Begin a ride under `root`. A train that was killed left its right of
@@ -1590,16 +1602,19 @@ fn run_git(folder: &Path, arguments: &[&str]) -> Result<String, String> {
 fn run_git_within(within: &[&str], folder: &Path, arguments: &[&str]) -> Result<String, String> {
     let bound_then_git = within.iter().chain(&["git"]);
     let mut words = bound_then_git.copied();
-    let ran = Command::new(words.next().unwrap_or("git"))
+    let program = words.next().unwrap_or("git");
+    let ran = Command::new(program)
         .args(words)
         .arg("-C")
         .arg(folder)
         .args(arguments)
         .output()
-        .map_err(|error| format!("running git: {error}"))?;
+        .map_err(|error| format!("running {program}: {error}"))?;
     // `timeout` ends 124 where it stopped what it ran, and 137 where
-    // that took the kill.
-    let stopped = !within.is_empty() && matches!(ran.status.code(), Some(124 | 137));
+    // that took the kill. Killing, it is killed by the same signal
+    // itself, and then leaves no code at all.
+    let ended = (ran.status.code(), ran.status.signal());
+    let stopped = !within.is_empty() && matches!(ended, (Some(124 | 137), _) | (_, Some(9)));
     if ran.status.success() {
         Ok(String::from_utf8_lossy(&ran.stdout).trim().to_owned())
     } else if stopped {

@@ -26,6 +26,10 @@ fn a_change_that_boards_as_a_rides_ref_is_taken_back_is_ridden_for() {
         });
         let ride = || {
             rides.set(rides.get() + 1);
+            assert!(
+                rides.get() < 4,
+                "the train rode on after a ride that failed"
+            );
             match rides.get() {
                 1 => Ok(ExitCode::SUCCESS),
                 _ => Err("the ride after the first".to_owned()),
