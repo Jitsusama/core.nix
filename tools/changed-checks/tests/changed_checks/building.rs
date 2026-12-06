@@ -614,8 +614,9 @@ fn a_pushed_commit_is_built_on_the_lent_builder_and_anything_else_here() {
 
     let lent = "ssh-ng://lent?compress=true&ssh-key=/the/key\n";
     fs::write(offload.join("store"), lent).expect("written");
+    let differed = "the working tree differed from its commit when this run compared it";
     for (step, why, built) in [
-        ("clean", "the working tree differs from its commit", &here),
+        ("clean", differed, &here),
         (
             "pushed",
             "origin doesn't have fedcba987654; push it to build there",
