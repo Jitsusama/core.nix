@@ -621,3 +621,112 @@ fn two_chunks_are_evaluated_at_once() {
         .collect();
     assert_eq!(chunks, [40, 40, 10], "logged in their order: {}", runs[0]);
 }
+
+/// One chunk a side, so an evaluation meets only the other side's.
+const ONE_CHUNK: [&str; 2] = [
+    r#"{"a": "a.drv", "b": "b.drv"}"#,
+    r#"{"a": "a2.drv", "b": "b.drv"}"#,
+];
+
+/// A stand-in of one chunk a side on a machine with `available` GiB of
+/// memory free, and what a comparison there came to, run as nix-offload
+/// runs it on a builder made for the run where `builder` says so.
+fn one_chunk_a_side(test: &str, available: u64, builder: bool) -> (StandIn, std::process::Output) {
+    let stand_in = StandIn::new(test);
+    stand_in.checks("base", ONE_CHUNK[0]);
+    stand_in.checks("working", ONE_CHUNK[1]);
+    // Where the two go side by side each must meet the other, and where
+    // they go in turn neither may.
+    let told = if builder && available >= 24 {
+        "meet"
+    } else {
+        "apart"
+    };
+    fs::write(stand_in.path(told), "").expect("written");
+    let meminfo = stand_in.path("meminfo");
+    let kib = available * 1024 * 1024;
+    fs::write(&meminfo, format!("MemAvailable: {kib} kB\n")).expect("written");
+    let meminfo = meminfo.to_str().expect("a path as text").to_owned();
+    let mut told = vec![("CHANGED_CHECKS_MEMINFO", meminfo.as_str())];
+    if builder {
+        told.push(("CHANGED_CHECKS_HERE", "1"));
+    }
+    let ran = stand_in.run_told(&["--system", "x86_64-linux"], &told);
+    (stand_in, ran)
+}
+
+// On 6 December the train's run 10 evaluated its base for 135.5 s before
+// its tree's evaluation began, on a room with 300 GiB of memory free, and
+// runs 5 to 9 waited 464.7, 532.6, 489.9 and 178.8 s so, each after a
+// merge beside the run before gave main a tree no run had evaluated.
+#[test]
+fn on_a_builder_a_base_is_evaluated_beside_its_trees_other_checks() {
+    let (stand_in, ran) = one_chunk_a_side("base-beside", 64, true);
+
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    assert_eq!(text(&ran.stdout).lines().last(), Some("changed  a"));
+    let said = text(&ran.stderr);
+    assert!(
+        said.contains("evaluates the base beside the tree's other checks"),
+        "a run that went side by side didn't say so: {said}"
+    );
+    let runs = stand_in.runs();
+    assert_eq!(
+        evaluated(&runs[0]),
+        ["base", "tree"],
+        "the base's evaluation is noted first, as where it goes first: {}",
+        runs[0]
+    );
+    let phases: Vec<&str> = runs[0]["phases"]
+        .as_array()
+        .expect("its phases")
+        .iter()
+        .map(|phase| phase["of"].as_str().expect("a side"))
+        .collect();
+    assert_eq!(phases, ["base", "tree"], "each phase is timed as before");
+    assert!(
+        runs[0]["beside"]["peak"].is_u64(),
+        "the run's line doesn't say what the two held together: {}",
+        runs[0]
+    );
+    assert!(
+        said.contains("GiB at their most"),
+        "the run didn't say what the two held together: {said}"
+    );
+}
+
+#[test]
+fn a_base_goes_before_its_tree_where_two_evaluations_have_no_room_or_no_builder() {
+    // Each side takes two chunks at once whatever is free, and a chunk is
+    // given 6 GiB, so under 24 GiB the two would hold more than is there.
+    let (stand_in, ran) = one_chunk_a_side("base-before", 23, true);
+
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    let said = text(&ran.stderr);
+    assert!(
+        said.contains(
+            "evaluates the base before the tree, not beside it: 23.0 GiB of memory is \
+             available, under the 24 GiB two evaluations side by side are given room for"
+        ),
+        "a run short of memory didn't say why its base went first: {said}"
+    );
+    assert!(
+        stand_in.runs()[0]["beside"].is_null(),
+        "a run that went in turn logged that it went side by side"
+    );
+
+    // A person's machine shares its cores with their work, however much
+    // memory is free: a run there goes in turn, and has nothing to say.
+    let (stand_in, ran) = one_chunk_a_side("base-before-elsewhere", 64, false);
+
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    let said = text(&ran.stderr);
+    assert!(
+        !said.contains("beside") && !said.contains("GiB"),
+        "a run on a person's machine spoke of going side by side: {said}"
+    );
+    assert!(
+        stand_in.runs()[0]["beside"].is_null(),
+        "a run on a person's machine logged that it went side by side"
+    );
+}

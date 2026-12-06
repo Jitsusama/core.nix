@@ -110,6 +110,8 @@ esac
 /// evaluation of
 /// derivations waits for another to be under way beside it before
 /// answering, and fails if none comes within ten seconds. Once a test
+/// writes `apart`, an evaluation of derivations dwells a moment and fails
+/// if another is under way beside it then. Once a test
 /// writes `vm-beside-build`, the working tree's VM tests answer only once a
 /// build has begun, failing if none begins within ten seconds. Once a test
 /// writes `builds-meet`, a build waits for another under way beside it,
@@ -273,6 +275,13 @@ case "$5" in
         sleep 0.05
       done
       rmdir "$STAND_IN/evaluating.$$"
+    fi
+    if [ -e "$STAND_IN/apart" ]; then
+      mkdir "$STAND_IN/evaluating.$$"
+      sleep 0.3
+      beside=$(under_way)
+      rmdir "$STAND_IN/evaluating.$$"
+      if [ "$beside" -ge 2 ]; then echo "evaluated beside another" >&2; exit 1; fi
     fi
     if [ -e "$STAND_IN/vm-beside-build" ] && [ "$side" = working ]; then
       case "$5" in
