@@ -502,7 +502,8 @@ fn echoed(tell: &super::Tell) -> String {
     let words: String = tell
         .text
         .chars()
-        .map(|c| if breaks(c) { ' ' } else { c })
+        // REDMUT: a break in a line sent is said as it is
+        .map(|c| if breaks(c) { c } else { c })
         .collect();
     format!("{words} (to {})", plain(&tell.to))
 }
