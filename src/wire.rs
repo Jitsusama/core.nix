@@ -142,9 +142,9 @@ pub enum Request {
         document: Option<String>,
         /// Who asked, as the link's end handing the other machine's ask
         /// to this node says; absent where a client asks for itself.
-        /// It is logged with the ask, and decides nothing: said in any
-        /// shape but its own it is read as absent, never as an ask
-        /// that can't be read.
+        /// It is logged with the ask, and decides nothing: said as
+        /// JSON of any shape but its own it is read as absent, never
+        /// as an ask that can't be read.
         #[serde(
             default,
             deserialize_with = "asked_by",
@@ -991,9 +991,9 @@ pub struct AskedBy {
     pub by: String,
 }
 
-/// Reads who asked ([`AskedBy`]), or nobody where it is said in a
-/// shape this build doesn't read: it is for the log alone, so an ask
-/// is never refused for it.
+/// Reads who asked ([`AskedBy`]), or nobody where it is said as JSON
+/// of a shape this build doesn't read: it is for the log alone, so an
+/// ask is never refused for its shape.
 fn asked_by<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<AskedBy>, D::Error> {
     let said = serde_json::Value::deserialize(said)?;
     Ok(serde_json::from_value(said).ok())

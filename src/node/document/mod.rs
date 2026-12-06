@@ -51,7 +51,7 @@ use serde_json::Value;
 use tokio::sync::Semaphore;
 
 use super::hyphae::{self, Hyphae};
-use super::{Processes, Shared, asker, link_end};
+use super::{Processes, Shared, link_end};
 use crate::store::Store;
 use crate::wire::{AskedBy, Document, Hypha, Kept, Reply, Response};
 use crate::{daemon, forage};
@@ -106,9 +106,11 @@ const NAMED_MOST: usize = 64;
 
 /// How many lines a minute the log says with the names a link's end
 /// says asked, for each machine named. The other machine chooses who
-/// it says asked there, so what it can have written here is bounded
-/// by count, as a link's own log is, and its own count, so no machine
-/// takes another's lines.
+/// it says asked there, so the lines that carry a name it chose are
+/// bounded by count, as a link's own log is, and each machine by its
+/// own count, so none takes another's. Past them its asks are said as
+/// they were before a link's end said who asked, by the machine alone
+/// ([`Documents::told`]).
 const NAMED_A_MINUTE: usize = 30;
 
 /// The documents of the quests a store holds, each got by name.
@@ -188,11 +190,7 @@ impl Documents {
         let (reader, by) = (Arc::clone(&self), asker.clone());
         let read = move || {
             let _turn = turn;
-            match (named.as_ref(), &name) {
-                (None, Some(name)) => reader.got(&by, &quest, name),
-                (None, None) => reader.record(&by, &quest),
-                (named, name) => reader.answered((&by, named), &quest, name.as_deref()),
-            }
+            reader.answered((&by, named.as_ref()), &quest, name.as_deref())
         };
         let reading = tokio::task::spawn_blocking(read);
         let Ok(read) = tokio::time::timeout(self.patience, reading).await else {
@@ -214,6 +212,7 @@ impl Documents {
     /// When this node holds no such quest, when its hypha names no such
     /// document, when the document isn't text, and when the store can't
     /// be read now.
+    #[cfg(test)]
     pub(super) fn got(&self, asker: &str, quest: &str, name: &str) -> Result<Hypha, String> {
         self.answered((asker, None), quest, Some(name))
     }
@@ -225,6 +224,7 @@ impl Documents {
     ///
     /// When this node holds no such quest, and when the store can't be
     /// read now.
+    #[cfg(test)]
     pub(super) fn record(&self, asker: &str, quest: &str) -> Result<Hypha, String> {
         self.answered((asker, None), quest, None)
     }
@@ -844,10 +844,11 @@ impl<S: Store> Shared<S> {
     /// machine and session it says asked (`asked_by`) are written
     /// beside it as its word ([`Documents::told_named`]), each cut to
     /// one line of [`NAMED_MOST`] letters. Said by any asker that is
-    /// no link's end ([`Self::asks_as_a_links_end`]) they are dropped,
-    /// so no session is written of as a link's end is. They are for
-    /// the log alone: who is answered, and what, is the same with them
-    /// and without.
+    /// no link's end ([`Self::no_links_end_because`]) they are
+    /// dropped, so no session is written of as a link's end is, and
+    /// the log says why, once a minute as any line. They are for the
+    /// log alone: who is answered, and what, is the same with them and
+    /// without.
     pub(super) async fn hypha(
         &self,
         quest: String,
@@ -862,44 +863,62 @@ impl<S: Store> Shared<S> {
         let asker = crate::take::told::Asker::of(client, procs, None).to_string();
         let cut =
             |said: &str| -> String { (forage::one_line(said).chars().take(NAMED_MOST)).collect() };
-        let named = match asked_by {
-            Some(AskedBy { machine, by }) if self.asks_as_a_links_end().await => Some(AskedBy {
+        let unbelieved = match &asked_by {
+            Some(_) => self.no_links_end_because().await,
+            None => None,
+        };
+        if let Some(why) = &unbelieved {
+            let left = "names who asked, which this log leaves out";
+            (self.documents).told(format!("mycelium: {asker} {left}: {why}"));
+        }
+        let named = asked_by
+            .filter(|_| unbelieved.is_none())
+            .map(|AskedBy { machine, by }| AskedBy {
                 machine: cut(&machine),
                 by: cut(&by),
-            }),
-            _ => None,
-        };
+            });
         Arc::clone(&self.documents)
             .asked_for_one((asker, named), quest, name)
             .await
             .map(|hypha| Response::Hypha(Box::new(hypha)))
     }
 
-    /// Whether who asks is the end of a link, whose word of who asked
-    /// the log writes: a process of this node's own account that may
-    /// relay a start as a linked node's ([`asker::relays`]), which is
-    /// this node's own process, as the end of a link it dialled is, or
-    /// one judged the person's; and where no person works, where every
-    /// asker is judged an agent's, one that speaks for a link
-    /// ([`link_end::speaks_for_a_link`]) on a machine whose sessions
-    /// run as an account of their own, as the end of a link another
-    /// machine dialled does on a room. A session is none of these, so
-    /// what it says of who asked is never written. It errs towards no,
-    /// as that judgement does: an asker that can't be judged, and one
-    /// on a machine whose kernel proves no link's end, is no link's
-    /// end here.
-    async fn asks_as_a_links_end(&self) -> bool {
+    /// Why who asks is no end of a link, whose word of who asked the
+    /// log writes, in words its line can say, or nothing where it is
+    /// one. A link's end is a process of this node's own account that
+    /// is this node's own process, as the end of a link it dialled is;
+    /// or, where no person works and sessions run as an account of
+    /// their own, one that speaks for a link
+    /// ([`link_end::no_links_end_because`]), as the end of a link
+    /// another machine dialled does on a room. A session is neither,
+    /// so what it says of who asked is never written. It errs towards
+    /// no: where a person works a session runs as this node's account
+    /// and may shed every mark of what it is, so the end SSH started
+    /// there is believed no more than it, nor is any asker on a
+    /// machine whose kernel proves no link's end, as a Mac. Only an
+    /// asker on a room is judged, so an ask elsewhere waits on nothing
+    /// for it.
+    async fn no_links_end_because(&self) -> Option<String> {
         if self.client_user != Some(rustix::process::geteuid().as_raw()) {
-            return false;
+            return Some("it is no process of this node's account".to_owned());
         }
-        let Ok((by, claims)) = self.judged().await else {
-            return false;
+        let own = std::process::id();
+        if (self.client).is_some_and(|pid| u32::try_from(pid) == Ok(own)) {
+            return None;
+        }
+        if !self.processes.is_unattended() {
+            let why = "a person works here, where only this node's own process is believed";
+            return Some(why.to_owned());
+        }
+        if !self.starts_apart {
+            let why = "sessions here run as this node's account, so any could say it";
+            return Some(why.to_owned());
+        }
+        let Ok((_, claims)) = self.judged().await else {
+            return Some("it couldn't be judged".to_owned());
         };
         let (client, began) = (self.client, self.client_started);
-        asker::relays(client, by)
-            || (self.processes.is_unattended()
-                && self.starts_apart
-                && link_end::speaks_for_a_link(client, began, &claims, &self.processes))
+        link_end::no_links_end_because(client, began, &claims, &self.processes)
     }
 
     /// The document `name` of the quest `quest`, as `asker` asked this
