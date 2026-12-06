@@ -125,3 +125,54 @@ impl Asks {
         starts
     }
 }
+
+/// The ends a stand-in was asked, in order: the hold each named and
+/// whom it was asked for.
+pub(crate) type Ends = Arc<Mutex<Vec<(String, crate::hold::end::Asker)>>>;
+
+impl Asks {
+    /// Stands in for a link reaching `machine`, whose far end answers
+    /// each start asked of it as begun there, held as `held`, and each
+    /// end as ended within its grace, or refused with `refusing` where
+    /// it gives a why, and refuses anything else. What this answers
+    /// holds each end it was asked. The link stands for as long as
+    /// these asks do.
+    pub(crate) fn ending_as(&self, machine: &str, held: &str, refusing: Option<&str>) -> Ends {
+        let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let (mut asked, reaching) = self.reach(machine, there);
+        let ends = Ends::default();
+        let (kept, machine, begun) = (ends.clone(), machine.to_owned(), held.to_owned());
+        let refusing = refusing.map(str::to_owned);
+        tokio::spawn(async move {
+            while let Some(Ask { asked, answer }) = asked.recv().await {
+                let reply = match asked {
+                    Asked::Start(_) => Ok(Response::Started(crate::wire::Started {
+                        machine: machine.clone(),
+                        held: begun.clone(),
+                        folder: std::path::PathBuf::from("/world/trees/cut"),
+                        attach: Vec::new(),
+                    })),
+                    Asked::End { held, by } => {
+                        // Kept before it is answered, so the asker never
+                        // reads an answer to an end not kept yet.
+                        kept.lock()
+                            .unwrap_or_else(PoisonError::into_inner)
+                            .push((held.clone(), by));
+                        match &refusing {
+                            Some(why) => Err(why.clone()),
+                            None => Ok(Response::Ended {
+                                machine: machine.clone(),
+                                held,
+                                ending: crate::hold::end::Ending::Gently,
+                            }),
+                        }
+                    }
+                    _ => Err("only a start or an end is answered here".to_owned()),
+                };
+                let _ = answer.send(reply);
+            }
+            drop(reaching);
+        });
+        ends
+    }
+}

@@ -9272,7 +9272,12 @@ impl<S: Store> Shared<S> {
             }
             Request::Found { .. } => Err("what a receptor found is answered by `found`".to_owned()),
             Request::Sensed { .. } => Err("what a cell senses is answered by `sensed`".to_owned()),
-            Request::RoomSenses { .. } => Err("this node answers no room's senses yet".to_owned()),
+            Request::RoomSenses {
+                source,
+                units,
+                after,
+                ..
+            } => self.room_senses(&source, &units, after),
             Request::SensedWithin { .. } => Err("a cell's wait is answered by `serve`".to_owned()),
         }
     }
@@ -17349,15 +17354,17 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             reopens,
             hyphae,
             senses,
+            runs,
         }) = request
         {
             let carrier = shared.carries_hands().await;
             let taking = |hands| shared.take_hands_carried(&machine, hands, &carrier);
-            let said = link::carried::Carries {
-                reopens,
-                hyphae,
-                senses,
-            };
+            let said = link::carried::Carries::of([
+                (link::carried::Newer::Reopening, reopens),
+                (link::carried::Newer::Hypha, hyphae),
+                (link::carried::Newer::Senses, senses),
+                (link::carried::Newer::Run, runs),
+            ]);
             link::carried::to_link(&shared.asks, (&machine, said), lines, writing, taking).await;
             return;
         }
@@ -34471,8 +34478,13 @@ exec sleep 30 >/dev/null 2>&1
         stop(nodes).await;
     }
 
+    // Of two machines one dials the other, and until 6 December 2026
+    // only the one that dialled could ask the other to run. A run now
+    // crosses from the dialled end too, and the other end answers it
+    // as it answers any: here by refusing, since a link a node dialled
+    // is one no key proved to it.
     #[tokio::test]
-    async fn a_run_isnt_asked_of_the_machine_that_dialled() {
+    async fn a_run_asked_of_the_machine_that_dialled_crosses_and_is_answered_there() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let far_socket = dir.path().join("kestrel").join("work.sock");
         let near_socket = dir.path().join("skiff").join("work.sock");
@@ -34491,21 +34503,27 @@ exec sleep 30 >/dev/null 2>&1
         asks_as_person(&far_socket);
         // Nothing tells the test when kestrel's link has taken up what its
         // node asks of skiff, so it asks again every few milliseconds
-        // until the link answers rather than the node.
-        let why = tokio::time::timeout(PATIENCE, async {
+        // until the run is taken there rather than refused by the node.
+        let came = tokio::time::timeout(PATIENCE, async {
             loop {
                 let asked = run_through(far_socket.clone(), run_of("skiff", "echo ran")).await;
-                if let Err(why) = asked
-                    && why.contains("a run goes only where this machine dialled")
-                {
-                    break why;
+                if let Ok(came) = asked {
+                    break came;
                 }
                 tokio::time::sleep(Duration::from_millis(10)).await;
             }
         })
         .await
-        .expect("kestrel's ask of skiff is refused at the link skiff dialled");
-        assert!(why.contains("skiff"), "{why}");
+        .expect("kestrel's ask of skiff crosses the link skiff dialled");
+        assert_eq!(came.out, b"", "nothing ran");
+        assert_eq!(
+            came.ended,
+            Some(Ran::Failed(
+                "skiff runs only what is asked over a link its key proved, which this one isn't"
+                    .to_owned()
+            )),
+            "skiff's end answered it, and kestrel's asker hears what it said"
+        );
         stop([near, far]).await;
     }
 
@@ -51530,20 +51548,30 @@ esac
     /// sees s-weigh so two seconds in (round 000043, F6). Home places
     /// it for the person and for no agent, and this answers once the
     /// node does: once it serves the record that holds it.
+    ///
+    /// Its pi's process id is one no process has: the kernel gives
+    /// none past 4,194,304. The link's end these looks ask as is this
+    /// test's own process, by its real id, and a build's sandbox
+    /// numbers its processes from one, so a test binary that was
+    /// itself process 7005, the id this pi had, wrote its own stand-in
+    /// over and asked as a pi from then on: every look an agent's
+    /// until the wait gave up (train/5b81aec99bf7, 6 December 2026,
+    /// red twice; run so in a namespace of its own, it is red so).
     async fn keel_runs_in_the_agent_fence(store: &Memory, socket: &Path) {
+        const KEELS_PI: i32 = 7_000_005;
         let weighs = "QEST-20261108-OSPHT4";
         let mut quests = orchestrations();
         quests["quests"][1]["sessions"] = json!(["s-weigh", "s-keel"]);
         let beside = socket.with_file_name(".quests.json.new");
         fs::write(&beside, quests.to_string()).expect("written");
         fs::rename(&beside, socket.with_file_name("quests.json")).expect("renamed into place");
-        pi_runs(socket, 7005, UNFENCED);
-        holds_log(socket, 7005, "s-keel");
+        pi_runs(socket, KEELS_PI, UNFENCED);
+        holds_log(socket, KEELS_PI, "s-keel");
         let presence = json!({
             "session": "s-keel", "addresses": ["KEEL01"], "groups": [], "busy": false,
             "state": "listening", "at": jiff::Timestamp::now().to_string(),
             "quest": weighs, "fence": "fence",
-            "owner": {"pid": 7005, "startTicks": started_at(7005)},
+            "owner": {"pid": KEELS_PI, "startTicks": started_at(KEELS_PI)},
         });
         store.start_here("s-keel", presence, true);
         listed(socket.to_owned(), "s-keel").await;
