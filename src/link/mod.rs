@@ -33307,6 +33307,29 @@ mod tests {
         (proven, worker): (bool, bool),
         starts: Vec<Start>,
     ) -> (Vec<Reply>, Vec<crate::wire::Request>, bool) {
+        let by = if proven { Proof::Key } else { Proof::None };
+        arrivals_asked_proven(made_by, rooms, told, (by, worker), starts).await
+    }
+
+    /// What proves to skiff that the end asking it an arrival is tern.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum Proof {
+        /// The key tern's link came in by, pinned to its name.
+        Key,
+        /// Skiff's own dial of a line of its SSH file, which reached it.
+        Line,
+        /// Neither.
+        None,
+    }
+
+    /// As [`arrivals_asked_made`], tern proven to skiff as `by` says.
+    async fn arrivals_asked_proven(
+        made_by: MadeBy<'_>,
+        rooms: bool,
+        told: &[(&str, Value)],
+        (by, worker): (Proof, bool),
+        starts: Vec<Start>,
+    ) -> (Vec<Reply>, Vec<crate::wire::Request>, bool) {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let kept = dir.path().join("room");
         std::fs::create_dir_all(&kept).expect("its folder");
@@ -33341,8 +33364,13 @@ mod tests {
                 worker,
                 ..connection(reading, writing)
             };
+            let end = if by == Proof::Line {
+                dialled_by_a_line(end)
+            } else {
+                end
+            };
             let (shares, starting) = ((!unshared).then_some(shares), Some(starting));
-            if proven {
+            if by == Proof::Key {
                 let keyed = Proven {
                     by: member("skiff"),
                     far: "tern".to_owned(),
@@ -33375,6 +33403,52 @@ mod tests {
         let handed = std::iter::from_fn(|| handed.try_recv().ok()).collect();
         let marked = marks.takes_carry("tern", CARRIED).expect("its mark");
         (answers.into_values().collect(), handed, marked)
+    }
+
+    // KP0L6A's e736e820, 5 December 2026: a key proves only the room
+    // that dialled, so of two rooms one could ask the other an arrival
+    // and the other could ask it none. The room that dialled now takes
+    // its own dial of a line of its SSH file for proof, as it does for
+    // any other start of a sibling's (#1140).
+    #[tokio::test]
+    async fn a_sibling_rooms_arrival_is_let_over_a_line_this_room_dialled() {
+        let told = [("kestrel", told_to_skiff(jiff::SignedDuration::from_mins(5)))];
+        let asked = || vec![arrival("tern", "skiff", "s1")];
+        let made = MadeBy::Kept("kestrel");
+        let (answers, handed, marked) =
+            arrivals_asked_proven(made, true, &told, (Proof::Line, false), asked()).await;
+        assert!(
+            matches!(answers.as_slice(), [Ok(Response::Started(_))]),
+            "the room tern's line reached is let ask it: {answers:?}"
+        );
+        let [
+            crate::wire::Request::Relayed {
+                from,
+                start,
+                proven,
+            },
+        ] = handed.as_slice()
+        else {
+            panic!("skiff's node is asked the one start: {handed:?}");
+        };
+        assert_eq!(from, "tern", "as relayed from the room that asked");
+        assert!(*proven, "by a machine a pinned key proved");
+        assert!(
+            start.carries,
+            "marked the person's carry still: the word that lets it is its maker's"
+        );
+        assert!(marked, "with its handover marked");
+        // Nothing proved the end: no key it came in by, no line dialled.
+        let (answers, handed, marked) =
+            arrivals_asked_proven(made, true, &told, (Proof::None, false), asked()).await;
+        let unproven = "skiff starts no arrival for tern: nothing proved it is tern, neither \
+                        the key this link came in by nor this node's dial of a line of its \
+                        SSH file";
+        assert_eq!(answers, vec![Err(unproven.to_owned())]);
+        assert!(
+            handed.is_empty() && !marked,
+            "and nothing starts: {handed:?}"
+        );
     }
 
     // KP0L6A's a74e5f48, 5 December 2026: a room refused a sibling room
@@ -33552,7 +33626,8 @@ mod tests {
             (
                 vec![("kestrel", told_to_skiff(mins(5)))],
                 false,
-                "this link's key didn't prove it is tern",
+                "nothing proved it is tern, neither the key this link came in by nor this \
+                 node's dial of a line of its SSH file",
             ),
         ] {
             let asked = vec![arrival("tern", "skiff", "s1")];
