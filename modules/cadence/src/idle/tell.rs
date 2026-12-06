@@ -1526,14 +1526,23 @@ mod tests {
             "it was said again at the next such tick"
         );
         // The folder lists again, the session's own presence there and
-        // unreadable: it is left as it was found, and nothing is said.
+        // unreadable: it is left as it was found, and the journal is
+        // told whose.
         fs::create_dir(&presences).expect("the presences, back");
         fs::write(presences.join("s-9.json"), "{\"session\": \"s-").expect("half a presence");
         assert_eq!(
             (scratch.tick_over(&kept.to_string()), scratch.after("s-9")),
-            (Vec::new(), (1, Some(TICK - 300), None)),
+            (
+                vec![
+                    "cadence: a presence that is there can't be read for 1 kept in \
+                     idle.json (s-9), so what is kept of each is left as found while its \
+                     file stays unreadable."
+                        .to_owned()
+                ],
+                (1, Some(TICK - 300), None)
+            ),
             "a tick that couldn't read a session's own presence forgot its wake, counted \
-             it unread, or told the journal"
+             it unread, or didn't tell the journal whose"
         );
         // Listed and holding no presence of it, the folder is looked
         // at: this is the second tick running to miss it.

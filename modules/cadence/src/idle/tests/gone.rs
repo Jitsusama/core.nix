@@ -306,9 +306,9 @@ fn a_session_whose_own_presence_cant_be_read_is_left_as_it_was_found() {
             told.missed.len(),
             told.notes.len()
         ),
-        (1, 1, 0, 0, said),
+        (1, 1, 0, 0, said + 1),
         "two ticks that couldn't read its own presence forgot a session, counted it \
-         unread, or told the journal the folder couldn't be listed"
+         unread, or told the journal at neither tick or at both"
     );
     // Missed by a look, then unreadable: what the look counted stands,
     // neither added to nor begun anew.
@@ -329,6 +329,103 @@ fn a_session_whose_own_presence_cant_be_read_is_left_as_it_was_found() {
         emptied(&told),
         "a second look missed it while another's presence couldn't be read, and it is \
          kept still: {told:?}"
+    );
+}
+
+/// What the journal is told as a stretch of ticks that can't read a
+/// kept session's presence begins, one session being kept.
+const CANT_READ: &str = "cadence: a presence that is there can't be read for 1 kept in \
+     idle.json (s-1), so what is kept of each is left as found while its file stays \
+     unreadable.";
+
+#[test]
+fn each_stretch_a_kept_presence_cant_be_read_is_said_as_it_begins_and_once_a_day() {
+    // The folder lists and no presence in it reads: held and never
+    // said, such a mesh went quiet, where a tick that read none once
+    // told the journal so, and a file unreadable for good was never
+    // named.
+    let mut told = Told::default();
+    hearing(&mut told, &stepped_from(NOW - IDLE_FOR));
+    let from = NOW + 3600;
+    let said = told.notes.len();
+    let day = from + MISSED_AT_MOST;
+    for now in [from, from + 300, day - 1, day, day + 300] {
+        seen_but(&mut told, &[], "s-1", now);
+    }
+    assert_eq!(
+        (
+            told.woken.len(),
+            told.unread.len(),
+            told.missed.len(),
+            told.unreadable
+        ),
+        (1, 0, 0, Some((from, day))),
+        "a day of ticks that couldn't read its presence dropped a session, counted it \
+         unread, or kept no stretch"
+    );
+    // A look that finds no file of it ends the stretch, and the next
+    // is said as it begins.
+    seen(&mut told, &[other()], day + 600);
+    let ended = told.unreadable;
+    seen_but(&mut told, &[other()], "s-1", day + 900);
+    let since: Vec<&str> = told.notes.iter().skip(said).map(String::as_str).collect();
+    assert_eq!(
+        (ended, since),
+        (
+            None,
+            vec![
+                CANT_READ,
+                "cadence: a presence still can't be read for 1 kept in idle.json (s-1), 24 h \
+                 after the first tick that couldn't read one, so what is kept of each is \
+                 still left as found.",
+                CANT_READ
+            ]
+        ),
+        "the journal isn't told of each stretch a kept presence can't be read as it \
+         begins and once each day it lasts"
+    );
+}
+
+#[test]
+fn a_listing_cut_short_beside_sessions_it_read_counts_nobody_unread() {
+    // The listing failed part-way, having read another session: judged
+    // blind only where it read none, such a tick counted the rest
+    // unread, and two running forgot them.
+    let mut told = Told::default();
+    hearing(&mut told, &stepped_from(NOW - IDLE_FOR));
+    let from = NOW + 3600;
+    let said = told.notes.len();
+    for now in [from, from + 300] {
+        reread(&mut told);
+        told.blind.folder = Some(BARRED.to_owned());
+        watch(&[other()], &mut told, now);
+    }
+    assert_eq!(
+        (
+            told.woken.len(),
+            told.unread.len(),
+            told.missed.get("s-1"),
+            told.notes.len() - said
+        ),
+        (1, 0, Some(&(from + 300)), 1),
+        "two listings cut short beside a session they read forgot one they didn't \
+         reach, counted it unread, or said the stretch at neither or at both"
+    );
+}
+
+#[test]
+fn a_stretch_met_with_the_clock_set_back_begins_anew_at_that_tick() {
+    let mut told = Told::default();
+    hearing(&mut told, &stepped_from(NOW - IDLE_FOR));
+    let from = NOW + 3600;
+    let said = told.notes.len();
+    unlisted(&mut told, &[from, from - 7200]);
+    let since: Vec<&str> = told.notes.iter().skip(said).map(String::as_str).collect();
+    assert_eq!(
+        (told.unlisted, since),
+        (Some((from - 7200, from - 7200)), vec![CANT_LIST, CANT_LIST]),
+        "a stretch kept from a moment ahead of the clock was dated ahead, said as \
+         still lasting, or withheld"
     );
 }
 

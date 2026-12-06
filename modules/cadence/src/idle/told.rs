@@ -343,6 +343,17 @@ pub struct Told {
         skip_serializing_if = "Option::is_none"
     )]
     pub unlisted: Option<(i64, i64)>,
+    /// While any session kept above has a presence that is there and
+    /// can't be read: the first tick to find one so, and the last to
+    /// tell the journal, in seconds; none once a tick that listed the
+    /// folder finds none. Said as `unlisted` is, as it begins and once
+    /// a day it lasts (see `cant_read`).
+    #[serde(
+        default,
+        deserialize_with = "stretch",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub unreadable: Option<(i64, i64)>,
     /// What this tick couldn't look at, given by whoever listed the
     /// presences, and taken by `gone`: none, where nothing says so.
     #[serde(skip)]
@@ -356,6 +367,31 @@ pub struct Told {
     /// record forgotten with why, and each line withheld, once a spell.
     #[serde(skip)]
     pub notes: Vec<String>,
+}
+
+/// When the stretch a line is said of began, where one is due at
+/// `now`: `kept` is its first tick and the last to say it, or none
+/// where it begins at this one. No line is due within a day of the
+/// last, and a moment kept ahead of `now`, as a clock set back leaves,
+/// begins the stretch at this tick.
+fn due_since(kept: Option<(i64, i64)>, now: i64) -> Option<i64> {
+    match kept {
+        Some((_, said)) if (0..MISSED_AT_MOST).contains(&now.saturating_sub(said)) => None,
+        Some((since, _)) if since <= now => Some(since),
+        _ => Some(now),
+    }
+}
+
+/// `names` as a note says them: the first `NAMED_AT_MOST`, and a count
+/// of the rest.
+fn named(names: &[&str]) -> String {
+    let more = names.len().saturating_sub(NAMED_AT_MOST);
+    let said = names[..names.len() - more].join(", ");
+    if more > 0 {
+        format!("{said} and {more} more")
+    } else {
+        said
+    }
 }
 
 impl Told {
@@ -424,7 +460,8 @@ impl Told {
     /// folder might be unreadable. A session whose own presence file is
     /// there and can't be read is left as it was found too, its day
     /// not begun anew, while the file stays so: the tick looked, and
-    /// couldn't see that one. And the day's end takes only a session a
+    /// couldn't see that one, which the journal is told (see
+    /// `cant_read`). And the day's end takes only a session a
     /// tick that could look had missed before: begun at a tick that
     /// couldn't, with no tick for a day after, it took one at the first
     /// tick back to read others and not it, which one presence being
@@ -449,17 +486,17 @@ impl Told {
         let kept = unseen.len();
         let mut gone = BTreeMap::new();
         let (mut unread, mut missed) = (BTreeMap::new(), BTreeMap::new());
+        let mut held = Vec::new();
         for session in unseen {
             let before = self.missed.get(&session).copied();
             let counted = self.unread.get(&session).copied();
-            if blind.folder.is_some() || blind.sessions.contains(&session) {
+            if blind.folder.is_some() {
                 unread.extend(counted.map(|from| (session.clone(), from)));
-                let first = if blind.folder.is_some() {
-                    Some(now)
-                } else {
-                    before
-                };
-                missed.extend(first.map(|first| (session, first)));
+                missed.insert(session, now);
+            } else if blind.sessions.contains(&session) {
+                unread.extend(counted.map(|from| (session.clone(), from)));
+                missed.extend(before.map(|first| (session.clone(), first)));
+                held.push(session);
             } else {
                 let first = before.filter(|first| *first <= now).unwrap_or(now);
                 let (twice, from) = found_twice(counted, now);
@@ -478,17 +515,16 @@ impl Told {
         self.unread = unread;
         self.missed = missed;
         self.cant_list(blind.folder.as_deref(), kept, now);
+        if blind.folder.is_none() {
+            self.cant_read(&held, now);
+        }
         let asked: Vec<&str> = gone
             .keys()
             .filter(|session| self.woken.contains_key(*session))
             .map(|session| plain(session))
             .collect();
         if !asked.is_empty() {
-            let more = asked.len().saturating_sub(NAMED_AT_MOST);
-            let mut names = asked[..asked.len() - more].join(", ");
-            if more > 0 {
-                names = format!("{names} and {more} more");
-            }
+            let names = named(&asked);
             self.notes.push(format!(
                 "cadence: the wake of each of these is forgotten, its presence unread: \
                  {names}. One read again is asked anew."
@@ -513,12 +549,8 @@ impl Told {
             return;
         }
         let why: String = why.chars().take(WHY_AT_MOST).collect();
-        let since = match self.unlisted {
-            Some((_, said)) if (0..MISSED_AT_MOST).contains(&now.saturating_sub(said)) => {
-                return;
-            }
-            Some((since, _)) if since <= now => since,
-            _ => now,
+        let Some(since) = due_since(self.unlisted, now) else {
+            return;
         };
         self.unlisted = Some((since, now));
         self.notes.push(if since == now {
@@ -532,6 +564,43 @@ impl Told {
                 "cadence: the presence folder still can't be listed ({why}), {} h after \
                  the first tick that couldn't, so none of the {kept} kept in idle.json \
                  is counted unread.",
+                now.saturating_sub(since) / 3600
+            )
+        });
+    }
+
+    /// Keeps whether the tick at `now`, which listed the presence
+    /// folder, found the presence of any of `held`, sessions kept here,
+    /// there and unreadable, and tells the journal of a stretch of such
+    /// ticks as it begins and once a day it lasts, naming them. Held
+    /// and never said, a mesh whose every presence stopped reading went
+    /// quiet, where a tick that read none once said so, and one file
+    /// unreadable for good kept its session's wake with no line to
+    /// find it by. A tick that couldn't list the folder leaves the
+    /// stretch as it found it, and never calls this.
+    fn cant_read(&mut self, held: &[String], now: i64) {
+        if held.is_empty() {
+            self.unreadable = None;
+            return;
+        }
+        let Some(since) = due_since(self.unreadable, now) else {
+            return;
+        };
+        self.unreadable = Some((since, now));
+        let count = held.len();
+        let each: Vec<&str> = held.iter().map(|session| plain(session)).collect();
+        let names = named(&each);
+        self.notes.push(if since == now {
+            format!(
+                "cadence: a presence that is there can't be read for {count} kept in \
+                 idle.json ({names}), so what is kept of each is left as found while its \
+                 file stays unreadable."
+            )
+        } else {
+            format!(
+                "cadence: a presence still can't be read for {count} kept in idle.json \
+                 ({names}), {} h after the first tick that couldn't read one, so what is \
+                 kept of each is still left as found.",
                 now.saturating_sub(since) / 3600
             )
         });
