@@ -519,6 +519,73 @@ again
   || fail "a check that left a process holding its error stream held it $((SECONDS - began)) s: ${said}"
 rm "${work}/leaves"
 
+# With away set, a switch naming what it spares goes once each account
+# with a manager running has a mark saying its word, written at least its
+# seconds ago, and its checks don't wait; a mark too new, saying another
+# word, missing, a link or from the clock's future waits, as does an
+# account without one. Its journal line opens with what let it go.
+away_set() {
+  cat > "${settings}" << EOF
+{"spares": ["niri.service"], "sparesSlices": [], "handsOver": [],
+ "waitsWhile": [{"command": ["${BASH}", "-c", "exit \$(cat ${work}/check)"],
+   "why": "apps are pressed"}],
+ "away": {"mark": "away", "says": "away", "seconds": 600}}
+EOF
+}
+away_set
+printf 'would restart the following units: niri.service\n' > "${work}/system-said"
+: > "${work}/user-said"
+now=$(date +%s)
+long=$((now - 700))
+for account in 1000 1001; do
+  echo away > "${work}/run/${account}/away"
+  touch -d "@${long}" "${work}/run/${account}/away"
+done
+run
+[[ ${answer} == 1 ]] || fail "a switch restarting niri.service waited after ten minutes away: ${said}"
+grep -q "switch to ${work}/new-${count} goes, as no key or pointer came for 600 s, though it would stop or restart niri.service" "${journal}" \
+  || fail "the journal didn't say being away let it go: $(< "${journal}")"
+echo 0 > "${work}/check"
+run
+[[ ${answer} == 0 && ${said} == *"apps are pressed"* ]] || fail "being away let it go past a check saying wait: ${said}"
+echo 1 > "${work}/check"
+touch -d "@$((now - 100))" "${work}/run/1001/away"
+run
+[[ ${answer} == 0 && ${said} == *"which it spares, and a key or pointer came within 600 s by account 1001's away"* ]] \
+  || fail "a mark written 100 s ago let it go: ${said}"
+touch -d '+1 hour' "${work}/run/1001/away"
+run
+[[ ${answer} == 0 && ${said} == *"came within 600 s"* ]] || fail "a mark from the clock's future let it go: ${said}"
+echo here > "${work}/run/1001/away"
+touch -d "@${long}" "${work}/run/1001/away"
+run
+[[ ${answer} == 0 && ${said} == *"1001's away says here, not away"* ]] || fail "a mark saying here let it go: ${said}"
+rm "${work}/run/1001/away"
+run
+[[ ${answer} == 0 && ${said} == *"account 1001 has no away"* ]] || fail "an account with no mark let it go: ${said}"
+echo away > "${work}/away-elsewhere"
+touch -d "@${long}" "${work}/away-elsewhere"
+ln -s "${work}/away-elsewhere" "${work}/run/1001/away"
+run
+[[ ${answer} == 0 && ${said} == *"account 1001 has no away"* ]] || fail "a mark that is a link let it go: ${said}"
+rm "${work}/run/1001/away" "${work}/run/1000/away"
+# A mark named with a slash, or seconds that aren't whole, isn't read.
+sed -i 's|"mark": "away"|"mark": "../away"|' "${settings}"
+run
+[[ ${answer} == 0 && ${said} == *"its settings don't hold"* ]] || fail "a mark named with a slash was read: ${said}"
+away_set
+sed -i 's|"seconds": 600|"seconds": 0.5|' "${settings}"
+run
+[[ ${answer} == 0 && ${said} == *"its settings don't hold"* ]] || fail "seconds that aren't whole were read: ${said}"
+# Nobody at the machine, the journal says that is what let it go.
+rm "${work}/run/1000/someone-at-the-machine"
+run
+[[ ${answer} == 1 ]] || fail "nobody at the machine, with away's settings unread, it ended ${answer}"
+grep -q "switch to ${work}/new-${count} goes, as nobody is at the machine" "${journal}" \
+  || fail "the journal didn't say nobody there let it go: $(< "${journal}")"
+touch "${work}/run/1000/someone-at-the-machine"
+plain
+
 # A kept list from the clock's future is read again.
 touch -d '+1 hour' "${work}/cache/"while-here-*
 printf 'would restart the following units: niri.service\n' > "${work}/system-said"

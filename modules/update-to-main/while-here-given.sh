@@ -4,8 +4,8 @@
 # script and settings a NixOS machine gives it hold what it reads, its
 # path filled in with jq's and its test for someone there with the store's,
 # its shell parsing, and the settings holding the spared unit, no spared
-# slice, the shell handing itself over and no waits. It ends 1 on the
-# first that doesn't hold, saying which.
+# slice, the shell handing itself over, no waits and no away mark. It
+# ends 1 on the first that doesn't hold, saying which.
 #
 # Usage: while-here-given.sh TEST READER HERE SCRIPT GIVEN
 set -euo pipefail
@@ -23,7 +23,7 @@ if grep -q '@here@' "${script}" || ! grep -q "^UPDATE_TO_MAIN_RUNTIME=\${runtime
 fi
 "${BASH}" -n "${script}"
 jq -e '.spares == ["niri.service"] and .sparesSlices == [] and .handsOver == ["quickshell.service"]
-  and .waitsWhile == []' "${given}" >/dev/null || {
+  and .waitsWhile == [] and .away == null' "${given}" >/dev/null || {
 	said=$(<"${given}")
 	echo "the settings a machine gives it don't hold what it reads: ${said}" >&2
 	exit 1
