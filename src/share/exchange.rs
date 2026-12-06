@@ -24865,4 +24865,40 @@ mod tests {
             assert_eq!(names, [MADE_BY], "{left:?}: nothing is left beside it");
         }
     }
+
+    // The same finding: where no maker is kept, any end whose hello
+    // says its way in releases this machine is kept as it, and the
+    // log said nothing of whose word that was.
+    #[test]
+    fn the_log_says_which_end_is_first_kept_as_a_machines_maker() {
+        let skiff = Machine::new("skiff");
+        let kept_since = |since: usize| -> Vec<String> {
+            let said = crate::lines::said();
+            let said = said[since..].iter();
+            said.filter(|line| line.contains("is kept as the machine that made this one"))
+                .cloned()
+                .collect()
+        };
+        let before = crate::lines::said().len();
+        for (says, another) in [("osprey", None), ("osprey", None), ("tern", Some("osprey"))] {
+            assert_eq!(
+                skiff.places.made_by(says).expect("kept or read"),
+                another.map(str::to_owned),
+                "{says} says it made skiff"
+            );
+        }
+        let said = kept_since(before);
+        assert!(
+            said.len() == 1 && said[0].starts_with("osprey is kept"),
+            "said once, as its record is first written: {said:?}"
+        );
+        fs::write(skiff.places.state.join(MADE_BY), "").expect("its record emptied");
+        let before = crate::lines::said().len();
+        assert_eq!(skiff.places.made_by("tern").expect("kept"), None);
+        let said = kept_since(before);
+        assert!(
+            said.len() == 1 && said[0].starts_with("tern is kept") && said[0].contains("empty"),
+            "and again where it is written over an empty one, saying so: {said:?}"
+        );
+    }
 }
