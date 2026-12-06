@@ -531,6 +531,7 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
             .map(str::to_owned),
         owner: None,
         starter_quest: None,
+        made_by: None,
         attach: None,
         host: said.hosted["host"].as_str().map(str::to_owned),
         conversation: said.hosted["conversation"].as_str().map(str::to_owned),

@@ -5919,7 +5919,8 @@ fn claims(sessions: &[Session]) -> impl Iterator<Item = (&str, &str)> {
 
 /// `sessions` named as this node's book of `starts` names them: the cell
 /// that started each, the title its start gave it, the owner its asker
-/// named and the quest its starter worked on, by its machine and hold.
+/// named, the quest its starter worked on and who its asker said asked
+/// for its cell, by its machine and hold.
 /// The book names the starts this node was asked, on this machine or
 /// relayed to another; past it, a session elsewhere keeps the starter
 /// its own machine's book told the link, and its window's name. A hold
@@ -5942,6 +5943,7 @@ fn named_by_book(sessions: &mut [Session], starts: &starts::Starts) {
         session.title = naming.title.or(session.title.take());
         session.owner = naming.owner;
         session.starter_quest = naming.quest;
+        session.made_by = naming.made_by.map(Box::new);
     }
 }
 

@@ -88,6 +88,14 @@ pub enum Intent {
     Pivot,
 }
 
+/// Who a record says asked for its session's cell, read as a start
+/// reads it ([`crate::wire::Maker::or_none`]).
+fn maker_or_none<'de, D: serde::Deserializer<'de>>(
+    said: D,
+) -> Result<Option<Box<crate::wire::Maker>>, D::Error> {
+    crate::wire::Maker::or_none(said).map(|maker| maker.map(Box::new))
+}
+
 /// A session as its presence says it stands. Only the machine it runs on
 /// writes its presence, and only that machine can say whether it lives.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -157,6 +165,18 @@ pub struct Session {
     /// cell's own presence said, where the same book keeps one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub starter_quest: Option<String>,
+    /// Who its start's asker said asked for its cell, a cell or the
+    /// person, where the same book keeps one: a word, not a proof, to
+    /// be drawn and never weighed. One a later build says in a shape
+    /// this one can't read is read as none, so it costs a reader the
+    /// word and not the record. Kept apart from the record, since few
+    /// sessions have one and each record held pays for its room.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "maker_or_none"
+    )]
+    pub made_by: Option<Box<crate::wire::Maker>>,
     /// The words that join it from a terminal on this machine, when it
     /// is held, or in a pi host, and its machine is in reach. They are
     /// the node's own, to be run as given, but for a session in a pi

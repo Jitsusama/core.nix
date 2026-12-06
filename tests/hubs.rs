@@ -55,10 +55,14 @@ const GROWTH: realm::Growth = realm::Growth {
 /// The most the realm's holders may hold once read, in bytes. It was
 /// 17,357,480 measured in a release build in a Nix sandbox on 28
 /// November 2026, and a copy of each presence's subjects kept while the
-/// holders are read held 19,409,256. Set halfway to that, lower than
-/// the peak plus 10%. Set at the flake's rustc 1.99.0 and `serde_json`
-/// 1.0.154, and measured again when either moves.
-const REALM_READ_AT_MOST: usize = 18_380_000;
+/// holders are read held 2,051,776 more. It was 18,477,480 on 6
+/// December 2026, once a session's record named who asked for its cell,
+/// which cost 16 bytes a cell of it. Set at what the hubs once made may
+/// hold ([`REALM_AT_MOST`]), since what is read is held until they are,
+/// which such a copy would still be far past. Set at the flake's rustc
+/// 1.99.0 and `serde_json` 1.0.154, and measured again when either
+/// moves.
+const REALM_READ_AT_MOST: usize = 18_560_000;
 
 /// The most the realm's hubs may hold once made, in bytes. It was
 /// 17,880,556 measured as the holders were, and a copy of each subject
