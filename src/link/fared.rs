@@ -15,8 +15,9 @@
 //! A word goes in a task of its own, one at a time, so a node slow
 //! to answer holds back none of the link's frames: what is judged
 //! meanwhile gathers, and goes in the next. A word the node doesn't
-//! take is lost, and with it only what it said, of which the node
-//! then tells nobody, as before; the next waits [`SAID_AGAIN_AFTER`].
+//! take is lost, save what it said was sent or there, which waits
+//! for the next; of a line it said only as held back the node then
+//! tells nobody, as before. The next waits [`SAID_AGAIN_AFTER`].
 //! An end with nothing to say still says so each [`SAID_EVERY`], so
 //! its node knows it stands, and says again then of each line it
 //! still holds back, since the node counts a word only that long.
@@ -28,6 +29,15 @@
 //! once a word is taken it puts back the mark it found, if the mark
 //! is still its own. The log says once each way its node takes no
 //! word, and once that it takes them again.
+//!
+//! One word must not come late: that a line this end said it held
+//! back was sent since, or is there, since its node would tell the
+//! sender meanwhile that no link sent it. So the end marks that it
+//! stands apart before that frame goes, and keeps the mark until a
+//! word that says so is taken; its node counts no word of a line
+//! held back that is older than the mark. It marks so too, for
+//! [`LOST_FOR`], where a bound made it drop such a word or forget
+//! a line it said it held back.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
@@ -58,6 +68,11 @@ const WORD_MOST: usize = 512;
 /// node tells nobody of.
 const WAITING_MOST: usize = 4096;
 
+/// How long an end that dropped at a bound what might take back a
+/// line held back keeps its mark: longer than its node counts a word
+/// of such a line.
+const LOST_FOR: Duration = Duration::from_secs(3 * super::KEEP_EVERY.as_secs());
+
 /// What the node answered a word: that it took it, or why not.
 pub(super) type Answer = Result<(), Unasked>;
 
@@ -82,6 +97,14 @@ pub(super) struct Fared {
     said: Option<Instant>,
     /// When the next may go, after one the node didn't take.
     again: Option<Instant>,
+    /// The lines of the word that is out.
+    out: Vec<(String, Fare)>,
+    /// Whether a line said as held back was sent or is there since,
+    /// and no word that could say so is out or taken yet.
+    unsaid: bool,
+    /// When a bound last made this end drop what might take back a
+    /// line held back, or forget one it said it held back.
+    lost: Option<Instant>,
     /// Why the node took no word since it last took one, each kind
     /// told once.
     told: BTreeSet<Unasked>,
@@ -116,6 +139,9 @@ impl Fared {
             taken: false,
             said: None,
             again: None,
+            out: Vec::new(),
+            unsaid: false,
+            lost: None,
             told: BTreeSet::new(),
             marked: None,
             answers,
@@ -127,34 +153,62 @@ impl Fared {
     /// unless its id says it was sent longer ago than a node notes
     /// of ([`store::NOTED_WITHIN`]) from `wall`, as a catch-up's
     /// are, or it is said as held back within half [`SAID_EVERY`].
-    pub(super) fn note(&mut self, id: &str, fare: Fare, wall: i64) {
+    /// Whether the end must mark at once that it stands apart
+    /// ([`Self::stand_apart`]): the line was said as held back and
+    /// fared better since, or a bound made this forget what might
+    /// say so.
+    pub(super) fn note(&mut self, id: &str, fare: Fare, wall: i64) -> bool {
         let now = Instant::now();
         let near = |sent: i64| sent.abs_diff(wall) <= store::NOTED_WITHIN.unsigned_abs();
         if !store::folders::sent_at(id).is_some_and(near) {
-            return;
+            return false;
         }
+        let mut marks = false;
         if fare == Fare::Held {
             let lately = |said: &Instant| now.duration_since(*said) < SAID_EVERY / 2;
             if self.held.get(id).is_some_and(lately) {
-                return;
+                return false;
             }
-            if self.held.len() >= WAITING_MOST {
+            if self.held.len() >= WAITING_MOST && !self.held.contains_key(id) {
                 self.held.pop_first();
+                self.lost = Some(now);
+                marks = true;
             }
             self.held.insert(id.to_owned(), now);
-        } else {
-            self.held.remove(id);
+        } else if self.held.remove(id).is_some() {
+            self.unsaid = true;
+            marks = true;
         }
+        self.wait(id, fare, now) || marks
+    }
+
+    /// Puts among what waits that the line `id` fared as `fare`,
+    /// unless what waits of it says more, dropping the oldest at
+    /// [`WAITING_MOST`]; whether what was dropped said more than
+    /// that its line was held back, which may be what takes back a
+    /// word the node counts.
+    fn wait(&mut self, id: &str, fare: Fare, now: Instant) -> bool {
         match self.waiting.get_mut(id) {
             Some(waits) if weight(*waits) >= weight(fare) => {}
             Some(waits) => *waits = fare,
             None => {
-                if self.waiting.len() >= WAITING_MOST {
-                    self.waiting.pop_first();
-                }
+                let full = self.waiting.len() >= WAITING_MOST;
+                let dropped = full.then(|| self.waiting.pop_first()).flatten();
                 self.waiting.insert(id.to_owned(), fare);
+                if dropped.is_some_and(|(_, fared)| fared != Fare::Held) {
+                    self.lost = Some(now);
+                    return true;
+                }
             }
         }
+        false
+    }
+
+    /// Whether nothing this end knows could have its node count a
+    /// word of a line held back that fared better since: none such
+    /// waits unsaid, and no bound made it forget one lately.
+    fn covered(&self) -> bool {
+        !self.unsaid && self.lost.is_none_or(|lost| lost.elapsed() >= LOST_FOR)
     }
 
     /// Says what waits to the node, in a task of its own, unless a
@@ -178,6 +232,10 @@ impl Fared {
             };
             lines.push(line);
         }
+        if self.waiting.is_empty() {
+            self.unsaid = false;
+        }
+        self.out.clone_from(&lines);
         self.saying = true;
         self.said = Some(now);
         let node = self.node.clone();
@@ -194,12 +252,15 @@ impl Fared {
 
     /// Keeps what the node answered a word, at `wall`: one it took
     /// puts back the mark this end found as it marked that it stands
-    /// apart, and one it didn't marks that it does, on `store`. The
+    /// apart, unless a mark must stand still ([`Self::covered`]),
+    /// and one it didn't marks that it does, on `store`, and has
+    /// what it said was sent or there wait for the next. The
     /// log says why the node took none, the first time it takes none
     /// that way since it last took one, and that it takes them again.
     pub(super) fn answered(&mut self, answer: Answer, store: &impl Store, wall: i64) {
         self.saying = false;
         self.taken = answer.is_ok();
+        let out = std::mem::take(&mut self.out);
         let machine = self.machine.clone();
         let marked = match answer {
             Ok(()) => {
@@ -210,10 +271,21 @@ impl Fared {
                          {machine} again, so it tells of those the link holds back"
                     );
                 }
-                self.unmark(store)
+                if self.covered() {
+                    self.unmark(store)
+                } else {
+                    Ok(())
+                }
             }
             Err(why) => {
-                self.again = Some(Instant::now() + SAID_AGAIN_AFTER);
+                let now = Instant::now();
+                self.again = Some(now + SAID_AGAIN_AFTER);
+                for (id, fare) in out {
+                    if fare != Fare::Held {
+                        self.wait(&id, fare, now);
+                        self.unsaid = true;
+                    }
+                }
                 if self.told.insert(why) {
                     said!(
                         "mycelium: this machine's node took no word of how lines fare with \
@@ -232,15 +304,16 @@ impl Fared {
     }
 
     /// Marks on `store`, at `wall`, that this end stands apart from
-    /// its node, unless the node took its last word and it isn't
-    /// `leaving`: its last word as it leaves may not be heard.
+    /// its node, unless the node took its last word, no mark must
+    /// stand still ([`Self::covered`]) and it isn't `leaving`: its
+    /// last word as it leaves may not be heard.
     pub(super) fn stand_apart(
         &mut self,
         store: &impl Store,
         wall: i64,
         leaving: bool,
     ) -> io::Result<()> {
-        if self.taken && !leaving {
+        if self.taken && !leaving && self.covered() {
             return Ok(());
         }
         self.mark(store, wall)
@@ -251,6 +324,8 @@ impl Fared {
     fn mark(&mut self, store: &impl Store, wall: i64) -> io::Result<()> {
         let found = store.apart_until();
         let before = match self.marked {
+            // Marked already in this millisecond, the least a mark tells.
+            Some((mine, _)) if found == Some(mine) && mine >= wall => return Ok(()),
             Some((mine, before)) if found == Some(mine) => before,
             _ => found,
         };

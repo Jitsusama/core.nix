@@ -9190,7 +9190,7 @@ impl<S: Store> Shared<S> {
                 self.with_makes_marked(self.as_carried(self.as_heard(self.machines()))),
             )),
             Request::Builders => Ok(Response::Builders(self.builders.builders())),
-            Request::Fared(word) => self.fared(word),
+            Request::Fared(_) => Err("how lines fared is answered by `fared`".to_owned()),
             Request::StartedBy(held) => {
                 let sessions = self.lock().state.sessions();
                 let starters = self.starts.starters().but_shared(claims(&sessions));
@@ -17206,6 +17206,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Sprout(asked)) => shared.sprout(asked).await,
         Ok(Request::Fork(asked)) => shared.fork(asked).await.into(),
         Ok(Request::Places {}) => shared.places().await.into(),
+        Ok(Request::Fared(word)) => shared.fared(word).await.into(),
         Ok(Request::Hypha { quest, document }) => shared.hypha(quest, document).await.into(),
         Ok(Request::Steer {
             address,

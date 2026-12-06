@@ -917,17 +917,28 @@ The lines are:
    The link never waits on its node: one word is out at a time, its
    answer is waited on five seconds, and what moves meanwhile goes
    in the next, of 4,096 lines at most, the oldest dropped. A word
-   the node doesn't take is lost, and the next goes ten seconds on.
-   The node answers `"Noted"` only to a process that holds its
-   claim on `machine` as it asks, open and locked whole, as the
-   kernel says of the process at the socket's other end and nothing
-   in the word does; any other is refused, and the node's log says
-   so once an hour at most. It notes a line sent or there as a link
-   of its own would, and takes the link as its own for a line that
-   end said it held back within two minutes, while the process
-   that said so holds the claim still and started when it had: so
-   the sender of a line the end held back is told as above, by
-   what else the node knows. Nothing is read from what an end
+   the node doesn't take is lost, but for what it said was sent or
+   there, which the next says again, and the next goes ten seconds
+   on. The node answers `"Noted"` only to a process that may speak
+   as a link's end at all, as one that relays a start must, which
+   no session's or fenced one is, and that holds its claim on
+   `machine` as it asks, open and locked whole, where the kernel
+   names the claim's own file in the lock it says is held: both as
+   the kernel says of the process at the socket's other end, and
+   nothing in the word does. Any other is refused, and the node's
+   log says so once an hour at most. It notes a line sent or there
+   as a link of its own would, and takes the link as its own for a
+   line that end said it held back within two minutes, while the
+   process that said so holds the claim still and started when it
+   had: so the sender of a line the end held back is told as above,
+   by what else the node knows. An end that sends a line it said it
+   held back, or hears its far end holds it, writes `.apart` before
+   that frame goes and until its node takes a word that says so,
+   and the node counts no word of a line held back from before the
+   time `.apart` holds: so the word that it was sent, come late,
+   never has its sender told that no link sent it. The end writes
+   `.apart` so for three minutes too where a bound made it drop
+   such a word. Nothing is read from what an end
    didn't say: a line it named in no word is told of to nobody
    while that end said anything since two minutes before the line
    was sent, as under `.apart`, and a word that comes once a line

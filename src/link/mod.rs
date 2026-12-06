@@ -10129,10 +10129,14 @@ impl<S: Store> End<S> {
     }
 
     /// Notes how the line `id` fared with the other end, for an end
-    /// apart from its node to say to it.
+    /// apart from its node to say to it, marking at once that it
+    /// stands apart where its node may count an earlier word of the
+    /// line that this one takes back ([`fared::Fared::note`]).
     fn fared(&mut self, id: &str, fare: Fare) {
-        if let Some(fared) = &mut self.fared {
-            fared.note(id, fare, now());
+        if let Some(fared) = &mut self.fared
+            && fared.note(id, fare, now())
+        {
+            self.stands_apart(false);
         }
     }
 
