@@ -1,8 +1,9 @@
 //! What keeps Slack from being read for cells, and that each is said
 //! once and shows on the receptor as failing: Slack stopping a round or
-//! asking to be left alone, a sign-in of another workspace than the
-//! machine names or one Slack refuses, and a node that won't say what
-//! is wanted or take what was found.
+//! asking to be left alone, Slack reading none of what is wanted, a
+//! sign-in of another workspace than the machine names or one Slack
+//! refuses, and a node that won't say what is wanted or take what was
+//! found.
 
 use super::*;
 
@@ -14,6 +15,19 @@ fn once_slack_stops_a_round_what_was_read_is_handed_on_and_it_is_left_alone() {
                  slack/harbour/channels/C3\n\
                  slack/harbour/mentions/U0\n";
     let sensing = Sensing::started("stops", &stand_in, wants);
+    until("the stop was never said in the journal", || {
+        sensing.journalled("<4>Slack stopped a round of reading for cells") > 0
+    });
+    let rounds = times(&stand_in.heard(), "client.counts");
+    until("the daemon made no more rounds", || {
+        times(&stand_in.heard(), "client.counts") >= rounds + 2
+    });
+    assert_eq!(
+        sensing.journalled("Slack wouldn't read with this sign-in"),
+        0,
+        "one fault of Slack's own is no word on the unit, which rests nowhere: {}",
+        sensing.kept("journal")
+    );
     // Long enough for the rest after a stop to end and Slack to stop
     // the next round too.
     until("Slack was never asked again after its rest", || {
@@ -49,12 +63,6 @@ fn once_slack_stops_a_round_what_was_read_is_handed_on_and_it_is_left_alone() {
         sensing.kept("journal")
     );
     assert_eq!(
-        sensing.journalled("Slack wouldn't read with this sign-in"),
-        0,
-        "a fault of Slack's own is no word on the unit, which rests nowhere: {}",
-        sensing.kept("journal")
-    );
-    assert_eq!(
         states(&sensing),
         BTreeSet::from(["failing".to_owned()]),
         "while Slack stops the reading for cells, the receptor says itself failing"
@@ -65,6 +73,69 @@ fn once_slack_stops_a_round_what_was_read_is_handed_on_and_it_is_left_alone() {
         "one unit Slack answers badly kept the rest from their turns",
         || sensing.found().len() == 3,
     );
+    // And it rests as one Slack won't read does, so the rounds after
+    // read the others without meeting it, and the receptor reads again.
+    let heard = stand_in.heard();
+    let (rounds, read) = (
+        times(&heard, "client.counts"),
+        times(&heard, "channel=C2&limit=1 "),
+    );
+    until("the daemon made no more rounds", || {
+        times(&stand_in.heard(), "client.counts") >= rounds + 8
+    });
+    let heard = stand_in.heard();
+    assert!(
+        times(&heard, "channel=C2&limit=1 ") >= read + 6,
+        "one unit Slack keeps faulting on held the others to a read each time its \
+         rest ended: {heard:?}"
+    );
+    assert_eq!(
+        times(&heard, "channel=C1&limit=1 "),
+        2,
+        "passed over, it is asked nothing of while it rests: {heard:?}"
+    );
+    until("the receptor never said it reads again", || {
+        states(&sensing).contains("reading")
+    });
+    assert_eq!(
+        sensing.journalled("1 Slack wouldn't read with this sign-in"),
+        1,
+        "and it is counted as one Slack won't read, said once: {}",
+        sensing.kept("journal")
+    );
+}
+
+#[test]
+fn a_daemon_whose_every_unit_slack_wont_read_says_itself_failing() {
+    let stand_in = StandIn::new(planted);
+    // A channel the sign-in can't read, and a thread of it.
+    let wants = "slack/harbour/channels/C9\n\
+                 slack/harbour/channels/C9/1796490000.000100\n\
+                 slack/quay/channels/C2\n";
+    let sensing = Sensing::started("unread", &stand_in, wants);
+    until("the round was never said in the journal", || {
+        sensing.journalled("<4>cells sense 3 units of Slack, none read for the node") > 0
+    });
+    let said = sensing.asked("say");
+    until("the receptor was never said", || {
+        sensing.asked("say") >= said + 3
+    });
+    assert_eq!(
+        sensing.journalled(
+            "<4>cells sense 3 units of Slack, none read for the node: 1 of no unit read \
+             here, 2 Slack wouldn't read with this sign-in"
+        ),
+        1,
+        "that nothing wanted is read is said once, with why: {}",
+        sensing.kept("journal")
+    );
+    assert_eq!(
+        states(&sensing),
+        BTreeSet::from(["failing".to_owned()]),
+        "a daemon that reads nothing a cell wants never says it reads, so the cell's \
+         wait shows on the node's networks"
+    );
+    assert_eq!(sensing.asked("found"), 0, "and nothing is handed on");
 }
 
 #[test]

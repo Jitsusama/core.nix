@@ -171,6 +171,26 @@ fn grouped(line: &str) -> String {
     }
 }
 
+/// The planted Slack, but listing the group's direct message lettered
+/// as a channel is, `C7`, among its channels, with a message waiting
+/// in it said after the mention in a channel: what Slack's own word
+/// for the conversation says is a group's direct message all the same.
+fn misfiled(line: &str) -> String {
+    let said = planted(line);
+    if line.contains("client.counts") {
+        said.replace(
+            r#""channels": ["#,
+            &concat!(
+                r#""channels": [{"id": "C7", "has_unreads": true, "mention_count": 1,"#,
+                r#""latest": "DIRECT_AT", "last_read": "1796400000.000100"}, "#
+            )
+            .replace("DIRECT_AT", DIRECT_AT),
+        )
+    } else {
+        said
+    }
+}
+
 /// Slack with nothing unread, eight channels the person has never read
 /// and a message in every channel it is asked the history of.
 fn quiet(line: &str) -> String {
@@ -594,7 +614,40 @@ fn slack_is_asked_nothing_for_a_cell_while_no_cell_wants_anything() {
 }
 
 #[test]
-fn what_waits_on_the_person_costs_slack_no_read_of_its_own() {
+fn a_conversation_slack_lists_as_a_channel_and_says_is_direct_is_read_for_no_cell() {
+    let stand_in = StandIn::new(misfiled);
+    let sensing = Sensing::started("misfiled", &stand_in, WANTS);
+    let three_wait = line(
+        "slack/harbour/mentions/U0",
+        serde_json::json!({"waiting": 3, "latest": MENTION_AT, "where": "C4"}),
+    );
+    until(
+        "what waits was never told with the channel's message",
+        || sensing.found().contains(&three_wait),
+    );
+    let rounds = sensing.asked("wants");
+    until("the daemon made no more rounds", || {
+        sensing.asked("wants") >= rounds + 8
+    });
+    let heard = stand_in.heard();
+    assert!(
+        !read_for_a_cell(&heard, "C7"),
+        "the list Slack files a conversation in is one word, and its history is read \
+         for a cell only on two: {heard:?}"
+    );
+    let found = sensing.found();
+    assert!(
+        !found
+            .iter()
+            .any(|line| line.contains("\"C7\"")
+                || line.contains(DIRECT_AT) && line.contains("mentions")),
+        "nor is a message waiting in it told of by its stamp or its place, though it \
+         is the newest: {found:?}"
+    );
+}
+
+#[test]
+fn what_waits_on_the_person_costs_slack_one_ask_of_what_a_conversation_is_once() {
     // Rounds enough that what waits was handed on in many of them.
     const ROUNDS: usize = 12;
     let stand_in = StandIn::new(planted);
@@ -619,11 +672,23 @@ fn what_waits_on_the_person_costs_slack_no_read_of_its_own() {
         0,
         "a machine saying no word asks no node what its cells want"
     );
+    let mut more = asked_in(&stand_in.heard(), ROUNDS).unwrap_or_default();
+    for asked in asked_in(&plain.heard(), ROUNDS).unwrap_or_default() {
+        let at = more.iter().position(|line| *line == asked);
+        let at =
+            at.unwrap_or_else(|| panic!("{asked} was asked by the daemon telling no cell alone"));
+        more.remove(at);
+    }
     assert_eq!(
-        asked_in(&stand_in.heard(), ROUNDS),
-        asked_in(&plain.heard(), ROUNDS),
+        more.len(),
+        1,
         "over as many rounds, a daemon telling a cell what waits asks Slack what one \
-         telling no cell does, ask for ask"
+         telling no cell does and one thing more: {more:?}"
+    );
+    assert!(
+        more[0].contains("conversations.info?channel=C4 "),
+        "what sort the conversation of the newest message waiting is, once, before it \
+         is told of as a channel's: {more:?}"
     );
     assert_eq!(
         sensing.found(),
@@ -653,6 +718,54 @@ fn a_mention_said_before_the_daemon_started_is_counted_and_never_told_as_the_new
         counted,
         "a message that waited before the daemon started is one more waiting, and a \
          daemon started again steps no cell back to it"
+    );
+}
+
+#[test]
+fn a_conversation_slack_wont_say_the_sort_of_is_asked_what_it_is_once() {
+    // More rounds than a unit Slack wouldn't read rests.
+    const ROUNDS: usize = 30;
+    let stand_in = StandIn::new(planted);
+    // One Slack says no sort of, one it says it can't find, and a
+    // channel read beside them.
+    let wants = "slack/harbour/channels/C6\n\
+                 slack/harbour/channels/C8\n\
+                 slack/harbour/channels/C8/1796490000.000100\n\
+                 slack/harbour/channels/C3\n";
+    let sensing = Sensing::started("unsaid", &stand_in, wants);
+    until("neither was ever asked what it is", || {
+        let heard = stand_in.heard();
+        times(&heard, "conversations.info?channel=C6 ") > 0
+            && times(&heard, "conversations.info?channel=C8 ") > 0
+    });
+    let rounds = times(&stand_in.heard(), "client.counts");
+    until("the daemon made no more rounds", || {
+        times(&stand_in.heard(), "client.counts") >= rounds + ROUNDS
+    });
+    let heard = stand_in.heard();
+    assert_eq!(
+        (
+            times(&heard, "conversations.info?channel=C6 "),
+            times(&heard, "conversations.info?channel=C8 ")
+        ),
+        (1, 1),
+        "an id a cell chose that Slack won't sort costs the person's sign-in one ask, \
+         whatever rests end meanwhile and however many units name it: {heard:?}"
+    );
+    assert!(
+        !read_for_a_cell(&heard, "C6") && !read_for_a_cell(&heard, "C8"),
+        "and nothing of either is read for a cell: {heard:?}"
+    );
+    assert_eq!(
+        sensing.journalled("3 Slack wouldn't read with this sign-in"),
+        1,
+        "each unit of them is counted as one Slack wouldn't read: {}",
+        sensing.kept("journal")
+    );
+    assert_eq!(
+        states(&sensing),
+        BTreeSet::from(["reading".to_owned()]),
+        "while the channel beside them is read, the receptor says it reads"
     );
 }
 
@@ -710,11 +823,23 @@ fn slack_is_asked_of_six_units_a_round_and_each_gets_its_turn() {
             "C{channel} never had its turn: {heard:?}"
         );
     }
-    assert_eq!(
-        times(&heard, "conversations.info"),
-        0,
-        "a channel Slack lists as one is asked nothing more of: {heard:?}"
-    );
+    for channel in 1..=8 {
+        let asked = |what: &str| {
+            heard
+                .iter()
+                .position(|heard| heard.line.contains(&format!("{what}?channel=C{channel}")))
+        };
+        assert_eq!(
+            times(&heard, &format!("conversations.info?channel=C{channel} ")),
+            1,
+            "C{channel} is asked what it is once, though Slack lists it as a channel: \
+             {heard:?}"
+        );
+        assert!(
+            asked("conversations.info") < asked("conversations.history"),
+            "and before anything of it is read for a cell: {heard:?}"
+        );
+    }
     until("the receptor was never said", || sensing.asked("say") >= 3);
     assert_eq!(
         states(&sensing),
