@@ -11,7 +11,8 @@ use crate::reads::{self, Reads, Touched};
 /// The flake's lock.
 pub const LOCK: &str = "flake.lock";
 
-/// Whether the change from `base` to the working tree at `root` reaches
+/// Whether the change from `base` to `to`, a commit or, when none, the
+/// working tree at `root`, reaches
 /// nothing the record at `at` says the base's VM tests read: no when
 /// there's no record, it was made from another tree, or git can't say.
 pub fn untouched(at: &Path, root: &str, base: &str, to: Option<&str>) -> bool {

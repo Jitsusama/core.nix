@@ -1,6 +1,6 @@
 //! A build sent to the lent builder, in a checkout that moves under
-//! the run: what is built there is the commit the run compared, or
-//! nothing.
+//! the run: what is built there is the commit the run compared, and
+//! nothing where the run compared no commit.
 
 use std::fs;
 
@@ -23,14 +23,18 @@ fn sent_each(stand_in: &StandIn) -> Vec<String> {
 // a check built alone is sent minutes to an hour after the comparison.
 // Read afresh at each build, that commit was whatever the checkout had
 // become: a run that compared one commit passed on a build of another,
-// under the names the first one's comparison chose. A checkout no
-// longer at the commit compared is sent nowhere: the check is built
-// here, at the commit the run compared, and the run says why.
+// under the names the first one's comparison chose. So every send
+// names the commit the run compared. And since the run evaluated at
+// that commit and the builder fetches it from origin, a checkout that
+// has moved to another commit and been worked in since costs the run
+// no send: built here, each such check took this machine a build the
+// lent builder is there to spare it.
 #[test]
-fn a_checkout_that_moved_since_the_comparison_is_built_here_at_the_commit_compared() {
+fn a_checkout_that_moved_and_changed_since_the_comparison_is_sent_the_commit_compared() {
     let stand_in = kept_as_files("lending-head-moved", &["new"]);
     lent_a_builder(&stand_in);
     fs::write(stand_in.path("head-once-sent"), "0000111122223333aaaa\n").expect("written");
+    fs::write(stand_in.path("dirty-once-sent"), "").expect("written");
     let invalid = format!("{}\n", stand_in.path("n.drv").display());
     fs::write(stand_in.path("invalid"), invalid).expect("written");
 
@@ -38,27 +42,21 @@ fn a_checkout_that_moved_since_the_comparison_is_built_here_at_the_commit_compar
 
     let said = text(&ran.stderr);
     assert!(ran.status.success(), "{said}");
+    let sent = sent_each(&stand_in);
+    assert!(
+        sent.iter()
+            .all(|flake| flake == "github:someone/thing/fedcba9876543210fedc"),
+        "a build was sent at a commit the run didn't compare: {sent:?}"
+    );
     assert_eq!(
-        sent_each(&stand_in),
-        ["github:someone/thing/fedcba9876543210fedc"],
-        "a build was sent at a commit the run didn't compare: {said}"
-    );
-    let repo = stand_in.path("repo");
-    let pinned = format!(
-        " git+file://{}?rev=fedcba9876543210fedc#checks.x86_64-linux.new\n",
-        repo.display()
-    );
-    let built = stand_in.built();
-    assert!(
-        built.lines().count() == 1 && built.starts_with(BUILT) && built.ends_with(&pinned),
-        "the check wasn't built here at the commit the run compared: {built}"
+        (sent.len(), stand_in.built(), said.contains("building here")),
+        (2, String::new(), false),
+        "a check was built here though origin has the commit the run compared: {said}"
     );
     assert!(
-        said.contains(
-            "changed-checks: building here, since the working tree is at 000011112222 now, \
-             not at fedcba987654, the commit this run compared\n"
-        ),
-        "why the check was built here wasn't said: {said}"
+        !stand_in.path("clean").exists()
+            && fs::read_to_string(stand_in.path("head")).is_ok_and(|head| head.starts_with("0000")),
+        "the checkout neither moved nor changed under the run, so the case showed nothing"
     );
 }
 
@@ -76,15 +74,26 @@ fn a_tree_that_had_changes_when_compared_is_sent_nowhere_once_it_is_its_commit()
     let lent = "ssh-ng://lent?compress=true&ssh-key=/the/key\n";
     fs::write(offload.join("store"), lent).expect("written");
     fs::write(stand_in.path("clean-once-built"), "").expect("written");
+    let invalid = format!("{}\n", stand_in.path("n.drv").display());
+    fs::write(stand_in.path("invalid"), invalid).expect("written");
 
     let ran = stand_in.run(&BUILDING);
 
     let said = text(&ran.stderr);
     assert!(ran.status.success(), "{said}");
+    let built = stand_in.built();
     assert_eq!(
-        (sent_each(&stand_in), stand_in.built().lines().count()),
+        (sent_each(&stand_in), built.lines().count()),
         (Vec::new(), 2),
         "a tree the run compared with changes in it was sent at a commit: {said}"
+    );
+    let as_it_stands = format!(
+        " git+file://{}#checks.x86_64-linux.new\n",
+        stand_in.path("repo").display()
+    );
+    assert!(
+        built.starts_with(BUILT) && built.ends_with(&as_it_stands) && !built.contains("?rev="),
+        "a tree compared with changes in it was built at a commit once it was one: {built}"
     );
     let why = "changed-checks: building here, since the working tree differed from its commit \
                when this run compared it\n";

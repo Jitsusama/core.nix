@@ -14,6 +14,7 @@ mod evaluating;
 mod keeping;
 mod lending;
 mod obtaining;
+mod pinning;
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -44,7 +45,10 @@ fn starting() -> MutexGuard<'static, ()> {
 /// by tree does, git gives `tree.<commit>`'s, or one of the commit's own;
 /// the change from the base
 /// is `diff`, and the base holds the paths `based` lists. A commit's
-/// `flake.lock` is `lock.<commit>`, once a test writes it.
+/// `flake.lock` is `lock.<commit>`, once a test writes it. The commit a
+/// clean tree is holds what the tree does: the change to it is `diff`
+/// too, a folder is in it where the tree has one, and its lock is the
+/// tree's. Each change asked for is kept in `diffs`, from and to.
 const GIT: &str = r#"#!/bin/sh
 case "$1" in
   rev-parse)
@@ -75,11 +79,19 @@ case "$1" in
           cat "$STAND_IN/tree.$commit" 2>/dev/null || echo "tree-of-$commit"
         else cat "$STAND_IN/tree" 2>/dev/null || echo basetree; fi ;;
       diff)
-        if [ -n "$7" ]; then cat "$STAND_IN/diff.between" 2>/dev/null
+        echo "$6 ${7:-the tree}" >> "$STAND_IN/diffs"
+        if [ -n "$7" ] && [ "$7" != fedcba9876543210fedc ]; then
+          cat "$STAND_IN/diff.between" 2>/dev/null
         else cat "$STAND_IN/diff" 2>/dev/null; fi ;;
-      cat-file) grep -qxF "${5#*:}" "$STAND_IN/based" 2>/dev/null ;;
+      cat-file)
+        case "$5" in
+          fedcba9876543210fedc:*) [ -d "$STAND_IN/repo/${5#*:}" ] ;;
+          *) grep -qxF "${5#*:}" "$STAND_IN/based" 2>/dev/null ;;
+        esac ;;
       show)
         case "$4" in
+          fedcba9876543210fedc:flake.lock)
+            cat "$STAND_IN/repo/flake.lock" 2>/dev/null || exit 128 ;;
           *:flake.lock) cat "$STAND_IN/lock.${4%%:*}" 2>/dev/null || exit 128 ;;
           *) cat "$STAND_IN/quarantine.json" 2>/dev/null || exit 128 ;;
         esac ;;
@@ -88,7 +100,9 @@ esac
 "#;
 
 /// nix as changed-checks asks it: a side's checks by name, then their
-/// derivations, the base's being any flake at a revision; and a build,
+/// derivations, the base's being any flake at a revision but the commit
+/// a clean tree is, which is the working side's; each flake it was
+/// asked to evaluate is kept in `evaluated`; and a build,
 /// which it records, and which fails when it names a check `failing` lists,
 /// saying `failing.said` as its log. It refuses an evaluation through its evaluation
 /// cache, which two at once would find busy. Once a test writes `meet`, an
@@ -205,8 +219,12 @@ case "$5" in
 esac
 [ "$5" = builtins.currentSystem ] && { echo "asked Nix for this machine's system" >&2; exit 1; }
 [ "$6" = --no-eval-cache ] || { echo "evaluated through the cache" >&2; exit 1; }
+echo "$3" >> "$STAND_IN/evaluated"
 side=working
-case "$3" in *'?rev='*|path:*) side=base ;; esac
+case "$3" in
+  *'?rev=fedcba9876543210fedc#'*) ;;
+  *'?rev='*|path:*) side=base ;;
+esac
 under_way() { find "$STAND_IN" -maxdepth 1 -name 'evaluating.*' | wc -l; }
 case "$5" in
   builtins.attrNames) cat "$STAND_IN/$side-names.json" ;;
@@ -251,7 +269,9 @@ esac
 /// builder takes a build after the first it was sent. The flake of each
 /// build sent is kept in `sent-each`, and once one is sent the tree's
 /// commit becomes what `head-once-sent` holds, where a test wrote it,
-/// as a checkout that moves under a run does.
+/// as a checkout that moves under a run does, and the tree has a
+/// change in it again where a test wrote `dirty-once-sent`, as one
+/// worked in under a run does.
 const NIX_OFFLOAD: &str = r#"#!/bin/sh
 [ -f "$STAND_IN/refuses" ] && exit 64
 [ -f "$STAND_IN/unsent" ] && exit 75
@@ -273,6 +293,7 @@ printf '%s\n' "$4" >> "$STAND_IN/sent-each"
 if [ -f "$STAND_IN/head-once-sent" ]; then
   mv "$STAND_IN/head-once-sent" "$STAND_IN/head"
 fi
+if [ -f "$STAND_IN/dirty-once-sent" ]; then rm -f "$STAND_IN/clean"; fi
 mkdir -p "$XDG_STATE_HOME/nix-offload"
 echo "{\"flake\":\"$4\",\"on\":\"lent\",\"sent\":4321}" \
   >> "$XDG_STATE_HOME/nix-offload/there.jsonl"
