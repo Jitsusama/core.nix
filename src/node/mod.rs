@@ -17704,6 +17704,12 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             runs,
         }) = request
         {
+            // Judged before it reaches anything, so one refused takes
+            // no link's place and is handed nothing.
+            if let Err(why) = shared.carries_for(&machine).await {
+                let _ = write(&mut writing, &Reply::Err(why)).await;
+                return;
+            }
             let carrier = shared.carries_hands().await;
             let taking = |hands| shared.take_hands_carried(&machine, hands, &carrier);
             let said = link::carried::Carries::of([

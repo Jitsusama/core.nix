@@ -5,7 +5,9 @@
 use std::fs;
 use std::path::Path;
 
+use super::Shared;
 use super::asker::{self, Processes};
+use crate::store::Store;
 
 /// Why [`asker::unclaimed_because`] tells an asker an agent's only for
 /// want of a person here: nothing of a session or a fence marks it.
@@ -84,6 +86,22 @@ pub(super) fn no_links_end_because(
         return None;
     };
     Some(cause.to_owned())
+}
+
+impl<S: Store> Shared<S> {
+    /// Whether the process asking may carry what this node asks of
+    /// `machine`, as the end of a link that machine dialled does over
+    /// a `Carry` connection ([`crate::link::carried`]): any may, as
+    /// ever, since nothing is judged of it yet. It is asked here,
+    /// before anything is reached, so that what comes to judge it
+    /// has one place to stand.
+    ///
+    /// # Errors
+    ///
+    /// Never yet.
+    pub(super) async fn carries_for(&self, _machine: &str) -> Result<(), String> {
+        Ok(())
+    }
 }
 
 /// Why process `pid` in `procs` is taken to run below the account's
