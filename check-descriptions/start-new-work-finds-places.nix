@@ -5,5 +5,7 @@
   and a place the node says isn't checked out started by name all the same; and Wheres.startAt
   gives a row picked before the places land the start it says once they have, found by its own
   folder alone, else the start it was made with; and a node's 2000 places, as long as Joel's,
-  are read and weighed in under 50 ms of the shell's thread
+  are read and weighed in under 50 ms of the shell's thread; and each place's act is kept while
+  its place says the same name and start, only one renamed, started otherwise or listed again
+  made anew, with one of a run of them weighed for the foot, as Agents' own source makes them
 ''

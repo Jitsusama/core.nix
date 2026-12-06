@@ -1,10 +1,13 @@
 // Where Start New Work's words can be said, its In rows, run in Qt's own
 // JavaScript engine, the one the shell runs it in. The
 // `start-new-work-finds-places` check copies
-// modules/quickshell/launcher/Wheres.js, what it imports and
-// tests/lib/Expect.js beside this file and runs it offscreen.
+// modules/quickshell/launcher/Wheres.js and Pacing.js, what they import,
+// Agents' own source as agents-view.txt, and tests/lib's Expect.js and
+// Beside.js beside this file and runs it offscreen.
 import QtQuick
+import "Beside.js" as Beside
 import "Expect.js" as Expect
+import "launcher/Pacing.js" as Pacing
 import "launcher/Wheres.js" as Wheres
 
 QtObject {
@@ -222,5 +225,74 @@ QtObject {
         Expect.same("and a place whose name holds a turn among them is still left out",
             Wheres.listable(node.slice(0, 9).concat([{ folder: "/home/j/a", name: "a\u202eb" }]))
                 .length, 9);
+
+        // Joel, 6 December: two drawers inside Start New Work took over 0.8 s to their
+        // frame. Each session's move made all 2,144 acts anew and weighed each again, so
+        // an act is kept while its place says the same, and one of a run is weighed.
+        const words = { said: "words" };
+        const made = [];
+        const make = one => {
+            made.push(one.folder);
+            return { key: one.folder, name: one.name, keysAlike: Wheres.alike("in"),
+                given: () => one.machine ?? "here" };
+        };
+        const kept = { rows: new Map(), parts: [] };
+        const places = [quests[0], { folder: pond.folder, name: pond.name, start: pond.name },
+            { folder: harness.folder, name: harness.name, start: harness.folder }];
+        const again = () => places.map(one => Object.assign({ start: one.folder }, one));
+        const first = Wheres.acts(kept, again(), [words, 1], make);
+        Expect.same("each place's act is made, in the places' order",
+            [made.join(" "), first.map(row => row.key).join(" ")],
+            [places.map(one => one.folder).join(" "), places.map(one => one.folder).join(" ")]);
+        const second = Wheres.acts(kept, again(), [words, 1], make);
+        Expect.same("a list saying the same again makes none anew, each row the one it was",
+            [made.length, second.every((row, at) => row === first[at])], [3, true]);
+        Wheres.acts(kept, again().slice(0, 1), [words, 1], make);
+        const back = Wheres.acts(kept, again(), [words, 1], make);
+        Expect.same("a place gone is let go, so one listed again is made anew",
+            [made.length, back[0] === first[0], back[1] === first[1]], [5, true, false]);
+        const renamed = again();
+        renamed[1].name = "//system/lake";
+        renamed[2].start = "//src/harness";
+        const third = Wheres.acts(kept, renamed.slice().reverse(), [words, 1], make);
+        Expect.same("a place renamed or started otherwise is made anew, the rest kept, in order",
+            [made.slice(5).join(" "), third[2] === back[0], third[1] === back[1],
+                third[0] === back[2], third[1].name],
+            [`${harness.folder} ${pond.folder}`, true, false, false, "//system/lake"]);
+        // Whatever else a place comes to say, its act is made from it or reads it when
+        // run, so one kept on its name and start alone would start where it used to.
+        const elsewhere = renamed.slice().reverse();
+        elsewhere[2] = Object.assign({ machine: "skiff" }, elsewhere[2]);
+        const fourth = Wheres.acts(kept, elsewhere, [words, 1], make);
+        Expect.same("a place saying anything else under the same name and start is made anew",
+            [made.length, fourth[2] === third[2], third[2].given(), fourth[2].given(),
+                fourth[0] === third[0], fourth[1] === third[1]],
+            [8, false, "here", "skiff", true, true]);
+        Expect.same("other words make each anew, and so does another weight",
+            [Wheres.acts(kept, again(), [{ said: "words" }, 1], make)[0] === back[0],
+                Wheres.acts(kept, again(), [kept.parts[0], 2], make).length, made.length],
+            [false, 3, 14]);
+        // What the foot weighs of a run of them (Pacing.toWeigh): the first and the
+        // selected, where each of a run that says no such word is weighed.
+        Expect.same("From a Link stands alone; In's acts and the cloud's each say a word",
+            [Wheres.alike("link"), Wheres.alike("in"), Wheres.alike("cloud")],
+            ["", "start-new-work:in", "start-new-work:cloud"]);
+        const run = [{ key: "link", keysAlike: Wheres.alike("link") }].concat(back,
+            [{ key: "cloud", keysAlike: Wheres.alike("cloud") }]);
+        Expect.same("one of a run of In's acts is weighed, and the selected",
+            Pacing.toWeigh(run, back[2]).map(row => row.key),
+            ["link", back[0].key, back[2].key, "cloud"]);
+        // The view's own source, which the check copies beside this file: no check
+        // makes Agents' view with a node's places behind it short of a VM, so its
+        // In rows are read to be made through both.
+        const view = Beside.text(Qt.resolvedUrl("agents-view.txt"));
+        const maker = view.slice(view.indexOf("    function newWorkAct("),
+            view.indexOf("    function newWorkFor("));
+        Expect.same("Agents' act says the word its kind's keys are alike by",
+            maker.includes("            keysAlike: Wheres.alike(id),\n"), true);
+        Expect.same("and its In rows and the cloud's are each kept in a place of their own",
+            [".concat(Wheres.acts(provider.startKept, startWheres(),",
+                "() => Wheres.acts(provider.cloudKept, Cloud.wheres(startWheres(), startPlaces),"]
+                .map(call => view.split(call).length - 1), [1, 1]);
     }
 }
