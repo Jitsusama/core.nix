@@ -53,39 +53,42 @@ const GROWTH: realm::Growth = realm::Growth {
 };
 
 /// The most the realm's holders may hold once read, in bytes. It was
-/// 17,357,480 measured in a release build in a Nix sandbox on 28
-/// November 2026, and a copy of each presence's subjects kept while the
-/// holders are read held 2,051,776 more. It was 18,477,480 on 6
-/// December 2026, once a session's record named who asked for its cell,
-/// which cost 16 bytes a cell of it. Set at what the hubs once made may
-/// hold ([`REALM_AT_MOST`]), since what is read is held until they are,
-/// which such a copy would still be far past. Set at the flake's rustc
-/// 1.99.0 and `serde_json` 1.0.154, and measured again when either
-/// moves.
-const REALM_READ_AT_MOST: usize = 18_560_000;
+/// 13,195,051 as this test tells it on 6 December 2026, once a session's
+/// record named who asked for its cell and a block cut down was counted
+/// once (`realm::counting`). Counted at both its sizes, a list cut down
+/// in place as the holders are read told 18,477,480, past what the hubs
+/// once made held, so no bar over it told a needless copy from none. A
+/// copy of each presence's subjects kept while the holders are read held
+/// 2,051,776 more on 28 November. Set halfway to that. No session of the
+/// realm names who asked for it, so a maker's own block is in none of
+/// these. Set at the flake's rustc 1.99.0 and `serde_json` 1.0.154, and
+/// measured again when either moves.
+const REALM_READ_AT_MOST: usize = 14_220_000;
 
 /// The most the realm's hubs may hold once made, in bytes. It was
-/// 17,880,556 measured as the holders were, and a copy of each subject
-/// kept beside the records until they are made held 19,253,828. Set
-/// halfway to that, lower than the peak plus 10%. Set at the flake's
-/// rustc 1.99.0 and `serde_json` 1.0.154, and measured again when either
-/// moves.
-const REALM_AT_MOST: usize = 18_560_000;
+/// 18,440,556 measured as the holders were, and a copy of each subject
+/// kept beside the records until they are made held 1,373,272 more on
+/// 28 November. Set halfway to that, lower than the peak plus 10%. Set
+/// at the flake's rustc 1.99.0 and `serde_json` 1.0.154, and measured
+/// again when either moves.
+const REALM_AT_MOST: usize = 19_120_000;
 
 /// The most the holders of every cell saying [`MOST_SUBJECTS`] of the
-/// longest subjects may hold once read, in bytes. It was 138,079,992
+/// longest subjects may hold once read, in bytes. It was 131,212,878
 /// measured as the realm's were, and a copy of each presence's subjects
-/// kept while the holders are read held 259,039,992. Set at the peak
-/// plus about 10%, lower than halfway to that. Set at the flake's rustc
-/// 1.99.0 and `serde_json` 1.0.154, and measured again when either moves.
-const LONGEST_READ_AT_MOST: usize = 152_000_000;
+/// kept while the holders are read held 120,960,000 more on 28
+/// November. Set at the peak plus about 10%, lower than halfway to
+/// that. Set at the flake's rustc 1.99.0 and `serde_json` 1.0.154, and
+/// measured again when either moves.
+const LONGEST_READ_AT_MOST: usize = 144_000_000;
 
 /// The most the hubs of every cell saying [`MOST_SUBJECTS`] of the
-/// longest subjects may hold once made, in bytes. It was 556,284,696
+/// longest subjects may hold once made, in bytes. It was 556,844,696
 /// measured as the realm's were, and a copy of each subject kept beside
-/// the records until they are made held 677,244,696. Set at the peak
-/// plus about 10%, lower than halfway to that. Set at the flake's rustc
-/// 1.99.0 and `serde_json` 1.0.154, and measured again when either moves.
+/// the records until they are made held 120,960,000 more on 28
+/// November. Set at the peak plus about 10%, lower than halfway to
+/// that. Set at the flake's rustc 1.99.0 and `serde_json` 1.0.154, and
+/// measured again when either moves.
 const LONGEST_AT_MOST: usize = 612_000_000;
 
 #[test]
