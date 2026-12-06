@@ -199,8 +199,9 @@ fn sound(call: &Call) -> Vec<Measure> {
 /// journal, the hour's p99 until on screen and until it could be used,
 /// which is its slowest in an hour of under a hundred openings; each
 /// note says when the journal wasn't read whole, and why. An opening the
-/// launcher never told usable counts as the least it could have been,
-/// where that is past the bar: it was at least that late. A journal read
+/// launcher never told usable counts as the least its line allows it to
+/// have been, where that is past the bar: it was at least that late. A
+/// journal read
 /// in part still files what it gave, beside why: a file journalctl skips
 /// is skipped each hour until it's removed, and a figure unread for as
 /// long would hold a mended launcher's ask open.
@@ -242,22 +243,22 @@ fn usable_said(read: &Opened, late: usize) -> Vec<String> {
     )];
     if late > 0 {
         said.push(format!(
-            "{late} of them were shut, asked again or given up on before the launcher told \
-             them usable, each counted as the least it could have been: the ms it had \
-             waited less the {} the launcher takes to tell",
-            crate::launcher::TELLS_IN
+            "{late} of them were shut or given up on before the launcher told them usable, \
+             each counted as the least its line allows: where its own longest stall \
+             ended, or its wait less that stall and the calm the launcher waits for"
         ));
     }
-    let soon = read.untold.len() - late;
-    if soon > 0 {
+    let untimed = read.untold.len() - late;
+    if untimed > 0 {
         said.push(format!(
-            "{soon} more ended too soon to tell, untimed, as a quick pick or a second ask \
-             ends one"
+            "{untimed} more are untimed, their lines not saying they were late: a quick \
+             pick's closing or a second ask ends one so"
         ));
     }
     if read.over > 0 {
         said.push(format!(
-            "{} said a time past {} s, each counted as that",
+            "{} said a time past {} s: a wait is read as that, and a usable time, which \
+             only a stepped clock writes, is left untimed",
             read.over,
             crate::launcher::LONGEST / 1000.0
         ));

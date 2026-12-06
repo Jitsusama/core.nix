@@ -314,18 +314,40 @@ fn usable_of(read: &Opened) -> Measure {
 
 #[test]
 fn an_opening_never_told_usable_and_past_the_bar_counts_and_is_said() {
-    // Five on screen: one usable in 20 ms, one never in the 15 s the
-    // launcher watches, one he shut after 3 s of a stall, and two ended
-    // too soon to tell, one of them 30 ms past the telling and so on the
-    // bar, not past it. One line more said a time past a minute.
-    let usable = usable_of(&Opened {
-        untold: vec![14_883.0, 2867.0, 0.0, 30.0],
-        over: 1,
-        ..opened(&[20.0, 22.0, 25.0, 31.0, 40.0], &[20.0], None)
-    });
+    // The hour as the journal gave it, read as the hour reads it. Six on
+    // screen: one usable in 20 ms; one never, its thread hung past a
+    // minute; one he shut 60 ms after a stall of its own ended 2940 ms
+    // in; one his pick shut, the line's stall its closing; one asked
+    // again; and one shut whose least is on the bar, not past it.
+    let line = |said: &str| format!("1000.0 main quickshell[1]: launcher: opening {said}\n");
+    let usable_20 = line("usable 20 ms from the chord, its longest stall 12 ms");
+    let shut = line(
+        "not usable 3000 ms from the ask, its longest stall 2900 ms, 40 ms in: x, closed \
+         first",
+    );
+    let picked = line(
+        "not usable 216 ms from the chord, its longest stall 106 ms, 110 ms in: closing 91, \
+         closed first",
+    );
+    let on_screen: String = [20, 22, 25, 31, 40, 44]
+        .map(|ms| line(&format!("presented {ms} ms from the chord")))
+        .concat();
+    let journal = [
+        on_screen.as_str(),
+        &usable_20,
+        &line("not usable 91000 ms from the chord, its longest stall 90000 ms, 900 ms in: x"),
+        &shut,
+        &picked,
+        &line("not usable 61 ms from the chord, its longest stall 0 ms"),
+        &line(
+            "not usable 163 ms from the chord, its longest stall 20 ms, 9 ms in: x, closed first",
+        ),
+    ]
+    .concat();
+    let usable = usable_of(&crate::launcher::from(Some(0), &journal, ""));
     assert_eq!(
         usable.now,
-        Some(14_883.0),
+        Some(60_000.0),
         "an opening never told usable, and at least that late, was left out of the \
          hour's slowest"
     );
@@ -333,34 +355,48 @@ fn an_opening_never_told_usable_and_past_the_bar_counts_and_is_said() {
         usable.behind,
         [
             "3 openings in the last hour, chord or ask to its list drawn and its keys taken",
-            "2 of them were shut, asked again or given up on before the launcher told them \
-             usable, each counted as the least it could have been: the ms it had waited \
-             less the 133 the launcher takes to tell",
-            "2 more ended too soon to tell, untimed, as a quick pick or a second ask ends one",
-            "1 said a time past 60 s, each counted as that",
+            "2 of them were shut or given up on before the launcher told them usable, each \
+             counted as the least its line allows: where its own longest stall ended, or \
+             its wait less that stall and the calm the launcher waits for",
+            "3 more are untimed, their lines not saying they were late: a quick pick's \
+             closing or a second ask ends one so",
+            "1 said a time past 60 s: a wait is read as that, and a usable time, which only \
+             a stepped clock writes, is left untimed",
         ],
         "the note doesn't say which openings the figure counts as waits, or leaves out"
     );
     // One usable in 20 ms and one shut after seconds: the shut one's wait
     // is the hour's, which read as on target while it went untimed.
-    let shut = usable_of(&Opened {
-        untold: vec![2867.0],
-        ..opened(&[20.0, 22.0], &[20.0], None)
-    });
+    let slow = usable_of(&crate::launcher::from(
+        Some(0),
+        &[usable_20.as_str(), &shut].concat(),
+        "",
+    ));
     assert_eq!(
-        shut.now,
-        Some(2867.0),
+        slow.now,
+        Some(2940.0),
         "an hour whose one slow opening he shut read as on target"
     );
-    // And one a second ask ended 61 ms in tells nothing, so it's no wait.
-    let asked_again = usable_of(&Opened {
-        untold: vec![0.0],
-        ..opened(&[20.0, 22.0], &[20.0], None)
+    // A pick that shut one calm from its first frame is his, and no wait.
+    let quick = usable_of(&crate::launcher::from(
+        Some(0),
+        &[usable_20.as_str(), &picked].concat(),
+        "",
+    ));
+    assert_eq!(
+        quick.now,
+        Some(20.0),
+        "a pick's closing was counted as its opening's lateness"
+    );
+    // And openings whose lines tell nothing give no figure, never one on
+    // target.
+    let untold = usable_of(&Opened {
+        untold: vec![0.0, 30.0],
+        ..opened(&[20.0, 22.0], &[], None)
     });
     assert_eq!(
-        asked_again.now,
-        Some(20.0),
-        "an opening ended too soon to tell was counted as late"
+        untold.now, None,
+        "openings whose lines can't say they were late were read as a time"
     );
 }
 
