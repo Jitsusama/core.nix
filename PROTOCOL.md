@@ -7510,10 +7510,16 @@ to begin in; the command then begins there, where the folder ends, not by
 any link on the way. Where it ends non-zero or prints no folder it
 enters, the session's error output says no tree was cut for the zone,
 and the command begins where it would have; but a start whose
-`strict` is set and that is in its home for want of a folder, naming
+`strict` is set, or that the node judged an agent's, and that is in
+its home for want of a folder, naming
 no `folder` or one that isn't there, has nowhere else to begin, so
 its command isn't run and it ends non-zero, that line its last words,
-at its first run and at each after a park alike. A start whose tree
+at its first run and at each after a park alike. An agent's is one an
+agent asked of this node, one this node placed in a fence, or a relay
+it took as an agent's; a relay taken as the person's, a room's
+maker's among them, begins where it would have whatever fence it
+declares, since nothing a start says tells a room an agent's from the
+person's own. A start whose tree
 is cut
 needs none of the folders its asker named, strict or not, since the
 cut gives it the one it works in: where its `folder` isn't there, it
@@ -10621,8 +10627,14 @@ its lender stands, whatever that lender answers. Each machine asked
 judges for itself: a room lends a room beside it of what it was handed,
 as below, and any other refuses. One that refuses, says nothing
 before its link ends, or can't be asked at all, as one too old to
-lend, is passed over for the next. One whose link ended after it took
-the lend may have asked it upstream, so the next may ask it again, as
+lend, is passed over for the next. One that has said nothing of the
+lend when a link reaches the lender again is let go there: no machine
+after it is asked, and the lender is, as it is whenever a link to it
+stands. The lender is looked for each quarter second from when the
+machine was asked, never at once, since a link that has ended reads
+as reaching it for a moment after. One let go so, or whose link
+ended after it took the lend,
+may have asked it upstream, so the next asked may ask it again, as
 pi asking again would. A link's end asks a lend only of an end whose
 name a pinned key or a dialled line proved, whatever that end says or
 declares it is, and never of a worker of its own machine: it refuses
@@ -10631,8 +10643,9 @@ for the lender too, so a borrower whose lender's link nothing proved
 borrows nothing. So a lender's node restarting, which ends every link
 to it for a few seconds, borrows beside it for that gap, bounded by
 the part of its day a room lends the rooms beside it. Where none
-lends, or its lender's link ends before the lender said anything of it, the node
-asks its lender again every quarter second for up to two minutes; it
+lends, or its lender's link ends before the lender said anything of
+it, the node asks its lender again every quarter second for up to two
+minutes, not counting the time the machines beside it were asked; it
 then refuses it 503, saying too what each machine asked beside it
 said, or that no link reaches one. Its journal says once that lends go
 to the rooms beside it, and once that they go to its lender again,
@@ -12375,8 +12388,16 @@ the presences its link tells say, busy or idle and in the hold the
 room began: within two minutes of the room's answer and three more
 for its cut, so in seconds where that room's tree is warm and in
 minutes where it is cold. A lane no session of which is present by
-then is ended by nothing: this node sees that room's sessions only
-as its link tells them, so one it can't see may live. The asker is
+then is ended by nothing here: this node sees that room's sessions
+only as its link tells them, so one it can't see may live. The room
+itself, as any machine a sprout is relayed to, watches each lane a
+sprout's command began on it, whoever sprouted it, and ends one
+where no session of its hold showed there,
+in any state, within ten minutes of its start, its journal saying
+once `the lane held as HOLD that MACHINE sprouted here showed no
+session within 600s of its start, so` and what came of ending it. A
+lane whose program ended by itself is its holder's to let go, and a
+node started again watches none it began before. The asker is
 refused in one line saying where it started and as which hold,
 that no session of it was present within 300 seconds, that it may
 yet be, that asking again under its name waits again, and that
@@ -12384,9 +12405,9 @@ yet be, that asking again under its name waits again, and that
 Nothing of it is
 kept in
 `starts.sprouted` and no sweep here ends it: that room knows nothing
-of this one's holds, so it ends by itself, by the person or by the
-cell that sprouted it, never because the hold it was asked from is
-gone.
+of this one's holds, so it ends by itself, by the person, by the
+cell that sprouted it or by that room where no session of it ever
+showed, never because the hold it was asked from is gone.
 
 A connection may open with `{"EndStarted": {"held"}}`, the end of
 a lane the asker's cell sprouted on a room beside this one, as
