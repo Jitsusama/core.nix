@@ -127,7 +127,18 @@ impl<Out: Write> Window<Out> {
     /// yet read, so it reaches neither, and asks nothing new.
     /// Otherwise it's the key that gave a cell the keys or asked for
     /// one, still held, or what's typed on from before the answer.
+    /// And each is nobody's that is typed at a cell he didn't name
+    /// before it has drawn anything, however long that takes: the
+    /// typing is counted as begun again at each, so it is nobody's to
+    /// its end. Once he takes the keys from that cell they are his.
     pub(super) fn nobody_s(&mut self, event: &Event, at: Instant) -> bool {
+        if self.unread && matches!(event, Event::Key(_) | Event::Paste(_)) {
+            if self.modes.mode == Mode::Cell {
+                self.modes.opened_unnamed(at);
+            } else {
+                self.unread = false;
+            }
+        }
         if self.opening.is_none() {
             return self.modes.still_held(event, at);
         }
