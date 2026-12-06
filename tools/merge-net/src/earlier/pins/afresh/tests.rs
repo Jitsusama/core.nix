@@ -33,6 +33,46 @@ fn used(cache: &Path) {
     fs::write(cache.join("nix/fetcher-cache-v4.sqlite"), "tied").unwrap();
 }
 
+/// Whether a mode that shuts a folder stops this user, as it stops any
+/// but root. A refusal built on one isn't shown where it doesn't, and
+/// the case says so rather than fail for no fault of the code.
+fn modes_stop_this_user(parent: &Path) -> bool {
+    let probe = parent.join("probe");
+    fs::create_dir(&probe).unwrap();
+    let shut = Shut::at(&probe);
+    let stopped = fs::write(probe.join("file"), "").is_err();
+    drop(shut);
+    fs::remove_dir_all(&probe).unwrap();
+    if !stopped {
+        eprintln!(
+            "a folder's mode stops nothing this user does, so no refusal built on one is shown"
+        );
+    }
+    stopped
+}
+
+/// A folder shut to its user until this goes, so a case that fails
+/// midway leaves nothing behind that can't be removed.
+struct Shut(PathBuf);
+
+impl Shut {
+    fn at(folder: &Path) -> Self {
+        fs::set_permissions(folder, fs::Permissions::from_mode(0o500)).unwrap();
+        Self(folder.to_owned())
+    }
+}
+
+impl Drop for Shut {
+    fn drop(&mut self) {
+        let _ = fs::set_permissions(&self.0, fs::Permissions::from_mode(0o700));
+    }
+}
+
+/// The bits of `folder`'s mode that say who may do what in it.
+fn mode(folder: &Path) -> u32 {
+    fs::symlink_metadata(folder).unwrap().permissions().mode() & 0o777
+}
+
 /// The variables `command` sets or drops for its child, in their order.
 fn envs(command: &Command) -> Vec<(&OsStr, Option<&OsStr>)> {
     command.get_envs().collect()
@@ -116,60 +156,6 @@ fn the_command_nix_is_run_as_carries_the_folder_made_for_that_ask() {
     fs::remove_dir_all(&state).unwrap();
 }
 
-/// What stands in for `timeout` and its `nix` as a child really run: it
-/// fails unless the cache it's given is an empty folder and no other is
-/// named, keeps a fetcher cache there as Nix does, leaves the folder's
-/// name in `$SEEN`, and says the words it was run with.
-const CHILD: &str = r#"
-if [ -n "${NIX_CACHE_HOME+set}" ]; then echo "run with NIX_CACHE_HOME set" >&2; exit 1; fi
-[ -d "$XDG_CACHE_HOME" ] || { echo "run with no cache folder" >&2; exit 1; }
-[ -z "$(ls -A "$XDG_CACHE_HOME")" ] || { echo "run with a cache that held something" >&2; exit 1; }
-mkdir "$XDG_CACHE_HOME/nix" && : > "$XDG_CACHE_HOME/nix/fetcher-cache-v4.sqlite" || exit 1
-printf '%s' "$XDG_CACHE_HOME" > "$SEEN"
-printf '%s\n' "$*"
-"#;
-
-// A child given the command's words and what it sets and drops, run as
-// every ask is, sees for itself what the cases above read off the
-// command: where the tests run with NIX_CACHE_HOME set, it is gone.
-#[test]
-fn a_child_run_as_the_ask_is_sees_only_the_empty_cache_made_for_it() {
-    let parent = parent("child");
-    let seen = parent.join("seen");
-    let caches = parent.join("pin-caches");
-    let said = asked(&parent, REPO, REV, Duration::from_secs(90), |command| {
-        let mut child = Command::new("sh");
-        child
-            .args(["-c", CHILD, "timeout"])
-            .args(command.get_args())
-            // Set, as on a machine that names it, so the ask must drop it.
-            .env("NIX_CACHE_HOME", parent.join("users"));
-        for (name, value) in command.get_envs() {
-            match value {
-                Some(value) => child.env(name, value),
-                None => child.env_remove(name),
-            };
-        }
-        child.env("SEEN", &seen);
-        super::super::answer(child)
-    });
-    assert_eq!(
-        said,
-        Ok(format!(
-            "90 nix flake prefetch --json --option flake-registry  github:{REPO}/{REV}"
-        )),
-        "a child run as the ask is didn't see an empty cache of its own, or was run otherwise"
-    );
-    let cache = PathBuf::from(fs::read_to_string(&seen).unwrap());
-    assert!(
-        cache.parent() == Some(&caches) && !cache.exists(),
-        "the cache the child saw, {}, wasn't one made under {} and gone after",
-        cache.display(),
-        caches.display()
-    );
-    fs::remove_dir_all(&parent).unwrap();
-}
-
 #[test]
 fn an_ask_is_given_an_empty_folder_of_its_own_that_is_gone_after() {
     let parent = parent("own");
@@ -247,28 +233,37 @@ fn an_answer_that_left_no_fetcher_cache_in_its_folder_is_refused() {
 fn a_cache_that_cant_be_made_or_removed_is_a_refusal_that_says_why() {
     let parent = parent("refused");
     let asked = Cell::new(false);
-    // A file where the folder caches are made in would be, and a folder
-    // nothing can be made in.
+    // A folder that can't be made, as one under a file can't, and a
+    // folder nothing can be made in.
     let file = parent.join("file");
     fs::write(&file, "").unwrap();
     let shut = parent.join("shut");
     fs::create_dir(&shut).unwrap();
-    fs::set_permissions(&shut, fs::Permissions::from_mode(0o500)).unwrap();
-    for (folder, wanted) in [
-        (
-            &file,
-            "the folder its fetcher caches are made in couldn't be made",
+    let stopped = modes_stop_this_user(&parent);
+    let unmade = with_its_own_cache(&file.join("under"), |_| {
+        asked.set(true);
+        Ok("said".to_owned())
+    });
+    assert!(
+        matches!(
+            &unmade,
+            Err(why) if why.contains("the folder its fetcher caches are made in couldn't be made")
         ),
-        (&shut, "a fetcher cache of its own couldn't be made"),
-    ] {
-        let unmade = with_its_own_cache(folder, |_| {
+        "an ask whose caches' folder couldn't be made gave {unmade:?}"
+    );
+    if stopped {
+        let closed = Shut::at(&shut);
+        let unmade = with_its_own_cache(&shut, |_| {
             asked.set(true);
             Ok("said".to_owned())
         });
+        drop(closed);
         assert!(
-            matches!(&unmade, Err(why) if why.contains(wanted)),
-            "an ask whose cache couldn't be made in {} gave {unmade:?}",
-            folder.display()
+            matches!(
+                &unmade,
+                Err(why) if why.contains("a fetcher cache of its own couldn't be made")
+            ),
+            "an ask whose cache couldn't be made gave {unmade:?}"
         );
     }
     assert!(!asked.get(), "Nix was asked with no cache of its own");
@@ -279,18 +274,24 @@ fn a_cache_that_cant_be_made_or_removed_is_a_refusal_that_says_why() {
     for said in [
         Ok("said".to_owned()),
         Err("nix didn't answer within 90 s".to_owned()),
-    ] {
+    ]
+    .into_iter()
+    .filter(|_| stopped)
+    {
         let kept = Cell::new(None);
         let unremoved = with_its_own_cache(&parent, |cache| {
             used(cache);
             let held = cache.join("held");
             fs::create_dir(&held).unwrap();
             fs::write(held.join("file"), "kept").unwrap();
-            fs::set_permissions(&held, fs::Permissions::from_mode(0o500)).unwrap();
-            kept.set(Some(held));
+            kept.set(Some(Shut::at(&held)));
             said.clone()
         });
-        let held = kept.take().expect("Nix was never asked");
+        // Opened again before anything is judged, so a case that fails
+        // here leaves nothing its user can't remove.
+        let closed = kept.take().expect("Nix was never asked");
+        let held = closed.0.clone();
+        drop(closed);
         assert!(
             matches!(
                 &unremoved,
@@ -301,18 +302,80 @@ fn a_cache_that_cant_be_made_or_removed_is_a_refusal_that_says_why() {
             "an ask that said {said:?} and whose cache couldn't be removed gave {unremoved:?}"
         );
         assert!(held.join("file").is_file(), "the cache wasn't left");
-        fs::set_permissions(&held, fs::Permissions::from_mode(0o700)).unwrap();
     }
+    fs::remove_dir_all(&parent).unwrap();
+}
+
+// On a machine the net has run on the folder is there already, and
+// nothing this ask does made it: one open to others is closed to them,
+// since whoever can write in it can move an ask's cache aside and put
+// one of the same name in its place, and a link or a file there is
+// never taken for it, nor is what a link leads to read or swept.
+#[test]
+fn a_folder_for_the_caches_already_there_is_closed_to_others_and_a_link_refused() {
+    let parent = parent("there");
+    let open = parent.join("open");
+    fs::create_dir(&open).unwrap();
+    fs::set_permissions(&open, fs::Permissions::from_mode(0o755)).unwrap();
+    let said = with_its_own_cache(&open, |cache| {
+        assert_eq!(
+            mode(&open),
+            0o700,
+            "Nix was asked with its cache in a folder open to others than its user"
+        );
+        used(cache);
+        Ok("said".to_owned())
+    });
+    assert_eq!(
+        said,
+        Ok("said".to_owned()),
+        "an ask whose caches' folder was there, open to others, wasn't answered"
+    );
+    // What a link leads to holds a leftover the sweep would remove.
+    let aside = parent.join("aside");
+    fs::create_dir(&aside).unwrap();
+    let theirs = left(&aside, "merge-net-prefetch-1-0-1", Duration::from_hours(3));
+    let link = parent.join("link");
+    symlink(&aside, &link).unwrap();
+    let file = parent.join("file");
+    fs::write(&file, "").unwrap();
+    for at in [&link, &file] {
+        let asked = Cell::new(false);
+        let refused = with_its_own_cache(at, |_| {
+            asked.set(true);
+            Ok("said".to_owned())
+        });
+        assert!(
+            matches!(
+                &refused,
+                Err(why) if why.contains("the folder its fetcher caches are made in")
+                    && why.contains("is a link or a file, no folder of merge-net's own")
+            ),
+            "an ask whose caches' folder was a link or a file at {} gave {refused:?}",
+            at.display()
+        );
+        assert!(
+            !asked.get(),
+            "Nix was asked with its cache where a link led"
+        );
+    }
+    assert!(
+        link.is_symlink() && theirs.is_dir() && fs::read_dir(&aside).unwrap().count() == 1,
+        "what a link at the caches' folder leads to was swept or written in"
+    );
     fs::remove_dir_all(&parent).unwrap();
 }
 
 // The first ask on a machine finds no folder for its caches, nor
 // perhaps the state folder it is in. What it makes holds copies of the
-// repos pinned, so it is its user's alone.
+// repos pinned, so it is its user's alone; the folders above it aren't
+// merge-net's to close, and are made as whatever else makes them does.
 #[test]
 fn the_folder_caches_are_made_in_is_made_by_the_first_ask_for_its_user_alone() {
     let parent = parent("first");
     let kept = parent.join("state/pin-caches");
+    let beside = parent.join("beside");
+    fs::create_dir_all(&beside).unwrap();
     for ask in ["the first", "the next"] {
         let said = with_its_own_cache(&kept, |cache| {
             assert_eq!(cache.parent(), Some(kept.as_path()));
@@ -326,9 +389,14 @@ fn the_folder_caches_are_made_in_is_made_by_the_first_ask_for_its_user_alone() {
         );
     }
     assert_eq!(
-        fs::metadata(&kept).unwrap().permissions().mode() & 0o777,
+        mode(&kept),
         0o700,
         "the folder caches are made in was open to others than its user"
+    );
+    assert_eq!(
+        mode(&parent.join("state")),
+        mode(&beside),
+        "the folder above the caches' wasn't made as any other folder is"
     );
     assert_eq!(
         fs::read_dir(&kept).unwrap().count(),
@@ -462,4 +530,91 @@ fn a_cache_a_killed_ask_left_long_ago_goes_at_the_next_ask_and_nothing_else_does
         "a folder of another name, or a link of a cache's name or what it leads to, was removed"
     );
     fs::remove_dir_all(&parent).unwrap();
+}
+
+// A leftover that can't be removed is every later ask's to meet. It
+// stops none of them, as each is given a folder of another name, but it
+// is a copy of the pinned repo nothing else would ever show, so the
+// sweep says where it is and why it stayed.
+#[test]
+fn a_leftover_the_sweep_cant_remove_is_said_and_stops_no_ask() {
+    let parent = parent("stuck");
+    if !modes_stop_this_user(&parent) {
+        fs::remove_dir_all(&parent).unwrap();
+        return;
+    }
+    let hours = Duration::from_hours(3);
+    let stuck = left(&parent, "merge-net-prefetch-1-0-1", hours);
+    let held = stuck.join("held");
+    fs::create_dir(&held).unwrap();
+    fs::write(held.join("file"), "kept").unwrap();
+    let closed = Shut::at(&held);
+    File::open(&stuck)
+        .unwrap()
+        .set_modified(SystemTime::now() - hours)
+        .unwrap();
+    let said = with_its_own_cache(&parent, |cache| {
+        used(cache);
+        Ok("said".to_owned())
+    });
+    let again = sweep(&parent);
+    drop(closed);
+    assert_eq!(
+        said,
+        Ok("said".to_owned()),
+        "an ask beside a leftover that couldn't be removed wasn't answered"
+    );
+    assert!(
+        held.join("file").is_file(),
+        "the leftover wasn't one the sweep couldn't remove"
+    );
+    assert_eq!(
+        again.removed, 0,
+        "a leftover that stayed was counted as gone"
+    );
+    assert!(
+        matches!(
+            again.stuck.as_slice(),
+            [why] if why.contains(&stuck.display().to_string())
+                && why.contains("couldn't be removed")
+        ),
+        "a leftover the sweep couldn't remove was said as {:?}",
+        again.stuck
+    );
+    fs::remove_dir_all(&parent).unwrap();
+}
+
+// A pin ask may be days after the one that was killed, and nothing
+// else ages the state folder, so the watch's round sweeps it too and
+// counts what went. A state folder no ask has kept a cache in is left
+// as it is.
+#[test]
+fn the_watchs_round_removes_what_a_killed_ask_left_and_counts_it() {
+    let state = parent("round");
+    assert_eq!(
+        swept(&state),
+        Swept::default(),
+        "a state folder with no caches' folder was said to be swept"
+    );
+    assert!(
+        !state.join("pin-caches").exists(),
+        "the watch's round made a folder for caches no ask has made"
+    );
+    let kept = state.join("pin-caches");
+    fs::create_dir(&kept).unwrap();
+    let old = left(&kept, "merge-net-prefetch-1-0-1", Duration::from_hours(3));
+    let young = left(&kept, "merge-net-prefetch-2-0-2", Duration::from_mins(3));
+    assert_eq!(
+        swept(&state),
+        Swept {
+            removed: 1,
+            stuck: Vec::new()
+        },
+        "the watch's round didn't remove the one leftover over an hour old and count it"
+    );
+    assert!(
+        !old.exists() && young.is_dir(),
+        "the watch's round left an old cache or removed a young one"
+    );
+    fs::remove_dir_all(&state).unwrap();
 }

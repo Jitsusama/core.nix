@@ -9,6 +9,7 @@ use super::*;
 use crate::tests::git_in;
 
 mod hash;
+mod live;
 mod said;
 mod source;
 

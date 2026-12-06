@@ -36,6 +36,24 @@ const NAMED: &str = "merge-net-prefetch-";
 /// the folder itself changes, so one this old is no ask's still running.
 const LEFT_AFTER: Duration = Duration::from_hours(1);
 
+/// What a sweep of the caches' folder did: how many leftovers it
+/// removed, and of each it couldn't, where it is and why.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Swept {
+    /// How many cache folders went.
+    pub removed: usize,
+    /// What is said of each that stayed.
+    pub stuck: Vec<String>,
+}
+
+/// Sweeps the caches kept in `state`, merge-net's state folder, of what
+/// asks ended early left there over `LEFT_AFTER` ago, as the watch's
+/// round does: a pin ask may be days after the one that was killed.
+pub(super) fn swept(state: &Path) -> Swept {
+    let _ = state;
+    Swept::default()
+}
+
 /// What `run` says of Nix's prefetch of `rev` of `repo`, the command it
 /// is handed carrying a cache made for this one ask in `KEPT_IN` of
 /// `state`, merge-net's state folder: the one place the folder made
@@ -95,7 +113,7 @@ fn with_its_own_cache(
                 parent.display()
             )
         })?;
-    sweep(parent);
+    let _ = sweep(parent);
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_nanos());
@@ -113,9 +131,9 @@ fn with_its_own_cache(
 /// link of a cache's name is neither followed nor removed. One that
 /// can't be read or removed is left for the next ask to try: the ask
 /// this runs before is given a folder of another name either way.
-fn sweep(parent: &Path) {
+fn sweep(parent: &Path) -> Swept {
     let Ok(under) = fs::read_dir(parent) else {
-        return;
+        return Swept::default();
     };
     for entry in under.flatten() {
         // Only a cache's name is looked at further, whatever else the
@@ -132,6 +150,7 @@ fn sweep(parent: &Path) {
             let _ = fs::remove_dir_all(entry.path());
         }
     }
+    Swept::default()
 }
 
 /// Whether Nix kept a fetcher cache in `cache`, as nix 2.35.6 does on
