@@ -33,6 +33,30 @@ fn another_source(name: &str, fields: &[(&str, Value)], differing: &str) {
     );
 }
 
+/// Asserts a pin to B whose hash and time Nix gives rightly, in an
+/// answer whose `locked` agrees in the four and holds `field` too, is
+/// turned down naming it as `named`, a registry or a newer Nix blamed.
+fn more_than_a_source(name: &str, field: &str, named: &str) {
+    let mut given = prefetched_beside(&format!("sha256-{B}"));
+    given["locked"][field] = json!("added");
+    turned_down(
+        name,
+        given,
+        &format!(
+            "named more of what it fetched than a source, a hash and a time: its `locked` \
+             holds {named} beside them, as a flake registry entry on this machine can make \
+             it, or a Nix newer than this check was written for"
+        ),
+    );
+}
+
+/// `answer`, a prefetch's, saying it was asked for mycelium at B alone.
+pub(super) fn alone(mut answer: Value) -> Value {
+    answer["original"] = json!({"owner": "Jitsusama", "repo": "mycelium", "rev": B});
+    answer["original"]["type"] = json!("github");
+    answer
+}
+
 /// Asserts a pin to B that Nix answers of with `given` is turned down
 /// saying `says`, every ask made.
 fn turned_down(name: &str, given: Value, says: &str) {
@@ -193,13 +217,9 @@ fn an_answer_naming_the_pins_repo_on_another_host_needs_a_round() {
         ["`host`"],
         "what Nix printed for a repo sent to a host wasn't read as another source"
     );
-    another_source(
-        "source-host",
-        &[("host", json!("git.example.org"))],
-        "`host`",
-    );
-    another_source("source-ref", &[("ref", json!("main"))], "`ref`");
-    another_source("source-dir", &[("dir", json!("sub"))], "`dir`");
+    more_than_a_source("source-host", "host", "`host`");
+    more_than_a_source("source-ref", "ref", "`ref`");
+    more_than_a_source("source-dir", "dir", "`dir`");
     another_source(
         "source-both",
         &[
@@ -209,9 +229,9 @@ fn an_answer_naming_the_pins_repo_on_another_host_needs_a_round() {
         "`owner`, `host`",
     );
     // A field's name is said only where it is a name's letters.
-    another_source(
+    more_than_a_source(
         "source-named",
-        &[("merge-net: this head\nneeds no round", json!(1))],
+        "merge-net: this head\nneeds no round",
         "a field of another name",
     );
 }
