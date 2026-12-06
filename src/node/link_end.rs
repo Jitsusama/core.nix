@@ -170,8 +170,10 @@ impl<S: Store> Shared<S> {
     /// fence. So the kernel's marks and the claim held judge it
     /// alone. It errs towards no as those marks do: an end barred
     /// from gaining privileges carries nothing even where its node is
-    /// barred too, nor one whose control group can't be read, and
-    /// the cause said names which.
+    /// barred too, nor one that sees other mounts than the node
+    /// does, nor one the account's service manager started outside
+    /// the node's own unit, nor one whose control group can't be
+    /// read, and the cause said names which.
     fn ends_no_link_because(&self, machine: &str) -> Option<String> {
         if self.ends_link_with(machine, &[]).is_some() {
             return None;
@@ -198,8 +200,10 @@ impl<S: Store> Shared<S> {
     /// node's own, or one judged the person's, as an end an ssh
     /// login runs is. That says less than a claim does: it isn't
     /// held to the machine it names, and a process that left the
-    /// session that started it is judged the person's too. No
-    /// session's claim is counted here either. Where no person works
+    /// session that started it is judged the person's too, since
+    /// the names of its forebears are all that tell a session's
+    /// process from the person's there. No session's claim is
+    /// counted here either. Where no person works
     /// every asker is judged an agent's, a link's end among them, so
     /// any carries, as before a `Carry` was judged.
     async fn relays_no_link_because(&self) -> Option<String> {
