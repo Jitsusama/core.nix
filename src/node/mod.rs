@@ -5884,6 +5884,17 @@ fn fences_itself(command: &[String], agent: &str) -> bool {
     }
 }
 
+/// Whether a session is one `started` shows: busy or idle on its machine
+/// in its hold. One parked or gone lives no more, though its hold is the
+/// start's.
+fn shown_by(started: &Started) -> impl Fn(&Session) -> bool + Sync + '_ {
+    |one| {
+        matches!(one.state, SessionState::Busy | SessionState::Idle)
+            && one.machine == started.machine
+            && one.held.as_deref() == Some(started.held.as_str())
+    }
+}
+
 /// Whether `command` starts a session of the realm's `agent` program, or
 /// of `pi`: a carried session's arrival, though never the arrival of a
 /// quest's own trees, which starts none ([`crate::carry::arrives`]); a
@@ -13038,12 +13049,6 @@ impl<S: Store> Shared<S> {
     /// words to join only a session that lives; otherwise why none is.
     /// One started here whose program ends first says so at once.
     async fn proved(&self, started: Started, patience: Duration) -> Reply {
-        // One parked or gone lives no more, though its hold is the start's.
-        let of_it = |one: &Session| {
-            matches!(one.state, SessionState::Busy | SessionState::Idle)
-                && one.machine == started.machine
-                && one.held.as_deref() == Some(started.held.as_str())
-        };
         let ended = hold::outcome::path(&self.held, &started.held);
         let here = started.machine == self.machine;
         // The holder writes how its program ended as it lets it go, so
@@ -13059,15 +13064,18 @@ impl<S: Store> Shared<S> {
         };
         // A session present is looked at first, so one present as its
         // program ends is told the same way each time.
-        let ended_first = tokio::select! {
-            biased;
-            present = self.present_within(&of_it, patience) => {
-                if present.is_some() {
-                    return Ok(Response::Started(started));
+        let ended_first = {
+            let of_it = shown_by(&started);
+            tokio::select! {
+                biased;
+                present = self.present_within(&of_it, patience) => {
+                    present.is_none().then_some(false)
                 }
-                false
+                () = ended_here => Some(true),
             }
-            () = ended_here => true,
+        };
+        let Some(ended_first) = ended_first else {
+            return Ok(Response::Started(started));
         };
         Err(self.never_present(&started, patience, ended_first).await)
     }
@@ -13493,6 +13501,9 @@ impl<S: Store> Shared<S> {
         } = self.weighed((by, charged), &asked, whither);
         let started_by = started_by.filter(|_| by != By::Person);
         let quest = quest.filter(|_| started_by.is_some());
+        let sought = self
+            .shows_a_session(&asked.command)
+            .then(|| (quest.clone(), cut::waits_for(&asked, SPROUT_PRESENT_WITHIN)));
         let at = jiff::Timestamp::now().as_millisecond();
         let once = asked.once.take();
         let (mut lead, again) = match &once {
@@ -13580,14 +13591,78 @@ impl<S: Store> Shared<S> {
             lead.ends(jiff::Timestamp::now().as_millisecond(), &started)
         });
         self.kept_ended(admitted, &started, unbegun_here, joined);
-        if started.is_ok() {
+        if let Ok(started) = &started {
             // Its session may be judged already, its presence written
             // before its holder answered, so it is judged again now its
             // book's line names its starter, by the node's loop, so no
             // older judgement lands after it.
             self.rejudge.notify_one();
+            self.looks_for_it_elsewhere(started, sought);
         }
         started.map(Response::Started)
+    }
+
+    /// Whether a start of `command` shows a session of its hold soon
+    /// after it is answered: one that starts a session of the realm's
+    /// agent ([`starts_the_agent`]) that no carry brings and that
+    /// resumes none. The arrival of a quest's own trees and a program
+    /// that is no agent's start no session, a carried session is
+    /// present once its carry has landed it, however long that takes,
+    /// and one resuming waits for its turn, parked, and starts by
+    /// itself ([`hold::turn`]).
+    fn shows_a_session(&self, command: &[String]) -> bool {
+        let agent = crate::declared::read(&self.declared)
+            .and_then(|declared| declared.agents.get(&self.realm).cloned())
+            .unwrap_or_else(|| "pi".to_owned());
+        starts_the_agent(command, &agent)
+            && crate::carry::arrives(command).is_none()
+            && hold::turn::resumed(command).is_none()
+    }
+
+    /// Looks, off the answer's path, for a session of `started` where
+    /// another machine's node answered it as started, and says once on
+    /// this node's log where it has seen none there within the patience
+    /// `sought` names, as a sprout waits ([`cut::waits_for`]), naming
+    /// the machine, the hold and the quest `sought` says it was asked
+    /// for, where it was a cell's and reads as a quest's id. That node
+    /// says how its program ended on its own log, which nothing here
+    /// reads, so a start that came to nothing there read here as one at
+    /// work (PUR3W9 3f740a7c). Nothing is ended for it: the hold is
+    /// that machine's, and its session may be present yet, unseen here
+    /// where the link to it fell. No `sought` is a start that was to
+    /// show none so soon ([`Self::shows_a_session`]), and one started
+    /// here says its own end ([`start::ENDS_EARLY`]): neither is looked
+    /// for. A node stopped meanwhile looks for none it asked before.
+    fn looks_for_it_elsewhere(
+        &self,
+        started: &Started,
+        sought: Option<(Option<String>, Duration)>,
+    ) {
+        let Some((quest, patience)) = sought.filter(|_| started.machine != self.machine) else {
+            return;
+        };
+        let (node, started) = (self.clone(), started.clone());
+        tokio::spawn(async move {
+            if node
+                .present_within(&shown_by(&started), patience)
+                .await
+                .is_some()
+            {
+                return;
+            }
+            let (machine, held) = (started.machine.escape_debug(), started.held.escape_debug());
+            // A cell's quest is its presence's word: said only where it
+            // reads as a quest's id, so none makes the line long or
+            // puts words of its own in it.
+            let asked = quest
+                .filter(|quest| forage::is_quest_id(quest))
+                .map_or_else(String::new, |quest| format!(", asked for {quest}"));
+            said!(
+                "the start on {machine} held as {held}{asked}, was answered as started and \
+                 this node has seen no session of it there {}s on; it ended nothing of it",
+                patience.as_secs()
+            );
+        });
     }
 
     /// Says in this node's log a carried session, as `arriving` names it
@@ -18776,6 +18851,8 @@ mod tests {
     mod carried;
     // Kept apart for the same reason: a node given a cordon file.
     mod cordoned;
+    // And a start another machine's node answered as started.
+    mod far;
     mod from_demand;
     // Kept apart for the same reason: a machine that keeps which one
     // made it.
