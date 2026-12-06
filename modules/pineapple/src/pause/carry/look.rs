@@ -1,17 +1,20 @@
 //! One look of the carrier as the daemon runs it every few seconds, and
 //! the journal lines it makes: each stop given or not, told as [`Told`]
 //! says, why the machines couldn't all be listed when that changes, and
-//! why the waits couldn't be kept when that changes. It answers the lines
-//! rather than printing them, and takes its clock and its runs from the
-//! caller, so a case can step the clock between two looks and see what
-//! each says and what each leaves on disk.
+//! why the waits couldn't be kept when that changes. It hands each line to
+//! the caller as it is made rather than printing it, and takes its clock
+//! and its runs from the caller, so a case can step the clock between two
+//! looks and see what each says, and when, and what each leaves on disk.
 //!
 //! Each look reads every stamp later than its clock as now, the journal's
 //! and the carrier's alike, whether or not anything fails in it, and keeps
 //! the waits before any lot runs, since its lots may run for minutes: a
 //! restart within it then takes a wait up where it stood rather than
 //! beginning it again, whether the step was seen at a restart or by a
-//! carrier running.
+//! carrier running. Why that keep failed is told before the lots too, so
+//! the warning reaches the journal ahead of the restart it warns of. The
+//! failures the lots meet are kept only once they have all answered, so a
+//! restart among them still tries those machines again at once.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -25,8 +28,7 @@ use crate::pause::{Plan, Runs, one_line};
 pub struct Looking {
     carrier: Carrier,
     told: Told,
-    /// Why the machines couldn't all be listed, as last told.
-    unlisted: Vec<String>,
+    unlisted: Unlisted,
     /// Why the waits couldn't be kept, as last told; empty when they were.
     unkept: String,
 }
@@ -35,6 +37,7 @@ impl Looking {
     /// Takes up the waits kept under `state`, as [`Carrier::kept`] does at
     /// `at`, and answers the journal line saying why they couldn't be read
     /// when they couldn't, when each machine is tried at once.
+    #[must_use]
     pub fn kept(state: &Path, at: u64) -> (Self, Option<String>) {
         match Carrier::kept(state, at) {
             Ok(carrier) => (
@@ -55,8 +58,8 @@ impl Looking {
     }
 
     /// Gives the other machines, from `host`, the stops under `state` they
-    /// lack at `at`, in milliseconds, and answers the journal lines the
-    /// look makes, in order.
+    /// lack at `at`, in milliseconds, handing `tell` each journal line the
+    /// look makes as it makes it.
     pub fn look(
         &mut self,
         plan: &Plan,
@@ -64,19 +67,17 @@ impl Looking {
         host: &str,
         at: u64,
         runs: &mut dyn Runs,
-    ) -> Vec<String> {
+        tell: &mut dyn FnMut(String),
+    ) {
         self.told.read_as_now(at);
+        self.unlisted.read_as_now(at);
         self.carrier.read_as_now(at);
-        let mut lines: Vec<String> = self.keep_waits(state).into_iter().collect();
+        if let Some(line) = self.keep_waits(state) {
+            tell(line);
+        }
         let (gives, listing) = self.carrier.carry(plan, state, host, at, runs);
-        if listing != self.unlisted {
-            lines.extend(listing.iter().map(|why| {
-                format!(
-                    "<4>couldn't list every machine to give a stop: {}",
-                    one_line(why, "; ")
-                )
-            }));
-            self.unlisted = listing;
+        for line in self.unlisted.tells(&listing, at) {
+            tell(line);
         }
         for one in gives {
             if self.told.tells(&one, at) {
@@ -84,11 +85,12 @@ impl Looking {
                     .carrier
                     .again_in(&one.machine, one.gift, &one.name)
                     .unwrap_or(0);
-                lines.push(carried_line(&one, wait));
+                tell(carried_line(&one, wait));
             }
         }
-        lines.extend(self.keep_waits(state));
-        lines
+        if let Some(line) = self.keep_waits(state) {
+            tell(line);
+        }
     }
 
     /// Keeps how long each machine waits under `state`, and answers why it
@@ -120,6 +122,54 @@ const TELL_AGAIN_MS: u64 = 3_600_000;
 /// that flip between a hang and a refusal, cost a few lines an hour, not
 /// one a try.
 const TELLS_AN_HOUR: usize = 4;
+
+/// Why the machines couldn't all be listed, as last told, and when each
+/// change of it was told within the hour.
+#[derive(Default)]
+struct Unlisted {
+    last: Vec<String>,
+    told: Vec<u64>,
+}
+
+impl Unlisted {
+    /// Reads each change told later than `at` as told at `at`, as
+    /// [`Told::read_as_now`] does.
+    fn read_as_now(&mut self, at: u64) {
+        for when in &mut self.told {
+            *when = (*when).min(at);
+        }
+    }
+
+    /// The journal lines for `listing`, the reasons the machines couldn't
+    /// all be listed at `at`: each made plain by [`one_line`], when they
+    /// differ from those last told and fewer than [`TELLS_AN_HOUR`]
+    /// changes were told within the hour, and none otherwise. Words that
+    /// change at every look then cost a few lines an hour, not one a look.
+    /// A listing that works is told nothing but starts afresh, so the next
+    /// failure is told; a change held back is told at a later look, once
+    /// the hour leaves room.
+    fn tells(&mut self, listing: &[String], at: u64) -> Vec<String> {
+        let lines: Vec<String> = listing
+            .iter()
+            .map(|why| {
+                format!(
+                    "<4>couldn't list every machine to give a stop: {}",
+                    one_line(why, "; ")
+                )
+            })
+            .collect();
+        self.told
+            .retain(|when| at < when.saturating_add(TELL_AGAIN_MS));
+        if lines == self.last || (!lines.is_empty() && self.told.len() >= TELLS_AN_HOUR) {
+            return Vec::new();
+        }
+        if !lines.is_empty() {
+            self.told.push(at);
+        }
+        self.last.clone_from(&lines);
+        lines
+    }
+}
 
 /// What the journal was told within the hour of each machine failing to
 /// take a stop, by the machine and the stop's name, where a give that
