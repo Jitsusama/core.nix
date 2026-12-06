@@ -135,10 +135,11 @@ ASKED = """() => {
   }
   return [...setIn].sort();
 }"""
-# Whether each face asked for has loaded or failed. The faces are read
-# themselves, and no word the page would have to say of them: the case
-# that spoils a face holds that one failed and the rest loaded end the
-# wait, and the case that holds one back that one loading doesn't.
+# Whether each face asked for has loaded or failed, by the faces' own
+# statuses in the list ASKED kept of them, and no second word that they
+# have settled: the case that spoils a face holds that one failed and the
+# rest loaded end the wait, and the case that holds one back that one
+# loading doesn't.
 LANDED = '() => window.faces.every((face) => face.status !== "loading")'
 # Shows the words, and gives how each face asked for ended: loaded, failed
 # as "error", or still "loading".
@@ -179,11 +180,13 @@ def opened(
     that never arrive. The wait for a held face starts once one has been
     asked for; where none is in ASKED_MS the case itself is at fault, and
     fails as pytest's own failure rather than as a page refused, so a case
-    that expects a refusal can't take it for one. A `waited_ms` of nothing
+    that expects a refusal can't take it for one. Either wait at nothing
     is refused before a page opens. Gives the addresses refused, empty as
     this returns, which grows should the page, once shown, ask for more.
     """
-    assert waited_ms > 0, "a wait of no length is a wait with no end to Playwright"
+    # Both waits are Playwright's, the one for a held face to be asked for
+    # too, which a case may shorten.
+    assert min(waited_ms, ASKED_MS) > 0, "a wait of no length is a wait with no end to Playwright"
     links = "".join(f'<link rel="stylesheet" href="kit/{sheet}">' for sheet in SHEETS)
     told_apart = f"<style>:root {{ --voice-soft: {VOICE_SOFT}; }}</style>"
     page = (
@@ -219,12 +222,11 @@ def opened(
         try:
             with tab.expect_request(lambda asked: held_back(asked.url, held), timeout=ASKED_MS):
                 set_in = tab.evaluate(ASKED)
-        except Late:
+        except Late as late:
             pytest.fail(
-                f"none of the faces held back ({', '.join(sorted(held))}) was asked for in"
-                f" {ASKED_MS} ms of the page's words being read, so nothing was shown to never"
-                f" arrive; left unanswered before: {', '.join(unanswered) or 'nothing'}. With"
-                " nothing left, the page's words are set in none of them"
+                f"none of the faces held back ({', '.join(sorted(held))}) was asked for once the"
+                f" page's words were read ({late.message.splitlines()[0]}), so nothing was shown"
+                " to never arrive: the page's words are set in none of them"
             )
     else:
         set_in = tab.evaluate(ASKED)
@@ -293,6 +295,31 @@ def family(tab: Page, selector: str, part: str = "") -> str:
 def pixels(value: str) -> float:
     """Give a computed length, as "17.5px", as its number."""
     return float(value.removesuffix("px"))
+
+
+# The two cases that hold the wait itself come first: were it broken, each
+# page after would wait its longest and still stand, and these say so in
+# the run's first ten seconds.
+def test_a_page_is_refused_when_a_face_its_words_are_set_in_cant_be_drawn(tab: Page) -> None:
+    slanted = [name for name in sorted(SERVED) if name.endswith("-italic.woff2")]
+    assert slanted != [], "the kit holds no slanted face to spoil"
+    # One face alone is named, so the face spoiled is what went wrong, and
+    # a face that fails ends the wait by itself.
+    with pytest.raises(AssertionError, match=rf"^[^;]* italic: error: faces .*\({ENDED}\)"):
+        opened(tab, sample(), spoiled=slanted[0])
+
+
+def test_a_page_is_refused_when_a_face_its_words_are_set_in_never_arrives(tab: Page) -> None:
+    upright = [name for name in sorted(SERVED) if name.endswith(".woff2") and "italic" not in name]
+    assert upright != [], "the kit holds no upright face to hold back"
+    # The wait given up is Playwright's own word for it, so a bound left to
+    # its default or to the longest wait says another figure, however busy
+    # the host.
+    gave_up = rf"normal: loading.*Timeout {SHORT_MS}ms exceeded"
+    with pytest.raises(
+        AssertionError, match=rf"{gave_up}.* left unanswered: {re.escape(upright[0])}"
+    ):
+        opened(tab, sample(), held=frozenset({upright[0]}), waited_ms=SHORT_MS)
 
 
 def test_the_kit_holds_the_sheet_without_its_comments() -> None:
@@ -452,28 +479,6 @@ def test_the_parts_pass_the_skills_pixels_and_floor_probes_on_a_phone(tab: Page)
     assert [line for line in small if "too small to read" in line] != []
 
 
-def test_a_page_is_refused_when_a_face_its_words_are_set_in_cant_be_drawn(tab: Page) -> None:
-    slanted = [name for name in sorted(SERVED) if name.endswith("-italic.woff2")]
-    assert slanted != [], "the kit holds no slanted face to spoil"
-    # One face alone is named, so the face spoiled is what went wrong, and
-    # a face that fails ends the wait by itself.
-    with pytest.raises(AssertionError, match=rf"^[^;]* italic: error: faces .*\({ENDED}\)"):
-        opened(tab, sample(), spoiled=slanted[0])
-
-
-def test_a_page_is_refused_when_a_face_its_words_are_set_in_never_arrives(tab: Page) -> None:
-    upright = [name for name in sorted(SERVED) if name.endswith(".woff2") and "italic" not in name]
-    assert upright != [], "the kit holds no upright face to hold back"
-    # The wait given up is Playwright's own word for it, so a bound left to
-    # its default or to the longest wait says another figure, however busy
-    # the host.
-    gave_up = rf"normal: loading.*Timeout {SHORT_MS}ms exceeded"
-    with pytest.raises(
-        AssertionError, match=rf"{gave_up}.* left unanswered: {re.escape(upright[0])}"
-    ):
-        opened(tab, sample(), held=frozenset({upright[0]}), waited_ms=SHORT_MS)
-
-
 def test_the_threads_numbers_are_waited_for_in_a_face_of_their_own(tab: Page) -> None:
     opened(tab, sample())
     numbers = family(tab, ".pages a", "::before")
@@ -511,14 +516,20 @@ def test_a_case_fails_when_no_face_it_holds_back_is_asked_for(
 ) -> None:
     held = "fonts/held-by-no-page.woff2"
     monkeypatch.setattr(sys.modules[__name__], "ASKED_MS", SHORT_MS)
-    # The words are the case's own, and the failure pytest's, which no
-    # case that expects a page refused would take for a refusal.
-    said = rf"\({re.escape(held)}\) was asked for in {SHORT_MS} ms .* before: nothing\."
+    # The failure is pytest's, which no case that expects a page refused
+    # would take for a refusal, and the wait given up is in Playwright's
+    # own words, so a bound left to the longest says another figure.
+    said = rf"\({re.escape(held)}\) was asked for .*\(Timeout {SHORT_MS}ms exceeded"
     with pytest.raises(pytest.fail.Exception, match=said):
         opened(tab, sample(), held=frozenset({held}))
 
 
-def test_a_wait_of_no_length_is_refused_before_a_page_opens(tab: Page) -> None:
+def test_a_wait_of_no_length_is_refused_before_a_page_opens(
+    tab: Page, monkeypatch: pytest.MonkeyPatch
+) -> None:
     with pytest.raises(AssertionError, match="a wait of no length"):
         opened(tab, sample(), waited_ms=0)
+    monkeypatch.setattr(sys.modules[__name__], "ASKED_MS", 0)
+    with pytest.raises(AssertionError, match="a wait of no length"):
+        opened(tab, sample())
     assert tab.url == "about:blank", "a page was opened for a wait refused"
