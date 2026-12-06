@@ -1553,6 +1553,7 @@ async fn run_paced(
             other.releases,
             Reached::by(worker),
         ),
+        whole: Whole::default(),
         lender: lends_to(starting.as_ref(), worker || releases),
         hyphae: hyphae::Answering::new(),
         sensing: Sensing::new(
@@ -3737,7 +3738,24 @@ struct End<S: Store> {
     unsaid: store::Revived,
     /// Whether this end carries quests with the other now.
     homed: Homed,
+    /// What this end goes by in telling its own sessions' words whole
+    /// ([`Self::tells_its_own_whole`]).
+    whole: Whole,
     _claim: Claim,
+}
+
+/// What an end goes by in telling the other every word its own
+/// machine's sessions said ([`End::tells_its_own_whole`]).
+#[derive(Debug, Clone, Copy, Default)]
+struct Whole {
+    /// Whether the other end last said a person works at its machine
+    /// ([`facts::Attended`]), as its node alone says it: a word untold,
+    /// as while that node is slow to answer, moves nothing.
+    attended: bool,
+    /// Whether this end told them whole as it last looked, so what it
+    /// held back before is read again once
+    /// ([`End::send_its_own_held`]).
+    told: bool,
 }
 
 /// What a link holds back from the other end, and what it let go or set
@@ -3806,6 +3824,20 @@ impl HeldBack {
     /// Whether nothing is held back.
     fn is_empty(&self) -> bool {
         self.held.is_empty()
+    }
+
+    /// Every message held back, each to be judged by its file at its
+    /// next judging and not by what this link kept of it
+    /// ([`HeldBy::Unread`]), as one the last link held is: what was
+    /// kept of one says who it is aimed at and not who said it.
+    fn read_again(&mut self) -> Vec<String> {
+        for by in self.held.values_mut() {
+            if matches!(by, HeldBy::Aim(_)) {
+                *by = HeldBy::Unread;
+            }
+        }
+        self.kept = 0;
+        self.held.keys().cloned().collect()
     }
 
     /// Whether the message `id` is held back.
@@ -8352,6 +8384,10 @@ impl<S: Store> End<S> {
         self.keep_few()?;
         self.follow_awaited();
         self.retell(few, waited, writing).await?;
+        // Its word that a person works there comes after its Have,
+        // so what the opening held back of this machine's own goes
+        // now and not a minute on.
+        self.send_its_own_held(writing).await?;
         // The stubs told it are chosen anew at once: one of a machine
         // it links now ends there, and one of a machine it links no
         // longer is told, rather than at the next change in presence.
@@ -8394,6 +8430,11 @@ impl<S: Store> End<S> {
                 Err(refusal(format!("{} spoke for another machine", self.other))),
             );
             return false;
+        }
+        match said.attended {
+            facts::Attended::ByAPerson => self.whole.attended = true,
+            facts::Attended::ByNone => self.whole.attended = false,
+            facts::Attended::Untold => {}
         }
         let dropped = stubs::links_heard(&mut said.links);
         if dropped > 0 && !std::mem::replace(&mut self.linked.dropped, true) {
@@ -8634,6 +8675,8 @@ impl<S: Store> End<S> {
         // below is where the next link begins its offer, so what was
         // missed is offered first, or it would never cross.
         self.held_back.look_again();
+        // This machine may have said since that it is a worker.
+        self.send_its_own_held(writing).await?;
         self.catch_up(writing).await?;
         self.keep_carried()?;
         self.keep_held_back();
@@ -8993,7 +9036,10 @@ impl<S: Store> End<S> {
                     continue;
                 }
             }
-            if judged {
+            // A worker's own sessions' words go whole to a machine
+            // a person works at, whoever they are aimed at.
+            let whole = self.tells_its_own_whole() && !heard_over_a_link(&body);
+            if judged && !whole {
                 let lives = lives.get_or_insert_with(|| self.lives());
                 let (usable, aim) = lives.judged(&body, |earlier| self.store.message(earlier));
                 if !usable {
@@ -9039,6 +9085,42 @@ impl<S: Store> End<S> {
             .collect();
         ids.extend(kept);
         ids
+    }
+
+    /// Whether each word this machine's own sessions said goes to the
+    /// other end whatever it is aimed at: this machine declares itself
+    /// a worker, where no person reads, and the other end last said a
+    /// person works at its machine, and isn't sent to as a worker is
+    /// ([`Self::sends_to_a_worker`]), which that word of itself earns
+    /// nothing. A word one room's session says to a session of a room
+    /// beside it crosses the link between the two, and every other
+    /// end was kept from it as one it can't use ([`usable`]): so no
+    /// machine a person works at held it, and a question one room put
+    /// to another showed in no list the person reads. The word still
+    /// reaches its peer by the rooms' own link, with that machine out
+    /// of reach or not, and this copy waits for it as any word does.
+    /// What this machine heard over a link is its sender's to tell.
+    const fn tells_its_own_whole(&self) -> bool {
+        self.whole.attended && matches!(self.homed.here, Here::Worker) && !self.sends_to_a_worker()
+    }
+
+    /// Judges again, each by its file, what this link held back before
+    /// this end told its own sessions' words whole
+    /// ([`Self::tells_its_own_whole`]), once as it comes to: its own
+    /// among them go, those the last link held and kept as held too,
+    /// as a build before this rule left them, and the rest are held
+    /// back again.
+    async fn send_its_own_held(
+        &mut self,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        let whole = self.tells_its_own_whole();
+        if !whole || std::mem::replace(&mut self.whole.told, whole) {
+            self.whole.told = whole;
+            return Ok(());
+        }
+        let held = self.held_back.read_again();
+        self.send_messages(held, writing, true).await
     }
 
     /// Sends the messages held back from the other end that it can use
