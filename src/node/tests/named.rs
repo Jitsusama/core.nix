@@ -280,9 +280,20 @@ fn a_rooms_log_names_who_asked_for_the_end_ssh_started_and_for_no_session() {
         assert_eq!(asked(&room, None, TERNS).await, answer);
         let sessions = line(&room, "");
         let barred = left(&room, "it is barred from gaining privileges");
-        // Nor is the end itself where sessions run as the node's own
-        // account, since any of them could then say its word: what it
-        // asks for there is the quest's document, so its line is new.
+        // An ask that names nobody is judged by nothing, whoever
+        // asks, so the log says no cause of it.
+        (room.client, room.client_started) = (Some(30), Some(300));
+        asked(&room, None, None).await;
+        let plain = line(&room, "");
+        // The node's own process, the end of a link the room dialled,
+        // is believed there as anywhere, though the kernel's folder
+        // tells nothing of it: what it asks for is the quest's
+        // document, so its line is new.
+        (room.client, room.client_started) = (own(), None);
+        asked(&room, Some(README), TERNS).await;
+        // Nor is the end SSH started believed where sessions run as
+        // the node's own account, since any of them could then say
+        // its word.
         (room.client, room.client_started) = (Some(31), Some(310));
         room.starts_apart = false;
         asked(&room, Some(README), TERNS).await;
@@ -292,18 +303,20 @@ fn a_rooms_log_names_who_asked_for_the_end_ssh_started_and_for_no_session() {
         );
         let told = told().await;
         assert_eq!(
-            told.get(..2),
-            Some([named, sessions].as_slice()),
+            told.get(..3),
+            Some([named, sessions, plain].as_slice()),
             "the end is named for, and the session is not: {told:?}"
         );
         assert!(
-            told.len() == 3 && !told[2].contains(WORD),
-            "nor is anybody where sessions run as the node's account: {told:?}"
+            told.len() == 5 && told[3].contains(WORD) && !told[4].contains(WORD),
+            "the room's own process is named for, and nobody is where sessions run as \
+             the node's account: {told:?}"
         );
         let left_out = left_out();
         assert!(
             left_out.len() == 2 && left_out[0].starts_with(&barred) && left_out[1] == shared,
-            "and the log says what marks each: {left_out:?}"
+            "and the log says what marks each, and nothing of an ask that names nobody: \
+             {left_out:?}"
         );
     });
 }
