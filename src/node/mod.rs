@@ -34394,11 +34394,10 @@ exec sleep 30 >/dev/null 2>&1
     /// that names `machine`, no worker of its own.
     fn no_worker_of_skiffs(machine: &str) -> String {
         format!(
-            "skiff declares itself a worker, and asks another machine to take a build only \
-             where its own link reached that machine as a worker of its own since this \
-             node started, which no link has said of {machine} since: if {machine} is one, \
-             ask again once its link is back, and otherwise ask at {machine} itself, or at \
-             the machine that made {machine}"
+            "skiff declares itself a worker, and a worker asks another machine to take a \
+             build only where a link this node dialled says that machine is a worker of \
+             this one's, which none says of {machine} now: ask at {machine} itself, or at \
+             a machine that declares itself no worker, which this holds to nothing"
         )
     }
 
@@ -34687,33 +34686,47 @@ exec sleep 30 >/dev/null 2>&1
 
     // Our council 000122: a room whose declaration failed to read was
     // said to be no room, under the line that named the room it had
-    // just asked. It passes to none, and says what it couldn't read.
-    #[tokio::test]
-    async fn a_room_that_cant_read_what_it_declares_passes_its_build_to_none_and_says_so() {
+    // just asked. And our council 000124 (F4, F14, F16): one such
+    // look ended the passing for the proof, though a node out of
+    // descriptors reads so for seconds. It asks nobody while it
+    // can't read, reads again as the machines move, and says as the
+    // five minutes end what a look couldn't read, and why.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_that_cant_read_what_it_declares_asks_nobody_until_a_look_reads_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let socket = dir.path().join("skiff").join("work.sock");
-        fs::DirBuilder::new()
-            .mode(0o700)
-            .create(dir.path().join("skiff"))
-            .expect("skiff's folder is made");
-        fs::create_dir(socket.with_file_name("declared.json"))
-            .expect("a folder stands where its declaration is kept");
-        let given = given_beside(&socket, None, None);
-        let builds = given.builds.clone();
-        let dials = Vec::<Played>::new();
-        let _node = node_given(&Memory::default(), "skiff", dials, &socket, given);
+        let shared = skiff_a_room_beside(dir.path(), None, &["tern"]);
+        let declaration = dir.path().join("declared.json");
+        let declared = fs::read(&declaration).expect("what skiff declares");
+        fs::remove_file(&declaration).expect("it is taken away");
+        fs::create_dir(&declaration).expect("a folder stands in its place");
         let take = crate::take::Take {
             kind: crate::take::Kind::Mycelium,
-            path: socket.with_file_name("store").join(store_entry("mycelium")),
+            path: dir.path().join("store").join(store_entry("mycelium")),
         };
-        proved(&builds, &take);
+        let _passing = passing_on(&shared);
+        proved(&shared.builds, &take);
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let said = crate::lines::said();
+        let passed = |line: &&String| line.starts_with("take passed on ");
+        assert_eq!(
+            said.iter().find(passed),
+            None,
+            "a look that can't read asks nobody, and ends nothing"
+        );
+        fs::remove_dir(&declaration).expect("the folder is taken away");
+        fs::write(&declaration, declared).expect("what skiff declares is written again");
+        shared.said.machines.send_modify(|moved| *moved += 1);
+        said_opening_times("take passed on to tern never left: ", 1).await;
+        tokio::time::advance(Duration::from_secs(5 * 60)).await;
         let said = said_opening("take passed on no further: ").await;
         assert!(
             said.ends_with(
-                "which this node proved: what skiff declares can't be read, so whether it is \
-                 a room, which alone passes a build on, can't be said"
+                "which this node proved: the 5 minutes after its proof are over, and no ask \
+                 of the 1 room it found in them left this node; 1 look in them asked no \
+                 room, since what skiff declares can't be read (Is a directory (os error \
+                 21)), so whether it is a room, which alone passes a build on, can't be said"
             ),
-            "a room that can't read what it declares says that: {said}"
+            "a room that couldn't read what it declares says that, and why: {said}"
         );
     }
 
@@ -34773,20 +34786,22 @@ exec sleep 30 >/dev/null 2>&1
         let unread = ask(socket.clone(), take_of("wren", None))
             .await
             .expect_err("wren is asked nothing");
-        assert!(
-            unread.starts_with(
-                "skiff can't read what it declares, which may be that it is a worker, and \
-                 asks another machine to take a build only where"
-            ),
-            "a declaration that can't be read holds: {unread}"
+        // Our councils 000122 and 000124 (F3, F11, F13, F17, F19): it
+        // says which file and why the read failed, in the words of
+        // the read, and tells nobody to mend a file that may be whole
+        // or to wait for a link that may never say it.
+        let unread_as = |why: &str| {
+            let held = format!(
+                "skiff can't read what it declares at {}: {why}; it may be that it is a worker",
+                declaration.display()
+            );
+            no_worker_of_skiffs("wren").replacen("skiff declares itself a worker", &held, 1)
+        };
+        assert_eq!(
+            unread,
+            unread_as("Is a directory (os error 21)"),
+            "a declaration that can't be read holds, and says why it can't"
         );
-        // Our council 000122: and says what to mend, and where.
-        let mend = format!(
-            "since: mend what skiff declares at {}, or if wren is one, ask again once its \
-             link is back, and otherwise ask at wren itself, or at the machine that made wren",
-            declaration.display()
-        );
-        assert!(unread.ends_with(&mend), "and says what to mend: {unread}");
         fs::remove_dir(&declaration).expect("the folder is taken away");
         assert_eq!(
             ask(socket.clone(), take_of("wren", None)).await,
@@ -34809,9 +34824,10 @@ exec sleep 30 >/dev/null 2>&1
         let unread = ask(socket.clone(), take_of("wren", None))
             .await
             .expect_err("wren is asked nothing");
-        assert!(
-            unread.starts_with("skiff can't read what it declares, which may be that"),
-            "a declaration in no shape this build reads holds: {unread}"
+        assert_eq!(
+            unread,
+            unread_as("it stands, and a read of it gave no declaration"),
+            "a declaration in no shape this build reads holds, and isn't said to be unreadable"
         );
         fs::write(&declaration, declared).expect("what skiff declares is written again");
         // A worker of skiff's own, as its link's way in alone says, is
@@ -34872,42 +34888,46 @@ exec sleep 30 >/dev/null 2>&1
     // The same finding's other half: a node that read no maker at
     // all passed every test, so the machine that made a room could be
     // asked to take what the room proved. The node reads which
-    // machine made it where its shares keep that, and passes to none
-    // where that can't be read.
-    #[tokio::test]
-    async fn a_room_that_cant_read_which_machine_made_it_passes_its_build_to_none() {
+    // machine made it where its shares keep that, and asks nobody
+    // while that can't be read: any machine in reach may be the one.
+    // As with what it declares, such a look ends nothing, the next
+    // reads again, and the closing line says what a look couldn't
+    // read.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_that_cant_read_which_machine_made_it_asks_nobody_until_a_look_reads_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let socket = dir.path().join("skiff").join("work.sock");
-        fs::DirBuilder::new()
-            .mode(0o700)
-            .create(dir.path().join("skiff"))
-            .expect("skiff's folder is made");
-        let a_workers = crate::declared::Declared {
-            costs_money: true,
-            ..crate::declared::Declared::default()
-        };
-        let declared = serde_json::to_vec(&a_workers).expect("a declaration");
-        fs::write(socket.with_file_name("declared.json"), declared)
-            .expect("what skiff declares is written");
-        let sharing = sharing_harbor(&dir.path().join("places"));
-        // A folder stands where the record of its maker is kept.
-        fs::create_dir_all(sharing.state.join("made-by")).expect("a folder in the record's place");
-        let given = given_beside(&socket, None, Some(sharing));
-        let builds = given.builds.clone();
-        let dials = Vec::<Played>::new();
-        let _node = node_given(&Memory::default(), "skiff", dials, &socket, given);
+        let shared = skiff_a_room_beside(dir.path(), Some("kestrel"), &["tern"]);
+        let record = dir.path().join("places").join("state").join("made-by");
+        fs::remove_file(&record).expect("the record of its maker is taken away");
+        fs::create_dir(&record).expect("a folder stands in its place");
         let take = crate::take::Take {
             kind: crate::take::Kind::Mycelium,
-            path: socket.with_file_name("store").join(store_entry("mycelium")),
+            path: dir.path().join("store").join(store_entry("mycelium")),
         };
-        proved(&builds, &take);
+        let _passing = passing_on(&shared);
+        proved(&shared.builds, &take);
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let said = crate::lines::said();
+        let passed = |line: &&String| line.starts_with("take passed on ");
+        assert_eq!(
+            said.iter().find(passed),
+            None,
+            "a room that can't tell its maker apart asks nobody, and ends nothing"
+        );
+        fs::remove_dir(&record).expect("the folder is taken away");
+        fs::write(&record, "kestrel").expect("its maker is kept again");
+        shared.said.machines.send_modify(|moved| *moved += 1);
+        said_opening_times("take passed on to tern never left: ", 1).await;
+        tokio::time::advance(Duration::from_secs(5 * 60)).await;
         let said = said_opening("take passed on no further: ").await;
         assert!(
             said.contains(
-                "which this node proved: which machine made skiff can't be read, so any \
-                 machine in reach may be it: "
+                "which this node proved: the 5 minutes after its proof are over, and no ask \
+                 of the 1 room it found in them left this node; 1 look in them asked no \
+                 room, since which machine made skiff can't be read, so any machine in \
+                 reach may be it: "
             ),
-            "a room that can't tell its maker apart passes to none: {said}"
+            "it says what a look couldn't read: {said}"
         );
     }
 

@@ -13,6 +13,8 @@ use crate::declared::Declared;
 use crate::facts::{self, Machine};
 use crate::wire::{Reply, Response};
 
+mod turns;
+
 /// How a node refuses to ask a take of a machine that dialled it.
 const UNCROSSED: &str = "it dialled this machine, and a take goes only where this machine dialled";
 
@@ -25,6 +27,10 @@ const WINDOW: Duration = Duration::from_secs(5 * 60);
 
 /// What a link that reads as there and takes no ask answers.
 const UNLINKED: &str = "no link reaches finch now";
+
+/// Why a declaration that stands can't be read, as a node out of
+/// descriptors is told.
+const UNREAD: &str = "Too many open files (os error 24)";
 
 /// How long a test waits for what should come.
 const PATIENCE: Duration = Duration::from_secs(10);
@@ -216,7 +222,7 @@ fn a_room_that_says_it_was_asked_the_build_is_not_asked_it_again() {
     let ended = |path: &Path, ended: &str| Some(json!({"path": path, "ended": ended}));
     let others = [
         Machine {
-            taken: ended(&take.path, "pointed back"),
+            taken: ended(&take.path, LET_GO),
             ..room("tern")
         },
         Machine {
@@ -236,7 +242,8 @@ fn a_room_that_says_it_was_asked_the_build_is_not_asked_it_again() {
             (&others, &["osprey", "tern", "wren"])
         ),
         Ok(vec!["wren".to_owned()]),
-        "a room whose last take was of this build, however it ended, has been asked it"
+        "a room whose last take was of this build has been asked it, however it ended \
+         short of a trial that failed"
     );
 }
 
@@ -263,12 +270,11 @@ fn only_a_room_passes_a_build_on_and_only_one_of_mycelium() {
     // it had just asked.
     assert_eq!(
         whom_unread(&a_build(), (&others, &["tern"])),
-        Err(
-            "what skiff declares can't be read, so whether it is a room, which alone passes a \
-             build on, can't be said"
-                .to_owned()
-        ),
-        "a machine that can't read what it declares"
+        Err(format!(
+            "what skiff declares can't be read ({UNREAD}), so whether it is a room, which \
+             alone passes a build on, can't be said"
+        )),
+        "a machine that can't read what it declares says why it can't"
     );
     let harness = Take {
         kind: Kind::Harness,
