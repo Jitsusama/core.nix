@@ -1535,6 +1535,11 @@ fn within(arguments: &[&str]) -> &'static [&'static str] {
     }
 }
 
+/// What is said of a word of git's stopped at its bound, which a
+/// reader holds a failure to: one stopped may have reached the
+/// remote, where one git itself failed did not.
+const STOPPED: &str = "gave no answer in time and was stopped";
+
 /// What git says in `folder`, or why it failed.
 fn run_git(folder: &Path, arguments: &[&str]) -> Result<String, String> {
     run_git_within(within(arguments), folder, arguments)
@@ -1559,10 +1564,7 @@ fn run_git_within(within: &[&str], folder: &Path, arguments: &[&str]) -> Result<
     if ran.status.success() {
         Ok(String::from_utf8_lossy(&ran.stdout).trim().to_owned())
     } else if stopped {
-        Err(format!(
-            "git {}: gave no answer in time and was stopped",
-            arguments.join(" ")
-        ))
+        Err(format!("git {}: {STOPPED}", arguments.join(" ")))
     } else {
         Err(format!(
             "git {}: {}",
