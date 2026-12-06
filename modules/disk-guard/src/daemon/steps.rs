@@ -57,11 +57,12 @@ impl Guard {
         let uses_path = state.join("uses.json");
         let mut uses: Uses = loaded(&uses_path);
         uses.forget_gone();
-        let home = user_home(&config);
         // Started again, it says what held the disks when it last measured
         // until its own first measure ends, rather than nothing for minutes.
         let measured = crate::ledger::last(state, crate::holders::places(&config));
         Ok(Guard {
+            // Read before the config moves in.
+            home: user_home(&config),
             config,
             processes: places.processes.clone(),
             system: places.system.clone(),
@@ -125,7 +126,6 @@ impl Guard {
             marks_saved: None,
             listening: Arc::new(AtomicBool::new(false)),
             min_free: None,
-            home,
             freeze: None,
             disks: None,
             stop: Box::new(|| false),
