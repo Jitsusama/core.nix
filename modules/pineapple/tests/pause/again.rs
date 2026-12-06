@@ -248,6 +248,13 @@ fn a_restart_takes_up_each_machines_wait_where_it_stood() {
         "and is kept as read, so a second restart takes it up where it stood rather than \
          beginning the hour again"
     );
+    fs::write(state.join(WAITS), "kept already").expect("a mark over the file");
+    stepped_back.keep(&state).expect("the waits are kept");
+    assert_eq!(
+        fs::read_to_string(state.join(WAITS)).expect("the file is read"),
+        "kept already",
+        "and only once: with nothing changed since, the file is left as it is"
+    );
     assert_eq!(
         Carrier::kept(&scratch("carry-no-waits"), failed)
             .expect("none kept is none waiting")
@@ -518,7 +525,9 @@ fn an_end_killed_late_holds_what_follows_a_minute_from_its_answer() {
     );
 
     // The clock read as the next one answers is earlier than the last
-    // failure, and than the look.
+    // failure, and than the look. On a machine the next look's clock
+    // would read as early and bring the stamp back to it; what this shows
+    // is the hold for the rest of this look.
     here.clock = Some(5);
     let again = carry(&mut carrier, &state, 10 + 2 * AGAIN_MS, &mut here);
     assert_eq!(again.len(), 1, "it's tried again and fails: {again:?}");
