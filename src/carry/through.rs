@@ -2680,6 +2680,72 @@ mod tests {
         );
     }
 
+    // Council 000003 of 6 December: marks that couldn't be looked at
+    // read as a mark that stands, so the room was seated as one that
+    // began the quest, on a guess. Nothing then says by whose word the
+    // quest is here, so no seat is given until that can be told.
+    #[test]
+    fn a_carry_asked_seats_no_quest_whose_begun_marks_cant_be_looked_at() {
+        use super::{Places, seat_for_asked};
+        use crate::facts;
+        let dir = tempfile::tempdir().expect("places");
+        let places = Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        let room = facts::Machine {
+            worker: true,
+            held_for: facts::HeldFor::Agents,
+            ..facts::measure("osprey", &facts::Sources::nowhere())
+        };
+        let shared = |quest: &str| {
+            fs::create_dir_all(places.record(quest)).expect("its record");
+            places.offer(quest, &[]).expect("shared from here");
+        };
+        let beacon = "QEST-20261115-BEACON";
+        let harbour = "QEST-20261115-HARBOR";
+        let plover = places.state.join("begun").join("plover");
+        fs::create_dir_all(&plover).expect("what a worker began");
+        fs::write(plover.join(harbour), "").expect("its mark");
+
+        // By hand: with a room given the quest to read marked as one
+        // that began it, as any other room is, this leg fails.
+        shared(harbour);
+        places.give("osprey", harbour).expect("given to read");
+        let gave = seat_for_asked(&places, (harbour, "tern"), &room).expect("seated");
+        assert!(
+            !gave && places.given_a_seat("osprey", harbour) && !places.began("osprey", harbour),
+            "a room a person gave a quest a worker began to read is seated with no \
+             mark, keeping what that gift answers it"
+        );
+
+        shared(beacon);
+        fs::set_permissions(&plover, fs::Permissions::from_mode(0o000)).expect("locked");
+        if places.begun_read(beacon).is_ok() {
+            fs::set_permissions(&plover, fs::Permissions::from_mode(0o755)).expect("unlocked");
+            eprintln!("skipped: a folder locked 0o000 is looked into here, as it is by root");
+            return;
+        }
+        let gave = seat_for_asked(&places, (beacon, "tern"), &room);
+        fs::set_permissions(&plover, fs::Permissions::from_mode(0o755)).expect("unlocked");
+        assert!(
+            gave == Ok(false) && !places.given("osprey", beacon) && !places.began("osprey", beacon),
+            "whether a worker began the quest couldn't be looked at, so the room is \
+             given no seat and no mark on a guess, and the carry is asked all the \
+             same: {gave:?}"
+        );
+        let said = crate::lines::said();
+        assert!(
+            said.iter().any(|line| {
+                line.contains("osprey is given no seat on QEST-20261115-BEACON")
+                    && line.contains("couldn't be looked at")
+            }),
+            "and the log says the seat withheld and why: {said:?}"
+        );
+    }
+
     // Council 000002 of 6 December: a ledger's file alone read as a
     // quest shared here, so one a person stopped, or one kept only as
     // the quest above another, was seated though no worker's link is
@@ -2708,8 +2774,8 @@ mod tests {
         };
         // The carry is asked whatever the seat comes to.
         let seated = |quest: &str| {
-            let gave = seat_for_asked(&places, (quest, "tern"), &room).expect("asked");
-            gave || places.given("osprey", quest)
+            seat_for_asked(&places, (quest, "tern"), &room).expect("asked");
+            places.given("osprey", quest)
         };
         let anchor = "QEST-20261115-ANCHOR";
         let beacon = "QEST-20261115-BEACON";
