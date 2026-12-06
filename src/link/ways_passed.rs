@@ -29,9 +29,10 @@ use crate::share::exchange::Places;
 const SAID_AGAIN: SignedDuration = SignedDuration::from_hours(1);
 
 /// How long since the folder of ways last changed before a read of it
-/// is taken to have seen all that change: a file's time is told apart
-/// no finer than the clock that stamps it ticks.
-const SETTLES_IN: Duration = Duration::from_secs(2);
+/// is taken to have seen all that change, here and where a far end
+/// the ways spoke against is judged again: a file's time is told
+/// apart no finer than the clock that stamps it ticks.
+pub(super) const SETTLES_IN: Duration = Duration::from_secs(2);
 
 /// How many refusals one link keeps, so each is said once: past them a
 /// refusal is let go unsaid, since whoever says ways chooses how many

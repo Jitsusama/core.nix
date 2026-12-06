@@ -2038,13 +2038,15 @@ Three seams shape a link:
   name's at another address or, the name having none, another
   name's at that one, or the name's way can't be taken, the far end
   is a sibling nothing proved, and the node's log says which, and
-  again where that changes. It is linked on under the name it said,
+  again where that changes, four times a link and once more to say
+  it is said no more. It is linked on under the name it said,
   but no way it says over that link is kept while it is so, since
   its own word of its way would prove it at its next dial. So
   nothing it says can mend the ways, and it is judged again over the
   same link: at each look where the folder of ways has changed, or
-  had within two seconds of the last judging, and once a minute
-  where it hasn't, as a way lapses by its time alone. Once the ways
+  had within two seconds of the last judging or reads changed ahead
+  of the clock, and once a minute where it hasn't, as a way lapses
+  by its time alone. Once the ways
   kept say nothing against it, it is the machine its line reaches
   from then, as the log says, and ways cross, those it said while
   unheld, each machine's way as it last said it, its own first,
