@@ -1569,10 +1569,12 @@ The lines are:
     crossing; takes only an answer to it within the counts below;
     and asks a machine of a source no sooner than a minute after
     the ask of it before, however many ask and whatever became of
-    that one, or a second after where that one never left this
-    machine, no link reaching the other, or was answered with what
-    moved: a count past the one asked after, or a unit asked of
-    shut. So an ask held there longer than a minute holds the next
+    that one, or a second after where that one was handed to no
+    link, none reaching the other machine, or was answered with
+    what moved: a count past the one asked after, or a unit asked
+    of shut. One its link refused or answered itself, unwritten,
+    holds its minute. So an ask held there longer than a minute
+    holds the next
     back no time at all. No node asks one yet, and a link the other
     machine dialled is handed none.
     The other end takes it only where the

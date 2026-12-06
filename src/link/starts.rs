@@ -59,8 +59,8 @@ pub const SENSES_ANSWERED_WITHIN: Duration =
 /// by as many as ask.
 pub const SENSES_AGAIN_AFTER: Duration = Duration::from_secs(60);
 
-/// How soon it is asked again where the ask before never left this
-/// machine, no link reaching the other, or was answered with what
+/// How soon it is asked again where the ask before was handed to no
+/// link, none reaching the other machine, or was answered with what
 /// moved: at once but for a floor no answer lifts, since what moved
 /// is read from what the other end chose to say, and it may say so
 /// every time.
@@ -216,8 +216,9 @@ struct Links {
     /// when a link that machine dialled carries what it is asked instead.
     ways: HashMap<String, There>,
     /// When each machine and source may next be asked
-    /// ([`Asks::senses`]), let go as that time comes: no more of
-    /// them than were asked of in the last [`SENSES_AGAIN_AFTER`].
+    /// ([`Asks::senses`]), let go by the next ask after that time
+    /// comes: no more of them than were asked of in the
+    /// [`SENSES_AGAIN_AFTER`] before the last ask.
     sensed: HashMap<(String, String), tokio::time::Instant>,
 }
 
@@ -500,10 +501,16 @@ impl Asks {
     /// machine is asked of a source no sooner than
     /// [`SENSES_AGAIN_AFTER`] after the ask of it before, however
     /// many ask and whatever became of that one; or
-    /// [`SENSES_SOONEST`] after, where that one never left this
-    /// machine or was answered with what moved, which is a count
-    /// past `after` or one of `units` shut. So one held there longer
-    /// than the first holds the next back no time. The turn is the
+    /// [`SENSES_SOONEST`] after, where that one was handed to no
+    /// link, none reaching `machine`, or was answered with what
+    /// moved, which is a count past `after` or one of `units` shut.
+    /// One its link refused or answered itself, unwritten, was
+    /// handed to it all the same and holds its minute. So one held
+    /// there longer than the first holds the next back no time. A
+    /// unit answered shut is to leave `units` before the next ask,
+    /// or each answer reads as moved; and the call is to be polled
+    /// to its end, since one dropped once sent leaves its minute
+    /// standing. The turn is the
     /// first's to wake, in no order, and one already waiting isn't
     /// woken as a wait is cut short: it is made for the one asker a
     /// source a node keeps, `units` being its room's whole cover.
