@@ -26,10 +26,16 @@ use crate::keys;
 /// Neovim's `timeoutlen`.
 const PAIR: Duration = Duration::from_millis(300);
 
-/// How soon after a Return another is the same key held: longer than a
-/// held key waits before it first repeats (modules/keyboard/repeat.nix),
-/// and shorter than anyone presses Return twice meaning two.
-const HELD: Duration = Duration::from_millis(400);
+/// How soon after the Return that gave a cell the keys another is the
+/// same key held: longer than a held key waits before it first repeats,
+/// here (modules/keyboard/repeat.nix) and as a Mac comes. A machine set
+/// to wait longer types a held Return into the cell.
+const HELD: Duration = Duration::from_millis(500);
+
+/// How soon one repeat of a held key follows the last: longer than the
+/// slowest a machine repeats, and shorter than anyone taps Return, so
+/// Return tapped again after it was held is typed.
+const REPEATS: Duration = Duration::from_millis(150);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Mode {
@@ -104,12 +110,13 @@ pub struct Modes {
     gave: Option<KeyCode>,
     /// The first key of a pair, and when it was pressed.
     pair: Option<(char, Instant)>,
-    /// When the Return that gave a cell the keys, or chose one to open,
-    /// was last heard, while it may still be held. A terminal that says
-    /// no repeats says a held key as presses, and what a cell does with
-    /// a Return nobody can know: a cell that waits on Joel may be
-    /// waiting for exactly that.
-    returned: Option<Instant>,
+    /// When the Return that gave a cell the keys, chose one to open or
+    /// ended a command was last heard, while it may still be held, and
+    /// whether it has repeated since. A terminal that says no repeats
+    /// says a held key as presses, and what a cell does with a Return
+    /// nobody can know: a cell that waits on Joel may be waiting for
+    /// exactly that.
+    returned: Option<(Instant, bool)>,
 }
 
 impl Default for Modes {
@@ -162,32 +169,48 @@ impl Modes {
             Mode::Cell => self.typing(event, key, cell),
             _ if key.kind == KeyEventKind::Release => Vec::new(),
             Mode::Normal => self.normal(key, now),
-            Mode::Command(_) => self.command(key),
+            Mode::Command(_) => self.command(key, now),
             Mode::Find(_) => self.find(key, now),
         }
     }
 
     /// Whether a key is the Return that gave a cell the keys, still
-    /// held: one that follows the last within a held key's repeat, or
-    /// its release. Such a key is nobody's, in any mode, so the window
-    /// takes it for nothing; any other key pressed ends the holding.
+    /// held: one the terminal says is a repeat, one that follows the
+    /// last as a held key's repeat would, or its release. Such a key is
+    /// nobody's, in any mode, so the window takes it for nothing; any
+    /// other key pressed ends the holding, Return with Shift among them.
     pub fn still_held(&mut self, event: &Event, now: Instant) -> bool {
-        let (Event::Key(key), Some(last)) = (event, self.returned) else {
+        let (Event::Key(key), Some((last, repeated))) = (event, self.returned) else {
             return false;
         };
-        if key.code != KeyCode::Enter {
-            if key.kind != KeyEventKind::Release {
+        let returns = key.code == KeyCode::Enter;
+        if key.kind == KeyEventKind::Release {
+            if returns {
                 self.returned = None;
             }
+            return returns;
+        }
+        if !returns || !key.modifiers.is_empty() {
+            self.returned = None;
             return false;
         }
-        if key.kind == KeyEventKind::Release {
-            self.returned = None;
-            return true;
-        }
-        let held = now.duration_since(last) <= HELD;
-        self.returned = held.then_some(now);
+        let within = if repeated { REPEATS } else { HELD };
+        let held =
+            key.kind == KeyEventKind::Repeat || now.saturating_duration_since(last) <= within;
+        self.returned = held.then_some((now, true));
         held
+    }
+
+    /// Whether a key is Return pressed, which the window takes for
+    /// nothing while the cell the last one chose is being opened: it
+    /// asks nothing new, and it may be held as the first was.
+    pub fn returned_again(&mut self, event: &Event, now: Instant) -> bool {
+        let again = matches!(event, Event::Key(key)
+            if key.code == KeyCode::Enter && key.kind != KeyEventKind::Release);
+        if again {
+            self.returned = Some((now, false));
+        }
+        again
     }
 
     /// Gives the keys back to the cell, by a key where one did it, whose
@@ -293,7 +316,7 @@ impl Modes {
                 self.mode = Mode::Cell;
                 self.gave = Some(key.code);
                 if key.code == KeyCode::Enter {
-                    self.returned = Some(now);
+                    self.returned = Some((now, false));
                 }
                 vec![Does::Scroll(Move::Bottom)]
             }
@@ -327,7 +350,7 @@ impl Modes {
         }
     }
 
-    fn command(&mut self, key: &KeyEvent) -> Vec<Does> {
+    fn command(&mut self, key: &KeyEvent, now: Instant) -> Vec<Does> {
         let Mode::Command(typed) = &mut self.mode else {
             return vec![];
         };
@@ -347,6 +370,9 @@ impl Modes {
                 let asked = typed.trim().trim_end_matches('!').to_owned();
                 self.mode = Mode::Normal;
                 self.note = None;
+                // Held, it would wipe what's said next and give the
+                // cell the keys.
+                self.returned = Some((now, false));
                 if asked.is_empty() {
                     return vec![];
                 }
@@ -381,7 +407,7 @@ impl Modes {
             KeyCode::Esc => self.mode = Mode::Normal,
             KeyCode::Char('c') if control => self.mode = Mode::Normal,
             KeyCode::Enter => {
-                self.returned = Some(now);
+                self.returned = Some((now, false));
                 return vec![Does::Open];
             }
             KeyCode::Down => return vec![Does::Choose(Step::By(1))],
@@ -775,43 +801,65 @@ mod tests {
         );
     }
 
-    #[test]
-    fn return_held_after_it_chose_a_cell_is_nobody_s_until_it_s_let_go_or_another_key_is() {
+    /// A finder's Return pressed at `now`, as the test's modes stand
+    /// after it.
+    fn chose(now: Instant) -> Modes {
         let mut modes = normal();
         pressed(&mut modes, &[letter(' '), letter('f')]);
+        let opened = modes.take(&key(KeyCode::Enter, NONE), pi(), now);
+        assert_eq!(opened, [Does::Open]);
+        modes
+    }
+
+    #[test]
+    fn return_held_after_it_chose_a_cell_is_nobody_s_until_it_s_let_go_or_another_key_is() {
         let enter = key(KeyCode::Enter, NONE);
         let now = Instant::now();
-        assert_eq!(modes.take(&enter, pi(), now), [Does::Open]);
-        // A held key first repeats a fifth of a second on, then fast.
+        let mut modes = chose(now);
+        // A held key first repeats a fifth of a second on, then fast; a
+        // Mac's waits nearly twice that, and repeats slower.
         let mut at = now;
-        for wait in [200, 25, 25, 390] {
+        for wait in [200, 25, 25, 90] {
             at += Duration::from_millis(wait);
             assert!(
                 modes.still_held(&enter, at),
                 "a repeat {wait} ms on wasn't held"
             );
         }
-        // Pressed again after longer than a repeat, it's a new Return.
-        at += HELD + Duration::from_millis(1);
+        // Tapped after longer than a repeat, it's a new Return, and so
+        // is the next: tapping Return isn't holding it.
+        at += REPEATS + Duration::from_millis(1);
         assert!(
             !modes.still_held(&enter, at),
-            "a Return long after was swallowed"
+            "a Return tapped was swallowed"
         );
         assert!(!modes.still_held(&enter, at), "and so was the next");
-        // Another key ends the holding, and is itself nobody's concern.
-        let mut modes = normal();
-        pressed(&mut modes, &[letter(' '), letter('f'), enter.clone()]);
+        let mut modes = chose(now);
         assert!(
-            !modes.still_held(&letter('x'), now),
-            "another key was swallowed"
+            modes.still_held(&enter, now + HELD),
+            "a Mac's first repeat wasn't held"
         );
+        let mut modes = chose(now);
+        let late = now + HELD + Duration::from_millis(1);
         assert!(
-            !modes.still_held(&enter, now),
-            "Return after another key was"
+            !modes.still_held(&enter, late),
+            "a Return long after was held"
         );
+        // A repeat the terminal says is one is held however late.
+        let mut modes = chose(now);
+        let repeat = KeyEvent::new_with_kind(KeyCode::Enter, NONE, KeyEventKind::Repeat);
+        assert!(
+            modes.still_held(&Event::Key(repeat), late),
+            "a repeat said as one wasn't held"
+        );
+        // Another key ends the holding, Return with Shift among them.
+        for other in [letter('x'), key(KeyCode::Enter, SHIFT)] {
+            let mut modes = chose(now);
+            assert!(!modes.still_held(&other, now), "{other:?} was swallowed");
+            assert!(!modes.still_held(&enter, now), "Return after {other:?} was");
+        }
         // Its release is the portal's, and ends it.
-        let mut modes = normal();
-        pressed(&mut modes, &[letter(' '), letter('f'), enter.clone()]);
+        let mut modes = chose(now);
         assert!(
             !modes.still_held(&released(KeyCode::Char('f'), NONE), now),
             "another key's release was swallowed"
@@ -822,20 +870,48 @@ mod tests {
         );
         assert!(
             !modes.still_held(&enter, now),
-            "Return pressed anew was swallowed"
+            "Return pressed anew was held"
         );
-        // The Return that gives the keys back from Normal is held so too.
+        // The Return that gives the keys back from Normal is held so
+        // too, and the one that ends a command, which says what's wrong.
         let mut modes = normal();
-        pressed(&mut modes, std::slice::from_ref(&enter));
-        assert!(
-            modes.still_held(&enter, Instant::now()),
-            "Normal's Return repeated"
-        );
+        modes.take(&enter, pi(), now);
+        assert!(modes.still_held(&enter, now), "Normal's repeated");
+        let mut modes = normal();
+        pressed(&mut modes, &[letter(':'), letter('x')]);
+        modes.take(&enter, pi(), now);
+        assert!(modes.still_held(&enter, now), "a command's repeated");
+        assert_eq!(noted(&modes), ["no command x", ":q closes"]);
         let mut modes = normal();
         pressed(&mut modes, &[letter('i')]);
+        assert!(!modes.still_held(&enter, now), "i held a Return back");
+    }
+
+    #[test]
+    fn return_pressed_again_is_held_as_the_first_was() {
+        let enter = key(KeyCode::Enter, NONE);
+        let now = Instant::now();
+        let mut modes = chose(now);
+        let late = now + Duration::from_secs(2);
         assert!(
-            !modes.still_held(&enter, Instant::now()),
-            "i held a Return back"
+            !modes.still_held(&enter, late),
+            "a Return long after was held"
+        );
+        assert!(
+            !modes.returned_again(&released(KeyCode::Enter, NONE), late),
+            "a release was taken for a press"
+        );
+        assert!(
+            !modes.returned_again(&letter('x'), late),
+            "x was taken for Return"
+        );
+        assert!(
+            modes.returned_again(&enter, late),
+            "Return wasn't taken for one"
+        );
+        assert!(
+            modes.still_held(&enter, late + Duration::from_millis(200)),
+            "the Return pressed again repeated into the cell"
         );
     }
 

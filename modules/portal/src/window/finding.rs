@@ -3,17 +3,18 @@
 //! opened in the window's place.
 
 use std::io::{self, Write};
+use std::time::Instant;
 
 use alacritty_terminal::grid::Scroll;
 use crossterm::event::{Event, KeyCode, KeyEventKind};
 use crossterm::queue;
 use crossterm::terminal::SetTitle;
 use serde_json::Value;
-use terminal_kit::layout::{cut, one_line};
+use terminal_kit::layout::{cut, one_line, width};
 
 use super::{Told, Window};
 use crate::cell::Joined;
-use crate::cells::{self, Cell};
+use crate::cells::{self, Cell, Standing};
 use crate::finder::{self, Choice, Shows};
 use crate::frame::{Caret, Frame};
 use crate::modes::{Mode, Step};
@@ -38,6 +39,10 @@ pub(super) struct Finding {
 /// The most squares of a cell's name a note says, so the note's first
 /// part fits a narrow line.
 const NAMED: usize = 24;
+
+/// The most squares of a failure's own first words that stand as a
+/// note's first part: what a line keeps when it sheds the rest.
+const SHORT: usize = 40;
 
 impl<Out: Write> Window<Out> {
     /// What's typed in the finder, while one floats.
@@ -114,7 +119,15 @@ impl<Out: Write> Window<Out> {
         }
     }
 
-    /// Leaves a cell that is being opened unopened once a key is
+    /// Whether a key is nobody's: Return still held from giving a cell
+    /// the keys, or pressed again while the cell the last one chose is
+    /// being opened, which asks nothing new and may be held as well.
+    pub(super) fn nobody_s(&mut self, event: &Event, at: Instant) -> bool {
+        self.modes.still_held(event, at)
+            || (self.opening.is_some() && self.modes.returned_again(event, at))
+    }
+
+    /// Leaves a cell that is being opened unopened once another key is
     /// pressed, which says Joel has moved on; the key does what it
     /// would. A key let go says nothing of the kind, nor does anything
     /// else the terminal says.
@@ -190,15 +203,22 @@ impl<Out: Write> Window<Out> {
                     Ok(words) => self.swap(*cell, &words)?,
                     Err(failure) => {
                         // What stopped it and why are the failure's
-                        // own; a narrow line says the first alone.
+                        // own, and a narrow line says the first part
+                        // alone: so where the failure's runs long, as
+                        // one that names a socket does, a short part
+                        // goes before it.
                         let said = failure.json(false);
-                        let what = said["what"]
-                            .as_str()
-                            .unwrap_or("that cell couldn't be opened");
-                        let parts: Vec<&str> = [Some(what), said["why"].as_str()]
-                            .into_iter()
-                            .flatten()
-                            .collect();
+                        let what = said["what"].as_str().unwrap_or_default();
+                        let short = format!("{} can't be opened", cut(&cell.name, NAMED));
+                        let fits = !what.is_empty() && width(what) <= SHORT;
+                        let parts: Vec<&str> = [
+                            (!fits).then_some(short.as_str()),
+                            Some(what).filter(|what| !what.is_empty()),
+                            said["why"].as_str(),
+                        ]
+                        .into_iter()
+                        .flatten()
+                        .collect();
                         self.modes.stand(&parts);
                     }
                 }
@@ -214,8 +234,12 @@ impl<Out: Write> Window<Out> {
     /// cell's own program sets one.
     fn swap(&mut self, cell: Cell, words: &[String]) -> io::Result<()> {
         // The cell as the node holds it now, which may not be as the
-        // finder listed it when it was chosen.
-        let cell = cells::at(&self.held, &cell.address).unwrap_or(cell);
+        // finder listed it when it was chosen; one the node has let go
+        // stands as nothing it last said.
+        let cell = cells::at(&self.held, &cell.address).unwrap_or(Cell {
+            standing: Standing::Unsaid,
+            ..cell
+        });
         let join = self.join + 1;
         let tell = self.tell.clone();
         let joined = Joined::start(words, self.joined.size(), move |said| {
