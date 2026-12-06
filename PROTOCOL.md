@@ -1307,7 +1307,16 @@ The lines are:
     the asking end sends as its asker takes each, so a run writing
     faster than its asker reads waits rather than filling the link.
     `{"Unrun": {"ask"}}` says the asker let go, and the run is stopped;
-    a link that drops stops every run it carried.
+    a link that drops stops every run it carried. Where a run's
+    `Failed` opens with the other machine's name and says its node
+    knows no such request, as a node older than its link's end
+    answers, the asking node keeps it for ten minutes, or until a
+    link it keeps to that machine says another hello in the words
+    its own build reads, and meanwhile answers each run asked for
+    that machine itself, sending none. One answering so again once
+    that wait ends is kept ten minutes more. The asking node's log
+    says so as it first keeps a machine so, and not again while
+    the machine answers so within ten minutes of each wait's end.
 16. `{"Carry": {"ask", "quest", "to", "checked"}}`: carry `quest`'s
     sessions off the other end's machine to machine `to`, for the
     person, answered by `Started` with `Carried`. `checked` says this
@@ -7622,6 +7631,58 @@ as is a link left pointing nowhere. Each change in that, and a file not
 there, is said in the node's journal once. A node older than the flag
 refuses to start with it.
 
+A node started with `--cordon FILE` reads from that file the one
+machine a packer would empty, again each time it weighs the other
+machines, and gives that
+machine the taint `cordoned` as `prefer_not` beside its own, so new
+work goes there only where no other machine takes it. The file is the
+packer's own and never the `--vias-taints` file, which the node
+doesn't change for it, and what it gives is given after that file's
+taints. It is one JSON object,
+`{"v": 1, "at": "2026-12-06T09:30:00Z", "cordoned": ["MACHINE"]}`:
+`at` the moment it was written, RFC 3339, MACHINE the name the machine
+says for itself, what else it holds passed over. An empty list
+cordons none, which is how a cordon is lifted. The node keeps the
+bounds on it, whatever wrote it. A cordon never refuses work: work
+that only the machine fits, or that names it, still goes there, and
+none is made in its place. A file naming more than one machine
+cordons none, as does one naming what could be no machine's name: a
+name is 1 to 64 bytes of ASCII letters, digits, `-`, `_` and `.`. So
+does one whose `at` is more than five minutes before
+the read, or more than 30 seconds past it, so a packer that stopped
+leaves no machine cordoned, and a packer writes it again, whole and
+by renaming, well within that. So does one whose `v` isn't 1, one
+that doesn't read as this, one of more than 4096 bytes, and one
+refused as the taints file is: no plain file, owned by a user other
+than the node's or root, or writable by its group or anyone, judged
+on the file it opened. A machine it names that said nothing of itself
+is passed over, never held out of reach. A machine that says
+`cordoned` of itself keeps its own word. Nothing is held between
+reads, so a file refused, gone or unread costs at most a start on a
+machine that still takes work. Each change in why it cordons none,
+and in the machine it names, is said in the node's journal once, in
+the node's words and none of the file's but the machine's name. Why
+is one of a closed few: the file isn't there, can't be read, doesn't
+read as a cordon, is of a `v` this node doesn't read, says it was
+written more than five minutes ago or more than 30 seconds past now,
+names more than one machine, or names what is no machine's name. A
+line naming a machine says only that the file names it. Where that
+machine is given nothing, the journal says so once: it is the node's
+own machine, no machine heard goes by the name, or it has said
+nothing of itself; and once more, that it is cordoned now, when it is
+after all. Only
+the reading node's placements bend: it never gives the taint to its
+own machine, so it cordons none where the file names that, and a
+start asked of the cordoned machine's own node still lands there. A
+carry easing sessions off a machine picks where they go by its own
+ranking, where the taint weighs as any `prefer_not` does and isn't
+ordered ahead of headroom. A
+cordon is advice to placement and no guard: it holds nothing against
+a machine that misreports its kit, reach or room, and whoever may
+write the file as the node's user may turn new work from any one
+machine while others fit. A node older than the flag refuses to start
+with it.
+
 The node holds its own makes to a budget it reads from a plain JSON
 file named by `--makes-within FILE`, read again at each make, so it may
 change as the node runs,
@@ -8887,14 +8948,40 @@ request's own, so one inside what is said is none, and an agent's
 own process that says it is refused as one that doesn't; each such
 refusal says whether the ask came marked, and which of these its
 mark missed. Where a person works the mark changes nothing, a
-link's end reading as the person's own login there. No node reads
-a `Takes`' mark yet: the takes, and each start the carry asks
-after, are judged as their asker's, a strictly fenced agent's
-there, so a session so carried arrives strictly fenced, and stays
-so wherever it runs after, since no node lowers the fence it kept
-of a session. The word is as good as the `made-by` record, so such
-a node is run on a room only where the room's making wrote it. A
-request
+link's end reading as the person's own login there. Such a node
+takes the arrival of a carry home as the person's too, by the same
+clauses: its asker the end of a link, its own sessions an account
+of their own, and the arrival bound for the machine its `made-by`
+record names, where that machine says a person works there. The
+arrival is word for word the start a carry nobody ordered asks of
+a session leaving this machine, or of its quest's own trees, apart
+from the fence this node reads for it and the name it is asked
+once under, so no other work rides on the word. A `Start` says no
+mark, so it is taken only where the newest carry this node kept of
+that session is the person's, told from here to that machine in
+that quest within the hour, which such a node keeps only of a tell
+it took on a link's word; a quest's own trees are held to the
+newest such carry of any of its sessions. The log says each start
+so taken. A `Takes` says the mark itself, one said `ordered`
+reading as unmarked, and promises no more than the start after it
+is given: it is taken only where such a line is kept already or
+the tell between them would keep it. A carry tells each session
+there whose presence names its quest, by its address, and a tell
+keeps one line: of the first session by that address, running or
+parked there, that one quest's record holds, in that record's
+quest. So a session no quest's record holds, or held in another
+quest's, or the second by one address, is looked at, told and
+started as an agent's, and refused before any session is told
+where home's strict fence holds none. Every other take and start
+there is judged as its asker's, a strictly fenced agent's. So a
+session carried home arrives in the fence it ran in, where home
+keeps the fence an arrival declares, and no longer strictly
+fenced, which it would have stayed wherever it ran after, since no
+node lowers the fence it kept of a session. It declares the agent
+fence at least, whatever its presence claims: no session ran
+looser where no person works. The word is as good as the `made-by`
+record, so such a node is run on a room only where the room's
+making wrote it. A request
 written without it reads as before, by a node built before it too,
 and such a node reads one that says it as one that doesn't.
 That a node is unattended is a flag on its command line rather than
@@ -12802,7 +12889,22 @@ clears and which goes only as the file does
 ([The Worker Socket](#the-worker-socket)). A node
 that starts again counts on from it, takes what it holds as known, and
 tells each sense afresh how things stand. It reads what rests as a
-receptor's lines, so nothing else is taken from that file. A count
+receptor's lines, so nothing else is taken from that file. Each unit
+held takes the count as it moves: the count its last record moved at,
+or the next where no record took the move, so no two units moved at
+one count and which of the units still held moved after a count is
+known whether or not a cell was told; a unit let go takes its count
+with it. A count lasts only as the rest that wrote it does: a node
+stopped before it rests counts on from the count that last rested, so
+it may count other moves by counts it gave before, and one that reads
+by count past a node's own run reads from nought once that node began
+again. A wait is woken only by a record that moved. Those
+counts rest in the same file under `moved`, by unit and apart from the
+units' lines, which a node built before them reads as a receptor's
+and would refuse with another word in them. A unit that rests with no
+count of its own, none said, none the node has reached or one a unit
+before it took, takes the node's next as the file is read, as every
+unit of a file from before them does. A count
 past 2^52 is no node's, so nothing of a file holding one is taken, the
 node says so and counts from none, as with a file that is no tray's;
 one counted on from 2^52 is still a count a number holds whole. A
