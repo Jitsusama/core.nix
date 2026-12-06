@@ -204,14 +204,19 @@ pub fn revive(
     }
     // The node's holders as last read: the look's own, then those each
     // queued session was judged again by, which its dead windows are
-    // closed by too.
+    // closed by too. A later read the node didn't answer judges that
+    // session by its processes and leaves the last one read standing
+    // here: kept as none, a start left the window showing its session
+    // dead beside the new one.
     let holders = RefCell::new(node);
     let clock = || wall().max(now);
     let judge = |s: &Seen| {
         let fresh = seen(mesh, clock());
         let node = node_holders(realm);
         let read = reread(&reviving.quests, s, &fresh, node.as_deref(), &here);
-        *holders.borrow_mut() = node;
+        if node.is_some() {
+            *holders.borrow_mut() = node;
+        }
         read
     };
     let open = |s: &Seen, cwd: &str, hold: &Held, home: Option<u32>| {

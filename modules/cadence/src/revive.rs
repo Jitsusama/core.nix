@@ -75,6 +75,16 @@ impl Seen {
     pub fn led_by(&self) -> Option<&str> {
         self.orchestrated_by.as_deref().filter(|by| plain(by))
     }
+
+    /// Whether this presence says its session is there: its pi runs,
+    /// the presence written in this boot, or it is parked. A pid from
+    /// another boot may name some other pi now, so a presence an
+    /// earlier boot left that reads as running says nothing of where
+    /// its session is, and is taken over no other presence of it.
+    #[must_use]
+    pub fn there(&self) -> bool {
+        (self.running && self.this_boot) || self.parked
+    }
 }
 
 /// A hosted session's host, as far as reviving asks of it.
@@ -401,11 +411,15 @@ pub fn daily(memory: &mut Memory, what: &str, now: i64) -> bool {
 /// sessions yet were found by neither. One per address, a running one
 /// over a gone one and then the newest, since a session that was
 /// replaced leaves its old presence behind; `judge` leaves those an
-/// earlier boot ended. And one per session, by address (`standing`
-/// says which): what a look keeps of one left down it keeps under its
-/// session, so two presences naming one session were each judged and
-/// marked as it, and the first by address took the hour's line and
-/// the spell's from the other, with nobody beside it told.
+/// earlier boot ended. And one per session (`standing` says which):
+/// what a look keeps of one left down it keeps under its session, so
+/// two presences naming one session were each judged and marked as
+/// it, and the first by address took the hour's line and the spell's
+/// from the other, with nobody beside it told. The one kept is the one
+/// judged, by the boot, host and quest it names, so it is the newest
+/// whatever address the older is at: an older one kept for its
+/// address, left by an earlier boot, read as ended with that boot
+/// while the session's own newest had died, and nothing started it.
 #[must_use]
 pub fn watched<'a>(
     seen: &'a [Seen],
@@ -440,9 +454,9 @@ pub fn watched<'a>(
     }
     let mut by_session: BTreeMap<&str, &Seen> = BTreeMap::new();
     for s in by_address.into_values() {
-        let better = by_session.get(s.session.as_str()).is_none_or(|old| {
-            standing(s, orchestrators, orchestrator) > standing(old, orchestrators, orchestrator)
-        });
+        let better = by_session
+            .get(s.session.as_str())
+            .is_none_or(|old| standing(s) > standing(old));
         if better {
             by_session.insert(&s.session, s);
         }
@@ -453,35 +467,25 @@ pub fn watched<'a>(
 }
 
 /// How far one presence of a session is taken over another of it: one
-/// that runs first, since a session has one process and a presence it
-/// left behind under an old address would read as died beside it;
-/// then the machine's orchestrator's address, and one named an
-/// orchestrator, whose lines go to those beside it; then the newest.
-fn standing<'a>(
-    s: &'a Seen,
-    orchestrators: &[String],
-    orchestrator: &str,
-) -> (bool, bool, bool, &'a str) {
-    (
-        s.running,
-        s.address == orchestrator,
-        orchestrators.contains(&s.address),
-        &s.at,
-    )
+/// that says the session is there first (`Seen::there`), since a
+/// session has one process and a presence it left behind would read
+/// as died beside it; then the newest.
+fn standing(s: &Seen) -> (bool, &str) {
+    (s.there(), &s.at)
 }
 
 /// `s` as `fresh`, the presences read again, have its session: the one
-/// of them that runs or is parked, then the one at its address, then
-/// the newest; `s` itself where none names its session any more. A
-/// session queued to start is judged by this just before its own
-/// start, since the starts ahead of it wait minutes each, and one
-/// reopened by hand meanwhile says so in its presence alone.
+/// of them that says it is there (`Seen::there`), then the one at its
+/// address, then the newest; `s` itself where none names its session
+/// any more. A session queued to start is judged by this just before
+/// its own start, since the starts ahead of it wait minutes each, and
+/// one reopened by hand meanwhile says so in its presence alone.
 #[must_use]
 pub fn again<'a>(s: &'a Seen, fresh: &'a [Seen]) -> &'a Seen {
     fresh
         .iter()
         .filter(|f| f.session == s.session)
-        .max_by_key(|f| (f.running || f.parked, f.address == s.address, f.at.clone()))
+        .max_by_key(|f| (f.there(), f.address == s.address, f.at.clone()))
         .unwrap_or(s)
 }
 
@@ -1159,24 +1163,59 @@ mod tests {
                 .collect()
         };
         let one = |address: &str, at: &str| vec![(address.to_owned(), at.to_owned())];
+        // One parked, and one an earlier boot left whose pid is some
+        // other pi's now.
+        let parked = Seen {
+            parked: true,
+            ..named("STEW", false, "0")
+        };
+        let stale = Seen {
+            this_boot: false,
+            ..named("OLD", true, "1")
+        };
         assert_eq!(
             [
                 kept(&[named("AAA", false, "9"), named("STEW", false, "1")]),
                 kept(&[named("AAA", true, "1"), named("STEW", false, "9")]),
-                kept(&[named("AAA", false, "9"), named("NEXT", false, "1")]),
-                kept(&[named("NEXT", false, "9"), named("STEW", false, "1")]),
+                kept(&[named("AAA", false, "9"), parked]),
+                kept(&[named("AAA", false, "2"), stale]),
+                kept(&[named("NEXT", false, "1"), named("STEW", false, "9")]),
                 kept(&[named("ORCH", false, "1"), named("ZED", false, "2")]),
             ],
             [
-                one("STEW", "1"),
+                one("AAA", "9"),
                 one("AAA", "1"),
-                one("NEXT", "1"),
-                one("STEW", "1"),
+                one("STEW", "0"),
+                one("AAA", "2"),
+                one("STEW", "9"),
                 one("ZED", "2"),
             ],
             "two presences of one session were both watched, or the one kept wasn't the \
-             one that runs, then the machine's orchestrator's, then one named an \
-             orchestrator, then the newest"
+             one that runs in this boot or is parked, then the newest, whatever address \
+             either is at"
+        );
+        // The one kept is the one judged. An older one at the machine's
+        // orchestrator's address, left by an earlier boot, was kept for
+        // its address and read as ended with that boot, so the
+        // session's newest, which had died, was never started.
+        let of = |address: &str, at: &str, this_boot: bool| Seen {
+            session: "s-A-1".into(),
+            this_boot,
+            ..named(address, false, at)
+        };
+        let both = [of("AAA", "9", true), of("STEW", "1", false)];
+        let quest = quest_with("active", "active", Some(9));
+        let verdicts: Vec<Verdict> = watched(&both, &strings(&["STEW", "NEXT"]), "STEW", &[])
+            .into_iter()
+            .map(|s| judge(s, Some(&quest), |_| false, false))
+            .collect();
+        assert_eq!(
+            verdicts,
+            [Verdict::Died {
+                cwd: "/work".into()
+            }],
+            "a session whose newest presence died wasn't judged by it, an older one of \
+             an earlier boot standing at the orchestrator's address"
         );
         // Two sessions, whose ids sort the other way than their addresses.
         let apart = [
@@ -1210,15 +1249,21 @@ mod tests {
             parked: true,
             ..named("OLD", false, "0")
         };
+        // One an earlier boot left whose pid is some other pi's now.
+        let stale = Seen {
+            this_boot: false,
+            ..named("OLD", true, "0")
+        };
         let read = |fresh: &[Seen]| {
             let s = again(&queued, fresh);
-            (s.address.clone(), s.at.clone(), s.running || s.parked)
+            (s.address.clone(), s.at.clone(), s.there())
         };
         let is = |address: &str, at: &str, alive: bool| (address.to_owned(), at.to_owned(), alive);
         assert_eq!(
             [
                 read(&[named("AAA", false, "2"), named("NEW", true, "0")]),
                 read(&[named("AAA", false, "2"), parked]),
+                read(&[named("AAA", false, "2"), stale]),
                 read(&[named("NEW", false, "9"), named("AAA", false, "2")]),
                 read(&[named("NEW", false, "2"), named("OTHER", false, "9")]),
                 read(&[seen("AAA", None, true, "9")]),
@@ -1228,13 +1273,14 @@ mod tests {
                 is("NEW", "0", true),
                 is("OLD", "0", true),
                 is("AAA", "2", false),
+                is("AAA", "2", false),
                 is("OTHER", "9", false),
                 is("AAA", "1", false),
                 is("AAA", "1", false),
             ],
-            "one read again wasn't its session's presence that runs or is parked, then \
-             the one at its address, then the newest, or another session's was taken \
-             for it"
+            "one read again wasn't its session's presence that runs in this boot or is \
+             parked, then the one at its address, then the newest, or another session's \
+             was taken for it"
         );
     }
 
