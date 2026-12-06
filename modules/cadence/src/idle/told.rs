@@ -335,7 +335,8 @@ impl Told {
                  and each hearing it kept is forgotten, and each may be said again.",
                 why.chars().take(WHY_AT_MOST).collect::<String>()
             )],
-            lost: true,
+            // REDMUT: a file unread lost nothing
+            lost: false,
             ..Self::default()
         };
         let read: serde_json::Value = match serde_json::from_slice(bytes) {
