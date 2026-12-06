@@ -2743,6 +2743,9 @@ mod tests {
         );
 
         shared(beacon);
+        let anchor = "QEST-20261115-ANCHOR";
+        shared(anchor);
+        places.give("osprey", anchor).expect("given to read");
         fs::set_permissions(&plover, fs::Permissions::from_mode(0o000)).expect("locked");
         if places.begun_read(beacon).is_ok() {
             fs::set_permissions(&plover, fs::Permissions::from_mode(0o755)).expect("unlocked");
@@ -2750,7 +2753,17 @@ mod tests {
             return;
         }
         let gave = seat_for_asked(&places, (beacon, "tern"), &room);
+        let read = seat_for_asked(&places, (anchor, "tern"), &room);
         fs::set_permissions(&plover, fs::Permissions::from_mode(0o755)).expect("unlocked");
+        // By hand: with the marks looked at whatever the room was
+        // given, this leg fails.
+        assert!(
+            format!("{read:?}") == "Ok(false)"
+                && places.given_a_seat("osprey", anchor)
+                && !places.began("osprey", anchor),
+            "one the person gave the quest to read is seated whatever the marks \
+             say, so marks that can't be looked at withhold no seat from it: {read:?}"
+        );
         assert!(
             format!("{gave:?}") == "Ok(false)"
                 && !places.given("osprey", beacon)

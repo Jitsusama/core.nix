@@ -23651,15 +23651,18 @@ mod tests {
     // it took the other end's quests up afresh each second for as
     // long as the fault stood (council 000003 of 6 December). So it is
     // refused as any Holds that can't be heard is: kept for the try
-    // the wait brings, with the marks read as heard.
+    // the wait brings, with the marks read as heard. Nothing held
+    // that the rest are heard all the same, nor that the refusal has
+    // the quest tried again (council 000007 of 6 December).
     #[test]
     fn what_was_kept_of_a_worker_beside_stays_kept_until_a_look_hears_it() {
         let (skiff, tern) = skiff_handing_over();
+        skiff.places.give("tern", UNCARRIED).expect("given");
         let (mut near, mut far) = beside(&skiff, &tern);
         talk(&mut near, &mut far);
-        tern.places
-            .take_for_a_carry("skiff", QUEST)
-            .expect("marked");
+        for id in [QUEST, UNCARRIED] {
+            tern.places.take_for_a_carry("skiff", id).expect("marked");
+        }
         // A ledger no reader can make out, as a torn write leaves one.
         let shared = tern.places.state.join("shared");
         let ledger = shared.join(format!("{QUEST}.json"));
@@ -23672,7 +23675,7 @@ mod tests {
             let beside = far.beside.as_deref().expect("a worker beside");
             (
                 files_named(&asked),
-                beside.holds.get(QUEST).map(BTreeMap::len),
+                [QUEST, UNCARRIED].map(|id| beside.holds.get(id).map(BTreeMap::len)),
                 far.refused_holds.get(QUEST).map(BTreeMap::len),
                 beside.taken.clone(),
             )
@@ -23684,19 +23687,29 @@ mod tests {
         };
         let held = (
             BTreeSet::new(),
-            None,
+            [None, None],
             Some(1),
-            BTreeSet::from([QUEST.to_owned()]),
+            BTreeSet::from([QUEST, UNCARRIED].map(str::to_owned)),
         );
+        // By hand: with no quest heard after the one that can't be,
+        // this leg fails.
+        let rest = BTreeSet::from([(UNCARRIED.to_owned(), LEFT.to_owned())]);
         assert_eq!(
             unheard(&mut far),
-            held,
-            "a look that can't hear what was kept of a marked quest asks nothing and \
-             refuses the quest, holding what was kept of it for the next try, with \
-             the marks read as heard"
+            (rest, held.1, held.2, held.3.clone()),
+            "a look that can't hear what was kept of a marked quest asks nothing of \
+             it and refuses the quest, holding what was kept of it for the next try, \
+             with the marks read as heard; the other marked quest is heard all the \
+             same"
         );
         let once = told(before);
         assert!(once > 0, "the log says the quest isn't taken up, and why");
+        // By hand: with a quest refused so never tried again, this
+        // leg fails.
+        assert!(
+            far.take_up_again.is_some(),
+            "and the refusal has the quest tried again once the wait is over"
+        );
         // By hand: with the look left as one not made, so that each
         // look after hears again, this leg fails.
         assert_eq!(

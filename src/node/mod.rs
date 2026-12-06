@@ -27898,6 +27898,18 @@ esac
                 && refused.contains("nothing is asked of kestrel"),
             "a seat that can't be marked refuses the carry before kestrel is asked: {answered}"
         );
+
+        // By hand: with an ask refused before it was made still
+        // counted among those out, this leg fails.
+        fs::remove_file(shares.state.join("given")).expect("the file taken away");
+        let answered = carried(5, "tern").await;
+        let told = answered["error"]["message"].as_str().unwrap_or_default();
+        assert!(
+            !shares.given("tern", quest)
+                && told.ends_with("is taken back, since no session started there"),
+            "an ask refused before it was made is out no more, so the next one \
+             settles the seat it gave by itself: {answered}"
+        );
         drop(client);
         stop(nodes).await;
     }
@@ -28070,6 +28082,68 @@ esac
             !shares.given("osprey", QUEST) && message(&answered).contains("is taken back"),
             "where neither landed a session, the last of them answered takes the seat \
              back, though it gave none itself, and its person is told: {answered}"
+        );
+    }
+
+    // Council 000007 of 6 December: nothing held that the last ask
+    // answered settles the seat on what every ask of the carry found,
+    // so one read alone, refused before any start, could take the seat
+    // from under the session an ask beside it landed or may have.
+    #[tokio::test]
+    async fn the_asks_of_a_carry_settle_its_seat_on_what_they_all_found() {
+        const QUEST: &str = "QEST-20261115-HARBOR";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shares, store) = harbour_shared_with_a_room(dir.path(), "osprey");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let mut tern = PlayedTern::sharing(&store, &socket, Some(shares.clone())).await;
+        let failed = |step: &str| -> Reply {
+            Err(format!(
+                "{QUEST} wasn't carried to osprey: its {step} failed: tern said no"
+            ))
+        };
+        let message = |answered: &Value| {
+            let message = answered["error"]["message"].as_str();
+            message.unwrap_or_default().to_owned()
+        };
+        let may_have = "since a session may have started there";
+
+        // By hand: with what the last ask answered found alone, and
+        // not what one before it did, this leg fails.
+        let (first, second) = (
+            tern.asks_carry(2, "osprey").await,
+            tern.asks_carry(3, "osprey").await,
+        );
+        let answered = tern.answers(first, failed("start")).await;
+        assert!(
+            shares.given_a_seat("osprey", QUEST)
+                && message(&answered).contains("while another carry of it there is asked"),
+            "left to the second while it is out: {answered}"
+        );
+        let answered = tern.answers(second, failed("find")).await;
+        assert!(
+            shares.given_a_seat("osprey", QUEST) && message(&answered).contains(may_have),
+            "the first was refused once a start was asked, so the seat is left by \
+             the second, refused before any, and its person is told why: {answered}"
+        );
+        shares.take_back("osprey", QUEST).expect("taken back");
+
+        // By hand: so does this one, where the ask that gave no seat
+        // lands its sessions and the one that gave it is refused last.
+        let (first, second) = (
+            tern.asks_carry(4, "osprey").await,
+            tern.asks_carry(5, "osprey").await,
+        );
+        let done = json!({
+            "step": "carried", "state": "done", "machine": "osprey", "ms": 1, "steps": [],
+            "sessions": [{"address": "HARBOR", "held": "h1", "attach": []}],
+        });
+        let answered = tern.answers(second, Ok(Response::Carried(done))).await;
+        assert!(answered["error"].is_null(), "the second lands: {answered}");
+        let answered = tern.answers(first, failed("find")).await;
+        assert!(
+            shares.given_a_seat("osprey", QUEST) && message(&answered).contains(may_have),
+            "the seat the first gave is the one the second's sessions write home \
+             through, so the first, refused before any start, leaves it: {answered}"
         );
     }
 
