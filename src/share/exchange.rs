@@ -24797,4 +24797,50 @@ mod tests {
             "taken back, the carry's mark goes and another's beside it stands"
         );
     }
+
+    // G2E0EI's finding 7feaa315: the record of which machine made
+    // this one was written with no sync, so a power loss could leave
+    // it there with nothing in it. An empty name is another machine
+    // than every end's, so no end was taken for the maker again and
+    // nothing wrote the record anew: the room kept nothing more its
+    // maker told it of the machines beside it.
+    #[test]
+    fn a_makers_record_a_power_loss_left_empty_names_none_and_is_written_again() {
+        for left in ["", "\n"] {
+            let skiff = Machine::new("skiff");
+            let state = &skiff.places.state;
+            fs::create_dir_all(state).expect("its state");
+            fs::write(state.join(MADE_BY), left).expect("a record with no name in it");
+            assert_eq!(
+                skiff.places.maker().expect("read"),
+                None,
+                "{left:?} names no machine, so none is kept"
+            );
+            assert!(
+                !(skiff.places.sibling_given("tern", QUEST)).expect("no fault"),
+                "{left:?}: and nothing is read as told by a maker, as with no record"
+            );
+            assert_eq!(
+                skiff.places.made_by("osprey").expect("kept"),
+                None,
+                "{left:?}: the first end to say it made this machine is kept as it"
+            );
+            assert_eq!(
+                fs::read_to_string(state.join(MADE_BY)).expect("its record"),
+                "osprey",
+                "{left:?}: the record is written again, whole"
+            );
+            assert_eq!(
+                skiff.places.made_by("tern").expect("read"),
+                Some("osprey".to_owned()),
+                "{left:?}: and an end that says so after is another than the one kept"
+            );
+            let entries = fs::read_dir(state).expect("its state read");
+            let names: Vec<String> = entries
+                .map(|entry| entry.expect("an entry").file_name())
+                .map(|name| name.to_string_lossy().into_owned())
+                .collect();
+            assert_eq!(names, [MADE_BY], "{left:?}: nothing is left beside it");
+        }
+    }
 }
