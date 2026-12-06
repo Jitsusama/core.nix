@@ -35,11 +35,11 @@ struct Lacks {
 
 impl Lacks {
     /// One its asker is told whole.
-    fn told(told: impl Into<String>) -> Option<Self> {
-        Some(Self {
+    fn told(told: impl Into<String>) -> Self {
+        Self {
             told: told.into(),
             logged: None,
-        })
+        }
     }
 }
 
@@ -101,31 +101,31 @@ impl Known {
     /// link here reaches now.
     fn lacks<S: Store>(&self, shared: &Shared<S>, room: &str) -> Option<Lacks> {
         if room == shared.machine {
-            return Lacks::told("it is this machine");
+            return Some(Lacks::told("it is this machine"));
         }
         if self.maker.as_deref() == Some(room) {
-            return Lacks::told(format!(
+            return Some(Lacks::told(format!(
                 "it made {}, whose home it is and no room beside it",
                 shared.machine
-            ));
+            )));
         }
         let Some(record) = self.machines.iter().find(|one| one.name == room) else {
-            return Lacks::told("this node keeps no record of such a machine");
+            return Some(Lacks::told("this node keeps no record of such a machine"));
         };
         let declares = record.declared.as_ref();
         if !declares.is_some_and(crate::declared::Declared::is_worker) {
-            return Lacks::told(
+            return Some(Lacks::told(
                 "its record doesn't declare it a worker, as one lent or paid for is declared",
-            );
+            ));
         }
-        if !declares.is_some_and(|said| said.trees.is_some()) {
-            return Lacks::told("its record declares no way to cut a tree");
+        if declares.is_none_or(|said| said.trees.is_none()) {
+            return Some(Lacks::told("its record declares no way to cut a tree"));
         }
         if let Some(unproved) = Self::unproved(shared, record) {
             return Some(unproved);
         }
         if !self.reached.iter().any(|one| one == room) {
-            return Lacks::told("no link here reaches it now");
+            return Some(Lacks::told("no link here reaches it now"));
         }
         None
     }
@@ -158,21 +158,21 @@ impl Known {
             Attended::Untold => "its node doesn't say whether a person works there",
         };
         let Some(places) = shared.shares.as_deref() else {
-            return Lacks::told(format!(
+            return Some(Lacks::told(format!(
                 "{says}, and this node shares nothing, so keeps no word of the machine \
                  that made it"
-            ));
+            )));
         };
         match places.sibling_named(&record.name) {
-            Ok(true) => Self::opens(record).and_then(|opens| {
+            Ok(true) => Self::opens(record).map(|opens| {
                 Lacks::told(format!(
                     "{says}, and though the machine that made this one names it, {opens}"
                 ))
             }),
-            Ok(false) => Lacks::told(format!(
+            Ok(false) => Some(Lacks::told(format!(
                 "{says}, and what the machine that made this one said of those beside it \
                  names it under no quest this machine is served or reaches"
-            )),
+            ))),
             Err(error) => Some(Lacks {
                 told: format!(
                     "{says}, and what the machine that made this one said of those beside \
