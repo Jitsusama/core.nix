@@ -62,9 +62,7 @@ pub fn put(
 ) -> Result<(), String> {
     let (since, back) = (now - DAY, now - WEEK);
     let merged = read(since, back, FEWEST_READ).map_err(|error| {
-        for measure in MEASURES {
-            health.left(measure, &error);
-        }
+        // REDMUT: a day unread is said of no measure
         format!("merges left out: {error}")
     })?;
     let mut keep = |measure: &'static str, found: Option<(f64, Vec<Named>)>| {
