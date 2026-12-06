@@ -5690,15 +5690,19 @@ onLinux {
   # them, and sense-reader's own rounds hold round.rs to the same ones
   # (its tests/round.rs), so one that changes there is changed here.
   # What the reader says of itself (`receptors say`, its stand.rs) is
-  # held in its form and not yet in its source: a mycelium from before a
-  # receptor could be of `changes` refuses that source, which leaves a
-  # round no shorter, so the reader may be ahead of the locked mycelium
-  # in it. The form, with no count where every daemon says three, is run
-  # for a source every mycelium locked here knows, each way a reader may
-  # stand: mycelium writes a receptor's file itself, asking no node, so
-  # a saying it takes ends 0 with the file holding that state and no
-  # count, and one it doesn't ends as a usage error. Once the lock takes
-  # `changes` as a receptor's source, the reader's own is said here.
+  # held in its form and in its own source. The form, with no count
+  # where every daemon says three, is run for a source every mycelium
+  # locked here knows, each way a reader may stand: mycelium writes a
+  # receptor's file itself, asking no node, so a saying it takes ends 0
+  # with the file holding that state and no count, and one it doesn't
+  # ends as a usage error. The reader's own words, of `changes`, are run
+  # too, each way it may stand, and held to one of the two ends a round
+  # is built for: the locked mycelium takes them as it takes the form,
+  # or, being from before a receptor could be of `changes`, ends at once
+  # as a usage error (64) that writes no receptor's file, which leaves a
+  # round no shorter and is said once a day. Either passes, so a lock
+  # that comes to take them needs nothing changed here; a mycelium that
+  # hung on them, ended otherwise, or took them and kept no file fails.
   mycelium-takes-the-changes-reader-s-words =
     let
       mycelium = lib.getExe (lockedFor pkgs.stdenv.hostPlatform.system);
@@ -5735,6 +5739,21 @@ onLinux {
               "receptors"
               "say"
               "slack"
+              "--state"
+              state
+              "--every"
+              "60"
+              "--pid"
+              "1"
+            ]
+          }
+          own ${state} ${
+            lib.escapeShellArgs [
+              "--realm"
+              realm
+              "receptors"
+              "say"
+              source
               "--state"
               state
               "--every"
@@ -5786,6 +5805,39 @@ onLinux {
           cat said told "$file"
           exit 1
         }
+      }
+      # How the reader stands, said as the state $1 of its own source:
+      # taken as the form is, or refused at once as a usage error with
+      # no receptor's file written.
+      own() {
+        state=$1
+        shift
+        run "$@"
+        file=state/mycelium/receptors/${source}.json
+        case $ended in
+          0)
+            grep -q "\"state\":\"$state\"" "$file" \
+              && grep -q '"counts":{"hour":0,"today":0,"addressed":0}' "$file" || {
+              echo "mycelium took the reader's own standing and didn't keep it as said:" "$@"
+              cat said told "$file"
+              exit 1
+            }
+            ;;
+          64)
+            if [ -e state/mycelium/receptors ]; then
+              echo "mycelium refused the reader's own standing and wrote of a receptor:" "$@"
+              ls state/mycelium/receptors
+              exit 1
+            fi
+            ;;
+          124 | 137) echo "mycelium hung on the reader's own standing:" "$@"; cat told; exit 1 ;;
+          *)
+            echo "mycelium ended $ended on the reader's own standing, neither taking it nor" \
+              "refusing it as a usage error:" "$@"
+            cat told
+            exit 1
+            ;;
+        esac
       }
       # One of the reader's asks of a node.
       ask() {
