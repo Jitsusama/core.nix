@@ -30,10 +30,11 @@
 //! a dash, dot or underscore opening it. This machine's own record is
 //! known by its name as written alone, as the node writes it: its host
 //! name up to the first dot. So no peer whose name merely holds to the
-//! same is passed over for it; such a peer is under no name, since it
-//! can't be named apart from this machine, and so is a second record in
-//! one node's answer written as this machine's, since a node lists its
-//! own machine once.
+//! same, or to its whole host name, is passed over for it; such a peer is
+//! under no name, since it can't be named apart from this machine. So are
+//! two records in one node's answer written as this machine, of any age,
+//! since a node lists its own machine once, measured as it answers, and
+//! drops any other of its name, so which is its own can't be told.
 //!
 //! A record under no name still counts when it says a call is on, since
 //! no switch may cut a call for want of a name to say it under. One that
@@ -146,6 +147,9 @@ pub fn judge(answers: &[Value], here: &str, now: i64) -> Heard {
     // named otherwise, which core never does.
     let own = here.split_once('.').map_or(here, |(short, _)| short);
     let held_here = host_name(own);
+    // What the kernel calls it whole, which no node's name can be, since a
+    // mesh name holds no dot: a record so written can't be told from it.
+    let held_whole = host_name(here);
     let mut machines: BTreeMap<String, Said> = BTreeMap::new();
     // Each machine past the most named, by its strongest record, so one
     // seen in several realms counts once, and not at all when any says it's
@@ -157,29 +161,37 @@ pub fn judge(answers: &[Value], here: &str, now: i64) -> Heard {
         .iter()
         .filter_map(|answer| answer["Ok"]["Machines"].as_array())
         .flat_map(|records| {
-            // Its own record, by its name as written, the first in each
-            // answer: an empty one is no match, as when this machine's own
-            // name can't be read.
-            let mut passed = false;
-            records.iter().filter_map(move |record| {
-                let written = record["name"].as_str().unwrap_or_default();
-                if !passed && !written.is_empty() && written == own {
-                    passed = true;
-                    return None;
-                }
-                Some((record, written))
-            })
+            let listed: Vec<(&str, Option<Said>)> = records
+                .iter()
+                .map(|record| {
+                    let written = record["name"].as_str().unwrap_or_default();
+                    (written, said(record, now))
+                })
+                .collect();
+            // Its own record, by its name as written, when the answer holds
+            // one record so written, of any age: a node lists its own
+            // machine first, measured as it answers, and drops any other of
+            // its name, so a second, stale or not, is a node that doesn't,
+            // and which is this machine's can't be told. Then neither is
+            // passed over, so no switch cuts a call for want of a name. An
+            // empty name is no match, as when this machine's own can't be
+            // read.
+            let as_own = move |written: &str| !written.is_empty() && written == own;
+            let own_records = listed
+                .iter()
+                .filter(|&&(written, _)| as_own(written))
+                .count();
+            listed
+                .into_iter()
+                .filter_map(|(written, said)| Some((written, said?)))
+                .filter(move |&(written, _)| own_records != 1 || !as_own(written))
         });
-    for (record, written) in records {
-        let Some(said) = said(record, now) else {
-            continue;
-        };
+    for (written, said) in records {
         // Read before its name is refused, so a call under none still
-        // holds a switch back. One holding to this machine's name, a second
-        // written as it included, is a peer that can't be named apart from
-        // it.
+        // holds a switch back. One holding to this machine's name, short
+        // or whole, is a peer that can't be named apart from it.
         let name = host_name(written);
-        if name.is_empty() || name == held_here {
+        if name.is_empty() || name == held_here || name == held_whole {
             match said {
                 Said::Call => a_nameless_call = true,
                 Said::NoCall => {}
