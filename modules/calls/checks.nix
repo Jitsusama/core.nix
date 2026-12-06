@@ -23,7 +23,8 @@ onLinux {
   # within nine seconds, while one slowed to three and a half is heard; an
   # account's first 16 nodes are asked, a socket linked from elsewhere
   # never, and a mistyped flag is refused; and calls-heard writes nothing
-  # before PipeWire's graph is read, then on or off, again every while.
+  # before PipeWire's graph is read, then on or off, again every while,
+  # and its ready line reads `calls-heard: ready in N ms`.
   calls-tells-a-call = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in it, its tests included.
   calls-passes-clippy = passesClippy "calls-passes-clippy" (pkgs.callPackage ./package.nix { });

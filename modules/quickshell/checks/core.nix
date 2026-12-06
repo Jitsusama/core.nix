@@ -913,7 +913,9 @@ in
   # names, a state's included, measuring each distinct verb once, keeping
   # the earlier of two as wide, never less than "connect" and leaving out a
   # verb that isn't a string, as modules/quickshell/tests/widest-verb.qml
-  # holds launcher/WidestVerb.js to it in Qt's own engine.
+  # holds launcher/WidestVerb.js to it in Qt's own engine; and the widest
+  # verb the launcher's own words name is 12 letters at most, since every
+  # opening's foot gives that room up from its facts.
   the-foot-weighs-each-action-once =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -921,9 +923,11 @@ in
     pkgs.runCommandLocal "the-foot-weighs-each-action-once" { } ''
       cp ${../tests/widest-verb.qml} widest-verb.qml
       cp ${../launcher/WidestVerb.js} WidestVerb.js
+      cp ${(import ../launcher/words.nix).file} words.json
+      cp ${../../../tests/lib/Beside.js} Beside.js
       cp ${../../../tests/lib/Expect.js} Expect.js
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
-      export FONTCONFIG_FILE=${noFonts}
+      export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml widest-verb.qml
       touch $out

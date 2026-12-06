@@ -293,10 +293,11 @@ label put all three on most of them.
 **Four parts a page to read starts from** are in `parts.css`, beside
 `base.css` in the kit and linked after it by a page that uses them
 (`kit/parts.css` in a site that stands alone, `../local-sites/web/parts.css`
-in a live one). A site that stands alone on a `kit/` copied before 5 December
-2026 holds no `parts.css`, and a page linking it there draws the parts
-unstyled with nothing refusing it, so recopy the kit folder first. Each is
-read only under its own class. They are what the
+in a live one). The sheet is in a kit only once its machine is built from a
+core that holds it, so look for the file before linking it: a page that links
+one its `kit/` or its server lacks draws the parts unstyled, and nothing
+refuses it. Where it's missing, rebuild the machine and recopy the folder. Each
+is read only under its own class. They are what the
 Forest Floor drew by hand (`examples/diagnosis.md`), and a site turns each to
 its own world: its hues for how things stand and what they become, its scale,
 its ornament.
@@ -316,16 +317,16 @@ its ornament.
 
 <!-- A count: the number, what it counts, where and when it was read. -->
 <div class="tally">
-  <p class="number">63 <span class="unit">in a hundred</span></p>
+  <p class="number">68 <span class="unit">in a hundred</span></p>
   <div>
-    <p>messages pass through the same five cells.</p>
-    <p class="note">Read on the laptop at 20:26 on 5 December.</p>
+    <p>messages pass through the same four cells.</p>
+    <p class="note">Read on the laptop at 09:40 on 5 December.</p>
   </div>
 </div>
 
 <!-- Rows that label and decide. -->
 <dl class="entries">
-  <div><dt>Retires</dt><dd>Six timers that carry lines by hand.</dd></div>
+  <div><dt>Retires</dt><dd>Nine timers that carry lines by hand.</dd></div>
   <div><dt>Known when</dt><dd>A line crosses and the laptop never holds it.</dd></div>
 </dl>
 ```

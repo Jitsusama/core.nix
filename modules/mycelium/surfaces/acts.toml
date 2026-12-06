@@ -329,6 +329,7 @@ close = "close"
 
 [offered.apart]
 take-back = "it undoes what the talk line's void did, an act on his own words, not on a cell"
+map = "it steps from the launcher to the cell's place on the map, and does nothing to the cell"
 
 # The map's are the acts a cell's drawer offers, by their words' keys; its
 # keys, a for the next that needs him among them, aren't read.
