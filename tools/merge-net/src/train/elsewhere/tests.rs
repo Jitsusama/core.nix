@@ -15,6 +15,7 @@ use super::super::{
 };
 use super::*;
 
+mod alone;
 mod fall;
 mod kept;
 mod others;

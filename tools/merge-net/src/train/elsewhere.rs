@@ -236,6 +236,27 @@ fn yields(root: &Path, git: Git, (began, other): (u64, &str), now: u64) -> Strin
     }
 }
 
+/// What `ready` says of the change at `head`, which would merge
+/// alone at `now`, while a train in another checkout says through
+/// `git` that it runs: that the change waits, with the ref that
+/// holds it, its age and how it lets go. Nothing where none says
+/// so. A listing that fails holds the change, as an unheard manager
+/// does. A ref of the train under `root` holds nothing here; one it
+/// left up is taken back where no mark of its run stands and its
+/// unit is heard not to go (`goes`), which `tell` is told.
+#[cfg(test)]
+fn held_alone(
+    _root: &Path,
+    _head: &str,
+    _now: u64,
+    _git: Git,
+    _goes: impl FnOnce() -> Option<bool>,
+    _tell: &mut dyn FnMut(String),
+) -> Option<String> {
+    // A stand-in for the red: no run said elsewhere holds a change.
+    None
+}
+
 /// What saying a run came to, where the remote answered.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Said {
