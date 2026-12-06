@@ -368,7 +368,8 @@ pub(super) enum Said {
 /// runs from `now` on the main at `base`, where no other train says
 /// it does (`put_up`). The runs said are read before the push and
 /// again after it, where another's of a lesser name runs in this
-/// one's place.
+/// one's place. Of several it yields to, the youngest is the one
+/// named, as it lets go last.
 ///
 /// # Errors
 ///
@@ -377,7 +378,7 @@ pub(super) enum Said {
 pub(super) fn say(root: &Path, git: Git, base: &str, now: u64) -> Result<Said, String> {
     let read = || up(git).map_err(|why| unread(&why));
     let said = read()?;
-    if let Some(other) = others(&said, &kept(root)?, now).into_iter().min() {
+    if let Some(other) = others(&said, &kept(root)?, now).into_iter().max() {
         return Ok(Said::Yields(yields(root, git, other, now)));
     }
     let name = put_up(root, git, base, now)?;
@@ -388,7 +389,7 @@ pub(super) fn say(root: &Path, git: Git, base: &str, now: u64) -> Result<Said, S
     let lesser = others(&said, &kept(root)?, now)
         .into_iter()
         .filter(|other| *other < ours);
-    Ok(match lesser.min() {
+    Ok(match lesser.max() {
         Some(other) => Said::Yields(yields(root, git, other, now)),
         None => Said::Up(name),
     })
