@@ -260,12 +260,31 @@ async fn a_run_is_handed_only_to_a_link_that_says_it_carries_it() {
     let newer = json!({"Carry": {
         "machine": "wren", "reopens": true, "hyphae": true, "senses": true, "runs": true,
     }});
-    let (mut lines, _writing) = carried(&shared, &newer).await;
+    let (mut lines, mut writing) = carried(&shared, &newer).await;
     let mut asking = std::pin::pin!(shared.asks.run("wren", run));
     let next = handed(&mut lines, &mut asking).await;
     assert_eq!(
         (&next["ask"], &next["asked"]["Run"]["command"]),
         (&json!(0), &json!(["true"])),
         "a link that says it carries a run is handed it: {next}"
+    );
+    // The words a link and its node say of a run, as they cross: a
+    // link is a process apart and may be another build, so each is
+    // held here as it is written.
+    let running = json!({"ask": 0, "reply": {"Ok": {"Running": {"machine": "wren"}}}});
+    said(&mut writing, &running).await;
+    let mut ran = asking.await.expect("wren's link says it runs");
+    said(&mut writing, &json!({"ask": 0, "ran": {"Out": "b25l"}})).await;
+    assert_eq!(
+        heard(&mut lines).await,
+        json!({"took": 0}),
+        "the node says a piece went on to the run's asker"
+    );
+    assert_eq!(ran.recv().await, Some(Ran::Out("b25l".to_owned())));
+    drop(ran);
+    assert_eq!(
+        heard(&mut lines).await,
+        json!({"unrun": 0}),
+        "and lets the run go once that asker hangs up"
     );
 }

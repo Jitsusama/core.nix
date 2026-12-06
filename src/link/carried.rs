@@ -1874,11 +1874,10 @@ mod tests {
         );
     }
 
-    // A run that ended is said no more of, whatever its asker does
-    // then: no piece it takes after is counted, and its hanging up
-    // lets nothing go.
+    // A run that ended is said no more of: no piece its asker takes
+    // after is counted.
     #[tokio::test]
-    async fn a_run_that_ended_is_said_no_more_of_whatever_its_asker_does_then() {
+    async fn a_run_that_ended_is_said_no_more_of_as_its_asker_takes_the_rest() {
         let asks = Asks::default();
         let mut link = Link::carried_by(&asks).await;
         let (ask, mut said) = running(&asks, &mut link).await;
@@ -1896,13 +1895,13 @@ mod tests {
         // Another run answered after it: the node read how the first
         // ended before that answer.
         let (next, _kept) = running(&asks, &mut link).await;
-        assert_eq!(
-            tokio::time::timeout(PATIENCE, said.recv()).await,
-            Ok(Some(Ran::Out("0".to_owned()))),
-            "its asker takes a piece, so the fifth leaves the node's hand"
-        );
-        drop(said);
-        // Each line the link hears next hands it a run.
+        // Its asker reads all of it: the fifth piece reaches it only
+        // once it left the node's hand, after the run ended here.
+        let mut whole: Vec<Ran> = (0..5).map(|piece| Ran::Out(piece.to_string())).collect();
+        whole.push(Ran::Exited(0));
+        assert_eq!(all_said(&mut said).await, whole, "all it said arrives");
+        // Each line the link hears next hands it a run, or `running`
+        // fails on it: no piece taken is counted.
         let (later, _held) = running(&asks, &mut link).await;
         let (last, _still) = running(&asks, &mut link).await;
         assert!(
@@ -1911,10 +1910,11 @@ mod tests {
         );
     }
 
-    // A run the other machine refuses has nothing to hand on: its
-    // asker hears why, and the link is told no more of it.
+    // A run its link can't ask of the other machine, which is too old
+    // for one, has nothing to hand on: its asker hears why, and the
+    // link is told no more of it.
     #[tokio::test]
-    async fn a_run_the_other_machine_refuses_is_answered_so_and_no_more_is_said_of_it() {
+    async fn a_run_its_link_cant_ask_is_answered_so_and_no_more_is_said_of_it() {
         let asks = Asks::default();
         let mut link = Link::carried_by(&asks).await;
         let asking = tokio::spawn({
@@ -1926,7 +1926,7 @@ mod tests {
             panic!("the node handed what isn't a run: {crossed}");
         };
         let ask = handed.ask;
-        let refused = "tern runs nothing for skiff".to_owned();
+        let refused = "tern's mycelium is too old to run commands".to_owned();
         let reply = Err(refused.clone());
         link.say(&FromLink::Answered(Answered { ask, reply })).await;
         assert_eq!(
@@ -1942,6 +1942,122 @@ mod tests {
             ask < next && next < last,
             "each run after crosses under a number of its own: {ask}, {next}, {last}"
         );
+    }
+
+    // A link writes what a run says and its own answer in either
+    // order, so what the node hears of a run before that answer is
+    // kept for its asker, how it ended included.
+    #[tokio::test]
+    async fn what_a_run_says_before_its_link_answers_reaches_its_asker() {
+        let asks = Asks::default();
+        let mut link = Link::carried_by(&asks).await;
+        let asking = tokio::spawn({
+            let asks = asks.clone();
+            async move { asks.run("tern", a_run()).await }
+        });
+        let crossed = link.heard().await;
+        let Ok(ToLink::Handed(handed)) = serde_json::from_str(&crossed) else {
+            panic!("the node handed what isn't a run: {crossed}");
+        };
+        let ask = handed.ask;
+        let pieces = [Ran::Out("b25l".to_owned()), Ran::Exited(0)];
+        for ran in pieces.clone() {
+            link.say(&FromLink::Ran { ask, ran }).await;
+        }
+        let machine = "tern".to_owned();
+        let reply = Ok(Response::Running { machine });
+        link.say(&FromLink::Answered(Answered { ask, reply })).await;
+        let mut said = asking.await.expect("the asker runs").expect("tern runs it");
+        assert_eq!(
+            all_said(&mut said).await,
+            pieces,
+            "what it said before the answer arrives, and how it ended"
+        );
+    }
+
+    // Another link reaching the machine takes the place of the one a
+    // run crossed, as when that machine dials again: the run's asker
+    // hears that it was let go.
+    #[tokio::test]
+    async fn a_run_whose_link_gives_way_to_another_tells_its_asker_so() {
+        let asks = Asks::default();
+        let mut link = Link::carried_by(&asks).await;
+        let (_ask, mut said) = running(&asks, &mut link).await;
+        let _another = Link::carried_by(&asks).await;
+        assert_eq!(
+            all_said(&mut said).await,
+            [Ran::Failed(
+                "the run asked of tern was let go before it ended: its link here dropped, or \
+                 said more of it than was taken"
+                    .to_owned()
+            )],
+            "its asker hears that the run was let go"
+        );
+    }
+
+    // A run let go for what its link wrote is said no more of, though
+    // its asker hangs up on what was held: nothing is let go twice.
+    #[tokio::test]
+    async fn a_run_let_go_is_said_no_more_of_as_its_asker_hangs_up() {
+        let asks = Asks::default();
+        let mut link = Link::carried_by(&asks).await;
+        let (ask, said) = running(&asks, &mut link).await;
+        for _ in 0..14 {
+            let ran = Ran::Out("cGllY2U=".to_owned());
+            link.say(&FromLink::Ran { ask, ran }).await;
+        }
+        loop {
+            let told = link.heard().await;
+            match serde_json::from_str(&told) {
+                Ok(ToLink::Took { took }) if took == ask => {}
+                Ok(ToLink::Unrun { unrun }) if unrun == ask => break,
+                _ => panic!("the node says what isn't of the run: {told}"),
+            }
+        }
+        // Its asker took none, so the piece in the node's hand waits
+        // on it, and its hanging up is what ends that wait.
+        drop(said);
+        // Each line the link hears next hands it a run, or `running`
+        // fails on it.
+        let (next, _kept) = running(&asks, &mut link).await;
+        let (last, _held) = running(&asks, &mut link).await;
+        assert!(
+            ask < next && next < last,
+            "each crosses under its own number"
+        );
+    }
+
+    // A link's reading of a run ends with its node's connection, as
+    // when that node starts again, so the other machine's run is let
+    // go rather than left saying to nobody.
+    #[tokio::test]
+    async fn a_dialled_link_lets_a_run_go_as_its_node_hangs_up() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let NodeEnd {
+            mut node,
+            mut writing,
+            mut asked,
+            ..
+        } = link_asking(folder.path()).await;
+        write(&mut writing, &Reply::Ok(Response::Carrying))
+            .await
+            .expect("the node answers");
+        let handed = ToLink::Handed(Box::new(Handed {
+            ask: 7,
+            asked: Carried::Run(a_run()),
+        }));
+        write(&mut writing, &handed)
+            .await
+            .expect("the node hands it");
+        let (_run, ran) = run_asked(&mut asked).await;
+        ran.send(Ran::Out("b25l".to_owned()))
+            .await
+            .expect("the link takes a piece");
+        while !matches!(from_link(&mut node).await, FromLink::Ran { ask: 7, .. }) {}
+        drop((node, writing));
+        tokio::time::timeout(PATIENCE, ran.closed())
+            .await
+            .expect("the link lets the run go in time");
     }
 
     // A link process older than a carried run can't read one and would
