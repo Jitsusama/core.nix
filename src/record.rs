@@ -88,6 +88,14 @@ pub enum Intent {
     Pivot,
 }
 
+/// Who a record says asked for its session's cell, read as a start
+/// reads it ([`crate::wire::Maker::or_none`]).
+fn maker_or_none<'de, D: serde::Deserializer<'de>>(
+    said: D,
+) -> Result<Option<Box<crate::wire::Maker>>, D::Error> {
+    crate::wire::Maker::or_none(said).map(|maker| maker.map(Box::new))
+}
+
 /// A session as its presence says it stands. Only the machine it runs on
 /// writes its presence, and only that machine can say whether it lives.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -157,6 +165,23 @@ pub struct Session {
     /// cell's own presence said, where the same book keeps one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub starter_quest: Option<String>,
+    /// Who its start's asker said asked for its cell, a cell or the
+    /// person, where the same book keeps one: a word, not a proof, to
+    /// be drawn and never weighed. None says only that this node's
+    /// book names none now, never that nobody asked: a carry, a hold
+    /// started again and a line the book let go each end it. One a
+    /// later build says in a shape this one can't read is read as
+    /// none, so it costs a reader the word and not the record. Boxed,
+    /// so a record naming none pays a pointer for it, as each record
+    /// held pays for its room; one naming a maker pays a block more
+    /// each time it is copied, to be weighed again should most name
+    /// one.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "maker_or_none"
+    )]
+    pub made_by: Option<Box<crate::wire::Maker>>,
     /// The words that join it from a terminal on this machine, when it
     /// is held, or in a pi host, and its machine is in reach. They are
     /// the node's own, to be run as given, but for a session in a pi
@@ -321,4 +346,59 @@ pub enum State {
     /// Its machine is out of reach, so whether it runs is unknown until a
     /// link comes back.
     Unreachable,
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::Session;
+
+    // A record is read as a socket's client reads it, from its text: a
+    // word read out of a value already held proves less, as a value keeps
+    // the last of a key said twice.
+    #[test]
+    fn a_records_maker_reads_from_its_text_as_said_and_one_unreadable_as_none() {
+        let record = |maker: &str| {
+            format!(
+                r#"{{"id":"019a0000-0000-7000-8000-000000000000","address":"REEF01",
+                    "machine":"kestrel","groups":[],"state":"busy",{maker}
+                    "at":"2026-11-15T15:50:00Z"}}"#
+            )
+        };
+        let said = |maker: &str| {
+            let read: Session = serde_json::from_str(&record(&format!(r#""made_by":{maker},"#)))
+                .unwrap_or_else(|why| panic!("a record saying {maker} reads: {why}"));
+            let said = serde_json::to_value(&read).expect("a record is said");
+            said.get("made_by").cloned()
+        };
+        assert_eq!(
+            said(r#"{"cell":"7WRKR1"}"#),
+            Some(json!({"cell": "7WRKR1"}))
+        );
+        assert_eq!(said(r#""person""#), Some(json!("person")));
+        for unreadable in [
+            r#"{"crew":["7WRKR1"]}"#,
+            r#"{"cell":"not an address"}"#,
+            r#"{"cell":"7WRKR1","crew":1}"#,
+            r#"{"cell":"7WRKR1","cell":"7WRKR2"}"#,
+            r#""people""#,
+            r#"["7WRKR1"]"#,
+            "7",
+            "null",
+        ] {
+            assert_eq!(
+                said(unreadable),
+                None,
+                "{unreadable} costs a reader the word and not the record"
+            );
+        }
+        // Said twice, it is no record, as any word a record knows is
+        // that is said twice.
+        let twice = record(r#""made_by":"person","made_by":"person","#);
+        assert!(
+            serde_json::from_str::<Session>(&twice).is_err(),
+            "a record saying it twice doesn't read"
+        );
+    }
 }

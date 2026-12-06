@@ -269,6 +269,15 @@ pub struct Machine {
     /// node last probed, by name; a network not in it is unknown.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub reached: BTreeMap<String, bool>,
+    /// The machines that tell it their sessions themselves and are in
+    /// reach of it now, by name: those it links, whichever end dialled.
+    /// Only a link's end says it, of what its store holds, and only one
+    /// whose node tells no link of the sessions living through its
+    /// others ([`crate::link::stubs`]), so the node that does tells it
+    /// no stub of a session its own machine tells it of. None from any
+    /// other end, from one too old to say, and from measuring.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<String>,
     /// How its last update to its configuration's main ended, as its
     /// updater keeps it ([`crate::update`]): the commit it runs after it,
     /// and whether it waits on a restart. Unknown where no updater keeps
@@ -910,6 +919,8 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         // Only a link's end says it, of its node's answer.
         declares_nothing: false,
         reached: reach::read(&sources.reached, now.as_second()),
+        // Only a link's end says it, of what its store holds.
+        links: Vec::new(),
         updated: update::last(&sources.updated),
         taken: crate::take::last(&sources.taken),
         health: None,

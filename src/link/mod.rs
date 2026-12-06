@@ -1495,6 +1495,7 @@ async fn run_paced(
             .as_ref()
             .is_some_and(|starting| starting.relays)
             .then(HashSet::new),
+        linked: stubs::Linked::default(),
         stubs_lapse: None,
         untold: HashSet::new(),
         light: HashSet::new(),
@@ -2535,8 +2536,9 @@ enum Beside {
     /// It would be one beside, once this machine's own node says
     /// what it declares.
     NotYet,
-    /// It would be one beside, had its link come in by its own key:
-    /// its name is its hello's word alone.
+    /// It would be one beside, had its link come in by its own key
+    /// or been this node's dial of a line of its SSH file: its name
+    /// is its hello's word alone.
     Unproven,
     /// It is neither, and is answered no quest.
     Neither,
@@ -2553,7 +2555,8 @@ impl Beside {
             )),
             Self::Unproven => Some(format!(
                 "{here} answers a machine beside it only over a link that came in by that \
-                 machine's own key, and this one with {other} didn't"
+                 machine's own key, or one it dialled by a line of its SSH file, and this \
+                 one with {other} is neither"
             )),
             Self::Neither => Some(format!(
                 "{here} answers a quest only for its workers and the machines it made, and \
@@ -2572,9 +2575,20 @@ impl Beside {
 /// answers one: a lasting machine was made by none, so no record it
 /// holds is its maker's word. The record is read under the asker's
 /// name, so that name must be more than its hello's word: the link
-/// came in by a key pinned to it. A link this machine dialled proves
-/// an address and not a name (20JEF4 85e24afc), so of two rooms the
-/// one that dialled answers the other nothing yet.
+/// came in by a key pinned to it, or this node dialled it by a line
+/// of its SSH file ([`End::proved`]), which on a room its maker told
+/// it. Of two rooms only one dials, so the key alone left the one
+/// that dialled answering the other nothing (KP0L6A 08e261f9).
+///
+/// The dial proves a place and not a name (20JEF4 85e24afc): the
+/// name is the one that line's far end first said, held to the line
+/// after. So a room takes each machine its SSH file names at its own
+/// word for its name: a room beside it that says another's name
+/// there is answered the quests the maker said that other was given
+/// and this room holds, where over the key alone it was refused
+/// (our council 000075; KP0L6A 5eb7aa43 lands it so). What closes it
+/// is a dialled name proven only where the way kept under that name
+/// holds the address dialled.
 const fn stands_beside((here, there): (Here, There), made: bool, proven: bool) -> Beside {
     if made || !matches!(there, There::Worker) {
         return Beside::Neither;
@@ -3410,6 +3424,8 @@ struct End<S: Store> {
     /// none where this end's node is another's worker, so tells no link
     /// of the sessions living through its others ([`stubs`]).
     unstubbed: Option<HashSet<String>>,
+    /// The machines each end links itself, as it said with its machine.
+    linked: stubs::Linked,
     /// When the first stub the other end holds of a session no link
     /// carries now stops standing ([`stubs::Told::lapses`]), if it
     /// holds any: the look after it sends presence anew, which ends it
@@ -3962,7 +3978,13 @@ impl<S: Store> End<S> {
                 store::NOTED_WITHIN / 60_000
             );
         }
-        let living = self.living().await?.into_keys().collect();
+        let (reading, living, ()) = self.read_living(|_| ()).await?;
+        // Read before this end's machine is first said, so that says
+        // them, and they are said again only as they move.
+        if self.unstubbed.is_none() {
+            self.linked.here = stubs::linked(&reading.presences, &self.other);
+        }
+        let living = living.into_keys().collect();
         let (living, left) = shortest_that_fit(living, LIVING_LARGEST);
         // Of ids counted as long the first were the ones named, so
         // the first left is the earliest of the shortest left: from
@@ -4733,7 +4755,10 @@ impl<S: Store> End<S> {
     /// where what the store reads back equals the whole message as this
     /// machine would keep it, labelled the worker's, so no words another
     /// said go unsaid; were the store to read a number back changed, the
-    /// two would differ and the older line be said. Nothing that steers this
+    /// two would differ and the older line be said. Where this machine
+    /// heard what it holds is no part of the words ([`HEARD_FROM`]):
+    /// another machine may have passed the worker's word on before the
+    /// worker said it here itself. Nothing that steers this
     /// machine's sessions is taken ([`mesh::steers`]), and only a session
     /// the worker holds a presence for now speaks through it, so it can put
     /// no words in the mouth of a session another machine holds, nor say
@@ -4752,7 +4777,7 @@ impl<S: Store> End<S> {
     ) -> Option<Untaken> {
         let other = &self.other;
         if let Some(held) = self.store.message(id) {
-            if held == said_on_worker(body.clone(), other) {
+            if unmarked(held) == said_on_worker(body.clone(), other) {
                 return Some(Untaken::Held);
             }
             return Some(Untaken::Dropped(format!(
@@ -5404,7 +5429,7 @@ impl<S: Store> End<S> {
         let (here, other) = (&self.here, &self.other);
         let stands = if matches!(self.lender, Lending::NotToIt) {
             let homed = &self.homed;
-            stands_beside((homed.here, homed.there), homed.made, self.proven)
+            stands_beside((homed.here, homed.there), homed.made, self.proved())
         } else {
             Beside::Given
         };
@@ -5624,6 +5649,17 @@ impl<S: Store> End<S> {
         self.worker || self.homed.hears_a_worker()
     }
 
+    /// Whether the other end's name is more than its hello's word:
+    /// the key its link came in by proved it ([`Self::proven`]), or it
+    /// is the machine this node's own dial of a line of its SSH file
+    /// reached ([`Dialled::Line`]). What a sibling's start is let in
+    /// by ([`Self::hears_a_proven_sibling`]) and what a machine beside
+    /// is answered a quest by ([`stands_beside`]), each judging for
+    /// itself who is a sibling.
+    const fn proved(&self) -> bool {
+        self.proven || matches!(self.dialled, Dialled::Line)
+    }
+
     /// Whether the other end is a sibling a pinned key proved: both
     /// machines declare themselves workers, the other neither made this
     /// one nor is its worker by its way in ([`Homed::keeps_few`]), and
@@ -5640,9 +5676,7 @@ impl<S: Store> End<S> {
     /// machine passed on would read the same here, so what first
     /// writes one must hold this to the way kept for that name.
     const fn hears_a_proven_sibling(&self) -> bool {
-        !self.worker
-            && self.homed.keeps_few()
-            && (self.proven || matches!(self.dialled, Dialled::Line))
+        !self.worker && self.homed.keeps_few() && self.proved()
     }
 
     /// Whether a start the other end asks goes whole to this machine's
@@ -7247,8 +7281,18 @@ impl<S: Store> End<S> {
     /// line of its SSH file, and the node takes either as an agent's
     /// start where no person works.
     fn answer(&self, ask: u64, mut start: Start) {
-        let sibling = self.hears_a_proven_sibling();
         start.carries &= self.proven;
+        self.hand_on(ask, start);
+    }
+
+    /// Hands `start` to this machine's node as it stands, its mark as
+    /// the person's carry with it ([`Self::answer`]). Beyond a link
+    /// its key proved, only a sibling room's arrival of a carry its
+    /// maker told of goes so ([`Self::answer_arrival`]): the word
+    /// that lets it is the machine's that made this one, not the
+    /// room's, whichever pinned key proved the room.
+    fn hand_on(&self, ask: u64, start: Start) {
+        let sibling = self.hears_a_proven_sibling();
         let answering = self.answering.clone();
         let Some(node) = self.node.clone() else {
             let refused = Err(format!("{} starts nothing over this link", self.here));
@@ -7297,9 +7341,12 @@ impl<S: Store> End<S> {
     }
 
     /// Answers the arrival of a carried session a sibling room asks
-    /// ([`Self::asks_an_arrival`]): handed to this machine's node as
-    /// any start the other end asks is ([`Self::answer`]), where the
-    /// link's key proved that room, the start is a carry's arrival
+    /// ([`Self::asks_an_arrival`]): handed to this machine's node
+    /// whole, its mark as the person's carry with it
+    /// ([`Self::hand_on`]), whatever gates this end answers, where a
+    /// pinned key proved that room, the key its link came in by or
+    /// this node's dial of a line of its SSH file
+    /// ([`Self::hears_a_proven_sibling`]), the start is a carry's arrival
     /// from it and nothing more ([`crate::carry::sibling_arrival`]),
     /// and the end that made this machine told of that carry within
     /// the hour ([`crate::carry::told_by_its_maker`]): only what the
@@ -7321,7 +7368,7 @@ impl<S: Store> End<S> {
     /// goes to the room that asked.
     fn answer_arrival(&self, ask: u64, start: Start) {
         let (room, here) = (&self.other, &self.here);
-        let let_by = if self.proven {
+        let let_by = if self.hears_a_proven_sibling() {
             crate::carry::sibling_arrival(&start, room, here).and_then(|asked| {
                 // Read only for a proven room's whole arrival, so one
                 // refused sooner costs no read of what was told.
@@ -7352,12 +7399,15 @@ impl<S: Store> End<S> {
                 ))
             })
         } else {
-            Err(format!("this link's key didn't prove it is {room}"))
+            Err(format!(
+                "nothing proved it is {room}, neither the key this link came in by nor this \
+                 node's dial of a line of its SSH file"
+            ))
         };
         match let_by {
             Ok(arrival) => {
                 said!("carry: let {room}, a sibling room, ask {arrival}");
-                self.answer(ask, start);
+                self.hand_on(ask, start);
             }
             Err(why) => {
                 said!("carry: refused an arrival {room}, a sibling room, asked: {why}");
@@ -7751,10 +7801,17 @@ impl<S: Store> End<S> {
     ) -> io::Result<()> {
         let (few, waited) = (self.homed.tells_few(), self.waits_on_a_word());
         let few = (few, self.most_between_workers());
-        self.keep_machine(said);
+        let relinked = self.keep_machine(said);
         self.keep_few()?;
         self.follow_awaited();
-        self.retell(few, waited, writing).await
+        self.retell(few, waited, writing).await?;
+        // The stubs told it are chosen anew at once: one of a machine
+        // it links now ends there, and one of a machine it links no
+        // longer is told, rather than at the next change in presence.
+        if relinked && self.unstubbed.is_some() {
+            return self.send_presence(writing).await;
+        }
+        Ok(())
     }
 
     /// Follows the talks the other end asked to while what it asks was
@@ -7780,15 +7837,28 @@ impl<S: Store> End<S> {
     /// this link carries it, whatever it claims. A worker is withheld the
     /// quests above those shared with it, and so is a machine that declares
     /// nothing of itself, as a node does for a while as it restarts, even
-    /// while what it last declared stands in for nothing.
-    fn keep_machine(&mut self, mut said: Machine) {
+    /// while what it last declared stands in for nothing. Answers
+    /// whether the machines it says it links itself moved, as kept
+    /// ([`stubs::links_heard`]).
+    fn keep_machine(&mut self, mut said: Machine) -> bool {
         if said.name != self.other {
             self.kept(
                 &said.name,
                 Err(refusal(format!("{} spoke for another machine", self.other))),
             );
-            return;
+            return false;
         }
+        let dropped = stubs::links_heard(&mut said.links);
+        if dropped > 0 && !std::mem::replace(&mut self.linked.dropped, true) {
+            said!(
+                "{} says it links {dropped} machines that aren't kept: {} are, each by a                  machine's name",
+                self.other,
+                stubs::MOST
+            );
+        }
+        let links: BTreeSet<String> = said.links.iter().cloned().collect();
+        let relinked = links != self.linked.there;
+        self.linked.there = links;
         said.state = Readiness::Ready;
         // Stopped is said by this node's way in to it, never by the
         // machine, and a link up says it isn't.
@@ -7826,6 +7896,7 @@ impl<S: Store> End<S> {
             .as_ref()
             .and_then(|declared| declared.leaves_at);
         self.kept(&said.name, self.store.put_machine(&said));
+        relinked
     }
 
     /// Whether this end carries no quest with the other as it hears
@@ -7956,7 +8027,42 @@ impl<S: Store> End<S> {
             .declared
             .as_ref()
             .and_then(|declared| declared.leaves_at);
-        send(writing, &Frame::Machine(Box::new(machine))).await
+        machine.links.clone_from(&self.linked.here);
+        let said = Frame::Machine(Box::new(machine));
+        send(writing, &said).await?;
+        // Kept only by an end that says which machines it links, to
+        // say again as they move ([`Self::relink`]).
+        if let (Frame::Machine(machine), None) = (said, &self.unstubbed) {
+            self.linked.said = Some(machine);
+        }
+        Ok(())
+    }
+
+    /// Says this end's machine again, as last said, where the machines
+    /// that tell it their sessions themselves moved in `reading`
+    /// ([`stubs::linked`]): the next minute's keep would say it, and
+    /// until then a node that tells stubs told this one of a machine
+    /// it links, or none of one it links no longer. An end whose node
+    /// tells stubs itself says none, and one that has yet to say its
+    /// machine says them with it.
+    async fn relink(
+        &mut self,
+        reading: &Reading,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        if self.unstubbed.is_some() {
+            return Ok(());
+        }
+        let links = stubs::linked(&reading.presences, &self.other);
+        if links == self.linked.here {
+            return Ok(());
+        }
+        self.linked.here = links;
+        let Some(machine) = self.linked.said.as_mut() else {
+            return Ok(());
+        };
+        machine.links.clone_from(&self.linked.here);
+        send(writing, &Frame::Machine(machine.clone())).await
     }
 
     /// Offers the other end whatever it still lacks, then says again that
@@ -8516,6 +8622,7 @@ impl<S: Store> End<S> {
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         let (reading, mut living, carried) = self.read_living(Store::carried_leases).await?;
+        self.relink(&reading, writing).await?;
         let interest = self
             .worker
             .then(|| interest::Interest::of(&reading, &self.other));
@@ -8807,10 +8914,14 @@ impl<S: Store> End<S> {
         if self.unstubbed.is_none() {
             return HashSet::new();
         }
+        let there = stubs::There {
+            name: &self.other,
+            worker: self.worker,
+            links: &self.linked.there,
+        };
         let told = stubs::told_of(
             reading,
-            &self.other,
-            self.worker,
+            there,
             |machine| self.store.is_worker(machine),
             |session| self.sent.contains_key(session),
             |machine| self.store.admitted_at(machine),
@@ -14063,6 +14174,107 @@ mod tests {
         });
         let (far_reading, far_writing) = tokio::io::split(far);
         (skiff_end, far_reading, far_writing)
+    }
+
+    #[tokio::test]
+    async fn a_home_end_tells_a_room_no_stub_of_a_machine_the_room_links_itself() {
+        // Proves a home node's link to a room ends the stub it told of
+        // a session whose machine the room says it links itself, and
+        // tells it again once the room says it links that machine no
+        // longer: two rooms that link each other heard of each other's
+        // sessions twice, from the room and from home. A machine with
+        // more sessions than one worker tells another whole keeps its
+        // stubs, since the room may be told fewer of them over its own
+        // link than home tells it, and other ones.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        skiff.mark_worker("wren", true);
+        skiff.mark_worker("tern", true);
+        let seat = |session: &str| json!({"session": session, "addresses": [], "groups": []});
+        skiff
+            .put_presence("tern01", "tern", &seat("tern01"))
+            .expect("tern's session kept");
+        for nth in 0..=stubs::MOST_FROM {
+            let session = format!("wren{nth:03}");
+            skiff
+                .put_presence(&session, "wren", &seat(&session))
+                .expect("wren's session kept");
+        }
+        let (_skiff_end, far_reading, mut far_writing) = home_over(skiff.clone(), true, dir.path());
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("kestrel").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+            ],
+        )
+        .await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let mut heard = heard_until(&mut lines, |frame| presence_of(frame, "wren063")).await;
+        // Kestrel's machine as the wire says it, so this reads against
+        // a build that doesn't know the word.
+        let linking = |links: &[&str]| {
+            let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
+            let mut machine = serde_json::to_value(kestrel).expect("a machine says itself");
+            machine["links"] = json!(links);
+            serde_json::from_value::<Frame>(json!({"Machine": machine})).expect("a frame")
+        };
+        let ended =
+            |frame: &Frame| matches!(frame, Frame::Ended { session } if session == "tern01");
+
+        says(&mut far_writing, &[linking(&["tern", "wren"])]).await;
+        heard.extend(heard_until(&mut lines, ended).await);
+        says(&mut far_writing, &[linking(&["wren"])]).await;
+        heard.extend(heard_until(&mut lines, |frame| presence_of(frame, "tern01")).await);
+
+        let of_wren = |frame: &&Frame| matches!(frame, Frame::Ended { session } if session.starts_with("wren"));
+        assert_eq!(
+            heard.iter().filter(of_wren).count(),
+            0,
+            "a machine with more sessions than are told whole keeps its stubs: {heard:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_home_end_keeps_only_so_many_of_the_machines_a_room_says_it_links() {
+        // Proves the end hearing which machines a room links bounds
+        // what it keeps of them, 256 names, each as a machine is
+        // named: a room's word otherwise grew its record here without
+        // end, or put a name there that is none.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        let mut links = vec!["no/name".to_owned()];
+        links.extend((0..300).map(|nth| format!("m{nth:03}")));
+        let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
+        let mut machine = serde_json::to_value(kestrel).expect("a machine says itself");
+        machine["links"] = json!(links);
+        let machine = serde_json::from_value::<Frame>(json!({"Machine": machine}));
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("kestrel").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                machine.expect("a frame"),
+            ],
+        )
+        .await;
+
+        until(&skiff, |store| !store.machines().is_empty()).await;
+        let kept = serde_json::to_value(&skiff.machines()[0]).expect("a machine says itself");
+        let kept = kept["links"].as_array().cloned().unwrap_or_default();
+        assert_eq!(
+            (kept.len(), kept.first(), kept.last()),
+            (stubs::MOST, Some(&json!("m000")), Some(&json!("m255"))),
+            "the first 256 that are names are kept, and no other"
+        );
     }
 
     #[tokio::test]
@@ -19586,6 +19798,60 @@ mod tests {
             (held, skiff.message(&ours)),
             (labelled, Some(own)),
             "and each stands whole as it was first kept"
+        );
+    }
+
+    // Two rooms linked to each other and to home: a room's word comes
+    // to its sibling twice, passed on by home, which the sibling keeps
+    // marked as heard from home, and said by the room itself over the
+    // two rooms' own link. Whichever comes second is the same words,
+    // and home's first had the room's own said as written over.
+    #[tokio::test]
+    async fn a_workers_words_another_machine_passed_on_first_are_let_go_unsaid() {
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let (passed, reworded) = (recent(0, "SAK9FZ", 1), recent(0, "SAK9FZ", 2));
+        let last = recent(0, "SAK9FZ", 3);
+        let body = |id: &str, text: &str| json!({"id": id, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": text});
+        let message = |id: &str, text: &str| Frame::Message {
+            id: id.to_owned(),
+            body: body(id, text),
+        };
+        // What kestrel passed on of tern's, as skiff keeps it.
+        let heard =
+            |id: &str, text: &str| heard_from(said_on_worker(body(id, text), "tern"), "kestrel");
+        skiff.send_here(&passed, heard(&passed, "done"));
+        skiff.send_here(&reworded, heard(&reworded, "go"));
+        says(&mut far_writing, &opening("tern")).await;
+        // Tern's own: one in the words kestrel passed on, one in other
+        // words, and a new one, so both before it are judged once it is
+        // held.
+        let own = [
+            present("sak9fz"),
+            message(&passed, "done"),
+            message(&reworded, "or other words"),
+            message(&last, "last"),
+        ];
+        says(&mut far_writing, &own).await;
+        until(&skiff, |store| store.message(&last).is_some()).await;
+        let refused = "which a worker can't write over";
+        let said = crate::lines::said().into_iter();
+        let said: Vec<String> = said.filter(|line| line.contains(refused)).collect();
+        assert!(
+            said.len() == 1 && said[0].contains(&reworded),
+            "only other words under an id another machine passed on are said: {said:?}"
+        );
+        assert_eq!(
+            (skiff.message(&passed), skiff.message(&reworded)),
+            (Some(heard(&passed, "done")), Some(heard(&reworded, "go"))),
+            "and each stands as it was first kept, heard from kestrel"
         );
     }
 
@@ -32205,19 +32471,45 @@ mod tests {
     }
 
     /// How skiff stands in a test of a machine beside it: what its
-    /// machine declares, if anything, and whether tern's link came in
-    /// by a key of tern's own.
+    /// machine declares, if anything, whether tern's link came in
+    /// by a key of tern's own, and what else its connection is made
+    /// as.
     #[derive(Clone, Copy)]
     struct Stood {
         declares: Option<bool>,
         keyed: bool,
+        shaped: fn(Connection) -> Connection,
     }
 
     /// A room, which tern linked by a key of its own.
     const ROOM: Stood = Stood {
         declares: Some(true),
         keyed: true,
+        shaped: as_it_came,
     };
+
+    /// A connection as it came in, shaped no further.
+    fn as_it_came(connection: Connection) -> Connection {
+        connection
+    }
+
+    /// A connection pinned to a name as a line of the SSH file is,
+    /// but over a way a program keeps, which no such line is.
+    fn pinned_over_a_way(connection: Connection) -> Connection {
+        Connection {
+            way: Some("a provider's".to_owned()),
+            ..dialled_by_a_line(connection)
+        }
+    }
+
+    /// A connection as a provider's program makes one it dialled:
+    /// over a way it keeps, to a machine this one releases.
+    fn dialled_by_a_program(connection: Connection) -> Connection {
+        Connection {
+            releases: true,
+            ..pinned_over_a_way(connection)
+        }
+    }
 
     /// What a link by tern to skiff yields a test: skiff's node as it
     /// hears quests asked, the lines skiff answers, tern's writing
@@ -32248,8 +32540,8 @@ mod tests {
         let (near, far) = tokio::io::duplex(1 << 16);
         let (reading, writing) = tokio::io::split(near);
         let end = tokio::spawn(async move {
-            let (store, way) = (Memory::default(), connection(reading, writing));
-            let (here, starting) = (Some(here), Some(starting));
+            let way = (stood.shaped)(connection(reading, writing));
+            let (store, here, starting) = (Memory::default(), Some(here), Some(starting));
             if stood.keyed {
                 let keyed = Proven {
                     by: member("skiff"),
@@ -32443,15 +32735,14 @@ mod tests {
     // held who is a machine beside: a lasting machine that came to
     // hold a record, the end that made this one, a peer that declares
     // no worker. Only a room, asked over a link that came in by the
-    // asker's own key, answers one beside it. 20JEF4 85e24afc: a link
-    // this machine dialled proves an address and no name.
+    // asker's own key, answers one beside it, or over one it dialled
+    // by a line of its SSH file, which the test under this one
+    // holds: the row here that is refused as unproven is neither.
     #[tokio::test]
     async fn only_a_room_asked_by_a_room_that_came_in_by_its_own_key_answers_as_one_beside() {
         const BOTH: &str = "QEST-20261124-SKIFF1";
         const NEITHER: &str = "skiff answers a quest only for its workers and the machines it \
                                made, and tern is neither";
-        const UNKEYED: &str = "skiff answers a machine beside it only over a link that came in \
-                               by that machine's own key, and this one with tern didn't";
         let dir = tempfile::tempdir().expect("a temporary folder");
         let room = tern_opening(Some(declares(true)));
         let mut maker = room.clone();
@@ -32468,7 +32759,7 @@ mod tests {
         };
         for (name, stood, opening, refused) in [
             ("beside", ROOM, &room, None),
-            ("unkeyed", unkeyed, &room, Some(UNKEYED)),
+            ("neither keyed nor a line", unkeyed, &room, Some(UNKEYED)),
             ("lasting", lasting, &room, Some(NEITHER)),
             ("maker", ROOM, &maker, Some(NEITHER)),
             (
@@ -32494,6 +32785,117 @@ mod tests {
                     assert!(asks.try_recv().is_err(), "{name}: the node hears nothing");
                 }
             }
+        }
+        // A room yet to hear what it declares says so, and one that
+        // is no room answers none beside, whatever proved the link:
+        // no test stands a room so over a link, so the judge is
+        // asked itself (our council 000075).
+        for proven in [false, true] {
+            for here in [Here::Asking, Here::Unsaid] {
+                let stands = stands_beside((here, super::There::Worker), false, proven);
+                let why = stands.refusal("skiff", "tern");
+                assert_eq!(stands, Beside::NotYet, "{here:?}, proven {proven}");
+                assert_eq!(
+                    why.as_deref(),
+                    Some(
+                        "skiff answers tern, a machine beside it, once its own node says \
+                         what it declares; ask again"
+                    )
+                );
+            }
+            for here in [Here::Unjudged, Here::Lasting] {
+                let stands = stands_beside((here, super::There::Worker), false, proven);
+                assert_eq!(stands, Beside::Neither, "{here:?}, proven {proven}");
+            }
+        }
+    }
+
+    /// What skiff tells a room beside it that nothing proved.
+    const UNKEYED: &str = "skiff answers a machine beside it only over a link that came in by \
+                           that machine's own key, or one it dialled by a line of its SSH \
+                           file, and this one with tern is neither";
+
+    // KP0L6A 08e261f9: of two rooms the one with the larger name
+    // dials, so on that room the other's end came in by no key, and
+    // it refused every quest the smaller name asked: half of every
+    // pair read nothing from the other. A line of its SSH file that
+    // this node dialled is proof too, the one word a sibling's start
+    // is let in by (3FF1KI's #1140). The record still bounds what is
+    // answered, and who is a machine beside is judged as over a key:
+    // what the far end says of itself over such a line makes it no
+    // more (our council 000075). The dial proves a place: the name
+    // is the one the far end says first, here tern's.
+    #[tokio::test]
+    async fn a_room_answers_a_room_beside_it_that_it_dialled_over_a_line_of_its_ssh_file() {
+        const BOTH: &str = "QEST-20261124-SKIFF1";
+        const ALONE: &str = "QEST-20261124-ALONE1";
+        const NEITHER: &str = "skiff answers a quest only for its workers and the machines it \
+                               made, and tern is neither";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = tern_opening(Some(declares(true)));
+        let lasting = tern_opening(Some(declares(false)));
+        let mut maker = room.clone();
+        if let Some(Frame::Hello(hello)) = maker.first_mut() {
+            hello.releases = true;
+        }
+        let dialled = Stood {
+            keyed: false,
+            shaped: dialled_by_a_line,
+            ..ROOM
+        };
+        let over_a_way = Stood {
+            shaped: pinned_over_a_way,
+            ..dialled
+        };
+        let a_programs = Stood {
+            shaped: dialled_by_a_program,
+            ..dialled
+        };
+        // Answered, refused in these words, or refused in whatever
+        // words skiff's own marks give a machine it made.
+        for (name, stood, opening, refused) in [
+            ("a line", dialled, &room, None),
+            (
+                "a way a program keeps",
+                over_a_way,
+                &room,
+                Some(Some(UNKEYED)),
+            ),
+            ("a program's dial", a_programs, &room, Some(None)),
+            ("a lasting machine", dialled, &lasting, Some(Some(NEITHER))),
+            ("its maker", dialled, &maker, Some(Some(NEITHER))),
+        ] {
+            let kept = dir.path().join(name);
+            let here = room_holding(&kept, &[BOTH, ALONE]);
+            maker_says(&here, &[BOTH, ALONE], &json!({BOTH: ["tern"]}));
+            let (mut asks, mut lines, mut far_writing, _end) =
+                skiff_linked_by_tern(&kept, here, stood, opening).await;
+            let answer = beside_asked((&mut lines, &mut far_writing), 1, BOTH).await;
+            let Some(why) = refused else {
+                assert!(
+                    matches!(answer, Some(Ok(Response::Hypha(_)))) && asks.try_recv().is_ok(),
+                    "{name}: a room beside, dialled by a line, is answered: {answer:?}"
+                );
+                // Only what its maker said tern was given.
+                assert_eq!(
+                    beside_asked((&mut lines, &mut far_writing), 2, ALONE).await,
+                    Some(Err(BESIDE.to_owned())),
+                    "{name}: a quest tern wasn't given is refused it still"
+                );
+                assert!(asks.try_recv().is_err(), "{name}: the node hears no more");
+                continue;
+            };
+            match (why, answer) {
+                (Some(why), answer) => {
+                    assert_eq!(answer, Some(Err(why.to_owned())), "{name} is refused");
+                }
+                (None, Some(Err(why))) => assert!(
+                    why != UNKEYED && why != BESIDE,
+                    "{name} is judged by skiff's own marks, never as one beside: {why}"
+                ),
+                (None, answer) => panic!("{name} is refused: {answer:?}"),
+            }
+            assert!(asks.try_recv().is_err(), "{name}: the node hears nothing");
         }
     }
 
@@ -33370,6 +33772,32 @@ mod tests {
         (proven, worker): (bool, bool),
         starts: Vec<Start>,
     ) -> (Vec<Reply>, Vec<crate::wire::Request>, bool) {
+        let by = if proven { Proof::Key } else { Proof::None };
+        arrivals_asked_proven(made_by, rooms, told, (by, worker), starts).await
+    }
+
+    /// What proves to skiff that the end asking it an arrival is tern.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum Proof {
+        /// The key tern's link came in by, pinned to its name.
+        Key,
+        /// Skiff's own dial of a line of its SSH file, which reached it.
+        Line,
+        /// As `Line`, skiff's end answering the gates of a worker
+        /// named wren, as an end its node dialled may.
+        GatedLine,
+        /// Neither.
+        None,
+    }
+
+    /// As [`arrivals_asked_made`], tern proven to skiff as `by` says.
+    async fn arrivals_asked_proven(
+        made_by: MadeBy<'_>,
+        rooms: bool,
+        told: &[(&str, Value)],
+        (by, worker): (Proof, bool),
+        starts: Vec<Start>,
+    ) -> (Vec<Reply>, Vec<crate::wire::Request>, bool) {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let kept = dir.path().join("room");
         std::fs::create_dir_all(&kept).expect("its folder");
@@ -33384,7 +33812,16 @@ mod tests {
                 .put_told_carries(teller, &carries)
                 .expect("the carries are kept");
         }
-        let (starting, shares) = (steering(&kept), places_in(&kept));
+        let gates = (by == Proof::GatedLine).then(|| {
+            let listed = kept.join("answers-for");
+            std::fs::write(&listed, "wren\n").expect("the list written");
+            Arc::new(Gates::new(PathBuf::from("/bin/sh"), listed).expect("the gates"))
+        });
+        let starting = Starting {
+            gates,
+            ..steering(&kept)
+        };
+        let shares = places_in(&kept);
         match made_by {
             MadeBy::Kept(maker) => {
                 std::fs::create_dir_all(&shares.state).expect("its state");
@@ -33404,8 +33841,13 @@ mod tests {
                 worker,
                 ..connection(reading, writing)
             };
+            let end = if matches!(by, Proof::Line | Proof::GatedLine) {
+                dialled_by_a_line(end)
+            } else {
+                end
+            };
             let (shares, starting) = ((!unshared).then_some(shares), Some(starting));
-            if proven {
+            if by == Proof::Key {
                 let keyed = Proven {
                     by: member("skiff"),
                     far: "tern".to_owned(),
@@ -33438,6 +33880,86 @@ mod tests {
         let handed = std::iter::from_fn(|| handed.try_recv().ok()).collect();
         let marked = marks.takes_carry("tern", CARRIED).expect("its mark");
         (answers.into_values().collect(), handed, marked)
+    }
+
+    // KP0L6A's e736e820, 5 December 2026: a key proves only the room
+    // that dialled, so of two rooms one could ask the other an arrival
+    // and the other could ask it none. The room that dialled now takes
+    // its own dial of a line of its SSH file for proof, as it does for
+    // any other start of a sibling's (#1140).
+    #[tokio::test]
+    async fn a_sibling_rooms_arrival_is_let_over_a_line_this_room_dialled() {
+        let told = [("kestrel", told_to_skiff(jiff::SignedDuration::from_mins(5)))];
+        let asked = || vec![arrival("tern", "skiff", "s1")];
+        let made = MadeBy::Kept("kestrel");
+        let (answers, handed, marked) =
+            arrivals_asked_proven(made, true, &told, (Proof::Line, false), asked()).await;
+        assert!(
+            matches!(answers.as_slice(), [Ok(Response::Started(_))]),
+            "the room tern's line reached is let ask it: {answers:?}"
+        );
+        let [
+            crate::wire::Request::Relayed {
+                from,
+                start,
+                proven,
+            },
+        ] = handed.as_slice()
+        else {
+            panic!("skiff's node is asked the one start: {handed:?}");
+        };
+        assert_eq!(from, "tern", "as relayed from the room that asked");
+        assert!(*proven, "by a machine a pinned key proved");
+        assert!(
+            start.carries,
+            "marked the person's carry still: the word that lets it is its maker's"
+        );
+        assert!(marked, "with its handover marked");
+        // Nothing proved the end: no key it came in by, no line dialled.
+        let (answers, handed, marked) =
+            arrivals_asked_proven(made, true, &told, (Proof::None, false), asked()).await;
+        let unproven = "skiff starts no arrival for tern: nothing proved it is tern, neither \
+                        the key this link came in by nor this node's dial of a line of its \
+                        SSH file";
+        assert_eq!(answers, vec![Err(unproven.to_owned())]);
+        assert!(
+            handed.is_empty() && !marked,
+            "and nothing starts: {handed:?}"
+        );
+    }
+
+    // The council of 6 December 2026 (-000017): over a dialled line
+    // only the let was held, so a line that skipped the maker's word
+    // would have passed; and an end that answers gates, which only a
+    // dialled one does, had never met an arrival it could let.
+    #[tokio::test]
+    async fn an_arrival_over_a_dialled_line_goes_by_its_makers_word_whatever_gates_answer() {
+        let told = [("kestrel", told_to_skiff(jiff::SignedDuration::from_mins(5)))];
+        let asked = || vec![arrival("tern", "skiff", "s1")];
+        let made = MadeBy::Kept("kestrel");
+        // No carry was told: the line proves the room and lets nothing.
+        let (answers, handed, marked) =
+            arrivals_asked_proven(made, true, &[], (Proof::Line, false), asked()).await;
+        let untold = "skiff starts no arrival for tern: nothing read here says the end that \
+                      made skiff told of a carry of QEST-20261124-SKIFF1 from tern to it";
+        assert_eq!(answers, vec![Err(untold.to_owned())]);
+        assert!(handed.is_empty() && !marked, "nothing starts: {handed:?}");
+        // An end that answers gates answers a sibling's other starts
+        // by them alone; an arrival is weighed as an arrival there too.
+        let (answers, handed, marked) =
+            arrivals_asked_proven(made, true, &told, (Proof::GatedLine, false), asked()).await;
+        assert!(
+            matches!(answers.as_slice(), [Ok(Response::Started(_))]),
+            "an end that answers gates lets a told arrival: {answers:?}"
+        );
+        let [crate::wire::Request::Relayed { start, proven, .. }] = handed.as_slice() else {
+            panic!("skiff's node is asked the one start: {handed:?}");
+        };
+        assert!(
+            *proven && start.carries,
+            "whole, as from an end no gates answer"
+        );
+        assert!(marked, "with its handover marked");
     }
 
     // KP0L6A's a74e5f48, 5 December 2026: a room refused a sibling room
@@ -33615,7 +34137,8 @@ mod tests {
             (
                 vec![("kestrel", told_to_skiff(mins(5)))],
                 false,
-                "this link's key didn't prove it is tern",
+                "nothing proved it is tern, neither the key this link came in by nor this \
+                 node's dial of a line of its SSH file",
             ),
         ] {
             let asked = vec![arrival("tern", "skiff", "s1")];
