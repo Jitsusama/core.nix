@@ -125,17 +125,53 @@ use tally::Counted;
 const REACH: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 
 /// The most a `Have` names of messages, in the bytes their ids take
-/// in its line, which is longer by the living sessions it names and
-/// the little that wraps them: over a million ids as the mesh writes
-/// them. The newest that fit are named and the oldest left
+/// in its line, which is longer by the living sessions it names
+/// ([`LIVING_LARGEST`]) and the little that wraps them: over a million
+/// ids as the mesh writes them. The newest that fit are named and the
+/// oldest left
 /// ([`newest_that_fit`]), so the line no longer grows with all a
 /// machine holds. It is set high, since each message left unnamed is
 /// one the other end sends again whole where it holds it. A line of
 /// that length has to cross inside [`SILENT_AFTER`], as every line
-/// does, which is some 270 KiB a second: a slower link to a machine
-/// that holds as much doesn't open, as it didn't before there was a
-/// most.
+/// does, which is some 270 KiB a second, or 320 where the living
+/// sessions are at their most too: a slower link to a machine that
+/// holds as much doesn't open, as it didn't before there was a most.
 const HAVE_LARGEST: usize = 48 << 20;
+
+/// The most a `Have` names of the sessions living on its machine, in
+/// the bytes their ids take in its line, counted as a message's are
+/// ([`taken_in_a_have`]): over 200,000 ids of 36 bytes, which is more
+/// than a machine runs, so it is a ceiling over the line and nothing
+/// a machine works by. With [`HAVE_LARGEST`] and what wraps the two,
+/// a `Have`'s line is under 57 MiB.
+///
+/// One left unnamed is, to the other end, one that ended, until a
+/// presence of it says otherwise: what an earlier link kept of it
+/// there is let go with its leases and written among the gone, or
+/// has its end held [`ENDS_AFTER`] where the other end is a worker's
+/// home node, and is kept anew as the presence comes. So the
+/// shortest ids are the ones named, each as long as it is counted,
+/// and of ids as long the first ([`shortest_that_fit`]): no fewer
+/// could be left, and an id, which is whatever a presence's file
+/// says, leaves out no session but its own and ones with ids as long
+/// or longer. The presences of those left are the first this end
+/// sends of those it tells the other of ([`End::told_first`]), in
+/// the order they would have been named, where they would else have
+/// waited their turn among every session's. The other end takes a
+/// presence only once it has written its own catch-up to the `Have`,
+/// so one left unnamed is ended there that long at the least, and
+/// while it is, a lease it holds is free there for another session
+/// to take. A worker's home node, which holds back a message for a
+/// session it counts as gone, counts one left unnamed so until its
+/// presence comes: a message for it over an hour old, held back
+/// across a minute's keep that falls in that wait, is set aside and
+/// not sent on this link or the next. A worker's end that tells
+/// another worker few of its sessions ([`End::fewer`]) sends a
+/// presence only of those, and says the rest ended, as it does of
+/// any it leaves out; one that has yet to hear what the other end is
+/// tells it few too, and those left keep their place until it tells
+/// of them.
+const LIVING_LARGEST: usize = 8 << 20;
 
 /// How long, by when it was sent, a message held back from the other end
 /// stays held and kept for the next link: an hour. A worker's link holds
@@ -1439,6 +1475,7 @@ async fn run_paced(
         stubs_lapse: None,
         untold: HashSet::new(),
         unended: BTreeSet::new(),
+        told_first: HashSet::new(),
         health: health_of(starting.as_ref()),
         declared: declared_of(starting.as_ref()),
         heard_declared: declared_heard::DeclaredHeard::default(),
@@ -3299,6 +3336,12 @@ struct End<S: Store> {
     /// heard to be a worker ([`Self::retell`]), and never where it
     /// isn't one, which is told them instead.
     unended: BTreeSet<String>,
+    /// The sessions this end's Have left unnamed ([`LIVING_LARGEST`]),
+    /// which the other end takes as ended, and which it has yet to
+    /// tell the other end of: the presence of each is sent ahead of
+    /// every other session's, once, at the first pass that tells of
+    /// it.
+    told_first: HashSet<String>,
     /// The unkept a worker said while what judges them couldn't be read:
     /// each gets in only once the carries told say this machine's node
     /// carried its session to the other end, and is dropped where they
@@ -3827,7 +3870,30 @@ impl<S: Store> End<S> {
                 store::NOTED_WITHIN / 60_000
             );
         }
-        let living = Some(self.living().await?.into_keys().collect());
+        let living = self.living().await?.into_keys().collect();
+        let (living, left) = shortest_that_fit(living, LIVING_LARGEST);
+        // Of ids counted as long the first were the ones named, so
+        // the first left is the earliest of the shortest left: from
+        // it an operator reads which sessions were left, and from
+        // the longest whether a runaway id was why.
+        let as_left = |id: &&String| taken_in_a_have(id);
+        let ends = (left.iter().min_by_key(as_left)).zip(left.iter().max_by_key(as_left));
+        if let Some((first, longest)) = ends {
+            said!(
+                "{} is told of {} sessions living here, those of the shortest ids, as a Have \
+                 counts them, that fit {LIVING_LARGEST} bytes of them; others left unnamed: \
+                 {}, {} and every one after it by how long its id is counted and then by \
+                 id, the longest of them {}, each of which it takes as ended until a presence \
+                 of it says it lives, which this end sends first of those it tells it of",
+                self.other,
+                living.len(),
+                left.len(),
+                id_said(first),
+                id_said(longest)
+            );
+        }
+        self.told_first = left.into_iter().collect();
+        let living = Some(living);
         send(writing, &Frame::Have { messages, living }).await?;
         self.send_machine(writing).await?;
         self.send_carries(writing).await?;
@@ -8171,6 +8237,9 @@ impl<S: Store> End<S> {
             .worker
             .then(|| interest::Interest::of(&reading, &self.other));
         self.handover.ran |= !living.is_empty();
+        // One that ended here has no place left to keep.
+        self.told_first
+            .retain(|session| living.contains_key(session));
         let unsaid = self.fewer(&mut living);
         let stubbed = self.stubs_into(&reading, &mut living);
         let ended: Vec<String> = self
@@ -8192,7 +8261,17 @@ impl<S: Store> End<S> {
         }
         self.ask_starters(&living);
         let now = tokio::time::Instant::now();
-        for (session, (body, held)) in living {
+        // Those a Have left unnamed are ended at the other end until
+        // it hears of them, so they go ahead of the rest, in the order
+        // they would have been named, which lets no id longer than a
+        // session's go ahead of it. One this pass doesn't tell of, as
+        // a worker telling few doesn't, keeps its place for the pass
+        // that does.
+        let (mut first, rest): (Vec<_>, Vec<_>) = living
+            .into_iter()
+            .partition(|(session, _)| self.told_first.remove(session));
+        first.sort_by_cached_key(|(session, _)| taken_in_a_have(session));
+        for (session, (body, held)) in first.into_iter().chain(rest) {
             // A stub is cut to who its session is already.
             let stub = stubbed.contains(&session);
             let body = match &interest {
@@ -8270,14 +8349,16 @@ impl<S: Store> End<S> {
     /// What is given back is each newly left out that this link never
     /// told, to be said ended once as well: a link before this one may
     /// have told it, and the Have that opened this one named it as
-    /// living, so the other end keeps it, out of reach, until it hears
-    /// its end. While the other end has yet to say its machine none is
+    /// living where it fit ([`LIVING_LARGEST`]), so the other end
+    /// keeps it, out of reach, until it hears its end. While the other
+    /// end has yet to say its machine none is
     /// given back: it may be a lasting machine, which is told every
     /// session once it says so, and an end said meanwhile had it let go
     /// a living session and its leases at every link made again. They
     /// wait in `unended` for that end to be heard a worker. One that
     /// ends here as it waits is given back at once, whatever the other
-    /// end is: its end is true, and the Have named it as living.
+    /// end is: its end is true, and the Have may have named it as
+    /// living.
     fn fewer(&mut self, living: &mut Living) -> Vec<String> {
         let mut unsaid: Vec<String> = (self.unended.iter())
             .filter(|session| !living.contains_key(*session))
@@ -8822,18 +8903,11 @@ fn reach_start(store: &impl Store, machine: &str) -> i64 {
 /// long ago, as one that says no time is: an id is whatever an end
 /// said, and one stamped far ahead would else hold a newer one's
 /// place for good. Up to that far ahead it is the newest still, since
-/// two machines' clocks read a little apart. An id counts as the most
-/// bytes it could take in the line, its quotes and comma with it: six
-/// a byte where any of it is written escaped.
+/// two machines' clocks read a little apart.
 fn newest_that_fit(mut ids: Vec<String>, most: usize, now: i64) -> (Vec<String>, usize, usize) {
-    let takes = |id: &String| {
-        let escaped = |byte: u8| byte < 0x20 || byte == b'"' || byte == b'\\';
-        let each = if id.bytes().any(escaped) { 6 } else { 1 };
-        id.len().saturating_mul(each).saturating_add(3)
-    };
     let all = ids
         .iter()
-        .fold(0_usize, |sum, id| sum.saturating_add(takes(id)));
+        .fold(0_usize, |sum, id| sum.saturating_add(taken_in_a_have(id)));
     if all <= most {
         return (ids, 0, 0);
     }
@@ -8844,20 +8918,64 @@ fn newest_that_fit(mut ids: Vec<String>, most: usize, now: i64) -> (Vec<String>,
         .filter(|id| sent(id).is_some_and(|at| at > ahead))
         .count();
     ids.sort_by_cached_key(|id| std::cmp::Reverse(sent(id).filter(|at| *at <= ahead)));
+    let (ids, left) = first_that_fit(ids, most);
+    (ids, left, stamped_ahead)
+}
+
+/// The first of `ids`, as they come, that fit `most` bytes of a
+/// `Have`'s line ([`taken_in_a_have`]), and how many are left out:
+/// they are taken until one doesn't fit, so none is named past one
+/// that isn't.
+fn first_that_fit(mut ids: Vec<String>, most: usize) -> (Vec<String>, usize) {
     let mut room = most;
     let fit = ids
         .iter()
         .take_while(|id| {
-            let fits = takes(id) <= room;
+            let takes = taken_in_a_have(id);
+            let fits = takes <= room;
             if fits {
-                room -= takes(id);
+                room -= takes;
             }
             fits
         })
         .count();
     let left = ids.len() - fit;
     ids.truncate(fit);
-    (ids, left, stamped_ahead)
+    (ids, left)
+}
+
+/// Those of `ids`, which come in their order, that fit `most` bytes
+/// of a `Have`'s line ([`taken_in_a_have`]), and those left out, each
+/// still in that order. The shortest are taken first, and of ids as
+/// long the first, until one doesn't fit, which none after it then
+/// does: so as many are named as could be, and an id too long to fit
+/// leaves out only itself, where taken in their order until one
+/// didn't fit, as a message's are, it left out every session after
+/// it at every opening.
+fn shortest_that_fit(ids: Vec<String>, most: usize) -> (Vec<String>, Vec<String>) {
+    let takes: Vec<usize> = ids.iter().map(|id| taken_in_a_have(id)).collect();
+    let mut shortest_first: Vec<usize> = (0..ids.len()).collect();
+    shortest_first.sort_by_key(|at| takes[*at]);
+    let mut room = most;
+    let mut fits = vec![false; ids.len()];
+    for at in shortest_first {
+        if takes[at] > room {
+            break;
+        }
+        room -= takes[at];
+        fits[at] = true;
+    }
+    let (named, left): (Vec<_>, Vec<_>) = ids.into_iter().zip(fits).partition(|(_, fits)| *fits);
+    let ids = |of: Vec<(String, bool)>| of.into_iter().map(|(id, _)| id).collect();
+    (ids(named), ids(left))
+}
+
+/// The most bytes `id` could take in a `Have`'s line, its quotes and
+/// comma with it: six a byte where any of it is written escaped.
+fn taken_in_a_have(id: &str) -> usize {
+    let escaped = |byte: u8| byte < 0x20 || byte == b'"' || byte == b'\\';
+    let each = if id.bytes().any(escaped) { 6 } else { 1 };
+    id.len().saturating_mul(each).saturating_add(3)
 }
 
 fn now() -> i64 {
@@ -11199,27 +11317,96 @@ mod tests {
         skiff
             .mark_linked("kestrel", now() - 60 * 60_000)
             .expect("a memory store marks");
+        let opened = opens_with(skiff, 0).await;
+        (opened.messages, opened.said)
+    }
+
+    /// What skiff, with a session of each of `ids` living on it, names
+    /// as living in the `Have` it opens a link to kestrel with, and
+    /// what its log says of those it left unnamed.
+    async fn living_in_a_have(ids: &[String]) -> (Vec<String>, Vec<String>) {
+        let opened = opens_with(skiff_running(ids), 0).await;
+        (opened.living, opened.said)
+    }
+
+    /// A skiff with a session of each of `ids` living on it.
+    fn skiff_running(ids: &[String]) -> Memory {
+        let skiff = Memory::default();
+        for id in ids {
+            skiff.start_here(id, json!({"session": id}), true);
+        }
+        skiff
+    }
+
+    /// What skiff said as it opened a link to kestrel.
+    struct Opened {
+        /// The messages its `Have` named.
+        messages: Vec<String>,
+        /// The sessions its `Have` named as living.
+        living: Vec<String>,
+        /// How long the `Have`'s line was, in bytes.
+        long: usize,
+        /// The sessions whose presences followed the `Have`, the first
+        /// asked for, as they came.
+        told: Vec<String>,
+        /// What its log said of any it left unnamed.
+        said: Vec<String>,
+    }
+
+    /// What skiff, on `skiff`, says as it opens a link to kestrel: its
+    /// `Have`, and the first `told` presences after it.
+    async fn opens_with(skiff: Memory, told: usize) -> Opened {
         let before = crate::lines::said().len();
         let (_skiff_end, far_reading, mut far_writing) = skiff_over(skiff, |c| c, None);
         says(&mut far_writing, &[Frame::Hello(realm("kestrel").hello())]).await;
         let mut lines = BufReader::new(far_reading).lines();
-        // A Have at its most is 48 MiB through a small pipe, so it is
-        // given longer than a line is elsewhere.
+        let (messages, living, long) = have_heard(&mut lines).await;
+        let told = presences_heard(&mut lines, told).await;
+        let said = crate::lines::said().into_iter().skip(before);
+        Opened {
+            messages,
+            living,
+            long,
+            told,
+            said: said.filter(|line| line.contains("left unnamed")).collect(),
+        }
+    }
+
+    /// The messages and the living sessions the next `Have` over
+    /// `lines` names, and how long its line is. A Have at its most is
+    /// 56 MiB through a small pipe, so it is given longer than a line
+    /// is elsewhere, two minutes, which only bounds how long a failure
+    /// takes to say so: it is a matter of seconds in a dev build.
+    async fn have_heard(lines: &mut FarLines) -> (Vec<String>, Vec<String>, usize) {
         let have = tokio::time::timeout(PATIENCE * 4, async {
             loop {
                 let line = lines.next_line().await.expect("the pipe reads");
                 let line = line.expect("skiff says its Have");
-                if let Ok(Frame::Have { messages, .. }) = serde_json::from_str(&line) {
-                    return messages;
+                if let Ok(Frame::Have { messages, living }) = serde_json::from_str(&line) {
+                    return (messages, living.unwrap_or_default(), line.len());
                 }
             }
         })
         .await;
-        let said = crate::lines::said().into_iter().skip(before);
-        (
-            have.expect("skiff says its Have in time"),
-            said.filter(|line| line.contains("left unnamed")).collect(),
-        )
+        have.expect("skiff says its Have in time")
+    }
+
+    /// The sessions of the next `told` presences over `lines`, as they
+    /// come, given as long as a Have is ([`have_heard`]).
+    async fn presences_heard(lines: &mut FarLines, told: usize) -> Vec<String> {
+        let presences = tokio::time::timeout(PATIENCE * 4, async {
+            let mut sessions = Vec::new();
+            while sessions.len() < told {
+                let line = lines.next_line().await.expect("the pipe reads");
+                let line = line.expect("skiff says its sessions");
+                if let Ok(Frame::Presence { session, .. }) = serde_json::from_str(&line) {
+                    sessions.push(session);
+                }
+            }
+            sessions
+        })
+        .await;
+        presences.expect("skiff says its sessions in time")
     }
 
     /// A message id stamped `at`, `long` bytes in all, with `tag` after
@@ -11293,7 +11480,10 @@ mod tests {
         // millisecond, the second a byte too long to be the 48th MiB;
         // 44 of a MiB; the newest sent by now, spelled to sort before
         // them all; one stamped nine minutes from now; and two past
-        // the ten, at eleven minutes and at a day.
+        // the ten, at twenty minutes and at a day. The link judges
+        // them by its clock as it opens, which is later than this
+        // one by however long the room stalls, so the one past the
+        // ten is ten more past it.
         let short = [format!("{at}-s1"), format!("{}-s2", at + 1)];
         let tied = [
             long_id(at + 2, "ta", MIB - 3),
@@ -11303,7 +11493,7 @@ mod tests {
         let newest = format!("0{}", long_id(at + 100, "z", MIB - 4));
         let soon = long_id(now() + 9 * minute, "n", MIB - 3);
         let ahead = [
-            long_id(now() + 11 * minute, "a1", MIB - 3),
+            long_id(now() + 20 * minute, "a1", MIB - 3),
             long_id(now() + 24 * 60 * minute, "a2", MIB - 3),
         ];
         let ids: Vec<String> = [&short[..], &tied, &plain, &ahead]
@@ -11336,7 +11526,7 @@ mod tests {
         );
         assert!(
             !named.contains(&ahead[0]) && !named.contains(&ahead[1]),
-            "and one stamped eleven minutes from now, or a day, is taken as the oldest"
+            "and one stamped twenty minutes from now, or a day, is taken as the oldest"
         );
         assert_eq!(named.len(), 47, "so 47 are named");
         assert!(
@@ -11346,6 +11536,25 @@ mod tests {
         assert!(
             said[0].contains("ahead of this clock: 2"),
             "two of them for their stamps, so a clock that is wrong shows: {said:?}"
+        );
+
+        // The twenty minutes above hold the ten from far off, for the
+        // stall. Given the clock, they are held to the millisecond,
+        // written out here and not read from the code they judge:
+        // of three ids where two fit, the one stamped ten minutes
+        // ahead is the newest, and the one a millisecond past it is
+        // the oldest, and counted as ahead.
+        let at = 1_700_000_000_000;
+        let ten_minutes = 10 * 60_000;
+        let on = format!("{}-on", at + ten_minutes);
+        let past = format!("{}-past", at + ten_minutes + 1);
+        let sent = format!("{at}-sent");
+        let most = counted(on.len()) + counted(sent.len());
+        let edge = vec![past, sent.clone(), on.clone()];
+        assert_eq!(
+            newest_that_fit(edge, most, at),
+            (vec![on, sent], 1, 1),
+            "a stamp ten minutes ahead is the newest, and a millisecond more the oldest"
         );
     }
 
@@ -11399,6 +11608,240 @@ mod tests {
         assert!(
             said.len() == 1 && said[0].contains("the rest left unnamed: 1,"),
             "which the log says: {said:?}"
+        );
+    }
+
+    // The same ruling, for the rest of a Have: the sessions it names
+    // as living had no most, so its line grew with all its machine
+    // ran. The most is 8 MiB of their ids, counted as a message's
+    // are and held here to the byte from both sides: eight ids counted
+    // a MiB each are all named, in the order of their ids however
+    // they started, and of nine as long the first eight are, as a
+    // worker telling few tells the first by their ids. The one left
+    // unnamed, which the other end takes as ended, is the first it
+    // is told lives.
+    #[tokio::test]
+    async fn a_have_names_the_living_that_fit_its_most_and_of_ids_as_long_the_first() {
+        let mut ids: Vec<String> = (1..=8).map(|n| long_id(n, "s", MIB - 3)).collect();
+        assert_eq!(
+            ids.iter().map(|id| counted(id.len())).sum::<usize>(),
+            8 * MIB
+        );
+        let started: Vec<String> = ids.iter().rev().cloned().collect();
+        let (named, said) = living_in_a_have(&started).await;
+        assert!(
+            named == ids,
+            "sessions that fit the most are all named, by their ids: {} of {}",
+            named.len(),
+            ids.len()
+        );
+        assert_eq!(said, Vec::<String>::new(), "and nothing is said of it");
+
+        ids.push(long_id(9, "s", MIB - 3));
+        let started: Vec<String> = ids.iter().rev().cloned().collect();
+        let opened = opens_with(skiff_running(&started), 1).await;
+        assert!(
+            opened.living == ids[..8],
+            "of nine as long the first eight by their ids are named: {} named",
+            opened.living.len()
+        );
+        let said = opened.said;
+        assert_eq!(said.len(), 1, "which the log says once: {said:?}");
+        assert!(
+            said[0].contains("8 sessions living here") && said[0].contains("left unnamed: 1,"),
+            "with how many it named and how many it left: {} bytes",
+            said[0].len()
+        );
+        assert!(
+            opened.told == ids[8..],
+            "the one left unnamed is the first whose presence follows the Have"
+        );
+    }
+
+    // Which are left is a matter of how long their ids are, never of
+    // where they sort: taken in the order of their ids until one
+    // didn't fit, one long id left out every session after it, and
+    // taken from the last back, every one before it. With seven ids
+    // counted a MiB each, one a byte longer that sorts before them
+    // and one two bytes longer that sorts after, the seven are named
+    // and the two longest left, and their presences are the first
+    // two sent. The log says how many and the longest id among them,
+    // cut, so an id of a MiB, which no mesh writes, is seen for what
+    // it is.
+    #[tokio::test]
+    async fn a_have_leaves_the_longest_ids_unnamed_and_tells_of_them_first() {
+        let fitting: Vec<String> = (1..=7).map(|n| long_id(n, "s", MIB - 3)).collect();
+        let longer = long_id(0, "s", MIB - 2);
+        let longest = long_id(9, "s", MIB - 1);
+        let mut started = fitting.clone();
+        started.extend([longest.clone(), longer.clone()]);
+        let opened = opens_with(skiff_running(&started), 2).await;
+        assert!(
+            opened.living == fitting,
+            "the seven that fit are named, by their ids: {} named",
+            opened.living.len()
+        );
+        assert!(
+            opened.told == [longer.clone(), longest.clone()],
+            "the two left are the first told, by their ids: {} told",
+            opened.told.len()
+        );
+        let said = opened.said;
+        assert_eq!(
+            said.len(),
+            1,
+            "which the log says once: {} lines",
+            said.len()
+        );
+        assert!(
+            said[0].contains("7 sessions living here") && said[0].contains("left unnamed: 2,"),
+            "with how many it named and how many it left: {} bytes",
+            said[0].len()
+        );
+        let cut = |id: &str| format!("{} (cut from {} bytes)", &id[..40], id.len());
+        assert!(
+            said[0].contains(&cut(&longest)) && said[0].len() < 1024,
+            "and the longest id among them, cut, in a line of no MiB: {} bytes",
+            said[0].len()
+        );
+        assert!(
+            said[0].contains(&cut(&longer)),
+            "and the first of them, from which on every one was left: {} bytes",
+            said[0].len()
+        );
+    }
+
+    // An id is whatever a presence's file says, so one can be too
+    // long to fit a Have at all: here 2 MiB of quotes, each counted
+    // the six bytes it could be written as. It leaves out only
+    // itself, is told first, and the log says how long it is.
+    #[tokio::test]
+    async fn a_session_too_long_for_a_have_leaves_out_only_itself() {
+        let ids = [
+            "a-s".to_owned(),
+            format!("m-{}", "\"".repeat(2 * MIB)),
+            "z-s".to_owned(),
+        ];
+        let opened = opens_with(skiff_running(&ids), 1).await;
+        assert_eq!(
+            opened.living,
+            [ids[0].clone(), ids[2].clone()],
+            "those either side of it by their ids are named"
+        );
+        assert!(
+            opened.told == ids[1..2],
+            "and its presence is the first to follow the Have"
+        );
+        let said = opened.said;
+        let long = format!("(cut from {} bytes)", ids[1].len());
+        assert!(
+            said.len() == 1 && said[0].contains("left unnamed: 1,") && said[0].contains(&long),
+            "and the log says the one left and how long its id is: {} lines",
+            said.len()
+        );
+    }
+
+    // Shortest is by what an id could take in the line, which is what
+    // the most is counted in, and not by its bytes: an id of a quarter
+    // MiB of quotes is counted a MiB and a half. Beside eight plain
+    // ids counted a MiB each it is the one left, though it is the
+    // shortest in bytes; taken first for its bytes, it had left two
+    // of them out. The log names it as the longest of those left,
+    // and as where they begin.
+    #[tokio::test]
+    async fn a_have_takes_the_shortest_ids_by_what_each_could_take_in_its_line() {
+        let plain: Vec<String> = (1..=8).map(|n| long_id(n, "s", MIB - 3)).collect();
+        let quoted = format!("0-{}", "\"".repeat(MIB / 4));
+        let mut started = plain.clone();
+        started.push(quoted.clone());
+        let opened = opens_with(skiff_running(&started), 1).await;
+        assert!(
+            opened.living == plain,
+            "the eight counted a MiB each are named: {} named",
+            opened.living.len()
+        );
+        assert!(
+            opened.told == [quoted.clone()],
+            "and the one counted longer is left, and told first"
+        );
+        let said = opened.said;
+        let cut = format!("(cut from {} bytes)", quoted.len());
+        assert!(
+            said.len() == 1 && said[0].matches(&cut).count() == 2,
+            "which the log names as the first left and the longest of them: {} lines",
+            said.len()
+        );
+    }
+
+    // A worker tells an end it has yet to hear no more than 64 of its
+    // sessions, the first by their ids, so those its Have left
+    // unnamed may not be among them: here 66 short ids come before
+    // nine counted a MiB each, of which the last two don't fit. They
+    // keep their place until this end tells of them: as the other end
+    // says it is a lasting machine, which is told every session,
+    // their presences are the first to follow, ahead of the two short
+    // ones and the seven long ones that were named. The opening pass
+    // spent the place of every one left whether or not it told of it,
+    // so those the other end had ended were the last it heard of.
+    #[tokio::test]
+    async fn a_worker_tells_those_its_have_left_unnamed_first_when_it_tells_of_them() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let most = stubs::MOST_FROM;
+        let short: Vec<String> = (0..most + 2).map(|n| format!("0-t{n:03}")).collect();
+        let long: Vec<String> = (1..=9).map(|n| long_id(n, "s", MIB - 3)).collect();
+        let skiff = skiff_running(&[short.clone(), long.clone()].concat());
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let _skiff_end = declaring_end(
+            (&skiff, "skiff"),
+            near,
+            (dir.path(), true),
+            places_in(dir.path()),
+        );
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        says(&mut far_writing, &[Frame::Hello(realm("tern").hello())]).await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let (_, living, _) = have_heard(&mut lines).await;
+        assert!(
+            living == [short.clone(), long[..7].to_vec()].concat(),
+            "the Have names all but the last two of the long ids: {} named",
+            living.len()
+        );
+        assert!(
+            presences_heard(&mut lines, most).await == short[..most],
+            "an end yet to be heard is told the first {most} by their ids"
+        );
+        let tern = facts::measure("tern", &facts::Sources::nowhere());
+        says(&mut far_writing, &[Frame::Machine(Box::new(tern))]).await;
+        assert!(
+            presences_heard(&mut lines, 2).await == long[7..],
+            "heard a lasting machine, it tells first of the two its Have left unnamed"
+        );
+    }
+
+    // The two mosts and what wraps them are the length PROTOCOL.md
+    // states of a Have's line: with a MiB more than the most of each
+    // to name, it is under 57 MiB.
+    #[tokio::test]
+    async fn a_have_at_both_its_mosts_is_a_line_under_57_mib() {
+        let at = now() - 60_000;
+        let sessions: Vec<String> = (1..=9).map(|n| long_id(n, "s", MIB - 3)).collect();
+        let skiff = skiff_running(&sessions);
+        for n in 0..49 {
+            skiff.send_here(&long_id(at + n, "m", MIB - 3), json!({"text": "said"}));
+        }
+        skiff
+            .mark_linked("kestrel", now() - 60 * 60_000)
+            .expect("a memory store marks");
+        let opened = opens_with(skiff, 0).await;
+        assert_eq!(
+            (opened.messages.len(), opened.living.len()),
+            (48, 8),
+            "each is named to its most"
+        );
+        assert!(
+            opened.long < 57 * MIB && opened.long > 56 * MIB,
+            "and the line is the 56 MiB of them and what wraps them: {}",
+            opened.long
         );
     }
 
