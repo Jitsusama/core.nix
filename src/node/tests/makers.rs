@@ -13,7 +13,8 @@ const BESIDE: &str = "wren";
 /// What skiff keeps of the machine that made it.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Keeps {
-    /// No record: a machine nobody made, or made before any was kept.
+    /// No record, on a machine that declares itself a worker: one made
+    /// before any was kept.
     None,
     /// [`MAKER`], on a machine that declares itself a worker, as a
     /// room does.
@@ -29,7 +30,7 @@ enum Keeps {
 /// tests relay.
 fn a_room(dir: &Path, keeps: Keeps, attended: bool) -> (Shared<Memory>, Start) {
     let (mut link, fenced) = a_room_opening_nothing(dir);
-    if keeps == Keeps::AsAWorker {
+    if keeps != Keeps::AsNoWorker {
         let said = fs::read(&link.declared).expect("it declares");
         let mut said: Value = serde_json::from_slice(&said).expect("it is JSON");
         said["reach"] = json!(["remote", "aquifer"]);
@@ -39,17 +40,17 @@ fn a_room(dir: &Path, keeps: Keeps, attended: bool) -> (Shared<Memory>, Start) {
         )
         .expect("this machine's declaration is written");
     }
+    let state = dir.join("state");
+    fs::create_dir_all(&state).expect("its state is made");
     if keeps != Keeps::None {
-        let state = dir.join("state");
-        fs::create_dir_all(&state).expect("its state is made");
         fs::write(state.join("made-by"), MAKER).expect("its maker is kept");
-        link.shares = Some(Arc::new(Places {
-            quests: dir.join("quests"),
-            scratch: dir.join("scratch"),
-            home: dir.join("home"),
-            state,
-        }));
     }
+    link.shares = Some(Arc::new(Places {
+        quests: dir.join("quests"),
+        scratch: dir.join("scratch"),
+        home: dir.join("home"),
+        state,
+    }));
     if attended {
         link.processes = Arc::new(Processes::Folder(dir.join("proc")));
     }
