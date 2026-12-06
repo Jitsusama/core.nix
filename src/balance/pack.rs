@@ -169,11 +169,15 @@ impl Verdicts {
     /// the machine, so it names none until every reading it would
     /// look back over is its own. The count begins again as well
     /// wherever fewer than [`HELD_FROM`] readings are left to look
-    /// back over, as after three minutes or more nobody read, with
-    /// a node that didn't answer: nothing is held on so few, and the
-    /// watch knows no more of the minutes it missed than one started
-    /// again does. A line that holds one off for that alone says how
-    /// many were taken ([`VerdictHeld::taken`]).
+    /// back over, as with a node that didn't answer: by four
+    /// readings missed of the last ten, together or apart, and by
+    /// three where the reading ten back falls outside the ten
+    /// minutes, which the second it was read at decides. Nothing is
+    /// held on so few, and the watch knows no more of the minutes it
+    /// missed than one started again does, so a watch that keeps
+    /// missing one reading in four names no machine. A line that
+    /// holds one off for that alone says how many were taken
+    /// ([`VerdictHeld::taken`]).
     /// Nothing lingers as a flag does: a verdict the newest reading
     /// doesn't say isn't held, so this says when to begin, never
     /// whether to go on.

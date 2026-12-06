@@ -186,9 +186,10 @@ The harness mesh's messages and presence, carried between machines:
   is held whatever they said. Nor is `one_fewer` held until the watch
   has taken ten readings since its count began, so a follower started
   again names no machine on fewer than it looks back over, nor does
-  one left fewer than eight readings to look back over, as after
-  three minutes or more nobody read, whose count begins again
-  there; a line
+  one left fewer than eight readings to look back over, as by four
+  missed of the last ten, together or apart, whose count begins
+  again there, so one that keeps missing a reading in four names
+  none; a line
   that holds one off for that alone says, as its `taken`, how many
   the watch has taken, and no other line says it. A
   minute that says no verdict counts for none, and so does a minute
