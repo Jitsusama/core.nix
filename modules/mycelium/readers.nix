@@ -255,9 +255,10 @@ in
           ]
           ++ spoken
         );
-        # A node has 30 s to take how the reader stands and 2 s more to
-        # be ended in (sense-reader/src/round.rs and run.rs), each in
-        # turn, which the 30 s over covers for up to fifteen realms.
+        # A node has 30 s to take how the reader stands, 2 s more to be
+        # ended in and half a second its output is still listened to
+        # (sense-reader/src/round.rs and run.rs), each in turn, which
+        # the 30 s over covers for up to twelve realms.
         TimeoutStopSec = "${toString (30 + 30 * lib.length realms)}s";
         Slice = "background.slice";
       };

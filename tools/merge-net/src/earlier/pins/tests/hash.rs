@@ -112,6 +112,18 @@ fn a_pin_whose_hash_nix_gives_beside_its_lock_needs_no_round() {
         matches!(&told, Some(Pinned::Alone(said)) if said.contains("gave as its `hash`")),
         "a null in Nix's lock kept the hash beside it from being read: {told:?}"
     );
+    // And a null `hash` beside a hash in its lock, likewise.
+    let mut null = Fake::vouching();
+    null.prefetched.as_mut().unwrap()["hash"] = Value::Null;
+    let told = ours_alone(&repo, &head, "main", &null);
+    assert!(
+        matches!(
+            &told,
+            Some(Pinned::Alone(said))
+                if said.contains("gave as its `locked.narHash`") && !said.contains("and `hash`")
+        ),
+        "a null beside Nix's lock kept the hash in it from being read: {told:?}"
+    );
     fs::remove_dir_all(&repo).unwrap();
 }
 

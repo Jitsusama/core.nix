@@ -228,7 +228,7 @@ fn an_answer_that_left_no_fetcher_cache_in_its_folder_is_refused() {
             matches!(
                 &unused,
                 Err(why) if why.contains("Nix answered without using the cache made for it")
-                    && why.contains("it kept no fetcher cache there")
+                    && why.contains("it kept no fetcher cache there, no `nix/fetcher-cache-*`")
             ),
             "an answer Nix gave with no fetcher cache in its folder was given as {unused:?}"
         );
@@ -357,6 +357,7 @@ fn a_cache_gone_before_its_ask_ends_says_it_may_have_been_swept() {
             matches!(
                 &gone,
                 Err(why) if why.contains("was gone before its ask ended")
+                    && why.contains("sweep may have done, as it removes one")
                     && why.contains("ask again")
                     && !why.contains("couldn't be removed")
                     && said.as_ref().err().is_none_or(|failed| why.contains(failed))

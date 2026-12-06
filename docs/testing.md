@@ -317,8 +317,15 @@ the newer commit is what a pull request into mycelium's own trunk merged
 as, and that each of the at most 100 commits it brings came through such
 a pull request. Its lock must also be what Nix makes of that commit, with
 every other field and node as it was; Nix is asked with an empty fetcher
-cache made for that ask, so each ask downloads the pinned repo. `ready`
-says so, and a lock-only
+cache made for that ask, so each ask downloads the pinned repo. The
+cache is a folder under `pin-caches` in merge-net's state folder, gone
+when the ask ends; each ask first removes any there over an hour old,
+which an ask that was killed leaves. Nix's answer must be about that
+source alone: a head is turned down when the answer names another repo,
+commit or host, any field beside the source, its hash and its time, or
+was asked for more than the source, each of which an entry in the
+machine's flake registry can cause, and the refusal names the field.
+`ready` says so, and a lock-only
 head turned down says why and waits for a round, since what it brings in
 no session of ours wrote. So does any other unread head adding, in any
 file, a line that sets a fetch's pin (`url`, `urls`, `rev`, `tag`,

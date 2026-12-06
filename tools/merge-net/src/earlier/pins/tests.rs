@@ -4,6 +4,7 @@ use std::{env, fs};
 
 use serde_json::json;
 
+use self::source::alone;
 use super::*;
 use crate::tests::git_in;
 
@@ -444,7 +445,9 @@ impl Fake {
         Self {
             compared: Ok(Self::compare(&[commit(C, &[A]), commit(B, &[A, C])])),
             pulls: HashMap::from([(B, Ok(merge))]),
-            prefetched: Ok(json!({"locked": lock(B, "n")["nodes"]["mycelium"]["locked"]})),
+            prefetched: Ok(alone(
+                json!({"locked": lock(B, "n")["nodes"]["mycelium"]["locked"]}),
+            )),
             new: B,
             asked: RefCell::new(Vec::new()),
             pulls_take: Duration::ZERO,
@@ -729,7 +732,7 @@ fn a_pin_whose_hash_or_time_isnt_its_commits_needs_a_round() {
         let mut fetched = mine.clone();
         fetched[field] = value;
         let other = Fake {
-            prefetched: Ok(json!({"locked": fetched})),
+            prefetched: Ok(alone(json!({"locked": fetched}))),
             ..Fake::vouching()
         };
         declined(&repo, &head, &other, &format!("its {field}"), &EVERY_ASK);
@@ -737,7 +740,7 @@ fn a_pin_whose_hash_or_time_isnt_its_commits_needs_a_round() {
     // What Nix fetched named, and nothing said of its hash or time.
     let named = json!({"owner": "Jitsusama", "repo": "mycelium", "rev": B, "type": "github"});
     let bare = Fake {
-        prefetched: Ok(json!({"locked": named, "storePath": "/nix/store/x-source"})),
+        prefetched: Ok(alone(json!({"locked": named}))),
         ..Fake::vouching()
     };
     declined(
@@ -749,7 +752,9 @@ fn a_pin_whose_hash_or_time_isnt_its_commits_needs_a_round() {
     );
     // The pin's hash given beside a lock that says no time is half of it.
     let timeless = Fake {
-        prefetched: Ok(json!({"hash": format!("sha256-{B}"), "locked": named})),
+        prefetched: Ok(alone(
+            json!({"hash": format!("sha256-{B}"), "locked": named}),
+        )),
         ..Fake::vouching()
     };
     declined(
