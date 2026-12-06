@@ -288,9 +288,7 @@ fn ledgers_of(folders: &[PathBuf], workspace: &Path) -> Ledgers {
 /// noting in `world` each ledger that couldn't be read, and why, and each
 /// read whole or not there, for the daemon to say what's new of them.
 fn read_noting(ledgers: &Ledgers, world: &World) -> Shared {
-    let mut shared = Shared::Nothing;
-    for folder in &ledgers.folders {
-        let one = Shared::read(folder, &ledgers.quest);
+    ledgers.read_seeing(|folder, one| {
         let mut notes = world.ledger_notes.borrow_mut();
         if let Some(unread) = one.unread() {
             let tail = format!(
@@ -302,9 +300,7 @@ fn read_noting(ledgers: &Ledgers, world: &World) -> Shared {
         } else {
             notes.mended.insert(Shared::ledger(folder, &ledgers.quest));
         }
-        shared = shared.and(one);
-    }
-    shared
+    })
 }
 
 /// Notes in `world` each folder of `ledgers` that isn't there, for the
