@@ -841,8 +841,15 @@ fn net_held(root: &Path) -> Option<crate::holds::Held> {
 
 /// Wait while `held` says the net is held, saying whether it waited. On
 /// 3 December a pause asked for a switch held the watch alone, since only
-/// the watch read it, and the train started a fresh run under it.
-fn waits_while_held(held: impl Fn() -> Option<crate::holds::Held>) -> bool {
+/// the watch read it, and the train started a fresh run under it. A
+/// held train runs nothing, so the ref the train under `root` left up
+/// is taken back through `git` as the hold begins, and asked for again
+/// at each look while a name is still kept (`unsays_a_wait`).
+fn waits_while_held(
+    root: &Path,
+    git: &dyn Fn(&[&str]) -> Result<String, String>,
+    held: impl Fn() -> Option<crate::holds::Held>,
+) -> bool {
     let Some(first) = held() else {
         return false;
     };
@@ -850,10 +857,26 @@ fn waits_while_held(held: impl Fn() -> Option<crate::holds::Held>) -> bool {
         "merge-net: {}, so the train starts no run until it goes",
         first.why
     );
+    // A stand-in for the red: the ref left up stays up through the hold.
+    let _ = (root, git);
     while held().is_some() {
         std::thread::sleep(HOLD_LOOK);
     }
     true
+}
+
+/// Pause by `pause` as a train does that waits with no run, as while
+/// its riders wait on GitHub or a fall can't be kept, the ref the
+/// train under `root` left up taken back through `git` first
+/// (`unsays_a_wait`).
+fn waits_unsaid(
+    root: &Path,
+    git: &dyn Fn(&[&str]) -> Result<String, String>,
+    pause: &dyn Fn(Duration),
+) {
+    // A stand-in for the red: the ref left up stays up through the pause.
+    let _ = (root, git);
+    pause(UNTAKEN_PAUSE);
 }
 
 /// Ride the train whose state is under `root` from the repository at
@@ -878,7 +901,7 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
     loop {
         if falls_again(&root) {
             say!("merge-net: a fall left no trace, so the train starts no run until one is kept");
-            std::thread::sleep(UNTAKEN_PAUSE);
+            waits_unsaid(&root, &git, &std::thread::sleep);
             continue;
         }
         let waiting = riders(&root);
@@ -886,7 +909,7 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
             say!("merge-net: no one waits on the train");
             return Ok(ExitCode::SUCCESS);
         }
-        if waits_while_held(|| net_held(&root)) {
+        if waits_while_held(&root, &git, || net_held(&root)) {
             continue;
         }
         go_on_as_installed(&root);
@@ -903,7 +926,7 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
             // Riders left waiting on GitHub are asked again after a pause,
             // rather than at once and over again while it can't answer.
             if aboard.waited {
-                std::thread::sleep(UNTAKEN_PAUSE);
+                waits_unsaid(&root, &git, &std::thread::sleep);
             }
             continue;
         }
@@ -1118,9 +1141,18 @@ fn cut_for_a_run(
 /// the right of way, given after a miss to keep main still for its
 /// next run: the ref stays up with it, as it did after the miss.
 fn unsays(root: &Path, git: &dyn Fn(&[&str]) -> Result<String, String>) {
-    if right_of_way::holds(root, crate::state::now()).is_some() {
-        return;
+    if right_of_way::holds(root, crate::state::now()).is_none() {
+        unsays_a_wait(root, git);
     }
+}
+
+/// Take back through `git` the ref the train under `root` left up
+/// for its next run, as it waits with no run: whatever right of way
+/// it holds, since every other checkout's train reads the ref as a
+/// run and yields to it, and its `ready` holds each lone merge. The
+/// next cut says the run again. What couldn't be taken back is said,
+/// and stays kept for the next ask.
+fn unsays_a_wait(root: &Path, git: &dyn Fn(&[&str]) -> Result<String, String>) {
     if let Some(said) = elsewhere::take_back(root, git) {
         say!("merge-net: {said}");
     }

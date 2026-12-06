@@ -11,7 +11,7 @@ use super::super::tests::{aboard, based, change, git_in, merging, root};
 use super::super::{
     FETCH_WITHIN, OnMain, STOPPED, Splitting, Turn, UNTAKEN_FOR, UNTAKEN_PAUSE, Unsaid,
     after_unsent, begin, begin_by, checkout_in, cut_for_a_run, cut_on_main, fell, folder, ride_out,
-    rider_at, run_git_within, way, way_by, within,
+    rider_at, run_git_within, waits_unsaid, waits_while_held, way, way_by, within,
 };
 use super::*;
 
@@ -20,6 +20,7 @@ mod kept;
 mod others;
 mod out;
 mod untaken;
+mod waits;
 
 /// A stand-in remote holding main, the state folder of a train whose
 /// checkout is a clone of it, and main's head.
@@ -216,15 +217,14 @@ fn a_runs_ref_follows_the_right_of_way_out_of_its_run() {
             "the run begun at {now} didn't put up its ref, alone among the runs' refs, the \
              one before it taken away: {put:?}, {up:?}, before it {before:?}"
         );
-        let asks: Vec<String> = asked.borrow_mut().drain(..).collect();
-        let pushes: Vec<&String> = asks.iter().filter(|ask| ask.starts_with("push")).collect();
+        let pushes: Vec<String> = asked.borrow_mut().drain(..).collect();
         let one = before.iter().fold(
             format!("push --quiet --atomic origin {main}:{}", up[0]),
             |push, old| format!("{push} :{old}"),
         );
         assert_eq!(
             pushes,
-            [&one],
+            [one],
             "the ref before wasn't taken away in the one push that put the next up, which \
              leaves a gap between two runs, or more was asked of the remote than that push"
         );
@@ -644,11 +644,13 @@ fn a_push_the_remote_refuses_while_it_lists_its_refs_cuts_nothing_and_keeps_no_n
     let refuses = asking_as(&state, &asked, |arguments| arguments[0] == "push", DENIED);
     let cut = cut_on_main(&state, &refuses, &[], NOW);
     let asks = asked.borrow();
-    let count = |word: &str| asks.iter().filter(|ask| ask.starts_with(word)).count();
+    let verbs: Vec<&str> = asks
+        .iter()
+        .filter_map(|ask| ask.split(' ').next())
+        .collect();
     assert!(
         matches!(&cut, Ok(OnMain::Unsaid(why)) if why.contains(DENIED))
-            && count("checkout") == 0
-            && (count("push"), count("ls-remote")) == (1, 2),
+            && verbs == ["fetch", "rev-parse", "ls-remote", "push", "ls-remote"],
         "a train whose push the remote refused, its listing answering, cut a candidate, or \
          didn't give the push's words, or asked other than one push between two listings: \
          {cut:?}, {asks:?}"

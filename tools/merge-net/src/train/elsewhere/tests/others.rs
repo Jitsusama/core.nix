@@ -31,7 +31,7 @@ fn a_train_cuts_nothing_while_another_checkouts_train_says_it_runs() {
         let asked = RefCell::new(Vec::new());
         let git = asking(&state, &asked, |_| false);
         // This train's ref stands from its last run, as after a miss.
-        let own = put_up(&state, &git, &main, NOW - 600).unwrap_or_default();
+        let own = put_up(&state, &git, &main, NOW - 600).unwrap();
         let other = format!("{RUNS}{other}");
         git_in(&remote, &["update-ref", &other, &main]).unwrap();
         asked.borrow_mut().clear();
@@ -46,6 +46,9 @@ fn a_train_cuts_nothing_while_another_checkouts_train_says_it_runs() {
                 "a train was held by {other}, which says no run now, or took that ref away: \
                  {put:?}, up {up:?}"
             );
+            for folder in [&remote, &state] {
+                fs::remove_dir_all(folder).unwrap();
+            }
             continue;
         }
         let why = match &put {
@@ -64,6 +67,15 @@ fn a_train_cuts_nothing_while_another_checkouts_train_says_it_runs() {
                 && !asks.iter().any(|ask| ask.contains(&main)),
             "a train held for another's run didn't say how long ago it was said, or that \
              it is dated ahead, or pushed a ref of its own first: {why:?}, {asks:?}"
+        );
+        // A ref up proves no run: the words give the wait its end,
+        // and what ends it sooner where the train behind it is gone.
+        let lets_go = format!("for at most {} more minutes", [178, 181, 1, 185][row]);
+        let taken = format!("`git push origin :{other}` takes it away");
+        assert!(
+            why.contains(&lets_go) && why.contains("killed") && why.contains(&taken),
+            "a train held for another's run didn't say when that ref lets go at the \
+             latest, or what takes it away where its train is gone: {why:?}"
         );
         for folder in [&remote, &state] {
             fs::remove_dir_all(folder).unwrap();
@@ -127,17 +139,22 @@ fn of_two_trains_that_say_they_run_at_once_the_lesser_name_runs() {
 // manager. Where the listing fails after its own push, its ref
 // comes back down, since it says a run that isn't cut. What git
 // said of the listing reaches the log as its words of a push do: no
-// character among them steers a terminal.
+// character among them steers a terminal. A link that drops the
+// listing likely drops the take-back's push too: the ref then stays
+// up, its name kept, and the reason says which and what takes it
+// away, as that ref says a run to every other train meanwhile.
 #[test]
 fn a_train_that_cant_read_the_runs_said_cuts_nothing_and_leaves_no_ref_up() {
-    for fails_at in [1, 2] {
-        let (remote, state, main) = cloned(&format!("elsewhere-unlisted-{fails_at}"));
+    for (fails_at, takes_back) in [(1, true), (2, true), (2, false)] {
+        let name = format!("elsewhere-unlisted-{fails_at}-{takes_back}");
+        let (remote, state, main) = cloned(&name);
         let (asked, listed) = (RefCell::new(Vec::new()), Cell::new(0));
         let fails = |arguments: &[&str]| {
             if arguments[0] == "ls-remote" {
                 listed.set(listed.get() + 1);
             }
-            arguments[0] == "ls-remote" && listed.get() == fails_at
+            let removes = arguments.iter().any(|word| word.starts_with(':'));
+            (arguments[0] == "ls-remote" && listed.get() == fails_at) || (removes && !takes_back)
         };
         let git = asking_as(&state, &asked, fails, "fatal: no route\u{1b}[2K\nthere");
         let put = say(&state, &git, &main, NOW);
@@ -148,14 +165,21 @@ fn a_train_that_cant_read_the_runs_said_cuts_nothing_and_leaves_no_ref_up() {
         );
         let asks = asked.borrow();
         let pushed = asks.iter().filter(|ask| ask.contains(&main)).count();
+        let (up, kept) = (names_up(&remote), names_kept(&state));
         assert!(
             matches!(&put, Err(why) if why.contains("couldn't be read"))
-                && names_up(&remote).is_empty()
+                && up.len() == usize::from(!takes_back)
+                && kept == up
                 && pushed == fails_at - 1,
             "a train whose listing of the runs said failed at its ask {fails_at} went on \
-             to cut, left a ref up, or pushed where it hadn't read: {put:?}, up {:?}, \
-             {asks:?}",
-            names_up(&remote)
+             to cut, left a ref up that it could take back, forgot one it couldn't, or \
+             pushed where it hadn't read: {put:?}, up {up:?}, kept {kept:?}, {asks:?}"
+        );
+        let left = up.first().map(|left| format!("`git push origin :{left}`"));
+        assert!(
+            left.is_none_or(|left| matches!(&put, Err(why) if why.contains(&left))),
+            "a train that couldn't take back the ref its failed listing left up didn't \
+             say which ref stays up and what takes it away: {put:?}"
         );
         for folder in [&remote, &state] {
             fs::remove_dir_all(folder).unwrap();
@@ -168,8 +192,14 @@ fn a_train_that_cant_read_the_runs_said_cuts_nothing_and_leaves_no_ref_up() {
 // failure, a run elsewhere that outlasted the wait for a remote
 // that takes no ref fell every rider here, as though the remote
 // were down. So a yield pauses and reads again for as long as the
-// other ref says a run, and that wait starts afresh after it: the
-// remote answered, so what was counted before it is no outage.
+// other ref says a run. But a yield says nothing of whether the
+// remote takes this train's ref: counted afresh after each, a train
+// whose git may never write there, beside one that runs once in any
+// half hour, kept its riders for good, each told to push nothing.
+// So the count of refusals stops while the train yields and goes on
+// after: the refusals on both sides of a yield add up, and past the
+// wait the riders fall with the refusal's reason. A yield takes the
+// train's own ref back, here one left up after a miss.
 #[test]
 fn a_train_that_yields_to_anothers_run_keeps_its_riders_however_long_that_lasts() {
     let (remote, state, [head, _]) = cloned_with_riders("elsewhere-yields-long");
@@ -178,33 +208,56 @@ fn a_train_that_yields_to_anothers_run_keeps_its_riders_however_long_that_lasts(
     let (clock, pauses, asked) = (Cell::new(NOW), RefCell::new(Vec::new()), RefCell::default());
     let (now, pause) = (|| clock.get(), |paused| pauses.borrow_mut().push(paused));
     let mut unsaid = Unsaid::by(&now, &pause);
-    let refuses = asking_as(&state, &asked, |arguments| arguments[0] == "push", DENIED);
+    // The remote takes no new ref from this train, and still lets
+    // it take one away.
+    let takes = asking(&state, &asked, |_| false);
+    put_up(&state, &takes, &main, NOW - 60).unwrap();
+    let puts = |arguments: &[&str]| arguments.iter().any(|word| word.starts_with(main.as_str()));
+    let refuses = asking_as(&state, &asked, puts, DENIED);
     let (turn, mut splitting) = (turn_of(&[&head]), Splitting::default());
     // A push the remote refuses, then another's run for longer than
-    // the wait, then a push refused again once that run is over.
+    // the wait, then pushes refused again once that run is over:
+    // ten minutes of refusals before the yield, and the rest of the
+    // wait after it, to its last second and then past it.
     let tries = [
-        (0, false),
-        (600, true),
-        (600 + UNTAKEN_FOR, true),
-        (1200 + UNTAKEN_FOR, false),
+        (0, false, false),
+        (600, true, false),
+        (600 + UNTAKEN_FOR, true, false),
+        (1200 + UNTAKEN_FOR, false, false),
+        (600 + 2 * UNTAKEN_FOR - 1, false, false),
+        (600 + 2 * UNTAKEN_FOR, false, true),
     ];
-    for (after, runs) in tries {
+    for (after, runs, falls) in tries {
         clock.set(NOW + after);
         let word: &[&str] = if runs { &[&main] } else { &["-d"] };
         let _ = git_in(&remote, &[&["update-ref", &other], word].concat());
         let cut = cut_for_a_run(&state, &refuses, &turn, &mut unsaid, &mut splitting);
+        let up = names_up(&remote);
         assert!(
-            matches!(cut, Ok(None)) && rider_at(&state, &head).is_some(),
+            matches!(cut, Ok(None))
+                && rider_at(&state, &head).is_none() == falls
+                && (!runs || up == [other.clone()]),
             "{after} s after its first try, another train's run {}, a train that had cut \
-             nothing let its rider fall, or cut: {cut:?}, fell as {:?}",
+             nothing {}, or cut, or yielded with its own ref left up: {cut:?}, fell as \
+             {:?}, up {up:?}",
             if runs { "said" } else { "not said" },
+            if falls {
+                "kept its rider past the wait for a remote that takes no ref"
+            } else {
+                "let its rider fall"
+            },
             fell(&state, &head)
         );
     }
+    let why = fell(&state, &head).unwrap_or_default();
     assert!(
-        *pauses.borrow() == [UNTAKEN_PAUSE; 4] && names_up(&remote).is_empty(),
-        "a train that cut nothing didn't pause once a try, each the pause of a train whose \
-         ref can't go up, or left a ref up: {:?}, up {:?}",
+        *pauses.borrow() == [UNTAKEN_PAUSE; 5]
+            && why.contains("30 minutes")
+            && why.contains(DENIED)
+            && names_up(&remote).is_empty(),
+        "a train that cut nothing didn't pause once a try until its rider fell, each the \
+         pause of a train whose ref can't go up, or the rider fell for another reason than \
+         the refusal, or a ref stayed up: {:?}, fell as {why:?}, up {:?}",
         pauses.borrow(),
         names_up(&remote)
     );
