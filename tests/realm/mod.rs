@@ -26,6 +26,7 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use mycelium::daemon::Record;
+use mycelium::networks::woven::Woven;
 use mycelium::node::{Formed, Holding};
 use mycelium::record::Session;
 use serde_json::{Value, json};
@@ -68,14 +69,15 @@ pub mod counting;
 /// build holding at most `at_most` bytes beyond what it was given and
 /// taking as long as `growth` lets it. Each cell's time at a tenth of the
 /// cells is told beside it, held or not, so a step at the cache's edge
-/// shows.
+/// shows. The records of all the cells are handed back, for a test that
+/// asks more of them.
 pub fn holds_the_bar(
     more_than: usize,
     formed: &str,
     at_most: usize,
     growth: &Growth,
     making: impl Fn(&Holding<'_>) -> BTreeMap<String, Record>,
-) {
+) -> BTreeMap<String, Record> {
     let realm = Realm::of(CELLS);
     let before = HELD.load(Ordering::Relaxed);
     PEAK.store(before, Ordering::Relaxed);
@@ -129,6 +131,7 @@ pub fn holds_the_bar(
     } else {
         eprintln!("{all:?} for {CELLS} cells is held by its growth alone, the test naming no time");
     }
+    records
 }
 
 /// A realm of cells, as the node holds its records.
@@ -138,6 +141,9 @@ struct Realm {
     machines: BTreeMap<String, Value>,
     receptors: BTreeMap<String, Value>,
     builders: BTreeMap<String, Value>,
+    /// The networks of ties its weaving holds: every session in one, as
+    /// those of a live realm that talk are.
+    woven: Vec<Woven>,
     /// The tree networks formed, kept in a folder of its own.
     formed: Formed,
     _keeps: tempfile::TempDir,
@@ -155,6 +161,7 @@ impl Realm {
             machines: machines(cells),
             receptors: receptors(),
             builders: builders(),
+            woven: woven(cells),
             formed: Formed::at(keeps.path().join("formed.json")),
             _keeps: keeps,
         }
@@ -170,7 +177,7 @@ impl Realm {
             receptors: &self.receptors,
             builders: &self.builders,
             formed: &self.formed,
-            woven: &[],
+            woven: &self.woven,
         }
     }
 
@@ -208,6 +215,27 @@ fn fastest<const N: usize>(
 /// records from, for a test that makes them otherwise too.
 pub fn sessions(cells: usize) -> Vec<Session> {
     (0..cells).map(|n| session(n, cells)).collect()
+}
+
+/// How many cells each of a realm's networks of ties holds.
+const WOVEN: usize = 16;
+
+/// The networks of ties a realm of `cells` weaves: one for every
+/// [`WOVEN`] sessions, named for its first as a weaving names one for
+/// the cell carrying the most of it, its last a bridge.
+fn woven(cells: usize) -> Vec<Woven> {
+    (0..cells.div_ceil(WOVEN))
+        .map(|n| {
+            let members: Vec<String> = (n * WOVEN..cells.min((n + 1) * WOVEN))
+                .map(address)
+                .collect();
+            Woven {
+                name: members[0].to_lowercase(),
+                bridges: members.last().into_iter().cloned().collect(),
+                cells: members,
+            }
+        })
+        .collect()
 }
 
 /// `took` for `cells`, said for one of them.

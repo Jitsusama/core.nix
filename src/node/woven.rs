@@ -297,6 +297,24 @@ mod tests {
         grown
     }
 
+    /// The records of `weave`'s networks, no cell arrived, each titled
+    /// as `titles` says the cell it is named for is.
+    fn titled(weave: &Weave, titles: &HashMap<String, String>) -> BTreeMap<String, daemon::Record> {
+        _ = titles;
+        records(weave, &HashMap::new())
+    }
+
+    /// What the cells `weave`'s networks are named for are called, by
+    /// `sessions` each read as the networks read one that runs, and how
+    /// many of them were read to say it.
+    fn titles_of(
+        weave: &Weave,
+        sessions: &[crate::record::Session],
+    ) -> (HashMap<String, String>, usize) {
+        _ = (weave, sessions);
+        (HashMap::new(), 0)
+    }
+
     /// The names of `weave`'s networks, in its order.
     fn names(weave: &Weave) -> Vec<&str> {
         weave
@@ -363,6 +381,35 @@ mod tests {
             .find(|network| network.cells.iter().any(|cell| cell == "G"))
             .expect("G woven in");
         assert_eq!(with_g.name, "b", "the network G joined keeps its name");
+    }
+
+    // For the map (Joel, 2026-12-05): a lane reads as what its busiest
+    // cell works on, so its record says that cell's title.
+    #[test]
+    fn a_network_of_ties_says_the_title_of_the_cell_it_is_named_for() {
+        let now = 10 * HOUR;
+        let weave = Weaving::default().woven(|| now, Who::new, |_, _| two_threes(now));
+        let titles = HashMap::from([
+            ("B".to_owned(), "Tides Read Live".to_owned()),
+            ("A".to_owned(), "Oars Counted".to_owned()),
+        ]);
+        let records = titled(&weave, &titles);
+        let first = records[&daemon::key(KIND, "b")].value();
+        assert_eq!(
+            first["title"],
+            json!("Tides Read Live"),
+            "its first cell's, not another of its cells': {first}"
+        );
+        let second = records[&daemon::key(KIND, "e")].value();
+        assert!(
+            second.get("title").is_none(),
+            "and none where that cell says none: {second}"
+        );
+        let read: Vec<Woven> = records
+            .values()
+            .filter_map(|record| woven::read(&record.value()))
+            .collect();
+        assert_eq!(read, weave.networks, "each reads back as it was woven");
     }
 
     #[test]
@@ -535,5 +582,61 @@ mod tests {
             json!(["osprey", "A", "C"]),
             "the cell B arrived as, by its session's own address: {first}"
         );
+    }
+
+    // A node holds thousands of sessions and a few networks, so a
+    // network's title costs a read of its first cell's session and of no
+    // other, found whatever case its session says its address in.
+    #[test]
+    fn only_the_cell_a_network_is_named_for_is_read_for_its_title() {
+        let now = 10 * HOUR;
+        let weave = Weaving::default().woven(|| now, Who::new, |_, _| two_threes(now));
+        let sessions: Vec<crate::record::Session> = ["a", "b", "c", "d", "E", "f"]
+            .iter()
+            .map(|address| {
+                let session = json!({"id": format!("s-{address}"), "address": address,
+                    "machine": "skiff", "groups": [], "state": "busy",
+                    "title": format!("{address}'s window"), "at": "2026-12-05T15:50:00Z"});
+                serde_json::from_value(session).expect("a session")
+            })
+            .collect();
+        let (titles, read) = titles_of(&weave, &sessions);
+        assert_eq!(
+            titles,
+            HashMap::from([
+                ("B".to_owned(), "b's window".to_owned()),
+                ("E".to_owned(), "E's window".to_owned()),
+            ]),
+            "each network's first cell, by its name in upper case"
+        );
+        assert_eq!(read, 2, "and no other session is read");
+
+        // Of two sessions at one address the cell is the one begun
+        // last, as its id says, and one whose id says no beginning
+        // comes before any that does, whichever is given last.
+        let at_b = |id: &str, title: &str| -> crate::record::Session {
+            let session = json!({"id": id, "address": "b", "machine": "skiff",
+                "groups": [], "state": "busy", "title": title,
+                "at": "2026-12-05T15:50:00Z"});
+            serde_json::from_value(session).expect("a session")
+        };
+        let begun = at_b(
+            "0199aaaa-bbbb-7ccc-8ddd-eeeeeeeeeeee",
+            "Begun, as its id says",
+        );
+        let later = at_b("0199aaaa-cccc-7ccc-8ddd-eeeeeeeeeeee", "Begun after it");
+        let unsaid = at_b("s-b-2", "No beginning said");
+        for (sessions, title) in [
+            (vec![begun.clone(), unsaid.clone()], "Begun, as its id says"),
+            (vec![later.clone(), begun.clone(), unsaid], "Begun after it"),
+            (vec![begun, later], "Begun after it"),
+        ] {
+            let (titles, _) = titles_of(&weave, &sessions);
+            assert_eq!(
+                titles.get("B").map(String::as_str),
+                Some(title),
+                "the one its cell record is of"
+            );
+        }
     }
 }

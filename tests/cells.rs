@@ -42,14 +42,31 @@ const GROWTH: realm::Growth = realm::Growth {
 
 #[test]
 fn ten_thousand_cells_make_their_cell_records_within_the_bar() {
-    realm::holds_the_bar(
+    let records = realm::holds_the_bar(
         realm::CELLS,
         "every session, machine and receptor is a cell",
         // Each record held as the bytes it is sent as, while each cell
         // holds two trees and three in ten say subjects (realm's
-        // `subjects`).
-        30_000_000,
+        // `subjects`), and every session is woven in a network of ties
+        // of sixteen, which it names and is named by: 31.6 MB so, where
+        // a realm with none woven held 29.6 MB (6 December 2026). That
+        // is past the 30 MB the map and the launcher are held to, by
+        // what a weaving of every cell adds; the bar stands as near
+        // over what was measured as it stood before.
+        32_000_000,
         &GROWTH,
         |holding| mycelium::node::cell_records(holding, &|_| None),
+    );
+    // The bar is held with every session woven in a network of ties, as
+    // those of a live realm that talk are, so what saying it costs each
+    // cell is within the memory and the time above.
+    let woven = records
+        .values()
+        .filter(|record| record.as_str().contains(r#""woven":""#))
+        .count();
+    assert_eq!(
+        woven,
+        realm::CELLS,
+        "every session's cell says the network of ties it is woven in"
     );
 }

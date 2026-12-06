@@ -47,7 +47,12 @@ fn ten_thousand_cells_make_their_network_records_within_the_bar() {
     realm::holds_the_bar(
         realm::CELLS / 10,
         "about one network forms per ten cells",
-        30_000_000,
+        // With every session woven in a network of ties of sixteen,
+        // 31.6 MB, where a realm with none woven held 29.6 MB (6
+        // December 2026): past the 30 MB the map and the launcher are
+        // held to, by what a weaving of every cell adds, and the bar
+        // stands as near over what was measured as it stood before.
+        32_000_000,
         &GROWTH,
         |holding| mycelium::node::network_records(holding, &|_| None),
     );

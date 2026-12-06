@@ -30675,6 +30675,28 @@ esac
         );
     }
 
+    /// A watcher keeps what a record says between changes, so hello
+    /// names each field that changes with no change to the record's own
+    /// subject: the weaving moves a cell's network of ties and that
+    /// network's title as other cells talk.
+    #[tokio::test]
+    async fn hello_names_what_a_weaving_changes_in_a_cell_and_in_its_network() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let (_stop, _node) = alone(&store, "skiff", &socket);
+        let (_client, hello) = Speaking::hello(&socket).await;
+        let lives = |kind: &str, field: &str| {
+            let live = hello["kinds"][kind]["live"].as_array();
+            live.is_some_and(|live| live.contains(&json!(field)))
+        };
+        assert!(
+            lives("cell", "woven") && lives("woven", "title"),
+            "the network of ties a cell is woven in among what changes in its record, and \
+             a network of ties' title among what changes in its: {hello}"
+        );
+    }
+
     #[tokio::test]
     async fn a_watch_of_cells_is_sent_each_cell_as_the_networks_view_makes_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -54655,6 +54677,341 @@ esac
         assert!(
             !Arc::ptr_eq(&readied, &watched),
             "where a watch's records, a session come since, are woven anew"
+        );
+    }
+
+    /// Skiff holding the sessions `present` says, each by its session,
+    /// its address, what more its presence says and whether it lives,
+    /// after KELP01 and TERN01 talked each way: the two weave as one
+    /// network named for KELP01, whose name comes first of two level.
+    fn skiff_woven(dir: &Path, present: &[(&str, &str, Value, bool)]) -> (Shared<Memory>, Memory) {
+        let store = Memory::default();
+        for (session, address, more, lives) in present {
+            let mut said = json!({"session": session, "addresses": [address], "groups": [],
+                   "busy": true, "state": "working",
+                   "at": jiff::Timestamp::now().to_string()});
+            for (field, value) in more.as_object().into_iter().flatten() {
+                said[field] = value.clone();
+            }
+            store.start_here(session, said, *lives);
+        }
+        talked(&store, "KELP01", "TERN01");
+        let processes = Processes::Folder("/nowhere/proc".into());
+        let shared = holding_skiff(dir, store.clone(), None, processes);
+        shared.read_sessions();
+        shared.read_messages();
+        (shared, store)
+    }
+
+    /// Has `one` and `other` each ask the other a question in `store`.
+    fn talked(store: &Memory, one: &str, other: &str) {
+        for (from, to) in [(one, other), (other, one)] {
+            let draft = Draft {
+                from: from.to_owned(),
+                groups: vec![
+                    Group::new(format!("peer.{}", to.to_lowercase())).expect("a valid group"),
+                ],
+                intent: Some(Intent::Question),
+                text: "words that stay here".to_owned(),
+                re: None,
+                realm: None,
+                proposes: false,
+            };
+            let (id, body) = mesh::written(&draft, 1);
+            store.send_here(&id, body);
+        }
+    }
+
+    /// What `shared`'s record of `kind` under `name` says, or nothing
+    /// where it holds none.
+    fn said_of(shared: &Shared<Memory>, kind: &str, name: &str) -> Value {
+        let records = daemon::Holds::records(shared, kind).expect("a kind the node holds");
+        let record = records.get(&daemon::key(kind, name));
+        record.map(daemon::Record::value).unwrap_or_default()
+    }
+
+    /// Weaves `shared`'s ties as they are `later` milliseconds from now,
+    /// past the few seconds a weaving stands, as the node itself does
+    /// when next asked.
+    fn woven_later(shared: &Shared<Memory>, later: i64) {
+        let then = jiff::Timestamp::now().as_millisecond() + later;
+        shared.weaving.woven(
+            || then,
+            || shared.who(),
+            |who, now| shared.ties_named(who, now),
+        );
+    }
+
+    // For the map (Joel, 2026-12-05): work coalesces into networks of
+    // ties, and a page reads each from the node as it is: the network's
+    // own record says what its busiest cell works on, and each cell's
+    // record says the network it is woven in, so the page lays them out
+    // without weaving again.
+    #[tokio::test]
+    async fn a_network_of_ties_says_its_first_cells_title_and_each_of_its_cells_says_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let titled = json!({"questInfo": {"title": "Tides Read Live"}});
+        let (shared, _) = skiff_woven(
+            dir.path(),
+            &[
+                ("s-kelp", "KELP01", titled, true),
+                ("s-tern", "TERN01", json!({}), true),
+                ("s-gull", "GULL01", json!({}), true),
+            ],
+        );
+        let network = said_of(&shared, woven::KIND, "kelp01");
+        assert_eq!(
+            (&network["cells"], &network["title"]),
+            (&json!(["KELP01", "TERN01"]), &json!("Tides Read Live")),
+            "two cells that talk are a network of ties, titled as its first is"
+        );
+        let woven_in = |address: &str| said_of(&shared, cell::KIND, address)["woven"].clone();
+        assert_eq!(
+            (woven_in("KELP01"), woven_in("TERN01"), woven_in("GULL01")),
+            (json!("kelp01"), json!("kelp01"), Value::Null),
+            "each of its cells says it, and one that talks with nobody says none"
+        );
+    }
+
+    // A network and the cell it is named for are drawn side by side, so
+    // the network says the very title that cell's own record does: its
+    // quest's, else its window's, else what it says it works on, else
+    // the words a cell with none of them is called by.
+    #[tokio::test]
+    async fn a_network_of_ties_is_titled_as_its_first_cells_own_record_is() {
+        let said = [
+            (
+                json!({"title": "Reading the tide tables"}),
+                "Reading the tide tables",
+            ),
+            (json!({"worksOn": "Counting oars"}), "Counting oars"),
+            (json!({}), "a session without a name"),
+        ];
+        for (more, title) in said {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let present = [
+                ("s-kelp", "KELP01", more, true),
+                (
+                    "s-tern",
+                    "TERN01",
+                    json!({"title": "Another's window"}),
+                    true,
+                ),
+            ];
+            let (shared, _) = skiff_woven(dir.path(), &present);
+            let network = said_of(&shared, woven::KIND, "kelp01")["title"].clone();
+            let cell = said_of(&shared, cell::KIND, "KELP01")["title"].clone();
+            assert_eq!(
+                (&network, &cell),
+                (&json!(title), &json!(title)),
+                "the network's title and its first cell's are one"
+            );
+        }
+    }
+
+    // Two sessions may go by one address, one ended and one come since,
+    // and the cell is the one that stands: the network is titled by that
+    // one, never by a session that has ended, and by none where no
+    // session stands as its first cell though the day's talk ties it yet.
+    #[tokio::test]
+    async fn a_network_of_ties_is_titled_by_the_session_standing_as_its_first_cell() {
+        let titled = |title: &str| json!({"questInfo": {"title": title}});
+        let tern = ("s-tern", "TERN01", json!({}), true);
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let present = [
+            ("s-kelp-1", "KELP01", titled("Tides Read Live"), true),
+            ("s-kelp-2", "KELP01", titled("Left Long Ago"), false),
+            tern.clone(),
+        ];
+        let (shared, _) = skiff_woven(dir.path(), &present);
+        assert_eq!(
+            said_of(&shared, woven::KIND, "kelp01")["title"],
+            json!("Tides Read Live"),
+            "the session that stands, though one that ended is held after it"
+        );
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let present = [
+            ("s-kelp-1", "KELP01", titled("Tides Read Live"), true),
+            ("s-kelp-2", "KELP01", titled("Oars Counted"), true),
+            tern.clone(),
+        ];
+        let (shared, _) = skiff_woven(dir.path(), &present);
+        let network = said_of(&shared, woven::KIND, "kelp01")["title"].clone();
+        let cell = said_of(&shared, cell::KIND, "KELP01")["title"].clone();
+        assert_eq!(
+            (&network, &cell),
+            (&json!("Oars Counted"), &json!("Oars Counted")),
+            "of two that stand, the one the cell's own record is of"
+        );
+
+        // The cell is the session begun last, as its id says, and one
+        // whose id says no beginning comes first, though it is held
+        // after the other.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let begun = "0199aaaa-bbbb-7ccc-8ddd-eeeeeeeeeeee";
+        let present = [
+            (begun, "KELP01", titled("Tides Read Live"), true),
+            ("s-kelp-2", "KELP01", titled("Oars Counted"), true),
+            tern.clone(),
+        ];
+        let (shared, _) = skiff_woven(dir.path(), &present);
+        let network = said_of(&shared, woven::KIND, "kelp01")["title"].clone();
+        let cell = said_of(&shared, cell::KIND, "KELP01")["title"].clone();
+        assert_eq!(
+            (&network, &cell),
+            (&json!("Tides Read Live"), &json!("Tides Read Live")),
+            "of two that stand, the one begun last, as the cell's own record is"
+        );
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let present = [("s-kelp-1", "KELP01", titled("Left Long Ago"), false), tern];
+        let (shared, _) = skiff_woven(dir.path(), &present);
+        let network = said_of(&shared, woven::KIND, "kelp01");
+        assert_eq!(
+            (&network["name"], network.get("title")),
+            (&json!("kelp01"), None),
+            "a network named for a cell no session stands as says no title"
+        );
+    }
+
+    // A cell's `woven`, its networks and the networks they name are
+    // read by three watches. A weaving moves with the talk as well as
+    // with who is here, so one that wove other networks than the last
+    // tells those watching each: each then reads the weaving that
+    // stands, and no page holds a cell naming a network another watch
+    // of its never sent. A session's own record says nothing of a
+    // weaving, so those watching sessions are left asleep.
+    #[tokio::test]
+    async fn a_weaving_that_wove_other_networks_tells_those_watching_cells() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let present = [
+            ("s-kelp", "KELP01", json!({}), true),
+            ("s-tern", "TERN01", json!({}), true),
+            ("s-gull", "GULL01", json!({}), true),
+        ];
+        let (shared, store) = skiff_woven(dir.path(), &present);
+        daemon::Holds::records(&shared, woven::KIND).expect("the networks of ties");
+        talked(&store, "GULL01", "KELP01");
+        shared.read_messages();
+        let made_of_it = [woven::KIND, cell::KIND, network::KIND];
+        let told =
+            made_of_it.map(|kind| daemon::Holds::told(&shared, kind).expect("a kind told of"));
+        let times = || told.each_ref().map(|told| *told.borrow());
+        let sessions = daemon::Holds::told(&shared, "session").expect("a kind told of");
+        let (before, asleep) = (times(), *sessions.borrow());
+
+        woven_later(&shared, 60_000);
+        woven_later(&shared, 60_000);
+        assert_eq!(
+            times(),
+            before.map(|times| times + 1),
+            "a weaving GULL01 joined a network in is told once to a watch of each of \
+             {made_of_it:?}, however many take it"
+        );
+        assert_eq!(
+            *sessions.borrow(),
+            asleep,
+            "and to none of the sessions, whose records say nothing of it"
+        );
+        assert_eq!(
+            said_of(&shared, cell::KIND, "GULL01")["woven"],
+            json!("kelp01"),
+            "and its cell says the network it joined"
+        );
+        let before = times();
+        woven_later(&shared, 120_000);
+        assert_eq!(
+            times(),
+            before,
+            "one that wove the same networks again tells none of them"
+        );
+
+        // A network's cells stand the most strongly tied first, which
+        // moves with every few messages and which no cell's record
+        // says: those watching cells are left asleep by it.
+        talked(&store, "TERN01", "KELP01");
+        talked(&store, "TERN01", "KELP01");
+        shared.read_messages();
+        let before = times();
+        woven_later(&shared, 180_000);
+        assert_eq!(
+            times(),
+            [before[0] + 1, before[1], before[2] + 1],
+            "a weaving that moved only a network's order tells its watch and the \
+             networks', and no watch of cells"
+        );
+        assert_eq!(
+            said_of(&shared, woven::KIND, "kelp01")["cells"],
+            json!(["KELP01", "TERN01", "GULL01"]),
+            "TERN01 standing before GULL01 now"
+        );
+    }
+
+    // A session carried here stands as the cell it brought, which its
+    // ties name: the network that cell carries most of is named and
+    // titled for it, by the session that arrived, and names that
+    // session among its cells by the address it goes by here.
+    #[tokio::test]
+    async fn a_network_named_for_a_cell_that_arrived_is_titled_by_its_session() {
+        const QUEST: &str = "QEST-20261112-HARBOR";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let present = [
+            (
+                "s-harbour",
+                "STAND1",
+                json!({"quest": QUEST, "questInfo": {"title": "Nets Mended"}}),
+                true,
+            ),
+            ("s-gull", "GULL01", json!({}), true),
+            ("s-wren", "WREN01", json!({}), true),
+        ];
+        let (mut shared, store) = skiff_woven(dir.path(), &present);
+        let handover = scratch.path().join(QUEST).join("handover/tern");
+        fs::create_dir_all(&handover).expect("a handover");
+        let brought = json!({"session": "s-harbour", "cell": "HARBOR", "ties": []});
+        fs::write(handover.join("s-harbour.cell.json"), brought.to_string()).expect("written");
+        shared.scratch = Some(scratch.path().to_owned());
+        shared.arrivals.carried(
+            "s-harbour",
+            arrival::Carried {
+                quest: QUEST.to_owned(),
+                from: "tern".to_owned(),
+                at: jiff::Timestamp::now().as_millisecond(),
+            },
+        );
+        let networks = daemon::Holds::told(&shared, network::KIND).expect("a kind told of");
+        let before = *networks.borrow();
+        shared.read_arrivals();
+        assert!(
+            *networks.borrow() > before,
+            "an arrival read tells those watching networks, whose records name the \
+             session as it goes by now"
+        );
+        // Twice with GULL01, so the order of the two is their weight's
+        // and not the moment each was heard at.
+        talked(&store, "STAND1", "GULL01");
+        talked(&store, "STAND1", "GULL01");
+        talked(&store, "STAND1", "WREN01");
+        shared.read_messages();
+
+        let network = said_of(&shared, woven::KIND, "harbor");
+        assert_eq!(
+            (&network["name"], &network["title"]),
+            (&json!("harbor"), &json!("Nets Mended")),
+            "named for the cell it brought, and titled by the session standing as it"
+        );
+        assert_eq!(
+            network["cells"],
+            json!(["STAND1", "GULL01", "WREN01"]),
+            "which its cells name as it goes by here, the more talked with first"
+        );
+        assert_eq!(
+            said_of(&shared, cell::KIND, "HARBOR")["woven"],
+            json!("harbor"),
+            "and its cell, which stands under the name it brought, says it is \
+             woven there"
         );
     }
 }

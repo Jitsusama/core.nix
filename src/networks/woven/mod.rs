@@ -349,6 +349,11 @@ mod tests {
         }
     }
 
+    /// The networks `ties` weave.
+    fn woven(ties: &[Tie]) -> Vec<Woven> {
+        weave(ties, &Kept::default()).0
+    }
+
     /// Two close threes, A, B and C, and D, E and F, joined only by a
     /// faint tie from C to D.
     fn two_threes() -> Vec<Tie> {
@@ -372,6 +377,10 @@ mod tests {
                 cells
             })
             .collect()
+    }
+
+    fn names(woven: &[Woven]) -> Vec<&str> {
+        woven.iter().map(|network| network.name.as_str()).collect()
     }
 
     #[test]
@@ -458,6 +467,36 @@ mod tests {
         let (woven, kept) = weave(&ties, &Kept::default());
         assert!(woven.is_empty(), "no network from ties that tie nothing");
         assert_eq!(kept, Kept::default(), "and nothing kept for the next");
+    }
+
+    // A source that feeds two cells is no talk between them.
+    #[test]
+    fn a_tie_to_a_receptor_weaves_no_cell_to_another() {
+        let fed = [
+            tie("A", "receptor:mail@skiff", 9.0),
+            tie("Receptor:mail@skiff", "B", 9.0),
+            tie("receptor:mail@skiff", "receptor:chat@skiff", 9.0),
+        ];
+        assert!(
+            woven(&fed).is_empty(),
+            "two cells one source feeds are in no network for it"
+        );
+        let mut beside = two_threes();
+        beside.extend([
+            tie("C", "receptor:mail@skiff", 40.0),
+            tie("D", "receptor:mail@skiff", 40.0),
+        ]);
+        let woven = woven(&beside);
+        assert_eq!(
+            cells(&woven),
+            [["A", "B", "C"], ["D", "E", "F"]],
+            "nor does it join their networks, or stand in one"
+        );
+        assert_eq!(names(&woven), ["b", "e"], "or weigh in a name");
+        assert!(
+            woven.iter().all(|network| network.bridges.is_empty()),
+            "or make a bridge of a cell it feeds"
+        );
     }
 
     #[test]
