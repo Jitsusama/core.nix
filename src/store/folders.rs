@@ -2828,10 +2828,10 @@ impl Owner {
     /// Whether the process that wrote the presence still runs: the same
     /// boot, and a process of that id that started when it did. One
     /// this account may not signal, as another account's is, says
-    /// nothing of whether it runs by refusing, so it is judged by what
-    /// the machine tells of it alone. A number below one is a group of
-    /// processes to the machine, which may refuse a signal too, and
-    /// never a writer.
+    /// nothing of whether it runs by refusing, so it lives only where
+    /// the machine tells the start it wrote ([`runs`]). A number below
+    /// one is a group of processes to the machine, which may refuse a
+    /// signal too, and never a writer.
     fn lives(&self, boot: Option<&str>) -> bool {
         if let (Some(written), Some(now)) = (self.boot_id.as_deref(), boot)
             && written != now
@@ -2844,19 +2844,8 @@ impl Owner {
         let Some(pid) = rustix::process::Pid::from_raw(self.pid) else {
             return false;
         };
-        if rustix::process::test_kill_process(pid) == Err(rustix::io::Errno::SRCH) {
-            return false;
-        }
-        let now = stat(self.pid);
-        // A process that has exited stays a zombie until its parent reaps
-        // it, which a signal still reaches; it has ended all the same.
-        if now.as_ref().is_some_and(|now| now.exited) {
-            return false;
-        }
-        match (self.start_ticks, now) {
-            (Some(written), Some(now)) => written == now.start_ticks,
-            _ => true,
-        }
+        let signal = rustix::process::test_kill_process(pid);
+        runs(signal, self.start_ticks, stat(self.pid).as_ref())
     }
 
     /// Whether the process that wrote the presence is known to run no
@@ -3405,14 +3394,20 @@ pub fn woken(body: &Value, boot: Option<&str>, began: Option<i64>) -> bool {
 /// Whether a presence's writer runs, by what the machine answered of
 /// its number: `signal`, a null signal's answer; `now`, what it tells
 /// of the process that has the number; and `written`, the start the
-/// presence names.
+/// presence names. A refusal is the answer of another account's
+/// process, the writer or one that took its number since, so it is
+/// believed only where the start written still stands: with no start
+/// to hold it to, any such process would stand in for a writer that
+/// ended, for as long as it ran. A process that has exited stays a
+/// zombie until its parent reaps it, which a signal still reaches; it
+/// has ended all the same.
 fn runs(signal: rustix::io::Result<()>, written: Option<u64>, now: Option<&Stat>) -> bool {
-    if signal.is_err() || now.is_some_and(|now| now.exited) {
+    if signal == Err(rustix::io::Errno::SRCH) || now.is_some_and(|now| now.exited) {
         return false;
     }
     match (written, now) {
         (Some(written), Some(now)) => written == now.start_ticks,
-        _ => true,
+        _ => signal.is_ok(),
     }
 }
 
