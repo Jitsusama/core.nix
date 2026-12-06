@@ -192,9 +192,8 @@ pub struct Quiet {
     /// When its last turn ended, in seconds, as its presence says; none
     /// once the presence's day began again at midnight.
     pub turned: Option<i64>,
-    /// How long that last turn took, in seconds; nothing where its
-    /// presence says none.
-    pub took: i64,
+    /// Whether a run of it is under way, as its presence's state says.
+    pub busy: bool,
     /// When its idle spell began, as far as what was read says: its last
     /// turn's end, else its log's last write, else its pi's start. A
     /// restart begins no spell, since a session resumed idle is as idle as
@@ -266,7 +265,7 @@ impl Quiet {
             listening: p.state == "listening" && !parked,
             running: this_boot && runs(p),
             turned,
-            took: p.last_turn_took(),
+            busy: p.state == "busy",
             since: ended.or(started),
             started,
             unstarted: started.is_some() && ended < started,
@@ -369,14 +368,20 @@ impl Woken {
 /// quest spell after spell, still ends at someone.
 pub const HEARD_FOR: i64 = 24 * 3600;
 
-/// How long the turns a session takes after it was heard of may add up
-/// to, in seconds, and still be an answer: five minutes. Past it the
-/// session worked, and its next idleness is news whatever step it names.
-/// A step's name alone can't show that: one that works hours on the step
-/// it was heard of, a spared helper that takes its next piece naming
-/// none, and one naming no step that is given a piece would each sit
-/// unsaid for the rest of the day.
+/// How long the ticks may see a session under way after it was heard
+/// of, in seconds, and it still have only answered: five minutes, one
+/// tick to the next. Past it the session worked, and its next idleness
+/// is news whatever step it names. A step's name alone can't show that:
+/// one that works hours on the step it was heard of, a spared helper
+/// that takes its next piece naming none, and one naming no step that is
+/// given a piece would each sit unsaid for the rest of the day.
 pub const ANSWERS_WITHIN: i64 = 5 * 60;
+
+/// How far apart two ticks that both see a session under way may be, in
+/// seconds, and be one stretch: ten minutes, two ticks, so one tick that
+/// never ran breaks none. Past it cadence wasn't looking, and what it
+/// saw at either end says nothing of between.
+const ONE_STRETCH: i64 = 10 * 60;
 
 /// What a session's orchestrator last heard of it at two hours idle.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -392,37 +397,44 @@ pub struct Heard {
     /// The quest it was on, so idleness on another is news.
     #[serde(default)]
     pub quest: Option<String>,
-    /// The end of its last turn counted since, in seconds.
+    /// The stretch the ticks have seen it under way in, the last tick
+    /// among them: from the first of them until the last, in seconds;
+    /// none once a tick sees it at rest (see `sees`).
     #[serde(default)]
-    pub turn: Option<i64>,
-    /// How long its turns ended since have taken, in seconds, as far as
-    /// each tick saw its last one.
-    #[serde(default)]
-    pub worked: i64,
+    pub moved: Option<(i64, i64)>,
 }
 
 impl Heard {
-    /// Counts `s`'s last turn by its length, where it ended after this
-    /// was heard and isn't counted yet.
-    fn counts(&mut self, s: &Quiet) {
-        let counted = self.turn.unwrap_or(self.at);
-        if let Some(turned) = s.turned.filter(|turned| *turned > counted) {
-            self.turn = Some(turned);
-            self.worked += s.took;
-        }
+    /// Notes what the tick at `now` sees of `s`: under way, in a run or
+    /// with background work of its own, which lengthens the stretch the
+    /// tick before saw it in or begins one; or at rest, which ends it.
+    /// So only work a tick finds still under way a tick later counts: a
+    /// run that answers and ends between two ticks, however many of them
+    /// a day brings, never does. A presence's last turn isn't asked: it
+    /// is one model call, seconds long, of however many a run made since
+    /// the tick before, and a job is no turn at all.
+    fn sees(&mut self, s: &Quiet, now: i64) {
+        let under_way = s.running && (s.busy || s.working);
+        self.moved = under_way.then(|| match self.moved {
+            Some((from, till)) if now - till <= ONE_STRETCH => (from, now),
+            _ => (now, now),
+        });
     }
 
     /// Whether it still stands for `s` as it is seen now: on the quest
-    /// it was heard of on, its turns since no more than an answer's, and
-    /// spared still, or naming no other step than the one heard of. One
-    /// that waits on an answer names none, and keeps what was heard of
-    /// it.
+    /// it was heard of on, seen under way since for no longer than an
+    /// answer takes, and spared still, or naming no other step than the
+    /// one heard of. One that waits on an answer names none, and keeps
+    /// what was heard of it.
     fn stands(&self, s: &Quiet) -> bool {
         let same = match &self.step {
             None => s.spared,
             Some(step) => s.named().is_none_or(|named| named == step),
         };
-        same && self.quest == s.quest && self.worked < ANSWERS_WITHIN
+        let answered = self
+            .moved
+            .is_none_or(|(from, till)| till - from < ANSWERS_WITHIN);
+        same && self.quest == s.quest && answered
     }
 }
 
@@ -472,19 +484,22 @@ impl Told {
                 by: by.to_owned(),
                 at: now,
                 quest: s.quest.clone(),
-                turn: None,
-                worked: 0,
+                moved: None,
             };
             self.heard.insert(s.session.clone(), heard);
         }
     }
 
     /// What a wake says of when `by` hears of `s` idle on `step`: at two
-    /// hours, or, having heard of it on this step already, a day after it
-    /// did, so no wake promises a line its spell won't bring.
+    /// hours, or, having heard of it on this step already, once it has
+    /// worked since or a day after it did, so no wake promises a line its
+    /// spell won't bring, or denies one work would.
     fn promise(&self, s: &Quiet, step: &str, by: &str, now: i64) -> String {
         if self.has_heard(s, Some(step), by, now) {
-            format!("{by} heard of it idle on this, and hears again a day after it did.")
+            format!(
+                "{by} heard of it idle on this, and hears again once it has worked since, or \
+                 a day after it did."
+            )
         } else {
             format!("{by} hears of it at two hours idle.")
         }
@@ -544,20 +559,20 @@ pub fn unsay(told: &mut Told, tell: &Tell) {
 /// reads from its true last turn once the presence names none after
 /// midnight. What an orchestrator heard of one is forgotten as well once
 /// it is seen naming another step, on another quest or spared no longer,
-/// or once its turns since add up to more than an answer's
-/// (`ANSWERS_WITHIN`): its work since makes its next idleness news, where
-/// an answer that moved nothing doesn't. It runs under a pause too, which
-/// stops only what is sent: a session woken at 17:50 that works until
-/// 23:50 under the night's pause is otherwise read at 09:00 as idle since
-/// before 18:00.
-pub fn watch(sessions: &[Quiet], told: &mut Told) {
+/// or once the ticks, of which this is the one at `now`, have seen it
+/// moving longer than an answer takes (`ANSWERS_WITHIN`): its work since
+/// makes its next idleness news, where an answer that moved nothing
+/// doesn't. It runs under a pause too, which stops only what is sent: a
+/// session woken at 17:50 that works until 23:50 under the night's pause
+/// is otherwise read at 09:00 as idle since before 18:00.
+pub fn watch(sessions: &[Quiet], told: &mut Told, now: i64) {
     let seen = |session: &String| sessions.iter().any(|s| &s.session == session);
     told.spells.retain(|session, _| seen(session));
     told.woken.retain(|session, _| seen(session));
     told.turns.retain(|session, _| seen(session));
     for s in sessions {
         if let Some(heard) = told.heard.get_mut(&s.session) {
-            heard.counts(s);
+            heard.sees(s, now);
         }
     }
     told.heard.retain(|session, heard| {
@@ -582,7 +597,7 @@ pub fn due(
     now: i64,
     clock: impl Fn(i64) -> String,
 ) -> Vec<Tell> {
-    watch(sessions, told);
+    watch(sessions, told, now);
     let mut tells = wakes(sessions, told, now, &clock);
     for s in sessions {
         let (Some(by), Some(since)) = (s.led(), spell(s, told)) else {

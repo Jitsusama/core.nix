@@ -134,14 +134,6 @@ impl Presence {
         Some((began.as_millisecond() + took) / 1000)
     }
 
-    /// How long its last turn took, in seconds; nothing where it has
-    /// taken none or its presence doesn't say.
-    #[must_use]
-    pub fn last_turn_took(&self) -> i64 {
-        let took = &self.usage["turns"]["last"]["duration_ms"];
-        took.as_i64().unwrap_or_default() / 1000
-    }
-
     /// The next step it says it has, when it names one.
     #[must_use]
     pub fn next_step(&self) -> Option<&str> {
