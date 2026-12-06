@@ -352,9 +352,17 @@ pub fn heard(
 /// is: a host that comes up and falls every minute is said once an
 /// hour, not once a look. One with no mark is in no spell, and nothing
 /// is kept of it; nor of one first seen up a day ago, as a session no
-/// longer watched, which nothing else would forget.
+/// longer watched, which nothing else would forget. A session whose id
+/// isn't one pi gives has no mark to end: `judge` reads one running or
+/// parked as alive before it reads its id, and the hourly marks hold
+/// `daily`'s keys beside the sessions', under words a presence could
+/// give as its id, so one named for a key would forget it every ten
+/// minutes and have its day's line said again.
 pub fn up(memory: &mut Memory, session: &str, now: i64) {
     memory.up.retain(|_, since| now - *since < 24 * 3600);
+    if !plain(session) {
+        return;
+    }
     let down = memory.stranded.contains_key(session)
         || memory.defects.contains_key(session)
         || memory.beside.contains_key(session);
@@ -1548,10 +1556,10 @@ mod tests {
         let heard = std::cell::RefCell::new(Vec::new());
         let send = |to: &str, intent: &str, text: String| {
             heard.borrow_mut().push(format!("{to} {intent} {text}"));
-            if to == "O" {
-                Err(io::Error::other("the orchestrator's send failed"))
-            } else {
+            if to == "W" {
                 Ok(())
+            } else {
+                Err(io::Error::other(format!("the send to {to} failed")))
             }
         };
         let said = Said {
@@ -1563,10 +1571,15 @@ mod tests {
             .into_iter()
             .map(|(to, error)| (to, error.to_string()))
             .collect();
+        // Each peer unreached comes back, not the first alone: `heard`
+        // reads the list for whether those beside were told.
         assert_eq!(
             unsent,
-            [("O".to_owned(), "the orchestrator's send failed".to_owned())],
-            "the failure is still said, with the peer it was for"
+            [
+                ("O".to_owned(), "the send to O failed".to_owned()),
+                ("Q".to_owned(), "the send to Q failed".to_owned()),
+            ],
+            "each failure isn't said, in the order tried, with the peer it was for"
         );
         assert_eq!(
             heard.into_inner(),
@@ -1670,6 +1683,14 @@ mod tests {
             heard(&mut memory, &first, &["OTHER".to_owned()], 10_800),
             "another peer's failure kept NEXT's telling from being noted"
         );
+        // Two beside, the second unreached: neither is noted, so both
+        // are sent the line again the next hour.
+        let two = [("u".to_owned(), vec!["NEXT".to_owned(), "THIRD".to_owned()])];
+        assert!(
+            !heard(&mut memory, &two, &["THIRD".to_owned()], 10_800)
+                && !memory.beside.contains_key("u"),
+            "those beside were noted told though the second of them wasn't reached"
+        );
         // Seen down that hour again and each of the thirty after it,
         // which is what keeps a spell longer than a day.
         let again: Vec<i64> = std::iter::once(10_900)
@@ -1739,6 +1760,16 @@ mod tests {
             (kept, memory.up.contains_key("v")),
             (true, false),
             "one first seen up under a day ago was forgotten, or one a day ago kept"
+        );
+        // The day's once-a-day keys are no session's to forget.
+        let key = "named, the day's first";
+        let mut memory = Memory::default();
+        assert!(daily(&mut memory, key, 7_200), "not said the first time");
+        up(&mut memory, key, 7_200);
+        up(&mut memory, key, 7_200 + QUIET_FOR);
+        assert!(
+            memory.stranded.contains_key(key) && memory.up.is_empty(),
+            "a presence named as a day's key forgot it, so its line is said again"
         );
     }
 
