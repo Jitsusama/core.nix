@@ -238,7 +238,7 @@ fn a_folder_of_its_own_that_is_a_link_is_written_through_by_nothing_and_kept_onc
         fs::read_to_string(&beside)
             .ok()
             .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-            .is_some_and(|told| state(&told, "QEST-1:yes") == Some("done"))
+            .is_some_and(|found| state(&found, "QEST-1:yes") == Some("done"))
     });
     assert!(
         !elsewhere.join("verdicts.json").exists(),
@@ -366,6 +366,14 @@ fn its_own_writes_that_fail_never_wake_it_to_write_again() {
     to_dos(dir.path(), "QEST-1", &to_do);
     let (_running, told) = start_heard(dir.path());
     refusal(&told).expect("the daemon said nothing of its own file");
+    // Its readers are told all the same, in the file beside the to-dos.
+    let beside = dir.path().join("verdicts.json");
+    daemon_client::until("the file beside the to-dos says what was found", || {
+        fs::read_to_string(&beside)
+            .ok()
+            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+            .is_some_and(|found| state(&found, "QEST-1:f").is_some())
+    });
     let deadline = Instant::now() + Duration::from_secs(1);
     let mut said = 0;
     while let Some(left) = deadline.checked_duration_since(Instant::now()) {
