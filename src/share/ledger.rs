@@ -1580,7 +1580,8 @@ mod tests {
     // worker last said it held.
     #[test]
     fn the_copies_a_worker_was_sent_are_kept_eight_a_file_and_go_with_it() {
-        const KEY: &str = "record/notes.md";
+        const NOTES: &str = "attachments/notes.md";
+        const KEY: &str = "record/attachments/notes.md";
         let dir = tempfile::tempdir().expect("a temporary folder");
         let quest = quest(dir.path());
         let mut ledger = Ledger::default();
@@ -1590,7 +1591,7 @@ mod tests {
         );
         let mut hashes = Vec::new();
         for copy in 1..=9 {
-            write(&quest, "notes.md", &"a line\n".repeat(copy));
+            write(&quest, NOTES, &"a line\n".repeat(copy));
             ledger.scan(&quest, "kestrel").expect("scanned");
             hashes.push(ledger.files[KEY].hash.clone().expect("held"));
             assert!(ledger.sends("tern", KEY), "copy {copy} is kept as sent");
@@ -1646,7 +1647,7 @@ mod tests {
             [0_usize; 0],
             "a worker let go was sent nothing the ledger keeps"
         );
-        fs::remove_file(quest.record.join("notes.md")).expect("removed");
+        fs::remove_file(quest.record.join(NOTES)).expect("removed");
         ledger.scan(&quest, "kestrel").expect("scanned");
         ledger.bound_theirs();
         assert_eq!(
