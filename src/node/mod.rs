@@ -748,9 +748,15 @@ fn begins_nowhere(from: &str, why: Option<&str>) -> String {
 /// The temporary folder of `quest` in the quests' `scratch`, its `tmp`,
 /// made where it isn't yet. Each folder below `scratch` is made and
 /// opened in the one above it without following a link, so the node
-/// makes nothing through a planted link. The path is handed on, not the
-/// folder held, so a session of that quest, which may write there, can
-/// still change it before the run reads it.
+/// makes nothing through a planted link. Each is made for this account
+/// alone, and one this account owns is then opened to the group the
+/// folder above it is shared with ([`shared_with`]), by the folder
+/// opened and never by its path: a machine whose launcher runs a
+/// command as another account keeps its scratch so for the two, and
+/// what the node made there for itself alone that account couldn't
+/// enter. The path is handed on, not the folder held, so a session of
+/// that quest, which may write there, can still change it before the
+/// run reads it.
 fn temporary_of(scratch: &Path, quest: &str) -> Result<PathBuf, String> {
     use rustix::fs::{Mode, OFlags};
     use rustix::io::Errno;
@@ -762,14 +768,54 @@ fn temporary_of(scratch: &Path, quest: &str) -> Result<PathBuf, String> {
     let mut folder =
         rustix::fs::open(scratch, flags, Mode::empty()).map_err(|error| unmade(&error))?;
     for name in [quest, "tmp"] {
+        let shared = shared_with(&folder);
         match rustix::fs::mkdirat(&folder, name, Mode::from_raw_mode(0o700)) {
             Ok(()) | Err(Errno::EXIST) => {}
             Err(error) => return Err(unmade(&error)),
         }
         folder = rustix::fs::openat(&folder, name, flags | OFlags::NOFOLLOW, Mode::empty())
             .map_err(|error| format!("{shown} is no folder of its own: {error}"))?;
+        if let Some(group) = shared {
+            opened_to(&folder, group).map_err(|error| {
+                format!(
+                    "{shown} couldn't be opened to the group its scratch is shared with: {error}"
+                )
+            })?;
+        }
     }
     Ok(temporary)
+}
+
+/// How a folder shared with a group is kept: handing its group down
+/// to what is made in it, and open to that group and its owner whole.
+const SHARED: rustix::fs::Mode = rustix::fs::Mode::SGID
+    .union(rustix::fs::Mode::RWXU)
+    .union(rustix::fs::Mode::RWXG);
+
+/// The group `folder` is shared with, its own: where it hands that
+/// group down to what is made in it and lets it read, write and enter,
+/// as a machine keeps a scratch for more accounts than one. None
+/// otherwise, a folder that can't be looked at among them.
+fn shared_with(folder: &impl std::os::fd::AsFd) -> Option<u32> {
+    use rustix::fs::Mode;
+    let kept = rustix::fs::fstat(folder).ok()?;
+    let handed_down = Mode::SGID | Mode::RWXG;
+    (Mode::from_raw_mode(kept.st_mode).contains(handed_down)).then_some(kept.st_gid)
+}
+
+/// Opens `folder`, made in one shared with `group`, as that one is
+/// kept ([`SHARED`], so to no other account ever): only where this
+/// account owns it and it is that group's, as one made there is. A
+/// folder another account owns, or of another group, is left as it
+/// is. The mode is set on the folder opened, so on nothing a link
+/// laid in its place names.
+fn opened_to(folder: &impl std::os::fd::AsFd, group: u32) -> rustix::io::Result<()> {
+    let kept = rustix::fs::fstat(folder)?;
+    let ours = kept.st_uid == rustix::process::geteuid().as_raw() && kept.st_gid == group;
+    if !ours || rustix::fs::Mode::from_raw_mode(kept.st_mode) == SHARED {
+        return Ok(());
+    }
+    rustix::fs::fchmod(folder, SHARED)
 }
 
 /// Whether `quest` is an id a folder may be named by: letters, digits,
