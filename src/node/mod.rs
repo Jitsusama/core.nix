@@ -16899,15 +16899,18 @@ struct Nowhere {
 }
 
 /// [`CORES_TAKEN_NOW`] where `misses` say so of one of `machines`, those
-/// judged, as of `now`, when they were, and otherwise nothing: where
-/// one missed for cores alone and has as many in all, of those work
-/// there may use, as were asked. A machine in reach lacks cores free
-/// only where its room, heard lately, says runs in hand whose cores
-/// can be counted, and one away that has fewer in all misses for being
-/// away besides. So every reason of a miss is read: one away, one
-/// unheard, one that can't count its cores taken and one that misses
-/// for anything else never count, since no cores freed would mend them
-/// or nothing says they come free.
+/// judged, as of `now`, this node's clock as their placing began, and
+/// otherwise nothing: where one missed for cores alone and has as many
+/// in all, of those work there may use, as were asked. A machine in
+/// reach lacks cores free only where its room, heard lately, says runs
+/// in hand whose cores can be counted, and one away that has fewer in
+/// all misses for being away besides. So every reason of a miss is
+/// read: one away, one unheard, one that can't count its cores taken
+/// and one that misses for anything else never count, since no cores
+/// freed would mend them or nothing says they come free. Placing reads
+/// its own clock a moment after `now`, so a room dated ahead of this
+/// node's clock by all but the whole it is heard within may lose the
+/// words, and none gains them.
 fn taken_now(misses: &[Miss], machines: &[facts::Machine], now: jiff::Timestamp) -> &'static str {
     let has = |name: &str, asked: u32| {
         let said = machines.iter().find(|one| one.name == name);
