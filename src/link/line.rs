@@ -294,6 +294,7 @@ mod tests {
         Frame::Message {
             id: "m".to_owned(),
             body: Value::String(body),
+            path: Vec::new(),
         }
     }
 

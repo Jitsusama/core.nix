@@ -663,6 +663,7 @@ mod tests {
         Frame::Message {
             id: id.to_owned(),
             body,
+            path: Vec::new(),
         }
     }
 
