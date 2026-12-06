@@ -233,14 +233,15 @@ impl Line {
 
 /// Puts `path` in a journal line under `key` as text every reader shows,
 /// with U+FFFD where it isn't UTF-8, and then, only there, its bytes
-/// exactly under `key` and `_bytes`, so the guard reading its journal
-/// again finds the very folder it named. Serde refuses a path that isn't
+/// exactly under `key` and `_raw`, so the guard reading its journal
+/// again finds the very folder it named; `_bytes` would read as a size,
+/// as every other key ending so does. Serde refuses a path that isn't
 /// UTF-8, and `json!` panics on the refusal, so a trashed folder named in
 /// another encoding stopped the guard at each pass that came to it.
 fn put_path(line: &mut Value, key: &str, path: &Path) {
     line[key] = Value::from(path.to_string_lossy().into_owned());
     if path.to_str().is_none() {
-        line[format!("{key}_bytes")] = Value::from(path.as_os_str().as_bytes().to_vec());
+        line[format!("{key}_raw")] = Value::from(path.as_os_str().as_bytes().to_vec());
     }
 }
 
@@ -249,7 +250,7 @@ fn put_path(line: &mut Value, key: &str, path: &Path) {
 /// itself wherever it is UTF-8, and in every line written before bytes
 /// were kept.
 fn path_at(line: &Value, key: &str) -> Option<PathBuf> {
-    let Some(bytes) = line[format!("{key}_bytes")].as_array() else {
+    let Some(bytes) = line[format!("{key}_raw")].as_array() else {
         return line[key].as_str().map(PathBuf::from);
     };
     let bytes: Option<Vec<u8>> = bytes

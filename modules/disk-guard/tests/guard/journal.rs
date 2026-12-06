@@ -230,9 +230,18 @@ fn a_path_that_isnt_utf8_is_journalled_and_read_again_as_it_was() {
         .unwrap();
     assert_eq!(
         journal.unfinished().unwrap(),
-        [(folder.clone(), root)],
+        [(folder.clone(), root.clone())],
         "a folder begun by a name that isn't UTF-8 wasn't found again as it was"
     );
+    // A sibling whose name reads the same as text stays apart from it.
+    let sibling = odd(b"/t\xff/caf\xe8");
+    journal
+        .write(&Line::Begin {
+            at: 1.5,
+            path: sibling.clone(),
+            root: root.clone(),
+        })
+        .unwrap();
     journal
         .write(&Line::Action {
             at: 2.0,
@@ -243,10 +252,10 @@ fn a_path_that_isnt_utf8_is_journalled_and_read_again_as_it_was() {
             outcome: Outcome::Reclaimed,
         })
         .unwrap();
-    assert!(
-        journal.unfinished().unwrap().is_empty(),
-        "its action didn't end what was begun: {:?}",
-        journal.unfinished()
+    assert_eq!(
+        journal.unfinished().unwrap(),
+        [(sibling, root)],
+        "its action didn't end what it began alone, apart from a sibling read alike"
     );
     let cleared = journal.cleared();
     assert!(
@@ -255,7 +264,7 @@ fn a_path_that_isnt_utf8_is_journalled_and_read_again_as_it_was() {
     );
     let read = lines(&path);
     assert_eq!(
-        (&read[0]["path"], &read[0]["root"], &read[1]["path"]),
+        (&read[0]["path"], &read[0]["root"], &read[2]["path"]),
         (
             &serde_json::json!("/t\u{fffd}/caf\u{fffd}"),
             &serde_json::json!("/t\u{fffd}"),
@@ -310,7 +319,7 @@ fn every_line_naming_a_path_takes_one_that_isnt_utf8() {
             } else {
                 "path"
             };
-            (line[key].clone(), line[format!("{key}_bytes")].clone())
+            (line[key].clone(), line[format!("{key}_raw")].clone())
         })
         .collect();
     let text = serde_json::json!("/mnt/d\u{fffd}");

@@ -366,8 +366,9 @@ or launchd, and [`home.nix`][2] the account's.
   begun. A path that isn't UTF-8, as a folder unpacked from an old
   archive is named, is journalled as text with U+FFFD where it isn't,
   as every reader shows it, and its bytes exactly beside it under the
-  key and `_bytes` (`path_bytes`, `root_bytes`, `target_bytes`), which
-  the guard reads again to find what it began; the status file lists
+  key and `_raw` (`path_raw`, `root_raw`, `target_raw`). The guard
+  reads a begin's and an action's again to find what it began; the
+  others are for a person reading the journal. The status file lists
   it as the text alone. Serde refuses such a path, and the journal's
   line panicked on it, stopping the guard at every pass that came to
   it. `disk-guard
