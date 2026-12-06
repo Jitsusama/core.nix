@@ -1263,6 +1263,14 @@ QtObject {
         expect("and read back as they were",
             JSON.parse(Viewers.wordsSaid(forged, 80)), forged);
         expect("a plain folder is said quoted", Viewers.wordsSaid("/home/x", 80), "\"/home/x\"");
+        // A hand-over's folder or model that's no text is said as its JSON,
+        // even one whose own toString is no function, which String() throws
+        // on, so one such entry loses none of the others.
+        expect("words that are no text are said as their JSON, never their toString",
+            [Viewers.wordsSaid(JSON.parse('{"toString":0}'), 80),
+                Viewers.wordsSaid(["/home/x"], 80), Viewers.wordsSaid(undefined, 80)],
+            ["\"{\\\"toString\\\":0}\"", "\"[\\\"/home/x\\\"]\"", "\"undefined\""]);
+        expect("and no words as none", Viewers.wordsSaid("", 80), "\"\"");
         const deep = `/${"a".repeat(150)}/tail-names-it`;
         const said = Viewers.wordsSaid(deep, 80);
         expect("a long one keeps its head and tail, 80 long, the cut outside the quotes",

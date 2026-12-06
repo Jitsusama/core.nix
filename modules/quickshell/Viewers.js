@@ -248,18 +248,31 @@ function quoted(words) {
 // own (quoted). Past `shown` characters, the head and the tail are kept,
 // each quoted, with "..." between them outside the quotes, so the cut
 // isn't read as part of the words, no escape or character is cut in
-// two, and a folder keeps the end that names it.
+// two, and a folder keeps the end that names it. Words that are no text,
+// a hand-over's list or object where a name belongs, are said as their
+// JSON, which keeps their shape and never calls their own toString, as
+// String() would and throw on one that's no function.
 function wordsSaid(words, shown) {
+    const text = typeof words === "string" ? words : shapeSaid(words);
     // Each character whole, a surrogate pair as one: Qt's engine splits a
     // string by UTF-16 unit in Array.from, and in a regular expression
     // marked u, so a cut there could halve one; this pairs them either way.
-    const chars = String(words).match(/[\ud800-\udbff][\udc00-\udfff]|[\s\S]/gu) ?? [];
+    const chars = text.match(/[\ud800-\udbff][\udc00-\udfff]|[\s\S]/gu) ?? [];
     if (chars.length <= shown) {
         return quoted(chars.join(""));
     }
     const head = Math.floor(shown / 4);
     const tail = chars.slice(chars.length - (shown - head - 3)).join("");
     return `${quoted(chars.slice(0, head).join(""))}...${quoted(tail)}`;
+}
+
+// A value that is no text, as JSON, or its kind where JSON can't say it.
+function shapeSaid(value) {
+    try {
+        return JSON.stringify(value) ?? `${typeof value}`;
+    } catch (error) {
+        return `${typeof value} with no JSON (${error.name})`;
+    }
 }
 
 // What of a session's record's `env` it's started with again (Sessions's
