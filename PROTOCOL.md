@@ -4809,7 +4809,17 @@ A change found while hearing the other end is said at the next look:
   sessions are told, once a link until one is taken; of a worker's copy
   they are never told, since the worker picks its name, and it is only
   logged. It is still waited on, so a machine handing over isn't let
-  go without it. A file said, or a copy or piece sent, under what
+  go without it. One asked for and sent with no body under a hash, as
+  an end sends of a file its ledger holds and its disk doesn't, which
+  a file of a scratch folder taken away whole stays, isn't taken, nor
+  asked again under that hash on this link for an hour, even from a
+  `Holds` naming it: then it is asked once more, since that end says
+  nothing anew of one it holds again under the same hash. Said under
+  another hash, or deleted, it is held so no more; another link asks
+  it once more; and it is no doubt of that end's hash. It is still
+  waited on, and the log says those of a quest together, with how many
+  came so and the first: at the first look since which none came, or
+  as the talk ends. A file said, or a copy or piece sent, under what
   isn't a hash (64 lowercase hex digits) is passed over: asked no more
   under it, not waited on, and only logged, since no node writes one.
   A sender hashes a whole file again as it
@@ -13807,6 +13817,37 @@ refused or naming anything but those seven sources, `changes` and a
 source a table of senses says among them, leaves every source
 silent. The node reads it once, as it starts, so a changed table takes
 its restart.
+
+The table may also name the person's desks, `"desks": [{"quest": ID,
+"reason": "review-asked", "by": [LOGIN, ...], "in": ["OWNER/NAME",
+...]}]`: a desk is a quest to be fed what is asked of the person and no
+cell claims, so which strangers' asks reach a cell that would act on
+them is the person's word and no agent's. A desk is for `review-asked`
+alone, the one reason a desk is fed for. It names at least one author
+in `by`, each a login of the shape an item may keep, letters and
+digits with single dashes between, which a bot's or a managed
+account's isn't, so none takes every author's changes by leaving them
+out; and it may keep to the repositories in `in`, each `owner/name`,
+which it names at least one of where it says `in` at all, a null
+included. Logins and repositories are held blind to ASCII case, as
+GitHub holds them, and one quest may have several desks. A desk
+that is no set of fields, or one naming its quest by what is no
+quest's id, a reason said any way but as the word `review-asked`, no
+author, what is no login or no repository, a `by` or an `in` that is
+no list of names, a field no desk has, or any field twice, leaves
+every source silent as any table refused does, and so does a `desks`
+that is no list. The node's line is in its own words: it says which
+desk by its place in the list, counted from one, and nothing else the
+desk wrote but its quest, which it says of a desk refused for anything
+but these three: being no set of fields, saying a field twice, or
+naming its quest by what has no quest id's shape. So it never says a
+login written as an author; one written where the quest goes is said,
+since a login has a quest id's shape. A
+node from before desks takes no table that names them, so it leaves
+every source silent and says at its start that the table holds a
+field it doesn't know: a machine's node takes this before its table
+names a desk.
+Nothing is fed to a desk yet.
 
 Only the node speaks as a receptor, and a name reads as a receptor's
 when the part before its `@` is a name a receptor may be of once case,
