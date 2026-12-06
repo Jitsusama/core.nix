@@ -2,9 +2,10 @@
   {
     "at": 1796057731,
     "commit": "617116c26b83afceefd1cc620ea7ca17f8e24d8f",
-    "due": "2026-12-02",
+    "due": "2026-12-13",
+    "due_why": "Its owner, Y2YBTS (the shell's seat), took it by name on 6 Dec from the orchestrator, which the net named when it listed the whole test on 30 Nov with no cause and no way back; its due of 2 Dec passed unread. It failed 11 of the net's 36 runs from 4 Dec 18:54 to 5 Dec 23:57 UTC. Six are the test's own: test_a_screen_coming_back_takes_back_its_workspaces_though_one_took_a_window in four (04369c28, 1655d1a9, dbc7a371 and b9d34804's first run), test_sessions_reopened_while_every_screen_drops_and_comes_back_go_where_they_sat in two (1b76ffc7 and b9d34804's first), and test_workspaces_go_back_in_the_order_joel_set_as_screens_come_and_go in one (b9d34804's second). Its owner's reading of the first two, untested: places read before the keeper settled. The other five (c015abe0 twice, ea1df0e1, 4ae35b02 and 175e7294) lost the VM under several subtests at once, each ending in BrokenPipe: its owner reads those as the builder's and not the test's, so they are counted apart, neither for the test nor against it, and the gate seat follows them. Its way back is a fix for those two subtests, then ten net runs in a row at exit 0 after it merges: at 6 in 36, ten pass by luck about one time in six, so the fix and not the count is what takes it off. Its owner named no day; the due is a week on, when this entry is read again and is either gone or moved with the reason said. Moved from 2026-12-02. While it stands the whole test is excused, so nothing in a VM fails a change that loses where windows, workspaces or sessions sat as screens come and go.",
     "owner_pr": 7698,
-    "owner_session": "orchestrator",
+    "owner_session": "Y2YBTS",
     "reason": "failed, then passed, at 617116c26b83",
     "test": "vm-screens-keep-places"
   }
