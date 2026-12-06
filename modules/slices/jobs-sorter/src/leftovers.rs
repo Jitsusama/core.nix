@@ -58,10 +58,10 @@
 //! more than just after its ask, so pages unmapped since, never asked, may
 //! be asked through the parent where the rest of it holds inactive pages
 //! enough. Once it's removed or made anew, or can't be read, it's what it
-//! read after its ask alone, or what it held before when that couldn't be
-//! read either, each figure no more than its memory before less the ask
-//! when the kernel said that was met, since memory.reclaim counts only
-//! pages it took from the cgroup: all it can have kept. After an ask met
+//! read after its ask alone, or, when that couldn't be read either, what
+//! it held before, each figure of that no more than its memory before
+//! less the ask when the kernel said that was met, since memory.reclaim
+//! counts only pages it took from the cgroup: all it can have kept. After an ask met
 //! in part its parent is then cut by what it gave back as well, a cost
 //! taken for a cgroup gone with its ask, as rare as that is. A removed
 //! cgroup's pages stay counted in its parent until reclaim, which scrapes
@@ -319,8 +319,8 @@ fn walk(slice: &Path) -> Vec<Seen> {
 
 /// When a cgroup was asked, whether it was or was only held off as if,
 /// or refused, its directory's inode, and what it held that may be asked
-/// for just after, or before when that couldn't be read, each figure no
-/// more than its memory before less a met ask.
+/// for just after, or, when that couldn't be read, before, each figure of
+/// that no more than its memory before less a met ask.
 struct Asked {
     at: Instant,
     given: bool,
@@ -1407,6 +1407,50 @@ mod tests {
     }
 
     #[test]
+    fn a_cgroup_gone_with_a_met_ask_takes_off_no_more_inactive_than_its_memory_less_the_ask() {
+        let (_own, jobs) = jobs("gone-inactive");
+        let [tier, ended, _] = tier(&jobs);
+        // The quest gives all 4 GiB it's asked of its 5, nearly all of it
+        // inactive as a quest left idle is, and goes as its ask ends; all it
+        // can have kept is 1 GiB of each figure, and its inactive binds.
+        let (t, e) = (tier.clone(), ended.clone());
+        let (mut giver, asked) = giver(&jobs, move |asked_of, _| {
+            if asked_of == e.as_path() {
+                fs::remove_dir_all(&e).expect("the quest can be removed");
+                cgroup(&t, 5 * GIB, 3 * GIB, 100, false);
+            }
+            Ok(())
+        });
+        let (_, said) = tier_comes_due(&mut giver, &tier, |said| {
+            assert_eq!(
+                said,
+                vec![
+                    "\"jobs-work-tier.slice/jobs-work-tier-ended.slice\", holding 5120 MiB, went \
+                     as it was asked for its 4096 MiB of inactive cache, which the kernel said \
+                     it gave."
+                        .to_owned()
+                ],
+                "the quest gone with a met ask didn't say the kernel gave it"
+            );
+        });
+        // Its inactive uncapped would leave the tier none to ask, and so
+        // would its unmapped.
+        assert_eq!(
+            asks(&asked),
+            vec![
+                ("jobs-work-tier-ended.slice".to_owned(), 4 * GIB),
+                ("jobs-work-tier.slice".to_owned(), 2 * GIB)
+            ],
+            "a quest gone with a met ask took more inactive off its tier than its memory less \
+             the ask"
+        );
+        assert_eq!(
+            said,
+            vec![tier_gave(0, 2048, 1024, 5120)],
+            "the tier's line doesn't say the cut for the quest gone"
+        );
+    }
+    #[test]
     fn a_cgroup_gone_with_a_met_ask_takes_off_no_more_than_its_memory_less_the_ask() {
         let (_own, jobs) = jobs("gone-under");
         let [tier, ended, _] = tier(&jobs);
@@ -2051,7 +2095,12 @@ mod tests {
         );
         // Refused, it still waits AGAIN, so the error isn't sent and said
         // at every look, and is asked again once AGAIN has passed.
-        giver.step(began + IDLE_FOR + AGAIN.saturating_sub(Duration::from_secs(1)));
+        assert!(
+            giver
+                .step(began + IDLE_FOR + AGAIN.saturating_sub(Duration::from_secs(1)))
+                .is_empty(),
+            "a refused cgroup said something inside AGAIN"
+        );
         assert_eq!(
             asks(&asked).len(),
             1,
@@ -2066,24 +2115,42 @@ mod tests {
     }
 
     #[test]
-    fn a_cgroup_gone_as_it_was_asked_claims_nothing() {
-        let (_own, jobs) = jobs("gone");
-        quest(&jobs);
-        let (mut giver, _) = giver(&jobs, |cgroup, _| {
-            fs::remove_file(cgroup.join("memory.current"))?;
-            Err(io::Error::from_raw_os_error(2))
-        });
-        let began = Instant::now();
-        giver.step(began);
-        assert_eq!(
-            giver.step(began + IDLE_FOR),
-            vec![format!(
-                "\"jobs-work-quest.slice\", holding 5120 MiB, went as it was asked for its \
-                 4096 MiB of inactive cache, which the kernel refused: {}",
-                io::Error::from_raw_os_error(2)
-            )],
-            "a cgroup gone as it was asked should claim nothing given back"
-        );
+    fn a_cgroup_gone_as_it_was_asked_says_what_the_kernel_answered() {
+        let refused = io::Error::from(io::ErrorKind::NotFound);
+        for (case, answer, ending) in [
+            (
+                "gone-met",
+                None,
+                "which the kernel said it gave.".to_owned(),
+            ),
+            (
+                "gone-part",
+                Some(io::ErrorKind::WouldBlock),
+                "which the kernel said it gave only in part.".to_owned(),
+            ),
+            (
+                "gone-refused",
+                Some(io::ErrorKind::NotFound),
+                format!("which the kernel refused: {refused}"),
+            ),
+        ] {
+            let (_own, jobs) = jobs(case);
+            quest(&jobs);
+            let (mut giver, _) = giver(&jobs, move |cgroup, _| {
+                fs::remove_file(cgroup.join("memory.current"))?;
+                answer.map_or(Ok(()), |kind| Err(kind.into()))
+            });
+            let began = Instant::now();
+            giver.step(began);
+            assert_eq!(
+                giver.step(began + IDLE_FOR),
+                vec![format!(
+                    "\"jobs-work-quest.slice\", holding 5120 MiB, went as it was asked for its \
+                     4096 MiB of inactive cache, {ending}"
+                )],
+                "a cgroup gone as it was asked didn't say the kernel's answer, {case}"
+            );
+        }
     }
 
     #[test]
