@@ -603,6 +603,32 @@ fn a_call_under_no_name_counts_apart_from_the_silent_records_once_a_day() {
         Some(1),
         "a call under no name, unsaid on one look, was counted again"
     );
+    // Nor do the silent records, said again, nor once a machine is named
+    // for them.
+    follower.see_heard(&silent, NOON + 660 * second);
+    let named_so = heard_well(look(&[], 1, &[]), &[peers::NAMELESS]);
+    follower.see_heard(&named_so, NOON + 690 * second);
+    follower.see_heard(&silent, NOON + 720 * second);
+    follower.see_heard(&silent, NOON + 900 * second);
+    assert_eq!(
+        errors(&follower.day, peers::NAMELESS),
+        Some(1),
+        "the silent records, unsaid or named for, were counted again"
+    );
+
+    // A call under no name alone is no silent record.
+    let apart = tempfile::tempdir().expect("a folder");
+    let mut follower = Follower::new("2026-11-12", apart.path(), TimeZone::UTC);
+    follower.see_heard(&a_call, NOON);
+    follower.see_heard(&a_call, NOON + 180 * second);
+    assert_eq!(
+        (
+            errors(&follower.day, peers::NAMELESS),
+            errors(&follower.day, peers::NAMELESS_CALL)
+        ),
+        (None, Some(1)),
+        "a call under no name alone was counted as silent records"
+    );
 }
 
 #[test]

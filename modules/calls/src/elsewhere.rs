@@ -32,9 +32,9 @@
 //! name up to the first dot. So no peer whose name merely holds to the
 //! same, or to its whole host name, is passed over for it; such a peer is
 //! under no name, since it can't be named apart from this machine. So are
-//! two fresh records in one node's answer written as this machine, since
-//! a node lists its own machine once and drops any other of its name, so
-//! which is its own can't be told, and a stale one never counts as it.
+//! two records in one node's answer written as this machine, of any age,
+//! since a node lists its own machine once, measured as it answers, and
+//! drops any other of its name, so which is its own can't be told.
 //!
 //! A record under no name still counts when it says a call is on, since
 //! no switch may cut a call for want of a name to say it under. One that
@@ -161,28 +161,29 @@ pub fn judge(answers: &[Value], here: &str, now: i64) -> Heard {
         .iter()
         .filter_map(|answer| answer["Ok"]["Machines"].as_array())
         .flat_map(|records| {
-            // Stale ones first, so a record this machine left before it
-            // was made again can't be taken for it.
-            let fresh: Vec<(&str, Said)> = records
+            let listed: Vec<(&str, Option<Said>)> = records
                 .iter()
-                .filter_map(|record| {
+                .map(|record| {
                     let written = record["name"].as_str().unwrap_or_default();
-                    Some((written, said(record, now)?))
+                    (written, said(record, now))
                 })
                 .collect();
             // Its own record, by its name as written, when the answer holds
-            // one fresh record so written: a node lists its own machine
-            // first and once, and drops any other of its name, so two are
-            // a node that doesn't, and which is this machine's can't be
-            // told. An empty name is no match, as when this machine's own
-            // can't be read.
+            // one record so written, of any age: a node lists its own
+            // machine first, measured as it answers, and drops any other of
+            // its name, so a second, stale or not, is a node that doesn't,
+            // and which is this machine's can't be told. Then neither is
+            // passed over, so no switch cuts a call for want of a name. An
+            // empty name is no match, as when this machine's own can't be
+            // read.
             let as_own = move |written: &str| !written.is_empty() && written == own;
-            let own_records = fresh
+            let own_records = listed
                 .iter()
                 .filter(|&&(written, _)| as_own(written))
                 .count();
-            fresh
+            listed
                 .into_iter()
+                .filter_map(|(written, said)| Some((written, said?)))
                 .filter(move |&(written, _)| own_records != 1 || !as_own(written))
         });
     for (written, said) in records {
