@@ -50,16 +50,16 @@ use crate::sense::Unit;
 use crate::store::Store;
 use crate::wire::{Reply, Response};
 
-/// The most units one ask names, as the link that carries it takes.
-const MOST_ASKED: usize = 1024;
+/// The most units one ask names: the link's own bound, so the two
+/// can't come apart.
+const MOST_ASKED: usize = crate::link::SENSES_MOST;
 
-/// The most lines one answer holds, as the link that carries it
-/// takes.
-const MOST_LINES: usize = 1024;
+/// The most lines one answer holds: the link's own bound.
+const MOST_LINES: usize = crate::link::SENSED_MOST;
 
 /// The longest an answer is written, in bytes, its line's end
-/// counted: past it the link takes none of it.
-const LONGEST: usize = 1024 * 1024;
+/// counted: the link's own bound, past which it takes none of it.
+const LONGEST: usize = crate::link::SENSED_LONGEST;
 
 /// The units `said` names, each once, where every one is a unit of
 /// `source`.
