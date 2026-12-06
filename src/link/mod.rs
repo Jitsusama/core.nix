@@ -33333,6 +33333,9 @@ mod tests {
         Key,
         /// Skiff's own dial of a line of its SSH file, which reached it.
         Line,
+        /// As `Line`, skiff's end answering the gates of a worker
+        /// named wren, as an end its node dialled may.
+        GatedLine,
         /// Neither.
         None,
     }
@@ -33359,7 +33362,16 @@ mod tests {
                 .put_told_carries(teller, &carries)
                 .expect("the carries are kept");
         }
-        let (starting, shares) = (steering(&kept), places_in(&kept));
+        let gates = (by == Proof::GatedLine).then(|| {
+            let listed = kept.join("answers-for");
+            std::fs::write(&listed, "wren\n").expect("the list written");
+            Arc::new(Gates::new(PathBuf::from("/bin/sh"), listed).expect("the gates"))
+        });
+        let starting = Starting {
+            gates,
+            ..steering(&kept)
+        };
+        let shares = places_in(&kept);
         match made_by {
             MadeBy::Kept(maker) => {
                 std::fs::create_dir_all(&shares.state).expect("its state");
@@ -33379,7 +33391,7 @@ mod tests {
                 worker,
                 ..connection(reading, writing)
             };
-            let end = if by == Proof::Line {
+            let end = if matches!(by, Proof::Line | Proof::GatedLine) {
                 dialled_by_a_line(end)
             } else {
                 end
@@ -33464,6 +33476,40 @@ mod tests {
             handed.is_empty() && !marked,
             "and nothing starts: {handed:?}"
         );
+    }
+
+    // The council of 6 December 2026 (-000017): over a dialled line
+    // only the let was held, so a line that skipped the maker's word
+    // would have passed; and an end that answers gates, which only a
+    // dialled one does, had never met an arrival it could let.
+    #[tokio::test]
+    async fn an_arrival_over_a_dialled_line_goes_by_its_makers_word_whatever_gates_answer() {
+        let told = [("kestrel", told_to_skiff(jiff::SignedDuration::from_mins(5)))];
+        let asked = || vec![arrival("tern", "skiff", "s1")];
+        let made = MadeBy::Kept("kestrel");
+        // No carry was told: the line proves the room and lets nothing.
+        let (answers, handed, marked) =
+            arrivals_asked_proven(made, true, &[], (Proof::Line, false), asked()).await;
+        let untold = "skiff starts no arrival for tern: nothing read here says the end that \
+                      made skiff told of a carry of QEST-20261124-SKIFF1 from tern to it";
+        assert_eq!(answers, vec![Err(untold.to_owned())]);
+        assert!(handed.is_empty() && !marked, "nothing starts: {handed:?}");
+        // An end that answers gates answers a sibling's other starts
+        // by them alone; an arrival is weighed as an arrival there too.
+        let (answers, handed, marked) =
+            arrivals_asked_proven(made, true, &told, (Proof::GatedLine, false), asked()).await;
+        assert!(
+            matches!(answers.as_slice(), [Ok(Response::Started(_))]),
+            "an end that answers gates lets a told arrival: {answers:?}"
+        );
+        let [crate::wire::Request::Relayed { start, proven, .. }] = handed.as_slice() else {
+            panic!("skiff's node is asked the one start: {handed:?}");
+        };
+        assert!(
+            *proven && start.carries,
+            "whole, as from an end no gates answer"
+        );
+        assert!(marked, "with its handover marked");
     }
 
     // KP0L6A's a74e5f48, 5 December 2026: a room refused a sibling room
