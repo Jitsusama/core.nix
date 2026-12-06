@@ -6437,6 +6437,13 @@ onLinux {
       "--item"
       "someone/thing#1"
     ];
+    # What repos adds where a person wrote the change: who, after it.
+    authored = [
+      "--owner"
+      "someone"
+      "--item"
+      "someone/thing#1@Some-one7"
+    ];
     # What call-transcripts adds: the calendar's event, in its test's form.
     evented = [
       "--event"
@@ -6500,6 +6507,7 @@ onLinux {
         ++ [
           (saying "slack" "reading" owned)
           (saying "github" "reading" owned)
+          (saying "github" "reading" authored)
           (saying "calls" "quiet" evented)
         ]
       )
