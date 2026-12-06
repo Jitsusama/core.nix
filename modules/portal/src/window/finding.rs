@@ -124,7 +124,7 @@ impl<Out: Write> Window<Out> {
     /// being opened, which asks nothing new and may be held as well.
     pub(super) fn nobody_s(&mut self, event: &Event, at: Instant) -> bool {
         self.modes.still_held(event, at)
-            || (self.opening.is_some() && self.modes.returned_again(event, at))
+            || (self.opening.is_some() && self.modes.asked_again(event, at))
     }
 
     /// Leaves a cell that is being opened unopened once another key is
@@ -169,6 +169,49 @@ impl<Out: Write> Window<Out> {
             self.modes.give_back(Some(KeyCode::Enter));
             return;
         }
+        self.ask_to_open(cell);
+    }
+
+    /// Opens the cell this window showed before the one it shows now,
+    /// so the same key goes between the two; where it has shown no
+    /// other, or the node no longer holds that one, it says so.
+    pub(super) fn back(&mut self) {
+        let Some(before) = self.before.clone() else {
+            self.modes.stand(&["no cell before this one"]);
+            return;
+        };
+        match cells::at(&self.held, &before) {
+            Some(cell) => self.ask_to_open(cell),
+            None => self.modes.stand(&[&format!("{before} is gone")]),
+        }
+    }
+
+    /// Opens the next cell that needs Joel: the one after this in the
+    /// order the finder lists them, round to the first again, so the
+    /// key pressed over and over visits each. Where no other cell needs
+    /// him it says so.
+    pub(super) fn next(&mut self) {
+        let all = cells::sessions(&self.held);
+        let listed = finder::matching(&all, "");
+        let needing: Vec<&Cell> = listed
+            .iter()
+            .filter(|cell| cell.standing == Standing::NeedsYou)
+            .collect();
+        let here = needing
+            .iter()
+            .position(|cell| cell.address == self.cell.address);
+        let others = needing.len() - usize::from(here.is_some());
+        let after = here.map_or(0, |here| (here + 1) % needing.len().max(1));
+        let next = needing.get(after).filter(|_| others > 0).copied();
+        match next.cloned() {
+            Some(cell) => self.ask_to_open(cell),
+            None => self.modes.stand(&["no other cell needs you"]),
+        }
+    }
+
+    /// Asks the node how a cell is joined, which the window hears as
+    /// it's answered, and says on the line that it's being opened.
+    fn ask_to_open(&mut self, cell: Cell) {
         let opening = format!("opening {}", cut(&cell.name, NAMED));
         self.modes.stand(&[&opening]);
         self.opening = Some(cell.address.clone());
@@ -251,11 +294,13 @@ impl<Out: Write> Window<Out> {
             Ok(joined) => {
                 self.join = join;
                 self.joined = joined;
-                self.cell = cell;
+                self.before = Some(std::mem::replace(&mut self.cell, cell).address);
                 self.went = None;
                 self.last = None;
-                // Return chose it, and held past here is still that.
-                self.modes.give_back(Some(KeyCode::Enter));
+                // The key that asked for it, held past here, is still
+                // that key.
+                let asked = self.modes.asked_by();
+                self.modes.give_back(asked);
                 queue!(self.out, SetTitle(one_line(&self.cell.name)))?;
             }
             Err(why) => {

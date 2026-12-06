@@ -142,9 +142,12 @@ pub struct Window<Out: Write> {
     /// Where the node is asked about a cell.
     asks: Sender<Asked>,
     finding: Finding,
-    /// The address of a cell the finder chose, while the node is asked
-    /// how it's joined.
+    /// The address of a cell asked for, while the node is asked how
+    /// it's joined.
     opening: Option<String>,
+    /// The address of the cell this window showed before the one it
+    /// shows now: where back goes, as an editor's alternate buffer.
+    before: Option<String>,
 }
 
 /// The room the cell has in a window: all of it but the portal's line.
@@ -197,6 +200,7 @@ impl<Out: Write> Window<Out> {
             asks,
             finding: Finding::default(),
             opening: None,
+            before: None,
         })
     }
 
@@ -230,6 +234,8 @@ impl<Out: Write> Window<Out> {
                         Does::Leave => return Ok(Some(Ended::Left)),
                         Does::Choose(step) => self.choose(step),
                         Does::Open => self.open_chosen(),
+                        Does::Back => self.back(),
+                        Does::Next => self.next(),
                     }
                 }
                 self.settled();
@@ -754,9 +760,19 @@ mod tests {
         /// Presses Return as a terminal that read it at `at` says it,
         /// so a test of a held key keeps its own clock.
         fn returns(&mut self, at: Instant) {
-            let key = Event::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+            self.pressed_at(KeyCode::Enter, at);
+        }
+
+        fn pressed_at(&mut self, code: KeyCode, at: Instant) {
+            let key = Event::Key(KeyEvent::new(code, KeyModifiers::NONE));
             let ended = self.window.hear(Told::Terminal(key, at)).expect("it hears");
-            assert_eq!(ended, None, "Return ended the window");
+            assert_eq!(ended, None, "{code:?} ended the window");
+        }
+
+        /// Takes the keys from the cell and presses the leader's verb.
+        fn leads(&mut self, verb: char) {
+            self.press(KeyCode::Esc, KeyModifiers::SHIFT);
+            self.type_in(&format!(" {verb}"));
         }
 
         /// Types letters, each a key of its own.
@@ -774,8 +790,7 @@ mod tests {
 
         /// Stops the typing and floats the finder by the leader.
         fn finds(&mut self) {
-            self.press(KeyCode::Esc, KeyModifiers::SHIFT);
-            self.type_in(" f");
+            self.leads('f');
         }
 
         /// What the window has asked the node since this was last read.
@@ -797,7 +812,7 @@ mod tests {
         opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
         opened.press(KeyCode::Char(' '), KeyModifiers::NONE);
         assert!(
-            opened.rows()[13].ends_with("f find \u{b7} w close"),
+            opened.rows()[13].ends_with("b back \u{b7} f find \u{b7} n next \u{b7} w close"),
             "the leader's verbs aren't said by name: {:?}",
             opened.rows()[13]
         );
@@ -1068,6 +1083,107 @@ mod tests {
             opened.type_in("x");
             opened.press(KeyCode::Enter, KeyModifiers::NONE);
             opened.until("got [][x]");
+        }
+    }
+
+    #[test]
+    fn the_leader_s_n_goes_on_to_the_next_cell_that_needs_him_and_b_back_to_the_one_before() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        opened.leads('b');
+        let line = &opened.rows()[13];
+        assert!(
+            line.starts_with(" NOR ") && line.ends_with("no cell before this one"),
+            "{line:?}"
+        );
+        assert_eq!(opened.asked(), [""; 0], "back asked the node of no cell");
+        // The mirror needs him; it reads two lines and says both.
+        let asked = Instant::now();
+        opened.leads('n');
+        assert_eq!(opened.asked(), ["join MIRROR"]);
+        assert!(
+            opened.rows()[13].ends_with("opening The Mirror Builds"),
+            "{:?}",
+            opened.rows()[13]
+        );
+        let joined = joins(&opened, "MIRROR", TWICE);
+        opened.window.hear(joined).expect("it hears");
+        opened.until("the mirror");
+        // The letter that asked, still held, is typed into neither.
+        for wait in [200, 225] {
+            opened.pressed_at(KeyCode::Char('n'), asked + Duration::from_millis(wait));
+        }
+        opened.type_in("x");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        opened.type_in("y");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        opened.until("got [x][y]");
+        // No other cell needs him now.
+        opened.leads('n');
+        let line = &opened.rows()[13];
+        assert!(
+            line.starts_with(" NOR ") && line.ends_with("no other cell needs you"),
+            "{line:?}"
+        );
+        assert_eq!(opened.asked(), [""; 0], "next asked the node of no cell");
+        // Back is the cell shown before, and back again is this one:
+        // the same key goes between the two.
+        opened.type_in(" b");
+        assert_eq!(opened.asked(), ["join GATE01"]);
+        let joined = joins(&opened, "GATE01", "echo the gate; sleep 30");
+        opened.window.hear(joined).expect("it hears");
+        let (rows, _) = opened.until("the gate");
+        assert!(rows[13].starts_with(" Gate on a Room"), "{:?}", rows[13]);
+        opened.leads('b');
+        assert_eq!(opened.asked(), ["join MIRROR"]);
+        // A cell the node has let go is said gone, and nothing is asked.
+        let joined = joins(&opened, "MIRROR", "echo the mirror again; sleep 30");
+        opened.window.hear(joined).expect("it hears");
+        opened.until("the mirror again");
+        let gone = json!({"gone": ["cell:GATE01"]});
+        let heard = Told::Node(Heard::Answer(gone));
+        opened.window.hear(heard).expect("it hears");
+        opened.leads('b');
+        let line = &opened.rows()[13];
+        assert!(line.ends_with("GATE01 is gone"), "{line:?}");
+        assert_eq!(
+            opened.asked(),
+            [""; 0],
+            "back asked the node of a cell gone"
+        );
+    }
+
+    #[test]
+    fn next_goes_round_the_cells_that_need_him_in_the_order_the_finder_lists_them() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        // Three need him now, this one among them.
+        let more = json!({"records": [
+            {"key": "cell:GATE01", "kind": "cell", "type": "session", "name": "GATE01",
+                "title": "\u{3c0} - Gate on a Room - core.nix", "id": "s1",
+                "standing": "needs-you"},
+            {"key": "cell:ALPHA1", "kind": "cell", "type": "session", "name": "ALPHA1",
+                "title": "\u{3c0} - An Alpha Wakes - world", "id": "s3",
+                "standing": "needs-you"},
+            {"key": "cell:MIRROR", "kind": "cell", "type": "session", "name": "MIRROR",
+                "title": "\u{3c0} - The Mirror Builds - world", "id": "s2",
+                "standing": "needs-you"},
+            {"key": "cell:MOVING", "kind": "cell", "type": "session", "name": "MOVING",
+                "title": "\u{3c0} - Busy Elsewhere - world", "id": "s4", "standing": "moving"},
+        ]});
+        let heard = Told::Node(Heard::Answer(more));
+        opened.window.hear(heard).expect("it hears");
+        // By name: An Alpha Wakes, Gate on a Room, The Mirror Builds.
+        for (next, says) in [
+            ("MIRROR", "the mirror"),
+            ("ALPHA1", "the alpha"),
+            ("GATE01", "the gate"),
+        ] {
+            opened.leads('n');
+            assert_eq!(opened.asked(), [format!("join {next}")]);
+            let joined = joins(&opened, next, &format!("echo {says}; sleep 30"));
+            opened.window.hear(joined).expect("it hears");
+            opened.until(says);
         }
     }
 
