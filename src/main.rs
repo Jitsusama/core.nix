@@ -6227,6 +6227,7 @@ fn start(socket: &Path, asked: Starting) -> io::Result<()> {
         title: asked.title,
         owner: asked.owner,
         zone: None,
+        made_by: None,
     };
     print_reply(socket, &Request::Start(start))
 }

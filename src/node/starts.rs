@@ -9,7 +9,8 @@
 //! the node.
 //!
 //! The book is kept in `starts.jsonl` beside the node's runs, a line a
-//! start: `{"at", "by", "started_by", "folder", "program"}`, `"resumes"`
+//! start: `{"at", "by", "started_by", "folder", "program"}`, `"made_by"`
+//! where its ask said who asked for the cell, `"resumes"`
 //! with the session's id when it brings one back uncounted, `"reopens"`
 //! with it when it brings one back counted or not, then where it
 //! started (`"machine"` and `"held"`), or why it didn't (`"failed"`), or
@@ -219,6 +220,18 @@ pub struct Kept {
     /// sprouted in turn ([`Starts::sprouted`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sprouted_from: Option<String>,
+    /// Who its asker said asked for the cell, a cell or the person,
+    /// their word alone: apart from [`Kept::started_by`], the hand the
+    /// node found asking, which for a cell started through another is
+    /// that other. Nothing weighs it. One this build can't read, or
+    /// whose cell could be no address, is none, costing the line only
+    /// that.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::wire::Maker::or_none"
+    )]
+    pub made_by: Option<crate::wire::Maker>,
 }
 
 /// Whether no ask joined a start, so its line says nothing of it.
@@ -258,6 +271,7 @@ impl Kept {
             owner: asked.owner.clone(),
             quest: None,
             sprouted_from: None,
+            made_by: asked.made_by.clone(),
         }
     }
 
@@ -541,6 +555,8 @@ pub struct Naming {
     pub owner: Option<String>,
     /// The quest its starter worked on as it asked.
     pub quest: Option<String>,
+    /// Who its asker said asked for its cell.
+    pub made_by: Option<crate::wire::Maker>,
 }
 
 /// What each session a node's book of starts names, as
@@ -670,6 +686,10 @@ fn bounded(mut asked: Kept) -> Kept {
     // An owner and a quest only as they read, since either is the
     // asker's or a presence's word and would otherwise grow the book.
     asked.owner = asked.owner.filter(|owner| forage::is_address(owner));
+    // A maker likewise, though one unfit is left out where an owner
+    // unfit is refused: an owner is whom the work answers to, and a
+    // maker is only drawn.
+    asked.made_by = asked.made_by.and_then(crate::wire::Maker::fit);
     asked.quest = asked
         .quest
         .filter(|quest| crate::wire::title_refused(quest).is_none());
@@ -1114,6 +1134,7 @@ impl Starts {
                 title: one.title.clone(),
                 owner: one.owner.clone(),
                 quest: one.quest.clone(),
+                made_by: one.made_by.clone(),
             };
             named.insert((machine.clone(), held.clone()), naming);
         }
@@ -1662,6 +1683,7 @@ mod tests {
             owner: None,
             quest: None,
             sprouted_from: None,
+            made_by: None,
         }
     }
 
@@ -2697,6 +2719,196 @@ mod tests {
             Some(PROGRAM_MOST),
             "and its program is cut"
         );
+    }
+
+    // Who asked for a cell is the asker's word, kept on its start's line
+    // as said, so the book says it for as long as it holds the line and
+    // after it is read again; the cell the node found asking stands
+    // beside it, apart.
+    #[test]
+    fn a_line_keeps_who_its_start_said_asked_for_the_cell() {
+        let (dir, starts) = book();
+        let saying = |maker: serde_json::Value| {
+            let said = serde_json::json!({"work": {}, "command": ["pi"], "made_by": maker});
+            let start = serde_json::from_value(said).expect("a start naming who asked");
+            Kept {
+                started_by: Some("OSPREY".to_owned()),
+                ..Kept::asked(NOW, By::Agent(Kind::Fence), &start)
+            }
+        };
+        started(
+            &starts,
+            saying(serde_json::json!({"cell": "TERN01"})),
+            "h-1",
+        );
+        started(&starts, saying(serde_json::json!("person")), "h-2");
+        started(&starts, agent("OSPREY", NOW), "h-3");
+        let again = Starts::at(dir.path().join("starts.jsonl"));
+        for read in [&starts, &again] {
+            let lines = serde_json::to_value(read.newest(3)).expect("its lines");
+            let makers: Vec<_> = lines
+                .as_array()
+                .expect("three lines")
+                .iter()
+                .map(|line| {
+                    (
+                        line["held"].clone(),
+                        line["started_by"].clone(),
+                        line.get("made_by").cloned(),
+                    )
+                })
+                .collect();
+            assert_eq!(
+                makers,
+                [
+                    (
+                        serde_json::json!("h-1"),
+                        serde_json::json!("OSPREY"),
+                        Some(serde_json::json!({"cell": "TERN01"}))
+                    ),
+                    (
+                        serde_json::json!("h-2"),
+                        serde_json::json!("OSPREY"),
+                        Some(serde_json::json!("person"))
+                    ),
+                    (serde_json::json!("h-3"), serde_json::json!("OSPREY"), None),
+                ],
+                "each line says who asked as its start said, beside the hand"
+            );
+        }
+    }
+
+    // A line whose maker this build can't read, as a later build may
+    // write one, or one whose cell could be no address, as another
+    // hand may write one, costs the line that word alone: the line is
+    // kept, and so is the next line's maker.
+    #[test]
+    fn a_line_whose_maker_cant_be_read_is_kept_without_one() {
+        let (dir, starts) = book();
+        started(&starts, agent("OSPREY", NOW), "h-1");
+        let mut line = serde_json::to_value(&starts.newest(1)[0]).expect("a line");
+        let mut book = std::fs::OpenOptions::new()
+            .append(true)
+            .open(dir.path().join("starts.jsonl"))
+            .expect("the book");
+        for (held, maker) in [
+            ("h-2", serde_json::json!({"receptor": "SKIFF1"})),
+            ("h-3", serde_json::json!({"cell": "TERN 01"})),
+            ("h-4", serde_json::json!({"cell": "TERN01"})),
+        ] {
+            line["held"] = serde_json::json!(held);
+            line["made_by"] = maker;
+            writeln!(book, "{line}").expect("a line written");
+        }
+        let later = Starts::at(dir.path().join("starts.jsonl"));
+        let lines = serde_json::to_value(later.newest(3)).expect("its lines");
+        let makers: Vec<_> = lines
+            .as_array()
+            .expect("three lines")
+            .iter()
+            .map(|line| (line["held"].clone(), line.get("made_by").cloned()))
+            .collect();
+        assert_eq!(
+            makers,
+            [
+                (serde_json::json!("h-2"), None),
+                (serde_json::json!("h-3"), None),
+                (
+                    serde_json::json!("h-4"),
+                    Some(serde_json::json!({"cell": "TERN01"}))
+                ),
+            ],
+            "each line is kept, a maker unread or unfit left out of its own alone"
+        );
+    }
+
+    // What the book names of each session says who asked for its cell,
+    // by the newest line of its hold, as it says its title and owner.
+    #[test]
+    fn the_book_names_who_asked_for_each_session_it_started() {
+        let (_dir, starts) = book();
+        let saying = |maker: serde_json::Value| {
+            let said = serde_json::json!({"work": {}, "command": ["pi"], "made_by": maker});
+            let start = serde_json::from_value(said).expect("a start naming who asked");
+            Kept::asked(NOW, By::Agent(Kind::Fence), &start)
+        };
+        started(
+            &starts,
+            saying(serde_json::json!({"cell": "TERN01"})),
+            "h-1",
+        );
+        started(&starts, saying(serde_json::json!("person")), "h-2");
+        started(&starts, agent("OSPREY", NOW), "h-3");
+        // A hold started again is named by its newest line.
+        started(
+            &starts,
+            saying(serde_json::json!({"cell": "SKIFF1"})),
+            "h-4",
+        );
+        started(&starts, saying(serde_json::json!("person")), "h-4");
+        started(&starts, saying(serde_json::json!("person")), "h-5");
+        started(&starts, agent("OSPREY", NOW), "h-5");
+        let named = starts.named();
+        let maker = |held: &str| {
+            named
+                .of("kestrel", held)
+                .and_then(|one| one.made_by.clone())
+        };
+        assert_eq!(
+            (maker("h-1"), maker("h-2"), maker("h-3")),
+            (
+                Some(crate::wire::Maker::Cell("TERN01".to_owned())),
+                Some(crate::wire::Maker::Person),
+                None
+            ),
+            "each session's naming says who its start said asked for it"
+        );
+        assert_eq!(
+            (maker("h-4"), maker("h-5")),
+            (Some(crate::wire::Maker::Person), None),
+            "by the newest line of its hold, one that names none too"
+        );
+    }
+
+    // A maker is the asker's word, so one that could be no cell's address
+    // is kept as none, as an owner is, and grows no line. A start read
+    // off a socket has lost such a one already, so each is put here as
+    // the node itself would make it, which nothing else guards.
+    #[test]
+    fn a_maker_is_kept_only_where_it_could_be_a_cells_address() {
+        let (_dir, starts) = book();
+        let naming = |maker: &str| {
+            let said = serde_json::json!({"work": {}, "command": ["pi"]});
+            let mut start: crate::wire::Start = serde_json::from_value(said).expect("a start");
+            start.made_by = Some(crate::wire::Maker::Cell(maker.to_owned()));
+            Kept::asked(NOW, By::Person, &start)
+        };
+        let newest = || {
+            let line = serde_json::to_value(&starts.newest(1)[0]).expect("its line");
+            (line["refused"].is_string(), line.get("made_by").cloned())
+        };
+        let kept = |maker: &str| {
+            started(&starts, naming(maker), "h-1");
+            newest()
+        };
+        let refused = |maker: &str| {
+            starts.refuse(naming(maker), "it is parked".to_owned());
+            newest()
+        };
+        let longest = "T".repeat(forage::ADDRESS_MOST);
+        let whole = Some(serde_json::json!({"cell": longest}));
+        assert_eq!(
+            (kept(&longest), refused(&longest)),
+            ((false, whole.clone()), (true, whole)),
+            "an address of the most letters is kept whole, started or refused"
+        );
+        for unfit in ["", "TERN 01", &format!("{longest}T")] {
+            assert_eq!(
+                (kept(unfit), refused(unfit)),
+                ((false, None), (true, None)),
+                "{unfit:?} is no address"
+            );
+        }
     }
 
     #[test]

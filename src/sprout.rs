@@ -1378,6 +1378,7 @@ pub fn start(
         carries: false,
         once: None,
         zone: None,
+        made_by: None,
     };
     if let Some(note) = note {
         told_too(&mut start.command, note, &mut left_out);

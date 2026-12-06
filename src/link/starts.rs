@@ -766,6 +766,7 @@ mod tests {
             carries: false,
             once: None,
             zone: None,
+            made_by: None,
         };
         let run = Run {
             work: wanting_gcloud(),
@@ -812,6 +813,7 @@ mod tests {
             carries: false,
             once: None,
             zone: None,
+            made_by: None,
         };
         let mut answered = Vec::new();
         for machine in ["tern", "kestrel"] {
