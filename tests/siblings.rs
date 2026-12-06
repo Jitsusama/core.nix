@@ -2,7 +2,8 @@
 //! tells the other every session it holds, those past the first
 //! sixty-four as who they are alone, and keeps as many of the other's,
 //! so a seat past a room's first sixty-four is one a sibling's
-//! sessions can write to.
+//! sessions can write to; and says to each end which machines tell it
+//! their sessions themselves, so home tells it no stub of one.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -116,9 +117,9 @@ impl Far {
     }
 
     /// Says what the end said its machine declares back to it as
-    /// osprey's, so both declare the same, a worker: what its node
+    /// `machine`'s, so both declare the same, a worker: what its node
     /// answered, never what an end says while its node is slow to.
-    fn declares_as_it_does(&mut self) {
+    fn declares_as_it_does(&mut self, machine: &str) {
         let by = Instant::now() + PATIENCE;
         let mut theirs = loop {
             let frame = self.next(by, "its machine was waited for");
@@ -126,21 +127,48 @@ impl Far {
                 break frame;
             }
         };
-        theirs["Machine"]["name"] = json!("osprey");
+        theirs["Machine"]["name"] = json!(machine);
         self.say(&theirs);
+    }
+
+    /// Hears the end until it says its machine linking `links`, the
+    /// machines that tell it their sessions themselves, or none of
+    /// them where `links` is null.
+    fn says_it_links(&self, links: &Value) {
+        let by = Instant::now() + PATIENCE;
+        let waited = format!("its machine was waited for, linking {links}");
+        loop {
+            let frame = self.next(by, &waited);
+            let said = frame.get("Machine").map(|machine| &machine["links"]);
+            if said == Some(links) {
+                break;
+            }
+        }
+    }
+
+    /// Ends the link as its far end hangs up, and waits for the end
+    /// beside the node to be gone.
+    fn hangs_up(self) {
+        let Self {
+            _end: mut end,
+            hears,
+            ..
+        } = self;
+        drop(hears);
+        let _ = end.0.wait();
     }
 }
 
 /// A link's end beside `home`'s node, come in by a key pinned to
-/// osprey, once the far end said hello as that machine, a worker as
+/// `machine`, once the far end said hello as that machine, a worker as
 /// the node's is, in a hello otherwise the end's own that says it
 /// tells and keeps every session, each said whole rather than as what
 /// moved.
-fn linked(home: &Path) -> Far {
+fn linked(home: &Path, machine: &str) -> Far {
     let socket = home.join("r").join("mycelium").join("work.sock");
     made(&home.join("r"), &socket, PATIENCE);
     let mut end = Running(
-        mycelium(home, &["ssh", "--from", "osprey"])
+        mycelium(home, &["ssh", "--from", machine])
             .env("SSH_ORIGINAL_COMMAND", "mycelium link --realm work")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -153,7 +181,7 @@ fn linked(home: &Path) -> Far {
     said.read_line(&mut hello).expect("its hello is read");
     let mut ours: Value = serde_json::from_str(&hello)
         .unwrap_or_else(|error| panic!("no JSON line ({error}): {hello}"));
-    ours["Hello"]["machine"] = json!("osprey");
+    ours["Hello"]["machine"] = json!(machine);
     ours["Hello"]["releases"] = json!(false);
     ours["Hello"]["patches"] = json!(false);
     ours["Hello"]["many"] = json!(true);
@@ -175,7 +203,7 @@ fn linked(home: &Path) -> Far {
         says,
         hears,
     };
-    far.declares_as_it_does();
+    far.declares_as_it_does(machine);
     far
 }
 
@@ -232,7 +260,7 @@ fn a_room_tells_a_sibling_each_session_past_the_first_as_who_it_is() {
     let home = home.path();
     seated(&presences(home));
     let _node = kestrel(home);
-    let far = linked(home);
+    let far = linked(home, "osprey");
 
     let mut told = BTreeMap::new();
     settles(&far, &mut told, SEATS);
@@ -256,7 +284,7 @@ fn a_session_told_as_who_it_is_goes_whole_once_one_told_whole_ends() {
     let kept = presences(home);
     seated(&kept);
     let _node = kestrel(home);
-    let far = linked(home);
+    let far = linked(home, "osprey");
     let mut told = BTreeMap::new();
     settles(&far, &mut told, SEATS);
 
@@ -283,7 +311,7 @@ fn a_room_keeps_each_session_a_sibling_tells_past_the_first() {
     let home = home.path();
     let kept = presences(home);
     let _node = kestrel(home);
-    let mut far = linked(home);
+    let mut far = linked(home, "osprey");
 
     for nth in 1..=SEATS {
         let frame = json!({"Presence": {
@@ -302,4 +330,35 @@ fn a_room_keeps_each_session_a_sibling_tells_past_the_first() {
         .filter(|entry| entry.file_name().to_string_lossy().starts_with("osprey-"))
         .count();
     assert_eq!(held, SEATS, "each session the sibling told is kept");
+}
+
+// Home told a room a stub of each session living on a sibling, though
+// the sibling told the room of each itself over the link between
+// them, since nothing said which machines a room links. A room says
+// them with its machine, at once as they move, to every end (the
+// slice with no hub, 5 December 2026).
+#[test]
+fn a_room_says_which_machines_tell_it_their_sessions_themselves() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let kept = presences(home);
+    let _node = kestrel(home);
+    let skiff = linked(home, "skiff");
+    let mut osprey = linked(home, "osprey");
+
+    let frame = json!({"Presence": {
+        "session": session("osprey", 1),
+        "body": presence("osprey", 1),
+        "leases": [],
+    }});
+    osprey.say(&frame);
+    made(
+        home,
+        &kept.join(format!("{}.json", session("osprey", 1))),
+        PATIENCE,
+    );
+    skiff.says_it_links(&json!(["osprey"]));
+
+    osprey.hangs_up();
+    skiff.says_it_links(&Value::Null);
 }

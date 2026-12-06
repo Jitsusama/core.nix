@@ -1821,7 +1821,18 @@ Three seams shape a link:
   holder, so no group send and no hold's count reaches it. A stub left
   with no address is still told, reached by its id. Any past 64 of one
   machine or 256 in all is left unsaid, said once in the node's log
-  with which cap. Those of machines that are no worker go first, so
+  with which cap. None is told of a machine the end told says it
+  links itself (`links`, Facts), which tells it of each session by
+  its own word, the nearer of the two: two rooms that link each other
+  heard of each other's sessions twice, from the room and from this
+  node. One told ends there as its machine is said, and is told again
+  once the end says it links that machine no longer. A machine with
+  more than 64 sessions here keeps its stubs all the same, since over
+  their own link the end may be told fewer of them than this node
+  tells it, and other ones. What an end says it links only ever
+  lessens what that end itself is told: no other link's stubs are
+  chosen by it, and nothing is told for it. Those of machines that
+  are no worker go first, so
   many rooms never crowd a laptop's lanes out of what a room is told:
   a laptop's new lane at a cap takes the place of another worker's,
   which the far end then sees end. Among each kind, those the link
@@ -5833,6 +5844,19 @@ command still running then is killed), and writes the round to
 `reached.json` beside its sockets, where each end of a link on the
 machine reads it; a record older than 90 seconds says nothing, so a
 network is unknown rather than stale while no node probes.
+
+Its `links` names the machines that tell it their sessions themselves
+and are in reach of it now: each whose own word of a living session
+its store holds, but the machine told, 256 at most, in the order of
+their names, left out when there are none. Only a link's end says it,
+and only one whose node tells no stubs, as a worker's doesn't. It
+says its machine again at once as they move, as last measured, since
+the next minute's `Machine` would leave a minute in which the node
+that tells it stubs told it of a machine it links. The end hearing it
+bounds them: it keeps the first 256 that are a machine's name as a
+way's is, of letters, digits, `-`, `_` and `@`, with the machine's
+record, and drops the rest, saying so once in its log for as long as
+the link stands.
 
 `"Machines"` gives each other machine as its own end of a link last
 said it, about once a minute.
