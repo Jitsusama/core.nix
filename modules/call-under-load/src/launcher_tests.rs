@@ -597,6 +597,14 @@ const UNTOLD: &[(&str, &[f64], usize)] = &[
         &[],
         1,
     ),
+    // The same number with the line's own time after: the time is
+    // the launcher's, and what stands for the stall's place isn't.
+    (
+        "700 ms from the chord, its longest stall 400 ms, 40 ms of it x, closed first; not \
+         usable before 40 ms",
+        &[],
+        1,
+    ),
     // What the watch knows, reworded past its opening words: a time
     // that runs on, when he picked said otherwise, a third thing that
     // isn't a second ask, and the three out of their order.
