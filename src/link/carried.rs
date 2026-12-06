@@ -1169,7 +1169,8 @@ mod tests {
     // machine that made it dialled, so what the room's node asks that
     // machine to tell it of a source crosses the node's socket to the
     // link, as each ask it carries does; until it did, a room's node
-    // could ask only over a link no room has.
+    // could ask that machine only over a link the room dialled, and a
+    // room dials none to it.
     #[tokio::test]
     async fn what_a_rooms_node_asks_of_a_source_crosses_to_a_dialled_link_and_is_answered() {
         let asks = Asks::default();
@@ -1311,11 +1312,30 @@ mod tests {
             link.next_line().await.is_ok_and(|said| said.is_some()),
             "the link is told it carries"
         );
+        let asking = asks.senses("kestrel", "threads", Vec::new(), 0);
         assert_eq!(
-            asks.senses("kestrel", "threads", Vec::new(), 0).await,
-            Err("kestrel's link here is too old to carry what a room senses".to_owned()),
-            "an ask of what a room senses is answered here, never handed on"
+            tokio::time::timeout(PATIENCE, asking).await,
+            Ok(Err(
+                "kestrel's link here is too old to carry what a room senses".to_owned()
+            )),
+            "an ask of what a room senses is answered here, in time"
         );
+        // The next line the link reads is the start handed after it,
+        // under the first number: nothing of the ask was written.
+        let started = tokio::spawn({
+            let asks = asks.clone();
+            async move { asks.ask("kestrel", reopening()).await }
+        });
+        let handed = tokio::time::timeout(PATIENCE, link.next_line())
+            .await
+            .expect("the link is handed the start in time")
+            .expect("the link reads on")
+            .expect("a start is handed on");
+        assert!(
+            handed.contains("\"ask\":0") && handed.contains("\"Start\""),
+            "what a room senses was never handed on: {handed}"
+        );
+        started.abort();
         carrying.abort();
     }
 

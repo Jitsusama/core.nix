@@ -199,7 +199,22 @@ async fn what_a_room_senses_is_handed_only_to_a_link_that_says_it_carries_it() {
     assert_eq!(
         refused,
         Err("tern's link here is too old to carry what a room senses".to_owned()),
-        "the node answers the ask itself, and writes the link nothing"
+        "the node answers the ask itself"
+    );
+    // The next line tern's link hears is the steer handed after, under
+    // the first number: nothing of the ask was written, and the
+    // connection stands.
+    let steer = Steer {
+        address: "20KSI7".to_owned(),
+        body: serde_json::Map::new(),
+        checked: false,
+    };
+    let mut steering = std::pin::pin!(shared.asks.steer("tern", steer));
+    let next = handed(&mut lines, &mut steering).await;
+    assert_eq!(
+        (&next["ask"], next["asked"]["Steer"].is_object()),
+        (&json!(0), true),
+        "the link was written nothing of what a room senses: {next}"
     );
     // Another machine's link says it carries one, and is handed it as
     // it was asked.
