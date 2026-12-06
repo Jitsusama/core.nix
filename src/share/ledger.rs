@@ -134,8 +134,8 @@ pub struct Ledger {
     /// its record, by machine and the path in the record written, a
     /// copy put beside under its own: what a worker's writing of a
     /// quest in all is counted from, since a version it sends counts
-    /// only what it cares to say. Dropped with the worker once it is let
-    /// go.
+    /// only what it cares to say. Kept when the worker is let go, as
+    /// the files it wrote are ([`Self::let_go`]).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub written: BTreeMap<String, BTreeMap<String, u64>>,
     /// Whether the quest is shared only as one above another shared quest,

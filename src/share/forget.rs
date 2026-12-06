@@ -166,25 +166,28 @@ impl Ledger {
         }
     }
 
-    /// Whether the ledger names one of `machines`: as sharing the quest
-    /// or reading it, or by a copy it was sent ([`Ledger::sent`]), one
-    /// it said it held ([`Ledger::held_by`]) or bytes it wrote
-    /// ([`Ledger::written`]).
+    /// Whether the ledger names one of `machines` in what letting it
+    /// go drops ([`Self::let_go`]): as sharing the quest or reading
+    /// it, or by a copy it was sent ([`Ledger::sent`]) or one it said
+    /// it held ([`Ledger::held_by`]). The bytes it wrote
+    /// ([`Ledger::written`]) name none, since they stay.
     #[must_use]
     pub fn names_one_of(&self, machines: &BTreeSet<String>) -> bool {
         let named = self.theirs.keys().chain(self.read.keys());
-        let named = named.chain(self.sent.keys()).chain(self.held_by.keys());
-        named
-            .chain(self.written.keys())
-            .any(|machine| machines.contains(machine))
+        let mut named = named.chain(self.sent.keys()).chain(self.held_by.keys());
+        named.any(|machine| machines.contains(machine))
     }
 
     /// Lets go of `machines`, which the realm has let go of for good, as
     /// sharing the quest or reading it, with the copies each was sent
-    /// ([`Ledger::sent`]), those each said it held ([`Ledger::held_by`])
-    /// and the bytes each wrote ([`Ledger::written`]), so a machine that
-    /// takes a name let go starts with none of them, then forgets each
-    /// file deleted that every machine left holds deleted. Answers
+    /// ([`Ledger::sent`]) and those each said it held
+    /// ([`Ledger::held_by`]), so a machine that takes a name let go
+    /// starts with none of them, then forgets each file deleted that
+    /// every machine left holds deleted. The bytes each wrote
+    /// ([`Ledger::written`]) stay, as the files do: they say a README
+    /// is a worker's word, which no machine is given a quest through,
+    /// and they count against what a machine of that name may write,
+    /// so letting a name go and linking again buys no room. Answers
     /// whether any was named ([`Self::names_one_of`]).
     pub fn let_go(&mut self, machines: &BTreeSet<String>) -> bool {
         if !self.names_one_of(machines) {
@@ -194,8 +197,6 @@ impl Ledger {
         self.read.retain(|machine, _| !machines.contains(machine));
         self.sent.retain(|machine, _| !machines.contains(machine));
         self.held_by
-            .retain(|machine, _| !machines.contains(machine));
-        self.written
             .retain(|machine, _| !machines.contains(machine));
         self.readme_alone
             .retain(|machine| !machines.contains(machine));

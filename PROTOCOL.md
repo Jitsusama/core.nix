@@ -3327,9 +3327,11 @@ record alone, and go with the file once this machine holds it no
 longer, and with the worker once the realm lets it go for good,
 whether or not it ever said what it holds; what a worker says of its
 version can only have a copy read as its writing, never as behind.
-What this machine keeps of the copies a worker last said it held,
-and of the bytes that worker wrote, goes with the worker then too,
-so a machine that later takes its name starts with neither.
+What this machine keeps of the copies a worker last said it held
+goes with the worker then too, so a machine that later takes its
+name starts with none. The bytes that worker wrote stay counted,
+as the files do: they say a README is a worker's word, and count
+against what a machine of that name may write.
 A copy older than the eight is read as the worker's writing, as is
 one a carry gave the worker rather than its own ask. One written
 apart from this
