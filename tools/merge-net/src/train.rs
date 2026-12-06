@@ -944,11 +944,9 @@ fn next_turn(
     splitting: &mut Splitting,
     waits: &mut pulls::Waits,
 ) -> Next {
-    // A stand-in for the red: each wait asks a git that does nothing.
-    let unasked = |_: &[&str]| Ok(String::new());
     if falls_again(root) {
         say!("merge-net: a fall left no trace, so the train starts no run until one is kept");
-        waits_unsaid(root, &unasked, ride.pause);
+        waits_unsaid(root, ride.git, ride.pause);
         return Next::Again;
     }
     let waiting = riders(root);
@@ -956,7 +954,7 @@ fn next_turn(
         say!("merge-net: no one waits on the train");
         return Next::Ends;
     }
-    if waits_while_held(root, &unasked, ride.held) {
+    if waits_while_held(root, ride.git, ride.held) {
         return Next::Again;
     }
     (ride.go_on)();
@@ -973,7 +971,7 @@ fn next_turn(
         // Riders left waiting on GitHub are asked again after a pause,
         // rather than at once and over again while it can't answer.
         if aboard.waited {
-            waits_unsaid(root, &unasked, ride.pause);
+            waits_unsaid(root, ride.git, ride.pause);
         }
         return Next::Again;
     }
