@@ -16,7 +16,8 @@
 #
 # Each refresh also says to the machine's realm, as its GitHub receptor, how
 # many open changes the owners declared for that realm hold, how many ask
-# the declared login's review and which, each as owner/name#N. A sound read
+# the declared login's review and which, each as owner/name#N, followed by
+# @login where a person's login wrote it. A sound read
 # names those owners too, so mycelium can clear what it kept; a failed read
 # names neither (src/receptor.rs). The login and the owners come from here
 # alone, never from a file repos reads, and a machine declaring no realm or
