@@ -110,6 +110,10 @@ impl World {
             .args(args)
             .env("PATH", path)
             .env_remove("JOURNAL_STREAM")
+            // Bare words wherever the tests run, since the cases compare
+            // whole lines and a shell asking for ink would mark them; no
+            // ink is asked over any asking for it.
+            .env("NO_COLOR", "1")
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()

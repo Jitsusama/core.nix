@@ -11,7 +11,8 @@
   still answers within nine seconds; that an account's first 16 nodes are asked and the rest
   named, a linked socket or node folder never asked, at most 64 machines named and those past
   them counted once each, machines whose calls go unseen named together in one line a
-  kind, all 64 kept in it, a name kept to a host name's letters, a mistyped flag refused
-  while --verbose isn't, and under --json no caution is said in words; and that calls-heard's
+  kind, all 64 kept in it, a name kept to a host name's letters opening with a letter or digit
+  and a call under no name still counted, a mistyped flag refused while --verbose isn't, and
+  under --json no caution is said in words; and that calls-heard's
   ready line reads calls-heard: ready in N ms
 ''
