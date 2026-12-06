@@ -435,7 +435,9 @@ pub fn unsay(told: &mut Told, tell: &Tell) {
 /// night's pause is otherwise read at 09:00 as idle since before 18:00.
 pub fn watch(sessions: &[Quiet], told: &mut Told, now: i64) {
     let gone = told.gone(sessions, now);
-    told.spells.retain(|session, _| !gone.contains_key(session));
+    // REDMUT: a spell told is kept only of one read now
+    told.spells
+        .retain(|session, _| sessions.iter().any(|s| &s.session == session));
     told.woken.retain(|session, _| !gone.contains_key(session));
     told.turns.retain(|session, _| !gone.contains_key(session));
     let mut notes = Vec::new();
