@@ -27,7 +27,9 @@ pub(super) const AHEAD_AT_MOST: i64 = 5 * 60;
 /// `QUIET_AT_MOST` that is parked or isn't `running`. A parked session is
 /// told its findings as findings, which start no turn, so one parked all
 /// day reads none of them: 7QEY1S's, parked from 00:31 on 18 November,
-/// went late.
+/// went late. A line naming no address names no owner, so it is none
+/// that could be gone: read as one, it was flagged to the watcher each
+/// day.
 pub fn owners(
     owners: &BTreeMap<String, String>,
     ledger: &[Entry],
@@ -41,6 +43,7 @@ pub fn owners(
         .filter_map(|e| e.owner.as_ref());
     owners
         .values()
+        .filter(|address| !address.trim().is_empty())
         .chain(holding)
         .filter(|address| silent(address, presences, &running, now))
         .cloned()
@@ -346,11 +349,15 @@ mod tests {
             &holders::tests::known(),
         );
         ledger[0].owner = Some("UNIT01".to_owned());
-        let gone = owners(&named(), &ledger, &presences, running, now);
+        // A line naming no address names nobody who could be gone.
+        let mut lines = named();
+        lines.insert("hour:apps:call".to_owned(), " ".to_owned());
+        let gone = owners(&lines, &ledger, &presences, running, now);
         assert_eq!(
             gone.iter().map(String::as_str).collect::<Vec<_>>(),
             ["DEAD01", "GONE01", "PARKED", "UNIT01"],
-            "an owner that can't answer was kept, or one that can was taken"
+            "an owner that can't answer was kept, or one that can was taken, or a line \
+             naming nobody was read as an owner gone"
         );
     }
 

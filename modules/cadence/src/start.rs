@@ -76,6 +76,8 @@ pub fn revive(
     let seen = seen(mesh, now);
     let windows = windows();
     let node = node_holders(revive::realm_of(&reviving.restart));
+    // The kit's reader, whose name a session's record gives as its machine.
+    let here = terminal_kit::environment::machine();
     let mut said = Vec::new();
     let mut told = Vec::new();
     let mut stranded = Vec::new();
@@ -100,7 +102,7 @@ pub fn revive(
             held(&s.session, counts)
         });
         let named = hold.names();
-        let cwd = match revive::judge(s, quest.as_ref(), is_pi, named) {
+        let cwd = match revive::judge(s, quest.as_ref(), is_pi, named, &here) {
             Verdict::Died { cwd } => cwd,
             Verdict::Stranded(why) => {
                 // Said once an hour, gathered for each peer as starts are,

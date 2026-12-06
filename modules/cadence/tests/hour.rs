@@ -1137,6 +1137,11 @@ fn only_a_look_by_hand_reads_the_owner_lines_the_settings_keep() {
         "a run that sends, handed no owner line, laid by the file its settings keep: \
          {said}\n{ledger}"
     );
+    assert!(
+        said.contains("was handed no owner line, so it lays by none")
+            && said.contains("owners.txt keeps 1:"),
+        "a run that sends by no owner line, while the settings keep one, didn't say so: {said}"
+    );
     fs::remove_file(config.join("owners.txt")).expect("the kept lines gone");
     fs::create_dir(config.join("owners.txt")).expect("a folder where the lines were");
     let looked = hour(account.path(), &[]);
