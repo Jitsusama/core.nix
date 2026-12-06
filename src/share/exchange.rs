@@ -1915,6 +1915,9 @@ pub struct Exchange {
     /// while it was refused passed over what wasn't taken up, and isn't
     /// said again until it changes.
     refused_holds: BTreeMap<String, BTreeMap<String, State>>,
+    /// The files sent as deleted that went here since the last look, by
+    /// quest, said at the next ([`Self::says_deleted_whole`]).
+    deleted_whole: BTreeMap<String, Deleted>,
     /// What this end asks for of quests refused before and taken up since,
     /// said with the next look that stands or the next Shares heard, so a
     /// look that fails loses none of it: their Holds is heard only once.
@@ -2477,6 +2480,7 @@ impl Exchange {
             ended_said: BTreeSet::new(),
             unnamed: Unnamed::default(),
             refused_holds: BTreeMap::new(),
+            deleted_whole: BTreeMap::new(),
             above_again: true,
             named: BTreeSet::new(),
             worker: false,
@@ -4448,12 +4452,15 @@ impl Exchange {
     /// quest's files in its turn ([`Self::ask_in_turn`]), even where a
     /// quest's look fails, so one quest never stops every other's turns,
     /// and each outbox file passed over that the node's list now names
-    /// ([`Self::outbox_again`]).
+    /// ([`Self::outbox_again`]). It first says in the log the files
+    /// sent as deleted that went here since the last look
+    /// ([`Self::says_deleted_whole`]).
     ///
     /// # Errors
     ///
     /// Where the look fails and no file was asked for in its turn.
     pub fn look(&mut self) -> io::Result<Vec<Say>> {
+        self.says_deleted_whole();
         // What a worker said of a quest given it since is asked for with
         // the turns, so a look that fails loses none of it.
         let mut turns = self.hear_ungiven_holds();
@@ -6951,8 +6958,10 @@ impl Exchange {
         let quest = self.quest(id, &held.ledger);
         let mut took = Took::default();
         let each = self.held_each(id, files, wants, &mut held, &quest, &mut took);
-        // Said where a file failed too, as what was deleted before it is.
-        self.says_deleted(id, took.deleted);
+        // Said where a file failed too, as what was deleted before it
+        // is, and before the ledger is kept, so that one that can't
+        // be written leaves the line said.
+        self.says_deleted(id, &took.deleted);
         // Kept once for the whole Holds, rather than once a file: each
         // keep writes the whole ledger, which runs to megabytes for a
         // quest of thousands of files, so keeping once a file held the
@@ -6964,27 +6973,48 @@ impl Exchange {
         each
     }
 
-    /// Says in the log that `deleted` of quest `id`'s files, each held
-    /// here, were deleted here because the other end said it holds
-    /// them deleted, and nothing where none was: one line for all a
-    /// Holds named, so files lost to another machine's word can be
-    /// traced to the machine and the moment without a line a file.
-    fn says_deleted(&self, id: &str, deleted: usize) {
-        if deleted == 0 {
+    /// Says in the log what of quest `id`'s files, each one that was
+    /// here, went because the other end said it holds them deleted,
+    /// and nothing where none did: one line for all a Holds named, so
+    /// files lost to another machine's word can be traced to the
+    /// machine, the moment and the folders without a line a file.
+    /// The folders are that end's words, so [`DELETED_UNDER`] are
+    /// named and the rest counted.
+    fn says_deleted(&self, id: &str, deleted: &Deleted) {
+        if deleted.files == 0 {
             return;
         }
-        let files = if deleted == 1 { "file" } else { "files" };
+        let files = if deleted.files == 1 { "file" } else { "files" };
+        let named: Vec<&str> = (deleted.under.iter().take(DELETED_UNDER))
+            .map(String::as_str)
+            .collect();
+        let more = match deleted.under.len() - named.len() {
+            0 => String::new(),
+            more => format!(" and {more} more"),
+        };
         said!(
-            "deleted {deleted} {files} of {id} here at the word of {}, which holds each \
-             deleted",
+            "deleted {} {files} of {id} here, under {}{more}, at the word of {}, which \
+             holds each deleted",
+            deleted.files,
+            named.join(", "),
             self.other
         );
     }
 
+    /// Says, a line a quest, the files sent as deleted that went here
+    /// since the last look ([`Self::says_deleted`]). A file asked for
+    /// that went before it was sent comes so, one file a frame, and a
+    /// folder swept while its files cross would say a line a file.
+    fn says_deleted_whole(&mut self) {
+        for (id, deleted) in std::mem::take(&mut self.deleted_whole) {
+            self.says_deleted(&id, &deleted);
+        }
+    }
+
     /// Settles each of `files` the other end holds against `held`, as
     /// [`Self::held_into`] does, saying in `took` whether the ledger
-    /// holds anything new to keep and how many files held here were
-    /// deleted at the other end's word.
+    /// holds anything new to keep and which files that were here went
+    /// at the other end's word.
     fn held_each(
         &mut self,
         id: &str,
@@ -7064,8 +7094,14 @@ impl Exchange {
                     // from a record waiting to move aside, which isn't the
                     // shared one, nothing is deleted.
                     if !(held.ledger.aside && shared.place == Place::Record) {
+                        // Counted by the disk: the ledger still holds
+                        // each file of a scratch folder taken away
+                        // whole, and no word takes those away.
+                        let here = matches!(quest.seen_of(&shared), Ok(Some(_)));
                         quest.write(&shared, None, None)?;
-                        took.deleted += usize::from(ours.hash.is_some());
+                        if here {
+                            took.deleted.took(&key);
+                        }
                     }
                     let entry = Entry {
                         hash: None,
@@ -7978,6 +8014,27 @@ impl Exchange {
         }
     }
 
+    /// Writes what was sent whole of file `key` of quest `id`, as
+    /// [`Quest::write`] does. One sent as deleted that is here goes at
+    /// the other end's word, so it is counted, by the disk as a Holds'
+    /// are ([`Self::held_each`]), to say at the next look
+    /// ([`Self::says_deleted_whole`]).
+    fn write_whole(
+        &mut self,
+        (id, key): (&str, &str),
+        (quest, shared): (&Quest, &Shared),
+        body: Option<&[u8]>,
+        mode: Option<u32>,
+    ) -> io::Result<Option<super::ledger::Seen>> {
+        let goes = body.is_none() && matches!(quest.seen_of(shared), Ok(Some(_)));
+        let written = quest.write(shared, body, mode)?;
+        if goes {
+            let deleted = self.deleted_whole.entry(id.to_owned());
+            deleted.or_default().took(key);
+        }
+        Ok(written)
+    }
+
     /// Takes a whole file as [`Self::take_file`] does, asking for nothing.
     fn take_whole(
         &mut self,
@@ -8037,9 +8094,7 @@ impl Exchange {
             Whole::As(Settled::Merge(_) | Settled::Beside) if !self.settles() => None,
             Whole::As(Settled::Take) => {
                 self.ends_by_worker((id, key), &mut held, body)?;
-                let written = quest.write(&shared, body, mode)?;
-                // A file sent as deleted is one more taken at its word.
-                self.says_deleted(id, usize::from(body.is_none() && ours.hash.is_some()));
+                let written = self.write_whole((id, key), (&quest, &shared), body, mode)?;
                 self.counts(&mut held.ledger, &quest, &shared.path);
                 if is_journey(&shared) {
                     let text = body.map(|body| String::from_utf8_lossy(body).into_owned());
@@ -8862,8 +8917,36 @@ enum Whole {
 struct Took {
     /// Whether the ledger holds anything new to keep.
     changed: bool,
-    /// How many files held here were deleted at the other end's word.
-    deleted: usize,
+    /// The files that were here and went at the other end's word.
+    deleted: Deleted,
+}
+
+/// How many folders a line of files deleted at another machine's word
+/// names ([`Exchange::says_deleted`]).
+const DELETED_UNDER: usize = 8;
+
+/// Files of one quest that were on this machine and went because the
+/// other end said it holds them deleted.
+#[derive(Default)]
+struct Deleted {
+    /// How many went.
+    files: usize,
+    /// The folders they went from: the record or the scratch, and
+    /// the folder of it a file was in or under, where it was in one.
+    under: BTreeSet<String>,
+}
+
+impl Deleted {
+    /// Counts file `key` as gone.
+    fn took(&mut self, key: &str) {
+        self.files += 1;
+        let mut names = key.split('/');
+        let folder = match (names.next(), names.next(), names.next()) {
+            (Some(place), Some(folder), Some(_)) => format!("{place}/{folder}"),
+            (place, ..) => place.unwrap_or_default().to_owned(),
+        };
+        self.under.insert(folder);
+    }
 }
 
 /// Refuses file `key` of quest `id` where `body`, what was sent of it,
