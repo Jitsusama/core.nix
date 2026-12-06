@@ -1780,8 +1780,9 @@ fn holding(turn: &fs::File, about: &str) {
         .and_then(|()| turn.write_all_at(words.as_bytes(), 0));
 }
 
-/// Whether another holds `file` as its own, as a turn's holder or a
-/// waiting run's mark is held: a shared lock on it, a look, is refused.
+/// Whether another holds `file` as its own, as a turn's holder, a
+/// waiting run's mark or a relay's way is held: a shared lock on it, a
+/// look, is refused.
 /// `file` is one opened for this look alone, holding no lock of its own,
 /// since one found free is locked to find it so and unlocked here rather
 /// than left to the close, as [`locked_elsewhere`] does and for its
@@ -5207,7 +5208,7 @@ fn held(path: &Path) -> bool {
 /// lock let go only by closing would stay until then, and the next to
 /// ask would read a lender that stopped as running. A lock that can't be
 /// asked answers as not held, as it always has.
-pub fn locked_elsewhere(file: &fs::File) -> bool {
+fn locked_elsewhere(file: &fs::File) -> bool {
     match file.try_lock() {
         Ok(()) => {
             // Nothing more to do where the unlock fails: the close that
