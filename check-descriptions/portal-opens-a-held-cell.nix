@@ -8,8 +8,10 @@
   join's own last words and every other end by its code, runs a record's words only on the
   node's own sign and never in part, says a machine out of reach as not answering, floats a
   finder over the cell by the leader's f that lists the cells answering what's typed with the
-  chosen one's own lines and opens the one chosen in the window's place, gives its line way in
-  one order as the window narrows with the mode never drawn over, and refuses a name no cell
+  chosen one's own lines and opens the one chosen in the window's place, goes on by the
+  leader's n to the next cell that needs Joel and back by its b to the cell shown before with
+  the keys kept, types no key still held from asking into the cell it opens, gives its line way
+  in one order as the window narrows with the mode never drawn over, and refuses a name no cell
   or several answer to, a node that isn't answering or says nothing, and a line with no
   terminal
 ''
