@@ -192,6 +192,7 @@ fn lean(session: &Session, machine: &str, standing: Option<&str>) -> Value {
     put("step", session.step.as_deref().into());
     put("quest", session.quest.as_deref().into());
     put("started_by", session.started_by.as_deref().into());
+    put("made_by", json_of(&session.made_by));
     put("orchestrated_by", session.orchestrated_by.as_deref().into());
     put("wants", json_of(&session.wants));
     put("doing", json_of(&session.doing));

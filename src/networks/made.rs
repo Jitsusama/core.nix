@@ -790,7 +790,10 @@ fn goes_by(session: &Value, said: &str) -> bool {
 /// Who asked for `session`'s cell, as its record names them: a cell by
 /// an address none the session goes by, as no cell asks for itself, or
 /// the person. What the record says that reads as no maker is none, so
-/// a later build's shape costs the cell this word alone.
+/// a later build's shape costs the cell this word alone. It is read
+/// out of a value already made, which keeps the last of a key said
+/// twice: the record is a node's own writing, from a session it read
+/// key by key, and a node writes no key twice.
 fn made_by(session: &Value) -> Option<Box<Maker>> {
     let maker = Maker::or_none(&session["made_by"]).ok().flatten()?;
     match &maker {

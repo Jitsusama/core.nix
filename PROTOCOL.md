@@ -7190,8 +7190,9 @@ names none now, never that nobody asked. A record's `made_by` that a
 reader can't read is read as none, as a line's is, and only what a
 line's read holds as nothing at all is a record that doesn't read, one
 said twice among them. `mycelium sessions` prints it with the record,
-and the networks' `cell` record says it from its session's (the
-records, above). No command gives a start one yet. It is no kin of
+and the networks' `cell` record says it from its session's (The
+Daemon Interface, below). No command gives a start one yet. It is no
+kin of
 `made-by`, the file in which a machine keeps the machine that made
 it: that name is as good as the way in that proved it, and `given`
 and the ways passed on rest on it, where `made_by` is an asker's word
@@ -10421,9 +10422,13 @@ takes no starter from this node's book, which can't say which of them
 it started), `made_by` (who its session's record says asked for its
 cell: `{"cell": ADDRESS}`, only as an address other than its own, or
 `"person"`; the asker's own word as a start's `made_by` is, which
-nothing proves, so it is there to be drawn and never weighed, and one
+nothing proves, so it is there to be drawn and never weighed: a
+reader may meet one naming a cell no record is of, or cells that each
+name the other, and is to draw what it can and rest nothing on it; one
 left out says only that this node's record names none, not that nobody
-asked),
+asked, and it comes to a living cell and leaves one as its session's
+record's does, so it is among the fields that change while a cell
+lives),
 `plan`, `cwd`, the
 `trees` it holds, the folders it `shares`, a machine's or a
 receptor's `state`, a machine's `busy` and the sessions it `runs`, a
