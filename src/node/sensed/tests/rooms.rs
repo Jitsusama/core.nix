@@ -446,25 +446,29 @@ async fn a_room_is_told_of_a_source_the_table_says_as_of_changes() {
         "threads/harbour/rooms/C0123ABCD/1796497200.000200",
     );
     let dir = tempfile::tempdir().expect("a folder");
+    // A field named as a change's state is, which here is the
+    // source's own word and ends nothing.
     let table = json!({"open": ["threads/harbour"], "sources": {"threads": {
         "units": [[["harbour"], ["rooms"], "id"], [["harbour"], ["rooms"], "id", "stamp"]],
-        "fields": {"latest": "stamp", "replies": "count"},
+        "fields": {"latest": "stamp", "replies": "count", "state": ["open", "closed"]},
     }}});
     let shared = asked_under(dir.path(), &table);
     let tray = &shared.sensing.tray;
     tray.stand(&one(&[room]), 1_000);
-    let said = json!({"unit": thread, "fields": {"latest": "1796497260.000300", "replies": 2}});
+    let fields = json!({"latest": "1796497260.000300", "replies": 2, "state": "closed"});
+    let said = json!({"unit": thread, "fields": fields});
     let taken = tray.found("threads", &[said], 2_000);
     assert_eq!(taken.map(|found| found.moved), Ok(1), "its line is held");
 
     let answer = asks_of(&shared, "threads", &[room], 0);
 
-    let fields = json!({"latest": "1796497260.000300", "replies": "2"});
+    let fields = json!({"latest": "1796497260.000300", "replies": "2", "state": "closed"});
     let line = [json!({"unit": thread, "fields": fields})];
     assert!(
         matches!(&answer, Ok(Response::RoomSensed { lines, .. }) if lines[..] == line),
         "a unit of a source the table says is told as the file at rest says it, and as \
-         that source's own reader says a line, which holds no `ends`: {answer:?}"
+         that source's own reader says a line, which holds no `ends` and every field \
+         whole, one named state among them: {answer:?}"
     );
     let why = refused(&shared, "threads", &[room, TERN]);
     assert!(

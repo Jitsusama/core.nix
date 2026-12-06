@@ -8,11 +8,14 @@ a module of `tests.rs` that shares its helpers:
   helpers of `rooms.rs` and `refusals.rs`. Each room past its own
   share is said once an hour, whatever another asks, apart from the
   rooms' bound, for sixteen rooms an hour at most, the sixteenth
-  said as the last. The rooms' bound's line names the sixteen rooms
-  that ask of most and counts the rest, and says how many the ask
-  named and how many of its room's it would take the place of. An
-  ask refused leaves its room's last of that source standing, and
-  that lapses five minutes from when it was asked.
+  said as the last, and a seventeenth once that hour passed. A
+  room past its share and the rooms' bound at once is told its
+  share. The rooms' bound's line names the sixteen rooms that ask
+  of most and counts the rest, and either bound's says how many
+  of the ask's units are open to a room, each once, and how many
+  of its room's it would take the place of. An ask refused leaves
+  its room's last of that source standing, and that lapses five
+  minutes from when it was asked.
 - `links.rs`: whose link makes a machine a room a node answers, on
   the helpers of `rooms.rs`. A machine only a link another process
   carries reaches is told and kept nothing. A room a link the node

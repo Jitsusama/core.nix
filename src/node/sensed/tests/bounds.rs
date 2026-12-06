@@ -9,6 +9,10 @@ use super::refusals::{SHARE, said_of, terns};
 use super::rooms::{asked_by_its_link, asked_under, asks_as, told_to};
 use super::*;
 
+/// A repository whose changes the table of `asked_by_its_link`
+/// shuts to a room.
+const SKIFF: &str = "changes/git.example/jsama/skiff";
+
 /// A unit of the source `threads` that [`of_two_sources`] opens.
 const THREAD: &str = "threads/harbour/rooms/C0123ABCD";
 
@@ -83,19 +87,23 @@ async fn each_room_past_its_share_is_said_once_an_hour_whatever_another_asks() {
     assert_eq!(said("wren"), 2, "and an hour after it was, it is");
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn the_sixteenth_room_past_its_share_in_an_hour_is_said_as_the_last() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = of_two_sources(dir.path());
     let rooms = reached(&shared, 17);
     let many = terns(1024);
     let many: Vec<&str> = many.iter().map(String::as_str).collect();
-    let before = crate::lines::said().len();
-
-    for room in &rooms {
+    // `room` asks of a thread, then of 1,024 changes, past its share.
+    let refused = |room: &str| {
         asks_as(&shared, room, "threads", &[THREAD], 0).expect("it asks of one thread");
         let why = asks_as(&shared, room, "changes", &many, 0);
         assert_eq!(why.expect_err("one too many"), SHARE);
+    };
+    let before = crate::lines::said().len();
+
+    for room in &rooms {
+        refused(room);
     }
 
     let said = said_of(before, "asked what a room senses");
@@ -113,6 +121,40 @@ async fn the_sixteenth_room_past_its_share_in_an_hour_is_said_as_the_last() {
     assert!(
         !said[14].contains("the last of them"),
         "which no line before it says: {said:?}"
+    );
+    tokio::time::advance(Duration::from_secs(60 * 60)).await;
+    refused(&rooms[16]);
+    let said = said_of(before, "asked what a room senses");
+    assert!(
+        said.len() == 17 && said[16].contains("room17") && !said[16].contains("the last"),
+        "the sixteen are an hour's and not a run's: once that hour passed the \
+         seventeenth is said, though none of the sixteen asked again: {said:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_room_past_its_share_and_the_rooms_bound_at_once_is_told_its_share() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = of_two_sources(dir.path());
+    let many = terns(1024);
+    let many: Vec<&str> = many.iter().map(String::as_str).collect();
+    for room in ["wren", "heron", "dipper", "plover"] {
+        told_to(&shared, room, &many, 0);
+    }
+    let before = crate::lines::said().len();
+
+    let why = asks_as(&shared, "wren", "threads", &[THREAD], 0).expect_err("one too many");
+
+    assert_eq!(
+        why, SHARE,
+        "a room's own share is judged first, so the rooms' bound is told only to a room \
+         within its share, and its words say nothing of the others until they hold \
+         three quarters of it"
+    );
+    let said = said_of(before, "wren asked");
+    assert!(
+        said.len() == 1 && said[0].contains("it would ask of 1025") && !said[0].contains("heron"),
+        "and the log says it as one room's, naming no other: {said:?}"
     );
 }
 
@@ -147,7 +189,7 @@ async fn the_rooms_bound_names_the_sixteen_rooms_that_ask_of_most_and_counts_the
 }
 
 #[tokio::test]
-async fn the_rooms_bound_says_what_the_ask_named_and_whose_place_it_would_take() {
+async fn the_rooms_bound_says_what_of_the_ask_is_open_and_whose_place_it_would_take() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     let many = terns(1024);
@@ -157,20 +199,24 @@ async fn the_rooms_bound_says_what_the_ask_named_and_whose_place_it_would_take()
     }
     told_to(&shared, "plover", &many[..1018], 0);
     told_to(&shared, "siskin", &many[..2], 0);
+    // Ten changes open to a room, one of them named twice, and one
+    // shut to it.
+    let mut asked = many[..10].to_vec();
+    asked.extend([many[0], SKIFF]);
     let before = crate::lines::said().len();
 
-    asks_as(&shared, "siskin", "changes", &many[..10], 0).expect_err("six too many");
+    asks_as(&shared, "siskin", "changes", &asked, 0).expect_err("four too many");
 
     let said = said_of(before, "siskin asked");
     assert!(
         said.len() == 1
             && said[0].contains(
-                "they would ask of 4100 with the 10 of this ask in place of 2, and ask \
-                 of: dipper 1024, heron 1024, wren 1024, plover 1018, siskin 2;"
+                "they would ask of 4100 with this ask's 10 open to a room in place of 2, \
+                 and ask of: dipper 1024, heron 1024, wren 1024, plover 1018, siskin 2;"
             ),
-        "the line says how many the ask named and how many of its room's it would \
-         take the place of, so its total and its list can be held against each \
-         other: {said:?}"
+        "the line says how many of the ask's units are open to a room, each once, and \
+         how many of its room's it would take the place of, so its total and its \
+         list can be held against each other: {said:?}"
     );
 }
 
@@ -183,6 +229,7 @@ async fn an_ask_refused_leaves_its_rooms_last_of_that_source_standing_until_it_l
     asks_as(&shared, "wren", "threads", &[THREAD], 0).expect("it asks of one thread");
     told_to(&shared, "wren", &many[..1023], 0);
     tokio::time::advance(Duration::from_secs(299)).await;
+    let before = crate::lines::said().len();
 
     let why = asks_as(&shared, "wren", "changes", &many, 0).expect_err("one too many");
 
@@ -190,6 +237,15 @@ async fn an_ask_refused_leaves_its_rooms_last_of_that_source_standing_until_it_l
         why, SHARE,
         "a room's ask of a source it asks of already is past its share by what it asks \
          of its others"
+    );
+    let said = said_of(before, "wren asked");
+    assert!(
+        said.len() == 1
+            && said[0].contains(
+                "it would ask of 1025 with this ask's 1024 open to a room in place of 1023;"
+            ),
+        "and the log says a room's own share with the same counts as the rooms' \
+         bound: {said:?}"
     );
     let asked = [
         line(5, json!({"draft": "no"})),
