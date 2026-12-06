@@ -382,9 +382,118 @@ fn relative(root: &Path, path: &Path) -> Option<String> {
     Some(names?.join("/"))
 }
 
+/// For tests: a file or folder shut to every user, as one a seat made
+/// for itself alone is to a node that runs as another.
+#[cfg(test)]
+pub(crate) mod shut {
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+    use std::path::{Path, PathBuf};
+
+    /// A path shut, given the bits it had again once this is dropped, so
+    /// the folder a test made it in can be taken away.
+    pub struct Shut {
+        path: PathBuf,
+        mode: u32,
+    }
+
+    impl Shut {
+        /// Shuts `path`, or nothing where whoever runs the test reads
+        /// past permissions, as root does, and so can't be shut out.
+        pub fn at(path: &Path) -> Option<Self> {
+            let had = fs::metadata(path).expect("the path is there");
+            let shut = Self {
+                path: path.to_owned(),
+                mode: had.permissions().mode() & 0o7777,
+            };
+            fs::set_permissions(path, fs::Permissions::from_mode(0)).expect("shut");
+            let read = if had.is_dir() {
+                fs::read_dir(path).is_ok()
+            } else {
+                fs::read(path).is_ok()
+            };
+            (!read).then_some(shut)
+        }
+
+        /// Gives the path the bits it had again.
+        pub fn open(self) {
+            drop(self);
+        }
+    }
+
+    impl Drop for Shut {
+        fn drop(&mut self) {
+            let _ = fs::set_permissions(&self.path, fs::Permissions::from_mode(self.mode));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // 6 Dec, a room's node met one file a seat had made for itself alone
+    // and shared nothing of any quest for as long as it stood: a folder
+    // the walk may not list failed the whole walk, and the look with it.
+    #[test]
+    fn a_folder_that_may_not_be_listed_is_passed_over_and_the_rest_walked() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let scratch = dir.path().join("scratch");
+        let quest = Quest::new(dir.path().join("record"), dir.path().join("home"))
+            .sharing(scratch.clone(), BTreeSet::from(["notes".to_owned()]));
+        for path in [
+            "README.md",
+            "attachments/open/a.md",
+            "attachments/shut/b.md",
+            "zz-own/c.md",
+        ] {
+            write(&quest.record, path, path);
+        }
+        for path in ["notes/plan.md", "notes/shut/d.md", "notes/ttc/.git/HEAD"] {
+            write(&scratch, path, path);
+        }
+        let folders = [
+            quest.record.join("attachments/shut"),
+            quest.record.join("zz-own"),
+            scratch.join("notes/shut"),
+        ];
+        let Some(shut) = folders
+            .iter()
+            .map(|path| shut::Shut::at(path))
+            .collect::<Option<Vec<_>>>()
+        else {
+            return;
+        };
+        let mut walked = Vec::new();
+        quest
+            .each_file(&mut |shared| {
+                walked.push((shared.place, shared.path));
+                Ok(())
+            })
+            .expect("the walk passes over what it may not list");
+        walked.sort();
+        assert_eq!(
+            walked,
+            [
+                (Place::Record, "README.md".to_owned()),
+                (Place::Record, "attachments/open/a.md".to_owned()),
+                (Place::Scratch, "notes/plan.md".to_owned()),
+            ],
+            "each file it may read is still walked, in the record and the scratch"
+        );
+        // By hand: with the clones' walk failing on such a folder, as it
+        // did, this fails, and a look fails with it.
+        assert_eq!(
+            quest
+                .clones()
+                .expect("its clones are found past it")
+                .into_keys()
+                .collect::<Vec<_>>(),
+            ["notes/ttc"],
+            "and the clone beside the folder is found"
+        );
+        drop(shut);
+    }
 
     fn write(root: &Path, path: &str, text: &str) {
         let path = root.join(path);

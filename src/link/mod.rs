@@ -30444,6 +30444,132 @@ mod tests {
         );
     }
 
+    // 6 Dec, the mend of a room's unreadable file: a room whose node
+    // can't read a file it holds said it had handed over all the same,
+    // its look's failure only logged, and its home, waiting on no file,
+    // would have let the room go with the one copy of it.
+    #[tokio::test(start_paused = true)]
+    async fn a_leaving_machine_hands_over_only_once_it_can_read_all_it_holds() {
+        const KEY: &str = "record/attachments/own.txt";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let leaving = crate::declared::Declared {
+            leaves_at: Some(jiff::Timestamp::now()),
+            ..declares(false)
+        };
+        std::fs::write(
+            dir.path().join("declared.json"),
+            serde_json::to_vec(&leaving).expect("a declaration"),
+        )
+        .expect("what skiff declares is written");
+        let home = top_and_child(dir.path(), None);
+        // A seat's own file in the child, kept from skiff's node.
+        let readme = home.quests.join(CHILD).join("README.md");
+        let own = home.quests.join(CHILD).join("attachments/own.txt");
+        std::fs::create_dir_all(own.parent().expect("a file has a folder")).expect("made");
+        std::fs::write(&own, "its own\n").expect("written");
+        let Some(shut) = crate::share::tree::shut::Shut::at(&own) else {
+            return;
+        };
+        let rates = share_pace::Rates {
+            here: 1 << 30,
+            away: None,
+        };
+        let pace = share_pace::Pace::new(rates, Box::new(There));
+        let starting = Some(steering(dir.path()));
+        let (mut lines, mut far_writing) =
+            skiff_pacing_with(Memory::default(), home, pace, starting);
+        let tern = Hello {
+            releases: true,
+            ..realm("tern").hello()
+        };
+        let have = Frame::Have {
+            messages: Vec::new(),
+            living: Some(Vec::new()),
+        };
+        let mut lasting = tern_undeclared();
+        lasting.declared = Some(declares(false));
+        let lasting = Frame::Machine(Box::new(lasting));
+        says(&mut far_writing, &[Frame::Hello(tern), have, lasting]).await;
+
+        // Three keeps go by with the file kept from it, each of which
+        // would say skiff has handed over.
+        let handed = |frame: &Frame| matches!(frame, Frame::HandedOver);
+        let mut keeps = 0;
+        let heard = heard_at_length(&mut lines, |frame| {
+            keeps += usize::from(matches!(frame, Frame::Machine(_)));
+            keeps == 4
+        })
+        .await;
+        assert!(
+            !heard.iter().any(handed),
+            "skiff said it had handed over holding a file it can't read: {heard:?}"
+        );
+        assert!(
+            heard.iter().any(|frame| names(frame, CHILD)),
+            "while it shares the quest all the same: {heard:?}"
+        );
+        // Why reaches whoever would let skiff go: only an end that
+        // dialled through a program releases, and what the end it dialled
+        // says in its log is passed on into its own (`dial::carried`).
+        let path = own.to_str().expect("a path in words");
+        let said: Vec<String> = crate::lines::said()
+            .into_iter()
+            .filter(|line| line.contains("handed over"))
+            .collect();
+        assert_eq!(said.len(), 1, "why is said once over three keeps: {said:?}");
+        assert!(
+            said[0].contains(CHILD) && said[0].contains(path) && said[0].contains("tern"),
+            "naming the quest, the path and the end not told: {said:?}"
+        );
+
+        // The file is given its bits, and something is heard to change
+        // in the quest: skiff says it holds the file, and only then that
+        // it has handed over.
+        shut.open();
+        std::fs::write(&readme, format!("---\nparent: {TOP}\n---\n# Child, on\n"))
+            .expect("its README written");
+        let heard = heard_at_length(&mut lines, handed).await;
+        let holds = |frame: &Frame| {
+            matches!(frame, Frame::Share(Say::Holds { quest, files })
+                if quest == CHILD && files.contains_key(KEY))
+        };
+        assert!(
+            heard.iter().take_while(|frame| !handed(frame)).any(holds),
+            "skiff said it holds the file before it said it had handed over: {heard:?}"
+        );
+    }
+
+    /// The frames the other end says over `lines`, up to and with the
+    /// first `last` takes, however far the link's clock runs meanwhile:
+    /// minutes of it go by between a machine's keeps. The guard against
+    /// a hang is kept by a thread, on the machine's own clock.
+    async fn heard_at_length(
+        lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        mut last: impl FnMut(&Frame) -> bool,
+    ) -> Vec<Frame> {
+        let (late, mut guard) = oneshot::channel();
+        std::thread::spawn(move || {
+            std::thread::sleep(PATIENCE);
+            let _ = late.send(());
+        });
+        let mut heard = Vec::new();
+        loop {
+            let line = tokio::select! {
+                line = lines.next_line() => line.expect("the pipe reads"),
+                _ = &mut guard => None,
+            };
+            let Some(line) = line else {
+                panic!("the other end never said it: {heard:?}");
+            };
+            let frame = serde_json::from_str::<Frame>(&line).expect("a frame");
+            let done = last(&frame);
+            heard.push(frame);
+            if done {
+                return heard;
+            }
+        }
+    }
+
     /// tern as it measures itself, ready, declaring nothing of itself.
     fn tern_undeclared() -> Machine {
         let mut tern = facts::measure("tern", &facts::Sources::nowhere());

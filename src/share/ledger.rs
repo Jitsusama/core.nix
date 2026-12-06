@@ -240,6 +240,10 @@ pub struct Scan {
     pub changed: Vec<String>,
     /// Whether the ledger holds something new of any file, to be kept.
     pub is_new: bool,
+    /// Stands in, for the tests alone, until the scan tells of what it
+    /// passed over.
+    #[cfg(test)]
+    pub unread: Vec<String>,
 }
 
 impl Ledger {
@@ -1214,6 +1218,126 @@ mod tests {
         let path = quest.record.join(path);
         fs::create_dir_all(path.parent().expect("a file has a folder")).expect("its folder made");
         fs::write(path, text).expect("the file written");
+    }
+
+    // 6 Dec: a room's node, which reads its seats' quests as another
+    // user, met one file a seat had made for itself alone, and each look
+    // failed whole for as long as it stood, so no quest of the room's
+    // reached home. A scan that stopped at such a path would, had it gone
+    // on, also have taken every file under a folder it couldn't list as
+    // deleted, and said so to every machine.
+    #[test]
+    fn a_scan_passes_over_what_it_may_not_read_and_takes_none_of_it_as_gone() {
+        use super::super::tree::shut::Shut;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let quest = quest(dir.path());
+        let mut ledger = Ledger::default();
+        for path in [
+            "README.md",
+            "attachments/open/a.md",
+            "attachments/shut/b.md",
+            "attachments/c.md",
+            "plans/PLAN-20261026-IZH11J.md",
+            "own/notes.txt",
+        ] {
+            write(&quest, path, "one");
+        }
+        ledger.scan(&quest, "skiff").expect("scanned");
+        let held = ledger.files.clone();
+        // A seat changes a file and makes a new one, both for itself
+        // alone, and keeps a folder to itself; the README changes too.
+        write(&quest, "attachments/c.md", "two, and longer");
+        write(&quest, "attachments/new.md", "new");
+        write(&quest, "README.md", "two, and longer");
+        let at = |path: &str| quest.record.join(path);
+        let paths = [
+            at("attachments/shut"),
+            at("attachments/c.md"),
+            at("attachments/new.md"),
+            at("plans"),
+            at("own"),
+        ];
+        let Some(shut) = paths
+            .iter()
+            .map(|path| Shut::at(path))
+            .collect::<Option<Vec<_>>>()
+        else {
+            return;
+        };
+        let sorted = |mut keys: Vec<String>| {
+            keys.sort();
+            keys
+        };
+        let scan = ledger
+            .scan(&quest, "skiff")
+            .expect("a scan passes over what it may not read");
+        assert_eq!(
+            scan.changed,
+            ["record/README.md"],
+            "what it may read is still seen to change, and nothing else is"
+        );
+        assert_eq!(
+            sorted(scan.unread),
+            [
+                "record/attachments/c.md",
+                "record/attachments/new.md",
+                "record/attachments/shut",
+                "record/plans"
+            ],
+            "each path passed over is told, a folder as itself and not as its files, and \
+             none where nothing in it would cross, as in a folder of the quest's own"
+        );
+        assert_eq!(
+            ledger.files["record/plans/PLAN-20261026-IZH11J.md"],
+            held["record/plans/PLAN-20261026-IZH11J.md"],
+            "a document under a folder it may not list stands too"
+        );
+        // By hand: with the files under a folder it couldn't list taken
+        // as any not met are, this one is entered as deleted.
+        assert_eq!(
+            ledger.files["record/attachments/shut/b.md"], held["record/attachments/shut/b.md"],
+            "a file under a folder it may not list is never taken as gone"
+        );
+        assert_eq!(
+            ledger.files["record/attachments/c.md"], held["record/attachments/c.md"],
+            "what was last held of a file it can't read stands"
+        );
+        // By hand: entered before it is read, as it was, a file never
+        // held is left in the ledger with no hash, which reads as deleted.
+        assert!(
+            !ledger.files.contains_key("record/attachments/new.md"),
+            "a file never held is nothing to the ledger until it can be read"
+        );
+
+        // Given their bits again, each is read as any file is.
+        drop(shut);
+        let scan = ledger.scan(&quest, "skiff").expect("scanned");
+        assert_eq!(
+            sorted(scan.changed),
+            ["record/attachments/c.md", "record/attachments/new.md"],
+            "the changed file and the new one are seen once they can be read"
+        );
+        assert!(scan.unread.is_empty(), "and nothing is passed over");
+        // By hand: with every file once under such a folder kept from
+        // being taken as gone for good, this deletion is never seen.
+        fs::remove_file(at("attachments/shut/b.md")).expect("removed");
+        assert_eq!(
+            ledger.scan(&quest, "skiff").expect("scanned").changed,
+            ["record/attachments/shut/b.md"],
+            "a file gone from a folder it may list again is taken as gone"
+        );
+
+        // The record's own folder kept from it: the whole of it is one
+        // path passed over, and none of its files is gone.
+        let before = ledger.files.clone();
+        let Some(shut) = Shut::at(&quest.record) else {
+            return;
+        };
+        let scan = ledger.scan(&quest, "skiff").expect("scanned");
+        assert_eq!(scan.unread, ["record/"], "the record is told as itself");
+        assert!(scan.changed.is_empty(), "nothing is seen to change");
+        assert_eq!(ledger.files, before, "and every file stands as held");
+        drop(shut);
     }
 
     #[test]

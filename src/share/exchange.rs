@@ -9696,6 +9696,21 @@ fn drop_staged(pieces: &Pieces, id: &str, key: &str) {
     }
 }
 
+/// Stand in, for the tests alone, until a look passes over what it may
+/// not read.
+#[cfg(test)]
+impl Exchange {
+    pub fn keeps_unsaid(&mut self) -> bool {
+        false
+    }
+
+    fn unread_due_in(&mut self, _id: &str, _wait: Duration) {}
+
+    fn unread_wait(&self, _id: &str) -> Option<Duration> {
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -9824,6 +9839,325 @@ mod tests {
             to_two = next_one;
         }
         panic!("the two ends never stopped talking");
+    }
+
+    const KEPT_FIRST: &str = "QEST-20261206-KEPTQS";
+    const KEPT_SECOND: &str = "QEST-20261206-KEPTQT";
+
+    /// Tern, a room whose node reads its seats' quests, and skiff, its
+    /// home, with what skiff holds of a quest's file read by `home`.
+    fn kept_from(tern: &Machine, path: &str) -> PathBuf {
+        tern.places.quests.join(KEPT_FIRST).join(path)
+    }
+
+    fn at_home(skiff: &Machine, quest: &str, path: &str) -> Option<String> {
+        fs::read_to_string(skiff.places.quests.join(quest).join(path)).ok()
+    }
+
+    /// The lines said on this thread that hold `words`.
+    fn said_holding(words: &str) -> Vec<String> {
+        let said = crate::lines::said();
+        said.into_iter()
+            .filter(|line| line.contains(words))
+            .collect()
+    }
+
+    // 6 Dec: a room's node reads its seats' quests as another user, and
+    // one file a seat had made for itself alone failed every look there,
+    // each second, for as long as the file stood: no quest of that room's
+    // reached home, and the journal said so 60 times a minute.
+    #[test]
+    fn a_folder_a_seat_keeps_to_itself_costs_sharing_only_itself() {
+        use super::super::tree::shut::Shut;
+        let (tern, skiff) = (Machine::new("tern"), Machine::new("skiff"));
+        shared(&tern, KEPT_FIRST, "# The first\n");
+        shared(&tern, KEPT_SECOND, "# The second\n");
+        let quests = &tern.places.quests;
+        let first = |path: &str| format!("{KEPT_FIRST}/{path}");
+        put(quests, &first("attachments/open.md"), "open\n");
+        put(quests, &first("attachments/evidence/out.txt"), "its own\n");
+        let kept = kept_from(&tern, "attachments/evidence");
+        let Some(shut) = Shut::at(&kept) else {
+            return;
+        };
+        let (mut near, mut far) = (tern.exchange(&skiff), skiff.exchange(&tern));
+        talk(&mut near, &mut far);
+        assert_eq!(
+            at_home(&skiff, KEPT_SECOND, "README.md").as_deref(),
+            Some("# The second\n"),
+            "the other quest reaches home"
+        );
+        assert_eq!(
+            at_home(&skiff, KEPT_FIRST, "attachments/open.md").as_deref(),
+            Some("open\n"),
+            "as do the quest's own other files"
+        );
+        assert_eq!(
+            at_home(&skiff, KEPT_FIRST, "attachments/evidence/out.txt"),
+            None,
+            "and nothing of the folder kept from the node"
+        );
+
+        put(quests, &format!("{KEPT_SECOND}/README.md"), "# Changed\n");
+        put(quests, &first("attachments/open.md"), "open, changed\n");
+        for _ in 0..5 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            at_home(&skiff, KEPT_SECOND, "README.md").as_deref(),
+            Some("# Changed\n"),
+            "the other quest's change still reaches home"
+        );
+        assert_eq!(
+            at_home(&skiff, KEPT_FIRST, "attachments/open.md").as_deref(),
+            Some("open, changed\n"),
+            "and the quest's own other files still do"
+        );
+        // By hand: said at each look that passes over it, as the failure
+        // was, this counts six.
+        let naming = said_holding("attachments/evidence");
+        assert_eq!(naming.len(), 1, "the path is named once: {naming:?}");
+        let path = kept.to_str().expect("a path in words");
+        assert!(
+            naming[0].contains(KEPT_FIRST) && naming[0].contains(path),
+            "in a line naming the quest and where it is: {naming:?}"
+        );
+        assert!(
+            said_holding("sharing quests with").is_empty(),
+            "and no look failed"
+        );
+        drop(shut);
+    }
+
+    // The guard that makes passing over safe, both ways: a folder the
+    // node may not list holds files home already has, and a walk that
+    // went on past it without the guard would say each of them deleted.
+    #[test]
+    fn a_folder_kept_from_the_node_is_never_said_gone_and_crosses_once_given_back() {
+        use super::super::tree::shut::Shut;
+        let (tern, skiff) = (Machine::new("tern"), Machine::new("skiff"));
+        shared(&tern, KEPT_FIRST, "# The first\n");
+        let quests = &tern.places.quests;
+        let first = |path: &str| format!("{KEPT_FIRST}/{path}");
+        let home = |path: &str| at_home(&skiff, KEPT_FIRST, path);
+        put(quests, &first("attachments/evidence/out.txt"), "its own\n");
+        let (mut near, mut far) = (tern.exchange(&skiff), skiff.exchange(&tern));
+        talk(&mut near, &mut far);
+        assert_eq!(
+            home("attachments/evidence/out.txt").as_deref(),
+            Some("its own\n"),
+            "home holds the folder's file"
+        );
+
+        let Some(shut) = Shut::at(&kept_from(&tern, "attachments/evidence")) else {
+            return;
+        };
+        put(quests, &first("README.md"), "# The first, changed\n");
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        // By hand: with the files under a folder not listed taken as
+        // gone, as any file a walk doesn't meet is, home's copy goes.
+        assert_eq!(
+            home("attachments/evidence/out.txt").as_deref(),
+            Some("its own\n"),
+            "none of its files is said gone while it can't be listed"
+        );
+        assert_eq!(
+            home("README.md").as_deref(),
+            Some("# The first, changed\n"),
+            "while the rest of the quest crosses"
+        );
+
+        // The seat gives the folder its bits again, having changed a
+        // file in it and made another. Nothing is heard of bits changing,
+        // so it is the look again, once due, that finds them.
+        shut.open();
+        put(quests, &first("attachments/evidence/out.txt"), "changed\n");
+        put(quests, &first("attachments/evidence/more.txt"), "more\n");
+        near.unread_due_in(KEPT_FIRST, Duration::ZERO);
+        let says = near.look().expect("tern looks again");
+        carry(says, &mut near, &mut far);
+        assert_eq!(
+            home("attachments/evidence/out.txt").as_deref(),
+            Some("changed\n"),
+            "its changes then cross"
+        );
+        assert_eq!(
+            home("attachments/evidence/more.txt").as_deref(),
+            Some("more\n"),
+            "as does what was made in it meanwhile"
+        );
+        // By hand: with a folder once passed over kept from being found
+        // gone from for good, this deletion never reaches home.
+        fs::remove_file(kept_from(&tern, "attachments/evidence/out.txt")).expect("removed");
+        talk(&mut near, &mut far);
+        assert_eq!(
+            home("attachments/evidence/out.txt"),
+            None,
+            "and a file taken from it since is said gone as any is"
+        );
+    }
+
+    // A file the ledger never held, made by a seat for itself alone, as
+    // the room's was: it is not shared until it can be read, and home is
+    // not told the room has said all it holds while it stands so.
+    #[test]
+    fn a_file_never_held_that_cant_be_read_waits_named_once_and_looked_at_less_often() {
+        use super::super::tree::shut::Shut;
+        const KEY: &str = "record/attachments/own.txt";
+        let (tern, skiff) = (Machine::new("tern"), Machine::new("skiff"));
+        shared(&tern, KEPT_FIRST, "# The first\n");
+        let (mut near, mut far) = (tern.exchange(&skiff), skiff.exchange(&tern));
+        talk(&mut near, &mut far);
+        assert!(!near.keeps_unsaid(), "all it holds is said so far");
+
+        let own = kept_from(&tern, "attachments/own.txt");
+        put(
+            &tern.places.quests,
+            &format!("{KEPT_FIRST}/attachments/own.txt"),
+            "its own\n",
+        );
+        let Some(shut) = Shut::at(&own) else {
+            return;
+        };
+        for _ in 0..3 {
+            near.watch.hear_anything();
+            let says = near.look().expect("tern looks");
+            let names =
+                |say: &Say| matches!(say, Say::Holds { files, .. } if files.contains_key(KEY));
+            assert!(!says.iter().any(names), "no Holds names it: {says:?}");
+            carry(says, &mut near, &mut far);
+            // Kept from coming due while this test runs, however slowly.
+            near.unread_due_in(KEPT_FIRST, Duration::from_secs(3600));
+        }
+        assert_eq!(
+            at_home(&skiff, KEPT_FIRST, "attachments/own.txt"),
+            None,
+            "a file it can't read isn't shared"
+        );
+        let ledger = tern.places.ledgers().look(KEPT_FIRST).expect("its ledger");
+        assert!(
+            !ledger.files.contains_key(KEY),
+            "and is nothing to the ledger, so it is never said deleted either"
+        );
+        // By hand: answered as an end that passed over nothing, home is
+        // told the room handed over and lets it go with the file.
+        assert!(
+            near.keeps_unsaid() && near.keeps_unsaid(),
+            "home isn't told this end has said all it holds"
+        );
+        let path = own.to_str().expect("a path in words");
+        let naming = said_holding(path);
+        assert_eq!(
+            naming
+                .iter()
+                .filter(|line| line.contains("passed over"))
+                .count(),
+            1,
+            "the look names it once: {naming:?}"
+        );
+        assert_eq!(
+            naming
+                .iter()
+                .filter(|line| line.contains("handed over"))
+                .count(),
+            1,
+            "and why the hand-over is kept back is said once, however often it is asked, \
+             naming the quest and the path: {naming:?}"
+        );
+        assert!(
+            naming.iter().all(|line| line.contains(KEPT_FIRST)),
+            "each naming the quest: {naming:?}"
+        );
+
+        // Looks that heard something leave when it is looked at again as
+        // it was; each look again that still can't read it waits twice
+        // as long for the next, to a minute.
+        let first = near.unread_wait(KEPT_FIRST);
+        assert_eq!(first, Some(Duration::from_secs(2)), "first in two seconds");
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        // By hand: with every look taken as the look again, this has
+        // doubled three times.
+        assert_eq!(
+            near.unread_wait(KEPT_FIRST),
+            first,
+            "a look not due moves nothing"
+        );
+        for secs in [4, 8, 16, 32, 60, 60] {
+            near.unread_due_in(KEPT_FIRST, Duration::ZERO);
+            let says = near.look().expect("tern looks again");
+            carry(says, &mut near, &mut far);
+            assert_eq!(
+                near.unread_wait(KEPT_FIRST),
+                Some(Duration::from_secs(secs)),
+                "each look again that still can't read it waits longer, to a minute"
+            );
+        }
+        assert_eq!(
+            said_holding(path).len(),
+            2,
+            "and none of them says it again"
+        );
+
+        // Given its bits, with nothing heard of that: the look again
+        // reads it, and it is shared as any new file is.
+        shut.open();
+        near.unread_due_in(KEPT_FIRST, Duration::ZERO);
+        let says = near.look().expect("tern looks again");
+        carry(says, &mut near, &mut far);
+        assert_eq!(
+            at_home(&skiff, KEPT_FIRST, "attachments/own.txt").as_deref(),
+            Some("its own\n"),
+            "once it can be read it crosses"
+        );
+        assert_eq!(
+            near.unread_wait(KEPT_FIRST),
+            None,
+            "nothing is looked at again"
+        );
+        assert!(!near.keeps_unsaid(), "and all this end holds is said");
+        assert_eq!(
+            said_holding("can be read again").len(),
+            1,
+            "which the journal says once"
+        );
+    }
+
+    // The same word kept back where a look failed outright: what that
+    // look would have said is unsaid, and an end told this one had
+    // handed over would let it go on that.
+    #[test]
+    fn an_end_whose_look_failed_isnt_said_to_have_said_all_it_holds() {
+        use super::super::tree::shut::Shut;
+        let (tern, skiff) = (Machine::new("tern"), Machine::new("skiff"));
+        shared(&tern, KEPT_FIRST, "# The first\n");
+        let (mut near, mut far) = (tern.exchange(&skiff), skiff.exchange(&tern));
+        talk(&mut near, &mut far);
+        assert!(!near.keeps_unsaid(), "all it holds is said");
+        let Some(shut) = Shut::at(&tern.places.state) else {
+            return;
+        };
+        near.watch.hear_anything();
+        assert!(
+            near.look().is_err(),
+            "a look that can't read its ledgers fails"
+        );
+        assert!(
+            near.keeps_unsaid() && near.keeps_unsaid(),
+            "so not all it holds is said"
+        );
+        assert_eq!(
+            said_holding("handed over").len(),
+            1,
+            "which is said once, however often it is asked"
+        );
+        shut.open();
+        near.watch.hear_anything();
+        near.look().expect("tern looks");
+        assert!(!near.keeps_unsaid(), "a look that stands says it all again");
     }
 
     #[test]
