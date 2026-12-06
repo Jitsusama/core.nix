@@ -13,10 +13,14 @@
 //! says why and leaves the command to begin where it would have, since a
 //! session in the wrong folder can still cut a tree, where one that never
 //! began can't. A start held strict that is at home for want of a
-//! folder, naming none or one that isn't there, is the one that
-//! doesn't: it would have begun where its launcher did, the sessions'
-//! home, which is no place of its work, so its command isn't run at
-//! all (KP0L6A 855a6a07), at its first run or at one after a park.
+//! folder, naming none or one that isn't there, is one that doesn't:
+//! it would have begun where its launcher did, the sessions' home,
+//! which is no place of its work, so its command isn't run at all
+//! (KP0L6A 855a6a07), at its first run or at one after a park. An
+//! agent's start at home so is the other: a lane there works in no
+//! tree and holds a seat's time, so it runs nothing either (KP0L6A
+//! ac362be4). The person's own, and a relay taken as theirs, begins
+//! where it would have, as above.
 
 use std::path::{Component, Path};
 use std::time::Duration;
@@ -86,9 +90,9 @@ const CUTS_OR_ENDS: &str = cuts_or!(
 /// a start `launched` within this machine's launcher cuts one, so the cut
 /// runs in the fence that launcher keeps; any other, one pi fences
 /// itself among them, runs its first words in none. One with `nowhere`
-/// else to begin, held strict and at home for want of a folder, runs no
-/// command where no tree is cut ([`CUTS_OR_ENDS`]), at any run of it;
-/// any other begins where it would have.
+/// else to begin, held strict or an agent's and at home for want of a
+/// folder, runs no command where no tree is cut ([`CUTS_OR_ENDS`]), at
+/// any run of it; any other begins where it would have.
 pub(super) fn within_as_declared(
     declared: Option<&Declared>,
     (zone, nowhere): (Option<&Path>, bool),

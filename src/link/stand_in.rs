@@ -80,6 +80,18 @@ impl Asks {
         machine: &str,
         answers: Vec<Vec<Lent>>,
     ) -> Arc<Mutex<Vec<Lend>>> {
+        self.lending_late_as(machine, std::time::Duration::ZERO, answers)
+    }
+
+    /// As [`Self::lending_as`], its far end saying nothing of a lend
+    /// it took until `late` has passed since it took it, as a room
+    /// does that waits on a model's first word.
+    pub(crate) fn lending_late_as(
+        &self,
+        machine: &str,
+        late: std::time::Duration,
+        answers: Vec<Vec<Lent>>,
+    ) -> Arc<Mutex<Vec<Lend>>> {
         let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
         let (mut asked, reaching) = self.reach(machine, there);
         let lends = Arc::new(Mutex::new(Vec::new()));
@@ -105,6 +117,9 @@ impl Asks {
                     let _ = answer.send(Ok(running));
                     break pieces_to;
                 };
+                if !late.is_zero() {
+                    tokio::time::sleep(late).await;
+                }
                 for piece in pieces {
                     let _ = pieces_to.send(piece).await;
                 }
@@ -112,6 +127,19 @@ impl Asks {
             drop(reaching);
         });
         lends
+    }
+
+    /// Stands in for a link to `machine` that is going: it reads as
+    /// there for `stands` more, though nothing takes what is asked of
+    /// it, as a link does between its end and its being let go.
+    pub(crate) fn going_as(&self, machine: &str, stands: std::time::Duration) {
+        let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let (asked, reaching) = self.reach(machine, there);
+        drop(asked);
+        tokio::spawn(async move {
+            tokio::time::sleep(stands).await;
+            drop(reaching);
+        });
     }
 }
 
