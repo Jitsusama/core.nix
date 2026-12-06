@@ -22,7 +22,9 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde::{Deserialize, Serialize};
 
-use super::aside::{Filesystem, KEPT_BYTES, KEPT_FILES, Keeping, Mover, Went, aside, held_to};
+use super::aside::{
+    Filesystem, KEPT_BYTES, KEPT_FILES, KEPT_WITH_TIMES, Keeping, Mover, Went, aside, held_to,
+};
 use super::clones::{Clone, Cloning};
 use super::disk::{BESIDE_AT_MOST, Put};
 use super::ended::{Processes, Removal, Users, take_away_keeping_aside};
@@ -950,21 +952,18 @@ impl Places {
     /// the maker until it is mended ([`Self::left_by_no_hand`]).
     /// Nothing makes that
     /// first of two as a hard link does: two that write over one
-    /// and read it again in the same instant may each be kept for
-    /// that link's life, and the record keeps the later. The log says
+    /// and read it again in the same instant may each be kept as
+    /// its link opens, and the record keeps the later, so the
+    /// other's link ends as it is next weighed. The log says
     /// which end is kept as its name is written, since any end a key
     /// proved can say the word.
     ///
     /// # Errors
     ///
     /// When the file can't be read or put in place, holds what names
-    /// no machine, or `other` is no name a machine is kept by
-    /// ([`sibling_name`]).
+    /// no machine, or names none while `other` is no name a machine
+    /// is kept by ([`sibling_name`]).
     fn made_by(&self, other: &str, proven: bool) -> io::Result<Maker> {
-        if !sibling_name(other) {
-            let unfit = format!("{other:?} is no name a machine is kept by");
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, unfit));
-        }
         let kept = self.state.join(MADE_BY);
         let kept_as = |maker: String| {
             if maker == other {
@@ -973,8 +972,15 @@ impl Places {
                 Maker::Another(maker)
             }
         };
+        // Read before the asking end's name is judged: a record that
+        // names a machine names another than any end whose name no
+        // machine is kept by, so it speaks against that one too.
         if let Some(maker) = self.maker()? {
             return Ok(kept_as(maker));
+        }
+        if !sibling_name(other) {
+            let unfit = format!("{other:?} is no name a machine is kept by");
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, unfit));
         }
         self.left_by_no_hand()?;
         if !proven {
@@ -2104,6 +2110,10 @@ pub struct Exchange {
     outbox_passed: BTreeMap<String, BTreeMap<String, State>>,
     /// Which end made the other's machine ([`Self::made`]).
     made: Made,
+    /// What the record of which machine made this one says of the
+    /// other end's word that it did ([`Self::made_by_another`]): the
+    /// record's word, which no hello says, so no caller sets it.
+    record: Record,
     /// How many looks this end took, so who was given what is looked
     /// at every [`GIVEN_LOOKED_EVERY`] of them.
     looks: u32,
@@ -2253,12 +2263,17 @@ pub enum Made {
     ByThisEnd,
     /// The other end made this machine, so what it names so is kept.
     ByTheOther,
-    /// The other end says it made this machine, whose record of that
-    /// names another: neither made the other, as [`Self::Neither`],
-    /// and the record speaks against that end's word
-    /// ([`Exchange::made_by_another`]). No hellos say this: the
-    /// record does ([`Exchange::made`]).
-    ByAnother,
+}
+
+/// What a machine's record of which machine made it says of the
+/// other end's word that it did ([`Exchange::made`]).
+#[derive(Debug, Clone, Copy)]
+enum Record {
+    /// Nothing against it: that end never said so, or the record
+    /// names it, names none or can't be read.
+    Silent,
+    /// The record names another machine.
+    Against,
 }
 
 /// Whether `name` can be a machine's, as a hostname is: letters, digits,
@@ -2650,6 +2665,7 @@ impl Exchange {
             outbox_failed: BTreeMap::new(),
             outbox_passed: BTreeMap::new(),
             made: Made::Neither,
+            record: Record::Silent,
             looks: 0,
             given_said: (false, false),
             judge: None,
@@ -2786,7 +2802,7 @@ impl Exchange {
     /// does any record of an end that never said so.
     #[must_use]
     pub const fn made_by_another(&self) -> bool {
-        matches!(self.made, Made::ByAnother)
+        matches!(self.record, Record::Against)
     }
 
     /// This end's talk where `judge` says which machine reaches which
@@ -2823,6 +2839,7 @@ impl Exchange {
     #[must_use]
     pub fn made(mut self, made: Made, proven: bool) -> Self {
         self.made = made;
+        self.record = Record::Silent;
         if made != Made::ByTheOther {
             return self;
         }
@@ -2846,7 +2863,8 @@ impl Exchange {
                      machines given its quests, as the first end that said so",
                     self.other
                 );
-                self.made = Made::ByAnother;
+                self.made = Made::Neither;
+                self.record = Record::Against;
             }
             Err(error) => {
                 said!(
@@ -9207,9 +9225,12 @@ impl Deleted {
     }
 
     /// Holds what is kept of quest `id`'s files that went at another
-    /// machine's word to [`KEPT_FILES`] and [`KEPT_BYTES`], the oldest
-    /// going first and never those just kept ([`held_to`]), saying
-    /// each lot taken away. Done as a lot is kept, so nothing sweeps.
+    /// machine's word to [`KEPT_FILES`] and [`KEPT_BYTES`], and what
+    /// the hour before those just kept keeps to [`KEPT_WITH_TIMES`]
+    /// times that, the oldest going first and never those just kept
+    /// ([`held_to`]), saying each lot taken away with both sizes,
+    /// since it went for one of them. Done as a lot is kept, so
+    /// nothing sweeps.
     fn hold_kept(&self, id: &str) {
         let Some(aside) = self.aside.as_deref().filter(|_| self.kept > 0) else {
             return;
@@ -9222,8 +9243,9 @@ impl Deleted {
                 for (stamp, files) in taken {
                     said!(
                         "took away the {files} files of {id} kept since {stamp} under {}, the \
-                         oldest, as a quest's are held to {KEPT_FILES} files and {KEPT_BYTES} \
-                         bytes",
+                         oldest that may go, as a quest's are held to {KEPT_FILES} files and \
+                         {KEPT_BYTES} bytes, and to {KEPT_WITH_TIMES} times that within the \
+                         hour before the one just kept",
                         quest.display()
                     );
                 }
@@ -14131,7 +14153,8 @@ mod tests {
             taken_away(before),
             [format!(
                 "took away the 8190 files of {QUEST} kept since {oldest} under {}, the \
-                 oldest, as a quest's are held to 8192 files and 1073741824 bytes",
+                 oldest that may go, as a quest's are held to 8192 files and 1073741824 \
+                 bytes, and to 4 times that within the hour before the one just kept",
                 quest.display()
             )],
             "and the log says which lot went, and why"
@@ -14177,6 +14200,73 @@ mod tests {
             (true, false, true),
             "what was kept within the hour stays, though the quest's are past a \
              gibibyte with it, and only the lot kept long before goes"
+        );
+    }
+
+    // Council 000008 of 6 December: nothing above `held_to` put what
+    // an hour keeps past four times the size, and the line said of a
+    // lot of the hour that went gave the size itself as why.
+    #[test]
+    fn what_an_hour_keeps_of_a_quest_is_held_to_four_times_the_size() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Shared\n");
+        put_in_scratch(&skiff, "notes/a.md", "notes\n");
+        share(&skiff, QUEST);
+        skiff.places.name_scratch(QUEST, "notes").expect("named");
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        let quest = kestrel
+            .places
+            .state
+            .join("before-share/deleted")
+            .join(QUEST);
+        // A file with nothing written, kept so many seconds ago, as an
+        // earlier word of the same sweep leaves it.
+        let ago = |seconds: i64, size: u64| {
+            let at = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(seconds);
+            let stamp = at.strftime("%Y%m%dT%H%M%SZ").to_string();
+            let lot = quest.join(&stamp).join("scratch/old");
+            fs::create_dir_all(&lot).expect("made");
+            let big = fs::File::create(lot.join("big.bin")).expect("made");
+            big.set_len(size).expect("sized");
+            stamp
+        };
+        // Three gibibytes and one: with any byte more the hour's are
+        // past four times what a quest's are held to.
+        let (first, second) = (ago(30, 3 << 30), ago(20, 1 << 30));
+        let before = crate::lines::said().len();
+
+        fs::remove_file(scratch_of(&skiff, "notes/a.md")).expect("removed");
+        talk(&mut near, &mut far);
+
+        let said = crate::lines::said();
+        let of_it = |line: &&String| line.contains("took away the");
+        let taken: Vec<_> = said[before..].iter().filter(of_it).cloned().collect();
+        // By hand: with what an hour keeps held to no size, this
+        // fails; so it does with the line giving the size itself
+        // alone as why the lot went.
+        assert_eq!(
+            (
+                quest.join(&first).exists(),
+                quest.join(&second).exists(),
+                kept_in(&kept_lots(&kestrel), "scratch/notes/a.md"),
+                taken,
+            ),
+            (
+                false,
+                true,
+                true,
+                vec![format!(
+                    "took away the 1 files of {QUEST} kept since {first} under {}, the \
+                     oldest that may go, as a quest's are held to 8192 files and \
+                     1073741824 bytes, and to 4 times that within the hour before the \
+                     one just kept",
+                    quest.display()
+                )],
+            ),
+            "past four gibibytes the oldest lot of the hour goes, whole, and no \
+             other, and the log says which went and why"
         );
     }
 
@@ -26387,6 +26477,44 @@ mod tests {
             Maker::Another("kestrel".to_owned()),
             "a name with a newline after it is the machine kept"
         );
+    }
+
+    // Council 20261206T054319627-000037, 6 December 2026: an end
+    // whose name no machine is kept by was refused before the record
+    // was read, so against a record that names a machine it read as
+    // one whose maker can't be told, and its word that it made this
+    // machine stood.
+    #[test]
+    fn a_record_that_names_a_machine_speaks_against_an_end_of_an_unfit_name() {
+        let skiff = Machine::new("skiff");
+        for unfit in ["tern_2", "@tern", "-tern", "tern.example"] {
+            assert!(
+                !sibling_name(unfit),
+                "{unfit} is no name a machine is kept by"
+            );
+            let unkept = skiff.places.made_by(unfit, true);
+            let refused =
+                (unkept.as_ref()).is_err_and(|why| why.kind() == io::ErrorKind::InvalidInput);
+            assert!(
+                refused && !skiff.places.state.join(MADE_BY).exists(),
+                "{unfit}: where no record names a machine it is kept as none: {unkept:?}"
+            );
+        }
+        fs::create_dir_all(&skiff.places.state).expect("its state");
+        fs::write(skiff.places.state.join(MADE_BY), "kestrel").expect("its maker kept");
+        let unfit = [
+            ("tern_2", false),
+            ("@tern", true),
+            ("-tern", false),
+            ("tern.example", true),
+        ];
+        for (unfit, proven) in unfit {
+            assert_eq!(
+                skiff.places.made_by(unfit, proven).ok(),
+                Some(Maker::Another("kestrel".to_owned())),
+                "{unfit}: the record names kestrel, another than any end of that name"
+            );
+        }
     }
 
     // The same finding: where no maker is kept, any end whose hello
