@@ -751,17 +751,20 @@ fn a_line_withheld_names_nobody_named_oddly() {
 #[test]
 fn what_was_kept_reads_whole_whatever_shape_its_hearings_have() {
     // A record kept before anything was heard, one whose hearings hold
-    // an entry of another shape, and one whose hearings are no list.
+    // an entry of another shape or are no list, and one whose counted
+    // moments a later cadence wrote in its own shape.
     let read = |heard: &str| -> Told {
         let kept = format!(r#"{{"spells":{{"s-1":1}},"woken":{{}},"turns":{{"s-1":2}}{heard}}}"#);
         serde_json::from_str(&kept).expect("what was kept")
     };
     let entry = r#""s-1":{"step":"x","by":"VP50PC","at":3,"quest":"QEST-1"}"#;
     let odd = format!(r#","heard":{{{entry},"s-2":{{"step":7}}}}"#);
+    let later = r#","unread":5,"missed":{"s-1":"x"}"#;
     for (what, heard, hearings) in [
         ("nothing heard", "", 0),
         ("one hearing of another shape", odd.as_str(), 1),
         ("hearings that are no list", r#","heard":5"#, 0),
+        ("moments of another shape", later, 0),
     ] {
         let kept = read(heard);
         assert_eq!(
