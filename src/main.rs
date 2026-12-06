@@ -645,8 +645,11 @@ enum Action {
     /// A link alone is its seed, and words after -- may start with a
     /// dash. A session running as a worker's account, which can't reach
     /// the node's own socket, sprouts through the worker socket instead:
-    /// a strict lane on its own machine below its own hold, in its tree
-    /// or a folder within it, taking its words and --in alone.
+    /// a lane on its own machine below its own hold, in its tree or a
+    /// folder within it, or with --on a lane on a room beside its own,
+    /// in a tree that room cuts for the zone --in names; strict, or at
+    /// the fence level where it begins on a room. It takes its words,
+    /// --in and --on alone.
     #[command(after_help = "Example:\n  mycelium sprout --in ~/src/repo make the launcher faster")]
     Sprout(Sprouting),
     /// Forks a session of this machine into a new one.
@@ -2052,7 +2055,8 @@ struct Sprouting {
     /// chooses, where its folder is a repository's own checkout under
     /// `~/src` fetching from a remote or a bare repository's trunk (this
     /// one where the machine chosen hasn't it), else this one. Name this
-    /// one for work on what a checkout holds uncommitted.
+    /// one for work on what a checkout holds uncommitted. From a
+    /// worker's session, a room beside its own, with `--in` its zone.
     #[arg(long)]
     on: Option<String>,
     /// What the machine it starts on must be, as for `place`, such as
@@ -7514,22 +7518,42 @@ fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
 /// hold the command runs in, and prints its answer, failing where it
 /// refuses. The node judges the ask by the process the kernel names alone.
 /// Sprouts `asked` through the worker socket at `worker`, below the hold
-/// this process runs in: only its words and folder go, so a machine,
-/// needs, a cell, a model or a join named is refused here rather than
-/// dropped. A folder named is made whole here, where its asker stands.
+/// this process runs in: only its words and folder go, so needs, a
+/// cell, a model or a join named is refused here rather than dropped.
+/// A folder named is made whole here, where its asker stands. Where a
+/// machine is named, a room beside this one as the node judges it,
+/// `--in` names the zone that room cuts a tree for, as `places` names
+/// one or bare, and goes as said: no folder here is one there.
 fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
     use std::io::BufRead as _;
-    let more = asked.on.is_some() || !asked.needs.is_empty() || asked.from.is_some();
+    let more = !asked.needs.is_empty() || asked.from.is_some();
     if more || asked.model.is_some() || asked.join {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "a worker's session sprouts only below its own hold, on its own machine, from its \
-             own cell, on the model its machine chooses: name its words and --in alone",
+            "a worker's session sprouts below its own hold, or on a room beside its own, \
+             from its own cell, on the model its machine chooses: name its words, --in and \
+             --on alone",
         ));
     }
-    let folder = asked.folder.map(std::path::absolute).transpose()?;
+    let ask = if let Some(on) = asked.on {
+        // A zone is plain words, so one that isn't text is refused here
+        // rather than sent as what it isn't.
+        let zone = match asked.folder.as_deref().map(Path::to_str) {
+            Some(Some(place)) => Some(place.strip_prefix("//").unwrap_or(place).to_owned()),
+            Some(None) => {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "--in names a zone with --on, a path of plain parts, and this one isn't text",
+                ));
+            }
+            None => None,
+        };
+        serde_json::json!({"Sprout": {"words": asked.words, "on": on, "zone": zone}})
+    } else {
+        let folder = asked.folder.map(std::path::absolute).transpose()?;
+        serde_json::json!({"Sprout": {"words": asked.words, "folder": folder}})
+    };
     let mut stream = std::os::unix::net::UnixStream::connect(worker)?;
-    let ask = serde_json::json!({"Sprout": {"words": asked.words, "folder": folder}});
     let mut line = ask.to_string();
     line.push('\n');
     stream.write_all(line.as_bytes())?;

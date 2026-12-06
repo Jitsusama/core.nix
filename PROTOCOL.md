@@ -9855,21 +9855,24 @@ itself, never the newest the machine holds. The watch ends at
 its next event once the session's presence has, or when the client
 says anything more.
 
-A connection may open with `{"Sprout": {"words", "folder"?}}`, a
+A connection may open with
+`{"Sprout": {"words", "folder"?, "on"?, "zone"?}}`, a
 lane sprouted below the hold the kernel shows the connection's
 process below here, as `mycelium sprout` asks where no socket is
 named with `--socket`, the node's own isn't there and
 `MYCELIUM_WORKER_SOCKET` is told; a sprout that names a socket asks
 that one alone. It carries
-the words, joined by spaces and at most 8 KiB, and at most a folder;
-any other field refuses it, so it names no machine, fence, model,
-variable or setting. It is refused where the process runs in no
+the words, joined by spaces and at most 8 KiB, and at most a folder,
+or a room beside this one with a zone, as below; any other field
+refuses it, so it names no machine but such a room, and no fence,
+model, variable or setting. It is refused where the process runs in no
 hold here or in more than one, where the node lists no session or
 more than one in that hold, or where the folder, named from the
 hold's tree or whole and every link followed, isn't that tree or a
 folder within it; none names the tree. Otherwise the node starts a
-bare `pi` told those words as a peer's, in the strict fence on this
-machine, through its own start as any agent's, counted toward the
+bare `pi` told those words as a peer's, on this machine, in the
+strict fence or on a room its agent fence, as below, through its own
+start as any agent's, counted toward the
 session in that hold and its quest, waiting for no room, so the
 person's stop, agents' limits and the machine's most sessions refuse
 it at once. Its holder enters the folder as it was judged, whole and
@@ -9891,6 +9894,67 @@ folder isn't that, or can't be read, or a sprout can't be kept, the
 log says so once, with why, and the book alone names a sprout's
 parent until it can. A sprout on a connection holding a presence is
 refused.
+
+A sprout begins strict wherever a person's things may be. A room's
+image starts no session strict, a lane's level there being its
+fence, so on a room a sprout begins in the agent fence instead: a
+machine no person works on, whose sessions run as an account of
+their own through a launcher it declares for that fence, and whose
+agent fence opens no forge and no secret. On every other machine it
+is strict. It is the agent fence only from a hold the node itself
+said it started looser than strict, taken as a read of the realm
+takes a hold's fence: where sessions run as an account of their own,
+from a file that is the node's word alone. A hold said strict, one
+whose fence was never said or can't be read, and every hold where
+sessions run as the node's own account sprout strict, so no lane is
+looser than the one that asked for it.
+
+Where it names `on`, the lane begins on a room beside this one
+instead, as `mycelium sprout --on ROOM --in ZONE` asks there: a
+machine a link here reaches now, whose record declares it a worker
+and a way to cut a tree, whose node says no person works there, and
+neither this machine nor the one kept as having made it. A machine
+where a person works takes its link's relay as theirs and would keep
+the fence a start declares, so one that says a person works there,
+or says neither, is named by no sprout. Any
+other name is refused with the names it could be, and every name is
+where the record of which machine made this one can't be read; a
+machine keeping no such record, as the person's own keeps none, holds
+no machine out as that one. Such a sprout names no `folder`, since
+the asking hold's tree isn't on that room and a folder named there
+could be another session's, and it names a `zone`, a path of plain
+parts within the checkout, as a `"Start"` carries one; a `zone` with
+no `on` is refused. The node asks that room, through the link
+reaching it, for the start it would make here: a new `pi` told the
+words as a peer's, that may not cost and carries nothing, with the
+`zone` and no folder, and `made_by` the asking session's address.
+Its command is a sprout's own, word for word, behind the guard that
+ends it where it would begin in home, since a room keeps a fence
+looser than strict only for a session it can tell. It declares the
+agent fence, as a sprout on a room does, and is asked only from a
+hold the node itself says it started looser than strict, as above:
+from any other its lane would be strict, which no room begins in a
+tree it cuts, so it is refused here in a line and no machine is
+asked. So this is the first session a
+seat's words begin on another room, at that room's fence level. It
+is counted and booked here toward that session as an agent's start
+placed on another machine is, its line naming the hold it was asked
+from as `sprouted_from`. The room asked is the judge, as of any
+start a room beside it asks ([A Link](#a-link)): it keeps the agent
+fence only over a link its key proved, where no person works on it
+and its agent fence opens no forge and no secret, and begins the
+lane there behind the cut of a tree of its own for the zone.
+A room that misses one of these holds the start strict, and a strict
+start naming no folder is refused in a line, since it would begin at
+home. Where that room's cut fails, or it declares none after all,
+the lane would begin in its sessions' home, and its guard ends it
+there before `pi` starts, where that home is the `$HOME` its
+launcher gives the session, its window saying why; the asker is
+answered `Sprouted` all the same: that is open. Nothing of it is
+kept in
+`starts.sprouted` and no sweep here ends it: that room knows nothing
+of this one's holds, so it ends by itself or by the person, never
+because the hold it was asked from is gone.
 
 Once a hold a sprout came from is gone here, the node ends the hold
 sprouted from it, and each sprouted from that in turn, as what is
