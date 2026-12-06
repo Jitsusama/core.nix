@@ -93,6 +93,15 @@ fn cell(record: &Value) -> Option<Cell> {
     })
 }
 
+/// What a cell's program titled its window last, as the node holds it,
+/// on one line: pi's letter, the cell's name and its folder. None where
+/// the node holds no title for the cell.
+pub fn titled(held: &Held, address: &str) -> Option<String> {
+    held.get(&format!("cell:{address}"))
+        .map(|record| one_line(text(record, "title")).trim().to_owned())
+        .filter(|title| !title.is_empty())
+}
+
 /// The cell an address names, as the node now says it.
 pub fn at(held: &Held, address: &str) -> Option<Cell> {
     held.get(&format!("cell:{address}")).and_then(cell)

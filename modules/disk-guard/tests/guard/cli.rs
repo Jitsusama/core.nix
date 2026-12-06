@@ -989,21 +989,43 @@ fn the_journal_says_which_walk_read_how_much_and_for_how_long() {
 
 #[test]
 fn the_journal_says_a_pass_started_and_on_which_disk() {
+    // As the guard writes them: a step's second disk, whose pass began two
+    // hours into a step three hours ago, both lines stamped with the step.
     let machine = Machine::new();
-    let line = format!(
-        r#"{{"event":"start","at":{},"band":"filling","path":"/home","why":"reach"}}"#,
-        wall() - 60.0
-    );
-    fs::write(machine.env.state.join("journal.jsonl"), format!("{line}\n")).unwrap();
+    let (step, began) = (wall() - 10_800.0, wall() - 7200.0);
+    let start = serde_json::json!({
+        "event": "start", "at": step, "began": began, "band": "filling", "path": "/home",
+        "why": "reach"
+    });
+    let pass = serde_json::json!({
+        "event": "pass", "at": step, "band": "filling", "end": "reached", "freed": 0,
+        "seconds": 60.0, "why": "reach"
+    });
+    fs::write(
+        machine.env.state.join("journal.jsonl"),
+        format!("{start}\n{pass}\n"),
+    )
+    .unwrap();
     let (code, out, _) = machine.run("journal");
     assert_eq!(code, 0, "{out}");
-    let row = out.lines().find(|row| row.contains("started"));
+    let rows: Vec<&str> = out.lines().collect();
+    let started = rows.iter().position(|row| row.contains("started"));
+    let passed = rows
+        .iter()
+        .position(|row| row.split_whitespace().any(|word| word == "pass"));
     assert!(
-        row.is_some_and(|row| row.contains("filling")
-            && row.split_whitespace().any(|word| word == "reach")
-            && row.ends_with("/home")
-            && !row.contains('?')),
+        started.is_some_and(|at| {
+            let row = rows[at];
+            row.contains("filling")
+                && row.split_whitespace().any(|word| word == "reach")
+                && row.ends_with("/home")
+                && !row.contains('?')
+        }),
         "a pass's start should say its band, what set it going and its disk: {out}"
+    );
+    assert!(
+        started.is_some_and(|at| rows[at].contains("2 h ago") && Some(at) < passed),
+        "a start should say when it began, and come before its pass: {out}"
     );
 }
 

@@ -152,6 +152,13 @@ fn news_waits_the_hour_from_a_run_and_no_more_after_a_clock_set_back() {
     fs::write(&stamp, "a version").unwrap();
     touch(&stamp, 1_000_000_000);
     assert!(!news(said_at_run, late), "the same rewritten read as news");
+    // A file says its start, not only its length, as a stamp holding a
+    // version of fixed width changes at the same length.
+    fs::write(&stamp, "b version").unwrap();
+    assert!(
+        news(said_at_run, late),
+        "a stamp rewritten at the same length read as nothing new"
+    );
 }
 
 // A FIFO under a watched folder is never opened: one opened to read waits

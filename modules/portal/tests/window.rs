@@ -4,6 +4,7 @@
 
 mod support;
 
+use std::cell::RefCell;
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
@@ -26,14 +27,19 @@ const SIZE: Size = Size {
 };
 /// How long an idle host may take over any one step.
 const PATIENCE: Duration = Duration::from_secs(10);
+/// The title the terminal has before the portal runs in it, set by the
+/// shell the portal is run from as a person's shell sets one.
+const ITS_OWN: &str = "before the portal";
 
 /// The portal running in a terminal of the test's own.
 struct Running {
     terminal: Joined,
     said: Receiver<Said>,
+    /// The title the terminal has now, as it last said.
+    title: RefCell<Option<String>>,
     node: StandIn,
-    /// Its home, which holds no theme, so it draws by what terminals
-    /// agree on.
+    /// Its home, which holds no theme unless the test gave it one, so
+    /// it draws by what terminals agree on.
     _home: Folder,
 }
 
@@ -56,8 +62,13 @@ sleep 300
 ";
 
 /// Runs `portal gate room` against a node whose one session's record is
-/// `session`.
+/// `session`, in a home with no theme.
 fn opened(session: serde_json::Value) -> Running {
+    opened_in(session, None)
+}
+
+/// Runs it in a home whose theme is `theme`, where it's given one.
+fn opened_in(session: serde_json::Value, theme: Option<&serde_json::Value>) -> Running {
     let node = start(
         json!([
             cell("GATE01", "π - Gate on a Room - core.nix", "moving"),
@@ -66,6 +77,11 @@ fn opened(session: serde_json::Value) -> Running {
         session,
     );
     let home = Folder::new();
+    if let Some(theme) = theme {
+        let account = home.0.join(".config/jitsusama");
+        std::fs::create_dir_all(&account).expect("a folder for the theme");
+        std::fs::write(account.join("theme.json"), theme.to_string()).expect("the theme written");
+    }
     let tools = home.0.join("bin");
     std::fs::create_dir(&tools).expect("a folder for the stand-in");
     // A shell writes the stand-in, so the file is never open for writing
@@ -83,15 +99,18 @@ fn opened(session: serde_json::Value) -> Running {
         .expect("a shell to write the stand-in");
     assert!(written.success(), "the stand-in wasn't written");
     let path = std::env::var("PATH").expect("a path to find a shell on");
-    // Once the portal has gone, the shell it ran under says whether the
-    // terminal reads a line at a time and echoes again, as one given
-    // back does, and ends as the portal did.
-    let after = "\"$@\"; code=$?; stty -a | tr ' ;' '\\n\\n' | grep -x -e icanon -e echo \
-        | tr '\\n' ' '; exit $code";
+    // The shell the portal runs under titles the terminal first. Once
+    // the portal has gone, it says whether the terminal reads a line at
+    // a time and echoes again, as one given back does, and ends as the
+    // portal did.
+    let after = format!(
+        "printf '\\033]0;{ITS_OWN}\\007'; \"$@\"; code=$?; stty -a | tr ' ;' '\\n\\n' \
+        | grep -x -e icanon -e echo | tr '\\n' ' '; exit $code"
+    );
     let words: Vec<String> = [
         "sh",
         "-c",
-        after,
+        &after,
         "sh",
         "env",
         &format!("HOME={}", home.0.display()),
@@ -115,12 +134,25 @@ fn opened(session: serde_json::Value) -> Running {
     Running {
         terminal,
         said,
+        title: RefCell::new(None),
         node,
         _home: home,
     }
 }
 
 impl Running {
+    /// What the terminal says next, where it says anything within a
+    /// moment, with the title it's left with kept.
+    fn hears(&self, within: Duration) -> Option<Said> {
+        let said = self.said.recv_timeout(within).ok()?;
+        match &said {
+            Said::Title(title) => *self.title.borrow_mut() = Some(title.clone()),
+            Said::ResetTitle => *self.title.borrow_mut() = None,
+            _ => {}
+        }
+        Some(said)
+    }
+
     fn rows(&self) -> Vec<String> {
         let mut frame = Frame::new(SIZE.columns, SIZE.rows);
         self.terminal.draw(&mut frame);
@@ -142,9 +174,27 @@ impl Running {
             );
             // What the portal asks of its terminal is answered, as a
             // terminal answers it.
-            if let Ok(Said::PtyWrite(answer)) = self.said.recv_timeout(Duration::from_millis(50)) {
+            if let Some(Said::PtyWrite(answer)) = self.hears(Duration::from_millis(50)) {
                 self.terminal.write(answer.into_bytes());
             }
+        }
+    }
+
+    /// Waits until the portal asks of its terminal what `asks` knows,
+    /// answering what it asks meanwhile as a terminal does.
+    fn until_said(&self, what: &str, asks: impl Fn(&Said) -> bool) {
+        let started = Timed::start();
+        loop {
+            match self.hears(Duration::from_millis(50)) {
+                Some(said) if asks(&said) => return,
+                Some(Said::PtyWrite(answer)) => self.terminal.write(answer.into_bytes()),
+                _ => {}
+            }
+            assert!(
+                started.within(PATIENCE),
+                "the terminal was never asked for {what}: it {}",
+                started.said(PATIENCE)
+            );
         }
     }
 
@@ -166,9 +216,9 @@ impl Running {
         let started = Timed::start();
         let mut code = None;
         loop {
-            match self.said.recv_timeout(Duration::from_millis(50)) {
-                Ok(Said::ChildExit(status)) => code = status.code(),
-                Ok(Said::Exit) => return code,
+            match self.hears(Duration::from_millis(50)) {
+                Some(Said::ChildExit(status)) => code = status.code(),
+                Some(Said::Exit) => return code,
                 _ => {}
             }
             assert!(
@@ -182,8 +232,15 @@ impl Running {
 
     /// What the portal took of its terminal and hasn't given back: its
     /// other screen, the keyboard's protocol, pastes and focus said
-    /// apart, and the cursor.
+    /// apart, the cursor, and the title, read once the terminal has
+    /// said all it has to say so far.
     fn kept(&self) -> Vec<&'static str> {
+        while let Some(said) = self.hears(Duration::ZERO) {
+            if let Said::PtyWrite(answer) = said {
+                self.terminal.write(answer.into_bytes());
+            }
+        }
+        let titled = self.title.borrow().as_deref() != Some(ITS_OWN);
         let mode = self.terminal.mode();
         [
             (mode.contains(TermMode::ALT_SCREEN), "its other screen"),
@@ -195,6 +252,7 @@ impl Running {
             (mode.contains(TermMode::FOCUS_IN_OUT), "word of focus"),
             (!mode.contains(TermMode::LINE_WRAP), "lines unwrapped"),
             (!mode.contains(TermMode::SHOW_CURSOR), "the cursor"),
+            (titled, "its title"),
         ]
         .into_iter()
         .filter_map(|(kept, what)| kept.then_some(what))
@@ -237,7 +295,8 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
             "the keyboard's protocol",
             "a paste's marks",
             "word of focus",
-            "lines unwrapped"
+            "lines unwrapped",
+            "its title"
         ],
         "the window didn't take its terminal whole"
     );
@@ -259,6 +318,33 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
         "the terminal was left raw: {:#?}",
         running.rows()
     );
+}
+
+/// Whether what the terminal said is that it was titled so.
+fn titled(wanted: &'static str) -> impl Fn(&Said) -> bool {
+    move |said| matches!(said, Said::Title(title) if title == wanted)
+}
+
+#[test]
+fn its_terminal_is_titled_by_the_theme_s_mark_and_the_cell_and_gets_its_own_title_back() {
+    // A mark of the test's own, the house, so none is spelt here that
+    // the theme might change.
+    let theme = json!({"marks": {"portal": {"glyph": "\u{2302}", "console": "H"}}});
+    let session = json!({"key": "session:id-GATE01", "held": "h1", "here": true,
+        "attach": ["sh", "-c", "read -r go; printf '\\033]0;its own\\007'; cat"]});
+    let running = opened_in(session, Some(&theme));
+    // As it opens, before the cell's program has named anything: the
+    // title the node holds for the cell, pi's letter kept.
+    let held = titled("\u{2302} π - Gate on a Room - core.nix");
+    running.until_said("the title the node holds", held);
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    running.until_said("the cell's own title", titled("\u{2302} its own"));
+    running.press(KeyCode::Esc, KeyModifiers::SHIFT);
+    running.type_in(":q");
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    // The title the terminal had before is the one it's given back.
+    running.until_said("its title back", titled(ITS_OWN));
+    assert_eq!(running.ended(), Some(0), "closing it isn't a failure");
 }
 
 #[test]

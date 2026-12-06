@@ -1,6 +1,6 @@
 # Every shortcut Joel has, gathered from each layer that takes keys: the
-# desktop first, then the terminal, then the programs inside it, Neovim and
-# pi, side by side, then the programs in windows of their own, such as the
+# desktop first, then the terminal, then the programs inside it, Neovim,
+# pi, btop and the portal, side by side, then the programs in windows of their own, such as the
 # picture viewer, the markdown reader, the document viewer, the player, the browser, Slack, 1Password, GIMP, Inkscape and Spotify, beside the terminal. A layer above sees a key before the ones below, so a
 # chord two layers both claim never reaches the lower one; the machine
 # refuses to build with one, naming the chord and both layers. The programs
@@ -31,6 +31,7 @@ let
     neovim = "Neovim, the editor in the terminal";
     pi = "pi, the coding agent in the terminal";
     btop = "btop, which watches the processes, in the terminal";
+    portal = "the portal, the one window on a cell of the mycelium, in the terminal";
     swayimg = "swayimg, the picture viewer, in a window of its own";
     reader = "the reader, which reads markdown, in a window of its own";
     inlyne = "inlyne, the markdown reader on the Mac, in a window of its own";
@@ -57,6 +58,7 @@ let
     "neovim"
     "pi"
     "btop"
+    "portal"
     "swayimg"
     "reader"
     "inlyne"
@@ -82,6 +84,11 @@ let
     neovim = "terminal";
     pi = "terminal";
     btop = "terminal";
+    # The portal sits beside the three, though a cell it shows may run any
+    # of them: it takes Shift+Escape and Ctrl+\ Ctrl+N from that program,
+    # which the map doesn't say (modules/portal/keys.toml), and gives it
+    # every other key.
+    portal = "terminal";
     # Google's programs are pages, so the browser hears a key before them:
     # its own, Ctrl+t and the rest, never reach the page.
     google-mail = "chrome";
@@ -95,8 +102,8 @@ let
     github = "chrome";
   };
   # Two layers below the desktop sit side by side, and so never hear a key
-  # at the same time, unless one is inside the other's window: Neovim, pi and
-  # btop in one terminal, Google's programs and GitHub in the browser, the
+  # at the same time, unless one is inside the other's window: Neovim, pi,
+  # btop and the portal in one terminal, Google's programs and GitHub in the browser, the
   # terminal, the picture viewer, the markdown reader, the document viewer,
   # the player, the browser, Slack, 1Password, GIMP, Inkscape and Spotify in
   # windows of their own.
