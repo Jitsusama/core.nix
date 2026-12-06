@@ -444,4 +444,5 @@
     "pieces/Drawers.js"
   ];
   "pieces/Drawers.js" = [ "FileFacts.js" ];
+  "pieces/Waiting.qml" = [ "pieces/Drawers.js" ];
 }

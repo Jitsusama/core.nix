@@ -24,8 +24,11 @@ Piece {
     hue: "voice"
     // Who sent what's waiting, each with how many, under Now's row
     // (Drawers.js).
-    drawer: missed.length === 0 ? null : () => Object.assign({ title: piece.title },
-        Drawers.notices(piece.missed, Words.of("on:notices").said))
+    // Made again only as there come to be some or none, not at each line
+    // the notices daemon sends: a new one moved every reader of the piece.
+    readonly property bool any: missed.length > 0
+    drawer: any ? () => Object.assign({ title: piece.title },
+        Drawers.notices(piece.missed, Words.of("on:notices").said)) : null
     value: `${missed.length} waiting`
     title: "Notices"
     hint: missed.length === 1 ? "A notice came in" : `${missed.length} notices came in`

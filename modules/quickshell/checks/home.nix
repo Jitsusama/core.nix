@@ -131,7 +131,9 @@
   # daemon serves them, stood in (tests/lib/NoticesDaemon.qml), each kept while
   # its notice is the same. Lately's rows are kept as well, so a notice arriving
   # makes only Desktop's row again, and a session's move that leaves what For
-  # You reads of it the same makes none.
+  # You reads of it the same makes none. The margin's Notices piece is the
+  # shell's own (pieces/Waiting.qml), since a line from the notices daemon
+  # that leaves what it says the same must leave Now's rows be.
   the-launcher-shows-the-moment-in-now = nowShown {
     name = "the-launcher-shows-the-moment-in-now";
     test = ../tests/now-moment.qml;
