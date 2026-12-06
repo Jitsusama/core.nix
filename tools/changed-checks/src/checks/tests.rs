@@ -155,16 +155,10 @@ fn the_available_memory_is_read_from_meminfo() {
 }
 
 #[test]
-fn two_evaluations_side_by_side_need_room_for_the_fewest_chunks_each_takes() {
-    let each = u64::try_from(AT_ONCE).expect("a few chunks") * MEMORY_EACH;
+fn memory_is_said_in_gib_to_the_tenth_and_cut() {
+    assert_eq!(gib(24 << 30), "24.0");
     assert_eq!(
-        ROOM_FOR_TWO,
-        2 * each,
-        "the floor isn't what two sides of the fewest chunks at once are given"
-    );
-    assert_eq!(gib(ROOM_FOR_TWO), "24.0");
-    assert_eq!(
-        gib(ROOM_FOR_TWO - 1),
+        gib((24 << 30) - 1),
         "23.9",
         "a figure is cut, never rounded up"
     );

@@ -106,12 +106,15 @@ chunk at a time, peaking at 5.8 GB, and one a few commits later took
 157.5 s two at once, peaking at 10.8 GB. On 2026-11-05 the lent builder,
 32 cores with 125 GB nearly all free, took a median of 8 minutes a side
 two at a time, four fifths of each run. On a builder made for the run a
-base not kept yet is evaluated beside the tree's ordinary checks, each
-side with half that room, where 24 GiB is available: on 2026-12-06 a
-train's run waited 417.2 s for its base before a tree of 693.7 s. Each run
+base not kept yet is evaluated beside the tree's ordinary checks, the two
+sharing the chunks one evaluation takes there, so a side that waits or
+ends leaves its places to the other: on 2026-12-06 a train's run waited
+417.2 s for its base before a tree of 693.7 s. A clean tree that holds
+its base's tree has the base first, as it then evaluates nothing. Each run
 adds a line to `~/.local/state/changed-checks/runs.jsonl` saying what each
 side's evaluation took, chunk by chunk, what it named, what its build
-took, and what the two sides held where they went side by side, so these
+took, and what the two sides held and how long the tree waited for its
+base where they went side by side, so these
 times are read from the runs rather than measured once.
 
 Wherever nix-offload can send it, the whole run leaves the machine, since

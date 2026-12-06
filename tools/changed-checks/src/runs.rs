@@ -26,6 +26,7 @@ pub struct Run {
     named: Option<usize>,
     built: Option<Value>,
     beside: Option<u64>,
+    waited: Duration,
 }
 
 /// One side's evaluation, chunk by chunk, as it goes.
@@ -33,6 +34,7 @@ pub struct Evaluation {
     of: &'static str,
     began: Instant,
     chunks: Vec<Value>,
+    waited: Duration,
 }
 
 impl Evaluation {
@@ -40,6 +42,17 @@ impl Evaluation {
     pub fn chunk(&mut self, checks: usize, took: Duration) {
         self.chunks
             .push(json!({ "checks": checks, "seconds": seconds(took) }));
+    }
+
+    /// What `on_the_other` gives, the time it takes noted as this side's
+    /// wait for the other side, in which it evaluates nothing: a tree's
+    /// for a base got beside it that took longer than the tree's ordinary
+    /// checks.
+    pub fn waiting<T>(&mut self, on_the_other: impl FnOnce() -> T) -> T {
+        let began = Instant::now();
+        let got = on_the_other();
+        self.waited += began.elapsed();
+        got
     }
 }
 
@@ -58,6 +71,7 @@ impl Run {
             named: None,
             built: None,
             beside: None,
+            waited: Duration::ZERO,
         }
     }
 
@@ -82,14 +96,19 @@ impl Run {
             of,
             began: Instant::now(),
             chunks: Vec::new(),
+            waited: Duration::ZERO,
         }
     }
 
-    /// Note a side's evaluation, once it's done.
+    /// Note a side's evaluation, once it's done: what it took is its own
+    /// evaluating, without what it waited for the other side, which a
+    /// reader takes for no part of it and the line says apart.
     pub fn evaluated(&mut self, evaluation: Evaluation) {
+        self.waited += evaluation.waited;
+        let took = evaluation.began.elapsed().saturating_sub(evaluation.waited);
         self.evaluations.push(json!({
             "of": evaluation.of,
-            "seconds": seconds(evaluation.began.elapsed()),
+            "seconds": seconds(took),
             "chunks": Value::Array(evaluation.chunks),
         }));
     }
@@ -125,8 +144,9 @@ impl Run {
         let took = seconds(self.began.elapsed());
         let beside = self.beside.map_or_else(String::new, |held| {
             format!(
-                "; the base went beside the tree, their evaluations holding {} GiB at their \
-                 most",
+                "; the base went beside the tree, the tree waiting {:.1} s for it, their \
+                 evaluations holding {} GiB at their most",
+                seconds(self.waited),
                 crate::checks::gib(held)
             )
         });
@@ -175,7 +195,9 @@ impl Run {
             "recorded": self.recorded,
             "named": self.named,
             "built": self.built,
-            "beside": self.beside.map(|held| json!({ "peak": held })),
+            "beside": self
+                .beside
+                .map(|held| json!({ "peak": held, "waited": seconds(self.waited) })),
         })
     }
 
@@ -257,7 +279,13 @@ mod tests {
     #[test]
     fn a_base_got_beside_its_tree_is_noted_first_and_says_what_the_two_held() {
         let mut run = Run::new("abc", "x86_64-linux");
-        run.evaluated(Run::evaluating("tree"));
+        // A tree that began 100 s ago and waited 40 of them for its base.
+        let mut tree = Run::evaluating("tree");
+        tree.began = Instant::now()
+            .checked_sub(Duration::from_secs(100))
+            .expect("a machine up for two minutes");
+        tree.waited = Duration::from_secs(40);
+        run.evaluated(tree);
         let mut aside = run.aside();
         aside.evaluated(Run::evaluating("base"));
         run.phase("base", Duration::from_secs(135));
@@ -266,12 +294,17 @@ mod tests {
         let said = run.said();
         assert!(
             said.ends_with(
-                ": the base 135.0 s, the tree 586.0 s; the base went beside the tree, their \
-                 evaluations holding 61.0 GiB at their most"
+                ": the base 135.0 s, the tree 586.0 s; the base went beside the tree, the tree \
+                 waiting 40.0 s for it, their evaluations holding 61.0 GiB at their most"
             ),
             "{said}"
         );
         let line = run.line();
+        let own = line["evaluated"][1]["seconds"].as_f64().unwrap_or(0.0);
+        assert!(
+            (60.0..61.0).contains(&own),
+            "a tree's evaluation wasn't logged without its 40 s wait for its base: {line}"
+        );
         let sides: Vec<&Value> = line["evaluated"]
             .as_array()
             .expect("its evaluations")
@@ -283,7 +316,10 @@ mod tests {
             ["base", "tree"],
             "the base's side wasn't noted first"
         );
-        assert_eq!(line["beside"], json!({ "peak": 61_u64 << 30 }));
+        assert_eq!(
+            line["beside"],
+            json!({ "peak": 61_u64 << 30, "waited": 40.0 })
+        );
         assert_eq!(
             Run::new("abc", "x86_64-linux").line()["beside"],
             Value::Null,

@@ -70,6 +70,15 @@ pub fn seed(root: &str, commit: &str, system: &str) {
     }
 }
 
+/// Whether `commit` and `other` hold one tree: they are one commit, or
+/// git says the same tree of both. Where git can't say, they don't.
+pub fn one_tree(root: &str, commit: &str, other: &str) -> bool {
+    let same = |one: Result<String, String>, other: Result<String, String>| {
+        one.is_ok_and(|one| other.is_ok_and(|other| one == other))
+    };
+    commit == other || same(tree_of(root, commit), tree_of(root, other))
+}
+
 /// The tree `commit` holds, as git gives it when asked to verify it: one
 /// object's name or a failure, so a commit it can't find keeps nothing by
 /// a tree.

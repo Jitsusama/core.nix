@@ -1,10 +1,12 @@
 //! Evaluating a flake's checks to their derivations, a chunk at a time,
 //! always pure and past nix's evaluation cache.
 
-use std::cell::Cell;
+use std::cell::RefCell;
 use std::env;
+use std::sync::Arc;
 use std::time::Instant;
 
+use crate::beside::Slots;
 use crate::checks::{self, Derivations};
 use crate::runs::{Evaluation, Run};
 use crate::{HERE, pressure, run};
@@ -64,18 +66,18 @@ pub fn names(flake: &str, system: &str) -> Result<Vec<String>, String> {
 }
 
 thread_local! {
-    /// Whether this thread's evaluations go beside another side's.
-    static HALVED: Cell<bool> = const { Cell::new(false) };
+    /// The chunks this thread's evaluations share with another side's.
+    static SHARED: RefCell<Option<Arc<Slots>>> = const { RefCell::new(None) };
 }
 
 /// Do `work` as one of two sides evaluated side by side on a builder made
-/// for the run: each evaluation this thread begins meanwhile takes half
-/// the builder's room (`checks::at_once_each_of_two_here`), so the two
-/// together hold no more than it has room for.
-pub fn with_half<T>(work: impl FnOnce() -> T) -> T {
-    HALVED.set(true);
+/// for the run: each chunk an evaluation this thread begins meanwhile
+/// evaluates takes one of `slots`, which the other side's take too, so
+/// the two together have no more under way than one evaluation takes.
+pub fn sharing<T>(slots: &Arc<Slots>, work: impl FnOnce() -> T) -> T {
+    SHARED.set(Some(Arc::clone(slots)));
     let done = work();
-    HALVED.set(false);
+    SHARED.set(None);
     done
 }
 
@@ -89,12 +91,15 @@ pub fn evaluated(
 ) -> Result<Derivations, String> {
     // As many go at once as a builder made for the run has room for, and two
     // on the person's own machine (`checks::at_once` says why).
-    let at_once = if HALVED.get() {
-        checks::at_once_each_of_two_here()
-    } else {
-        checks::at_once_here(env::var_os(HERE).is_some())
-    };
-    evaluated_by(flake, system, names, evaluation, at_once)
+    let at_once = checks::at_once_here(env::var_os(HERE).is_some());
+    let shared = SHARED.with_borrow(Clone::clone);
+    evaluated_sharing(
+        flake,
+        system,
+        names,
+        evaluation,
+        (at_once, shared.as_deref()),
+    )
 }
 
 /// Evaluate as `evaluated` does, `at_once` chunks at a time.
@@ -104,6 +109,18 @@ pub fn evaluated_by(
     names: &[String],
     evaluation: &mut Evaluation,
     at_once: usize,
+) -> Result<Derivations, String> {
+    evaluated_sharing(flake, system, names, evaluation, (at_once, None))
+}
+
+/// Evaluate as `evaluated_by` does, each chunk in one of the places
+/// `shared` holds where another side evaluates beside this one.
+fn evaluated_sharing(
+    flake: &str,
+    system: &str,
+    names: &[String],
+    evaluation: &mut Evaluation,
+    (at_once, shared): (usize, Option<&Slots>),
 ) -> Result<Derivations, String> {
     let checks = format!("{flake}#checks.{system}");
     let chunks = checks::chunks(names);
@@ -118,6 +135,11 @@ pub fn evaluated_by(
         || !pressure::memory_stalled(),
         |chunk| {
             let selecting = checks::selecting(chunk)?;
+            // Beside another side, a chunk waits for a place the two share,
+            // and has none once the base wasn't had. A stall is asked of
+            // there too, as this side's first worker asks nothing of it.
+            let calm = || !pressure::memory_stalled();
+            let _place = shared.map(|slots| slots.take(calm)).transpose()?;
             let began = Instant::now();
             let asked: [&str; 6] = ["eval", "--json", &checks, "--apply", &selecting, UNCACHED];
             let evaluated = run("nix", &pure(&asked))?;
@@ -140,16 +162,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_side_takes_half_the_room_only_while_it_goes_beside_the_other() {
-        assert!(!HALVED.get(), "a thread began as one of two sides");
+    fn a_side_shares_its_chunks_only_while_it_goes_beside_the_other() {
+        let shares = || SHARED.with_borrow(Option::is_some);
+        assert!(!shares(), "a thread began as one of two sides");
         assert!(
-            with_half(|| HALVED.get()),
-            "a side's evaluations weren't given half the room"
+            sharing(&Arc::new(Slots::of(2)), shares),
+            "a side's evaluations weren't given the places the two share"
         );
         assert!(
-            !HALVED.get(),
-            "a thread kept half the room once its side was done, as the tree's VM tests \
-             would after the base is had"
+            !shares(),
+            "a thread kept to the shared places once its side was done"
         );
     }
 }

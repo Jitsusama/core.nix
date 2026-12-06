@@ -75,12 +75,6 @@ pub fn at_once_here(builder: bool) -> usize {
     at_once(cores, available, builder)
 }
 
-/// The least memory available with which two evaluations go side by side.
-/// Each takes at least `AT_ONCE` chunks whatever is free, and a chunk is
-/// given `MEMORY_EACH`, so with less than this the two would hold more
-/// than is there, and they go one after the other.
-pub const ROOM_FOR_TWO: u64 = 2 * 2 * MEMORY_EACH;
-
 /// How many chunks each of two evaluations side by side on a builder made
 /// for the run takes at once: as many as half its cores and half its
 /// memory available have room for, so together they hold no more than the
@@ -135,7 +129,7 @@ pub fn gib(bytes: u64) -> String {
 }
 
 /// How long a chunk that may not begin yet waits before asking again.
-const WAIT_TO_BEGIN: std::time::Duration = std::time::Duration::from_secs(1);
+pub const WAIT_TO_BEGIN: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// What a check's name may hold beside letters and digits, so a name is
 /// never read as Nix code.

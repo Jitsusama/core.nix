@@ -478,7 +478,8 @@ fn compare(
     let (before, after, building, took) = thread::scope(|scope| {
         // The base is got first, or on a builder made for the run beside
         // the tree's ordinary checks, which ask nothing of it.
-        let before = beside::begun(scope, by_tree::has(root, base, system), based, noted);
+        let in_turn = beside::in_turn(root, base, system, compared);
+        let before = beside::begun(scope, in_turn, based, noted);
         let began = std::time::Instant::now();
         // Once the ordinary checks are compared, the build they began, if
         // they moved any; none for a tree kept already.
@@ -491,7 +492,7 @@ fn compare(
             let mut evaluation = Run::evaluating("tree");
             let (mut after, vm) =
                 before.beside(|| ordinarily(tree, system, recorded.as_ref(), &mut evaluation))?;
-            let before = before.had()?;
+            let before = evaluation.waiting(|| before.had())?;
             if beside {
                 let moved = checks::compare(before, &after);
                 let targets = if moved.broken.is_empty() {

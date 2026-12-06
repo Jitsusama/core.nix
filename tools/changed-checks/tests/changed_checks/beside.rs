@@ -1,10 +1,10 @@
 //! A base got beside its tree's ordinary checks on a builder made for the
 //! run, and before them elsewhere: which of the two a run does, what it
-//! says of it, and the room each side takes.
+//! says of it, and the chunks the two sides share.
 
 use std::fs;
 use std::process::{Child, Output};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use super::{StandIn, evaluated, text};
 
@@ -23,11 +23,7 @@ fn one_chunk_a_side(test: &str, available: u64, builder: bool) -> (StandIn, std:
     stand_in.checks("working", ONE_CHUNK[1]);
     // Where the two go side by side each must meet the other, and where
     // they go in turn neither may.
-    let told = if builder && available >= 24 {
-        "meet"
-    } else {
-        "apart"
-    };
+    let told = if builder { "meet" } else { "apart" };
     fs::write(stand_in.path(told), "").expect("written");
     let meminfo = stand_in.path("meminfo");
     let kib = available * 1024 * 1024;
@@ -47,7 +43,6 @@ fn one_chunk_a_side(test: &str, available: u64, builder: bool) -> (StandIn, std:
 // merge beside the run before gave main a tree no run had evaluated.
 #[test]
 fn on_a_builder_a_base_is_evaluated_beside_its_trees_other_checks() {
-    // The least memory two go side by side with is enough for it.
     let (stand_in, ran) = one_chunk_a_side("base-beside", 24, true);
 
     assert!(ran.status.success(), "{}", text(&ran.stderr));
@@ -83,19 +78,16 @@ fn on_a_builder_a_base_is_evaluated_beside_its_trees_other_checks() {
 }
 
 #[test]
-fn a_base_goes_before_its_tree_where_two_evaluations_have_no_room_or_no_builder() {
-    // Each side takes two chunks at once whatever is free, and a chunk is
-    // given 6 GiB, so under 24 GiB the two would hold more than is there.
-    let (stand_in, ran) = one_chunk_a_side("base-before", 23, true);
+fn a_base_goes_before_its_tree_on_a_persons_machine_and_beside_it_on_any_builder() {
+    // A person's machine shares its cores with their work, however much
+    // memory is free: a run there goes in turn, and has nothing to say.
+    let (stand_in, ran) = one_chunk_a_side("base-before-elsewhere", 64, false);
 
     assert!(ran.status.success(), "{}", text(&ran.stderr));
     let said = text(&ran.stderr);
     assert!(
-        said.contains(
-            "evaluates the base before the tree, not beside it: 23.0 GiB of memory is \
-             available, under the 24 GiB two evaluations side by side are given room for"
-        ),
-        "a run short of memory didn't say why its base went first: {said}"
+        !said.contains("beside") && !said.contains("GiB"),
+        "a run on a person's machine spoke of going side by side: {said}"
     );
     let runs = stand_in.runs();
     assert!(
@@ -120,19 +112,23 @@ fn a_base_goes_before_its_tree_where_two_evaluations_have_no_room_or_no_builder(
         runs[0]
     );
 
-    // A person's machine shares its cores with their work, however much
-    // memory is free: a run there goes in turn, and has nothing to say.
-    let (stand_in, ran) = one_chunk_a_side("base-before-elsewhere", 64, false);
+    // The two share the chunks one evaluation takes, so side by side they
+    // hold no more than the tree did alone: a builder short of memory,
+    // which sent the base first once, has it beside its tree too.
+    let (stand_in, ran) = one_chunk_a_side("base-beside-short", 4, true);
 
     assert!(ran.status.success(), "{}", text(&ran.stderr));
     let said = text(&ran.stderr);
     assert!(
-        !said.contains("beside") && !said.contains("GiB"),
-        "a run on a person's machine spoke of going side by side: {said}"
+        said.contains(
+            "evaluates the base beside the tree's other checks, the two sharing the 2 \
+             chunks at once one evaluation takes here"
+        ),
+        "a builder short of memory didn't say what its two sides share: {said}"
     );
     assert!(
-        stand_in.runs()[0]["beside"].is_null(),
-        "a run on a person's machine logged that it went side by side"
+        stand_in.runs()[0]["beside"]["peak"].is_u64(),
+        "a run on a builder short of memory didn't log that it went side by side"
     );
 }
 
@@ -165,8 +161,8 @@ fn a_base_that_cant_be_had_first_leaves_its_tree_unevaluated() {
 
 #[test]
 fn a_base_kept_already_leaves_its_tree_the_whole_builder() {
-    // Getting a kept base evaluates nothing, so a tree that took half the
-    // builder's room beside it would give the other half to no one.
+    // Getting a kept base evaluates nothing, so nothing goes beside the
+    // tree and nothing is said of two sides.
     let stand_in = StandIn::new("base-kept");
     stand_in.checks("base", ONE_CHUNK[0]);
     stand_in.checks("working", ONE_CHUNK[1]);
@@ -232,54 +228,6 @@ fn a_base_kept_already_leaves_its_tree_the_whole_builder() {
     );
 }
 
-#[test]
-fn two_sides_evaluated_side_by_side_take_half_the_builders_room_each() {
-    // With 24 GiB free a builder has room for four chunks of 6 GiB at
-    // once: one evaluation alone takes all four where it has the cores,
-    // and each of two side by side takes two, so no more than four are
-    // ever under way, where a side that kept the whole room made it six.
-    let stand_in = StandIn::new("half-each");
-    let many = |moved: &str| -> String {
-        let checks: serde_json::Map<String, serde_json::Value> = (0..150)
-            .map(|at| (format!("check-{at}"), format!("{at}{moved}.drv").into()))
-            .collect();
-        serde_json::to_string(&checks).expect("derivations")
-    };
-    // A hundred and fifty ordinary checks are four chunks a side.
-    stand_in.checks("base", &many(""));
-    stand_in.checks("working", &many("-moved"));
-    fs::write(stand_in.path("counted"), "").expect("written");
-    let meminfo = stand_in.path("meminfo");
-    fs::write(&meminfo, "MemAvailable: 25165824 kB\n").expect("written");
-    let meminfo = meminfo.to_str().expect("a path as text").to_owned();
-
-    let ran = stand_in.run_told(
-        &["--system", "x86_64-linux", "--name-only"],
-        &[
-            ("CHANGED_CHECKS_HERE", "1"),
-            ("CHANGED_CHECKS_MEMINFO", meminfo.as_str()),
-        ],
-    );
-
-    assert!(ran.status.success(), "{}", text(&ran.stderr));
-    assert!(
-        text(&ran.stderr).contains("each with half this builder's room"),
-        "the two sides didn't go side by side: {}",
-        text(&ran.stderr)
-    );
-    let under_way = fs::read_to_string(stand_in.path("under-way")).expect("counted");
-    let counted: Vec<usize> = under_way
-        .lines()
-        .map(|line| line.trim().parse().expect("a count"))
-        .collect();
-    assert_eq!(counted.len(), 8, "four chunks a side were evaluated");
-    assert!(
-        counted.iter().all(|at_once| *at_once <= 4),
-        "more chunks were under way at once than two halves of the builder's room take: \
-         {counted:?}"
-    );
-}
-
 /// What a builder made for the run, with `cores` cores and `available`
 /// GiB of memory free, is told as nix-offload tells it, each file it
 /// names written in `stand_in`.
@@ -311,17 +259,18 @@ fn many(checks: usize, moved: &str) -> String {
     serde_json::to_string(&checks).expect("derivations")
 }
 
-/// What the run `started` came to, or none where it didn't end within a
-/// minute, when it is killed: a run of two evaluations ends within a
-/// second, so a minute allows for a machine under any load.
+/// What the run `started` came to, or none where it didn't end in the
+/// time a busy host is allowed for ten seconds' work, when it is killed:
+/// a run of two evaluations ends within a second, and one that hangs
+/// never ends.
 fn ended(mut started: Child) -> Option<Output> {
-    let began = Instant::now();
+    let timed = test_pace::Timed::start();
     loop {
         let ended = started.try_wait().expect("the run says whether it ended");
         if ended.is_some() {
             return Some(started.wait_with_output().expect("the run's output"));
         }
-        if began.elapsed() > Duration::from_secs(60) {
+        if !timed.within(Duration::from_secs(10)) {
             let _ = started.kill();
             let _ = started.wait();
             return None;

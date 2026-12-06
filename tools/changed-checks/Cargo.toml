@@ -18,3 +18,5 @@ terminal-kit = { path = "../../modules/terminal-kit" }
 [dev-dependencies]
 # Its stand-in git, for the tests that read the list.
 quarantine-list = { path = "../../modules/quarantine-list", features = ["testing"] }
+# How long a timed step may take on a host as busy as the one testing.
+test-pace = { path = "../../modules/test-pace" }
