@@ -63,6 +63,15 @@ fn dialling(home: &Path, files: &[&Path]) -> (Running, PathBuf) {
     (Running(node), bin)
 }
 
+/// Writes `said` as the file of SSH links `file`, its owner's alone to
+/// write whatever the mask of whoever runs the tests, as the node
+/// reads no file its group or anyone may write.
+fn links(file: &Path, said: &str) {
+    fs::write(file, said).expect("the file of SSH links is written");
+    fs::set_permissions(file, fs::Permissions::from_mode(0o644))
+        .expect("the file is its owner's alone to write");
+}
+
 // What reads a room's ways writes the machines to link in a file of
 // its own, beside the one home's list is written to, so each file
 // keeps one writer; a node that took one such file linked only what
@@ -73,8 +82,8 @@ fn a_node_dials_each_machine_every_file_of_ssh_links_names() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let (homes, ways) = (home.join("homes"), home.join("ways"));
-    fs::write(&homes, "mycelium@192.0.2.7\n").expect("the file home's list is written to");
-    fs::write(&ways, "mycelium@192.0.2.8\n").expect("the file the ways are written to");
+    links(&homes, "mycelium@192.0.2.7\n");
+    links(&ways, "mycelium@192.0.2.8\n");
 
     let (_node, bin) = dialling(home, &[&homes, &ways]);
 
@@ -92,7 +101,7 @@ fn a_file_of_ssh_links_that_is_not_there_holds_up_no_other() {
         let home = tempfile::tempdir().expect("the node's home");
         let home = home.path();
         let (homes, ways) = (home.join("homes"), home.join("ways"));
-        fs::write(&homes, "mycelium@192.0.2.7\n").expect("the file home's list is written to");
+        links(&homes, "mycelium@192.0.2.7\n");
         let files: [&Path; 2] = if missing_first {
             [&ways, &homes]
         } else {
@@ -114,11 +123,10 @@ fn a_machine_two_files_of_ssh_links_name_is_dialled_for_the_one_given_first() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let (homes, ways) = (home.join("homes"), home.join("ways"));
-    fs::write(&homes, "mycelium@192.0.2.7\n").expect("the file home's list is written to");
+    links(&homes, "mycelium@192.0.2.7\n");
     // Its own machine named last, so that one dialled says the line
     // before it was read.
-    fs::write(&ways, "mycelium@192.0.2.7\nmycelium@192.0.2.8\n")
-        .expect("the file the ways are written to");
+    links(&ways, "mycelium@192.0.2.7\nmycelium@192.0.2.8\n");
 
     let (node, bin) = dialling(home, &[&homes, &ways]);
     made(home, &bin.join("went-mycelium@192.0.2.8"), PATIENCE);

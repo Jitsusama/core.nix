@@ -49,6 +49,11 @@ pub struct Connection {
     /// pins a name: the first said over it is kept by this in the store,
     /// so a node started again knows the machine before any link says it.
     pub way: Option<String>,
+    /// The address this node's own dial over SSH went to, as its
+    /// destination names it past any user: what a way kept for the
+    /// machine there is held against ([`crate::link::reached`]). None
+    /// for a link that came in, or one a program carries.
+    pub reached: Option<String>,
     /// How long the other end has to say hello before the link gives up:
     /// [`HELLO_WITHIN`] for an end that answers at once,
     /// [`NAMED_HELLO_WITHIN`] for a provider's machine already named, or
@@ -505,6 +510,7 @@ fn carried(mut command: tokio::process::Command, from: String) -> io::Result<Con
         worker: false,
         named: None,
         way: None,
+        reached: None,
         hello_within: Some(HELLO_WITHIN),
     })
 }
@@ -539,8 +545,17 @@ impl Ssh {
         ]);
         carried(ssh, self.source()).map(|connection| Connection {
             named: self.named.clone(),
+            reached: Some(self.address().to_owned()),
             ..connection
         })
+    }
+
+    /// The address SSH dials: the destination past any user it names.
+    fn address(&self) -> &str {
+        let destination = self.destination.as_str();
+        destination
+            .rsplit_once('@')
+            .map_or(destination, |(_, address)| address)
     }
 
     /// What SSH's lines are said behind: the machine it links to.

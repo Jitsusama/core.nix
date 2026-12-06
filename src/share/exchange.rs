@@ -843,6 +843,9 @@ impl Places {
         };
         match fs::read_to_string(self.state.join(MADE_BY)) {
             Ok(maker) if sibling_name(maker.trim()) => {}
+            // An empty record names none, as no record does
+            // ([`Self::maker`]).
+            Ok(maker) if maker.trim().is_empty() => return Ok(false),
             Ok(_) => {
                 let unfit = format!("{MADE_BY}: names no machine");
                 return Err(io::Error::new(io::ErrorKind::InvalidData, unfit));
@@ -891,13 +894,19 @@ impl Places {
 
     /// Which machine is kept as the one that made this one
     /// ([`Self::made_by`]), and none where no end has said it did.
+    /// A record that names no machine ([`sibling_name`]), an empty
+    /// one among them, is none kept: a build that didn't write the
+    /// name through to the disk before putting it in place could
+    /// leave one so at a power loss, [`Self::made_by`] writes no such
+    /// name, and it is no end's, so read as one it would stand for
+    /// good.
     ///
     /// # Errors
     ///
     /// When the record of it can't be read.
     pub fn maker(&self) -> io::Result<Option<String>> {
         match fs::read_to_string(self.state.join(MADE_BY)) {
-            Ok(maker) => Ok(Some(maker.trim().to_owned())),
+            Ok(maker) => Ok(Some(maker.trim().to_owned()).filter(|maker| sibling_name(maker))),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
             Err(error) => Err(error),
         }
@@ -909,9 +918,17 @@ impl Places {
     /// releases this machine, in the file `made-by` under the shares'
     /// state. A machine is made once, and any end can say that word
     /// in its hello, so no end that says it later is taken for the
-    /// one that did first. The file is put in place whole, so no
-    /// reader finds it half written, and two ends that say it at once
-    /// keep one of them.
+    /// one that did first. The file is written through to the disk
+    /// and then put in place whole, so no reader finds it half
+    /// written, a power loss leaves the whole name or no record, and
+    /// two ends that say it at once keep one of them. A record
+    /// that names none ([`Self::maker`]) is written over by the
+    /// first end that says it after, and read again, so an end
+    /// written over in that moment is another. Nothing makes that
+    /// first of two as a hard link does: two that write over one
+    /// and read it again in the same instant may each be kept for
+    /// that link's life, and the record keeps the later. The log says which end is
+    /// kept as its name is written, since any end can say the word.
     ///
     /// # Errors
     ///
@@ -923,27 +940,52 @@ impl Places {
             return Err(io::Error::new(io::ErrorKind::InvalidInput, unfit));
         }
         let kept = self.state.join(MADE_BY);
-        let read = || self.maker();
         let another = |maker: String| (maker != other).then_some(maker);
-        if let Some(maker) = read()? {
+        if let Some(maker) = self.maker()? {
             return Ok(another(maker));
         }
         fs::create_dir_all(&self.state)?;
-        let new = self
-            .state
-            .join(format!("{MADE_BY}.{}.{other}", std::process::id()));
-        fs::write(&new, other)?;
+        // A name of this call's own, so no two links of one process
+        // that hear the same end write through one file.
+        let call = MADE_BY_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let new = format!("{MADE_BY}.{}.{call}.{other}", std::process::id());
+        let new = self.state.join(new);
+        let written = fs::File::create(&new).and_then(|mut file| {
+            io::Write::write_all(&mut file, other.as_bytes())?;
+            file.sync_all()
+        });
         // A hard link never replaces a file, so the first to put its
         // name there is the one kept.
-        let put = fs::hard_link(&new, &kept);
-        let _ = fs::remove_file(&new);
-        match put {
-            Ok(()) => Ok(None),
+        let put = written.and_then(|()| match fs::hard_link(&new, &kept) {
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
-                Ok(read()?.and_then(another))
+                if let Some(maker) = self.maker()? {
+                    return Ok(another(maker));
+                }
+                // A record stands there that names none: this name
+                // takes its place, whole, unless another's did since.
+                fs::rename(&new, &kept)?;
+                if let Some(maker) = self.maker()?.and_then(another) {
+                    return Ok(Some(maker));
+                }
+                said!(
+                    "{other} is kept as the machine that made this one, the first end to \
+                     say its way in releases it since the record of that was found to name \
+                     none, as a power loss could leave it: which machine it named before \
+                     isn't known"
+                );
+                Ok(None)
+            }
+            Ok(()) => {
+                said!(
+                    "{other} is kept as the machine that made this one, the first end to \
+                     say its way in releases it"
+                );
+                Ok(None)
             }
             Err(error) => Err(error),
-        }
+        });
+        let _ = fs::remove_file(&new);
+        put
     }
 
     /// This machine's ledgers.
@@ -1999,10 +2041,11 @@ pub struct Exchange {
     reached: BTreeMap<String, BTreeSet<String>>,
     /// Whether the log was told that not every machine that reaches
     /// a quest was said or kept, that not every quest reached was,
-    /// that not every machine given a quest reached was said, and
-    /// that not every judgement was made in one look, each once a
-    /// link.
-    reaches_said: (bool, bool, bool, bool),
+    /// that not every machine given a quest reached was said, that
+    /// not every judgement was made in one look, and that not every
+    /// judgement there is to make is held ([`MOST_WANTED`]), each
+    /// once a link.
+    reaches_said: (bool, bool, bool, bool, bool),
     /// Each machine and quest judged, and whether that machine
     /// reaches that quest, as it was last judged: what a look that
     /// judges no more than [`MOST_JUDGED`] reads the rest by.
@@ -2061,6 +2104,15 @@ const MOST_REACHED: usize = 256;
 /// all.
 const MOST_JUDGED: usize = 4096;
 
+/// The most judgements, each of one machine and one quest, an end
+/// holds for one link, made or waiting: there is one to make for
+/// every machine with a mark and every quest said, the marks grow
+/// with every machine ever given a quest, and each held is two names
+/// kept while the link stands. Four looks' worth
+/// ([`MOST_JUDGED`]), the other end's own first and then each
+/// machine's by name; the rest are never judged, and the log says so.
+const MOST_WANTED: usize = 4 * MOST_JUDGED;
+
 /// How many looks pass between two at which machines were given each
 /// quest an end shares to a machine it made: every folder of marks
 /// under `given` is looked into for each, where a look is every
@@ -2079,6 +2131,10 @@ const SIBLING_REACHES: &str = "reaches";
 /// The file, under the shares' state, that names the machine that
 /// made this one ([`Places::made_by`]).
 const MADE_BY: &str = "made-by";
+
+/// How many times this process has gone to write that record
+/// ([`Places::made_by`]), which names the file each writes through.
+static MADE_BY_CALLS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// The file, under the shares' state, that says the record of which
 /// machines were given which quests was last kept with a fault
@@ -2498,7 +2554,7 @@ impl Exchange {
             given_said: (false, false),
             judge: None,
             reached: BTreeMap::new(),
-            reaches_said: (false, false, false, false),
+            reaches_said: (false, false, false, false, false),
             judged: BTreeMap::new(),
             judged_to: None,
         }
@@ -2719,7 +2775,11 @@ impl Exchange {
     /// it wasn't given, and the other end for every quest given to
     /// another that it isn't served: a walk up the quests' READMEs
     /// each, on the looks the marks are looked at, and no more than
-    /// [`MOST_JUDGED`] a look ([`Self::judge_some`]).
+    /// [`MOST_JUDGED`] a look ([`Self::judge_some`]). No more than
+    /// [`MOST_WANTED`] are held to judge at all: the other end's
+    /// own, then each machine's in the order of their names, and
+    /// one past that is never judged and reaches nothing, which the
+    /// log says once a link with how many.
     fn name_reaches(
         &mut self,
         shares: &mut BTreeMap<String, Told>,
@@ -2731,16 +2791,34 @@ impl Exchange {
         let unserved: BTreeSet<&String> = beside.values().flatten().collect();
         let unserved = unserved.into_iter().filter(|id| !shares.contains_key(*id));
         let unserved: Vec<&String> = unserved.collect();
-        let mut wanted = BTreeSet::new();
-        for id in shares.keys() {
-            let ungiven = beside.iter().filter(|(_, given)| !given.contains(id));
-            wanted.extend(ungiven.map(|(name, _)| (name.clone(), id.clone())));
+        let (mut wanted, mut past) = (BTreeSet::new(), 0_usize);
+        let own = unserved.iter().map(|id| (&self.other, *id));
+        let theirs = beside.iter().flat_map(|(name, given)| {
+            let ungiven = shares.keys().filter(|id| !given.contains(*id));
+            ungiven.map(move |id| (name, id))
+        });
+        // The first machine with one past the most, and how many are.
+        let mut from = None;
+        for (name, id) in own.chain(theirs) {
+            if wanted.len() < MOST_WANTED {
+                wanted.insert((name.clone(), id.clone()));
+            } else if self.reaches_said.4 {
+                // Said already, so the rest aren't counted again.
+                break;
+            } else {
+                from.get_or_insert(name);
+                past += 1;
+            }
         }
-        wanted.extend(
-            unserved
-                .iter()
-                .map(|id| (self.other.clone(), (*id).clone())),
-        );
+        if let Some(from) = from {
+            self.reaches_said.4 = true;
+            said!(
+                "whether a machine reaches a quest is held to judge {MOST_WANTED} times for \
+                 {}, and {past} more are never judged, from {from}'s on in the order of the \
+                 machines' names: those read as reaching nothing",
+                self.other
+            );
+        }
         self.judge_some(judge, &wanted);
         let judged = &self.judged;
         let yes = |name: &str, id: &str| {
@@ -24795,6 +24873,97 @@ mod tests {
         assert!(
             !marked("skiff", QUEST) && folder.join("given").exists(),
             "taken back, the carry's mark goes and another's beside it stands"
+        );
+    }
+
+    // G2E0EI's finding 7feaa315: the record of which machine made
+    // this one was written with no sync, so a power loss could leave
+    // it there with nothing in it. An empty name is another machine
+    // than every end's, so no end was taken for the maker again and
+    // nothing wrote the record anew: the room kept nothing more its
+    // maker told it of the machines beside it.
+    #[test]
+    fn a_makers_record_a_power_loss_left_empty_names_none_and_is_written_again() {
+        // The last is what a disk that keeps a file's length ahead of
+        // its bytes can leave: no name a machine is kept by, which no
+        // end ever wrote there (our council 000077).
+        for left in ["", "\n", "\0\0\0\0\0\0"] {
+            let skiff = Machine::new("skiff");
+            let state = &skiff.places.state;
+            // What its maker told it before stands on its disk still.
+            let mark = state.join("siblings/tern").join(QUEST);
+            fs::create_dir_all(&mark).expect("its state, and a mark's folder");
+            fs::write(mark.join("given"), "").expect("the mark");
+            fs::write(state.join(MADE_BY), left).expect("a record with no name in it");
+            assert_eq!(
+                skiff.places.maker().expect("read"),
+                None,
+                "{left:?} names no machine, so none is kept"
+            );
+            assert!(
+                !(skiff.places.sibling_given("tern", QUEST)).unwrap_or(false),
+                "{left:?}: and nothing is read as told by a maker, though a mark stands"
+            );
+            assert_eq!(
+                skiff.places.made_by("osprey").expect("kept"),
+                None,
+                "{left:?}: the first end to say it made this machine is kept as it"
+            );
+            assert_eq!(
+                fs::read_to_string(state.join(MADE_BY)).expect("its record"),
+                "osprey",
+                "{left:?}: the record is written again, whole"
+            );
+            assert_eq!(
+                skiff.places.made_by("tern").expect("read"),
+                Some("osprey".to_owned()),
+                "{left:?}: and an end that says so after is another than the one kept"
+            );
+            let entries = fs::read_dir(state).expect("its state read");
+            let names: Vec<String> = entries
+                .map(|entry| entry.expect("an entry").file_name())
+                .map(|name| name.to_string_lossy().into_owned())
+                .filter(|name| name.starts_with(MADE_BY))
+                .collect();
+            assert_eq!(names, [MADE_BY], "{left:?}: nothing is left beside it");
+        }
+    }
+
+    // The same finding: where no maker is kept, any end whose hello
+    // says its way in releases this machine is kept as it, and the
+    // log said nothing of whose word that was.
+    #[test]
+    fn the_log_says_which_end_is_first_kept_as_a_machines_maker() {
+        let skiff = Machine::new("skiff");
+        let kept_since = |since: usize| -> Vec<String> {
+            let said = crate::lines::said();
+            let said = said[since..].iter();
+            said.filter(|line| line.contains("is kept as the machine that made this one"))
+                .cloned()
+                .collect()
+        };
+        let before = crate::lines::said().len();
+        for (says, another) in [("osprey", None), ("osprey", None), ("tern", Some("osprey"))] {
+            assert_eq!(
+                skiff.places.made_by(says).expect("kept or read"),
+                another.map(str::to_owned),
+                "{says} says it made skiff"
+            );
+        }
+        let said = kept_since(before);
+        assert!(
+            said.len() == 1 && said[0].starts_with("osprey is kept"),
+            "said once, as its record is first written: {said:?}"
+        );
+        fs::write(skiff.places.state.join(MADE_BY), "").expect("its record emptied");
+        let before = crate::lines::said().len();
+        assert_eq!(skiff.places.made_by("tern").expect("kept"), None);
+        let said = kept_since(before);
+        assert!(
+            said.len() == 1
+                && said[0].starts_with("tern is kept")
+                && said[0].contains("found to name none"),
+            "and again where it is written over one that names none, saying so: {said:?}"
         );
     }
 }
