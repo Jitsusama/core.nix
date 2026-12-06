@@ -92,6 +92,36 @@ fn a_file_the_accounts_group_may_write_is_not_taken_as_its_own() {
     );
 }
 
+/// The cost of the close on a room whose answering end is from before
+/// it. That end runs as the node's account at every dial and writes
+/// each line home relays for its group to write, keeping no copy, and
+/// nothing in the folder tells such a file from one a seat wrote in
+/// place. So after the first opening a line from a sender held
+/// elsewhere is left unread and out of the listing, and the log says
+/// what wrote it: such a room must not take this build before its
+/// answering end follows the take.
+#[test]
+fn a_line_an_end_from_before_relays_after_the_first_opening_is_left_unread() {
+    let (_dir, store, messages, own) = room();
+    hold_here(&store, "s-osprey", "OSPREY01");
+    let id = sent_by("HERON001", 2_000, "r1");
+    let said = says(&id, "HERON001", "a line home relays to a seat here");
+    lay_as(&messages, &format!("{id}.json"), &said, 0o660);
+    assert_eq!(store.message(&id), None, "no seat here is told of it");
+    assert!(!own.join(format!("{id}.json")).exists(), "nor is it kept");
+    assert!(store.message_ids(0).is_empty(), "and no listing names it");
+    assert_eq!(
+        lines_saying("and no session held here answers to its sender"),
+        1,
+        "the log says why it is left"
+    );
+    assert_eq!(
+        lines_saying("as an end of a build from before writes one"),
+        1,
+        "and what wrote it, so the end is started again on this build"
+    );
+}
+
 /// A presence is held to the same: one of the account's that another
 /// may write in place is not read, where one it alone may write is.
 #[test]
