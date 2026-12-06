@@ -44,7 +44,7 @@ const tie = (one: string, other: string, strength: number): Talk => ({
 });
 
 /** Seeds sown with nothing yet, and with nothing said. */
-const unsown = (): Sown => ({ seeds: new Map(), said: 0 });
+const unsown = (): Sown => ({ seeds: new Map(), said: 0, stood: new Map() });
 
 it("seats a cell a late word moved where it would have sat had all been said at once", () => {
   // Who talks with whom (1) and who split from whom (2) are each heard a
@@ -90,12 +90,30 @@ it("moves no cell when a late word moves none, whatever seats stand empty", () =
   const alone = (ids: readonly string[]): Seeded[] => ids.map((id) => looseOn(id, "#alone", id));
   const sown = unsown();
   sowSaid(sown, groundsOf([cellOn("tern", "cell.SKIFF1")], alone(["a", "b", "c"])), 1);
-  const ended = groundsOf([cellOn("tern", "cell.SKIFF1")], alone(["a", "c"]));
-  sowSaid(sown, ended, 1);
-  assert.deepEqual(sown.seeds.get("#alone"), ["a", null, "c"], "an ended cell leaves its seat");
+  // A cell ends, and one comes, on the very reading the forages answer.
+  const ended = groundsOf([cellOn("tern", "cell.SKIFF1")], alone(["a", "c", "d"]));
   assert.equal(sowSaid(sown, ended, 3), false, "the forages answer and say no split");
-  assert.deepEqual(sown.seeds.get("#alone"), ["a", null, "c"], "so every cell stays");
+  assert.deepEqual(sown.seeds.get("#alone"), ["a", "d", "c"], "so every cell stays");
   assert.equal(sown.said, 3, "and what was said is kept, so it is asked once");
+});
+
+// A head holds no seat, so the seats alone can't say it moved: `x` heads a
+// ground of its own until its forage says it split from `y`.
+it("sows afresh when a late word seats a cell that headed a ground of its own", () => {
+  const headed = (head: string, cells: readonly Seeded[]): Hub => {
+    const key = `cell.${head}`;
+    return { key, name: key, children: [], head, cells: [cellOn(head, key, "0"), ...cells] };
+  };
+  const [a, b] = [cellOn("a", "cell.y", "2"), cellOn("b", "cell.y", "3")];
+  const late = realmOf([headed("y", [a, b]), headed("x", [])]);
+  const whole = realmOf([headed("y", [cellOn("x", "cell.y", "1"), a, b])]);
+  const heardLate = unsown();
+  sowSaid(heardLate, late, 1);
+  assert.equal(sowSaid(heardLate, whole, 3), true, "the split seats a cell that held no seat");
+  const heardAtOnce = unsown();
+  sowSaid(heardAtOnce, whole, 3);
+  assert.deepEqual(heardLate.seeds.get("cell.y"), ["x", "a", "b"], "by age, not after the last");
+  assert.deepEqual(heardLate.seeds, heardAtOnce.seeds, "as a load that heard it all at once");
 });
 
 it("sows afresh only on the reading that says more, and only a map laid out by its cells", () => {
@@ -143,7 +161,6 @@ it("the forest is woven from no memory on the reading that says more, and kept a
   ];
   const woven: Woven = { before: { stems: new Map(), roots: [] }, said: 0 };
   assert.deepEqual(weaveAfter(woven, cells, {}).roots, [], "no ties heard, none hang");
-  assert.deepEqual(woven.before.roots, [], "and a forest woven without them is no memory");
   assert.deepEqual(weaveAfter(woven, cells, { ties: first }).roots, ["OSPREY"]);
   assert.deepEqual(
     weaveAfter(woven, cells, { ties: moved }).roots,

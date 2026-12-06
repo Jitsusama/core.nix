@@ -62,6 +62,8 @@ def test_the_map_on_this_machine_reaches_every_cell(browser: Browser) -> None:
     )
     said = json.loads(html.get_attribute("data-reach") or "{}")
     context.close()
-    assert said.get("by") == "quests", f"the map answered for its layout by {said.get('by')}"
+    # Written before it is judged, so the command that runs this reads which
+    # layout answered and says so, where an empty file says only "broke".
     SAID.write_text(json.dumps(said))
+    assert said.get("by") == "quests", f"the map answered for its layout by {said.get('by')}"
     assert said["failures"] == [], f"the map misses {said['count']} cells"

@@ -7,7 +7,9 @@
 # looking again; it keeps each answer whole; it hands pytest the test alone
 # in a folder of its own; as JSON it says nothing on the way; a kept file no
 # reading writes, or none, says only that it's looking; and with no home at
-# all it still answers. Its answer says which layout judged the map.
+# all it still answers. Its answer says which layout judged the map, and
+# an answer for another layout is refused as a check that broke, saying
+# which layout answered, and is not kept.
 set -o errexit -o nounset -o pipefail
 
 check=$1
@@ -81,5 +83,28 @@ env -u XDG_STATE_HOME -u HOME "${check}" > out 2> err || {
 }
 [[ $(< out) == "The map, laid out by quest, reaches all 3 cells." ]] || {
   echo "with no home it said: $(< out)" >&2
+  exit 1
+}
+
+# A page that answers for the layout by its cells reaches every cell too,
+# so only the layout's name tells it from the answer asked for.
+jq -n '{at:"2026-01-02T13:05:22Z",by:"quests",cells:9,count:0,failures:[]}' > "${kept}"
+status=0
+MAP_CHECK_BY=cells "${check}" > out 2> err || status=$?
+[[ ${status} == 70 ]] || {
+  echo "an answer for another layout ended ${status}, not 70: $(< out) $(< err)" >&2
+  exit 1
+}
+[[ ! -s out ]] || {
+  echo "an answer for another layout was still said: $(< out)" >&2
+  exit 1
+}
+grep -q "laid out by cells, not by quests" err || {
+  echo "it didn't say which layout answered: $(< err)" >&2
+  exit 1
+}
+cells=$(jq .cells "${kept}")
+[[ ${cells} == 9 ]] || {
+  echo "an answer for another layout was kept for the next run" >&2
   exit 1
 }
