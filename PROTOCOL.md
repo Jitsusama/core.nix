@@ -9550,8 +9550,8 @@ flight stops at once.
 #### A Room Lends a Room Beside It
 
 A machine handed its lend, as a room is, lends of that hand to a room
-beside it too, so a room whose own hand has run out isn't stopped
-while the machine that made them both is out of reach. It takes a
+beside it too, so a room the machine that made them both never
+reached, and so handed nothing, can still ask its models. It takes a
 `"Lend"` frame (frame 19) from an end it hears as a machine beside
 it, neither its worker by its way in nor a machine it made, whose
 name something proved: its link came in by a key pinned to it, or

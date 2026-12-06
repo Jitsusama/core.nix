@@ -34883,8 +34883,8 @@ mod tests {
         (first, lines)
     }
 
-    // KP0L6A's piece (212f234d, ruled 425f46f7): with home out of reach
-    // a room whose own hand ran out borrowed of nobody, since a room
+    // KP0L6A's piece (212f234d, ruled 425f46f7): a room home never
+    // reached, and so handed nothing, borrowed of nobody, since a room
     // lent only to its workers and the machines it made. It lends a
     // room beside it that something proved what it was handed, by the
     // hand its end holds or by its node, and still nothing else.

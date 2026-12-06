@@ -149,8 +149,8 @@ fn kept_today(dir: &Path, kind: &str) -> Value {
 }
 
 // KP0L6A's piece (212f234d, ruled 425f46f7): a room lent only its own
-// sessions what it was handed, so a room beside it whose own hand ran
-// out, with home out of reach, borrowed of nobody. The end of the link
+// sessions what it was handed, so a room beside it that home never
+// reached, and so handed nothing, borrowed of nobody. The end of the link
 // that room dialled now asks the node for it, and the node lends it of
 // its hand: an end as a room runs one, the SSH daemon's child in its
 // login's session scope, while the node runs in its account's service
