@@ -120,8 +120,16 @@ in
       `jitsusama.mycelium.senses` opens is a reading granted to the cells
       it opens it to: a stamp, a count and ids of a channel or thread the
       person can read, never a word of a message. No direct message is
-      read, whatever is opened. Nothing is opened by this word alone, and
-      the machine is warned while no unit of the workspace is.
+      read, one person's or a group's, whatever is opened: what sort a
+      conversation is is Slack's to say, never read from its id, so one
+      Slack hasn't listed among the person's is asked of once
+      (`conversations.info`, a reading too) and read only where Slack
+      says it is a channel. A cell sensing what waits on the person is
+      told how many messages wait, direct ones counted among them, and
+      of a direct message nothing else: not its stamp, nor which
+      conversation it is in. Nothing is opened by this word alone, and
+      the machine is warned while no unit of the workspace is, or while
+      the word is said with no realm.
 
       A node reads its table as it starts, so the word holds from the
       node's next start, and the machine's mycelium must be of a build
@@ -139,8 +147,12 @@ in
       The id Slack gives the workspace `senseWorkspace` names. Where it
       is said, a sign-in of any other workspace reads nothing for cells,
       so another workspace's channels are never told under this one's
-      word. None by default, and then whichever workspace is signed in
-      to is read under the word.
+      word. None by default, and then the first workspace the daemon
+      finds itself signed in to is the one read under the word until the
+      daemon starts again, its id said once in the daemon's journal so
+      it can be written here: a sign-in of another workspace after it
+      reads nothing for cells, as does one naming no workspace. The
+      machine is warned while this is said and the word isn't.
     '';
   };
 
