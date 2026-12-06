@@ -365,7 +365,8 @@ fn ranked(
         .map(|(figure, change)| {
             let short = change.merge.get(..12).unwrap_or(&change.merge);
             let behaving = || change.files.iter().filter(|file| behaves(file));
-            let files: Vec<String> = if behaving().next().is_some() {
+            // REDMUT: a change of behaviour is placed by all it touched
+            let files: Vec<String> = if behaving().next().is_none() {
                 behaving().cloned().collect()
             } else {
                 change.files.clone()
