@@ -417,6 +417,48 @@ mod tests {
         said.iter().filter(|line| line.contains(words)).count()
     }
 
+    // The file is read here as a packer's pass keeps it
+    // (`balance::Cordon::keep`), with no stand-in written by hand between
+    // the two: the machine it names is cordoned, and written again
+    // lifting it, with the machine as its `lifted`, it cordons none.
+    #[test]
+    fn the_file_a_packers_pass_keeps_cordons_the_machine_it_names() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("cordon.json");
+        let now = pinned_now();
+        let kept = |cordoned: &[&str], lifted: Option<&str>| {
+            let packers = crate::balance::Cordon {
+                v: crate::balance::Cordon::V,
+                at: now.to_string(),
+                cordoned: cordoned.iter().map(|&name| name.to_owned()).collect(),
+                lifted: lifted.map(str::to_owned),
+            };
+            packers.keep(&file).expect("kept");
+        };
+        let cordon = Cordon::at(Some(file.clone()));
+        kept(&["skiff"], None);
+        assert!(
+            cordoned(&cordon, now, "skiff"),
+            "the machine a packer's file names isn't cordoned: {:?}",
+            said_of_it()
+        );
+        assert!(
+            !cordoned(&cordon, now, "tern"),
+            "a machine it doesn't name is"
+        );
+        kept(&[], Some("skiff"));
+        assert!(
+            !cordoned(&cordon, now, "skiff"),
+            "a packer's file lifting its cordon still cordons"
+        );
+        assert_eq!(
+            said_times("so it cordons no machine"),
+            0,
+            "the node faulted a packer's file: {:?}",
+            said_of_it()
+        );
+    }
+
     // KP0L6A's first bound (2026-12-06): what a cordon gives only prefers
     // not, so work that only its machine fits still goes there.
     #[test]
