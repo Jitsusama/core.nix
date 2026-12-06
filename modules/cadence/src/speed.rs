@@ -12,9 +12,9 @@ use crate::day::median;
 const TAG: &str = "launcher: ";
 
 /// The most keys or changes one summary line may say it holds and be
-/// read. Each is weighed once, as a figure of its own, so a line saying
-/// four thousand million, as text from outside could, asked for that
-/// many in memory; no stretch of his typing holds a hundred thousand.
+/// read: no stretch of his typing holds a hundred thousand, so a line
+/// saying four thousand million, as text from outside could, is no
+/// summary of his keys and weighs nothing in the day's.
 const MOST_IN_A_BATCH: f64 = 100_000.0;
 
 /// How much of a line that didn't read is said, in characters.
@@ -75,7 +75,7 @@ pub fn launcher(journal: &str) -> BTreeMap<String, f64> {
     };
     put("launcher.opening.presented", median(&presented));
     put("launcher.opening.usable", median(&usable));
-    put("launcher.keys.presented", median(&keys.medians));
+    put("launcher.keys.presented", keys.middle());
     // A day across screens has no one share to judge, so only a day whose
     // keys name no screen, as before the shell named them, keeps one.
     if screens.is_empty() {
@@ -84,8 +84,8 @@ pub fn launcher(journal: &str) -> BTreeMap<String, f64> {
     for (screen, keys) in &screens {
         put(&format!("launcher.keys.late.on.{screen}"), keys.late());
     }
-    put("launcher.changes.presented", median(&changes.medians));
-    put("launcher.drawers.presented", median(&drawers.medians));
+    put("launcher.changes.presented", changes.middle());
+    put("launcher.drawers.presented", drawers.middle());
     figures
 }
 
@@ -95,6 +95,9 @@ pub fn launcher(journal: &str) -> BTreeMap<String, f64> {
 /// holding the launcher's tag, so a day he used it gives some; on 6
 /// December each wore a colour before its level, none read, and the
 /// day's launcher figures went dark as a day he never opened it.
+/// Another part of the shell that logs the tag within a line gives
+/// some too, on a day he never opened it, so what is said holds to
+/// what was seen: none opens with the tag, and none gave a figure.
 #[must_use]
 pub fn none_read(journal: &str) -> Option<String> {
     let mut given = journal.lines().filter(|line| !line.trim().is_empty());
@@ -104,8 +107,8 @@ pub fn none_read(journal: &str) -> Option<String> {
     }
     let first: String = first.trim().chars().take(SAID).collect();
     Some(one_line(&format!(
-        "none of the {} lines the shell's journal gave for the launcher read as its own, \
-         so the day has no launcher figures; the first: {first}",
+        "none of the {} lines of the shell's journal that hold the launcher's tag opens \
+         with it, so none gave the day a launcher figure; the first: {first}",
         1 + given.count()
     )))
 }
@@ -149,14 +152,16 @@ fn own(line: &str) -> Option<&str> {
     levelled.map_or(line, |(_, said)| said).strip_prefix(TAG)
 }
 
-/// The shell's summary lines of keys or changes: each batch's median,
-/// once for each thing in it, so the day's median weighs every key alike,
-/// and how many were within the bar.
+/// The shell's summary lines of keys or changes: each batch's median
+/// beside how many it holds, so the day's median weighs every key alike
+/// and a day of lines costs a line each, and how many were within the
+/// bar. The counts are kept wide: a line holds at most
+/// [`MOST_IN_A_BATCH`], and no journal holds lines enough to pass them.
 #[derive(Default)]
 struct Batches {
-    medians: Vec<f64>,
-    all: u32,
-    within: u32,
+    medians: Vec<(f64, u64)>,
+    all: u64,
+    within: u64,
 }
 
 impl Batches {
@@ -185,23 +190,43 @@ impl Batches {
             clippy::cast_sign_loss,
             reason = "a count the shell wrote as a whole number"
         )]
-        let count = count as u32;
-        for _ in 0..count {
-            self.medians.push(middle);
-        }
+        let count = count as u64;
+        self.medians.push((middle, count));
         self.all += count;
         #[expect(
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss,
             reason = "a count the shell wrote as a whole number"
         )]
-        let within = within.map_or(0, |w| w as u32);
+        let within = within.map_or(0, |w| w as u64);
         self.within += within.min(count);
+    }
+
+    /// The median over every key or change, each holding its batch's
+    /// median: what [`median`] gives of them laid out one by one, found
+    /// by walking the batches in order to the middle one, or the two an
+    /// even count has.
+    fn middle(&self) -> Option<f64> {
+        let mut sorted = self.medians.clone();
+        sorted.sort_by(|(a, _), (b, _)| a.total_cmp(b));
+        // The value held by the key at `place`, counted from nought.
+        let held_at = |place: u64| {
+            let mut passed = 0;
+            sorted.iter().find_map(|(value, count)| {
+                passed += count;
+                (place < passed).then_some(*value)
+            })
+        };
+        let low = held_at(self.all.checked_sub(1)? / 2)?;
+        let high = held_at(self.all / 2)?;
+        Some(f64::midpoint(low, high))
     }
 
     /// The share of them past the bar, in percent.
     fn late(&self) -> Option<f64> {
-        (self.all > 0).then(|| 100.0 * f64::from(self.all - self.within) / f64::from(self.all))
+        #[expect(clippy::cast_precision_loss, reason = "a day's count of keys")]
+        let share = 100.0 * (self.all - self.within) as f64 / self.all as f64;
+        (self.all > 0).then_some(share)
     }
 }
 
@@ -331,16 +356,31 @@ launcher: opening usable 21 ms from the chord
 
     #[test]
     fn a_journal_of_which_no_line_reads_is_said_with_its_first_line() {
-        let moved = "\n[info] qml.js: launcher: opening usable 80 ms\n\u{1b}[32m[info]\u{1b}[0m \
-                     qml.js: launcher: opening\tpresented 9 ms\n";
+        // The first wears a colour and holds a tab, as a line said must
+        // not: said bare, either would write to the journal as it stands.
+        let moved = "\n\u{1b}[32m[info]\u{1b}[0m qml.js: launcher: opening\tusable 80 ms\n[info] \
+                     qml.js: launcher: opening presented 9 ms\n";
         assert_eq!(
             none_read(moved).as_deref(),
             Some(
-                "none of the 2 lines the shell's journal gave for the launcher read as its \
-                 own, so the day has no launcher figures; the first: [info] qml.js: \
-                 launcher: opening usable 80 ms"
+                "none of the 2 lines of the shell's journal that hold the launcher's tag \
+                 opens with it, so none gave the day a launcher figure; the first: [info] \
+                 qml.js: launcher: opening usable 80 ms"
             ),
             "a journal whose lines all moved read as a day he never opened it"
+        );
+        // As the sessions list logs a folder's name on a day he never
+        // opened the launcher: what is said of it is no more than that.
+        let another = "  INFO qml: sessions: x not reopened, since its folder, /a/launcher: \
+                       opening usable 900 ms /b, is gone\n";
+        assert!(
+            none_read(another).is_some_and(|said| said.starts_with(
+                "none of the 1 lines of the shell's journal that hold the launcher's tag \
+                 opens with it, so none gave the day a launcher figure; the first: INFO \
+                 qml: sessions: x"
+            )),
+            "a line of another part of the shell that holds the tag was said as the \
+             launcher's words having moved, or went unsaid"
         );
         let long = format!("{}\n", "x".repeat(4 * SAID));
         assert!(
@@ -359,8 +399,11 @@ launcher: opening usable 21 ms from the chord
 
     #[test]
     fn a_line_saying_more_keys_than_any_batch_holds_adds_nothing() {
+        // One past the most and the most itself: the most is held from
+        // both sides, and a count weighed in error fails here on what
+        // it reads, where four thousand million would ask for memory.
         let journal = "\
-  INFO qml: launcher: 4000000000 keys presented a median 900 ms from the key, the slowest \
+  INFO qml: launcher: 100001 keys presented a median 900 ms from the key, the slowest \
 900 ms, 0 within 50 ms
   INFO qml: launcher: 100000 keys presented a median 20 ms from the key, the slowest 20 ms, \
 100000 within 50 ms
@@ -373,6 +416,46 @@ launcher: opening usable 21 ms from the chord
             ),
             (Some(&20.0), Some(&0.0)),
             "a count past any batch's was weighed, or one at the most wasn't: {figures:?}"
+        );
+    }
+
+    #[test]
+    fn a_batch_is_weighed_by_its_count_and_kept_as_one() {
+        // Six keys laid out are 10, 10, 30, 30, 30 and 90: the middle
+        // two are 30 and 30. With the last line they are ten, whose
+        // middle two are 30 and 90.
+        let six = "\
+  INFO qml: launcher: 3 keys presented a median 30 ms from the key, the slowest 31 ms, \
+3 within 50 ms
+  INFO qml: launcher: 1 keys presented a median 90 ms from the key, the slowest 90 ms, \
+0 within 50 ms
+  INFO qml: launcher: 2 keys presented a median 10 ms from the key, the slowest 11 ms, \
+2 within 50 ms
+";
+        let ten = format!(
+            "{six}  INFO qml: launcher: 4 keys presented a median 90 ms from the key, the \
+             slowest 90 ms, 0 within 50 ms\n"
+        );
+        let middle = |journal: &str| launcher(journal).get("launcher.keys.presented").copied();
+        assert_eq!(
+            (middle(six), middle(&ten)),
+            (Some(30.0), Some(60.0)),
+            "a day's median wasn't that of its keys laid out one by one, each holding \
+             its batch's"
+        );
+        let mut keys = Batches::default();
+        for _ in 0..3 {
+            keys.add("100000 keys presented a median 20 ms from the key, 0 within 50 ms");
+        }
+        assert_eq!(
+            (keys.medians.len(), keys.all, keys.late(), keys.middle()),
+            (3, 300_000, Some(100.0), Some(20.0)),
+            "a line was kept once for each key it holds, or its keys weren't all counted"
+        );
+        assert_eq!(
+            Batches::default().middle(),
+            None,
+            "a day with no keys was given a median"
         );
     }
 
