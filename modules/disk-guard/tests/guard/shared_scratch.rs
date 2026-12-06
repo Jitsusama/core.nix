@@ -86,7 +86,7 @@ impl Home {
             .into_iter()
             .map(|offer| (offer.candidate.path, offer.candidate.class))
             .collect();
-        offered.sort();
+        offered.sort_by(|(left, _), (right, _)| left.cmp(right));
         offered
     }
 }
