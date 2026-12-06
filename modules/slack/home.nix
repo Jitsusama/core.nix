@@ -143,8 +143,8 @@ in
       refuses a cell's sense of Slack and tells the daemon no cell
       wants any, so nothing is read, and the daemon's journal says so
       with the reminder that a node opens these units only as it
-      starts, until a cell has wanted one since the daemon started,
-      which shows the node opens them. Where a later change alters what
+      starts, until a cell has wanted one of this word since the
+      daemon started, which shows the node opens them. Where a later change alters what
       the table takes of the source, a node still running refuses what
       the daemon hands it: the receptor then says failing, and the
       daemon's journal says once that the node must start again. The
