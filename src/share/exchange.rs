@@ -24111,6 +24111,26 @@ mod tests {
             )],
             "said put beside, once, and not taken"
         );
+
+        // Merged into skiff's, what tern wrote is said taken too (our
+        // council on the fix, F10).
+        let before = crate::lines::said().len();
+        let [h, r] = [entry(4, "h"), entry(4, "r")];
+        skiff.write("JOURNEY.md", &journey_of(&[&h]));
+        tern.write("JOURNEY.md", &journey_of(&[&r]));
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            skiff.read("JOURNEY.md").as_deref(),
+            Some(journey_of(&[&r, &h]).as_str()),
+            "tern's entry is merged into skiff's journey"
+        );
+        assert_eq!(
+            said_of_terns(before, "record/JOURNEY.md"),
+            ["took"],
+            "said taken, once"
+        );
     }
 
     // Our second round on the fold (F1, F10, F15, F22): this end kept
