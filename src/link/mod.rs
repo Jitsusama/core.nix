@@ -1486,6 +1486,7 @@ async fn run_paced(
     // a peer's.
     let began = admitted(&store, &other.machine, worker)?;
     let (handed_on, handed) = watch::channel(None);
+    let runless = runs_asked_anew(starting.as_ref(), &other);
     let (mut asked, _reaching) = asked_of(starting.as_ref(), &other.machine, handed).await;
     // Only once that wait is over, with nothing awaited from here to
     // the end's making: a word it drops is owed a line by that end
@@ -1598,6 +1599,7 @@ async fn run_paced(
         answering,
         asks: HashMap::new(),
         runs,
+        runless,
         next_ask: 0,
         exchange,
         gates,
@@ -2404,6 +2406,34 @@ impl<'de> serde::Deserializer<'de> for Kinds<'_> {
         option unit unit_struct newtype_struct seq tuple tuple_struct map struct identifier
         ignored_any
     }
+}
+
+/// The node's asks and the hello `other` said, as this build reads
+/// it, where the node keeps this link, so it can be asked a run: a
+/// machine those asks keep as one whose node knows no run
+/// ([`starts::Asks::runless`]) is sent one again where it now says
+/// another hello than it did then. Told only as the node comes to
+/// reach the machine through this link, after the link took the
+/// machine's claim and was admitted and with nothing awaited before
+/// the reach, so a link turned away lets nothing go.
+fn runs_asked_anew(starting: Option<&Starting>, other: &Hello) -> Option<(starts::Asks, String)> {
+    let Some(Asking::Kept(asks, _)) = starting.and_then(|s| s.asking.as_ref()) else {
+        return None;
+    };
+    let hello = serde_json::to_string(other).ok()?;
+    asks.says(&other.machine, &hello);
+    Some((asks.clone(), hello))
+}
+
+/// Whether `why`, how a run asked of the machine `other` failed, is
+/// that machine's node answering that it knows no such request, as
+/// one older than the request does under a link's end that carries
+/// runs. Only as its end says it of its own node, first: a refusal
+/// may quote what its asker chose further in, and holds nothing.
+fn knows_no_run(why: &str, other: &str) -> bool {
+    why.strip_prefix(other).is_some_and(|said| {
+        said.starts_with(" refused the run: not a request: unknown variant `Run`")
+    })
 }
 
 /// Tells the node's asks how a command runs on `machine`, as this dial
@@ -3572,6 +3602,9 @@ struct End<S: Store> {
     asks: HashMap<u64, oneshot::Sender<Reply>>,
     /// The runs and lends this end carries, either way.
     runs: Runs,
+    /// The node's asks and the hello the other end said, where the
+    /// node keeps this link ([`runs_asked_anew`]).
+    runless: Option<(starts::Asks, String)>,
     next_ask: u64,
     other: String,
     /// What the other end said of itself in its hello: what it hears of
@@ -4755,7 +4788,7 @@ impl<S: Store> End<S> {
                 self.run_for_a_sibling(ask, run);
             }
             Frame::Run { ask, run } => self.run_here(ask, run),
-            Frame::Ran { ask, ran } => self.runs.ran(ask, ran),
+            Frame::Ran { ask, ran } => self.ran(ask, ran),
             Frame::Taken { ask } => self.runs.taken(ask),
             // Dropping it stops it.
             Frame::Unrun { ask } => drop(self.runs.here.remove(&ask)),
@@ -5608,6 +5641,31 @@ impl<S: Store> End<S> {
             (_, true) => Some("which a session living elsewhere answers to"),
             (false, false) => Some("which isn't a session of its own"),
         }
+    }
+
+    /// Hands what a run asked of the other machine says on to its
+    /// asker ([`Runs::ran`]). Where a run this end asked fails as
+    /// that machine's node knowing no run, its link's end being
+    /// newer than its node, this machine's node is told first, and
+    /// sends it no other until a link says another hello or ten
+    /// minutes pass ([`starts::Asks::runless`]). The log says so
+    /// where that is news, with what it answered cut to 200 letters.
+    fn ran(&mut self, ask: u64, ran: Ran) {
+        if let (Ran::Failed(why), Some((asks, hello))) = (&ran, &self.runless)
+            && self.runs.asked.contains_key(&ask)
+            && knows_no_run(why, &self.other)
+            && asks.runless(&self.other, hello)
+        {
+            let answered: String = why.chars().take(200).collect();
+            said!(
+                "run: {}'s node is too old to run a command, as it answered ({}); it is sent \
+                 one each ten minutes at most until a link this node keeps to it says a \
+                 different hello",
+                self.other,
+                answered.escape_debug()
+            );
+        }
+        self.runs.ran(ask, ran);
     }
 
     /// Answers `asked`, which the other end is too old to carry,

@@ -1281,7 +1281,16 @@ The lines are:
     the asking end sends as its asker takes each, so a run writing
     faster than its asker reads waits rather than filling the link.
     `{"Unrun": {"ask"}}` says the asker let go, and the run is stopped;
-    a link that drops stops every run it carried.
+    a link that drops stops every run it carried. Where a run's
+    `Failed` opens with the other machine's name and says its node
+    knows no such request, as a node older than its link's end
+    answers, the asking node keeps it for ten minutes, or until a
+    link it keeps to that machine says another hello in the words
+    its own build reads, and meanwhile answers each run asked for
+    that machine itself, sending none. One answering so again once
+    that wait ends is kept ten minutes more. The asking node's log
+    says so as it first keeps a machine so, and not again while
+    the machine answers so within ten minutes of each wait's end.
 16. `{"Carry": {"ask", "quest", "to", "checked"}}`: carry `quest`'s
     sessions off the other end's machine to machine `to`, for the
     person, answered by `Started` with `Carried`. `checked` says this
