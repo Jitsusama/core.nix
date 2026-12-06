@@ -45,7 +45,7 @@ Provider {
         place: "slack-unread"
         maker: provider
         make: (row, key) => SlackConversation.served(unreadRows, row, key)
-        drawn: provider.launcher?.open ?? false
+        drawn: provider.launcherOpen
         onHeard: provider.changed()
     }
     ReadyRows {
@@ -55,7 +55,7 @@ Provider {
         place: "slack-recent"
         maker: provider
         make: (row, key) => SlackConversation.served(recentRows, row, key)
-        drawn: provider.launcher?.open ?? false
+        drawn: provider.launcherOpen
         onHeard: provider.changed()
     }
 

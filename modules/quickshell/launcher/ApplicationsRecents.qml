@@ -26,7 +26,7 @@ Scope {
     // What each program had open lately, from the files they write.
     readonly property Recents recents: Recents {
         sources: recentsPart.recentSources
-        showing: recentsPart.provider.launcher?.open ?? false
+        showing: recentsPart.provider.launcherOpen
     }
 
     // A list read after a program was stepped into, or changing while it's

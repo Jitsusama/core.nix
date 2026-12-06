@@ -232,29 +232,28 @@ pub fn done_before(own: Option<&Path>, beside: &Path) -> BTreeMap<String, Verdic
     }
 }
 
-/// Writes `text` in `own`, the folder the daemon alone writes, where
-/// one is named, and then to `beside`, the file its readers knew first.
-/// Its own folder is held to a folder that is no link at each write.
-/// The file beside is written whatever came of its own: every reader
-/// reads that file, and a fault at a folder none of them reads yet
-/// would otherwise leave them what it said before, for good.
+/// Writes `text` in `own`, the folder the daemon alone writes, held
+/// to a folder that is no link at each write.
 ///
 /// # Errors
 ///
-/// When either couldn't be written, or its own folder is a link; its
-/// own folder's failure is the one said where both failed.
-pub fn write_both(own: Option<&Path>, beside: &Path, text: &str) -> io::Result<()> {
-    let kept = own.map_or(Ok(()), |own| {
-        make_own(own)?;
-        write_whole(&own.join(KEPT), text)
-    });
-    let told = beside
-        .parent()
-        .map_or(Ok(()), |holder| {
-            fs::create_dir_all(holder).map_err(|error| naming(holder, &error))
-        })
-        .and_then(|()| write_whole(beside, text));
-    kept.and(told)
+/// When it couldn't be written, or its own folder is a link.
+pub fn write_own(own: &Path, text: &str) -> io::Result<()> {
+    make_own(own)?;
+    write_whole(&own.join(KEPT), text)
+}
+
+/// Writes `text` to `beside`, the file beside the to-dos that every
+/// reader knew first, making the folder that holds it.
+///
+/// # Errors
+///
+/// When it or its folder couldn't be written.
+pub fn write_beside(beside: &Path, text: &str) -> io::Result<()> {
+    if let Some(holder) = beside.parent() {
+        fs::create_dir_all(holder).map_err(|error| naming(holder, &error))?;
+    }
+    write_whole(beside, text)
 }
 
 /// Writes `text` to `path`, in a folder already there, through a file
@@ -410,19 +409,30 @@ mod tests {
     }
 
     #[test]
-    fn the_file_beside_is_written_though_its_own_could_not_be() {
+    fn a_folder_of_its_own_that_could_not_be_made_is_named() {
         let dir = tempfile::tempdir().unwrap();
         let own = dir.path().join("own");
-        let beside = dir.path().join("verdicts.json");
         // A file where its folder would be, so nothing is written there.
         fs::write(&own, "in the way").unwrap();
-        fs::write(&beside, "as it was").unwrap();
-        let refused = write_both(Some(&own), &beside, "new").unwrap_err();
-        assert_eq!(fs::read_to_string(&beside).unwrap(), "new");
+        let refused = write_own(&own, "new").unwrap_err();
         let said = refused.to_string();
         assert!(
             said.contains(&own.display().to_string()),
             "the failure names no path: {said}"
+        );
+    }
+
+    #[test]
+    fn a_write_of_its_own_refused_in_a_sound_folder_names_its_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let own = dir.path().join("own");
+        // A folder where its file would be, which no rename replaces.
+        fs::create_dir_all(own.join(KEPT)).unwrap();
+        let refused = write_own(&own, "new").unwrap_err();
+        let said = refused.to_string();
+        assert!(
+            said.contains(&own.join(KEPT).display().to_string()),
+            "the failure names no file: {said}"
         );
     }
 
@@ -435,13 +445,12 @@ mod tests {
         // As where its folder was moved aside while the daemon ran.
         fs::create_dir_all(&elsewhere).unwrap();
         std::os::unix::fs::symlink(&elsewhere, &own).unwrap();
-        let refused = write_both(Some(&own), &beside, "new");
+        let refused = write_own(&own, "new");
         assert!(refused.is_err(), "it wrote through the link: {refused:?}");
         assert!(!elsewhere.join(KEPT).exists(), "a file behind the link");
-        // Its readers are told all the same, as before it kept a folder.
-        let told = fs::read_to_string(&beside).ok();
-        assert_eq!(told.as_deref(), Some("new"), "the file beside");
-        assert_eq!(done_before(Some(&own), &beside), BTreeMap::new());
+        // Its readers are told all the same, by a write of its own.
+        write_beside(&beside, "new").unwrap();
+        assert_eq!(fs::read_to_string(&beside).unwrap(), "new");
     }
 
     #[test]
@@ -454,6 +463,8 @@ mod tests {
         fs::write(elsewhere.join(KEPT), says_done("Q:forged")).unwrap();
         std::os::unix::fs::symlink(&elsewhere, &own).unwrap();
         let beside = dir.path().join("verdicts.json");
+        // Nor is the file beside the to-dos read in its place.
+        fs::write(&beside, says_done("Q:forged")).unwrap();
         assert_eq!(done_before(Some(&own), &beside), BTreeMap::new());
     }
 
@@ -466,7 +477,7 @@ mod tests {
         fs::write(&theirs, "theirs").unwrap();
         // A link under the name the daemon writes by before its rename.
         std::os::unix::fs::symlink(&theirs, own.join("verdicts.json.writing")).unwrap();
-        write_both(Some(&own), &dir.path().join("verdicts.json"), "new").unwrap();
+        write_own(&own, "new").unwrap();
         assert_eq!(fs::read_to_string(&theirs).unwrap(), "theirs");
         let kept = fs::symlink_metadata(own.join(KEPT)).unwrap();
         assert!(kept.is_file(), "its own file is a link");
@@ -474,14 +485,16 @@ mod tests {
     }
 
     #[test]
-    fn its_own_is_written_though_the_file_beside_could_not_be() {
+    fn the_file_beside_that_could_not_be_written_names_what_was_in_its_way() {
         let dir = tempfile::tempdir().unwrap();
-        let own = dir.path().join("own");
         let holder = dir.path().join("holder");
         // A file where the folder of to-dos' holder would be.
         fs::write(&holder, "in the way").unwrap();
-        let refused = write_both(Some(&own), &holder.join("verdicts.json"), "new");
-        assert!(refused.is_err(), "the file beside was written: {refused:?}");
-        assert_eq!(fs::read_to_string(own.join(KEPT)).unwrap(), "new");
+        let refused = write_beside(&holder.join("verdicts.json"), "new").unwrap_err();
+        let said = refused.to_string();
+        assert!(
+            said.contains(&holder.display().to_string()),
+            "the failure names no path: {said}"
+        );
     }
 }

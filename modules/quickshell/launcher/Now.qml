@@ -388,7 +388,7 @@ Provider {
 
     SystemClock {
         id: drawnClock
-        enabled: provider.launcher?.open ?? false
+        enabled: provider.launcherOpen
         precision: SystemClock.Seconds
     }
 
@@ -466,7 +466,7 @@ Provider {
         socket: `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/location.sock`
         place: "location"
         maker: provider
-        drawn: provider.launcher?.open ?? false
+        drawn: provider.launcherOpen
         make: (row, key) => whereabouts.thing(row, key, provider.locationsOwn(row))
     }
     // What whereabouts serves, for a reader told of each change it hears.
@@ -2019,7 +2019,7 @@ Provider {
         place: "looks-history"
         beside: ["summary"]
         maker: provider
-        drawn: provider.launcher?.open ?? false
+        drawn: provider.launcherOpen
         make: (row, key) => doneLooks.thing(row, key, provider.lookServed(row, key))
     }
     // One list of the served rows while their places stand, as the

@@ -662,7 +662,7 @@ Provider {
     // A terminal's `launcher show` sees them too, with the launcher closed,
     // while the rows it walked through or listed are Machine's
     // (Launcher.qml's terminalSees), so a place asked cold is read.
-    readonly property bool shown: launcher !== null && (launcher.open
+    readonly property bool shown: launcher !== null && (openHere()
         && (launcher.answer?.live === provider
             || launcher.held.some(step => step.row.live === provider)
             || launcher.matches.some(row => row.live === provider)
@@ -681,7 +681,8 @@ Provider {
     // once it closes, and set afresh only as it opens, so with it closed
     // only a terminal's rows count (Y2YBTS's review of #2433: Processor
     // left held would read every process each second for a terminal).
-    readonly property bool launcherOpen: launcher?.open === true
+    // Each reader below asks Provider.qml's `openHere` before any, which
+    // says shut as soon as the launcher does.
 
     // Whether a Using row can be seen, so the daemon is asked for the
     // programs: the processor's or the memory's parts stepped into, or
@@ -689,7 +690,7 @@ Provider {
     // them, asks for nothing, since every process's file is read for it
     // each second (Y2YBTS's review of #2276).
     readonly property var usingNames: [named("cpu:using"), named("memory:using")]
-    readonly property bool usingWanted: shown && (launcherOpen && (launcher.held.some(step =>
+    readonly property bool usingWanted: shown && (openHere() && (launcher.held.some(step =>
         step.row?.live === provider
             && (step.row.about === kinds.cpu || step.row.about === kinds.memory))
         || launcher.answer?.live === provider && usingNames.includes(launcher.answer.title))
@@ -699,7 +700,7 @@ Provider {
     // Whether a Disk answer or row is shown, listed or stepped into, so the
     // daemon reads the disks: each read asks an NVMe disk its temperature,
     // a command to the drive, which nothing else Machine shows needs.
-    readonly property bool disksWanted: shown && (launcherOpen && ([launcher.answer,
+    readonly property bool disksWanted: shown && (openHere() && ([launcher.answer,
         ...launcher.held.map(step => step.row), ...launcher.matches]
         .some(row => row?.live === provider && row.about === kinds.disks)
         || launcher.placed.includes("machine:disk"))
@@ -713,7 +714,7 @@ Provider {
     // Power does on battery: what the place holds now is the launcher's
     // `placed`, read from its words and the battery alone, so reading it
     // here can't loop back through an answer.
-    readonly property bool watched: shown && launcherOpen && ([launcher.answer,
+    readonly property bool watched: shown && openHere() && ([launcher.answer,
         ...launcher.held.map(step => step.row), ...launcher.matches]
         .some(row => row?.live === provider && row.about === kinds.cpu)
         || launcher.placed.includes("machine:cpu:kept-from-resting"))

@@ -669,6 +669,50 @@ mod tests {
         );
     }
 
+    /// A gone owner's line set aside can leave a blank wider line the
+    /// longest for its finding, and a blank line stands over a unit its
+    /// gone session's name held: each goes back to nobody with its dates,
+    /// as under no blank line.
+    #[test]
+    fn a_gone_owners_late_finding_under_a_blank_line_keeps_its_dates() {
+        let mut ledger = Vec::new();
+        let unit = "failed:garbage-bound-mon-2af2dh.service";
+        let worse = [found("crashes:tec:core"), found(unit)];
+        let lines: BTreeMap<String, String> = [
+            ("crashes", ""),
+            ("crashes:tec", "GONE01"),
+            ("failed:garbage-", ""),
+        ]
+        .map(|(k, v)| (k.to_owned(), v.to_owned()))
+        .into();
+        let known = holders::tests::known();
+        let gone: BTreeSet<String> = ["GONE01".to_owned(), "2AF2DH".to_owned()].into();
+        let on = |ledger: &mut Vec<Entry>, date: &str, at: i64, gone: &BTreeSet<String>| {
+            update_without(ledger, &day(date, at * DAY), &worse, &lines, &known, gone);
+        };
+        on(&mut ledger, "d1", 1, &BTreeSet::new());
+        let held: Vec<Option<String>> = ledger.iter().map(|e| e.owner.clone()).collect();
+        for entry in &mut ledger {
+            entry.late = true;
+            entry.told = Some("d1".to_owned());
+        }
+        on(&mut ledger, "d2", 2, &gone);
+        let after: Vec<_> = ledger
+            .iter()
+            .map(|e| (e.owner.as_deref(), e.told.as_deref(), e.due, e.late))
+            .collect();
+        let nobody: (Option<&str>, Option<&str>, i64, bool) = (None, None, 2 * DAY, true);
+        assert_eq!(
+            (held, after),
+            (
+                vec![Some("GONE01".to_owned()), Some("2AF2DH".to_owned())],
+                vec![nobody; 2]
+            ),
+            "a gone owner's finding under a blank line kept its owner or its telling, or \
+             one already late was given a fresh day"
+        );
+    }
+
     #[test]
     fn the_orchestrator_is_told_in_a_line_which_flags_name_a_gone_owner() {
         let gone: BTreeSet<String> = [

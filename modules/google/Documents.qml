@@ -33,7 +33,7 @@ Provider {
         // What Google held may not be Joel's to see once it answers again.
         keptThroughGap: false
         maker: provider
-        drawn: provider.launcher?.open ?? false
+        drawn: provider.launcherOpen
         // A document, of its kind, so a program's Recent finds its own;
         // opened once the launcher's gone, so its window takes the keys.
         make: (row, key) => ready.thing(row, key, {

@@ -559,6 +559,24 @@ QtObject {
             "opening not usable 240 ms from the ask, its longest stall 168 ms, 72 ms in: "
                 + "the drawer 160, closed first; not usable before 40 ms, picked 80 ms in"
                 + "; its thread ran 150 ms of the stall");
+        // Sources' own parts of the launcher's turn (Provider.qml's
+        // `launcherOpen`), in the order the launcher pushes them: each as it
+        // ends, the turn's own last. One says its name; three under half a
+        // millisecond each are said together, where the line had dropped them
+        // and come up 1.2 ms short; and the line is still a wait, a stall,
+        // where it began, then names, with the shut after them, which is all
+        // the hour's reader takes of it.
+        const sources = [{ name: "on opening", from: 2, to: 5 },
+            { name: "Screens opening", from: 6, to: 6.4 },
+            { name: "meaning opening", from: 7, to: 7.4 },
+            { name: "quests opening", from: 8, to: 8.4 },
+            { name: "opening", from: 0, to: 30 }];
+        check(failures, "sources' parts of a turn too small to say alone are said together",
+            said(his(picked, 300), { now: 300, up: false,
+                ranInto: Pacing.stallSpent(sources, 0, 30) }),
+            "opening not usable 240 ms from the ask, its longest stall 168 ms, 72 ms in: "
+                + "opening 26, on opening 3, smaller parts 1, closed first; not "
+                + "usable before 40 ms, picked 80 ms in");
         check(failures, "one saying all it can says each part in its place, after the shut",
             said(his(picked, 300), { now: 300, up: false, again: true,
                 ranInto: "the drawer 160", tail: "; its thread ran 150 ms of the stall" }),
@@ -915,6 +933,16 @@ QtObject {
             Pacing.stallSpent(nested, 0, 100), "filling 50, the drawer 10, 40 unnamed");
         check(failures, "one all named says nothing unnamed",
             Pacing.stallSpent(nested, 10, 70), "filling 50, the drawer 10");
+        // Three sources' parts of a turn, each under half a millisecond,
+        // beside a fill: 1.2 ms no name would say, and one alone too little
+        // to say at all.
+        const small = [{ name: "a opening", from: 0, to: 0.4 },
+            { name: "b opening", from: 1, to: 1.4 }, { name: "c opening", from: 2, to: 2.4 },
+            { name: "filling", from: 3, to: 5 }];
+        check(failures, "names that each round to nothing are said together, not lost",
+            Pacing.stallSpent(small, 0, 5), "filling 2, smaller parts 1, 2 unnamed");
+        check(failures, "and nothing is said of them where together they round to nothing",
+            Pacing.stallSpent(small.slice(2), 0, 5), "filling 2, 3 unnamed");
         // Some of the open handler's laps beside the slices after its frame,
         // which say "waking" and "joining" for their own work (2026-11-21),
         // in the order the launcher pushes them: the handler's join, felt

@@ -1,0 +1,206 @@
+//! A build that passed is held to the derivations the run compared:
+//! any build that carries a flake's word no commit pins, and not a
+//! build once more alone.
+
+use std::fs;
+
+use super::building::kept_as_files;
+use super::{BASE, GATING, NAMED, StandIn, WORKING, text};
+
+/// What a held build that passed is taken as, said after why.
+const TAKEN: &str = "that build is taken as failed though it passed";
+
+/// The line a run says of the checks, `named`, that a build from the
+/// tree as it stands built as other derivations than the run compared.
+fn moved_as_it_stands(named: &str) -> String {
+    format!(
+        "changed-checks: built from the tree as it stands, they came to other derivations than \
+         this run compared, so the tree has moved since, and {TAKEN}: {named}\n"
+    )
+}
+
+/// The stand-in's flake as it stands, as a word names a check of it.
+fn flake(stand_in: &StandIn) -> String {
+    let repo = stand_in.path("repo");
+    format!("git+file://{}#checks.x86_64-linux", repo.display())
+}
+
+/// A stand-in whose new check `new` the store says it doesn't hold,
+/// so the first build that builds it builds it from the flake, main
+/// quarantining each of `alone`.
+fn new_from_the_flake(test: &str, alone: &[&str]) -> StandIn {
+    let stand_in = kept_as_files(test, alone);
+    let new = stand_in.path("n.drv");
+    fs::write(stand_in.path("invalid"), format!("{}\n", new.display())).expect("written");
+    stand_in
+}
+
+// A check whose file the store lacks is handed to the first build as
+// a flake's word, which reads the tree as it stands by then. Only a
+// build once more was asked what it built, so a file saved under the
+// run before the first build was built and passed under the name the
+// comparison chose, with no build once more ever made. The first
+// build is asked too, wherever it carries such a word, and held the
+// same way: the run fails, says of which checks, and builds nothing
+// once more, as nothing was lost.
+#[test]
+fn a_first_build_of_a_tree_that_moved_since_it_was_compared_fails_the_run() {
+    let stand_in = new_from_the_flake("holding-moved-first", &[]);
+    fs::write(stand_in.path("moved"), "new\n").expect("written");
+
+    let ran = stand_in.run(&GATING);
+
+    let said = text(&ran.stderr);
+    assert!(
+        !ran.status.success(),
+        "a run passed by a first build of a derivation it never compared: {said}"
+    );
+    assert_eq!(
+        said.matches(&moved_as_it_stands("new")).count(),
+        1,
+        "that new was built as another derivation than was compared wasn't said once: {said}"
+    );
+    assert_eq!(
+        stand_in.built(),
+        format!(
+            "{NAMED} {}.new {}^*\n",
+            flake(&stand_in),
+            stand_in.path("a2.drv").display()
+        ),
+        "the first build wasn't asked what it built, or something was built once more: {said}"
+    );
+    assert_eq!(stand_in.runs()[0]["built"]["passed"], false);
+}
+
+// A derivation not written as a path in the store's folder is built
+// from the flake by every build, so a run whose every derivation is
+// written so, as where the store is told some other way than this
+// reads, builds nothing by a file. Nix names a derivation as its
+// evaluation wrote it, wherever the store is, so such a check is held
+// to its derivation letter for letter, as any other is.
+#[test]
+fn a_check_whose_derivation_is_written_elsewhere_is_held_to_it_as_it_is_written() {
+    let stand_in = StandIn::new("holding-moved-elsewhere");
+    stand_in.checks("base", BASE);
+    stand_in.checks("working", WORKING);
+    fs::write(stand_in.path("moved"), "a\n").expect("written");
+
+    let ran = stand_in.run(&GATING);
+
+    let said = text(&ran.stderr);
+    assert!(
+        !ran.status.success() && said.contains(&moved_as_it_stands("a")),
+        "a run passed by another derivation of a than it compared, a's being written \
+         elsewhere, or didn't say so: {said}"
+    );
+}
+
+// Each check main quarantines is built alone once the first build has
+// ended, minutes to an hour after the run compared the tree, and is
+// held as any build is. A build taken as failed is a failure like any
+// other of that check: an entry that holds the whole test excuses it,
+// which the line after says, and one that names subtests doesn't, as
+// no test its log names failed.
+#[test]
+fn a_build_alone_of_a_tree_that_moved_is_a_failure_its_quarantine_entry_judges() {
+    let whole = new_from_the_flake("holding-moved-alone-whole", &["new"]);
+    fs::write(whole.path("moved"), "new\n").expect("written");
+
+    let ran = whole.run(&GATING);
+
+    let said = text(&ran.stderr);
+    assert!(
+        ran.status.success()
+            && said.contains(&moved_as_it_stands("new"))
+            && said.contains("changed-checks: new failed, but main quarantines it"),
+        "a moved check main quarantines whole blocked, or wasn't said to have moved and to \
+         block nothing: {said}"
+    );
+
+    let subtests = new_from_the_flake("holding-moved-alone-subtests", &[]);
+    fs::write(
+        subtests.path("quarantine.json"),
+        r#"[{"test": "new", "reason": "r", "owner_pr": 7, "subtests": ["test_q"]}]"#,
+    )
+    .expect("written");
+    fs::write(subtests.path("moved"), "new\n").expect("written");
+
+    let ran = subtests.run(&GATING);
+
+    let said = text(&ran.stderr);
+    assert!(
+        !ran.status.success()
+            && said.contains(&moved_as_it_stands("new"))
+            && said.contains("new failed in no test its log names"),
+        "a moved check whose entry names subtests was excused, or wasn't said to have moved \
+         and to block: {said}"
+    );
+}
+
+// Two checks may be compared as one derivation. Where the tree moves
+// one of them, the other still comes to the derivation compared for
+// both, so each check's derivation is among those Nix named, and the
+// moved one passed. Nix's entries can be matched to no word, so what
+// tells is the derivation it named that was compared for no check:
+// the run fails and names it.
+#[test]
+fn a_derivation_built_that_was_compared_for_no_check_fails_the_run() {
+    let stand_in = kept_as_files("holding-stranger", &[]);
+    let shared = stand_in.path("a2.drv");
+    stand_in.checks(
+        "working",
+        &format!(
+            r#"{{"a": "{0}", "b": "b.drv", "new": "{0}", "vm-x": "v2.drv"}}"#,
+            shared.display()
+        ),
+    );
+    fs::write(
+        stand_in.path("unobtained"),
+        format!("{}\n", shared.display()),
+    )
+    .expect("written");
+    fs::write(stand_in.path("moved"), "a\n").expect("written");
+
+    let ran = stand_in.run(&GATING);
+
+    let said = text(&ran.stderr);
+    assert!(
+        !ran.status.success(),
+        "a run passed by a derivation it compared for no check: {said}"
+    );
+    let strange = format!(
+        "changed-checks: built once more, the checks came to derivations this run compared for \
+         none of them, so the tree has moved since, and {TAKEN}: {}\n",
+        stand_in.path("moved-a.drv").display()
+    );
+    assert_eq!(
+        said.matches(&strange).count(),
+        1,
+        "the derivation compared for no check wasn't named once: {said}"
+    );
+}
+
+// A Nix that says nothing of what a first build built has told
+// nothing of it either, and the run fails as it does for a build once
+// more, saying of which checks.
+#[test]
+fn a_first_build_nix_didnt_name_the_derivations_of_fails_the_run() {
+    let stand_in = new_from_the_flake("holding-unsaid-first", &[]);
+    fs::write(stand_in.path("json-said"), "").expect("written");
+
+    let ran = stand_in.run(&GATING);
+
+    let said = text(&ran.stderr);
+    assert!(
+        !ran.status.success(),
+        "a run passed by a first build Nix named no derivation of: {said}"
+    );
+    assert!(
+        said.contains(&format!(
+            "changed-checks: built from the tree as it stands, Nix didn't say as which \
+             derivations, so whether they are the ones this run compared isn't known, and \
+             {TAKEN}: a, new\n"
+        )),
+        "that Nix named no derivation the first build built wasn't said: {said}"
+    );
+}

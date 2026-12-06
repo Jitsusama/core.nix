@@ -610,7 +610,7 @@ Provider {
 
     // While one of its answers is shown, each load tells it, so its figures
     // move.
-    readonly property bool shown: launcher !== null && launcher.open && launcher.held.length === 0
+    readonly property bool shown: launcher !== null && openHere() && launcher.held.length === 0
         && launcher.answer?.live === provider
 
     Connections {
@@ -628,7 +628,7 @@ Provider {
     Timer {
         interval: provider.second
         repeat: true
-        running: provider.launcher !== null && provider.launcher.open
+        running: provider.launcher !== null && provider.launcherOpen
         onTriggered: provider.look()
     }
 

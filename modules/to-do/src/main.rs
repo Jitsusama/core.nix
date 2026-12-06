@@ -14,6 +14,8 @@
 //! file anything may write. While what goes by that folder's name is a
 //! link, it writes nothing there and takes nothing as done, and goes on
 //! judging, answering the shell and writing the file its readers read.
+//! Each of the two is written when it doesn't hold what was found, and
+//! one that couldn't be is said by itself and tried at the next tick.
 //!
 //! It holds what it found for the shell too, over a socket in the shell's
 //! daemon interface (daemon-serve, Joel's word answered by acts.rs),
@@ -159,7 +161,11 @@ struct Daemon {
     fetching: bool,
     /// What was last found of each to-do, a done one kept as it was.
     found: BTreeMap<String, Verdict>,
+    /// What the file beside the to-dos last took, and what its own folder
+    /// did: each is written when it doesn't hold what is found, so a
+    /// fault at one never has the other written again.
     written: Option<String>,
+    kept: Option<String>,
     /// What says the user manager's environment at each check, if anything.
     systemctl: Option<PathBuf>,
     /// Where each check's run is told as it ends.
@@ -306,9 +312,19 @@ impl Daemon {
             | WatchMask::MOVED_FROM
             | WatchMask::ATTRIB
             | WatchMask::MASK_ADD;
+        // Its own folder, by whatever name the path reaches it, is never
+        // watched: what the daemon writes there would wake it to write.
+        let own = self
+            .paths
+            .own
+            .as_deref()
+            .and_then(|own| own.canonicalize().ok());
         let mut at = path.parent();
         while let Some(folder) = at {
             if folder.is_dir() {
+                if own.is_some() && folder.canonicalize().ok() == own {
+                    return None;
+                }
                 if !self.folders.contains_key(folder)
                     && let Ok(watch) = self.watches.add(folder, mask)
                     && !self.fixed.contains(&watch)
@@ -471,16 +487,28 @@ impl Daemon {
                 .is_some_and(|(key, _)| todos.iter().any(|t| t.key == key))
         });
         let text = verdicts::file(&found);
-        if self.written.as_deref() != Some(text.as_str()) {
-            match verdicts::write_both(self.paths.own.as_deref(), &self.paths.verdicts, &text) {
-                Ok(()) => self.written = Some(text),
+        // Its own folder first, then the file every reader reads,
+        // whatever came of the first. One that couldn't be written is
+        // tried again at the next tick, whatever that finds.
+        if let Some(own) = self.paths.own.as_deref()
+            && self.kept.as_deref() != Some(text.as_str())
+        {
+            self.kept = match verdicts::write_own(own, &text) {
+                Ok(()) => Some(text.clone()),
                 Err(error) => {
-                    // One of the two may hold this text now, so the next
-                    // tick writes both again, whatever it finds.
-                    self.written = None;
                     eprintln!("<3>the verdicts couldn't be written: {error}");
+                    None
                 }
-            }
+            };
+        }
+        if self.written.as_deref() != Some(text.as_str()) {
+            self.written = match verdicts::write_beside(&self.paths.verdicts, &text) {
+                Ok(()) => Some(text),
+                Err(error) => {
+                    eprintln!("<3>the verdicts couldn't be written: {error}");
+                    None
+                }
+            };
         }
         self.found = found;
         self.todos = todos;
@@ -720,6 +748,7 @@ fn run(
         fetching: false,
         found,
         written: None,
+        kept: None,
         systemctl: tools.systemctl,
         tell,
         todos: Vec::new(),

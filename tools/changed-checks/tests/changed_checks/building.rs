@@ -4,7 +4,7 @@
 use std::fs;
 use std::process::Output;
 
-use super::{BASE, BUILT, StandIn, WORKING, text};
+use super::{BASE, BUILT, NAMED, StandIn, WORKING, text};
 
 #[test]
 fn asked_only_to_name_them_it_names_each_check_the_change_moved_and_builds_nothing() {
@@ -49,7 +49,7 @@ fn by_default_or_asked_it_builds_what_was_added_and_changed_but_the_vm_tests() {
         let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
         assert_eq!(
             stand_in.built(),
-            format!("{BUILT} {flake}.new {flake}.a\n"),
+            format!("{NAMED} {flake}.new {flake}.a\n"),
             "{arguments:?}"
         );
         let runs = stand_in.runs();
@@ -111,7 +111,7 @@ fn the_store_is_asked_once_a_run_however_many_checks_are_built_alone() {
     assert!(ran.status.success(), "{}", text(&ran.stderr));
     assert_eq!(
         stand_in.built(),
-        format!("{BUILT} {}^*\n{BUILT} {flake}.new\n", changed.display()),
+        format!("{BUILT} {}^*\n{NAMED} {flake}.new\n", changed.display()),
         "a check built alone wasn't built by what the store said of its derivation"
     );
     assert_eq!(
@@ -205,8 +205,8 @@ fn builds_made_beside_each_other_that_meet_at_the_ask_ask_once_between_them() {
     assert_eq!(
         built,
         [
-            format!("{BUILT} {}^*", changed.display()),
-            format!("{BUILT} {flake}.new")
+            format!("{NAMED} {flake}.new"),
+            format!("{BUILT} {}^*", changed.display())
         ],
         "each wasn't built by what the store said of its derivation"
     );
@@ -249,7 +249,7 @@ fn a_derivation_collected_since_the_store_was_asked_is_built_from_the_flake() {
     let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
     assert_eq!(
         stand_in.built(),
-        format!("{BUILT} {}^*\n{BUILT} {flake}.new\n", changed.display()),
+        format!("{BUILT} {}^*\n{NAMED} {flake}.new\n", changed.display()),
         "a derivation gone since the store was asked was handed to Nix by its path"
     );
     let said = text(&ran.stderr);
@@ -289,7 +289,7 @@ fn a_derivation_whose_file_isnt_there_is_said_to_be_built_from_the_flake() {
     let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
     assert_eq!(
         stand_in.built(),
-        format!("{BUILT} {flake}.new {flake}.a\n"),
+        format!("{NAMED} {flake}.new {flake}.a\n"),
         "a derivation that is no file was handed to Nix by its path"
     );
     let said = text(&ran.stderr);
@@ -322,7 +322,7 @@ fn a_run_told_an_empty_stores_folder_takes_none_from_where_its_derivations_are()
     let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
     assert_eq!(
         stand_in.built(),
-        format!("{BUILT} {flake}.new {flake}.a\n"),
+        format!("{NAMED} {flake}.new {flake}.a\n"),
         "a derivation outside /nix/store was built from its file: {said}"
     );
     assert!(
@@ -435,7 +435,7 @@ fn a_check_main_quarantines_is_built_alone_and_its_failure_blocks_nothing() {
     let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
     assert_eq!(
         stand_in.built(),
-        format!("{BUILT} {flake}.a\n{BUILT} {flake}.new\n"),
+        format!("{NAMED} {flake}.a\n{NAMED} {flake}.new\n"),
         "the quarantined check wasn't built alone, after the rest"
     );
     assert_eq!(stand_in.runs()[0]["built"]["passed"], true);
@@ -480,7 +480,7 @@ fn checks_main_quarantines_are_built_beside_each_other_each_alone() {
     built.sort();
     assert_eq!(
         built,
-        [format!("{BUILT} {flake}.a"), format!("{BUILT} {flake}.new")],
+        [format!("{NAMED} {flake}.a"), format!("{NAMED} {flake}.new")],
         "each quarantined check wasn't built once, alone"
     );
     // Each is said, in the order the run named them, however they ended.
@@ -569,7 +569,7 @@ fn a_build_here_goes_through_the_standing_door_where_there_is_one() {
     assert_eq!(
         stand_in.built(),
         format!(
-            "{BUILT} --store unix://{} {flake}.new {flake}.a\n",
+            "{NAMED} --store unix://{} {flake}.new {flake}.a\n",
             stand_in.path("standing.sock").display()
         ),
         "the build named the builders itself, which Nix heeds only from a trusted account"
@@ -592,7 +592,7 @@ fn a_pushed_commit_is_built_on_the_lent_builder_and_anything_else_here() {
     let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
     let standing = offload.join("machines-with-standing");
     let here = format!(
-        "{BUILT} --builders @{} {flake}.new {flake}.a\n",
+        "{NAMED} --builders @{} {flake}.new {flake}.a\n",
         standing.display()
     );
     // Once the tree is its commit each flake word names it.

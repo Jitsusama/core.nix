@@ -7,12 +7,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io::{self, Write};
-use std::os::unix::fs::OpenOptionsExt;
+use std::io;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+use crate::kept;
 
 /// When each host was last read, in seconds since the epoch, by its
 /// name, and the hosts whose last read read none.
@@ -86,16 +87,7 @@ impl Marks {
 
     /// Keeps the marks at `file`, its owner's alone.
     pub fn keep(&self, file: &Path) -> io::Result<()> {
-        let beside = file.with_extension("json.new");
-        let mut draft = fs::OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .mode(0o600)
-            .open(&beside)?;
-        draft.write_all(&serde_json::to_vec(self).map_err(io::Error::other)?)?;
-        draft.sync_all()?;
-        fs::rename(&beside, file)
+        kept::write(file, &serde_json::to_vec(self).map_err(io::Error::other)?)
     }
 }
 

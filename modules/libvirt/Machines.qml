@@ -53,7 +53,7 @@ Provider {
     readonly property var tells: Words.of("vm").tells ?? {}
 
     // Whether Joel can see what it says; only then is virsh asked.
-    readonly property bool shown: launcher !== null && launcher.open
+    readonly property bool shown: launcher !== null && launcherOpen
     // Whether Programs › VMs is held, or anything below it.
     readonly property bool steppedIn: shown && program !== ""
         && (launcher.held ?? []).some(step => step.row?.key === `program:${program}`)

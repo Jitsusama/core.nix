@@ -68,7 +68,7 @@ Scope {
         kind: "window"
         // Watched while the launcher is open too, as Windows' are, so a
         // step home asks for no window again (Windows.qml).
-        live: windowsPart.provider.wanted || windowsPart.provider.launcher?.open === true
+        live: windowsPart.provider.wanted || windowsPart.provider.launcherOpen
         paced: windowsPart.provider.launcher
         answersWhole: true
         onHeard: (changed, gone) => windowsPart.hearWindows(changed, gone)
