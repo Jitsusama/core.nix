@@ -210,7 +210,8 @@ pub fn board(root: &Path, rider: &Rider) -> io::Result<()> {
         "tell": rider.tell,
     });
     let file = riders.join(format!("{}.json", rider.head));
-    crate::whole::write(&file, &format!("{said}\n")).map_err(io::Error::other)
+    // A stand-in for the red: the rider's file is written in place.
+    fs::write(&file, format!("{said}\n"))
 }
 
 /// Every rider, in the order they ride: urgent ones first, then those

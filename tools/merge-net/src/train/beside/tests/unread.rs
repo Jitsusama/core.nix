@@ -111,10 +111,12 @@ fn a_boarding_writes_whole_so_one_that_fails_leaves_the_rider_aboard_and_no_run_
     mode(&file, 0o444).unwrap();
     let boarded = board(&root, &asked_by("second"));
     let (aboard, unread) = riders_read(&root);
+    let tells: Vec<_> = aboard.iter().map(|rider| rider.tell.as_deref()).collect();
     assert!(
-        aboard.len() == 1 && unread.is_empty(),
-        "a boarding beside a rider's file it can't open took the rider off the train, or \
-         left a file that closes every run: {boarded:?}, aboard {aboard:?}, unread {unread:?}"
+        tells == [Some("second")] && unread.is_empty(),
+        "a boarding beside a rider's file it can't open didn't put its rider there whole \
+         in its place, or left a file that closes every run: {boarded:?}, aboard \
+         {aboard:?}, unread {unread:?}"
     );
     let before = fs::read_to_string(&file).unwrap();
     mode(&riders_in, 0o555).unwrap();
@@ -160,6 +162,14 @@ fn a_run_none_of_whose_riders_can_be_read_or_listed_takes_no_change_beside_it() 
     let root = root("beside-unread-none-state");
     let riders_in = folder(&root).join("riders");
     fs::create_dir_all(&riders_in).unwrap();
+    // A folder lists its files in whatever order it keeps them.
+    let listed = ["ccc.json", "bbb.json"].map(PathBuf::from);
+    let said = unread_said(&listed).unwrap_or_default();
+    assert!(
+        said.contains("bbb.json and 1 more") && !said.contains("ccc.json"),
+        "of two files that don't read, the one named was the first listed and not the \
+         lesser, so each ask may name another: {said:?}"
+    );
     for half in ["ccc.json", "bbb.json"] {
         fs::write(riders_in.join(half), "{\"head\": \"").unwrap();
     }
