@@ -1431,6 +1431,14 @@ fn began_nowhere(answered: &Result<Reply, Unsent>, machine: &str, folder: Option
     }
 }
 
+/// Whether `answered`, another machine's node's answer to a carry of
+/// `quest` to `to` this node asked of it, says no session can have
+/// started on `to`. Nothing yet reads it so.
+fn carried_nowhere(answered: &Result<Reply, Unsent>, quest: &str, to: &str) -> bool {
+    let _ = (answered, quest, to);
+    false
+}
+
 /// Why `answered`, a cloud machine's answer within `within` to a start
 /// past room that began somewhere or may have ([`began_nowhere`]),
 /// passes it over past room a while: its refusal, or its answer lost
@@ -27682,13 +27690,21 @@ esac
                 .expect("the carry is answered")
         };
 
-        // Kestrel knows no tern, so it carries nothing there: the seat
-        // is given before it is asked.
+        // Kestrel knows no tern, so its carry fails at its first step,
+        // in kestrel's own words: the seat this ask gave, before it
+        // asked, is taken back. By hand: with the words a node
+        // refuses a carry in read any other way than it writes them,
+        // this leg fails.
         let answered = carried(2, "tern").await;
+        let told = answered["error"]["message"].as_str().unwrap_or_default();
         assert!(
-            shares.given_a_seat("tern", quest),
+            !shares.given("tern", quest)
+                && shares.state.join("given").join("tern").is_dir()
+                && told.contains(": its find failed: ")
+                && told.ends_with("is taken back, since no session started there"),
             "a room is served only what it was given, so the node that asks a carry \
-             there gives it a seat on the quest first: {answered}"
+             there gives it a seat on the quest first, and takes it back where the \
+             node asked says it carried nothing: {answered}"
         );
 
         // By hand: given whatever the machine is, this leg fails.
@@ -27712,6 +27728,99 @@ esac
         );
         drop(client);
         stop(nodes).await;
+    }
+
+    // HBZALA's row 827cea45, left by the change that gave the seat: it
+    // stood whatever came of the carry, so a room kept a seat on a
+    // quest no session of which ever went to it.
+    #[tokio::test]
+    async fn a_carry_asked_that_lands_nowhere_takes_back_the_seat_it_gave() {
+        const QUEST: &str = "QEST-20261115-HARBOR";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = dir.path().join("skiffs");
+        let shares = Places {
+            quests: places.join("quests"),
+            scratch: places.join("scratch"),
+            home: places.join("home"),
+            state: places.join("state"),
+        };
+        fs::create_dir_all(shares.record(QUEST)).expect("its record on skiff");
+        shares.offer(QUEST, &[]).expect("shared from skiff");
+        let store = Memory::default();
+        let room = facts::Machine {
+            worker: true,
+            held_for: facts::HeldFor::Agents,
+            ..facts::measure("osprey", &facts::Sources::nowhere())
+        };
+        store.put_machine(&room).expect("the room is known");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let mut tern = PlayedTern::sharing(&store, &socket, Some(shares.clone())).await;
+        let failed = |quest: &str, step: &str| -> Reply {
+            Err(format!(
+                "{quest} wasn't carried to osprey: its {step} failed: tern said no"
+            ))
+        };
+        let message = |answered: &Value| {
+            let message = answered["error"]["message"].as_str();
+            message.unwrap_or_default().to_owned()
+        };
+
+        // By hand: seated only once tern has answered, this leg fails.
+        let (seated, answered) = tern.answers_carry(2, &shares, failed(QUEST, "share")).await;
+        assert!(seated, "the seat is given before tern is asked: {answered}");
+        assert!(
+            !shares.given("osprey", QUEST) && message(&answered).contains("is taken back"),
+            "a carry refused before any session started there landed nowhere, so the \
+             seat this ask gave is taken back, and the person is told: {answered}"
+        );
+
+        // By hand: taken back whichever step failed, this leg fails.
+        let (seated, answered) = tern.answers_carry(3, &shares, failed(QUEST, "start")).await;
+        assert!(
+            seated
+                && shares.given_a_seat("osprey", QUEST)
+                && message(&answered).contains("unshare QEST-20261115-HARBOR --from osprey"),
+            "one refused once a start was asked may have landed a session there, so \
+             its seat is left, and the person is told how to take it back: {answered}"
+        );
+
+        // By hand: taken back whichever ask gave it, this leg fails.
+        let (_, answered) = tern.answers_carry(4, &shares, failed(QUEST, "find")).await;
+        assert!(
+            shares.given_a_seat("osprey", QUEST) && !message(&answered).contains("seat"),
+            "a seat an earlier ask gave is left by an ask that gave none: {answered}"
+        );
+
+        let asked = |answered: Reply| carried_nowhere(&Ok(answered), QUEST, "osprey");
+        let unsent = |sent| {
+            let why = "no link reaches tern now".to_owned();
+            carried_nowhere(&Err(Unsent { why, sent }), QUEST, "osprey")
+        };
+        // By hand: with an ask that never went to a link read as one
+        // that may have landed, this leg fails.
+        assert!(
+            unsent(false) && !unsent(true),
+            "an ask that never went to a link landed nowhere; one lost once sent may have"
+        );
+        for step in ["find", "push", "share"] {
+            assert!(
+                asked(failed(QUEST, step)),
+                "no start is asked before {step} ends"
+            );
+        }
+        for step in ["start", "close", "answer", ""] {
+            assert!(!asked(failed(QUEST, step)), "{step:?} may follow a start");
+        }
+        let quoted = format!(
+            "tern said: {}",
+            failed(QUEST, "find").expect_err("a refusal")
+        );
+        assert!(
+            !asked(failed("QEST-20261115-ANCHOR", "find"))
+                && !asked(Err(quoted))
+                && !asked(Ok(Response::Carried(json!({})))),
+            "only the asked node's own refusal of this carry, from its start, is read so"
+        );
     }
 
     /// Says each of `frames` on `writing`, as the far end of a link.
@@ -27754,8 +27863,15 @@ esac
         /// Runs skiff's node on `socket` over `store`, and opens its
         /// link as tern would: who it is, and HARBOR's session there.
         async fn linked_to(store: &Memory, socket: &Path) -> Self {
+            Self::sharing(store, socket, None).await
+        }
+
+        /// As [`Self::linked_to`], skiff's node sharing the quests
+        /// `shares` gives.
+        async fn sharing(store: &Memory, socket: &Path, shares: Option<Places>) -> Self {
             let (dialled, mut dials) = mpsc::unbounded_channel();
-            let node = node(store, "skiff", vec![Played(dialled)], None, socket);
+            let dials_tern = vec![Played(dialled)];
+            let node = node_sharing(store, "skiff", dials_tern, None, socket, shares);
             let far = tokio::time::timeout(PATIENCE, dials.recv())
                 .await
                 .expect("skiff dials tern")
@@ -27804,6 +27920,23 @@ esac
             tokio::time::timeout(PATIENCE, asked)
                 .await
                 .expect("skiff asks tern in time")
+        }
+
+        /// Has the person ask skiff, as its ask `id`, to carry HARBOR's
+        /// quest to osprey, and answers the carry skiff then asks of
+        /// tern with `reply`: whether osprey held a seat on the quest
+        /// in `shares` as tern was asked, and what skiff answers the
+        /// person.
+        async fn answers_carry(&mut self, id: u64, shares: &Places, reply: Reply) -> (bool, Value) {
+            const QUEST: &str = "QEST-20261115-HARBOR";
+            let asking = json!({"id": id, "ask": "carry", "quest": QUEST, "to": "osprey"});
+            self.client.ask(asking).await;
+            let link::Frame::Carry { ask, .. } = self.asked().await else {
+                panic!("skiff asks tern to carry it");
+            };
+            let seated = shares.given_a_seat("osprey", QUEST);
+            says(&mut self.writing, &[link::Frame::Started { ask, reply }]).await;
+            (seated, self.client.next().await)
         }
 
         /// Has the person ask skiff, as its ask `id`, to carry HARBOR's
