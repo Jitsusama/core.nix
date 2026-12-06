@@ -366,7 +366,7 @@ fn an_answer_of_what_a_conversation_holds_unsays_what_its_sort_would() {
     );
 }
 
-/// What `sorts` says now of an answer gone astray.
+/// What `sorts` says now in the journal.
 fn said(sorts: &mut Sorts) -> String {
     let mut notes = Vec::new();
     sorts.tells(&mut notes);
@@ -590,6 +590,46 @@ fn a_stop_at_one_whose_rest_runs_neither_cuts_nor_lengthens_it() {
         (true, false),
         "nothing asks of one at rest, and were it asked and stopped at, its rest \
          would run on as it was"
+    );
+}
+
+#[test]
+fn a_conversation_a_stop_rests_whole_is_said_once_by_its_id() {
+    let mut sorts = Sorts::default();
+    assert_eq!(sorts.took("C4", Some(&channel("C4"))), Ok(Sort::Channel));
+    assert_eq!(
+        sorts.stopped("C4", Some(&thread("000200")), false),
+        Stop::Held
+    );
+    assert_eq!(
+        said(&mut sorts),
+        "",
+        "a stop that is held rests nothing, so nothing is said of it"
+    );
+    assert_eq!(
+        sorts.stopped("C4", Some(&thread("000100")), false),
+        Stop::RestsAll
+    );
+    assert_eq!(
+        said(&mut sorts),
+        format!(
+            "<4>Slack stopped the asking again at the conversation C4, so every unit of it \
+             rests {RESTS_UNREAD} asking rounds, those Slack wasn't asked of too\n"
+        ),
+        "a stop that rests a whole conversation is said by the conversation's id, so \
+         whoever reads the count of units at rest can tell which it is"
+    );
+    assert_eq!(said(&mut sorts), "", "and it is said once");
+    let mut sorts = Sorts::default();
+    assert_eq!(sorts.took("C4", Some(&channel("C4"))), Ok(Sort::Channel));
+    for stop in [Stop::Held, Stop::RestsUnit] {
+        assert_eq!(sorts.stopped("C4", Some(&thread("000200")), false), stop);
+    }
+    assert_eq!(
+        said(&mut sorts),
+        "",
+        "a stop that rests its unit alone rests no other of the conversation, and \
+         nothing is said of it"
     );
 }
 
