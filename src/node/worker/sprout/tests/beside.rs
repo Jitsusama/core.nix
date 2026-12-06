@@ -29,7 +29,9 @@ use crate::wire::Maker;
 /// file answered, beside the book of its starts. A session is present
 /// in the hold each test has tern, wren and kestrel begin a lane in
 /// ([`lane_present`]), so a sprout there is answered at once.
-pub(super) fn skiff_beside_rooms(dir: &Path) -> (Shared<Memory>, PathBuf, PathBuf) {
+pub(in crate::node::worker) fn skiff_beside_rooms(
+    dir: &Path,
+) -> (Shared<Memory>, PathBuf, PathBuf) {
     let socket = dir.join("mycelium").join("work.sock");
     let (node_given, given) = sprouting(dir, &socket, None);
     // Each room declares an agent fence beside the strict one, as a

@@ -1829,7 +1829,10 @@ The lines are:
     way in releases, each known by the link alone, and its node was
     started with `--lend`; otherwise it refuses 403, saying why. Its
     lender names the borrowing machine by the link's other end, never
-    by what the lend says. It answers
+    by what the lend says. A room takes it as well from a room beside
+    it that a pinned key or a line of its SSH file proved, and lends
+    it of what it was handed alone (A Room Lends a Room Beside It).
+    It answers
     `{"Lent": {"ask", "lent"}}` a line for each `Lent`, the last its
     `"Done"` or `"Refused"`, at most four ahead of `{"Taken": {"ask"}}`,
     which the asking end sends as its asker takes each, as for a run.
@@ -6415,6 +6418,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"EndOrphan": {"held", "from", "orphaned"}}` | as `EndStart`, for the orchestrator `orphaned` names of a starter that has ended, barred by what this node sees of the hold (A Held Session) |
 | `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven", "made"}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
 | `{"Lend": {"budget", "method", "path", "headers", "body"}}` | a `Lent` a line, no reply first (Borrowing a Lend) |
+| `{"LendBeside": {"from", "lend"}}` | a `Lent` a line, no reply first, lent of what this machine was handed to `from`, a room beside it a link proved, asked by that link's end alone (A Room Lends a Room Beside It) |
 | `{"Hands": {"from", "hands"}}` | `"Handed"`, from a link the node keeps to the machine this one borrows from, asked by the node's own process alone, taking its lend as this machine's own (Borrowing a Lend) |
 | `{"Messages": {"groups", "limit"}}` | `{"Messages": [message]}`, oldest first |
 | `{"Send": {"from", "groups", "intent", "text", "re", "proposes"?}}` | `{"Sent": message}`, carrying `"proposes": true` where it was kept as a proposal; `proposes` with a missing or empty `re`, or with another realm's `realm`, is refused |
@@ -10169,7 +10173,7 @@ can't be read cut every machine off, saying why in the lender's log,
 until `--all` writes them anew. Each lend that reaches a lender,
 refused or not, is written to the node's log as one line,
 `mycelium-lend:`, a space and JSON of its `time`, `lender`, `vm`,
-`service`, `budget`, `model`, `upstream` host, `request_bytes`,
+`hand_of`, `service`, `budget`, `model`, `upstream` host, `request_bytes`,
 `response_bytes`, `status`, `asked`, the times it was asked whole of
 its upstream, `duration_ms` and `outcome`, and never its
 body, headers or key. `upstream` is null where the lend was refused
@@ -10219,6 +10223,60 @@ had sent; it is charged as any answer cut short is. A second stop
 meanwhile cuts them at once. Either way the stop waits as long as 5 s
 more for each cut lend to write its line. A node with no lend in
 flight stops at once.
+
+#### A Room Lends a Room Beside It
+
+A machine handed its lend, as a room is, lends of that hand to a room
+beside it too, so a room the machine that made them both never
+reached, and so handed nothing, can still ask its models. It takes a
+`"Lend"` frame (frame 19) from an end it hears as a machine beside
+it, neither its worker by its way in nor a machine it made, whose
+name something proved: its link came in by a key pinned to it, or
+this machine dialled it by a line of its SSH file, as for a quest
+read between two rooms. Any other such end is refused 403 as before.
+
+It lends that room only what it was handed: no lend file's budget,
+and nothing borrowed on from the machine it borrows from itself, so a
+loan is never lent on. Every refusal its hand says stands, and the
+room asks the next.
+
+An end that holds the hand, as one this machine's node dialled does
+where the node lends by no file, answers by it. Any other, as one
+the other room dialled, which SSH runs apart from the node, asks its
+node on the socket: `{"LendBeside": {"from", "lend"}}`, `from` the
+room its link proved and `lend` as a `"Lend"` request says it,
+answered a `Lent` a line with no reply first. The node takes it only
+from a link's end: a process the kernel names, which no session
+claims, with no mark of a fence or an agent's unit, not barred from
+gaining privileges, not started by its account's service manager
+outside the node's own unit, and whose id wasn't taken again since
+it connected. Any other asker is refused 403, `MACHINE lends a room
+beside it only what the end of that room's link asks, and this asker
+isn't a link's end, since CAUSE`, and the node's log says the same
+with the room it named. Where the node can't be asked, or answers
+what is no lend's, as one built before this does, the end refuses
+502, saying which.
+
+Each such lend is counted in the lending machine's own day, against
+the `requests_a_day` and `usd_a_day` it was handed, and again under
+the borrowing room's name, which has no limits of its own, so the
+day's counts say who used the hand. A room beside it is refused 429
+where one more request, or what this one may cost at its most, would
+take the lending machine's day, its own lends and every room's, past
+one part in two of either, so the other part stays whole for its own
+sessions: `MACHINE lends ROOM, a room beside it, no more for now: N
+of its M requests a day are made, and one more would pass the one
+part in 2 it lends the rooms beside it`, or the like of the dollars
+spent or held. For now, since what a day holds falls as its lends
+settle; the log says so the first time a day it refuses each room,
+and no more that day. Only model calls are lent so: a forge's budget
+is refused 403. A room holding nothing handed it now refuses 403 in
+its own name. `mycelium lend cut ROOM` on the lending machine cuts a
+room beside it off, refused 403 as any machine cut off is, and what
+it is being answered ends short within a second, as any cut's. The
+lend's
+`mycelium-lend:` line names the borrowing room as its `vm` and the
+lending machine as `hand_of`, which is null for every other lend.
 
 #### Tokens Fed Beside a Lend
 
@@ -11529,6 +11587,58 @@ no folder and no carry, and answers as it does, one line:
 judges again whether it lends this worker a builder for that quest.
 The node's log says who asked, in which hold, for which quest and
 lend. A lend on a connection holding a presence is refused.
+
+A connection may open with `{"Run": {"on", "command"}}`, a command run
+on a room beside this one. `mycelium run` asks it where no socket is
+named with `--socket`, the node's own isn't there,
+`MYCELIUM_WORKER_SOCKET` is told for the realm asked, and the run
+needs one machine by name and nothing else, would rather and
+tolerates nothing, may not wait, says no time it lasts and names no
+folder: `mycelium run --need machine=ROOM -- COMMAND`. Any other run
+asks the node's own socket as ever. Any other
+field refuses the ask, so it names no folder, quest, fence or need. It
+is refused, in one line, with nothing placed or counted and no machine
+asked, where the command is empty, or longer than 8 KiB with its words
+joined by spaces; where the process runs in no hold here or in more
+than one or can't be told from one that took its number; where the
+hold is none this node itself says it started looser than strict, as a
+sprout beside is judged, which no hold is on a node whose sessions run
+as its own account, and such a hold is told nothing of the machines
+beside this one; where this machine keeps none as having made it, so
+is no room; where the node lists no session or more than one in that
+hold; where that session's presence names no quest, or what is no
+quest's id; where `on` names this machine, the machine kept as having
+made it, or any other that is no room beside this one as a sprout may
+name one, above; or where that hold has four runs going on rooms
+beside this one, the most a hold has at once, which the refusal names.
+A run counts toward the four until it ends or its asker lets go, and
+nothing bounds how often a hold asks one. Otherwise the node asks
+itself the run, as `"Run"` on its own socket asks one: needing that
+machine and nothing else, in no folder, for the quest that session's
+presence names, as an agent in the agent fence. So it is placed,
+counted and kept in the record of runs as any run is, its `"sessions"`
+that session alone, and handed to the link reaching that room, and
+nothing runs on this machine or on the one that made it. The quest is
+the session's own word, as a lend's is, never the ask's nor pi's
+record of the session, and what binds is the room asked: its link's
+end runs it, strictly fenced, only where the machine that made that
+room said the asking room was given the quest, and refuses it
+otherwise in its own words, as a `Failed` after this node said it
+runs. So the bound is a room's: a seat on one room runs, strictly
+fenced on a room beside it, under any quest its own room was given
+that its presence names. It answers as the node's own socket answers a
+run: `{"Ok": {"Running": {"machine"}}}`, then each `Ran` a line, the
+last ending it, or `{"Err": "why"}`, one line. An asker that hangs up,
+or says anything more, stops the run. The node's log says who asked,
+in which hold, of which room and for which quest, in a line of its own
+beside the line the record of runs keeps, which holds the command as
+any run's does. A run on a connection holding a presence is refused.
+`mycelium run` asked so prints what the run writes and ends with its
+code, or 255, saying why, where the node answered that it took none,
+the room ran none, or the node hung up once it said the run began; of
+a node from before it took a run there, it says to restart it. Where
+the worker socket can't be reached, or hangs up with no answer, it
+fails as it does where no node's socket answers.
 
 ### A Worker's Gate
 
