@@ -651,11 +651,12 @@ ShellRoot {
         const heard = [];
         const stepped = heldBelow.createObject(root, { settings: { name: "below" },
             launcher: openWants });
-        const shutKeys = stepped.keys;
+        const unheldKeys = stepped.keys;
         const keysUnheld = stepped.worked.times;
         openWants.held = [{ row: { from: stepped, key: "own" } },
             { row: { from: stepped, key: "earlier" } }];
         const keysHeldShut = stepped.worked.times - keysUnheld;
+        const shutKeys = stepped.keys;
         openWants.enters = [{ row: { from: stepped, key: "own" } },
             { row: { from: stepped, key: "a day" } }];
         stepped.keysChanged.connect(() => heard.push(`keys "${stepped.keys}"`
@@ -679,9 +680,10 @@ ShellRoot {
         openWants.enters = null;
         openWants.leaves = null;
         Expect.expect("a binding asking the steps held below it hears them in its source's turn",
-            shutKeys === "" && heard.join(", ") === 'keys "a day", turned, keys "", turned, '
+            unheldKeys === "" && shutKeys === ""
+                && heard.join(", ") === 'keys "a day", turned, keys "", turned, '
                 + 'keys "a day", turned, keys "" before the turn, turned',
-            `shut "${shutKeys}"; ${heard.join(", ")}`);
+            `shut "${unheldKeys}" then "${shutKeys}" with steps held; ${heard.join(", ")}`);
         Expect.expect("and is worked out once as its source turns, never as the steps move shut",
             keysHeldShut === 0 && keysOpening === 1 && keysShutting === 1,
             `worked out ${keysHeldShut} times as the steps moved shut, ${keysOpening} `

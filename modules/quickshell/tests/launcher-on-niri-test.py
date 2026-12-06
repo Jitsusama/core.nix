@@ -2978,8 +2978,9 @@ def test_emoji_says_how_many_it_found_past_those_it_answers(shell: Shell) -> Non
         )
         time.sleep(launcher_on_niri.POLL)
     shell.close_launcher()
-    shut = shell.showing()["placeSearch"]
-    assert shut is None, f"with no place held the head should say no place's search: {shut}"
+    # The steps held go a moment after the shut (Launcher.qml's leavingLater), so the head
+    # is waited on, not read once: with no place held it says no place's search.
+    shell.launcher_until(lambda shown: shown["placeSearch"] is None)
     # An f finds past a hundred, so the answer holds the history's first hundred; one holding
     # fewer is the history's to answer for, said before the head is read. One holding none
     # lists no row, so it fails at the wait for a count above instead.

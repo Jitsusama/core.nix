@@ -348,9 +348,9 @@ QtObject {
         // none of the link, whose counters the searching call alone says. And
         // ReadyRows' own, whose state is these two parts.
         const view = Beside.text(Qt.resolvedUrl("launcher-view.txt"));
-        expect("the launcher's report says the held place's turns",
-            view.includes("\n            placeSearch: SearchStands.placeTurns(root.held),\n"),
-            true);
+        expect("the launcher's report says the held place's turns, only where reports are read",
+            view.includes("\n            placeSearch: Options.reports "
+                + "? SearchStands.placeTurns(root.held) : null,\n"), true);
         expect("and reads none of its link",
             ["link(", "turns("].filter(part => view.includes(`SearchStands.${part}`)), []);
         // Programs, Code, Taken and Tabs hold the words last searched past
@@ -359,9 +359,10 @@ QtObject {
         // own session, and nothing else of the launcher reads that state.
         expect("the searching call says a source's search only where reports are read",
             view.includes("        function searching(name: string): string {\n"
-                + "            if (!Options.reports)\n                return \"null\";\n"
-                + "            return JSON.stringify("
-                + "root.sourcesNamed[name]?.searchState?.() ?? null);\n"), true);
+                + "            if (!Options.reports) {\n")
+                && view.includes("                return \"refused\";\n            }\n"
+                    + "            return JSON.stringify("
+                    + "root.sourcesNamed[name]?.searchState?.() ?? null);\n"), true);
         expect("and it alone reads a source's whole state",
             view.split(".searchState").length - 1, 1);
         expect("a ReadyRows says its search's state from the same two parts",

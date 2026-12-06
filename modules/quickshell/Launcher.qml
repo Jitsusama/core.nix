@@ -9806,8 +9806,10 @@ Scope {
         // launcher shuts, so in Joel's own session this said the words he
         // last searched each by, long after, to any process of his.
         function searching(name: string): string {
-            if (!Options.reports)
-                return "null";
+            if (!Options.reports) {
+                console.info("launcher: searching refused, as this shell doesn't report");
+                return "refused";
+            }
             return JSON.stringify(root.sourcesNamed[name]?.searchState?.() ?? null);
         }
 
@@ -11202,9 +11204,11 @@ Scope {
             // line, so only the searching call says those. It can hold
             // words typed earlier, asked again or lost with the daemon, and
             // for a source that never ends its search as the launcher
-            // shuts, those of the opening before: it's said only while its
-            // place is held, when what's typed is said here anyway.
-            placeSearch: SearchStands.placeTurns(root.held),
+            // shuts, those of the opening before, which a place stepped
+            // into with nothing typed still holds. So it's said only where
+            // a test reads reports, as the searching call is: the showing
+            // call answers any process of Joel's.
+            placeSearch: Options.reports ? SearchStands.placeTurns(root.held) : null,
             // Whether, closed, it holds home kept for the next opening.
             kept: root.homeHeld,
             // Whether the screen may be shared, as it may until niri has

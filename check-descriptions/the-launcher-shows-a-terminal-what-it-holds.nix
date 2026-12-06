@@ -6,6 +6,6 @@
   report says how the held place's own search of its daemon stands by its place and its turns,
   the deepest step held that has a source, and nothing at home or where that source names no
   rows, made again at a loss or a daemon that can't search and never by its link's counters,
-  which the searching call alone says, and only where reports are read, with Programs, Taken,
+  which the searching call alone says, each only where reports are read, with Programs, Taken,
   Code, Emoji, Quests and Tabs each naming the rows they search through
 ''
