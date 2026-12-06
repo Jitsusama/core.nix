@@ -3912,6 +3912,50 @@ said though a later file of the `Holds` fails. A node stopped part-way
 through a `Holds`, or killed before a talk ends, says none of what it
 had deleted by then.
 
+A file that would go so is kept instead where the other end's machine
+holds no living session of the quest: what took it away there was no
+work on the quest, as a disk guard's sweep isn't. It is moved to
+`~/.local/state/mycelium/before-share/deleted/<QUEST>/<when>/`, under
+`record` or `scratch` at its path there, a record's file under the
+quest's lock, and with `.1` after its name, then `.2`, where one is
+kept under that name already: nothing kept is written over. The
+ledger takes the deletion as before, and the line says how many are
+kept, where, and why. `<when>` is the second the first file told
+deleted or empty of the `Holds`, or of those sent since the last
+look, was come to. What a node stopped part-way had kept by then
+stays there, though no line says so. A session counts only as this
+node knows it by that machine alone: one held under that machine, its
+own or its word of one living through another of its links. One of
+this machine's, or one another link here speaks for, counts for
+nothing however that machine says it back; nor does one parked there,
+which runs nothing; and a node that can't read its sessions takes the
+machine to hold none. A machine the other end made keeps nothing, and
+a carry's handover goes as before.
+
+A file cut to nothing, held with bytes and told empty, loses what a
+deleted one does, so it is kept, counted and said the same, the line
+saying how many were `cut to nothing`, and that the other end holds
+each `deleted or empty`: it is copied there before the empty one is
+written, and the copy is taken away again where that write fails, the
+file being whole in its place. One told as a single byte is a change,
+and nothing of a change is kept. Where mycelium's folder is on another
+filesystem a deleted file is copied there, the copy written through
+to its disk, and removed. One that can't be kept stays where it is:
+the quest is refused as one whose `Holds` can't be heard is, the log
+naming the file and where it couldn't be kept, and its deletion is
+taken when the quest is tried again and it can be. One found gone as
+it comes to be kept took nothing, and refuses nothing.
+
+What is kept so of a quest is held to 8,192 files and one gibibyte.
+As a line says files kept, the oldest `<when>` goes, whole, until the
+rest is within both, and the log says each that went; nothing else
+sweeps it. The one just made never goes, nor one made within the hour
+before it, since a sweep heard as several words is kept as several:
+within that hour what is kept is held to no size. A file kept is
+brought back by
+moving it to its place: it is this machine's write then, newer than
+the deletion, and is shared again.
+
 Of a deletion forgotten, the ledger keeps the file's key and every
 version it was last known at, joined, as `forgotten`. A copy offered
 later whose version that holds, from a machine sharing through another

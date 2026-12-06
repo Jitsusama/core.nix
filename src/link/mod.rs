@@ -8862,10 +8862,21 @@ impl<S: Store> End<S> {
         if self.homed.apart() {
             return Ok(());
         }
+        if self.exchange.is_none() {
+            return Ok(());
+        }
+        // Read before each act, so a session that ended is believed no
+        // longer; unread, the other end is taken to hold none, and what
+        // goes at its word is kept.
+        let living = match self.reading().await {
+            Ok(reading) => living_through(&reading.presences, &self.other),
+            Err(_) => BTreeSet::new(),
+        };
         let Some(mut exchange) = self.exchange.take() else {
             return Ok(());
         };
         let mut acting = tokio::task::spawn_blocking(move || {
+            exchange.living_there(living);
             let says = act(&mut exchange);
             (exchange, says)
         });
@@ -9851,6 +9862,28 @@ fn woken_here(presence: &store::Presence) -> bool {
             store::folders::boot_id().as_deref(),
             store::folders::boot_began(),
         )
+}
+
+/// The quests `other`'s machine holds a living session of, as this
+/// node knows by that machine alone: each quest a session that stands
+/// ([`stands`]) and is held under `other` names. The store holds a
+/// session under one machine, the one whose word of it is nearest: its
+/// own, or a node's stub of one living through another of that node's
+/// links, which the session's own machine's word takes the place of
+/// ([`store::Store::put_presence`]). So a session of this machine's,
+/// or one another link here speaks for, is never held under `other`,
+/// however often `other` says it back, and counts for nothing here.
+/// Nor does one parked there, which stands but runs nothing that
+/// could delete a file. A file of any other quest that goes at
+/// `other`'s word is kept ([`Exchange::living_there`]).
+fn living_through(presences: &[store::Presence], other: &str) -> BTreeSet<String> {
+    let parked = |body: &Value| body.get("state").and_then(Value::as_str) == Some("parked");
+    presences
+        .iter()
+        .filter(|presence| presence.elsewhere.as_deref() == Some(other) && stands(presence))
+        .filter(|presence| !parked(&presence.body))
+        .filter_map(|presence| presence.body["quest"].as_str().map(str::to_owned))
+        .collect()
 }
 
 /// Whether `presence` is a stub another node told of a session as
@@ -16364,6 +16397,70 @@ mod tests {
         );
     }
 
+    // On 6 December a machine whose disk guard swept three scratch
+    // folders said each of their files deleted, and held no session of
+    // their quests. Which quests a machine holds a living session of is
+    // what a share judges such a word by, and a session counts only as
+    // known by that machine alone: one of this machine's, or one another
+    // link speaks for, counts for nothing however it is said back.
+    #[test]
+    fn only_a_session_known_by_a_machine_alone_counts_as_living_there() {
+        let skiff = Memory::default();
+        let on = |session: &str, quest: &str| json!({"session": session, "quest": quest});
+        let stub = |session: &str, quest: &str, relayed: &str| {
+            json!({
+                "session": session, "quest": quest, "addresses": [], "groups": [],
+                "relayedFrom": relayed,
+            })
+        };
+        skiff.start_here("skif01", on("skif01", "QEST-SKIFFS"), true);
+        skiff
+            .put_presence("tern01", "tern", &on("tern01", "QEST-TERNS"))
+            .expect("tern's own word is kept");
+        skiff
+            .put_presence("kest01", "kestrel", &on("kest01", "QEST-KESTRELS"))
+            .expect("kestrel's own word is kept");
+        skiff
+            .put_presence("wren01", "kestrel", &stub("wren01", "QEST-WRENS", "wren"))
+            .expect("kestrel's word of one living through another of its links is kept");
+        let parked = json!({"session": "park01", "quest": "QEST-PARKED", "state": "parked"});
+        skiff
+            .put_presence("park01", "kestrel", &parked)
+            .expect("kestrel's word of one parked there is kept");
+        // Kestrel says skiff's own session back, and tern's.
+        let own = skiff.put_presence("skif01", "kestrel", &stub("skif01", "QEST-SKIFFS", "skiff"));
+        let terns = skiff.put_presence("tern01", "kestrel", &stub("tern01", "QEST-TERNS", "tern"));
+        assert!(
+            own.is_err() && terns.is_err(),
+            "neither is kept as kestrel's: {own:?}, {terns:?}"
+        );
+        let living = || living_through(&skiff.presences(), "kestrel");
+        let quests = |quests: &[&str]| -> BTreeSet<String> {
+            quests.iter().map(|quest| (*quest).to_owned()).collect()
+        };
+
+        // By hand: with every session held counted, whichever machine
+        // it is held under, this fails; so it does with a session
+        // parked there counted as one living.
+        assert_eq!(
+            living(),
+            quests(&["QEST-KESTRELS", "QEST-WRENS"]),
+            "kestrel's own session counts, and one known through kestrel alone; \
+             skiff's own and tern's, said back, count for nothing, and nor does \
+             one parked there, which runs nothing that could delete a file"
+        );
+        assert!(
+            living_through(&skiff.presences(), "tern") == quests(&["QEST-TERNS"]),
+            "tern's counts as tern's"
+        );
+        skiff.remove_presence("kest01", "kestrel").expect("ended");
+        assert_eq!(
+            living(),
+            quests(&["QEST-WRENS"]),
+            "a session that ended lives there no more"
+        );
+    }
+
     // A stub that waited was never said, and a refusal is said only as a
     // presence first comes. One refused outright since, its session's
     // record come to be one no stub waits behind, must be said then.
@@ -19806,6 +19903,96 @@ mod tests {
         until_file(&theirs, "# Shared\n").await;
         std::fs::write(&theirs, "# Changed there\n").expect("changed on the far end");
         until_file(&ours, "# Changed there\n").await;
+    }
+
+    /// Waits until nothing is at `path`, as [`until_file`] waits for
+    /// what a file holds.
+    async fn until_gone(path: &std::path::Path) {
+        let waited = tokio::time::timeout(PATIENCE, async {
+            while path.exists() {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await;
+        assert!(
+            waited.is_ok(),
+            "{} didn't go within {PATIENCE:?}",
+            path.display()
+        );
+    }
+
+    // The link tells its share, before each word it hears, which
+    // quests the other end's machine holds a living session of, as its
+    // store reads then: a file that goes at the word of a machine
+    // holding none of the quest is kept, and once a session of the
+    // quest lives there, that machine's word is taken as before.
+    #[tokio::test]
+    async fn a_link_keeps_what_goes_at_the_word_of_a_machine_with_no_session_of_the_quest() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = |machine: &str| Places {
+            quests: dir.path().join(machine).join("quests"),
+            scratch: dir.path().join(machine).join("scratch"),
+            home: dir.path().join(machine).join("home"),
+            state: dir.path().join(machine).join("state"),
+        };
+        let (here, there) = (places("skiff"), places("kestrel"));
+        let quest = "QEST-20261013-4UHC5Q";
+        let (ours, theirs) = (here.quests.join(quest), there.quests.join(quest));
+        std::fs::create_dir_all(ours.join("attachments")).expect("the quest made");
+        let files = ["attachments/a.md", "attachments/b.md", "attachments/c.md"];
+        for name in ["README.md"].into_iter().chain(files) {
+            std::fs::write(ours.join(name), "kept\n").expect("written");
+        }
+        here.ledgers()
+            .hold(quest)
+            .expect("its ledger held")
+            .keep()
+            .expect("the quest shared");
+        let lots = here.state.join("before-share/deleted").join(quest);
+        let kept = |key: &str| {
+            std::fs::read_dir(&lots)
+                .is_ok_and(|lots| lots.flatten().any(|lot| lot.path().join(key).exists()))
+        };
+
+        let (skiff, kestrel) = (Memory::default(), Memory::default());
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let _near = sharing_end(&skiff, "skiff", near, Some(here));
+        let _far = sharing_end(&kestrel, "kestrel", far, Some(there));
+        until_file(&theirs.join("attachments/a.md"), "kept\n").await;
+        for name in files {
+            until_file(&theirs.join(name), "kept\n").await;
+        }
+
+        std::fs::remove_file(theirs.join("attachments/a.md")).expect("removed");
+        until_gone(&ours.join("attachments/a.md")).await;
+        assert!(
+            kept("record/attachments/a.md"),
+            "kestrel holds no session of the quest, so what goes at its word is kept"
+        );
+
+        let session = json!({"session": "kest01", "quest": quest});
+        kestrel.start_here("kest01", session, true);
+        until(&skiff, |store| lives_on(store, "kest01", "kestrel")).await;
+        std::fs::remove_file(theirs.join("attachments/b.md")).expect("removed");
+        until_gone(&ours.join("attachments/b.md")).await;
+        // By hand: with the link telling its share of no session, this
+        // fails.
+        assert!(
+            !kept("record/attachments/b.md"),
+            "a session of the quest lives there now, so its word takes the file away"
+        );
+
+        let ended = json!({"session": "kest01", "quest": quest});
+        kestrel.start_here("kest01", ended, false);
+        until(&skiff, |store| !lives_on(store, "kest01", "kestrel")).await;
+        std::fs::remove_file(theirs.join("attachments/c.md")).expect("removed");
+        until_gone(&ours.join("attachments/c.md")).await;
+        // By hand: with the link telling its share only of sessions
+        // that begin, and never of one that ended, this fails.
+        assert!(
+            kept("record/attachments/c.md"),
+            "the session ended, so what goes at kestrel's word is kept again"
+        );
     }
 
     #[test]
