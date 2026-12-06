@@ -2782,6 +2782,82 @@ mod tests {
         );
     }
 
+    // Council 000007 of 6 December: the seat a carry gave was marked
+    // as one a person gives by hand is, so nothing told the two apart
+    // once the carry's answer came, and a person's seat, or the quest
+    // shared with the room again, went with a carry that landed
+    // nowhere. The carry's seat is marked as its own, and is the
+    // person's once they give the room the quest again by any word.
+    #[test]
+    fn a_carry_asked_marks_the_seat_it_gives_as_its_own_until_a_person_gives_it() {
+        use super::{Places, seat_for_asked};
+        use crate::facts;
+        let dir = tempfile::tempdir().expect("places");
+        let places = Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        let room = facts::Machine {
+            worker: true,
+            held_for: facts::HeldFor::Agents,
+            ..facts::measure("osprey", &facts::Sources::nowhere())
+        };
+        let harbour = "QEST-20261115-HARBOR";
+        fs::create_dir_all(places.record(harbour)).expect("its record");
+        places.offer(harbour, &[]).expect("shared from here");
+        let mark = || fs::read(places.state.join("given/osprey").join(harbour)).ok();
+        let (carried, by_hand) = (b"seat for a carry\n".to_vec(), b"seat\n".to_vec());
+        let seated = || {
+            let gave = seat_for_asked(&places, (harbour, "tern"), &room);
+            format!("{gave:?}")
+        };
+
+        // By hand: with the carry's seat marked as one given by hand
+        // is, this leg fails.
+        assert_eq!(
+            (seated(), mark(), places.given_a_seat("osprey", harbour)),
+            ("Ok(true)".to_owned(), Some(carried.clone()), true),
+            "the seat a carry gives is a seat, marked as the carry's own"
+        );
+
+        // By hand: with a seat given by hand left as the carry's,
+        // or made the person's with no word of it, this leg fails.
+        places.give_a_seat("osprey", harbour).expect("by hand");
+        let said = crate::lines::said();
+        assert!(
+            mark() == Some(by_hand.clone())
+                && said
+                    .iter()
+                    .any(|line| line.contains("where it was seated for a carry")),
+            "given by hand, the seat is the person's from then, which the log says: {said:?}"
+        );
+
+        // By hand: with a share that names the room leaving the
+        // carry's mark, this leg fails.
+        places.take_back("osprey", harbour).expect("taken back");
+        assert_eq!((seated(), mark()), ("Ok(true)".to_owned(), Some(carried)));
+        places
+            .offer_to("osprey", harbour, &[])
+            .expect("shared again");
+        assert_eq!(
+            mark(),
+            Some(by_hand.clone()),
+            "so it is once the quest is shared with the room again by name"
+        );
+
+        // By hand: with a gift to read raised to a seat marked as the
+        // carry's own, this leg fails.
+        places.take_back("osprey", harbour).expect("taken back");
+        places.give("osprey", harbour).expect("given to read");
+        assert_eq!(
+            (seated(), mark()),
+            ("Ok(false)".to_owned(), Some(by_hand)),
+            "a gift to read raised to a seat is the person's, as the gift was"
+        );
+    }
+
     // Council 000002 of 6 December: a ledger's file alone read as a
     // quest shared here, so one a person stopped, or one kept only as
     // the quest above another, was seated though no worker's link is

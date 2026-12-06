@@ -28147,6 +28147,88 @@ esac
         );
     }
 
+    // Council 000007 of 6 December: the seat an ask gave and one a
+    // person gives by hand were marked alike, and a share that names
+    // the room leaves a seat's mark as it stands. So a seat given by
+    // hand while the carry was waited on, or the quest shared there
+    // again, changed nothing a refusal could see, and went with the
+    // carry's; and a refusal that left the seat told the person how
+    // to take back a gift they had made since.
+    #[tokio::test]
+    async fn a_carry_asked_takes_back_no_seat_a_person_gave_since_by_any_word() {
+        const QUEST: &str = "QEST-20261115-HARBOR";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shares, store) = harbour_shared_with_a_room(dir.path(), "osprey");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let mut tern = PlayedTern::sharing(&store, &socket, Some(shares.clone())).await;
+        let failed = |step: &str| -> Reply {
+            Err(format!(
+                "{QUEST} wasn't carried to osprey: its {step} failed: tern said no"
+            ))
+        };
+        let message = |answered: &Value| {
+            let message = answered["error"]["message"].as_str();
+            message.unwrap_or_default().to_owned()
+        };
+        let anew = "was given anew since, so it is left";
+
+        // By hand: with a seat given by hand left marked as the
+        // carry's own, this leg fails.
+        let ask = tern.asks_carry(2, "osprey").await;
+        shares
+            .give_a_seat("osprey", QUEST)
+            .expect("a person's seat");
+        let answered = tern.answers(ask, failed("find")).await;
+        assert!(
+            shares.given_a_seat("osprey", QUEST) && message(&answered).contains(anew),
+            "a seat a person gave by hand while the carry was waited on is theirs, \
+             so the carry, refused, leaves it: {answered}"
+        );
+        shares.take_back("osprey", QUEST).expect("taken back");
+
+        // By hand: with a share that names the room leaving the seat
+        // marked as the carry's own, this leg fails.
+        let ask = tern.asks_carry(3, "osprey").await;
+        shares.offer_to("osprey", QUEST, &[]).expect("shared again");
+        let answered = tern.answers(ask, failed("push")).await;
+        assert!(
+            shares.given_a_seat("osprey", QUEST) && message(&answered).contains(anew),
+            "so is one on a quest a person shared with the room again: {answered}"
+        );
+        shares.take_back("osprey", QUEST).expect("taken back");
+
+        // By hand: with whatever seat stands read as the one an ask
+        // of the carry gave, this leg fails.
+        let first = tern.asks_carry(4, "osprey").await;
+        shares.give("osprey", QUEST).expect("given to read");
+        let second = tern.asks_carry(5, "osprey").await;
+        let answered = tern.answers(first, failed("find")).await;
+        assert!(message(&answered).contains(anew), "the first: {answered}");
+        let answered = tern.answers(second, failed("find")).await;
+        assert!(
+            shares.given_a_seat("osprey", QUEST) && message(&answered).contains(anew),
+            "a gift to read made while the first ask waited, raised to a seat by the \
+             second, is no seat the first gave, so neither takes it: {answered}"
+        );
+        shares.take_back("osprey", QUEST).expect("taken back");
+
+        // By hand: with the mark looked at only where the seat is to
+        // be taken back, this leg fails.
+        let ask = tern.asks_carry(6, "osprey").await;
+        shares
+            .give_to_write("osprey", QUEST)
+            .expect("a person's gift");
+        let answered = tern.answers(ask, failed("start")).await;
+        let told = message(&answered);
+        assert!(
+            shares.given_to_write("osprey", QUEST)
+                && told.contains(anew)
+                && !told.contains("unshare"),
+            "a refusal that leaves the seat speaks of what stands, so it tells no \
+             one to take back a gift made since: {answered}"
+        );
+    }
+
     // Council 000003 of 6 December: a carry to the machine a quest's
     // sessions run on already is refused at its first step, which read
     // as no session of it being there, so the seat that brings their
