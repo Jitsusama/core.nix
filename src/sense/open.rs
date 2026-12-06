@@ -158,11 +158,17 @@ impl Open {
     /// source is open to it. It is for saying beside a unit no row
     /// holds, which is most often one spelt another way than its row.
     /// So the nearest is the row agreeing with it in the most places,
-    /// part for part from the first; among those, the one whose first
-    /// part to differ opens with the most bytes of the unit's; and
-    /// among those, the first the table names. A row shut to `fence`
-    /// is never it, so naming it says nothing of what is open to
-    /// another cell.
+    /// each part against the one in its place; among those, the one
+    /// whose first part to differ opens with the most bytes of the
+    /// unit's, whatever their case; and among those, the first in the
+    /// table's order, its `open` list, then `fenced`, then `unfenced`.
+    /// A row that agrees with it in no place and opens unlike it is no
+    /// mend and is never it. Nor is a row shut to `fence`, so naming
+    /// it says nothing of what is open to another cell.
+    ///
+    /// A cell that says units of its own choosing can so learn each
+    /// row of a source open to its fence, a part's opening at a time.
+    /// Those are rows it may sense, which the table opens to it.
     #[must_use]
     pub fn nearest(&self, unit: &Unit, fence: Kind) -> Option<&Unit> {
         let mut nearest: Option<(&Unit, (usize, usize))> = None;
@@ -172,7 +178,7 @@ impl Open {
             .filter(|(strictest, row)| fence <= *strictest && row.source() == unit.source());
         for (_, row) in rows {
             let alike = alike(row, unit);
-            if nearest.is_none_or(|(_, most)| alike > most) {
+            if alike > (0, 0) && nearest.is_none_or(|(_, most)| alike > most) {
                 nearest = Some((row, alike));
             }
         }
@@ -196,7 +202,9 @@ impl Open {
 
 /// How alike `row` and `unit` are, the greater the more: in how many
 /// places they hold the same part, then how many bytes the first two
-/// parts to differ open with alike, none where no place differs.
+/// parts to differ open with alike, whatever their case, none where no
+/// place differs. So a part that is its row's but for its case opens
+/// as all of it does.
 fn alike(row: &Unit, unit: &Unit) -> (usize, usize) {
     let places = row.parts().iter().zip(unit.parts());
     let agreeing = places.clone().filter(|(one, other)| one == other).count();
@@ -205,7 +213,9 @@ fn alike(row: &Unit, unit: &Unit) -> (usize, usize) {
         .find(|(one, other)| one != other)
         .map_or(0, |(one, other)| {
             let bytes = one.bytes().zip(other.bytes());
-            bytes.take_while(|(one, other)| one == other).count()
+            bytes
+                .take_while(|(one, other)| one.eq_ignore_ascii_case(other))
+                .count()
         });
     (agreeing, opening)
 }
@@ -553,7 +563,11 @@ mod tests {
             ("changes/depot/jsama/skiff/7", true, "one beneath a row"),
             ("changes/depot/jsama/skiff", true, "the row itself"),
             ("changes/depot/jsama", false, "one above a row"),
-            ("changes/depot.example/jsama/skiff/7", false, "one beside it"),
+            (
+                "changes/depot.example/jsama/skiff/7",
+                false,
+                "one beside it",
+            ),
             ("tides/depot/jsama/skiff", false, "another source's"),
         ] {
             assert_eq!(

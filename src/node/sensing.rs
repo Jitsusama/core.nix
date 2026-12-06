@@ -13,10 +13,11 @@
 //! claims, what its process shows at this gathering and the strictest
 //! it was ever seen in; where any of the three can't be told, it is
 //! judged as strictly fenced, and its refusals say which. A refusal
-//! names the fence only where the fence is what refuses, a row opening
-//! the unit to a looser cell; a unit no row holds is shut to every
-//! cell, most often by how it is spelt, and its refusal names the row
-//! nearest it among those open to its own cell ([`shut_to`]). The look is
+//! says the fence is what refuses only where it is, a row opening the
+//! unit to a looser cell; a unit no row holds is shut to every cell,
+//! most often by how it is spelt, and its refusal names the row nearest
+//! it among those open to a cell fenced as its own is judged, and to
+//! every cell for a reader not known to be it ([`shut_to`]). The look is
 //! made again at every gathering, so a presence that names a session
 //! another process owns, or one two presences claim, is never judged by
 //! an earlier look; a fence it shows is raised into the node's record
@@ -320,28 +321,47 @@ pub(super) fn taken_by(asked: Asked, address: &str, open: &Open, fence: Fence) -
         if open.opens(unit, fence.kind()) {
             match unanswered(&wanted, open) {
                 None => cell.taken.push(wanted),
-                Some(why) => cell.refused.push(Refused { id: wanted.id, why }),
+                Some(why) => cell.refused.push(Refused {
+                    id: wanted.id,
+                    why,
+                    named: None,
+                }),
             }
             continue;
         }
-        let why = shut_to(unit, open, fence);
-        cell.refused.push(Refused { id: wanted.id, why });
+        let (why, named) = shut_to(unit, open, fence);
+        cell.refused.push(Refused {
+            id: wanted.id,
+            why,
+            named,
+        });
     }
     cell
 }
 
 /// Why `unit`, which `open` opens to no cell judged by `fence`, isn't
-/// open to one. Where a row opens it to a looser cell, the fence is
-/// what shuts it and is named, so its cell learns of a unit it named
-/// itself that a looser cell may sense it, and nothing of any other.
-/// Where no row holds it, it is shut to every cell, so no fence is
-/// named: the row nearest it is ([`Open::nearest`]), among those open
-/// to this cell alone, since such a unit is most often one spelt
-/// another way than its row; or, where no row of its source is open to
-/// this cell, that none is.
-fn shut_to(unit: &Unit, open: &Open, fence: Fence) -> String {
+/// open to one: as its own cell reads it and, where that holds what
+/// only its cell may read, as any other reader of the refusal does.
+///
+/// Where a row opens the unit to a looser cell, the fence is what
+/// shuts it and is said, so its cell learns of a unit it named itself
+/// that a looser cell may sense it, and nothing of any other. Where no
+/// row holds it, it is shut to every cell, most often by being spelt
+/// another way than its row, and the refusal says so: it names the row
+/// nearest it among those open to a cell fenced as this one is judged
+/// ([`Open::nearest`]), saying that fence so a cell judged stricter
+/// than it runs sees why a nearer row wasn't named, or says that no
+/// row like it is open to such a cell.
+///
+/// A refusal is read by more than its cell: a session told only by the
+/// name its process gives reads it, and is held to what every cell may
+/// sense. So where the row was chosen among those of a looser fence,
+/// the words for such a reader are made again from the rows open to
+/// every cell, and no reader is handed a row shut to a stricter cell
+/// than the one that could be asking.
+fn shut_to(unit: &Unit, open: &Open, fence: Fence) -> (String, Option<String>) {
     if open.names(unit) {
-        return match fence {
+        let why = match fence {
             Fence::Told(kind) => {
                 format!("{unit} isn't open on this machine to a cell that runs {kind}")
             }
@@ -349,18 +369,25 @@ fn shut_to(unit: &Unit, open: &Open, fence: Fence) -> String {
                 "{unit} isn't open on this machine to a cell whose fence can't be told: {untold}"
             ),
         };
+        return (why, None);
     }
-    match open.nearest(unit, fence.kind()) {
+    let near = |fence: Kind, judged: &str| match open.nearest(unit, fence) {
         Some(row) => format!(
-            "{unit} isn't open on this machine to any cell: the nearest unit open to this one \
+            "{unit} isn't open on this machine to any cell: the nearest unit open to {judged} \
              is {row}"
         ),
         None => format!(
-            "{unit} isn't open on this machine to any cell, and no unit of {} is open to this \
-             one",
+            "{unit} isn't open on this machine to any cell, and no unit of {} like it is open \
+             to {judged}",
             unit.source()
         ),
-    }
+    };
+    let judged = match fence {
+        Fence::Told(kind) => format!("a cell that runs {kind}"),
+        Fence::Untold(untold) => format!("a cell whose fence can't be told ({untold})"),
+    };
+    let named = (fence.kind() != Kind::Strict).then(|| near(Kind::Strict, "every cell"));
+    (near(fence.kind(), &judged), named)
 }
 
 /// Why the source of what `wanted` senses can never answer it, where
@@ -411,7 +438,11 @@ pub(super) fn shut(sessions: &[Session], here: &str) -> BTreeMap<String, Cell> {
         for wanted in asked.taken {
             let unit = wanted.sense.unit();
             let why = format!("{unit} isn't open on this machine, where no unit is open");
-            cell.refused.push(Refused { id: wanted.id, why });
+            cell.refused.push(Refused {
+                id: wanted.id,
+                why,
+                named: None,
+            });
         }
         (session.id.clone(), cell)
     });
@@ -1347,6 +1378,7 @@ mod tests {
                     why: format!(
                         "{SKIFF}/3 isn't open on this machine to a cell that runs {fence}"
                     ),
+                    named: None,
                 }],
                 "a unit shut to its fence is refused by its id, saying so"
             );
@@ -1796,6 +1828,7 @@ mod tests {
                     "{SKIFF}/3 isn't open on this machine to a cell whose fence can't be told: \
                      the look at this machine's processes didn't tell it"
                 ),
+                named: None,
             }],
             "a cell never looked at is refused it, and told why its fence wasn't told"
         );

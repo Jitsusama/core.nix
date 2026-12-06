@@ -8,10 +8,13 @@
 //! that takes it into the sense's own record. A record is read only by
 //! the cell that holds its sense ([`Tray::of`]), so a cell is told of a
 //! unit only through a sense the node took of it, judged against the
-//! person's table by its fence when it was gathered. A session told to
+//! person's table by its fence when it was gathered; of a sense refused
+//! it reads why, which may name a row of that table open to its own
+//! fence. A session told to
 //! ask only by what its process names ([`Proof::Named`]) reads only
 //! the records of units that table opens to every cell, since which of
-//! its host's sessions it is, is its own word. The person's own login
+//! its host's sessions it is, is its own word; a refusal it reads as any
+//! cell may, naming only a row open to every cell. The person's own login
 //! reads any cell's ([`Reader::Person`]): what the cells of their
 //! machine are told is theirs to look at, as what a receptor found is
 //! theirs alone to say, but on a room ([`lanes`]).
@@ -54,7 +57,7 @@ use super::sensing::{Cell, standing_here};
 use super::{Shared, store};
 use crate::declared::Kind;
 use crate::sense::changes::{self, Fields};
-use crate::sense::{Event, Open, Sense, Unit};
+use crate::sense::{Event, Open, Refused, Sense, Unit};
 use crate::store::Store;
 use crate::wire::{By, Reply, Response};
 
@@ -107,11 +110,12 @@ fn let_go(units: &mut BTreeMap<Unit, Kept>, now: i64) -> bool {
     moved || units.len() != known
 }
 
-/// How a sense stands: taken, as the sense it is, or refused, and why.
+/// How a sense stands: taken, as the sense it is, or refused, and why,
+/// as its cell reads it and as a reader only named does.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Stands {
     Taken(Sense),
-    Refused(String),
+    Refused(Refused),
 }
 
 /// What a cell was told of one unit, last.
@@ -182,12 +186,12 @@ impl Record {
         record
     }
 
-    /// A sense refused at `seq`, and `why`.
-    fn refused(cell: &str, why: &str, seq: u64) -> Self {
+    /// A sense `refused` at `seq`.
+    fn refused(cell: &str, refused: &Refused, seq: u64) -> Self {
         Self {
             cell: cell.to_owned(),
             said: String::new(),
-            stands: Stands::Refused(why.to_owned()),
+            stands: Stands::Refused(refused.clone()),
             ended: false,
             seq,
             told: BTreeMap::new(),
@@ -245,10 +249,15 @@ impl Record {
         moved
     }
 
-    /// The record as its cell reads it, the sense going by `want`.
-    fn shown(&self, want: &str) -> Value {
+    /// The record as its cell reads it, the sense going by `want`; or,
+    /// where `proof` is only a name, as any reader may: a refusal then
+    /// says no row of the table its cell alone may read.
+    fn shown(&self, want: &str, proof: Proof) -> Value {
         let (state, why) = match (&self.stands, self.ended) {
-            (Stands::Refused(why), _) => ("refused", Some(why)),
+            (Stands::Refused(refused), _) => {
+                let named = refused.named.as_ref().filter(|_| proof == Proof::Named);
+                ("refused", Some(named.unwrap_or(&refused.why)))
+            }
             (Stands::Taken(_), true) => ("ended", None),
             (Stands::Taken(_), false) => ("taken", None),
         };
@@ -432,11 +441,11 @@ impl Tray {
                 let key = (session.clone(), refused.id.clone());
                 let stands = records.get(&key).is_some_and(|record| {
                     record.cell == cell.address
-                        && record.stands == Stands::Refused(refused.why.clone())
+                        && matches!(&record.stands, Stands::Refused(stood) if stood == refused)
                 });
                 if !stands {
                     *seq += 1;
-                    let record = Record::refused(&cell.address, &refused.why, *seq);
+                    let record = Record::refused(&cell.address, refused, *seq);
                     records.insert(key.clone(), record);
                 }
                 standing.insert(key);
@@ -555,7 +564,9 @@ impl Tray {
     /// this node's own count, which then began again since the cell
     /// read it. A session told by `proof` only as the
     /// one its process names reads those of a unit the person's table
-    /// opens to every cell, and none before the node has read it.
+    /// opens to every cell, and none before the node has read it; and
+    /// of a sense refused, why as any cell may read it, which names no
+    /// row of the table shut to a stricter cell than the one refused.
     pub(super) fn of(&self, session: &str, cell: &str, after: u64, proof: Proof) -> Vec<Value> {
         let any_may = |record: &Record| match (&record.stands, self.open.get()) {
             (Stands::Taken(sense), Some(open)) => open.opens(sense.unit(), Kind::Strict),
@@ -572,7 +583,7 @@ impl Tray {
             .take_while(|((kept_by, _), _)| kept_by == session)
             .filter(|(_, record)| record.cell == cell && record.seq > after)
             .filter(|(_, record)| proof == Proof::Alone || any_may(record))
-            .map(|((_, want), record)| record.shown(want))
+            .map(|((_, want), record)| record.shown(want, proof))
             .collect()
     }
 
@@ -588,7 +599,7 @@ impl Tray {
         held.records
             .iter()
             .filter(|(_, record)| record.cell == cell && record.seq > after)
-            .map(|((_, want), record)| record.shown(want))
+            .map(|((_, want), record)| record.shown(want, Proof::Alone))
             .collect()
     }
 

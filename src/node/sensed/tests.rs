@@ -511,6 +511,7 @@ fn records_are_numbered_by_one_count_and_read_only_by_their_own_cell() {
     refused.refused.push(Refused {
         id: "sense@9".to_owned(),
         why: "it isn't open here".to_owned(),
+        named: None,
     });
     tray.stand(&cells(&[("aaaaaa", refused)]), 3_000);
     let said = read(&tray, 4);
@@ -693,6 +694,7 @@ fn a_session_told_only_by_what_it_names_reads_what_every_cell_may() {
     sensing.refused.push(Refused {
         id: "sense@9".to_owned(),
         why: "a unit is a source and its parts".to_owned(),
+        named: None,
     });
     tray.stand(&cells(&[("aaaaaa", sensing)]), 1_000);
     let wants = |proof: Proof| -> Vec<Value> {
