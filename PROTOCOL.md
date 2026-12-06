@@ -1871,7 +1871,9 @@ Three seams shape a link:
   once the end says it links that machine no longer. A machine with
   more than 64 sessions here keeps its stubs all the same, since over
   their own link the end may be told fewer of them than this node
-  tells it, and other ones. What an end says it links only ever
+  tells it, and other ones; each counts while its stub stands, so a
+  machine this node reaches no longer keeps them through the hold
+  as any other does. What an end says it links only ever
   lessens what that end itself is told: no other link's stubs are
   chosen by it, and nothing is told for it. Those of machines that
   are no worker go first, so

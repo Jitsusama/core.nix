@@ -331,9 +331,10 @@ pub fn told(
 /// Nor is `there` told one of a machine it says it links itself, which
 /// tells it of the session by its own word, the nearer of the two: two
 /// rooms that link each other heard of each other's sessions twice.
-/// A machine with more sessions here than [`MOST_FROM`] keeps its
-/// stubs all the same, since over their own link `there` may be told
-/// fewer of them than this node tells it, and other ones.
+/// A machine with more sessions here than [`MOST_FROM`], in reach or
+/// standing, keeps its stubs all the same, since over their own link
+/// `there` may be told fewer of them than this node tells it, and
+/// other ones.
 ///
 /// One no link carries now, its machine out of reach, is told only
 /// where `told_before` says `there` holds its stub already, and only
@@ -415,9 +416,16 @@ fn chosen(
         lapsed: ended,
         ..Told::default()
     };
+    // Counted over every stub made, told to this link or not: of a
+    // machine out of reach only those told before are told, never
+    // more than a link's most.
     let mut held: HashMap<&str, usize> = HashMap::new();
     if !there.links.is_empty() {
-        for (_, _, machine, _, _) in &sorted {
+        let stubbed = presences
+            .iter()
+            .zip(made)
+            .filter(|(_, stub)| stub.is_some());
+        for machine in stubbed.filter_map(|(presence, _)| presence.elsewhere.as_deref()) {
             *held.entry(machine).or_default() += 1;
         }
     }
