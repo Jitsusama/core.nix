@@ -20,7 +20,9 @@
 //! merge alone again it is taken back. After a miss, and while
 //! riders that boarded are still aboard, it stays up until the next
 //! run's ref replaces it in one push, the new name and the old one's
-//! removal together, so no gap opens between two runs.
+//! removal together, so no gap opens between two runs. A ref no run
+//! follows, as where the cut merged no rider or no builder took the
+//! candidate, is taken back unless the train holds the right of way.
 //!
 //! Each name is kept in `runs-up` in the train's folder before it is
 //! pushed. A train that was killed leaves its ref up, and the next
@@ -160,7 +162,7 @@ pub(super) fn follow(root: &Path, ended: &Ended, git: Git) -> Option<String> {
 /// Take back, through `git`, every ref the train under `root` has
 /// up: what is said of one that couldn't be, which stays kept for
 /// the next ride there.
-fn take_back(root: &Path, git: Git) -> Option<String> {
+pub(super) fn take_back(root: &Path, git: Git) -> Option<String> {
     let names = kept(root);
     if names.is_empty() {
         return None;

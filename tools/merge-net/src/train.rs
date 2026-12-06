@@ -987,8 +987,9 @@ impl<'a> Unsaid<'a> {
 }
 
 /// As `cut_on_main` for `turn`, where the cut gives the train under
-/// `root` a run: None where it merged no rider, and where the train
-/// couldn't say on the remote that it runs. It then pauses and tries
+/// `root` a run: None where it merged no rider, the ref put up for
+/// it taken back (`unsays`), and where the train couldn't say on
+/// the remote that it runs. It then pauses and tries
 /// again, until that has lasted as long as candidates may go untaken
 /// (`UNTAKEN_FOR`): a remote that refuses the ref for good would
 /// otherwise keep its riders aboard for good, each told to push
@@ -1036,9 +1037,20 @@ fn cut_for_a_run(
     Ok(None)
 }
 
-/// A stand-in for the red: the ref of a run that didn't follow its
-/// cut stays up on the remote.
-fn unsays(_root: &Path, _git: &dyn Fn(&[&str]) -> Result<String, String>) {}
+/// Take back through `git` the ref the train under `root` put up
+/// for a run that didn't follow its cut, or that ended with its
+/// candidate untaken: it says a run to every other checkout that
+/// this state folder knows nothing of. Not where the train holds
+/// the right of way, given after a miss to keep main still for its
+/// next run: the ref stays up with it, as it did after the miss.
+fn unsays(root: &Path, git: &dyn Fn(&[&str]) -> Result<String, String>) {
+    if right_of_way::holds(root, crate::state::now()).is_some() {
+        return;
+    }
+    if let Some(said) = elsewhere::take_back(root, git) {
+        say!("merge-net: {said}");
+    }
+}
 
 /// What cutting on main gave: main's head and the cut, or why the
 /// train cut nothing, as it couldn't say on the remote that it runs.
