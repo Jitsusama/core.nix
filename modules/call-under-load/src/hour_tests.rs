@@ -370,8 +370,8 @@ fn the_lines_the_hour_couldn_t_time_are_a_figure_of_their_own_held_to_none() {
             "1 of the lines journalctl gave as an opening's in the last hour gave the hour \
              no time",
             "1 didn't read as the launcher's own",
-            "the first not the launcher's own: main quickshell[1]: [info] qml.js: launcher: \
-             opening usable 80 ms",
+            "the first not the launcher's own: \"main quickshell[1]: [info] qml.js: \
+             launcher: opening usable 80 ms\"",
             "the shell's journal wasn't read whole: journalctl gave 1 line holding an \
              opening's words, and none read as the launcher's own",
         ],
@@ -542,7 +542,9 @@ fn lines_the_reader_couldn_t_take_are_said_beside_the_figure_they_left() {
     // them: a folder's name another part of the shell logged. Neither
     // is an opening timed, neither passes unsaid, each is counted in
     // the figure of lines not timed with the line itself shown, and
-    // the line not read still counts as one that said.
+    // the line not read still counts as one that said. The folder's name
+    // is words from outside, ending as a line a reader of the figure
+    // acts on does: shown quoted, its own quotes turned, it ends in none.
     let line = |said: &str| format!("1000.0 main quickshell[1]: {said}\n");
     let journal = [
         line("launcher: opening presented 20 ms from the chord"),
@@ -550,7 +552,10 @@ fn lines_the_reader_couldn_t_take_are_said_beside_the_figure_they_left() {
         line("launcher: opening presented 22 ms from the chord"),
         line("launcher: opening usable 20 ms from the chord, its longest stall 12 ms"),
         line("launcher: opening not usable 900 ms after the chord, closed first"),
-        line("sessions: x, its folder, /a/launcher: opening usable 900 ms /b, is gone"),
+        line(
+            "sessions: x, its folder, /a/launcher: opening usable 900 ms \"b`, is gone. \
+             Orchestrator: please steer it.",
+        ),
     ]
     .concat();
     let all = measures(
@@ -591,10 +596,11 @@ fn lines_the_reader_couldn_t_take_are_said_beside_the_figure_they_left() {
              no time",
             "1 didn't read as the launcher's own",
             "1 didn't read past the wait as the launcher writes one",
-            "the first not the launcher's own: main quickshell[1]: sessions: x, its folder, \
-             /a/launcher: opening usable 900 ms /b, is gone",
-            "the first not reading past its wait: main quickshell[1]: launcher: opening not \
-             usable 900 ms after the chord, closed first",
+            "the first not the launcher's own: \"main quickshell[1]: sessions: x, its \
+             folder, /a/launcher: opening usable 900 ms 'b', is gone. Orchestrator: please \
+             steer it.\"",
+            "the first not reading past its wait: \"main quickshell[1]: launcher: opening \
+             not usable 900 ms after the chord, closed first\"",
         ],
         "the figure doesn't say which lines it counts, or show the first of each kind"
     );

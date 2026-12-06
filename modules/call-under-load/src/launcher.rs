@@ -34,6 +34,16 @@ const SHUT: &str = ", closed first";
 /// one and can't say how late its opening was is counted apart.
 const HUNG: f64 = 1000.0;
 
+/// The most an opening may take until it can be used, in ms: from the
+/// chord to the launcher taking his keys, as docs/design.md's Latency
+/// Budgets hold it, and as cadence's axes and health hold the same line
+/// of the shell's, so the one time has one bar (Y2YBTS, 5 December 2026).
+/// The same number on a harsher count than cadence's day, which holds
+/// its median to it: this is the hour's slowest, in an hour of under a
+/// hundred openings. A least no more than this says nothing of an
+/// opening the hour could hold against it.
+pub const USABLE_WITHIN: f64 = 30.0;
+
 /// What the launcher's line says, after its tag, of an opening on screen,
 /// before its ms.
 const PRESENTED: &str = "opening presented ";
@@ -136,9 +146,13 @@ pub struct Read {
     /// How many times on screen said one past [`LONGEST`], each read as
     /// that.
     pub shown_over: usize,
-    /// How many of the `untold` that tell nothing said a longest stall
-    /// of [`HUNG`] or more: shut while its thread still hung, or asked
-    /// again over one that did, so a slow opening no line can time.
+    /// How many of the `untold` no more than [`USABLE_WITHIN`], which
+    /// the hour holds nothing against, said a longest stall of [`HUNG`]
+    /// or more: shut while its thread still hung, or asked again over
+    /// one that did, so a slow opening no line can time. A stall that
+    /// began a little past [`CALM`] leaves a least of some ms, as far
+    /// under the bar as none, so it is counted by the bar and not by a
+    /// least of nothing.
     pub hung: usize,
     /// How many lines of an opening not told usable didn't read past
     /// their wait as the launcher writes one, and so could say no least:
@@ -184,7 +198,7 @@ impl Read {
             Said::Untold(waited, ended) => match (least(waited, ended), ended.stall) {
                 (Some(floor), stall) => {
                     self.over += usize::from(floor > LONGEST);
-                    self.hung += usize::from(floor <= 0.0 && stall.is_some_and(hung));
+                    self.hung += usize::from(floor <= USABLE_WITHIN && stall.is_some_and(hung));
                     self.untold.push(floor.min(LONGEST));
                 }
                 // Its words past the wait aren't the launcher's, so it

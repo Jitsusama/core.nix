@@ -5,7 +5,7 @@
 
 use crate::figures::Call;
 use crate::history::Waits;
-use crate::launcher::Read as Opened;
+use crate::launcher::{Read as Opened, USABLE_WITHIN};
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::fs::{self, OpenOptions};
@@ -25,14 +25,6 @@ const USABLE: &str = "launcher usable ms p99";
 /// so a launcher whose words it has stopped reading is owed as a figure
 /// and not said in a note beside two that read as fine.
 const UNTIMED: &str = "launcher lines the hour couldn't time";
-/// The most an opening may take until it can be used, in ms: from the
-/// chord to the launcher taking his keys, as docs/design.md's Latency
-/// Budgets hold it, and as cadence's axes and health hold the same line
-/// of the shell's, so the one time has one bar (Y2YBTS, 5 December 2026).
-/// The same number on a harsher count than cadence's day, which holds
-/// its median to it: this is the hour's slowest, in an hour of under a
-/// hundred openings.
-const USABLE_WITHIN: f64 = 30.0;
 /// The one sound figure cadence always reads, higher being better.
 const HEARD: &str = "call sound heard and counted";
 /// Each app's wait figure: the p99 across the hour's 10 s windows of each
@@ -293,8 +285,11 @@ fn untimed(read: &Opened) -> Measure {
         ("the first not the launcher's own", &read.first_passed),
         ("the first not reading past its wait", &read.first_unshaped),
     ] {
+        // Words from outside the launcher, quoted with their own quotes
+        // turned, so no line a reader builds of this can end in them and
+        // pass for the reader's own.
         if let Some(line) = first {
-            behind.push(format!("{what}: {line}"));
+            behind.push(format!("{what}: \"{}\"", line.replace(['"', '`'], "'")));
         }
     }
     if let Some(why) = &read.unread {

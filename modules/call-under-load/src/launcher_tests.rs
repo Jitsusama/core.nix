@@ -130,6 +130,21 @@ fn a_line_that_ends_on_a_long_stall_and_can_t_say_how_late_is_counted_apart() {
             "1041 ms from the chord, its longest stall 1000 ms, 40 ms in: x, closed first",
             1,
         ),
+        // One that began a little past calm leaves a least of some ms,
+        // as far under the bar as none: counted by the bar, to the ms.
+        (
+            "3070 ms from the chord, its longest stall 2960 ms, 100 ms in: x, closed first",
+            1,
+        ),
+        (
+            "2130 ms from the chord, its longest stall 2000 ms, 120 ms in: x, closed first",
+            1,
+        ),
+        // A ms past the bar is a wait the hour holds against it, timed.
+        (
+            "2131 ms from the chord, its longest stall 2000 ms, 120 ms in: x, closed first",
+            0,
+        ),
         // A ms under a second is under the count.
         (
             "1040 ms from the chord, its longest stall 999 ms, 40 ms in: x, closed first",
@@ -532,6 +547,14 @@ const UNTOLD: &[(&str, &[f64], usize)] = &[
         "700 ms from the chord, its longest stall 400 ms of it, closed first",
         &[],
         1,
+    ),
+    // Asked again before any stall, a collection in the opening: the
+    // collector's words come straight after a stall with no name.
+    (
+        "61 ms from the chord, its longest stall 0 ms; the collector 0 ms of the stall, 2 of \
+         the opening",
+        &[0.0],
+        0,
     ),
     // Shut, its closing's words straight after a stall with no name.
     (
