@@ -41,10 +41,10 @@ let
   # A case of a monitor coming and going, run under Quickshell as `name` with
   # niri stood in, beside Sessions.qml, the stand-ins above and the screens
   # both such cases give niri (modules/quickshell/tests/screens-cases.js).
-  # Kept in Nix because each line copies a file Nix gives it beside the
-  # case, or sets what Quickshell runs it with.
   screensCase =
     name: case:
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # case, or sets what Quickshell runs it with.
     pkgs.runCommandLocal name { } ''
       export HOME=$TMPDIR XDG_STATE_HOME=$PWD/state XDG_DATA_HOME=$PWD/data
       ${lib.getExe pkgs.bash} ${../tests/stand-ins/sessions-behind-the-lock-state.sh} $XDG_STATE_HOME
