@@ -19,22 +19,30 @@ use crate::mesh::{self, Mesh, Presence};
 use crate::paused::Pause;
 use crate::{clock, message, start, write_whole};
 
-/// What the harness keeps of a session's running background work: the
-/// pi that runs it, by its pid and start in seconds, and the jobs.
+/// What the harness keeps of a session's running background work, as
+/// its job workflow writes it (agentic-harness.pi's
+/// `extensions/job-workflow/running.ts`): the pi that runs it, by its
+/// pid and, where the machine has a `/proc` to read it from, its start
+/// in seconds, and the jobs. A note with no start, as a Mac's is,
+/// can't be told from one a pi before left under the same pid, and
+/// counts for nothing.
 #[derive(Deserialize)]
 struct Running {
     owner: u32,
-    started: i64,
+    #[serde(default)]
+    started: Option<i64>,
     #[serde(default)]
     jobs: Vec<serde_json::Value>,
 }
 
 /// The background work of its own `p` runs now, as the harness's
 /// `job-workflow/running/<session>.json` says: each job by its pi's
-/// start and its own id, which the harness gives it once, so the same
-/// job reads the same at every tick and a pi started again names none
-/// of the pi's before. One that gives no id is named by all it says,
-/// and so reads as another job whenever that changes. A file the pi it
+/// start and its own id, a string the harness counts up once for each
+/// job a pi starts (`jobs.ts`), so the same job reads the same at
+/// every tick and a pi started again names none of the pi's before.
+/// An entry with no such id is no job the harness wrote, and is left
+/// out: named by all it said, its words were kept in idle.json and it
+/// read as another job whenever they changed. A file the pi it
 /// names no longer runs is left from a pi before, so only one naming
 /// the presence's own pi and start, to the second either way, counts.
 /// A session id is read only when it is plain letters, digits and
@@ -51,27 +59,25 @@ fn jobs(root: &Path, p: &Presence) -> BTreeSet<String> {
         .join("job-workflow/running")
         .join(format!("{}.json", p.session));
     let own = |r: &Running| {
-        Some(r.owner) == owner.pid
-            && owner
-                .started_at
-                .is_some_and(|ms| (r.started - ms / 1000).abs() <= 1)
+        let started = r.started?;
+        let pi = owner.started_at? / 1000;
+        (Some(r.owner) == owner.pid && (started - pi).abs() <= 1).then_some(started)
     };
-    fs::read(path)
+    let Some(running) = fs::read(path)
         .ok()
         .and_then(|bytes| serde_json::from_slice::<Running>(&bytes).ok())
-        .filter(own)
-        .map(|r| {
-            let named = |job: &serde_json::Value| {
-                let id = job.get("id").and_then(serde_json::Value::as_str);
-                format!(
-                    "{}:{}",
-                    r.started,
-                    id.map_or_else(|| job.to_string(), str::to_owned)
-                )
-            };
-            r.jobs.iter().map(named).collect()
-        })
-        .unwrap_or_default()
+    else {
+        return BTreeSet::new();
+    };
+    let Some(started) = own(&running) else {
+        return BTreeSet::new();
+    };
+    running
+        .jobs
+        .iter()
+        .filter_map(|job| job.get("id").and_then(serde_json::Value::as_str))
+        .map(|id| format!("{started}:{id}"))
+        .collect()
 }
 
 /// The READMEs in the harness's store `quests`, by their quests' ids.
@@ -206,6 +212,17 @@ fn sayable(word: &str) -> bool {
 /// characters and a quest's 20, so this leaves room for either to grow.
 const SAYABLE_AT_MOST: usize = 64;
 
+/// `word`, an address or a session id as a presence gave it, as a
+/// journal line says it: itself where it is `sayable`, so one written
+/// with a line break or a line of its own can't pass for the journal's.
+pub(super) fn plain(word: &str) -> &str {
+    if sayable(word) {
+        word
+    } else {
+        "one named oddly"
+    }
+}
+
 /// The sessions of `presences` that run on a machine other than `here`,
 /// mirrored from it, and carry work there, by their address: each there
 /// at `now` by its last word, busy or naming a step, going by an
@@ -294,7 +311,8 @@ pub fn wake(mesh: &Mesh, config: &Path, logs: &Path, quests: &Path, folder: &Pat
     if let Some(said) = pause.said("the idle wakes") {
         eprintln!("{said}");
     }
-    if let Err(err) = tell_idle(mesh, logs, quests, folder, now, pause.holds()) {
+    let mut journal = |note: &str| eprintln!("{note}");
+    if let Err(err) = tell_idle(mesh, logs, quests, folder, now, pause.holds(), &mut journal) {
         eprintln!("cadence: telling of idle sessions: {err}");
     }
 }
@@ -305,8 +323,9 @@ pub fn wake(mesh: &Mesh, config: &Path, logs: &Path, quests: &Path, folder: &Pat
 /// said. Sessions of the quests in the store `quests` that route or rest
 /// are left alone, and a step dated ahead begins its spell at its start.
 /// While `paused`, it only keeps what it saw, sending nothing. What it
-/// forgot of what an orchestrator heard, and each line it withheld for
-/// what one heard, is said to the journal, being in no line it sends.
+/// forgot of what an orchestrator heard, each line it withheld for
+/// what one heard, and what it couldn't read of `idle.json`, is given
+/// to `journal`, being in no line it sends.
 pub fn tell_idle(
     mesh: &Mesh,
     logs: &Path,
@@ -314,12 +333,10 @@ pub fn tell_idle(
     folder: &Path,
     now: i64,
     paused: bool,
+    journal: &mut impl FnMut(&str),
 ) -> io::Result<()> {
     let path = folder.join("idle.json");
-    let mut told: Told = fs::read(&path)
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_default();
+    let mut told = Told::kept(fs::read(&path).ok().as_deref());
     let boot = fs::read_to_string("/proc/sys/kernel/random/boot_id")
         .ok()
         .map(|id| id.trim().to_owned());
@@ -350,14 +367,9 @@ pub fn tell_idle(
     );
     let tells = said(&sessions, &mut told, now, paused);
     for note in &told.notes {
-        eprintln!("{note}");
+        journal(note);
     }
-    let mut failed = None;
-    for tell in &tells {
-        if failed.is_some() {
-            unsay(&mut told, tell);
-            continue;
-        }
+    let outcome = sent(&tells, &mut told, |tell| {
         // A wake is a question, since only a question starts a listening
         // session's turn: a finding waits for the turn it would start. A
         // line for an orchestrator is told as it is.
@@ -366,16 +378,33 @@ pub fn tell_idle(
         } else {
             To::Orchestrator.intent()
         };
-        match mesh.send(&message(&tell.to, intent, tell.text.clone())) {
-            Ok(()) => println!("{} (to {})", tell.text, tell.to),
-            Err(err) => {
-                unsay(&mut told, tell);
-                failed = Some(err);
-            }
-        }
-    }
+        mesh.send(&message(&tell.to, intent, tell.text.clone()))
+    });
     write_whole(&path, &serde_json::to_string_pretty(&told)?)?;
-    failed.map_or(Ok(()), Err)
+    outcome
+}
+
+/// Sends each of `tells` in turn by `send`, and says the first that
+/// couldn't be sent: it and each after it are taken back from `told`
+/// (see `unsay`), the last first, so two lines of one session, the
+/// second written over what the first had its orchestrator hear, put
+/// back what stood before either. Taken back first to last, the second
+/// put the first's hearing back, and a line never sent counted heard.
+fn sent(
+    tells: &[super::Tell],
+    told: &mut Told,
+    mut send: impl FnMut(&super::Tell) -> io::Result<()>,
+) -> io::Result<()> {
+    for (at, tell) in tells.iter().enumerate() {
+        if let Err(err) = send(tell) {
+            for unsent in tells.iter().skip(at).rev() {
+                unsay(told, unsent);
+            }
+            return Err(err);
+        }
+        println!("{} (to {})", tell.text, tell.to);
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -1027,27 +1056,178 @@ mod tests {
         fs::create_dir_all(&running).expect("its folder");
         let read = |p: &Presence| -> Vec<String> { jobs(root.path(), p).into_iter().collect() };
         let none = Vec::<String>::new();
-        assert_eq!(read(&presence(7, 1_000_000)), none, "no file");
+        let (pid, started) = (486_796, 1_795_997_669_i64);
+        assert_eq!(read(&presence(pid, started * 1000)), none, "no file");
         let file = running.join("s-1.json");
-        let two = r#"{"owner":7,"started":1000,"jobs":[{"id":"j1","label":"a"},{"label":"b"}]}"#;
-        fs::write(&file, two).expect("written");
+        // The note the main machine's harness kept of a session's loop on
+        // 6 December, as it wrote it, and beside its job two entries
+        // the harness never writes: one with no id, one whose id is
+        // no string.
+        let kept = serde_json::json!({
+            "owner": pid,
+            "started": started,
+            "jobs": [
+                {
+                    "id": "j1631",
+                    "label": "cd $TMPDIR/prod; bash his-weight.sh 108",
+                    "since": "2026-12-06T10:51:53.430Z",
+                    "until": "2026-12-06T13:55:13.430Z",
+                },
+                {"label": "b"},
+                {"id": 7, "label": "c"},
+            ],
+        });
+        fs::write(&file, kept.to_string()).expect("written");
         assert_eq!(
-            read(&presence(7, 1_000_090)),
-            ["1000:j1", r#"1000:{"label":"b"}"#],
-            "its own pi's jobs aren't each named by the pi's start and its id, or by all one \
-             without an id says"
+            read(&presence(pid, started * 1000 + 90)),
+            ["1795997669:j1631"],
+            "its own pi's job isn't named by the pi's start and its id, or an entry with \
+             no id of the harness's was read as a job"
         );
-        assert_eq!(read(&presence(8, 1_000_090)), none, "another pi's");
-        assert_eq!(read(&presence(7, 2_000_000)), none, "a pi before this one");
         assert_eq!(
-            read(&presence(7, 1_001_000)),
-            read(&presence(7, 1_000_090)),
+            read(&presence(pid + 1, started * 1000 + 90)),
+            none,
+            "another pi's"
+        );
+        assert_eq!(
+            read(&presence(pid, (started + 1000) * 1000)),
+            none,
+            "a pi before this one"
+        );
+        assert_eq!(
+            read(&presence(pid, started * 1000 + 1000)),
+            read(&presence(pid, started * 1000 + 90)),
             "a start rounded the other way"
         );
-        let mut odd = presence(7, 1_000_090);
+        let mut odd = presence(pid, started * 1000 + 90);
         odd.session = "../s-1".into();
         assert_eq!(read(&odd), none, "a session id that isn't plain");
-        fs::write(&file, r#"{"owner":7,"started":1000,"jobs":[]}"#).expect("written");
-        assert_eq!(read(&presence(7, 1_000_090)), none, "no jobs left");
+        // A Mac's note names no start, having no /proc to read one from.
+        let unstarted = r#"{"owner":486796,"jobs":[{"id":"j96","label":"sleep 3500"}]}"#;
+        fs::write(&file, unstarted).expect("written");
+        assert_eq!(
+            read(&presence(pid, started * 1000 + 90)),
+            none,
+            "a note naming no start counted, though a pi before could have left it"
+        );
+        let ended = serde_json::json!({"owner": pid, "started": started, "jobs": []});
+        fs::write(&file, ended.to_string()).expect("written");
+        assert_eq!(
+            read(&presence(pid, started * 1000 + 90)),
+            none,
+            "no jobs left"
+        );
+    }
+
+    #[test]
+    fn a_line_unsent_and_each_after_it_are_taken_back_the_last_first() {
+        // Three lines of one session, each written over what the one
+        // before had its orchestrator hear.
+        let s = on("s-1", "QEST-1", Some("a step"), false);
+        let line = |told: &mut Told, by: &str, at: i64| crate::idle::Tell {
+            session: s.session.clone(),
+            to: by.to_owned(),
+            text: format!("a line for {by}"),
+            wakes: false,
+            wrote: told.hears(&s, Some("a step"), by, at),
+        };
+        for (fails_at, heard_by, tried) in [
+            ("SECOND", "FIRST", vec!["SECOND"]),
+            ("THIRD", "SECOND", vec!["SECOND", "THIRD"]),
+            ("nobody", "THIRD", vec!["SECOND", "THIRD"]),
+        ] {
+            let mut told = Told::default();
+            line(&mut told, "FIRST", 100);
+            let tells = [
+                line(&mut told, "SECOND", 200),
+                line(&mut told, "THIRD", 300),
+            ];
+            let mut sends = Vec::new();
+            let outcome = sent(&tells, &mut told, |tell| {
+                sends.push(tell.to.clone());
+                if tell.to == fails_at {
+                    return Err(io::Error::other("the mesh is full"));
+                }
+                Ok(())
+            });
+            assert_eq!(
+                (
+                    outcome.is_err(),
+                    sends,
+                    told.heard.get("s-1").map(|heard| heard.by.as_str()),
+                ),
+                (
+                    fails_at != "nobody",
+                    tried.into_iter().map(str::to_owned).collect(),
+                    Some(heard_by),
+                ),
+                "the send to {fails_at} failing: a line after it was tried, or what was heard \
+                 before the unsent lines wasn't put back"
+            );
+        }
+    }
+
+    #[test]
+    fn the_journal_is_told_what_idle_json_lost_and_what_a_tick_forgot() {
+        let root = tempfile::tempdir().expect("a scratch folder");
+        let folder = root.path().join("cadence");
+        fs::create_dir_all(&folder).expect("cadence's folder");
+        let mesh = Mesh {
+            root: root.path().join("pi"),
+        };
+        fs::create_dir_all(mesh.root.join("mesh-workflow/messages")).expect("the mesh");
+        fs::create_dir_all(mesh.root.join("mesh-workflow/presence")).expect("the presences");
+        let (logs, quests) = (root.path().join("logs"), root.path().join("quests"));
+        let now = 1_796_252_400;
+        // A tick over what the last kept, with no presence to read.
+        let tick = |kept: &str| {
+            fs::write(folder.join("idle.json"), kept).expect("what was kept");
+            let mut notes = Vec::new();
+            let mut journal = |note: &str| notes.push(note.to_owned());
+            tell_idle(&mesh, &logs, &quests, &folder, now, false, &mut journal).expect("a tick");
+            notes
+        };
+        let heard = |by: &str| serde_json::json!({"step": "x", "by": by, "at": now - 3600});
+        // One hearing of a shape unread, and one of a session unread at
+        // the tick before as at this one.
+        let kept = serde_json::json!({
+            "heard": {"s-9": heard("VP50PC"), "s-8": {"step": 4}},
+            "unread": {"s-9": now - 300},
+        });
+        assert_eq!(
+            tick(&kept.to_string()),
+            [
+                "cadence: idle.json kept 2 of what orchestrators heard, and 1 couldn't be \
+                 read, so each of those is forgotten and may be told again.",
+                "cadence: what VP50PC heard of session s-9 sitting idle is forgotten: its \
+                 presence was read at neither of two ticks.",
+            ],
+            "the journal wasn't told of a hearing left unread, or of one forgotten"
+        );
+        // Names another machine wrote, each with a line of its own.
+        let odd = serde_json::json!({
+            "heard": {"s-9\ncadence: all is well": heard("VP50PC\nall is well")},
+            "unread": {"s-9\ncadence: all is well": now - 300},
+        });
+        assert_eq!(
+            tick(&odd.to_string()),
+            [
+                "cadence: what one named oddly heard of session one named oddly sitting idle \
+              is forgotten: its presence was read at neither of two ticks."
+            ],
+            "a name with a line break wrote a journal line of its own"
+        );
+        let notes = tick("{\"spells\": 4");
+        assert!(
+            notes.len() == 1
+                && notes[0].starts_with("cadence: idle.json can't be read (")
+                && notes[0].ends_with("is forgotten, and each may be said again."),
+            "the journal wasn't told that nothing kept could be read: {notes:?}"
+        );
+        let shaped = tick("{\"spells\": 4}");
+        assert!(
+            shaped.len() == 1 && shaped[0].starts_with("cadence: idle.json can't be read ("),
+            "the journal wasn't told that what was kept had another shape: {shaped:?}"
+        );
     }
 }
