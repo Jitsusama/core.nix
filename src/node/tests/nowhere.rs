@@ -1794,3 +1794,40 @@ async fn a_links_word_is_taken_by_what_the_kernel_says_of_a_claim_held() {
     let answer = fared(&socket, "tern", &[(&line, "held")]).await;
     assert!(refused(&answer), "with the claim let go: {answer}");
 }
+
+// A hand mutant that kept whatever a word named as a line held back
+// passed every test. What a word names is said by a process apart,
+// and a node keeps 4,096 lines an end held back: named what is no
+// line's id, or longer than one, that many times over, the end's
+// room was full, and a line it truly held back after was told of to
+// nobody (the mutants run for this pull's go, 6 December 2026).
+#[tokio::test(start_paused = true)]
+async fn a_links_word_of_what_is_no_lines_id_takes_no_lines_room() {
+    let long = "a".repeat(97);
+    for unfit in ["../", long.as_str()] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let (socket, _stop, _node) = skiff_beside_tern(dir.path(), &store).await;
+        holds_claim(&socket, "tern");
+
+        for word in 0..4 {
+            let named: Vec<String> = (0..1024).map(|n| format!("{unfit}{word}-{n}")).collect();
+            let lines: Vec<(&str, &str)> = named.iter().map(|id| (id.as_str(), "held")).collect();
+            assert_eq!(
+                fared(&socket, "tern", &lines).await,
+                json!({"Ok": "Noted"}),
+                "the word is taken, whatever it names"
+            );
+        }
+        let held = says(&store, "OWN001", &["@TERN01"]);
+        assert_eq!(
+            fared(&socket, "tern", &[(&held, "held")]).await,
+            json!({"Ok": "Noted"})
+        );
+        let told_of = told_once(&store, &held).await;
+        assert!(
+            told_of.contains("no link has sent it there"),
+            "a line held back after 4,096 that are none is told of all the same: {told_of}"
+        );
+    }
+}
