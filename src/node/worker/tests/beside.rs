@@ -1063,6 +1063,10 @@ async fn a_room_that_hangs_from_no_machine_reads_a_quest_through_the_rooms_besid
         none,
         "no machine was asked, so the refusal is as it was"
     );
+    let log = crate::lines::said();
+    let line =
+        format!("{BY} found this machine's own links asked 1 of the machines beside it nothing");
+    assert!(log.contains(&line), "the log says {line:?}: {log:?}");
 }
 
 // The same: a room links more machines than a quest is named as
