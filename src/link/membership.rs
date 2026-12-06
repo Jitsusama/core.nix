@@ -152,6 +152,13 @@ pub struct Hello {
     /// none is sent it.
     #[serde(default)]
     pub ways: bool,
+    /// Whether it tells a worker, where its own machine is one, up to
+    /// [`stubs::MOST`](super::stubs::MOST) of its machine's sessions,
+    /// those past the first [`stubs::MOST_FROM`](super::stubs::MOST_FROM)
+    /// as who they are alone, and keeps as many of a worker's; an end
+    /// older than this keeps the fewer, so no more are told it.
+    #[serde(default)]
+    pub many: bool,
 }
 
 /// Which machines a node links with.
@@ -379,6 +386,7 @@ impl Membership for Realm {
             takes: true,
             hyphae: true,
             ways: true,
+            many: true,
         }
     }
 

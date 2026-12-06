@@ -322,7 +322,7 @@ The lines are:
    "steers", "releases", "updates", "runs", "carries", "shows",
    "ends", "ends_starts", "ends_orphans", "lends", "reopens",
    "parks", "plain_runs", "hands", "patches", "takes", "hyphae",
-   "ways"}}`,
+   "ways", "many"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -363,7 +363,10 @@ The lines are:
    wait on an answer that never comes, so it is never sent one. `ways`
    says it says the ways its machine holds to the other end's and
    keeps those it is said (`Ways`, below); an end older than it would
-   skip the frame, so it is sent none.
+   skip the frame, so it is sent none. `many` says that, a worker, it
+   tells another worker up to 256 of its machine's sessions and keeps
+   as many of that one's (Presence, below); an end older than it keeps
+   64, so it is told no more.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -1173,9 +1176,15 @@ The lines are:
     the other, as two rooms that link each other, the other end
     answers this one as a machine beside it: only for a quest it
     shares still in its own right which the machine that made it
-    said this end was given too
-    ([A Shared Quest](#a-shared-quest), `given`), by that record on
-    its own disk and never by this end's word. The record is read
+    said this end was given, or reaches without being given it
+    ([A Shared Quest](#a-shared-quest), `given` and `reaches`), by
+    that record on its own disk and never by this end's word. That
+    covers a quest it holds still which its maker serves it no
+    longer and said this end was given. An
+    end named only as one that reaches the quest is answered none
+    whose copy there keeps its documents home, as the machine that
+    made both answers none such to an end that only reaches it. The
+    record is read
     under this end's name, so the name must be more than its
     hello's: its link came in by a key pinned to it. A link the
     answering machine dialled proves an address and no name, so of
@@ -1189,9 +1198,10 @@ The lines are:
     line, the same whether it is held there or not. Until the
     answering machine's own node has said what it declares, it
     refuses a machine beside it as one to `ask again`. So a room
-    reads a quest it was given from a room beside it while the
-    machine that made them both can't be reached, once a room's
-    node asks one. Any other end is refused.
+    reads a quest it was given, and one under a quest it was
+    given, from a room beside it that holds it while the machine
+    that made them both can't be reached. Any other end is
+    refused.
     A worker, or a machine made, is answered only for a quest it
     reaches by the answering
     machine's own marks, never by the id it asks with alone: a quest
@@ -1812,11 +1822,27 @@ Three seams shape a link:
   never ends a living one at the far end. Every link to a worker
   hears who lives on the machines that aren't and on the other
   workers, up to those caps, whatever its sessions read. Two workers
-  that do link each other are held to the same count with no node
+  that do link each other are held to a count too, with no node
   between them: an end whose machine declares itself a worker tells
-  an end that declared the same no more than 64 of its own machine's
+  an end that declared the same no more than 256 of its own machine's
   sessions, those it told already first and the rest by their ids,
-  and names each left out once in its log. One left out that this
+  and names each left out once in its log. The first 64 of them it
+  tells whole. Each past them it tells as who it is, cut to the
+  fields a worker is sent of a session it doesn't want (Presence,
+  above), `groups` among them, and with no lease: a room's seats past
+  its first 64 were otherwise told to no sibling, and the harness
+  writes to no address its store holds no presence of, so with home
+  out of reach nothing on another room could write to one. A room
+  tells a sibling its own machine's sessions and no other room's, so
+  a seat on a room this one holds no link with stands here only as
+  home's stub of it: with home out of reach, no room that doesn't
+  link its room writes to it. Those told
+  whole keep their place, and the rest go by their ids, so one told
+  as who it is goes whole only once one told whole ends, for as
+  long as the link stands: a link made again tells by ids. One told
+  so that only ticks is told again each ten minutes, as to a worker,
+  which acts on no far `at`. An end whose hello doesn't say `many`
+  keeps 64, and is told 64, each whole. One left out that this
   link never told is said ended to that end once as well: a link
   before it may have told it, and the Have that opens a link names
   the sessions living, up to its most, so that end would keep it,
@@ -1827,20 +1853,26 @@ Three seams shape a link:
   its word had it let go a living session and its leases each time
   a link was made again. One that ends here as it waits is said
   ended at once, whatever the other end is, since its end is true.
-  It holds to that count
-  too while the other end has yet to say its machine, so no link
-  between two workers opens with more than 64 told, and tells the
-  rest once that end says a machine that declares itself no worker.
+  It holds to 64, each whole,
+  while the other end has yet to say its machine, so no link between
+  two workers opens with more told, and none is told as who it is
+  alone to an end that turns out lasting, which would let go its
+  leases and what it kept of it: it tells the rest once that end
+  says its machine, as who they are to a worker and whole to one
+  that declares itself none.
   The end that made a worker is told every session, whatever it
   declares. The end that hears holds to the count too, whatever it
-  is told: a worker keeps no more than 64 of another worker's
-  sessions, the first by their ids, those an earlier link left
+  is told: a worker keeps no more than 256 of another worker's
+  sessions, or 64 of one whose hello doesn't say `many`, whole or
+  not as each is told, the first by their ids, those an earlier link
+  left
   among them, and leaves out each past them, saying so once in its
   log. One told whose id comes before the last kept takes its
   place, as the teller's own count has it when it links again and
   tells by ids ahead of the end of what it now leaves out. What was
   kept before both ends were heard to be workers, as what an end
-  told ahead of its machine, is let go past the 64 once they are.
+  told ahead of its machine, is let go past that count once they
+  are.
   A machine its way in makes its worker, or releases, is no
   such other: its maker keeps every session it tells. One left out
   is kept when it is told again after another has ended, and what
@@ -2874,7 +2906,11 @@ what one says of a quest. Two things this leaves as they are: a
 machine whose hostname differs from the name its link gives it hands
 nothing over so; and a taking end that held no
 ledger of the quest shares it from then, so says it to its home,
-which takes nothing of a quest it never gave that worker.
+which takes nothing of a quest it never gave that worker. A home
+that asked the carry itself gave that worker a seat first, as A
+Carry an Orchestrator Orders says of a carry the person's own login
+asks; a carry ordered on the room itself leaves its home giving
+none.
 
 An end whose own node has yet to answer it what the machine declares,
 as one a node that is restarting or slow leaves so, says its machine
@@ -2953,6 +2989,54 @@ names, 32 a quest; what isn't is logged once a link. A mark that can't
 be taken out or written stops no other, and the log says that what is
 kept isn't as said.
 
+That end also says what a worker can't judge while its maker is away:
+which machines reach a quest. It judges as it answers a quest asked
+of it ([A Link](#a-link), `Hypha`): a quest given, or one under such
+a quest that no worker began, none kept home on the way. With each
+`Shares` it names, in `reaches`, by the id of each quest it shares to
+the worker, the other machines it made that reach that quest without
+being given it, at most 32 a quest, the first by name. And `given`
+names, beside the quests it shares to the worker, each quest the
+worker reaches and isn't served, with the machines given it: at most
+256 such quests, the first by id, and one past them is asked of the
+maker alone, as all were before. Both are looked at on the looks
+`given` is and said again, whole, as either changes; each cut is
+logged once a link: of the machines that reach a quest, of the quests
+reached, and of the machines given one of those.
+
+Every machine with a quest given, whether or not this end made it or
+it stands still, since a mark goes only as a quest is taken back, is
+judged for every quest said that it wasn't given, and the worker for
+every quest given to another: a walk up the READMEs each, on the
+thread that holds the link's share. So an end judges at most 4,096 a
+look and a link. Past that the rest wait for the next such look,
+which starts after the last judged and goes round, so of n to judge
+each is judged again within n / 4,096 of those looks, rounded up, ten
+looks apart. One that waits reads as it was last judged, and as
+reaching nothing where it never was, and the log says once a link how
+many wait. A link judges anew from its start, so where there are more
+than 4,096 to judge, a link that opens again first says fewer than
+the last did, and the machine made keeps those alone until the rest
+are judged. What a worker is told so is ids and names alone, of quests
+it reaches: the ids of up to 256 quests under its own with who holds
+each, and who reaches its own, a machine given a quest above it among
+them.
+
+The machine made keeps who reaches a quest beside who was given it,
+an empty file `siblings/<machine>/<quest>/reaches`, only of a quest
+that `Shares` names, since it answers for no other. Who was given a
+quest that `Shares` doesn't name it keeps for the first 256 by id. On
+every other term both are kept as `given` is: mesh names alone, 32 a
+quest, whole as last said, by its maker's word alone, and what isn't
+kept is logged once a link, for each word and for the quests past the
+256. An end older than `reaches` reads a `Shares` that carries it as
+it reads any and loses nothing it knows; it keeps who was given a
+quest only of the quests `Shares` names. A `Shares` with no `reaches`
+leaves none kept. A machine taken back to a build older than
+`reaches` neither reads nor removes the marks kept by that word, so
+its `siblings` folder is removed with the build, and its maker's next
+`Shares` writes it again.
+
 Any end can say `releases` in its hello, so a machine keeps the first
 that does as the one that made it, by name, in `made-by` under the
 same state, and takes `given` by that machine's word alone after: an
@@ -2963,9 +3047,12 @@ name, as a room lets them in, no other says it is the maker. Said by
 any other end, `given` is no record, a sibling's own word of itself
 least of all: nothing is kept or taken out, and the log says so once a
 link. By that record alone a room answers a room beside it for a quest
-both were given ([A Link](#a-link), `Hypha`), so it is as fresh as the
-maker's last word: a machine taken out of a quest's set while no link
-to the maker stands is answered until the maker says the set again.
+both were given, or one it was given that the other reaches
+([A Link](#a-link), `Hypha`), so it is as fresh as the maker's last
+word: a machine taken out of a quest's set while no link to the maker
+stands is answered until the maker says the set again, and so is one
+that reached a quest moved under another, marked to keep its
+documents home or written by a worker since.
 A record kept with a fault leaves a file `siblings-unkept` beside it
 until one is next kept with none, and no ask is answered by the record
 while that file is there, nor while `made-by` can't be read or names
@@ -4488,6 +4575,29 @@ asked by nobody. Its quest is the one whose record the node serves
 holds the session running here, never the quest its presence claims.
 Where the quest's sessions run on another machine, the one-act carry
 is asked of that machine's node through the link, which keeps it so.
+Before it asks, a node that shares quests gives the machine the carry
+goes to a seat on the quest, where it knows that machine as one its
+links serve as a worker, or as a room it names for agents, which
+reads as no worker from this node's start until its link is back:
+the session carried
+there writes the quest's record where it lands, and this node takes
+nothing a worker says of a quest it never gave it. Whether that
+worker takes carries is the asked node's to judge, so one this node
+reads as taking none is seated all the same. A seat or a gift to
+write that stands is left; a gift to read becomes the seat. The log
+says the gift, and that it stays until the quest
+ends or `mycelium unshare QEST-... --from MACHINE`: it stands though
+the carry is refused or its answer never comes. Nothing is shared
+with this node's links again for it, so a sharing the person stopped
+stays stopped. A seat that can't be marked refuses the carry before
+anything is asked. A machine of the person's own is given nothing,
+nor is one this node doesn't know. No seat is given on a quest this
+machine doesn't share, one that ended among them, since none of it
+is served and no end would take the seat back; nor on a quest a
+worker began, which is here by that worker's word alone, so a gift
+of it to another worker would let that one ask its gates. The carry
+is asked all the same, and the log says the seat withheld and that
+what is written where the session lands stays there.
 Once that node answers that it carried, the node that asked keeps a
 line too, in `carries-asked.jsonl` beside `carries.jsonl`, of each
 session the answer names by address that it saw living there in that
@@ -5871,13 +5981,40 @@ where `Place` tells it names none.
 The runs in hand are a record's word: as old as its harness's last
 write and the link that carried it, and for a record a node is told
 of, as old as its heartbeat whatever the room's `said_at`. Nothing
-holds the cores between the placing and the run, and nothing counts a
-run just placed against its machine: every run placed until the
-machine's room next says its runs in hand reads the same cores free.
-Several placed together may so all be sent to the last cores of one
-machine, whose queue takes what fits and turns the rest away, and one
-asked again at once may be sent there again unless it asks for another
-machine, as `mycelium run` does (`"Run"`, below).
+holds the cores between the placing and the run, so the node that
+places a run counts its cores against its machine while the run goes
+on and the machine's room doesn't yet show it (the `cores` of its
+`loads`, below). The count begins as the run is placed. It ends as
+the run ends, as its asker stops waiting, or as it fails to begin; or
+once the machine's room is said half a minute or more after the
+placing, as a start placed is counted; or after five minutes at most.
+Counted are the most cores the run needs, else the most it prefers
+that its machine was read to have free, so a run sent where the cores
+it prefers weren't counts none. Two runs placed on one machine at one
+instant are forgotten together, as either ends.
+
+The count ranks and never refuses. A run that needs cores is kept
+only off a machine whose room, by its own word, hasn't them free. Of
+the machines left it goes first to one that has them free of the
+cores counted there as well, the two summed: each count of cores it
+needs is weighed as its first preferences are, met where the machine
+has them so, and cores it prefers are met only so. Runs placed
+together by one node so spread over the machines with room, rather
+than all going to the last cores of one. Where no machine has the
+cores free of those counted, the run still goes to one whose room
+says them free, whose queue takes it or turns it away, as before
+there was a count. A room may already show a run still counted, which
+is then counted twice until the count ends: that sends a run to
+another machine first, and keeps none from a machine. A record the
+node is told of may be older than the room's `said_at`, so a run may
+stop counting before its room shows it. An ask of where places
+nothing and a start takes no cores, so neither counts any. The count
+is this node's alone, kept in memory: a run another node placed, or
+one this node placed before it started again, counts only once its
+room shows it. Such runs may still be sent to the same cores, whose
+queue takes what fits and turns the rest away, and one turned away
+and asked again at once may be sent there again unless it asks for
+another machine, as `mycelium run` does (`"Run"`, below).
 
 A machine carries the taints its configuration
 declares, and while they last, `on-battery`, `memory-pressure` (past
@@ -6101,11 +6238,13 @@ for each day of the machine's calendar, so a monitor can judge how well
 work was placed and a replay can place it again under other weights:
 `at`, `start` (whether it was a start, or an ask to start answered
 here), the `work`, every machine's facts as placing read them
-(`machines`), each machine's `loads` (`sessions` and `placed` starts
-beyond what its room says), and the `decision`: the `placement`
+(`machines`), each machine's `loads` (`sessions`, `placed` starts
+beyond what its room says and, where runs it placed there still count
+any, their `cores`), and the `decision`: the `placement`
 answered and, for each machine, how it was `judged` (`machine`,
 `qualifies`, `over`, `unheard`, how many preferences it met as
-`preferred`, its `headroom`, and its `chance` of being the one chosen,
+`preferred`, each count of cores a run needs being one more, its
+`headroom`, and its `chance` of being the one chosen,
 one in as many as the draw was among and none for the rest), and the
 `weights` that weighed them (`cpu`, `memory`, `disk`, `session`,
 `running`, `rather_not`, `filling`, `near_best` and `keeps`; a record
@@ -9020,21 +9159,26 @@ quest is taken where it comes before theirs, or by when theirs is
 looked at. Once they are asked, the first of them to answer the
 quest's own record is taken, though that machine might yet have said
 otherwise, and the log says whose record was read. What a machine
-beside answers is its own copy of the quest, as that room holds it.
+beside answers is its own copy of the quest, as that room holds it,
+which may hold what that room wrote and the machine that made both
+never took.
 One that refuses ends nothing, and none is waited on past the ninety
 seconds the ask began with. Where none answers, the refusal above
 ends
 `; and none of the machines beside it that its record says were given
 the quest too answered for it:` and their names, each with why it
 answered nothing, two hundred letters of it at most. A room is told
-who else was given only the quests it is served itself, so this reads
-a quest the room was given whose files haven't come or can't be read.
-A quest under one it was given, which the machine it hangs from
-answers, no machine beside can answer yet. And between two rooms the one with
-the larger name dials, and a room answers one beside it only over a
-link that came in by that room's own key ([A Link](#a-link), `Hypha`),
-so a room with the smaller name is refused by one with a larger until
-a dialled line its maker told a room is taken for proof too.
+who else was given the quests it is served itself and, of those it
+reaches and isn't served, the first 256 by id
+([A Shared Quest](#a-shared-quest)). So this reads a quest the room
+was given whose files haven't come or can't be read, and a quest
+under one it was given, from the room that holds it. A machine that
+only reaches a quest holds none of it and is never asked. And between
+two rooms the one with the larger name dials, and a room answers one
+beside it only over a link that came in by that room's own key
+([A Link](#a-link), `Hypha`), so a room with the smaller name is
+refused by one with a larger until a dialled line its maker told a
+room is taken for proof too.
 
 A quest another machine answered says which:
 `{"Ok": {"Hypha": {"record", "from"}}}`, `from` the machine's name as
@@ -9056,7 +9200,20 @@ remembered of its quest before, and the list says nothing of it. One
 the node's own index comes to hold is listed as its own from then on.
 These are beside the page's own most, so a first page is at most
 about 2 MiB as written: 1 MiB of what the node holds and 64 records
-of 16 KiB.
+of 16 KiB. `mycelium hyphae list` prints them under the quests the
+node holds and the line that says how to ask on, a row each opening
+with the machine it was last read from; `hyphae show ID` says
+`read from` and that machine on its first line, before any word of
+the record, which is that machine's; and `hyphae show ID DOCUMENT`,
+which prints the document whole and nothing else, says it in a line
+on stderr, and in the refusal where that machine kept the document.
+Each name and word is printed escaped, as another machine's, and a
+row's words past the machine's name are cut: an id at 64 characters
+and a title at 120, which is what a node's own index holds each to,
+and a status or priority at 32, the command's own and tighter than
+the 64 an index says whole. These are
+for a person; a program reads the machine from the JSON, where each
+prints the answer as the node gave it and no line more.
 
 What an asker costs the node is bounded as its answer is. The store
 is looked at off the node's thread, and two of these asks at once

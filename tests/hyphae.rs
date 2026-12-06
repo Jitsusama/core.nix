@@ -398,6 +398,82 @@ fn a_room_reads_quests_through_the_worker_socket_it_was_told() {
     );
 }
 
+/// What a room's node answers where it holds the first quest and
+/// read the second from tern, a room beside it: its index's page
+/// with the second listed as read elsewhere, and the second and its
+/// README said as read from tern. The machine's name holds what a
+/// terminal would follow, as no mesh name does, to be seen escaped.
+fn worker_that_read(asked: &Value) -> Value {
+    let Some(named) = asked.get("Hyphae") else {
+        return json!({"Err": "not an ask of the worker socket: no read of its quests"});
+    };
+    let from = "tern\u{1b}[2J";
+    match (named["quest"].as_str(), named["document"].as_str()) {
+        (None, _) => {
+            let read = json!({"from": from, "record": osprey()});
+            json!({"Ok": {"Hyphae": {"records": [kestrl()], "more": 0, "elsewhere": [read]}}})
+        }
+        (Some(OSPREY), None) => json!({"Ok": {"Hypha": {"record": osprey(), "from": from}}}),
+        (Some(OSPREY), Some(_)) => {
+            let document = json!({"Said": README});
+            json!({"Ok": {"Hypha": {"record": osprey(), "document": document, "from": from}}})
+        }
+        (Some(_), _) => json!({"Err": "this machine holds no such quest"}),
+    }
+}
+
+// KP0L6A 42c233e0 (5 December 2026), on Joel's "a mycelial network
+// that is self supporting and growing": "say in `hyphae list` on a
+// room which machine each quest it doesn't hold was heard of from."
+// A room's node says so on its worker socket since #1150, and the
+// command drew none of it: a person was shown a sibling's copy of a
+// quest exactly as the copy of the machine that made the room (our
+// councils 000059 and 000065).
+#[test]
+fn a_person_on_a_room_is_told_which_machine_a_quest_it_doesnt_hold_was_read_from() {
+    let (home, socket) = home();
+    let _asked = stand_in(&socket, worker_that_read);
+
+    let (ran, printed) = on_a_room(home.path(), &socket, &["list"]);
+    assert!(ran.status.success(), "it lists them: {ran:?}");
+    let lines: Vec<&str> = printed.lines().collect();
+    assert_eq!(
+        lines,
+        [
+            &format!("{KESTRL}  active  driving  Kestrels Hover"),
+            "Read from other machines, each as it was last read:",
+            &format!("tern\\u{{1b}}[2J  {OSPREY}  paused  -  Ospreys \\u{{1b}}[2JDive"),
+        ],
+        "what the node holds, then each quest read elsewhere with its machine, escaped"
+    );
+
+    let (ran, printed) = on_a_room(home.path(), &socket, &["show", OSPREY]);
+    assert!(ran.status.success(), "it shows the quest: {ran:?}");
+    let lines: Vec<&str> = printed.lines().collect();
+    assert_eq!(
+        lines,
+        [
+            "read from tern\\u{1b}[2J",
+            &format!("{OSPREY}  Ospreys \\u{{1b}}[2JDive"),
+            &format!("status paused  parent {KESTRL}"),
+            "README.md  80 bytes",
+            "and 2 more documents",
+        ],
+        "a quest another machine answered says whose copy it is"
+    );
+
+    // A document is printed whole and nothing else, so whose copy
+    // it is goes where no pipe of the document takes it.
+    let (ran, printed) = on_a_room(home.path(), &socket, &["show", OSPREY, "README.md"]);
+    assert!(ran.status.success(), "it reads the document: {ran:?}");
+    assert_eq!(printed, README, "the document, whole and nothing else");
+    let told = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        told.contains("read from tern\\u{1b}[2J") && !told.contains('\u{1b}'),
+        "and stderr says which machine it was read from: {told:?}"
+    );
+}
+
 #[test]
 fn a_refusal_and_a_document_kept_home_are_said_and_fail() {
     let (home, socket) = home();

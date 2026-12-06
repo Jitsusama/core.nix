@@ -6043,7 +6043,9 @@ enum Counts {
     /// None, and it takes no session's room: a run, which no hold keeps
     /// and which ends when its asker stops waiting, so a machine holding
     /// the most sessions it holds still takes it. Its load still weighs
-    /// it, as it weighs every placement.
+    /// it, as it weighs every placement, and its cores count against its
+    /// machine while it goes on and its room doesn't yet show it
+    /// ([`placement::cores_counted`]).
     Run,
     /// Every one: a start this node makes.
     Always,
@@ -8714,6 +8716,28 @@ impl<S: Store> Shared<S> {
         (record.decision, now)
     }
 
+    /// Where a run of `work` is placed, as [`Shared::decided`] places it,
+    /// and the count of its cores against that machine, which lasts while
+    /// what this answers is held: until the run ends, its asker stops
+    /// waiting, or it fails to begin. One placed nowhere counts nothing.
+    fn placed_to_run(
+        &self,
+        work: &Work,
+        fence: Option<crate::declared::Kind>,
+        admits: &Admits,
+    ) -> (Placement, Option<Counted>) {
+        let (decision, at) = self.decided(work, Counts::Run, fence, Screen::Run, admits);
+        let counted = match &decision.placement {
+            Placement::Placed { machine, .. } => Some(Counted {
+                inner: self.inner.clone(),
+                machine: machine.clone(),
+                at,
+            }),
+            _ => None,
+        };
+        (decision.placement, counted)
+    }
+
     /// Where `work` would be placed, as [`Shared::place`] judges it, with
     /// nothing kept in the placements' log: for a look ahead at a start
     /// the node is about to place, which the monitor would otherwise read
@@ -8855,6 +8879,7 @@ impl<S: Store> Shared<S> {
                 .counted(&decision.placement, &self.machine)
                 .inspect(|machine| inner.starts.placed(machine, now))
                 .is_some();
+            ran(inner, counts, work, (&machines, &loads), &decision, now);
             // A start refused is recorded as a start all the same, as it
             // was asked one.
             (loads, decision, counted || counts == Counts::Always, unkept)
@@ -9200,6 +9225,8 @@ impl<S: Store> Shared<S> {
     /// login asks: from the one machine its sessions run on, by this
     /// node's carry steps when that's here, or through the link reaching
     /// it, vouched for as the person's. Answers where its sessions went.
+    /// Before it asks another node, `to` is given a seat on the quest
+    /// where this node serves it as a worker ([`Self::seat_for_asked`]).
     async fn carry_back(&self, quest: &str, to: &str) -> Reply {
         let (client, processes) = (self.client, self.processes.clone());
         tokio::task::spawn_blocking(move || {
@@ -9210,6 +9237,7 @@ impl<S: Store> Shared<S> {
         let sessions = self.lock().state.sessions();
         let from = crate::carry::runs_on(&sessions, quest)?;
         if from != self.machine {
+            self.seat_for_asked(quest, &from, to).await?;
             let asking = self.tell_asking((quest, &from, to));
             let carried = self.asks.carry(&from, quest, to, true).await;
             if let Ok(Response::Carried(answer)) = &carried {
@@ -9231,6 +9259,28 @@ impl<S: Store> Shared<S> {
         .await
         .map_err(|error| format!("its carry stopped: {error}"))?
         .map(Response::Carried)
+    }
+
+    /// Gives machine `to` a seat on `quest` before a carry of it there
+    /// is asked of `from`'s node ([`through::seat_for_asked`]), where
+    /// this node shares quests and knows `to` as another machine of
+    /// the realm. One it doesn't know is given nothing, since nothing
+    /// here says it is a worker: where the node asked knows it and
+    /// carries there all the same, what a session wrote there stays
+    /// there until the quest is given to it by hand.
+    async fn seat_for_asked(&self, quest: &str, from: &str, to: &str) -> Result<(), String> {
+        let Some(shares) = self.shares.clone() else {
+            return Ok(());
+        };
+        let Some(there) = self.others().into_iter().find(|one| one.name == to) else {
+            return Ok(());
+        };
+        let asked = (quest.to_owned(), from.to_owned());
+        tokio::task::spawn_blocking(move || {
+            through::seat_for_asked(&shares, (&asked.0, &asked.1), &there)
+        })
+        .await
+        .map_err(|error| format!("its seat couldn't be given: {error}"))?
     }
 
     /// Tells, with this node's carries, of the carry of `quest` from
@@ -15597,8 +15647,11 @@ impl<S: Store> Shared<S> {
         // A run ends when its asker stops waiting, so it isn't kept as a
         // start the machine's room has yet to show. An agent's is placed
         // only on ground as firm as here, where it stands in the fence its
-        // launcher sets.
-        let machine = match self.place(&asked.work, Counts::Run, fence, Screen::Run, &admits) {
+        // launcher sets. Its cores count against its machine for as long
+        // as `counted` is held: to the end of what it says, or of this
+        // where it fails to begin.
+        let (placed, counted) = self.placed_to_run(&asked.work, fence, &admits);
+        let machine = match placed {
             Placement::Placed { machine, .. } => machine,
             Placement::Pending { misses } => return Err(sent_as(recast, nowhere_now(&misses))),
             Placement::Refused { misses } => {
@@ -15683,6 +15736,7 @@ impl<S: Store> Shared<S> {
             self.asks.run(&machine, asked).await?
         };
         run::journal(&self.runs.journal, &started);
+        let said = while_it_runs(said, counted);
         Ok((machine, run::journaled(self.runs.journal.clone(), id, said)))
     }
 
@@ -16901,6 +16955,76 @@ fn refused_named(work: &Work, misses: &[Miss], key: &str) -> Option<String> {
             placement::Because::Refuses(taint) if taint.key == key => Some(taint.why.clone()),
             _ => None,
         })
+}
+
+/// Counts against its machine, among the starts `inner` keeps, the
+/// cores of a run of `work`, where `counts` says it is one that
+/// `decision` placed at `now` on one of `machines`, carrying its `loads`
+/// as they were weighed: what [`placement::cores_counted`] says it takes
+/// there, so the next placed before its room shows it reads them taken.
+/// An ask of where places nothing and a start takes no cores, so
+/// neither counts any.
+fn ran(
+    inner: &mut Inner,
+    counts: Counts,
+    work: &Work,
+    (machines, loads): (&[facts::Machine], &placement::Loads),
+    decision: &placement::Decision,
+    now: jiff::Timestamp,
+) {
+    if counts == Counts::Run
+        && let Placement::Placed { machine, .. } = &decision.placement
+        && let Some(read) = machines.iter().find(|one| one.name == *machine)
+        && let load = loads.get(machine).copied().unwrap_or_default()
+        && let Some(cores) = placement::cores_counted(work, read, load, now)
+    {
+        inner.starts.ran(machine, cores, now);
+    }
+}
+
+/// A run counted against its machine since it was placed `at`
+/// ([`placement::Starts::ran`]), for as long as this is held: let go,
+/// its cores count there no longer. One that counted none lets go of
+/// nothing, but for a run counted there at the same instant, as
+/// [`placement::Starts::ended`] says.
+struct Counted {
+    inner: Arc<Mutex<Inner>>,
+    machine: String,
+    at: jiff::Timestamp,
+}
+
+impl Drop for Counted {
+    fn drop(&mut self) {
+        // As [`Shared::lock`] takes it: a panic under the lock leaves
+        // the state as it was before the change that panicked.
+        let mut inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        inner.starts.ended(&self.machine, self.at);
+    }
+}
+
+/// Hands on what a run says, from `said`, holding `counted` until the
+/// run says how it ended, says no more, or its reader lets go, which
+/// lets `said` go in turn, as a run's asker that stops waiting does.
+fn while_it_runs(mut said: mpsc::Receiver<Ran>, counted: Option<Counted>) -> mpsc::Receiver<Ran> {
+    let (ran, heard) = mpsc::channel(run::BACKLOG);
+    tokio::spawn(async move {
+        let _counted = counted;
+        loop {
+            let next = tokio::select! {
+                next = said.recv() => next,
+                () = ran.closed() => break,
+            };
+            let Some(next) = next else { break };
+            let ends = next.ends();
+            if ran.send(next).await.is_err() || ends {
+                break;
+            }
+        }
+    });
+    heard
 }
 
 /// Whether `work` names cores, needed or preferred: a run's need alone,
@@ -27519,6 +27643,77 @@ esac
         stop(nodes).await;
     }
 
+    // A session carried from one room to another writes its quest's
+    // record where it lands, and this node takes nothing a worker says
+    // of a quest it wasn't given.
+    #[tokio::test]
+    async fn a_carry_asked_of_another_node_seats_the_room_it_goes_to() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = dir.path().join("skiffs");
+        let shares = Places {
+            quests: places.join("quests"),
+            scratch: places.join("scratch"),
+            home: places.join("home"),
+            state: places.join("state"),
+        };
+        let store = Memory::default();
+        // Lent by a provider's link, as a room is, and named by its node.
+        let room = facts::Machine {
+            worker: true,
+            held_for: facts::HeldFor::Agents,
+            ..facts::measure("tern", &facts::Sources::nowhere())
+        };
+        let own = facts::measure("wren", &facts::Sources::nowhere());
+        store.put_machine(&room).expect("the room is known");
+        store.put_machine(&own).expect("the person's own is known");
+        let quest = "QEST-20261115-HARBOR";
+        fs::create_dir_all(shares.record(quest)).expect("its record on skiff");
+        shares.offer(quest, &[]).expect("shared from skiff");
+        let near = (store, Some(shares.clone()));
+        let (near_socket, _, _, nodes) = harbour_on_kestrel_linked_to(dir.path(), near).await;
+        let mut client = Speaking::to(&near_socket).await;
+        client.ask(json!({"id": 1, "ask": "hello"})).await;
+        client.next().await;
+        let mut carried = async |id: u32, to: &str| {
+            let carry = json!({"id": id, "ask": "carry", "quest": quest, "to": to});
+            client.ask(carry).await;
+            tokio::time::timeout(PATIENCE, client.next())
+                .await
+                .expect("the carry is answered")
+        };
+
+        // Kestrel knows no tern, so it carries nothing there: the seat
+        // is given before it is asked.
+        let answered = carried(2, "tern").await;
+        assert!(
+            shares.given_a_seat("tern", quest),
+            "a room is served only what it was given, so the node that asks a carry \
+             there gives it a seat on the quest first: {answered}"
+        );
+
+        // By hand: given whatever the machine is, this leg fails.
+        let answered = carried(3, "wren").await;
+        assert!(
+            !shares.given("wren", quest),
+            "one of the person's own is served every quest, so it is given none: {answered}"
+        );
+
+        // No folder can be made under a file, so no mark can be. By
+        // hand: given once kestrel has answered, or with its failure
+        // passed over, this leg fails.
+        fs::remove_dir_all(shares.state.join("given")).expect("the gifts taken away");
+        fs::write(shares.state.join("given"), "").expect("a file where the gifts go");
+        let answered = carried(4, "tern").await;
+        let refused = answered["error"]["message"].as_str().unwrap_or_default();
+        assert!(
+            refused.contains("couldn't be given to tern as a seat")
+                && refused.contains("nothing is asked of kestrel"),
+            "a seat that can't be marked refuses the carry before kestrel is asked: {answered}"
+        );
+        drop(client);
+        stop(nodes).await;
+    }
+
     /// Says each of `frames` on `writing`, as the far end of a link.
     async fn says(writing: &mut (impl AsyncWriteExt + Unpin), frames: &[link::Frame]) {
         for frame in frames {
@@ -28084,6 +28279,15 @@ esac
     async fn harbour_on_kestrel_linked_to_skiff(
         dir: &Path,
     ) -> (PathBuf, PathBuf, PathBuf, [Running; 2]) {
+        harbour_on_kestrel_linked_to(dir, (Memory::default(), None)).await
+    }
+
+    /// As [`harbour_on_kestrel_linked_to_skiff`], skiff's node run on
+    /// the store and sharing the quests `near` gives.
+    async fn harbour_on_kestrel_linked_to(
+        dir: &Path,
+        (near_store, near_shares): (Memory, Option<Places>),
+    ) -> (PathBuf, PathBuf, PathBuf, [Running; 2]) {
         let far_socket = dir.join("kestrel").join("work.sock");
         let near_socket = dir.join("skiff").join("work.sock");
         let far_store = Memory::default();
@@ -28132,7 +28336,8 @@ esac
             asks_back: false,
             shares: Some(shares),
         };
-        let near = node(&Memory::default(), "skiff", vec![dial], None, &near_socket);
+        let dials = vec![dial];
+        let near = node_sharing(&near_store, "skiff", dials, None, &near_socket, near_shares);
         listed(near_socket.clone(), "s-harbour").await;
         // The person asks skiff's node, and kestrel's node then asks
         // itself, as its own process.
@@ -41186,6 +41391,276 @@ exec sleep 30 >/dev/null 2>&1
                 "cores {what}: only an ask of where is weighed as a run"
             );
         }
+    }
+
+    /// `name`, a machine of eight cores whose room, said now, says its
+    /// runs in hand said two of them.
+    fn saying_two_of_eight(name: &str) -> facts::Machine {
+        let bare = placement::tests::machine(name, "linux", 32, &["basin"]);
+        let mut said = placement::tests::with_runs(bare, 2, None, None);
+        let now = jiff::Timestamp::now().to_string();
+        said.room.as_mut().expect("a room").said_at.clone_from(&now);
+        said.measured_at = now;
+        said
+    }
+
+    // KP0L6A 10ff695c: a run placed is counted against its machine while
+    // its room doesn't yet show it. Our council's round on the count: an
+    // ask of where, a start and a preference the machine didn't meet
+    // count nothing, and what is needed counts before what is preferred.
+    #[tokio::test]
+    async fn a_run_placed_is_counted_the_cores_it_was_read_to_have_and_nothing_else_is() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = made_for(dir.path(), &[("wren", made::PERSON)]);
+        let wren = saying_two_of_eight("wren");
+        shared.store.put_machine(&wren).expect("kept");
+        let person = Admits::Asker(made::PERSON.to_owned());
+        let cores = |asked| Need::Cores(std::num::NonZeroU32::new(asked).expect("more than none"));
+        let on_wren = |needs: &[u32], prefers: &[u32]| Work {
+            prefers: prefers.iter().copied().map(cores).collect(),
+            ..work(
+                std::iter::once(Need::Machine("wren".to_owned()))
+                    .chain(needs.iter().copied().map(cores))
+                    .collect(),
+            )
+        };
+        // Whether it was placed on wren, what wren carried as it was
+        // weighed and carries after, and when it was placed.
+        let asked = |counts: Counts, work: &Work| {
+            let (record, at) = shared.weigh(work, counts, (None, Screen::Ground, &person), &[]);
+            let placed = matches!(
+                record.decision.placement,
+                Placement::Placed { ref machine, .. } if machine == "wren"
+            );
+            let machines = shared.machines();
+            let after = shared.lock().starts.loads(&machines, [], at)["wren"];
+            (placed, record.loads["wren"].cores, after.cores, at)
+        };
+        let told = |counts: Counts, work: &Work| {
+            let (placed, before, after, _) = asked(counts, work);
+            (placed, before, after)
+        };
+        let (four, two) = (on_wren(&[], &[4]), on_wren(&[], &[2]));
+        assert_eq!(
+            told(Counts::Never, &four),
+            (true, 0, 0),
+            "an ask of where places nothing, so it counts nothing"
+        );
+        let (placed, before, after, first) = asked(Counts::Run, &four);
+        assert_eq!(
+            (placed, before, after),
+            (true, 0, 4),
+            "a run counts the cores it prefers, which wren was read to have"
+        );
+        assert_eq!(
+            told(Counts::Never, &four),
+            (true, 4, 4),
+            "an ask of where is weighed with them, and its record keeps them"
+        );
+        assert_eq!(
+            told(Counts::Always, &two),
+            (true, 4, 4),
+            "a start takes no cores, so one placed with two still free counts none"
+        );
+        assert_eq!(
+            told(Counts::Run, &two),
+            (true, 4, 6),
+            "a second run fits beside the first, and counts its own"
+        );
+        assert_eq!(
+            told(Counts::Run, &four),
+            (true, 6, 6),
+            "a third goes there as named, but prefers cores wren hasn't free, so counts none"
+        );
+        assert_eq!(
+            told(Counts::Run, &on_wren(&[6], &[])),
+            (true, 6, 12),
+            "one that needs cores wren's room says free goes there whatever is counted"
+        );
+        shared.lock().starts.ended("wren", first);
+        assert_eq!(
+            told(Counts::Run, &on_wren(&[2], &[3])),
+            (true, 8, 10),
+            "one that ended counts no longer, and what is needed counts before what is preferred"
+        );
+        assert_eq!(
+            told(Counts::Run, &on_wren(&[], &[])),
+            (true, 10, 10),
+            "and a run naming no cores counts none"
+        );
+    }
+
+    // KP0L6A 10ff695c, and our council's round on the count: the next
+    // run placed through the node reads the count, so a burst from one
+    // node spreads, and one with no room free of those counted is still
+    // sent to a room that says the cores free, for its queue to judge.
+    #[tokio::test]
+    async fn a_burst_of_runs_goes_where_cores_are_free_of_those_just_placed() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let rooms = [("wren", made::PERSON), ("osprey", made::PERSON)];
+        let shared = made_for(dir.path(), &rooms);
+        // Wren has by far the more memory free, so but for the count
+        // every run goes there, and no draw between the two decides.
+        for (room, free_gb) in [("wren", 60_u64), ("osprey", 8)] {
+            let mut said = saying_two_of_eight(room);
+            said.room.as_mut().expect("a room").memory_available = free_gb << 30;
+            shared.store.put_machine(&said).expect("kept");
+        }
+        let person = Admits::Asker(made::PERSON.to_owned());
+        let four = Need::Cores(std::num::NonZeroU32::new(4).expect("more than none"));
+        // Of the two rooms, never of the node's own machine, whose cores
+        // are whatever the machine the test runs on has.
+        let run = work(vec![Need::Other("skiff".to_owned()), four]);
+        // Where a run of four cores went, and what each room then carries.
+        let placed = || {
+            let (record, at) =
+                shared.weigh(&run, Counts::Run, (None, Screen::Ground, &person), &[]);
+            let machine = match record.decision.placement {
+                Placement::Placed { machine, .. } => machine,
+                other => panic!("a room says four of its cores free: {other:?}"),
+            };
+            let machines = shared.machines();
+            let loads = shared.lock().starts.loads(&machines, [], at);
+            (machine, loads["wren"].cores, loads["osprey"].cores)
+        };
+        assert_eq!(
+            placed(),
+            ("wren".to_owned(), 4, 0),
+            "the first goes to the roomier of the two"
+        );
+        assert_eq!(
+            placed(),
+            ("osprey".to_owned(), 4, 4),
+            "the second to the room the first left its cores free in, roomier or not"
+        );
+        assert_eq!(
+            placed(),
+            ("wren".to_owned(), 8, 4),
+            "and a third, with neither free of those counted, to the roomier all the same"
+        );
+    }
+
+    /// What a run says of how it ended, none where it says no more.
+    async fn to_its_end(mut said: mpsc::Receiver<Ran>) -> Option<Ran> {
+        let ended = async {
+            loop {
+                match said.recv().await {
+                    Some(ran) if ran.ends() => break Some(ran),
+                    Some(_) => {}
+                    None => break None,
+                }
+            }
+        };
+        tokio::time::timeout(PATIENCE, ended)
+            .await
+            .expect("the run ends in time")
+    }
+
+    // Our council's round on the count: a run turned away or ended, or
+    // one that never began, was counted until its room was next said all
+    // the same. It is counted for as long as it runs and its asker
+    // waits, and no longer.
+    #[tokio::test]
+    async fn a_run_is_counted_while_it_runs_and_its_asker_waits_and_no_longer() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let queue = home.path().join("queue.json");
+        let room = json!({"vms": 0, "builds": 0, "running": {}, "waiting": 0,
+            "runningCores": {"said": 0, "unsaid": 0}});
+        let heartbeat = jiff::Timestamp::now().as_second();
+        fs::write(
+            &queue,
+            json!({"v": 1, "heartbeat": heartbeat, "room": room}).to_string(),
+        )
+        .expect("its door keeps the record");
+        let mut tern = on_a_calm_machine(home.path(), Some(queue));
+        tern.runs = Arc::new(runs_of(&home.path().join("node.sock")));
+        tern.vouched = Some(Arc::new(Vouched {
+            by: By::Person,
+            charged: None,
+            unfenced: None,
+            sprouted_from: None,
+        }));
+        tern.store
+            .put_machine(&saying_two_of_eight("osprey"))
+            .expect("kept");
+        let one = Need::Cores(std::num::NonZeroU32::new(1).expect("more than none"));
+        let needing_one = |machine: &str, script: &str| {
+            let mut run = run_of(machine, script);
+            run.work.needs.push(one.clone());
+            run
+        };
+        // Read as of before any run here was placed, so that no room
+        // said since, as this machine's is at every reading, shows a run
+        // and only its ending lets its count go.
+        let before = jiff::Timestamp::now();
+        let counted = |machine: &str| {
+            let machines = tern.machines();
+            tern.lock().starts.loads(&machines, [], before)[machine].cores
+        };
+        // Its count is let go by the task that hands on what it says.
+        let uncounted = async |machine: &str| {
+            let gone = async {
+                while counted(machine) != 0 {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            };
+            tokio::time::timeout(PATIENCE, gone).await.is_ok()
+        };
+        let begun = async |run: Run| {
+            tokio::time::timeout(PATIENCE, tern.run(run))
+                .await
+                .expect("the run is answered in time")
+        };
+
+        // It outlasts the wait many times over, so only its asker's
+        // letting go ends it within it.
+        let (machine, said) = begun(needing_one("tern", "exec sleep 300"))
+            .await
+            .expect("it runs here");
+        assert_eq!(
+            (machine.as_str(), counted("tern")),
+            ("tern", 1),
+            "a run running is counted the cores it needs"
+        );
+        drop(said);
+        assert!(
+            uncounted("tern").await,
+            "and no longer once its asker lets go"
+        );
+
+        let (_, said) = begun(needing_one("tern", "true"))
+            .await
+            .expect("it runs here");
+        assert_eq!(
+            to_its_end(said).await,
+            Some(Ran::Exited(0)),
+            "a run that ends says how, as before"
+        );
+        assert!(uncounted("tern").await, "and is counted no longer");
+
+        // The room's end here takes one run and ends it at once.
+        let taken = tern.asks.taking_a_run("osprey");
+        let (machine, said) = begun(needing_one("osprey", "true"))
+            .await
+            .expect("the room takes it");
+        let sent = tokio::time::timeout(PATIENCE, taken).await;
+        assert!(
+            machine == "osprey" && matches!(sent, Ok(Ok(_))),
+            "a run placed on a room is asked of it: {machine}"
+        );
+        to_its_end(said).await;
+        assert!(
+            uncounted("osprey").await,
+            "and one a room says no more of is counted there no longer"
+        );
+
+        let unreached = begun(needing_one("osprey", "true")).await;
+        let why = unreached.expect_err("no link reaches the room now");
+        assert!(
+            why.contains("no link reaches osprey"),
+            "a run placed on a room no link reaches isn't begun: {why}"
+        );
+        assert_eq!(counted("osprey"), 0, "so it is counted no longer either");
     }
 
     // A machine holding all the sessions it says it holds still runs what

@@ -68,9 +68,13 @@ const fn waits(through: Through<'_>, quest: bool) -> Duration {
     }
 }
 
-/// The most bytes of one answer that are read: past a page of the
-/// index, 1 MiB of records, and past a document of 256 KiB with each
-/// byte of it escaped as JSON escapes a control, six for one.
+/// The most bytes of one answer that are read: past a first page of
+/// a room's index, 1 MiB of the records it holds and about 1 MiB
+/// more of the 64 it may have read from other machines, 16 KiB
+/// each, and past a document of 256 KiB with each byte of it
+/// escaped as JSON escapes a control, six for one. A node that
+/// remembers more quests read elsewhere, or longer ones, must have
+/// this raised with it.
 const LONGEST: u64 = 4 * 1024 * 1024;
 
 /// The socket quests are asked of.
@@ -85,7 +89,9 @@ pub enum Through<'a> {
 
 /// A page of the quests a node holds, from the first or from after the
 /// quest `after`: `{"records", "more"}`, each record as the node holds
-/// it, and `more` how many it holds past the page. A machine's node
+/// it, and `more` how many it holds past the page; a room's first
+/// page says with them `elsewhere` where its node read any, each
+/// quest it read from another machine as `{"from", "record"}`. A machine's node
 /// lists every record it holds in one answer, so its page is whole,
 /// `more` is nought, and those after `after` are picked out of it
 /// here, by the rule a room's node picks them: from after a quest's
@@ -131,6 +137,8 @@ fn page(socket: &Path, after: Option<&str>) -> (Value, Duration) {
 /// The quest `quest` as its node answers for it: `{"record"}`, and
 /// with a `document` named, by the name the record lists it under,
 /// `{"record", "document"}`, the document said whole or kept and why.
+/// A room's node that had it of another machine says `from` with
+/// either, that machine's name ([`read_from`]).
 ///
 /// # Errors
 ///
@@ -288,18 +296,82 @@ fn word(said: &Value) -> String {
         .map_or_else(|| "-".to_owned(), controls_escaped)
 }
 
+/// The machine `answer` says a quest was read from ([`show`]), where
+/// a room's node had it of another machine and not of its own
+/// index: that machine's name as the node knows it, which is another
+/// machine's word still and is escaped by whoever prints it.
+#[must_use]
+pub fn read_from(answer: &Value) -> Option<&str> {
+    answer["from"].as_str()
+}
+
+/// The words quests are listed by, in the order of a row.
+const LISTED: [&str; 4] = ["id", "status", "priority", "title"];
+
+/// The most characters drawn of each of those words where a quest
+/// was read from another machine: the id and the title at what a
+/// node's own index holds each to, and the status and priority at
+/// this command's own, tighter 32, where an index says a word of up
+/// to 64 whole. Such a record is that machine's, bounded only in
+/// all, and a row is as wide as the widest word of any, so one long
+/// word would bury every row beside it. The machine's name is not
+/// cut.
+const FAR_LISTED: [usize; 4] = [64, 32, 32, 120];
+
+/// Writes `rows` to `drawn` a line each, every word but a row's last
+/// as wide as the widest in its column, measured once.
+fn columns<const N: usize>(drawn: &mut String, rows: &[[String; N]]) {
+    let mut widest = [0; N];
+    for row in rows {
+        for (wide, word) in widest.iter_mut().zip(row) {
+            *wide = (*wide).max(word.chars().count());
+        }
+    }
+    for row in rows {
+        for (column, (word, wide)) in row.iter().zip(widest).enumerate() {
+            let _ = if column + 1 < N {
+                write!(drawn, "{word:wide$}  ")
+            } else {
+                writeln!(drawn, "{word}")
+            };
+        }
+    }
+}
+
 /// A `page` of quests ([`list`]) from after the quest `after`, as a
 /// person reads it: a row a quest, its id, status, priority and
 /// title, and where the node holds more, how many and how to ask on,
-/// which is said only from an id that is one.
+/// which is said only from an id that is one. Under them come the
+/// quests a room's node read from other machines, where its page
+/// says any: a row each, opening with the machine it was last read
+/// from. Those are another machine's words, as its name is to this
+/// command, so each is escaped as a record's are, and each word of
+/// the record is cut where it runs long ([`FAR_LISTED`]); one the
+/// page says in no such shape is a row of `-`.
 #[must_use]
 pub fn listed(page: &Value, after: Option<&str>) -> String {
     let records = page["records"].as_array().map_or(&[][..], Vec::as_slice);
     let rows: Vec<[String; 4]> = records
         .iter()
-        .map(|record| ["id", "status", "priority", "title"].map(|field| word(&record[field])))
+        .map(|record| LISTED.map(|field| word(&record[field])))
         .collect();
-    if rows.is_empty() {
+    let elsewhere = page["elsewhere"].as_array();
+    let read: Vec<[String; 5]> = elsewhere
+        .map_or(&[][..], Vec::as_slice)
+        .iter()
+        .map(|read| {
+            let mut most = FAR_LISTED.into_iter();
+            let [id, status, priority, title] = LISTED.map(|field| {
+                let (said, most) = (word(&read["record"][field]), most.next().unwrap_or(0));
+                match said.char_indices().nth(most) {
+                    Some((cut, _)) => format!("{}...", &said[..cut]),
+                    None => said,
+                }
+            });
+            [word(&read["from"]), id, status, priority, title]
+        })
+        .collect();
+    if rows.is_empty() && read.is_empty() {
         return after.map_or_else(
             || "The node lists no quest.\n".to_owned(),
             |after| {
@@ -310,24 +382,18 @@ pub fn listed(page: &Value, after: Option<&str>) -> String {
             },
         );
     }
-    let wide = |column: usize| {
-        let widths = rows.iter().map(|row| row[column].chars().count());
-        widths.max().unwrap_or(0)
-    };
-    let (ids, statuses, priorities) = (wide(0), wide(1), wide(2));
     let mut drawn = String::new();
-    for [id, status, priority, title] in &rows {
-        let _ = writeln!(
-            drawn,
-            "{id:ids$}  {status:statuses$}  {priority:priorities$}  {title}"
-        );
-    }
+    columns(&mut drawn, &rows);
     if let Some(more) = page["more"].as_u64().filter(|more| *more > 0) {
         let last = records.last().and_then(|record| record["id"].as_str());
         let _ = match last.filter(|id| is_quest_id(id)) {
             Some(id) => writeln!(drawn, "{more} more: mycelium hyphae list --after {id}"),
             None => writeln!(drawn, "{more} more"),
         };
+    }
+    if !read.is_empty() {
+        drawn.push_str("Read from other machines, each as it was last read:\n");
+        columns(&mut drawn, &read);
     }
     drawn
 }
@@ -336,15 +402,19 @@ pub fn listed(page: &Value, after: Option<&str>) -> String {
 /// it: with no `document` named, its id and title, its status,
 /// priority and parent where it says them, and each document its
 /// record names with its size; with one named, that document as it
-/// was said, whole.
+/// was said, whole and nothing else. Where a room's node had it of
+/// another machine ([`read_from`]), the first line says so, before
+/// any word of the record, which is that machine's and could say the
+/// same of another.
 ///
 /// # Errors
 ///
 /// When the document named stays on the machine that holds it, saying
-/// which and why.
+/// which and why, and which machine where it was read from another.
 pub fn shown(answer: &Value, document: Option<&str>) -> Result<String, String> {
     let record = &answer["record"];
     let quest = word(&record["id"]);
+    let from = read_from(answer).map(controls_escaped);
     if let Some(name) = document {
         let name = controls_escaped(name);
         let said = &answer["document"];
@@ -359,13 +429,21 @@ pub fn shown(answer: &Value, document: Option<&str>) -> Result<String, String> {
                 "its node says {}, a reason this build doesn't know",
                 controls_escaped(other)
             ),
-            None => return Err(format!("the node answered {quest} and nothing of {name}")),
+            None => {
+                let read = from.map_or_else(String::new, |from| format!(" as read from {from}"));
+                return Err(format!(
+                    "the node answered {quest}{read} and nothing of {name}"
+                ));
+            }
         };
-        return Err(format!(
-            "{name} of {quest} stays on the machine that holds it: {why}"
-        ));
+        let holder = from.map_or_else(
+            || "the machine that holds it".to_owned(),
+            |from| format!("{from}, the machine it was read from"),
+        );
+        return Err(format!("{name} of {quest} stays on {holder}: {why}"));
     }
-    let mut drawn = format!("{quest}  {}\n", word(&record["title"]));
+    let mut drawn = from.map_or_else(String::new, |from| format!("read from {from}\n"));
+    let _ = writeln!(drawn, "{quest}  {}", word(&record["title"]));
     let said: Vec<String> = ["status", "priority", "parent"]
         .iter()
         .filter_map(|field| {
@@ -427,6 +505,132 @@ mod tests {
         assert_eq!(
             shown, "# Dives\n\tfast\\u{1b}[2J\\u{202e}\\rand low\n",
             "each line and tab as written, each control and format character escaped"
+        );
+    }
+
+    // KP0L6A 42c233e0: "say in `hyphae list` on a room which machine
+    // each quest it doesn't hold was heard of from." A room that held
+    // nothing was told its node lists no quest while its page carried
+    // those it read elsewhere (our council 000065), and their rows
+    // stand in columns of their own, a machine's name the first.
+    #[test]
+    fn a_room_that_holds_no_quest_lists_those_it_read_elsewhere() {
+        let of = |id: &str, status: &str| json!({"id": id, "status": status, "title": "Dives"});
+        let read = json!([
+            {"from": "tern", "record": of("QEST-A", "active")},
+            {"from": "osprey", "record": of("QEST-B", "paused")},
+        ]);
+        let only = json!({"records": [], "more": 0, "elsewhere": read});
+        assert_eq!(
+            listed(&only, None),
+            "Read from other machines, each as it was last read:\n\
+             tern    QEST-A  active  -  Dives\n\
+             osprey  QEST-B  paused  -  Dives\n",
+            "only what it read elsewhere, each column as wide as its widest word"
+        );
+        let none = json!({"records": [], "more": 0});
+        assert_eq!(listed(&none, None), "The node lists no quest.\n");
+        // One its own index answered names no machine.
+        let own = json!({"record": of("QEST-A", "active")});
+        let shown = shown(&own, None).expect("a quest shown");
+        assert_eq!(shown, "QEST-A  Dives\nstatus active\n", "and says none");
+    }
+
+    // Our council 000069: the rows read elsewhere and the node's own
+    // were held in columns by a fixture ragged in one column alone,
+    // where they stand against the line that says how to ask on was
+    // held by nothing, and a record another machine wrote, bounded
+    // only in all, padded every row beside it to its longest word.
+    #[test]
+    fn rows_stand_in_columns_those_read_elsewhere_last_and_each_word_of_them_cut() {
+        let page = json!({
+            "records": [
+                {"id": "QEST-A", "status": "active", "priority": "driving", "title": "Hovers"},
+                {"id": "QEST-BB", "status": "done", "title": "Dives low"},
+            ],
+            "more": 3,
+            "elsewhere": [
+                {"from": "tern", "record": {"id": "QEST-C", "status": "paused", "title": "Glides"}},
+                {"from": "osprey\nQEST-Z", "record": {"id": "QEST-DD", "priority": "queued"}},
+                7,
+            ],
+        });
+        assert_eq!(
+            listed(&page, None),
+            "QEST-A   active  driving  Hovers\n\
+             QEST-BB  done    -        Dives low\n\
+             3 more: mycelium hyphae list --after QEST-BB\n\
+             Read from other machines, each as it was last read:\n\
+             tern            QEST-C   paused  -       Glides\n\
+             osprey\\nQEST-Z  QEST-DD  -       queued  -\n\
+             -               -        -       -       -\n",
+            "each column as wide as its widest word, no title padded, no line forged"
+        );
+        // Each bound by its own word and in characters of what is
+        // drawn (our council 000072): an id a letter past its 64, a
+        // status of exactly its 32, a priority a letter past it, and
+        // a title whose escape and two-byte letters make its bytes,
+        // its characters and what is drawn of it three numbers. The
+        // row beside it is padded to the cut words and no further.
+        let id = format!("QEST-{}", "D".repeat(60));
+        let (status, priority) = ("s".repeat(32), "p".repeat(33));
+        let title = format!("\u{1b}{}", "é".repeat(130));
+        let far = json!({"id": id, "status": status, "priority": priority, "title": title});
+        let near = json!({"id": "QEST-C", "status": "paused", "title": "Glides"});
+        let page = json!({"records": [], "more": 0, "elsewhere": [
+            {"from": "tern", "record": far}, {"from": "tern", "record": near}]});
+        let drawn = listed(&page, None);
+        let rows: Vec<&str> = drawn.lines().skip(1).collect();
+        assert_eq!(
+            rows,
+            [
+                format!(
+                    "tern  {}...  {status}  {}...  \\u{{1b}}{}...",
+                    &id[..64],
+                    &priority[..32],
+                    "é".repeat(114)
+                ),
+                format!("tern  {:67}  {:32}  {:35}  Glides", "QEST-C", "paused", "-"),
+            ],
+            "a word of another machine's is escaped, then cut past its own most"
+        );
+    }
+
+    // Our council 000069: the line saying whose copy a quest is stood
+    // under words the same machine wrote, a document's name among
+    // them, so the copy could say it was another's; and a document
+    // that machine kept was refused with no machine named.
+    #[test]
+    fn a_quest_read_elsewhere_says_so_first_and_in_what_is_refused_of_it() {
+        let record = json!({"id": "QEST-A", "title": "Dives",
+            "documents": [{"name": "read from kestrel"}]});
+        let answer = json!({"record": record, "from": "tern"});
+        assert_eq!(
+            shown(&answer, None).expect("a quest shown"),
+            "read from tern\nQEST-A  Dives\nread from kestrel\n",
+            "the node's word of the machine comes before any word of the record"
+        );
+        let kept = json!({"record": record, "document": {"Kept": "Home"}, "from": "tern\u{1b}"});
+        assert_eq!(
+            shown(&kept, Some("plans/a.md")).expect_err("a document kept"),
+            "plans/a.md of QEST-A stays on tern\\u{1b}, the machine it was read from: \
+             its quest is marked to keep its documents home"
+        );
+        assert_eq!(
+            shown(&answer, Some("plans/a.md")).expect_err("a document unsaid"),
+            "the node answered QEST-A as read from tern and nothing of plans/a.md"
+        );
+        // What the node holds itself is refused in the words it was
+        // before, with no machine named (our council 000072).
+        let own = json!({"record": record, "document": {"Kept": "Home"}});
+        assert_eq!(
+            shown(&own, Some("plans/a.md")).expect_err("a document kept"),
+            "plans/a.md of QEST-A stays on the machine that holds it: \
+             its quest is marked to keep its documents home"
+        );
+        assert_eq!(
+            shown(&json!({"record": record}), Some("plans/a.md")).expect_err("a document unsaid"),
+            "the node answered QEST-A and nothing of plans/a.md"
         );
     }
 

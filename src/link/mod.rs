@@ -522,7 +522,8 @@ pub enum Frame {
     /// a worker of this machine or a machine its node made, and reaches
     /// the quest by this machine's own marks ([`hyphae::reaches`]), or
     /// is a machine beside this one that the machine that made this
-    /// one said was given the quest too ([`hyphae::reaches_beside`]).
+    /// one said was given the quest or reaches it
+    /// ([`hyphae::reaches_beside`]).
     Hypha {
         /// Which ask, so what it answers finds it.
         ask: u64,
@@ -606,8 +607,15 @@ pub enum Ending {
 /// made the other, and that word is said by neither and kept by none.
 /// Nor is it kept from an end that says so after another did: a
 /// machine keeps the first as the one that made it.
+///
+/// The end that made a machine also says which of the other machines
+/// it made reach each quest, and who was given a quest that machine
+/// reaches and isn't served: by the one walk this node answers a
+/// quest asked of it by ([`hyphae::reaches_by_marks`]), handed to
+/// the exchange here so the share makes no second judgement.
 fn exchange_with(places: Places, here: &Hello, there: &Hello, worker: bool) -> Exchange {
     let exchange = Exchange::new(places, here.machine.clone(), there.machine.clone());
+    let exchange = exchange.judged_by(hyphae::reaches_by_marks);
     let exchange = exchange.made(match (here.releases, there.releases) {
         (true, false) => Made::ByThisEnd,
         (false, true) => Made::ByTheOther,
@@ -1488,6 +1496,7 @@ async fn run_paced(
             .then(HashSet::new),
         stubs_lapse: None,
         untold: HashSet::new(),
+        light: HashSet::new(),
         unended: BTreeSet::new(),
         told_first: HashSet::new(),
         health: health_of(starting.as_ref()),
@@ -3413,6 +3422,10 @@ struct End<S: Store> {
     /// one is, isn't told of now, being past the most it is told
     /// ([`Self::fewer`]), so the log hears of each once while it is.
     untold: HashSet<String>,
+    /// Each of them the other end is told as who it is alone, being
+    /// past those it is told whole ([`Self::fewer`]), and each that
+    /// ended so until its end is said.
+    light: HashSet<String>,
     /// Those of them this link never told, left out while the other end
     /// had yet to say its machine: each is said ended once that end is
     /// heard to be a worker ([`Self::retell`]), and never where it
@@ -6243,9 +6256,10 @@ impl<S: Store> End<S> {
             return false;
         }
         self.count_left();
+        let most = self.most_between_workers();
         if self.carried.contains(session)
             || self.lived.contains(session)
-            || self.carried.union(&self.lived).count() < stubs::MOST_FROM
+            || self.carried.union(&self.lived).count() < most
         {
             return false;
         }
@@ -6263,7 +6277,7 @@ impl<S: Store> End<S> {
                 "{}, a worker, told more than the {} of its sessions another worker keeps: \
                  {} and each past them is left out, and kept if told again once one ends",
                 self.other,
-                stubs::MOST_FROM,
+                most,
                 crate::declared::controls_escaped(session)
             );
         }
@@ -6315,18 +6329,19 @@ impl<S: Store> End<S> {
             return Ok(());
         }
         self.count_left();
+        let most = self.most_between_workers();
         let mut kept: Vec<String> = self.carried.union(&self.lived).cloned().collect();
-        if kept.len() <= stubs::MOST_FROM {
+        if kept.len() <= most {
             return Ok(());
         }
         kept.sort();
-        let past = kept.split_off(stubs::MOST_FROM);
+        let past = kept.split_off(most);
         said!(
             "{}, a worker, had {} of its sessions kept here past the {} another worker \
              keeps, and each is let go, and kept if told again once one ends",
             self.other,
             past.len(),
-            stubs::MOST_FROM
+            most
         );
         for session in past {
             self.let_go_kept(&session)?;
@@ -7716,6 +7731,7 @@ impl<S: Store> End<S> {
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         let (few, waited) = (self.homed.tells_few(), self.waits_on_a_word());
+        let few = (few, self.most_between_workers());
         self.keep_machine(said);
         self.keep_few()?;
         self.follow_awaited();
@@ -7901,6 +7917,7 @@ impl<S: Store> End<S> {
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         let (few, waited) = (self.homed.tells_few(), self.waits_on_a_word());
+        let few = (few, self.most_between_workers());
         self.homed.said(&machine);
         self.keep_few()?;
         self.rehome();
@@ -8500,6 +8517,7 @@ impl<S: Store> End<S> {
             self.sent.remove(&session);
             self.pacing.ended(&session);
             self.cuts.ended(&session);
+            self.light.remove(&session);
             send(writing, &Frame::Ended { session }).await?;
         }
         self.ask_starters(&living);
@@ -8515,9 +8533,12 @@ impl<S: Store> End<S> {
             .partition(|(session, _)| self.told_first.remove(session));
         first.sort_by_cached_key(|(session, _)| taken_in_a_have(session));
         for (session, (body, held)) in first.into_iter().chain(rest) {
-            // A stub is cut to who its session is already.
+            // A stub is cut to who its session is already, and one a
+            // worker is told past those it is told whole is cut to that.
             let stub = stubbed.contains(&session);
+            let light = self.light.contains(&session);
             let body = match &interest {
+                _ if light => self.cuts.of(&session, &body, false),
                 Some(interest) if !stub => self.cuts.of(&session, &body, interest.wants(&body)),
                 _ => body,
             };
@@ -8526,7 +8547,7 @@ impl<S: Store> End<S> {
                 .and_then(|held| self.starters.of(held))
                 .map(str::to_owned);
             let read = self.pacing.read(&session, &body);
-            let leases = if stub {
+            let leases = if stub || light {
                 Vec::new()
             } else {
                 carried.get(&session).cloned().unwrap_or_default()
@@ -8542,7 +8563,13 @@ impl<S: Store> End<S> {
                     self.pacing.settled(&session);
                     continue;
                 }
-                going if !self.pacing.allows(&session, now, going.after(self.worker)) => {
+                // One told as who it is alone ticks as to a worker,
+                // which acts on no far `at`.
+                going
+                    if !self
+                        .pacing
+                        .allows(&session, now, going.after(self.worker || light)) =>
+                {
                     continue;
                 }
                 _ => {}
@@ -8580,14 +8607,23 @@ impl<S: Store> End<S> {
         Ok(())
     }
 
-    /// Leaves in `living`, this machine's sessions, no more than
-    /// [`stubs::MOST_FROM`] where both ends declare themselves workers
-    /// ([`Homed::tells_few`]), as a home tells a room no more of another
-    /// room's: those the other end was told before keep their place, so
-    /// one new can't end a living session there, the rest go in the
-    /// order of their ids, and each left out is named to the log once
-    /// while it is. One told before and left out now ends at the other
-    /// end, as one that ended here does.
+    /// Leaves in `living`, this machine's sessions, no more than a
+    /// worker tells another ([`Self::most_between_workers`]) where both
+    /// ends declare themselves workers ([`Homed::tells_few`]), as a home
+    /// tells a room no more of another room's: those the other end was
+    /// told before keep their place, so one new can't end a living
+    /// session there, the rest go in the order of their ids, and each
+    /// left out is named to the log once while it is. One told before
+    /// and left out now ends at the other end, as one that ended here
+    /// does.
+    ///
+    /// Of those left in, the first [`stubs::MOST_FROM`] are told whole,
+    /// and each past them is marked `light`, told as who it is alone
+    /// and with no lease ([`Self::send_presence`]), so the other end's
+    /// sessions can write to it: those told whole before keep their
+    /// place, and the rest go in the order of their ids, so one told
+    /// as who it is goes whole only once one told whole ends. An end
+    /// that keeps no more than [`stubs::MOST_FROM`] is told none so.
     ///
     /// What is given back is each newly left out that this link never
     /// told, to be said ended once as well: a link before this one may
@@ -8607,21 +8643,38 @@ impl<S: Store> End<S> {
             .filter(|session| !living.contains_key(*session))
             .cloned()
             .collect();
+        // One that ended as who it is alone stays marked until its end
+        // is said, so what is last said of it is cut as it was.
+        let was_light = std::mem::take(&mut self.light);
+        let ended = |session: &&String| !living.contains_key(*session);
+        self.light = was_light.iter().filter(ended).cloned().collect();
         if !self.homed.tells_few() || living.len() <= stubs::MOST_FROM {
             self.untold.clear();
             self.unended.clear();
             return unsaid;
         }
+        let most = self.most_between_workers();
         let mut told: Vec<(bool, String)> = living
             .keys()
             .map(|session| (!self.sent.contains_key(session), session.clone()))
             .collect();
         told.sort();
         let untold: HashSet<String> = told
-            .split_off(stubs::MOST_FROM)
+            .split_off(most.min(told.len()))
             .into_iter()
             .map(|(_, session)| session)
             .collect();
+        let mut whole: Vec<(bool, String)> = told
+            .into_iter()
+            .map(|(unsent, session)| (unsent || was_light.contains(&session), session))
+            .collect();
+        whole.sort();
+        let light = whole.split_off(stubs::MOST_FROM.min(whole.len()));
+        self.light
+            .extend(light.into_iter().map(|(_, session)| session));
+        // One left out now that was told so ends there as it was told.
+        let left = |session: &&String| was_light.contains(*session);
+        self.light.extend(untold.iter().filter(left).cloned());
         for session in &untold {
             living.remove(session);
             if !self.untold.contains(session) {
@@ -8630,7 +8683,7 @@ impl<S: Store> End<S> {
                      sessions",
                     self.other,
                     crate::declared::controls_escaped(session),
-                    stubs::MOST_FROM
+                    most
                 );
                 if self.sent.contains_key(session) {
                     continue;
@@ -8647,12 +8700,31 @@ impl<S: Store> End<S> {
         unsaid
     }
 
+    /// The most of its machine's sessions a worker tells another
+    /// worker, and the most of them that one keeps: [`stubs::MOST`]
+    /// where the other end says it tells and keeps so `many`, as this
+    /// one does, and has declared itself a worker, and
+    /// [`stubs::MOST_FROM`] with an end older than that or yet to say
+    /// its machine. Whoever that turns out to be is so told none cut
+    /// ahead of its word: a lasting machine would let go the leases of
+    /// each, and what it kept of it, until told it whole.
+    const fn most_between_workers(&self) -> usize {
+        if self.said.many && self.homed.both_work() {
+            stubs::MOST
+        } else {
+            stubs::MOST_FROM
+        }
+    }
+
     /// Tells the other end this machine's sessions anew where what it is
     /// told of them moved with what either end is: those left out when it
     /// was told `few` go now that it isn't, and those past the most end
     /// there now that it is. Those left out while it had yet to say
     /// its machine, which this link never told, are said ended once it
-    /// is heard to be a worker ([`Self::fewer`]). What was held back
+    /// is heard to be a worker ([`Self::fewer`]), but for those it is
+    /// told now as one that keeps more
+    /// ([`Self::most_between_workers`]): `few` carries the most it was
+    /// told before with whether it was told few. What was held back
     /// from it as from a
     /// worker ([`Self::sends_to_a_worker`]) is judged again as well
     /// once it isn't one, rather than at the next minute's keep, and
@@ -8671,12 +8743,14 @@ impl<S: Store> End<S> {
     /// first caught up is judged by that catch-up.
     async fn retell(
         &mut self,
-        few: bool,
+        few: (bool, usize),
         waited: bool,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
+        let (few, most) = few;
         let moved = few != self.homed.tells_few();
-        if moved && (!self.untold.is_empty() || self.sent.len() > stubs::MOST_FROM) {
+        let more = most != self.most_between_workers();
+        if (moved || more) && (!self.untold.is_empty() || self.sent.len() > stubs::MOST_FROM) {
             self.send_presence(writing).await?;
         }
         if self.homed.tells_few() && !self.homed.unheard() {
@@ -8768,6 +8842,9 @@ impl<S: Store> End<S> {
                 continue;
             }
             let body = match interest {
+                _ if self.light.contains(&presence.session) => {
+                    self.cuts.of(&presence.session, &presence.body, false)
+                }
                 Some(interest) => self.cuts.of(
                     &presence.session,
                     &presence.body,
@@ -17705,6 +17782,7 @@ mod tests {
             takes: true,
             hyphae: true,
             ways: true,
+            many: true,
         };
         send(
             &mut Counted::new(&mut far_writing, 0),
@@ -29326,6 +29404,7 @@ mod tests {
             ended: BTreeSet::new(),
             above: BTreeSet::new(),
             given: BTreeMap::new(),
+            reaches: BTreeMap::new(),
         })
     }
 
@@ -30079,19 +30158,22 @@ mod tests {
             heard.expect("heard");
         }
         let rooms = std::fs::read_dir(room.state.join("siblings")).expect("the siblings kept");
+        // A quest its maker doesn't say it shares is one it reaches,
+        // whose holder is kept (KP0L6A fe123a7c).
         let rooms: Vec<String> = rooms
             .map(|room| room.expect("a sibling").file_name())
             .map(|name| name.into_string().expect("a name"))
-            .filter(|name| name != "osprey")
+            .filter(|name| name != "osprey" && name != "wren")
             .collect();
         assert!(
             rooms.len() == MOST_NAMED_GIVEN
                 && rooms.iter().all(|name| name.starts_with("room-"))
                 && !kept("room-32")
                 && !kept("skiff")
-                && !sibling_mark(&room, "wren", OTHER).exists()
+                && !kept("wren")
+                && sibling_mark(&room, "wren", OTHER).exists()
                 && !room.state.join("wren").exists(),
-            "only machines' mesh names are kept, the most a quest, of quests it shares: {rooms:?}"
+            "only machines' mesh names are kept, the most a quest: {rooms:?}"
         );
         let said: Vec<String> = crate::lines::said()[before..]
             .iter()
@@ -30117,7 +30199,8 @@ mod tests {
 
         // A quest named as no quest is, in what it shares and in who
         // was given it alike, is a folder nowhere (council 000055, F43).
-        let stray = json!({"quests": [CHILD, "../../stray"], "given": {"../../stray": ["wren"]}});
+        let stray = json!({"../../stray": ["wren"]});
+        let stray = json!({"quests": [CHILD, "../../stray"], "given": stray, "reaches": stray});
         let stray = serde_json::from_value(json!({ "Shares": stray }));
         maker
             .hear(stray.expect("what an end shares"))
@@ -30284,6 +30367,441 @@ mod tests {
         assert!(
             another.len() == 1 && another[0].contains("heron") && another[0].contains("skiff"),
             "and the log says whose word the room keeps, as the link opens: {another:?}"
+        );
+    }
+
+    /// The most quests a room reaches and isn't served that an end
+    /// names the holders of, and a room keeps, as PROTOCOL.md says.
+    const MOST_REACHED: usize = 256;
+
+    /// What `exchange` says of the machines beside the other end
+    /// when it next says what it shares: who was given each quest
+    /// and who reaches each, as those two words cross; none where it
+    /// says no shares in ten looks.
+    fn beside_said(exchange: &mut Exchange) -> Option<(Value, Value)> {
+        for _ in 0..10 {
+            let says = exchange.look().expect("it looks");
+            if let Some(shares) = says.iter().find(|say| matches!(say, Say::Shares { .. })) {
+                let said = serde_json::to_value(shares).expect("what it shares is JSON");
+                let said = &said["Shares"];
+                return Some((said["given"].clone(), said["reaches"].clone()));
+            }
+        }
+        None
+    }
+
+    /// A quest under `TOP`, the `n`th, made and shared in `home`.
+    fn under_top(home: &Places, n: usize) -> String {
+        let quest = format!("QEST-20261201-R{n:05}");
+        std::fs::create_dir_all(home.quests.join(&quest)).expect("the quest made");
+        let readme = format!("---\nparent: {TOP}\n---\n# Under\n");
+        std::fs::write(home.quests.join(&quest).join("README.md"), readme)
+            .expect("its README written");
+        home.offer(&quest, &[]).expect("shared");
+        quest
+    }
+
+    // KP0L6A a6d71620 and fe123a7c, toward a quest read on a room
+    // while the machine that made it sleeps: a room was told only
+    // which machines were given a quest it is served. A quest under
+    // one it was given, which the machine that made it answers it
+    // for, it could ask of no room beside it, and the room that
+    // holds that quest knew of no machine that reaches it. The
+    // machine that made them judges who reaches a quest, and says so.
+    #[test]
+    fn the_end_that_made_rooms_tells_each_who_reaches_a_quest_and_who_holds_one_it_reaches() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        // Tern is given the quest above, and osprey the one under it.
+        let home = top_and_child(&dir.path().join("skiff"), None);
+        home.offer(TOP, &[]).expect("the quest above shared too");
+        home.give("tern", TOP).expect("given to tern");
+        home.give("osprey", CHILD).expect("given to osprey");
+        home.give("wren", &under_top(&home, 0))
+            .expect("given to wren");
+        let skiff = hello_of("skiff", true);
+        let (tern, osprey) = (hello_of("tern", false), hello_of("osprey", false));
+        let mut to_tern = exchange_with(home.clone(), &skiff, &tern, true);
+        let mut to_osprey = exchange_with(home.clone(), &skiff, &osprey, true);
+        assert_eq!(
+            beside_said(&mut to_tern),
+            Some((
+                json!({CHILD: ["osprey"], "QEST-20261201-R00000": ["wren"]}),
+                Value::Null
+            )),
+            "tern is told who was given each quest under its own, which it reaches and \
+             isn't served; none reaches the quest above but by being given it"
+        );
+        assert_eq!(
+            beside_said(&mut to_osprey),
+            Some((Value::Null, json!({CHILD: ["tern"]}))),
+            "osprey is told tern reaches the quest it was given, and of no quest beside \
+             its own, which it doesn't reach; that word is left out where it names none"
+        );
+        assert_eq!(beside_said(&mut to_tern), None, "nothing while that stands");
+        assert_eq!(beside_said(&mut to_osprey), None, "to either");
+
+        // It is the judgement this machine answers a quest by: one
+        // that keeps its documents home is reached by no machine that
+        // wasn't given it, and what is said changes whole.
+        let readme = home.quests.join(CHILD).join("README.md");
+        let kept_home = format!("---\nparent: {TOP}\ndocuments: home\n---\n# Child\n");
+        std::fs::write(&readme, kept_home).expect("marked to keep its documents home");
+        assert_eq!(
+            beside_said(&mut to_tern),
+            Some((json!({"QEST-20261201-R00000": ["wren"]}), Value::Null)),
+            "tern reaches it no longer, so it is told of no holder of it"
+        );
+        assert_eq!(
+            beside_said(&mut to_osprey),
+            Some((Value::Null, Value::Null)),
+            "and osprey of no machine that reaches it"
+        );
+
+        // An end that made neither says neither word, and a machine
+        // made for the person is served every quest and told neither.
+        let mut unmade = exchange_with(home.clone(), &hello_of("skiff", false), &tern, true);
+        let mut person = exchange_with(home, &skiff, &tern, false);
+        for (which, exchange) in [("unmade", &mut unmade), ("a person's", &mut person)] {
+            assert_eq!(
+                beside_said(exchange),
+                Some((Value::Null, Value::Null)),
+                "{which}"
+            );
+        }
+    }
+
+    // KP0L6A fe123a7c: "what a room does past 256 or 32 is said in
+    // PROTOCOL.md and once in the log, never silently"; here, what
+    // the end that says them does.
+    #[test]
+    fn an_end_names_no_more_than_the_most_that_reach_a_quest_or_quests_reached_and_says_so() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = hello_of("skiff", true);
+        let (tern, osprey) = (hello_of("tern", false), hello_of("osprey", false));
+        let logged = |before: usize, words: &str| -> Vec<String> {
+            let said = crate::lines::said();
+            let said = said[before..].iter();
+            said.filter(|line| line.contains(words)).cloned().collect()
+        };
+        // More rooms than the most a quest reach osprey's quest.
+        let many = top_and_child(&dir.path().join("many"), None);
+        many.offer(TOP, &[]).expect("the quest above shared too");
+        many.give("osprey", CHILD).expect("given to osprey");
+        for room in 0..MOST_NAMED_GIVEN + 2 {
+            (many.give(&format!("room-{room:02}"), TOP)).expect("given to a room");
+        }
+        let before = crate::lines::said().len();
+        let mut to_osprey = exchange_with(many, &skiff, &osprey, true);
+        let (_, reaches) = beside_said(&mut to_osprey).expect("said");
+        let names = reaches[CHILD].as_array().expect("the quest's names");
+        assert!(
+            names.len() == MOST_NAMED_GIVEN
+                && names[0] == "room-00"
+                && !names.contains(&json!("room-32")),
+            "no more than the most a quest are named, the first by name: {names:?}"
+        );
+        // Tern reaches more quests it isn't served than the most.
+        let wide = top_and_child(&dir.path().join("wide"), None);
+        wide.offer(TOP, &[]).expect("the quest above shared too");
+        wide.give("tern", TOP).expect("given to tern");
+        wide.give("osprey", CHILD).expect("given to osprey");
+        for n in 0..MOST_REACHED + 2 {
+            (wide.give("osprey", &under_top(&wide, n))).expect("given to osprey");
+        }
+        // And more rooms than the most a quest hold one of them.
+        let held = "QEST-20261201-R00000";
+        for room in 0..MOST_NAMED_GIVEN + 2 {
+            (wide.give(&format!("room-{room:02}"), held)).expect("given to a room");
+        }
+        let mut to_tern = exchange_with(wide, &skiff, &tern, true);
+        let (given, _) = beside_said(&mut to_tern).expect("said");
+        let holders = given[held].as_array().expect("its holders");
+        assert!(
+            holders.len() == MOST_NAMED_GIVEN
+                && holders[0] == "osprey"
+                && !holders.contains(&json!("room-31")),
+            "no more than the most a quest are named as given one reached: {holders:?}"
+        );
+        let quests = given.as_object().expect("the quests it reaches");
+        assert!(
+            quests.len() == MOST_REACHED
+                && quests.contains_key(CHILD)
+                && quests.contains_key("QEST-20261201-R00254")
+                && !quests.contains_key("QEST-20261201-R00255"),
+            "no more than the most quests reached are named, the first by id: {}",
+            quests.len()
+        );
+        // Each cut is said once a link, however often it is looked at.
+        assert_eq!(
+            beside_said(&mut to_osprey),
+            None,
+            "the same, looked at again"
+        );
+        assert_eq!(beside_said(&mut to_tern), None, "the same, looked at again");
+        let names = logged(before, "which is told the first 32 by name");
+        assert!(
+            names.len() == 1
+                && names[0].contains(CHILD)
+                && names[0].contains("is reached by 34 machines beside osprey"),
+            "the log says once that not every machine was named: {names:?}"
+        );
+        let quests = logged(before, "is told who was given the first 256 by id");
+        assert!(
+            quests.len() == 1 && quests[0].contains("tern reaches more"),
+            "and once that not every quest was: {quests:?}"
+        );
+        // Our council 000067: this cut alone was said nowhere.
+        let holders = logged(before, "and tern is told the first 32 by name");
+        assert!(
+            holders.len() == 1
+                && holders[0].contains(held)
+                && holders[0].contains("is given to 35 machines beside it"),
+            "and once that not every machine given a quest it reaches was: {holders:?}"
+        );
+    }
+
+    // KP0L6A d201c81b, on our council 000067: the most an end says
+    // bounded nothing of what it walked. Each tenth look it judged
+    // every machine with a mark for every quest said, on the thread
+    // that holds the link's share, and marks stand for every machine
+    // ever given a quest. "The next look starts after where the last
+    // one stopped ... What a look didn't judge reads as it was last
+    // judged, never as given or as taken back."
+    #[test]
+    fn an_end_judges_no_more_than_the_most_a_look_and_the_next_look_judges_on() {
+        const MOST_JUDGED: usize = 4096;
+        const UNKIN: &str = "QEST-20261115-0THER1";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let home = top_and_child(&dir.path().join("skiff"), None);
+        home.offer(TOP, &[]).expect("the quest above shared too");
+        // Osprey is served sixty-five quests under the top, and each
+        // of sixty-four rooms holds a mark: the last two by name the
+        // top's, so they reach every one, and the rest a quest of no
+        // kin. With the two quests osprey isn't served that is 4,162
+        // judgements, taken by machine and then by quest: osprey's
+        // two, then sixty-five a room.
+        let mut served = vec![CHILD.to_owned()];
+        served.extend((0..64).map(|n| under_top(&home, n)));
+        for quest in &served {
+            home.give("osprey", quest).expect("given to osprey");
+        }
+        for room in 0..64 {
+            let quest = if room < 62 { UNKIN } else { TOP };
+            (home.give(&format!("room-{room:02}"), quest)).expect("given to a room");
+        }
+        // A machine whose every quest was taken back holds no mark,
+        // and is judged for nothing (our council 000071).
+        for gone in ["gone-00", "gone-01", "gone-02"] {
+            home.give(gone, UNKIN).expect("given");
+            home.take_back(gone, UNKIN).expect("taken back");
+        }
+        let wanted = 2 + 64 * served.len();
+        let before = crate::lines::said().len();
+        let (skiff, osprey) = (hello_of("skiff", true), hello_of("osprey", false));
+        let mut to_osprey = exchange_with(home.clone(), &skiff, &osprey, true);
+        // The first look judges 4,096: all of room-62's but its last
+        // quest, and none of room-63's, which reaches nothing yet.
+        let (_, first) = beside_said(&mut to_osprey).expect("said");
+        let first = first.as_object().expect("the quests reached");
+        assert!(
+            first.len() == 64
+                && first.values().all(|names| *names == json!(["room-62"]))
+                && !first.contains_key("QEST-20261201-R00063"),
+            "no more than the most are judged in one look: {first:?}"
+        );
+        // The next judges the sixty-six left and on round from the
+        // first, so not room-62's first sixty-four again: those read
+        // as last judged. One of them keeps its documents home from
+        // here, which no machine that only reaches it is answered,
+        // so room-63, judged now, reaches it no longer, and room-62
+        // stands as it was judged before.
+        let marked = "QEST-20261201-R00000";
+        let readme = home.quests.join(marked).join("README.md");
+        let kept_home = format!("---\nparent: {TOP}\ndocuments: home\n---\n# Under\n");
+        std::fs::write(&readme, kept_home).expect("marked to keep its documents home");
+        let (_, second) = beside_said(&mut to_osprey).expect("said again");
+        let second = second.as_object().expect("the quests reached");
+        let both = |said: &serde_json::Map<String, Value>| {
+            let rest = said.iter().filter(|(id, _)| *id != marked);
+            let rest: Vec<&Value> = rest.map(|(_, names)| names).collect();
+            rest.len() == 64
+                && rest
+                    .iter()
+                    .all(|names| **names == json!(["room-62", "room-63"]))
+        };
+        assert!(
+            both(second) && second[marked] == json!(["room-62"]),
+            "the next look judges what the last left, and what it leaves stands: {second:?}"
+        );
+        // The look after comes round to room-62's, so none waits for
+        // good: what was judged a round ago is judged again.
+        let (_, third) = beside_said(&mut to_osprey).expect("said a third time");
+        let third = third.as_object().expect("the quests reached");
+        assert!(
+            both(third) && !third.contains_key(marked),
+            "a round on, each is judged again: {third:?}"
+        );
+        assert_eq!(beside_said(&mut to_osprey), None, "and a fourth the same");
+        let said = crate::lines::said();
+        let said = said[before..].iter();
+        let waits: Vec<&String> = said
+            .filter(|line| line.contains("wait for the next"))
+            .collect();
+        let left = wanted - MOST_JUDGED;
+        assert!(
+            waits.len() == 1
+                && waits[0].contains(&format!("is to judge {wanted} times for osprey"))
+                && waits[0].contains(&format!("so {left} wait")),
+            "the log says once how many waited: {waits:?}"
+        );
+    }
+
+    /// What an end says it shares, the child alone, naming `given`
+    /// as the machines given each quest and `reaches` as those that
+    /// reach each, as it crosses.
+    fn shares_saying(given: &Value, reaches: &Value) -> Say {
+        let said = json!({"Shares": {"quests": [CHILD], "given": given, "reaches": reaches}});
+        serde_json::from_value(said).expect("what an end shares")
+    }
+
+    // KP0L6A fe123a7c: the room keeps both words on its disk, by its
+    // maker's word alone: which machines reach a quest it is served,
+    // and which were given a quest it reaches and isn't served.
+    #[test]
+    fn a_room_keeps_who_reaches_a_quest_it_is_served_and_who_holds_one_it_reaches() {
+        const OTHER: &str = "QEST-20261115-0THER1";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = places_in(&dir.path().join("tern"));
+        let kept = |machine: &str, quest: &str, word: &str| {
+            let mark = sibling_mark(&room, machine, quest).with_file_name(word);
+            mark.is_file()
+        };
+        let (tern, skiff) = (hello_of("tern", false), hello_of("skiff", true));
+        let mut maker = exchange_with(room.clone(), &tern, &skiff, false);
+        // It is served the child, which osprey was given and kestrel
+        // reaches, and reaches the other, which wren was given; who
+        // reaches a quest it doesn't hold is no word for it.
+        let given = json!({CHILD: ["osprey"], OTHER: ["wren"]});
+        let reaches = json!({CHILD: ["kestrel"], OTHER: ["heron"]});
+        maker.hear(shares_saying(&given, &reaches)).expect("heard");
+        assert!(
+            kept("osprey", CHILD, "given")
+                && kept("kestrel", CHILD, "reaches")
+                && kept("wren", OTHER, "given"),
+            "each word its maker says is kept, on its disk"
+        );
+        assert!(
+            !kept("heron", OTHER, "reaches")
+                && !kept("kestrel", CHILD, "given")
+                && !kept("osprey", CHILD, "reaches"),
+            "and none it didn't say, nor who reaches a quest this room isn't served"
+        );
+        // Each word said again is whole, and another's word is let be.
+        let carry = sibling_mark(&room, "kestrel", CHILD).with_file_name("carry");
+        std::fs::write(&carry, "").expect("another word of the pair");
+        let (given, reaches) = (json!({CHILD: ["osprey"]}), json!({CHILD: ["wren"]}));
+        maker.hear(shares_saying(&given, &reaches)).expect("heard");
+        assert!(
+            kept("osprey", CHILD, "given")
+                && kept("wren", CHILD, "reaches")
+                && !kept("kestrel", CHILD, "reaches")
+                && !kept("wren", OTHER, "given")
+                && carry.exists(),
+            "a name left out of either word is taken out, and no word but these two"
+        );
+        // A line with a word this build doesn't know is read as it
+        // reads any, as an end older than `reaches` reads that word:
+        // nothing it knows is lost. It moves each machine to the
+        // other word, and each is kept by the word last said alone:
+        // one that only reaches a quest now isn't kept as given it.
+        let later = json!({"quests": [CHILD], "given": {CHILD: ["wren"]},
+            "reaches": {CHILD: ["osprey"]}, "later": {CHILD: ["gull"]}});
+        let later = serde_json::from_value(json!({ "Shares": later }));
+        maker.hear(later.expect("a line read")).expect("heard");
+        assert!(
+            kept("wren", CHILD, "given") && kept("osprey", CHILD, "reaches"),
+            "a word not known is passed over, and the rest kept as this line says"
+        );
+        assert!(
+            !kept("osprey", CHILD, "given") && !kept("wren", CHILD, "reaches"),
+            "a machine said by the other word now is kept by that one alone"
+        );
+        // A sibling's own word of who reaches a quest is no record.
+        let mut wren = exchange_with(room.clone(), &tern, &hello_of("wren", false), false);
+        let own = shares_saying(&json!({}), &json!({CHILD: ["gull"]}));
+        wren.hear(own).expect("heard");
+        assert!(
+            !kept("gull", CHILD, "reaches") && kept("osprey", CHILD, "reaches"),
+            "it adds and takes nothing"
+        );
+        // A maker too old to say who reaches a quest names none.
+        maker.hear(shares_naming(&given)).expect("heard");
+        assert!(
+            kept("osprey", CHILD, "given")
+                && !kept("osprey", CHILD, "reaches")
+                && !kept("wren", CHILD, "given"),
+            "and none is kept as reaching it, where who was given it is"
+        );
+    }
+
+    // KP0L6A fe123a7c: "what a room does past 256 or 32 is said in
+    // PROTOCOL.md and once in the log, never silently."
+    #[test]
+    fn a_room_keeps_no_more_than_the_most_of_either_word_and_the_log_says_so_once() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = places_in(&dir.path().join("tern"));
+        let (tern, skiff) = (hello_of("tern", false), hello_of("skiff", true));
+        let mut maker = exchange_with(room.clone(), &tern, &skiff, false);
+        let before = crate::lines::said().len();
+        let mut rooms: Vec<String> = (0..MOST_NAMED_GIVEN + 2)
+            .map(|room| format!("room-{room:02}"))
+            .collect();
+        rooms.extend(["../wren", "tern", "skiff"].map(str::to_owned));
+        let nth = |n: usize| format!("QEST-20261201-R{n:05}");
+        let reached: serde_json::Map<String, Value> = (0..MOST_REACHED + 2)
+            .map(|n| (nth(n), json!(["wren"])))
+            .collect();
+        for _ in 0..2 {
+            let said = shares_saying(&Value::Object(reached.clone()), &json!({CHILD: rooms}));
+            maker.hear(said).expect("heard");
+        }
+        let siblings = room.state.join("siblings");
+        let reaching = |name: &str| siblings.join(name).join(CHILD).join("reaches").is_file();
+        let reach = (0..MOST_NAMED_GIVEN + 2)
+            .filter(|room| reaching(&format!("room-{room:02}")))
+            .count();
+        assert!(
+            reach == MOST_NAMED_GIVEN && reaching("room-31") && !reaching("room-32"),
+            "the most a quest are kept as reaching it, the first by name: {reach}"
+        );
+        assert!(
+            !reaching("tern") && !reaching("skiff") && !room.state.join("wren").exists(),
+            "and only machines' mesh names, never this machine nor its maker"
+        );
+        let holders = std::fs::read_dir(siblings.join("wren")).expect("wren's quests");
+        assert!(
+            holders.count() == MOST_REACHED
+                && siblings.join("wren").join(nth(255)).join("given").is_file()
+                && !siblings.join("wren").join(nth(256)).exists(),
+            "the most quests it reaches are kept with their holders, the first by id"
+        );
+        let logged = |words: &str| -> Vec<String> {
+            let said = crate::lines::said();
+            let said = said[before..].iter();
+            said.filter(|line| line.contains(words)).cloned().collect()
+        };
+        let names = logged("of the machines that reach");
+        assert!(
+            names.len() == 1
+                && names[0].contains(CHILD)
+                && names[0].contains("isn't kept whole: 3 are no")
+                && names[0].contains("and 2 are past the 32 a quest"),
+            "the log says once a link which names weren't kept: {names:?}"
+        );
+        let quests = logged("are past the 256 kept, the first by id");
+        assert!(
+            quests.len() == 1 && quests[0].contains("skiff") && quests[0].contains("2 are past"),
+            "and once how many quests weren't: {quests:?}"
         );
     }
 
@@ -30542,7 +31060,7 @@ mod tests {
             json!({"session": session, "addresses": [session.to_uppercase()], "groups": [],
                    "state": "listening", "at": jiff::Timestamp::now().to_string()})
         };
-        let most = stubs::MOST_FROM;
+        let most = stubs::MOST;
         let tides: Vec<String> = (0..most + 3).map(|n| format!("tide{n:03}")).collect();
         for tide in &tides {
             skiff.start_here(tide, lane(tide), true);
@@ -30662,7 +31180,7 @@ mod tests {
             json!({"session": session, "addresses": [session.to_uppercase()], "groups": [],
                    "state": "listening", "at": jiff::Timestamp::now().to_string()})
         };
-        let most = stubs::MOST_FROM;
+        let most = stubs::MOST;
         let tides: Vec<String> = (0..most).map(|n| format!("tide{n:03}")).collect();
         for tide in &tides {
             skiff.start_here(tide, lane(tide), true);
@@ -30717,7 +31235,8 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let most = stubs::MOST_FROM;
         let skiff = Memory::default();
-        let lane = |tide: &str| json!({"session": tide, "addresses": [], "groups": []});
+        let lane =
+            |tide: &str| json!({"session": tide, "addresses": [], "groups": [], "model": "m"});
         for n in 0..most + 3 {
             let tide = format!("tide{n:03}");
             skiff.start_here(&tide, lane(&tide), true);
@@ -30731,7 +31250,11 @@ mod tests {
         };
         // Each leg ends here the last session that waits, so the second
         // opens with one fewer.
-        for (name, worker, gone) in [("lasting", false, "tide066"), ("worker", true, "tide065")] {
+        let nth = |n: usize| format!("tide{n:03}");
+        for (name, worker, gone) in [
+            ("lasting", false, nth(most + 2)),
+            ("worker", true, nth(most + 1)),
+        ] {
             let kept = dir.path().join(name);
             let (near, far) = tokio::io::duplex(1 << 20);
             let _skiff_end =
@@ -30757,18 +31280,28 @@ mod tests {
             );
             // One that ends here as it waits is said ended at once: its
             // end is true whatever the other end turns out to be.
-            skiff.start_here(gone, lane(gone), false);
-            let ends = |session: &'static str| move |frame: &Frame| matches!(frame, Frame::Ended { session: said } if said == session);
-            heard.extend(heard_until(&mut lines, ends(gone)).await);
+            skiff.start_here(&gone, lane(&gone), false);
+            let ends = |session: String| move |frame: &Frame| matches!(frame, Frame::Ended { session: said } if *said == session);
+            heard.extend(heard_until(&mut lines, ends(gone.clone())).await);
             says(&mut far_writing, &[tern_declaring(Some(declares(worker)))]).await;
+            // None was told as who it is alone ahead of that word,
+            // which a lasting machine would keep so over what it held.
+            let cut = |frame: &Frame| matches!(frame, Frame::Presence { body, .. } if body.get("model").is_none());
+            assert!(!heard.iter().any(cut), "a session was told cut: {heard:?}");
             if worker {
-                // Heard to be a worker, it is told the end of the other.
-                heard.extend(heard_until(&mut lines, ends("tide064")).await);
-                assert_eq!(ended(&heard), ["tide065", "tide064"]);
+                // Heard to be a worker that keeps many, it is told the
+                // other as who it is alone, and no end of it.
+                let other = nth(most);
+                let told = move |frame: &Frame| matches!(frame, Frame::Presence { session, .. } if *session == other);
+                heard.extend(heard_until(&mut lines, told).await);
+                assert!(heard.last().is_some_and(cut), "it was told whole");
+                assert_eq!(ended(&heard), [gone]);
             } else {
-                // A lasting machine is told the rest, and no other end.
+                // A lasting machine is told the rest, each whole, and
+                // no other end.
                 heard.extend(heard_until(&mut lines, telling(most + 2)).await);
-                assert_eq!(ended(&heard), ["tide066"], "a lasting machine heard an end");
+                assert_eq!(ended(&heard), [gone], "a lasting machine heard an end");
+                assert!(!heard.iter().any(cut), "a session was told cut: {heard:?}");
             }
         }
     }
@@ -31755,9 +32288,9 @@ mod tests {
     }
 
     /// What skiff tells a room beside it of a quest it doesn't reach.
-    const BESIDE: &str = "skiff answers tern, a machine beside it, for a quest the machine that \
-                          made skiff said tern was given too and skiff shares still, and this \
-                          is none. Ask the machine that gave it";
+    const BESIDE: &str = "skiff answers tern, a machine beside it, for a quest skiff shares \
+                          still that the machine that made skiff said tern was given too or \
+                          reaches, and this is none. Ask the machine that gave it";
 
     // KP0L6A 42c233e0 and 85c30594, toward a quest read on a room while
     // the machine that made it sleeps: a room answered a quest only
@@ -31776,7 +32309,8 @@ mod tests {
         let here = room_holding(&kept, &[BOTH, ALONE, WRENS, STOPPED]);
         let given = json!({BOTH: ["tern"], THEIRS: ["tern"], WRENS: ["wren"], STOPPED: ["tern"]});
         // Its maker serves skiff no THEIRS, so its word of that one
-        // is kept nowhere.
+        // is kept as of a quest skiff reaches; skiff holds none of
+        // it, so it answers nothing.
         maker_says(&here, &[BOTH, ALONE, WRENS, STOPPED], &given);
         here.ledgers().stop(STOPPED).expect("shared no longer");
         let (mut asks, mut lines, mut far_writing, _end) = skiff_beside_tern(&kept, here).await;
@@ -32155,6 +32689,91 @@ mod tests {
         assert!(
             said.len() == 1 && said[0].contains(&format!("{SPOILT}'s ledger can't be read")),
             "the log says which ledger couldn't be read, and of no other: {said:?}"
+        );
+    }
+
+    // KP0L6A a6d71620 and fe123a7c: a room answered a room beside
+    // it only for a quest both were given, so one that reaches the
+    // quest as under one it was given, which the machine that made
+    // both answers it for, read it from that machine alone, and from
+    // nobody while that slept. "A machine named only by `reaches` is
+    // answered nothing it could not read through home today."
+    #[tokio::test]
+    async fn a_room_answers_a_room_beside_it_that_its_maker_says_reaches_the_quest() {
+        const REACHED: &str = "QEST-20261124-REACHD";
+        const AT_HOME: &str = "QEST-20261124-ATHOME";
+        const GIVEN: &str = "QEST-20261124-GIVEN1";
+        const WRENS: &str = "QEST-20261124-WRENS1";
+        const STOPPED: &str = "QEST-20261124-STOPPD";
+        const ABOVE: &str = "QEST-20261124-ABOVE1";
+        const BARE: &str = "QEST-20261124-BARE01";
+        let quests = [REACHED, AT_HOME, GIVEN, WRENS, STOPPED, ABOVE, BARE];
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("skiff");
+        let here = room_holding(&kept, &quests);
+        // Skiff's own copy of two of them keeps its documents home.
+        for quest in [AT_HOME, GIVEN] {
+            let readme = here.quests.join(quest).join("README.md");
+            std::fs::write(readme, "---\ndocuments: home\n---\n# Ours\n").expect("marked");
+        }
+        let (skiff, osprey) = (hello_of("skiff", false), hello_of("osprey", true));
+        let mut maker = exchange_with(here.clone(), &skiff, &osprey, false);
+        let reaches = json!({REACHED: ["tern"], AT_HOME: ["tern"], WRENS: ["wren"],
+            STOPPED: ["tern"], ABOVE: ["tern"], BARE: ["tern"]});
+        let said = json!({"quests": quests, "given": {GIVEN: ["tern"]}, "reaches": reaches});
+        let said: Say = serde_json::from_value(json!({ "Shares": said })).expect("shares");
+        maker.hear(said).expect("heard");
+        // One skiff shares no longer, one it keeps only as the quest
+        // above another, and one whose README it doesn't hold.
+        here.ledgers().stop(STOPPED).expect("shared no longer");
+        let mut above = here.ledgers().hold(ABOVE).expect("its ledger held");
+        above.ledger.above = true;
+        above.keep().expect("kept as one above");
+        std::fs::remove_file(here.quests.join(BARE).join("README.md")).expect("no README");
+        let (mut asks, mut lines, mut far_writing, _end) = skiff_beside_tern(&kept, here).await;
+
+        let answer = beside_asked((&mut lines, &mut far_writing), 1, REACHED).await;
+        assert!(
+            matches!(answer, Some(Ok(Response::Hypha(_)))),
+            "a quest skiff holds, which its maker said tern reaches: {answer:?}"
+        );
+        let asked = |quest: &str| {
+            Some(crate::wire::Request::Hypha {
+                quest: quest.to_owned(),
+                document: None,
+            })
+        };
+        assert_eq!(asks.recv().await, asked(REACHED), "skiff's node is asked");
+        for (ask, quest, why) in [
+            (
+                2,
+                AT_HOME,
+                "one tern only reaches whose copy here keeps its documents home, which the \
+                 machine that made both answers to none that only reaches it",
+            ),
+            (3, WRENS, "one another machine reaches"),
+            (4, STOPPED, "one tern reaches that skiff shares no longer"),
+            (
+                5,
+                ABOVE,
+                "one tern reaches that skiff keeps only as above another",
+            ),
+            (6, BARE, "one tern reaches whose README skiff doesn't hold"),
+        ] {
+            assert_eq!(
+                beside_asked((&mut lines, &mut far_writing), ask, quest).await,
+                Some(Err(BESIDE.to_owned())),
+                "{why}"
+            );
+        }
+        // One tern was given is answered as its node answers any, by
+        // its record alone where it keeps its documents home.
+        let answer = beside_asked((&mut lines, &mut far_writing), 7, GIVEN).await;
+        assert!(matches!(answer, Some(Ok(Response::Hypha(_)))), "{answer:?}");
+        assert_eq!(
+            asks.recv().await,
+            asked(GIVEN),
+            "and the next its node hears is the quest tern was given"
         );
     }
 
@@ -33834,7 +34453,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_worker_keeps_few_of_another_workers_sessions_whatever_it_tells() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let most = stubs::MOST_FROM;
+        let most = stubs::MOST;
         let named = |n: usize| format!("tide{n:03}");
         let skiff_hearing = |name: &str, store: &Memory| {
             let kept = dir.path().join(name);
@@ -33944,7 +34563,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_worker_lets_go_what_it_kept_past_the_few_once_both_are_workers() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let most = stubs::MOST_FROM;
+        let most = stubs::MOST;
         let first: Vec<String> = (0..most).map(|n| format!("tide{n:03}")).collect();
 
         // tern tells three past the most ahead of its machine, as an
@@ -34006,7 +34625,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_link_with_no_have_counts_what_the_last_left_and_a_maker_keeps_all() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let most = stubs::MOST_FROM;
+        let most = stubs::MOST;
         let wave = terns("wave", &[], &[]);
         let ended = Frame::Ended {
             session: "tide000".to_owned(),

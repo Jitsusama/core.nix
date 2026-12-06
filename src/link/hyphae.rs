@@ -29,10 +29,11 @@
 //! given nothing by this machine, so no mark of this machine's own
 //! says what it may read. It is answered by the word of the machine
 //! that made this one ([`reaches_beside`]): for a quest this machine
-//! shares still which that maker said the asker was given too, kept
-//! on this machine's disk as the maker last said it, and never by
-//! the asker's word of itself. So one room reads from another a
-//! quest both hold while the machine that made them can't be
+//! shares still which that maker said the asker was given, or
+//! reaches without being given it, kept on this machine's disk as
+//! the maker last said it, and never by the asker's word of itself.
+//! So one room reads from another a quest both hold, or one under a
+//! quest it was given, while the machine that made them can't be
 //! reached, and the record is as fresh as the maker's last word.
 //! Unlike the marks above, this one says why it couldn't be looked
 //! at, and one this machine last kept with a fault, or whose maker's
@@ -178,7 +179,8 @@ impl Answering {
     /// Answers `asked` as [`Self::answer`] does, for an end that is a
     /// machine beside this one, neither its worker nor made by it:
     /// for a quest it reaches by what the machine that made this one
-    /// said both were given ([`reaches_beside`]), and no other.
+    /// said the asker was given or reaches ([`reaches_beside`]), and
+    /// no other.
     pub(super) fn answer_beside(
         &self,
         hands: Result<(PathBuf, Places), String>,
@@ -481,8 +483,8 @@ enum Reach {
     /// By what this machine gave it ([`reaches`]): its worker, or a
     /// machine it made.
     Given,
-    /// By what the machine that made this one said both were given
-    /// ([`reaches_beside`]): a machine beside it.
+    /// By what the machine that made this one said the other was
+    /// given or reaches ([`reaches_beside`]): a machine beside it.
     Beside,
 }
 
@@ -502,9 +504,9 @@ impl Reach {
         match self {
             Self::Given => unreached(here, other),
             Self::Beside => format!(
-                "{here} answers {other}, a machine beside it, for a quest the machine that \
-                 made {here} said {other} was given too and {here} shares still, and this \
-                 is none. Ask the machine that gave it"
+                "{here} answers {other}, a machine beside it, for a quest {here} shares \
+                 still that the machine that made {here} said {other} was given too or \
+                 reaches, and this is none. Ask the machine that gave it"
             ),
         }
     }
@@ -514,13 +516,22 @@ impl Reach {
 /// `quest`: one this machine shares still in its own right, as
 /// [`reaches`] reads that of a quest given, which the machine that
 /// made this one said `other` was given too
-/// ([`Places::sibling_given`]). That record is the maker's word, kept
-/// on this machine's disk, and never the asker's: a machine named in
-/// it for no quest, or for another, reaches nothing, and nothing
-/// under or above the quest is reached through it. A room given a
-/// quest holds it whole, so the record that the asker was given it
-/// too is all that is weighed; a quest that keeps its documents home
-/// is answered by its record alone, as its node answers any.
+/// ([`Places::sibling_given`]), or reaches without being given it
+/// ([`Places::sibling_reaches`]). That record is the maker's word,
+/// kept on this machine's disk, and never the asker's: a machine
+/// named in it for no quest, or for another, reaches nothing, and
+/// nothing under or above the quest is reached through it. A room
+/// given a quest holds it whole, so the record that the asker was
+/// given it too is all that is weighed; a quest that keeps its
+/// documents home is answered by its record alone, as its node
+/// answers any.
+///
+/// Who reaches a quest is the maker's judgement by [`reaches`],
+/// carried here as it last said it, and this machine adds none. A
+/// machine named only so is answered nothing the maker wouldn't
+/// answer it: none of a quest this machine's own copy marks to keep
+/// its documents home ([`kept_home`]), which the maker answers to no
+/// machine that only reaches it.
 ///
 /// # Errors
 ///
@@ -531,14 +542,16 @@ pub(super) fn reaches_beside(places: &Places, other: &str, quest: &str) -> Resul
     if !is_quest(quest) {
         return Err(Unreached::ByMarks);
     }
-    match places.sibling_given(other, quest) {
-        Ok(true) => {}
-        Ok(false) => return Err(Unreached::ByMarks),
-        Err(error) => {
-            return Err(Unreached::Unread(format!(
-                "the record of which machines were given a quest can't be looked at: {error}"
-            )));
-        }
+    let unread = |error: std::io::Error| {
+        Unreached::Unread(format!(
+            "the record of which machines were given a quest can't be looked at: {error}"
+        ))
+    };
+    if !places.sibling_given(other, quest).map_err(unread)?
+        && (!places.sibling_reaches(other, quest).map_err(unread)?
+            || kept_home(&places.quests, quest))
+    {
+        return Err(Unreached::ByMarks);
     }
     let ledgers = places.ledgers();
     if ledgers.unshared(quest) || !ledgers.shares(quest) {
@@ -686,6 +699,15 @@ pub(super) fn reaches(places: &Places, other: &str, quest: &str) -> Result<(), U
         return Ok(());
     }
     Err(unread.take().map_or(Unreached::ByMarks, Unreached::Unread))
+}
+
+/// Whether `machine` reaches `quest` by this machine's marks
+/// ([`reaches`]), for the share to say to the machines this one made
+/// ([`crate::share::exchange::Exchange::judged_by`]). What can't be
+/// read reaches nothing, and nothing is logged of it here: the ask
+/// that meets the same fault says so.
+pub(super) fn reaches_by_marks(places: &Places, machine: &str, quest: &str) -> bool {
+    reaches(places, machine, quest).is_ok()
 }
 
 /// Whether `ledger` says a worker wrote its quest's README, which is
