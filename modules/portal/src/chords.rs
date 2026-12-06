@@ -71,11 +71,12 @@ pub fn verbs() -> &'static [Verb] {
 mod tests {
     use std::slice::from_ref;
 
+    use alacritty_terminal::term::TermMode;
     use crossterm::event::{Event, KeyCode};
 
     use super::*;
     use crate::modes::{Does, Mode, Modes, Move, Step};
-    use crate::pressed::{CONTROL, NONE, SHIFT, key, pressed};
+    use crate::pressed::{ALT, CONTROL, NONE, SHIFT, key, pressed};
 
     /// Where a key works, as the file says it.
     const CELL: &str = "while the cell has the keys";
@@ -350,7 +351,20 @@ mod tests {
             .into_iter()
             .filter(|listed| listed.verb.is_some())
             .collect();
-        assert_eq!(verbs.len(), super::verbs().len(), "the float lists others");
+        // The float and the line name the verbs as the file lists them,
+        // each by the letter after the leader, in the file's order.
+        let listed: Vec<String> = verbs
+            .iter()
+            .map(|Listed { chord, verb, .. }| {
+                let letter = chord.rsplit(' ').next().unwrap_or_default();
+                format!("{letter} {}", verb.as_deref().unwrap_or_default())
+            })
+            .collect();
+        assert_eq!(
+            crate::verbs::on_a_line(),
+            listed,
+            "the line names other verbs"
+        );
         for Listed {
             chord, keys, verb, ..
         } in &verbs
@@ -365,18 +379,20 @@ mod tests {
     }
 
     /// Every key a keyboard has that a mode could be asked to take: each
-    /// character it types, each letter under Ctrl, and the keys with
-    /// names. A named key is pressed bare: what's held with one makes it
-    /// no other key to the portal but on the way out of a cell, where
-    /// the file says what's held.
+    /// character it types, each of those under Ctrl and under Alt, and
+    /// the keys with names. A named key is pressed bare: what's held
+    /// with one makes it no other key to the portal but on the way out
+    /// of a cell, where the file says what's held.
     fn every_key() -> Vec<Event> {
         let typed = (' '..='~').map(|letter| {
             let held = if letter.is_uppercase() { SHIFT } else { NONE };
             key(KeyCode::Char(letter), held)
         });
-        let controlled = ('a'..='z')
-            .chain([' ', '\\'])
-            .map(|letter| key(KeyCode::Char(letter), CONTROL));
+        let held = [CONTROL, ALT].into_iter().flat_map(|with| {
+            (' '..='~')
+                .filter(|letter| !letter.is_uppercase())
+                .map(move |letter| key(KeyCode::Char(letter), with))
+        });
         let named = [
             KeyCode::Enter,
             KeyCode::Esc,
@@ -395,7 +411,29 @@ mod tests {
             KeyCode::F(1),
         ]
         .map(|code| key(code, NONE));
-        typed.chain(controlled).chain(named).collect()
+        typed.chain(held).chain(named).collect()
+    }
+
+    /// Keys as a cell that asked its terminal for nothing hears them,
+    /// each as that terminal sends it; a key it sends as nothing, as a
+    /// mark held with Ctrl, is heard as nothing.
+    fn sent(keys: &[Event]) -> Vec<Does> {
+        keys.iter()
+            .filter_map(|key| crate::keys::typed(key, TermMode::empty()))
+            .map(Does::Send)
+            .collect()
+    }
+
+    /// A key as the file lists it, where a terminal sends two keys as
+    /// one: without kitty's protocol Ctrl+\ comes as the byte Ctrl+4
+    /// sends too, so the portal reads Ctrl+4 as Ctrl+\ (keys.rs,
+    /// `starts_leaving`) and the file lists the one Joel presses.
+    fn as_listed(pressing: &Event) -> Event {
+        if *pressing == key(KeyCode::Char('4'), CONTROL) {
+            key(KeyCode::Char('\\'), CONTROL)
+        } else {
+            pressing.clone()
+        }
     }
 
     /// The first key of each chord the file lists for one of some places.
@@ -509,7 +547,7 @@ mod tests {
                 let mut modes = line();
                 let did = pressed(&mut modes, from_ref(&pressing));
                 let letter = match &pressing {
-                    Event::Key(key) if !key.modifiers.contains(CONTROL) => match key.code {
+                    Event::Key(key) if [NONE, SHIFT].contains(&key.modifiers) => match key.code {
                         KeyCode::Char(letter) => Some(letter),
                         _ => None,
                     },
@@ -538,15 +576,30 @@ mod tests {
         keyboard.extend(ways_out.iter().flat_map(|keys| keys.iter().cloned()));
         for first in &keyboard {
             let (did, mode) = outcome(Modes::default(), from_ref(first));
-            if ways_out.iter().any(|keys| &keys[0] == first) {
+            let begins: Vec<_> = ways_out
+                .iter()
+                .filter(|keys| keys[0] == as_listed(first))
+                .collect();
+            if !begins.is_empty() {
                 assert_eq!(did, [], "{first:?} begins a way out and reached the cell");
+                // However the terminal sent its first key, the way out
+                // ends as the file lists it.
+                for rest in begins.iter().map(|keys| &keys[1..]) {
+                    let whole: Vec<Event> =
+                        [first.clone()].into_iter().chain(rest.to_vec()).collect();
+                    assert_eq!(
+                        outcome(Modes::default(), &whole),
+                        (vec![], Mode::Normal),
+                        "{whole:?} is a way out and didn't leave the cell"
+                    );
+                }
                 continue;
             }
             assert_eq!(mode, Mode::Cell, "{first:?} is no way out the file lists");
             assert_eq!(
-                did.len(),
-                1,
-                "{first:?} is the cell's, and it heard {did:?}"
+                did,
+                sent(from_ref(first)),
+                "{first:?} is the cell's, and it didn't hear it whole"
             );
             // Whatever follows a key that could begin a way out and
             // didn't end one reaches the cell with it, both whole.
@@ -558,9 +611,9 @@ mod tests {
                 let (did, mode) = outcome(Modes::default(), &both);
                 assert_eq!(mode, Mode::Cell, "{both:?} is no way out the file lists");
                 assert_eq!(
-                    did.len(),
-                    2,
-                    "{both:?} are the cell's, and it heard {did:?}"
+                    did,
+                    sent(&both),
+                    "{both:?} are the cell's, and it didn't hear both whole"
                 );
             }
         }

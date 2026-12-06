@@ -12,6 +12,7 @@ use crate::modes::{Does, Modes};
 pub const NONE: KeyModifiers = KeyModifiers::NONE;
 pub const SHIFT: KeyModifiers = KeyModifiers::SHIFT;
 pub const CONTROL: KeyModifiers = KeyModifiers::CONTROL;
+pub const ALT: KeyModifiers = KeyModifiers::ALT;
 
 pub fn key(code: KeyCode, modifiers: KeyModifiers) -> Event {
     Event::Key(KeyEvent::new(code, modifiers))

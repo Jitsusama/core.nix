@@ -604,6 +604,9 @@ impl Modes {
             return vec![];
         };
         let control = key.modifiers == KeyModifiers::CONTROL;
+        // A letter is typed held with nothing but Shift, as the finder
+        // types one: held with more it's a key the line doesn't list.
+        let typing = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
         match key.code {
             KeyCode::Esc => self.mode = Mode::Normal,
             KeyCode::Char('c') if control => self.mode = Mode::Normal,
@@ -632,7 +635,7 @@ impl Modes {
                 self.note = Some(parts(&[&unknown, ":q closes"]));
                 return vec![];
             }
-            KeyCode::Char(letter) if !control => typed.push(letter),
+            KeyCode::Char(letter) if typing => typed.push(letter),
             _ => {}
         }
         self.note = match &self.mode {
@@ -1678,6 +1681,15 @@ mod tests {
             modes.take(&letter('g'), TermMode::empty(), late),
             [],
             "a g long after another went to the top"
+        );
+        // And no less: a second g as the wait ends is still the pair,
+        // which a wait read from the list's shorter one wouldn't be.
+        let mut modes = normal();
+        assert_eq!(modes.take(&letter('g'), TermMode::empty(), now), []);
+        assert_eq!(
+            modes.take(&letter('g'), TermMode::empty(), now + language::wait()),
+            [Does::Scroll(Move::Top)],
+            "a g within his timeoutlen of another didn't go to the top"
         );
     }
 
