@@ -16,6 +16,7 @@ use crate::findings::Entry;
 use crate::owe::{self, Owed};
 
 pub mod shown;
+mod worse;
 
 pub use shown::{held_to_a_fix, hold_forgotten_by, hold_holder};
 
@@ -1489,7 +1490,9 @@ fn close_the_answered(
 /// instead once a day, its worst alone, and a pain by its hearer. Each is
 /// owed once while open, and asked at most once in the day it was given,
 /// though one whose measure names a new owner moves to it and is asked of
-/// it at once, at most once a day (`moving`). An hour newly wakes at most
+/// it at once, at most once a day (`moving`), and an open ask of Joel
+/// slowed is told again once an hour reads worse than any its owner was
+/// told of (`worse`). An hour newly wakes at most
 /// [`WOKEN_HOURLY`] owners of the cells' lines (`waiting`).
 /// Unless `asking` says so, no one is asked of a miss or of a cite for a
 /// time told Joel, and an ask about one still open closes; the card
@@ -1555,6 +1558,9 @@ pub fn file_asking(
     let mut told = Vec::new();
     for (m, one) in filings {
         let Some((heard, owner_moved)) = heard_or_moved(ledger, &one, &mut moves, now) else {
+            // An ask still open is asked nothing more, but for one told
+            // again once an hour reads worse than any its owner heard of.
+            told.extend(worse::told(ledger, m, &one, date, now));
             continue;
         };
         if waits.contains(&one.key) {
@@ -1587,6 +1593,7 @@ pub fn file_asking(
         // it within the day, beside what it names now, asked now.
         if let Some(e) = ledger.iter_mut().rev().find(|e| e.open && e.key == key) {
             e.red = red(m, rank(m) == Some(0));
+            e.most_told = worse::kept(m);
             e.names = heard;
             e.names
                 .extend(one.names.into_iter().map(|name| (name, now)));

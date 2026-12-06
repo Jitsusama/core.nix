@@ -745,20 +745,23 @@ impl Guard {
     /// and writes it, telling none if the write fails. The pass goes on
     /// whatever the write did: a disk too full for the status file is the
     /// one most in need of its pass, and saying so is only a courtesy. A
-    /// pass newly told is journalled as started too, and a journal that
-    /// can't be written is told of as the pass goes on.
+    /// pass is journalled as started at its first telling, and a journal
+    /// that can't be written is told of as the pass goes on.
     pub(super) fn tell_passing(&mut self, tick: &Tick, path: &Path, band: Band, why: Why) {
-        let told = self
+        let since = self
             .passing
             .as_ref()
             .filter(|passing| passing.path == path)
-            .map(|passing| passing.since);
-        let since = told.unwrap_or_else(wall_now);
-        if told.is_none() {
+            .map_or_else(wall_now, |passing| passing.since);
+        // Known apart from the telling, which a status unwritten ends, as
+        // does another disk's pass run between this one's survey and its
+        // judging, and either journalled its start twice.
+        if self.started.insert(path.to_owned()) {
             let line = Line::Start {
                 // As its own line is, so the journal, sorted by time,
                 // keeps the start before it.
                 at: tick.wall,
+                began: since,
                 band,
                 path: path.to_owned(),
                 why: why.word(),

@@ -43,6 +43,7 @@ import "Order.js" as Order
 
 Provider {
     id: provider
+    searchedThrough: ready
 
     what: "capture"
 

@@ -386,11 +386,15 @@ or launchd, and [`home.nix`][2] the account's.
   store's garbage and its dedupe of the store read too, and journal no
   read yet. On 25 November the account's guard read
   15.4 GB of the disk in 24 minutes, and no line said which walk it was.
-  A pass journals a `start` line too as it begins, its survey or its
-  judging, with its disk, band and what set it going: on 6 December one
-  surveyed and judged for 18 minutes, and nothing said it was at work
-  until it ended. One with no pass line after it was cut short, or its
-  disk needed no pass once surveyed.
+  A pass journals a `start` line too, once, as its survey begins, or its
+  judging when another disk's survey served it, with its disk, band and
+  what set it going: on 6 December one surveyed and judged for 18
+  minutes, and nothing said it was at work until it ended. It's sorted
+  by its step's time, as its pass line is, and its `began` says when it
+  truly began, as `disk-guard journal` does. One with no pass line after
+  it was cut short, or its disk needed no pass once surveyed. Reading
+  what producers watch comes before any start, so a step held there
+  journals nothing.
   Judged reads beside the line's end: a pass
   that ended `exhausted` having judged none had nothing due, and one that
   judged some and freed nothing kept or failed all it judged, which its

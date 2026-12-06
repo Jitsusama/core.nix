@@ -195,6 +195,9 @@ pub struct Guard {
     /// The pass at work, while one is, so the status each beat writes
     /// again says so.
     passing: Option<Passing>,
+    /// The disks whose passes this step journalled as started and has not
+    /// yet journalled as ended, so each pass journals its start once.
+    started: BTreeSet<PathBuf>,
     saved_at: Option<f64>,
     /// The refusal of a save last told of, while saves are refused, so
     /// one isn't told again at every step until it changes or ends.

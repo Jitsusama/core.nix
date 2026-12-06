@@ -428,6 +428,20 @@ fn clock(at: i64, offset_s: i64) -> String {
     format!("{:02}:{:02}", minutes / 60, minutes % 60)
 }
 
+/// When a pain was, as its line says it. His words said out of the void
+/// alone have a misses line, so theirs is the time whole, as that line is
+/// stamped: `test --miss` refuses a time of day two misses share, and on
+/// 6 December an owner asked of 13:25 couldn't tell its own of the two
+/// there. A stall, or what he said in the void, has no line to name, so
+/// it keeps his time of day.
+fn when(pain: &Heard, offset_s: i64) -> String {
+    if super::stalled::is(pain) || pain.void {
+        clock(pain.at, offset_s)
+    } else {
+        super::missed::stamp(pain.at, offset_s)
+    }
+}
+
 /// What a session's log named, as a send can carry it: a control
 /// character, which no send's arguments can hold and which would fail the
 /// whole finding with every other pain in it, said as a space.
@@ -530,8 +544,8 @@ pub fn finding_held(
     if pains.iter().any(|pain| !stall(pain) && !pain.void) {
         said.push_str(
             " If it was no hurt, say why with pain-points test --miss AT --none \"why\", AT \
-             being its misses line's time; that closes it, and Joel reads the why on \
-             cadence's card.",
+             being its time whole, as said here; that closes it, and Joel reads the why \
+             on cadence's card.",
         );
     }
     if pains.iter().any(|pain| !stall(pain) && pain.void) {
@@ -606,7 +620,7 @@ fn line(n: usize, pain: &Heard, to: &str, cells: &BTreeMap<String, Cell>, offset
     format!(
         "\n{}. {}, {}{to}, {}: {}.{again}",
         n + 1,
-        clock(pain.at, offset_s),
+        when(pain, offset_s),
         place(pain, cells),
         pain.kinds.join(", "),
         // A stall is the listener's own account, not his words to quote.

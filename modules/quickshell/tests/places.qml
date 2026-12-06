@@ -1,9 +1,9 @@
 // Where Reopen Them All puts each session back, run in Qt's own JavaScript
 // engine, the one the shell runs it in, and how fast it may go. The
 // `reopening-finds-each-screen` check copies modules/quickshell/Places.js,
-// Reopening.js, GivingBack.js and Viewers.js beside this file and runs
-// `qml -platform offscreen places.qml`. Each case is one a boot or a
-// dock can make: the same monitor on another connector, a screen gone, and
+// Reopening.js, GivingBack.js, Viewers.js and SessionLines.js beside this
+// file and runs `qml -platform offscreen places.qml`. Each case is one a
+// boot or a dock can make: the same monitor on another connector, a screen gone, and
 // a place kept before screens were named by what they are. Long because
 // every case runs in the one engine the check starts, so splitting it
 // would start that engine again for each part, and its cases share the
@@ -12,6 +12,7 @@ import QtQuick
 import "GivingBack.js" as GivingBack
 import "Places.js" as Places
 import "Reopening.js" as Reopening
+import "SessionLines.js" as SessionLines
 import "Viewers.js" as Viewers
 
 QtObject {
@@ -1287,30 +1288,84 @@ QtObject {
                 === "\u{1F600}".repeat(piece.length / 2))], [[40, 114], true]);
         // A record's env passes on its plain fence alone, and says what it
         // leaves out quoted, so a name holding a line end can't forge a line.
-        const again = Viewers.startedAgain("A1", { PI_SANDBOX: "fence", PI_SPAWNER: "a b",
+        const again = SessionLines.startedAgain("A1", { PI_SANDBOX: "fence", PI_SPAWNER: "a b",
             "X\nsessions: A2 opened": "1" }, ["PI_SANDBOX", "PI_SPAWNER"], 80);
         expect("a record's env passes on its plain fence alone", again.kept,
             ["PI_SANDBOX=fence"]);
         expect("and says what it left out in one line, quoted",
             [again.said.includes("\n"), again.said.includes("\"PI_SPAWNER\""),
                 again.said.includes("\"X\\nsessions: A2 opened\"")], [false, true, true]);
-        expect("and none when it has none", Viewers.startedAgain("A1", null, [], 80),
+        expect("and none when it has none", SessionLines.startedAgain("A1", null, [], 80),
             { kept: [], said: "" });
         expect("and none when it gave none, nor when it passes on all it had",
-            [Viewers.startedAgain("A1", undefined, [], 80),
-                Viewers.startedAgain("A1", { PI_SANDBOX: "fence" }, ["PI_SANDBOX"], 80)],
+            [SessionLines.startedAgain("A1", undefined, [], 80),
+                SessionLines.startedAgain("A1", { PI_SANDBOX: "fence" }, ["PI_SANDBOX"], 80)],
             [{ kept: [], said: "" }, { kept: ["PI_SANDBOX=fence"], said: "" }]);
         expect("its line says it whole", again.said, "sessions: A1 started without "
             + "\"PI_SPAWNER\", \"X\\nsessions: A2 opened\" from its record, since only "
             + "PI_SANDBOX and PI_SPAWNER, each a plain word, are passed on");
         // An env that's no object names only itself, said as its JSON, so
-        // one shaped to throw on its toString can't wedge the asks after it.
+        // one shaped to throw on its toString can't wedge the asks after it;
+        // it can't say what fence it ran under, so it comes back strict.
         const shaped = ["X\nsessions: A2 opened", ["PI_SANDBOX"],
-            [JSON.parse('{"toString":0}')]].map(env => Viewers.startedAgain("A1", env,
+            [JSON.parse('{"toString":0}')]].map(env => SessionLines.startedAgain("A1", env,
             ["PI_SANDBOX"], 80));
-        expect("an env that's no object passes nothing on, said in one line",
+        expect("an env that's no object passes only the strict fence on, said in one line",
             shaped.map(one => [one.kept, one.said.includes("\n")]),
-            [[[], false], [[], false], [[], false]]);
+            [[["PI_SANDBOX=strict"], false], [["PI_SANDBOX=strict"], false],
+                [["PI_SANDBOX=strict"], false]]);
+        expect("and says so whole", shaped[1].said, "sessions: A1 started without "
+            + "\"[\\\"PI_SANDBOX\\\"]\" from its record, since only PI_SANDBOX, each a plain "
+            + "word, are passed on; it starts under the strict fence, as its record's env "
+            + "can't say its fence");
+        // The fence comes back as the harness ran it, never looser: fence
+        // and strict as they are, trimmed as it trims them; off, which no
+        // pi is started with, left out; any other string, which it read as
+        // the fence, the fence; a value that's no string, which no process's
+        // environment holds, and an env that's no object, strict.
+        const fenceOf = value => SessionLines.startedAgain("A1", { PI_SANDBOX: value },
+            ["PI_SANDBOX", "PI_SPAWNER"], 80).kept;
+        expect("a record's fence comes back as the harness ran it",
+            ["fence", "strict", " strict ", "off", " off", "none", "Strict", "fence x", "",
+                null, 0, true, ["none"], JSON.parse('{"toString":0}')].map(fenceOf),
+            [["PI_SANDBOX=fence"], ["PI_SANDBOX=strict"], ["PI_SANDBOX=strict"], [], [],
+                ["PI_SANDBOX=fence"], ["PI_SANDBOX=fence"], ["PI_SANDBOX=fence"],
+                ["PI_SANDBOX=fence"], ["PI_SANDBOX=strict"], ["PI_SANDBOX=strict"],
+                ["PI_SANDBOX=strict"], ["PI_SANDBOX=strict"], ["PI_SANDBOX=strict"]]);
+        // The harness trims by ECMAScript's own white space; Qt's engine's
+        // trim may take more (U+0085 among them), and an off it made of a
+        // value the harness read as the fence would bring that session back
+        // with none.
+        expect("and trims as the harness does, not as this engine might",
+            ["off\u0085", "\u0085off", "strict\u0085", "\u200boff", "\ufeffstrict\u3000",
+                "\u2028off\u00a0", "\u180estrict", "\u2000\u205fstrict\u202f\u1680"]
+                .map(fenceOf),
+            [["PI_SANDBOX=fence"], ["PI_SANDBOX=fence"], ["PI_SANDBOX=fence"],
+                ["PI_SANDBOX=fence"], ["PI_SANDBOX=strict"], [], ["PI_SANDBOX=fence"],
+                ["PI_SANDBOX=strict"]]);
+        expect("and strict for an env that's no object, whatever its shape",
+            [["PI_SANDBOX=fence"], "PI_SANDBOX=fence", "PI_SANDBOX", "", true, 0].map(env =>
+                SessionLines.startedAgain("A1", env, ["PI_SANDBOX"], 80).kept),
+            [["PI_SANDBOX=strict"], ["PI_SANDBOX=strict"], ["PI_SANDBOX=strict"],
+                ["PI_SANDBOX=strict"], ["PI_SANDBOX=strict"], ["PI_SANDBOX=strict"]]);
+        expect("and nothing of a fence when the record names none, or none is passed on",
+            [SessionLines.startedAgain("A1", { PI_SPAWNER: "on" }, ["PI_SANDBOX", "PI_SPAWNER"],
+                80), SessionLines.startedAgain("A1", { PI_SANDBOX: "a b" }, [], 80),
+                SessionLines.startedAgain("A1", "PI_SANDBOX=fence", [], 80)],
+            [{ kept: ["PI_SPAWNER=on"], said: "" }, { kept: [], said: "sessions: A1 started "
+                + "without \"PI_SANDBOX\" from its record, since none of it is passed on" },
+                { kept: [], said: "sessions: A1 started without \"PI_SANDBOX=fence\" from its "
+                + "record, since none of it is passed on" }]);
+        expect("and the others kept beside it, in the order passed",
+            SessionLines.startedAgain("A1", { PI_SPAWNER: "on", PI_SANDBOX: "fence x" },
+                ["PI_SANDBOX", "PI_SPAWNER"], 80).kept, ["PI_SANDBOX=fence", "PI_SPAWNER=on"]);
+        expect("and each fence that came back otherwise says how, whole",
+            ["off", "fence x\nsessions: forged"].map(value => SessionLines.startedAgain("A1",
+                { PI_SANDBOX: value }, ["PI_SANDBOX"], 80).said),
+            ["sessions: A1 starts as a fresh session would, since PI_SANDBOX=off is never what "
+                + "one is started with",
+                "sessions: A1 starts under the fence, as the harness read its PI_SANDBOX, "
+                    + "\"fence x\\nsessions: forged\""]);
         expect("and names itself as its JSON", shaped.map(one => one.said.split(" without ")[1]
             .split(" from ")[0]), ["\"X\\nsessions: A2 opened\"",
             "\"[\\\"PI_SANDBOX\\\"]\"", "\"[{\\\"toString\\\":0}]\""]);
@@ -1318,11 +1373,11 @@ QtObject {
         for (let name = 0; name < 2000; name++)
             many[`N${name}`] = "a b";
         expect("a record of many names says the first five and how many more",
-            Viewers.startedAgain("A1", many, [], 80).said.split(" from ")[0],
+            SessionLines.startedAgain("A1", many, [], 80).said.split(" from ")[0],
             "sessions: A1 started without \"N0\", \"N1\", \"N2\", \"N3\", \"N4\" "
                 + "and 1995 more");
         expect("and an id that's no plain word quoted",
-            Viewers.startedAgain("a\nb", { X: "1" }, [], 80).said.split(" started ")[0],
+            SessionLines.startedAgain("a\nb", { X: "1" }, [], 80).said.split(" started ")[0],
             "sessions: \"a\\nb\"");
         // Every mark the journal escapes, one by one, is said escaped and
         // reads back as it was; a pair drawn as a letter stays whole, as do
@@ -1428,19 +1483,27 @@ QtObject {
         for (let name = 0; name < 6; name++)
             fenced[`N${name}`] = "a b";
         fenced.PI_SANDBOX = "fence x";
+        fenced.PI_SPAWNER = "a b";
+        const strictly = SessionLines.startedAgain("A1", fenced, ["PI_SANDBOX", "PI_SPAWNER"],
+            80);
         expect("a passed-on name left out is said ahead of the others' count",
-            Viewers.startedAgain("A1", fenced, ["PI_SANDBOX"], 80).said.split(" from ")[0],
-            "sessions: A1 started without \"PI_SANDBOX\", \"N0\", \"N1\", \"N2\", \"N3\", "
+            strictly.said.split(" from ")[0],
+            "sessions: A1 started without \"PI_SPAWNER\", \"N0\", \"N1\", \"N2\", \"N3\", "
                 + "\"N4\" and 1 more");
+        // A fence that came back otherwise is said after what was left out.
+        expect("and the fence after it, in the same line", [strictly.kept,
+            strictly.said.endsWith("are passed on; it starts under the fence, as the harness "
+                + "read its PI_SANDBOX, \"fence x\"")], [["PI_SANDBOX=fence"], true]);
         const five = { N0: "a b", N1: "a b", N2: "a b", N3: "a b", N4: "a b" };
         expect("five left out are all said, with no count",
-            Viewers.startedAgain("A1", five, [], 80).said.split(" from ")[0],
+            SessionLines.startedAgain("A1", five, [], 80).said.split(" from ")[0],
             "sessions: A1 started without \"N0\", \"N1\", \"N2\", \"N3\", \"N4\"");
         // Marks from outside the escaped ranges' own list: those that draw
         // as nothing are escaped, and the spaces and dashes beside them,
-        // and a selector's form of a letter, stay whole.
+        // and an emoji's or a symbol's form, stay whole.
         const hidden = ["\u206a", "\u206f", "\u034f", "\u115f", "\u1160", "\u17b4", "\u17b5",
-            "\u180b", "\u180d", "\u180f", "\u3164", "\uffa0", "\ufff0", "\ufff8", "\u{E0100}",
+            "\u180b", "\u180c", "\u180d", "\u180f", "\u3164", "\uffa0", "\ufff0", "\ufff8",
+            "\u{E0100}",
             "\u{E01EF}", "\u{E0FFF}", "\u{E1000}", "\u{EFFFF}", "\u{1D173}", "\u{1D17A}",
             "\u{1BCA0}", "\u{1BCA3}"];
         expect("a mark that draws as nothing is escaped, past the tags too",
@@ -1449,7 +1512,7 @@ QtObject {
                 return told.split("").some(unit => mark.includes(unit))
                     || JSON.parse(told) !== `a${mark}b`;
             }).map(mark => mark.codePointAt(0).toString(16)), []);
-        const seen = ["\u200a", "\u2010", "\u202f", "\u205f", "\u3000", "\ufe0f", "\u{1D172}",
+        const seen = ["\u200a", "\u2010", "\u202f", "\u205f", "\u3000", "\u{1D172}",
             "\u{1D17B}", "\u034e", "\u0350", "\u115e", "\u1161", "\u17b3", "\u17b6", "\u180a",
             "\u1810", "\u3163", "\u3165", "\uff9f", "\uffa1", "\uffef", "\u{DFFFF}", "\u{F0000}",
             "\u{1BC9F}", "\u{1BCA4}", "\u007e", "\u00a0", "\u00ac", "\u00ae", "\u2027", "\u2070",
@@ -1458,9 +1521,122 @@ QtObject {
             seen.filter(mark => !Viewers.wordsSaid(`a${mark}b`, 80).includes(mark))
                 .map(mark => mark.codePointAt(0).toString(16)), []);
         expect("a selector after the one it changes stays, and one opening or after one goes",
-            [Viewers.wordsSaid("a\ufe0f\ufe0e\ufe00b", 80), Viewers.wordsSaid("\ufe0fa", 80),
-                Viewers.wordsSaid("\ufe10\ufdff\ufe10\ufe10", 80)],
-            ["\"a\ufe0f\\ufe0e\\ufe00b\"", "\"\\ufe0fa\"", "\"\ufe10\ufdff\ufe10\ufe10\""]);
+            [Viewers.wordsSaid("\u2764\ufe0f\ufe0e\ufe00b", 80), Viewers.wordsSaid("\ufe0fa", 80),
+                Viewers.wordsSaid("\ufe10\ufdff\ufe10\ufe10", 80),
+                Viewers.wordsSaid("\ud83d\ude00\ufe0f", 80)],
+            ["\"\u2764\ufe0f\\ufe0e\\ufe00b\"", "\"\\ufe0fa\"",
+                "\"\ufe10\ufdff\ufe10\ufe10\"", "\"\ud83d\ude00\ufe0f\""]);
+        // No letter below U+2000 takes a form, so a selector behind one,
+        // or behind a mark escaped as its digits (by a class or one by one),
+        // is escaped. Only behind a unit from U+2000 on, or the copyright and
+        // registered signs, does the first of a run stay whole, so a
+        // lookalike letter below it or a no-break space carries none.
+        expect("a selector behind a letter below U+2000, a digit or an escaped mark goes",
+            ["\ufeff\ufe0f", "\ud800\ufe0f", "\udb40\udc41\ufe0f"]
+                .map(words => Viewers.wordsSaid(words, 80)),
+            ["\"\\ufeff\\ufe0f\"", "\"\\ud800\\ufe0f\"", "\"\\udb40\\udc41\\ufe0f\""]);
+        // Past U+2000 a letter keeps the first of a run as a symbol does,
+        // as chosen: CJK's ideographs take forms, and no table of bases is
+        // kept, so a fullwidth or astral lookalike keeps one too.
+        expect("and the first behind a letter past U+2000 stays, as chosen",
+            ["\uff41\ufe0f\ufe0e", "\ud835\udc1a\ufe0f", "\u8fbb\ufe00"]
+                .map(words => Viewers.wordsSaid(words, 80)),
+            ["\"\uff41\ufe0f\\ufe0e\"", "\"\ud835\udc1a\ufe0f\"", "\"\u8fbb\ufe00\""]);
+        expect("and the same behind an ASCII letter, a digit or a mark below it",
+            [Viewers.wordsSaid("a\ufe0fb\ufe0e", 80), Viewers.wordsSaid("1\ufe03", 80),
+                Viewers.wordsSaid("\u200b\ufe0f", 80), Viewers.wordsSaid("\u007f\ufe0f", 80),
+                Viewers.wordsSaid("\u00a1\ufe0f", 80), Viewers.wordsSaid("\u00e9\ufe0f", 80),
+                Viewers.wordsSaid("\u00a0\ufe0f", 80), Viewers.wordsSaid("\u0430\ufe0f", 80),
+                Viewers.wordsSaid("\u1fff\ufe0f", 80)],
+            ["\"a\\ufe0fb\\ufe0e\"", "\"1\\ufe03\"", "\"\\u200b\\ufe0f\"",
+                "\"\\u007f\\ufe0f\"", "\"\u00a1\\ufe0f\"", "\"\u00e9\\ufe0f\"",
+                "\"\u00a0\\ufe0f\"", "\"\u0430\\ufe0f\"", "\"\u1fff\\ufe0f\""]);
+        expect("and the first behind a symbol stays, the signs among them",
+            ["\u00a9\ufe0f", "\u00ae\ufe0f", "\u2000\ufe0f", "\u2122\ufe0f"]
+                .map(words => Viewers.wordsSaid(words, 80)),
+            ["\"\u00a9\ufe0f\"", "\"\u00ae\ufe0f\"", "\"\u2000\ufe0f\"", "\"\u2122\ufe0f\""]);
+        // The session lines whose words come from outside, each whole as
+        // Sessions.qml says it: a line end in a word stays in its line, and
+        // an id past shown is cut.
+        const outside = "x\nsessions: forged";
+        const longId = "a".repeat(81);
+        expect("each session line from outside words keeps them in it",
+            [SessionLines.realmUnnamed(outside, 80),
+                SessionLines.folderGone(longId, outside, 80, 512),
+                SessionLines.presenceStale(longId, outside, 80),
+                SessionLines.causeUnknown(longId, outside, 80),
+                SessionLines.causeHeardAgain(longId, 80),
+                ...SessionLines.leftOff(["a/b", outside], 80),
+                ...SessionLines.noLongerLeftOff([outside], 80),
+                SessionLines.wantBellRung(outside, outside, 80),
+                SessionLines.placeUntold(longId, [], 80),
+                SessionLines.viewerGivenUp(longId, "no sessions kitty took it", 80),
+                SessionLines.realmUnnamed(longId, 80),
+                ...SessionLines.leftOff([longId, longId], 80),
+                ...SessionLines.noLongerLeftOff([longId], 80),
+                SessionLines.wantBellRung(longId, longId, 80)]
+                .filter(line => line.includes("\n") || line.includes(longId)), []);
+        // Each whole, so a builder that drops its word, says another's or
+        // swaps its two bounds is seen: a folder past the id's 80 is said
+        // whole up to the folder's own.
+        const heldWord = "\"x\\nsessions: forged\"";
+        const cut = `"${"a".repeat(20)}"..."${"a".repeat(57)}"`;
+        const folder = `/${"a".repeat(99)}`;
+        const addresses = Array.from({ length: 25 }, (unused, at) => `s-${at}`);
+        expect("and says each as the journal's readers read it",
+            [SessionLines.realmUnnamed(outside, 80),
+                SessionLines.folderGone(longId, folder, 80, 512),
+                SessionLines.folderGone("x", "/a", 80, 512),
+                SessionLines.presenceStale(longId, outside, 80),
+                SessionLines.presenceStale("s-1", "h", 80),
+                SessionLines.causeUnknown(longId, outside, 80),
+                SessionLines.causeHeardAgain(outside, 80),
+                ...SessionLines.leftOff(["a/b", outside], 80),
+                ...SessionLines.noLongerLeftOff([outside], 80),
+                SessionLines.wantBellRung(outside, outside, 80),
+                SessionLines.wantBellRung("a/b", null, 80),
+                SessionLines.wantBellRung("a/b", undefined, 80),
+                SessionLines.wantBellRung("a/b", "ask", 80),
+                SessionLines.viewerGivenUp(outside, "no sessions kitty took it", 80),
+                SessionLines.placeUntold(outside, [null, 92, 93], 80),
+                SessionLines.placeUntold("s-1", [], 80)],
+            [`sessions: the realm file says ${heldWord}, which names no realm, so sessions start `
+                + "unheld",
+                `sessions: ${cut} not reopened, since its folder, "${folder}", is gone`,
+                "sessions: x not reopened, since its folder, \"/a\", is gone",
+                `sessions: ${cut}'s hosted presence is stale, since ${heldWord} doesn't list it, `
+                    + "so it's reopened",
+                "sessions: s-1's hosted presence is stale, since h doesn't list it, so it's "
+                    + "reopened",
+                `sessions: ${cut}'s give-up gave a cause it doesn't know, ${heldWord}, so it's `
+                    + "taken as untaken",
+                `sessions: ${heldWord}'s give-up heard again without its cause, taken once`,
+                `sessions: left off what waits on Joel, out of his reach: "a/b" ${heldWord}`,
+                `sessions: no longer left off what waits on Joel: ${heldWord}`,
+                `sessions: rang the want bell for ${heldWord} (${heldWord})`,
+                "sessions: rang the want bell for \"a/b\" (a want)",
+                "sessions: rang the want bell for \"a/b\" (a want)",
+                "sessions: rang the want bell for \"a/b\" (ask)",
+                `sessions: ${heldWord}'s viewer waited on no more, as no sessions kitty took it`,
+                `sessions: ${heldWord}'s place not told focused as its wait ended, behind an empty `
+                    + "workspace and window 92 and window 93",
+                "sessions: s-1's place not told focused as its wait ended"]);
+        // Every address is said, twenty to a line, so none past the
+        // twentieth is only a count; one line says no part.
+        const offLine = "sessions: left off what waits on Joel, out of his reach: ";
+        const backLine = "sessions: no longer left off what waits on Joel: ";
+        expect("and says every address left off or back, twenty to a line",
+            [SessionLines.leftOff(addresses, 80), SessionLines.noLongerLeftOff(addresses, 80),
+                SessionLines.leftOff(addresses.slice(0, 20), 80),
+                SessionLines.noLongerLeftOff(addresses.slice(0, 21), 80),
+                SessionLines.leftOff([], 80)],
+            [[`${offLine}${addresses.slice(0, 20).join(" ")} (1 of 2)`,
+                `${offLine}${addresses.slice(20).join(" ")} (2 of 2)`],
+                [`${backLine}${addresses.slice(0, 20).join(" ")} (1 of 2)`,
+                    `${backLine}${addresses.slice(20).join(" ")} (2 of 2)`],
+                [`${offLine}${addresses.slice(0, 20).join(" ")}`],
+                [`${backLine}${addresses.slice(0, 20).join(" ")} (1 of 2)`,
+                    `${backLine}s-20 (2 of 2)`], []]);
         expect("a plain id is said bare up to shown, and cut past it",
             [Viewers.idSaid("a".repeat(80), 80), Viewers.idSaid("a".repeat(81), 80)],
             ["a".repeat(80), `"${"a".repeat(20)}"..."${"a".repeat(57)}"`]);

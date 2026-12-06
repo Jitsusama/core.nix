@@ -251,6 +251,7 @@ pub fn file(ledger: &mut Vec<Entry>, owed: Owed, evidence: String, date: &str, n
         moved: None,
         said_past: None,
         shown: Shown::default(),
+        most_told: None,
     });
 }
 

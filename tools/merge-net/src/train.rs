@@ -96,6 +96,7 @@ macro_rules! say {
 
 mod apart;
 mod beside;
+mod elsewhere;
 mod excused;
 mod flaky;
 mod gated;
@@ -653,7 +654,17 @@ pub fn fell_said(head: &str) -> Option<String> {
 /// Do to the right of way of the train under `root` what a run that
 /// `ended` so does, saying so in the train's log.
 fn way(root: &Path, ended: &Ended) {
+    let checkout = checkout_in(root);
+    way_by(root, ended, &|arguments| run_git(&checkout, arguments));
+}
+
+/// As `way`, the run's ref on the remote following the same way out
+/// through `git`.
+fn way_by(root: &Path, ended: &Ended, git: &dyn Fn(&[&str]) -> Result<String, String>) {
     if let Some(said) = right_of_way::follow(root, ended, crate::state::now()) {
+        say!("merge-net: {said}");
+    }
+    if let Some(said) = elsewhere::follow(root, ended, git) {
         say!("merge-net: {said}");
     }
 }
@@ -814,6 +825,7 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
     let mut waits = pulls::Waits::new();
     let ask = |rider: &Rider| pulls::asked_of(&slug, rider);
     let mut flakes = flaky::Flakes::default();
+    let mut unsaid = Unsaid::by(&crate::state::now, &std::thread::sleep);
     loop {
         if falls_again(&root) {
             say!("merge-net: a fall left no trace, so the train starts no run until one is kept");
@@ -846,10 +858,8 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
             }
             continue;
         }
-        let (base, done) = cut_on_main(&root, &git, &turn.takes)?;
-        if done.merged.is_empty() {
-            continue;
-        }
+        let cut = cut_for_a_run(&root, &git, &turn, &mut unsaid, &mut splitting)?;
+        let Some((base, done)) = cut else { continue };
         let candidate = git(&["rev-parse", "HEAD"])?;
         let log = folder(&root).join(format!("{candidate}.log"));
         let began = crate::state::now();
@@ -879,7 +889,7 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
                 continue;
             }
             Gated::Unsent => {
-                after_unsent(&root, &candidate, &log, &run, &mut splitting);
+                after_unsent(&root, &git, &candidate, &log, &run, &mut splitting);
                 continue;
             }
         }
@@ -966,26 +976,142 @@ fn this_run(
     }
 }
 
+/// Since when the train couldn't say on the remote that it runs, by
+/// the clock `now`, and how it waits before it tries again: both
+/// given, so a case steps the one and counts the other.
+struct Unsaid<'a> {
+    since: Option<u64>,
+    now: &'a dyn Fn() -> u64,
+    pause: &'a dyn Fn(Duration),
+}
+
+impl<'a> Unsaid<'a> {
+    /// A train that has said each run so far.
+    fn by(now: &'a dyn Fn() -> u64, pause: &'a dyn Fn(Duration)) -> Self {
+        let since = None;
+        Self { since, now, pause }
+    }
+}
+
+/// As `cut_on_main` for `turn`, where the cut gives the train under
+/// `root` a run: None where it merged no rider, the ref put up for
+/// it taken back (`unsays`), and where the train couldn't say on
+/// the remote that it runs. It then pauses and tries
+/// again, until that has lasted as long as candidates may go untaken
+/// (`UNTAKEN_FOR`): a remote that refuses the ref for good would
+/// otherwise keep its riders aboard for good, each told to push
+/// nothing. Then every rider the turn knew falls with the reason,
+/// those a search left out of this cut too, which tells each asker.
+/// The right of way is given back and `splitting` starts afresh, as
+/// after any run that ends with every rider fallen for a cause not
+/// its own. The wait is counted afresh after that, and after each
+/// cut. It is the time since the first failure, as the wait for a
+/// builder is (`Splitting::untaken`): a hold between two tries
+/// counts toward it.
+fn cut_for_a_run(
+    root: &Path,
+    git: &dyn Fn(&[&str]) -> Result<String, String>,
+    turn: &Turn,
+    unsaid: &mut Unsaid,
+    splitting: &mut Splitting,
+) -> Result<Option<(String, Cut)>, String> {
+    let now = (unsaid.now)();
+    let why = match cut_on_main(root, git, &turn.takes, now)? {
+        OnMain::Cut(base, done) => {
+            unsaid.since = None;
+            if done.merged.is_empty() {
+                unsays(root, git);
+                return Ok(None);
+            }
+            return Ok(Some((base, done)));
+        }
+        OnMain::Unsaid(why) => why,
+    };
+    if now.saturating_sub(*unsaid.since.get_or_insert(now)) < UNTAKEN_FOR {
+        say!(
+            "merge-net: the train cuts nothing, as it couldn't say on the remote that it \
+             runs ({why}); it tries again after a pause"
+        );
+        (unsaid.pause)(UNTAKEN_PAUSE);
+        return Ok(None);
+    }
+    let why = format!(
+        "the train couldn't say on the remote that it runs for {} minutes, the last time as \
+         {why}, and it cuts no candidate another checkout can't hear of",
+        UNTAKEN_FOR / 60
+    );
+    say!("merge-net: {why}, so its riders fall and it gives back the right of way");
+    for rider in &turn.known {
+        let _ = fall(root, &rider.head, &why, Fell::of(&turn.known));
+    }
+    // The ref a miss left up is taken back through the same git: a
+    // remote that still refuses keeps it, said with its command.
+    way_by(root, &Ended::Otherwise, git);
+    unsaid.since = None;
+    *splitting = Splitting::default();
+    Ok(None)
+}
+
+/// Take back through `git` the ref the train under `root` put up
+/// for a run that didn't follow its cut, or that ended with its
+/// candidate untaken: it says a run to every other checkout that
+/// this state folder knows nothing of. Not where the train holds
+/// the right of way, given after a miss to keep main still for its
+/// next run: the ref stays up with it, as it did after the miss.
+fn unsays(root: &Path, git: &dyn Fn(&[&str]) -> Result<String, String>) {
+    if right_of_way::holds(root, crate::state::now()).is_some() {
+        return;
+    }
+    if let Some(said) = elsewhere::take_back(root, git) {
+        say!("merge-net: {said}");
+    }
+}
+
+/// What cutting on main gave: main's head and the cut, or why the
+/// train cut nothing, as it couldn't say on the remote that it runs.
+#[derive(Debug)]
+enum OnMain {
+    Cut(String, Cut),
+    Unsaid(String),
+}
+
 /// Fetch main and cut a candidate of `mergings` on it, through `git`,
-/// those that conflict falling: main's head and the cut.
+/// those that conflict falling. The run is said on the remote first,
+/// as one begun `now`,
+/// for every other room (`elsewhere`), and a train that can't say so
+/// cuts nothing.
 fn cut_on_main(
     root: &Path,
     git: &dyn Fn(&[&str]) -> Result<String, String>,
     mergings: &[Merging],
-) -> Result<(String, Cut), String> {
+    now: u64,
+) -> Result<OnMain, String> {
     git(&["fetch", "--quiet", "origin", "main"])?;
     let base = git(&["rev-parse", "refs/remotes/origin/main"])?;
+    if let Err(why) = elsewhere::put_up(root, git, &base, now) {
+        return Ok(OnMain::Unsaid(why));
+    }
     let done = cut(git, &base, mergings)?;
     fall_conflicting(root, git, mergings, &done.conflicted, &base);
-    Ok((base, done))
+    Ok(OnMain::Cut(base, done))
 }
 
 /// After the candidate `candidate` of `run`'s merged riders, its words in
 /// `log`, went to no builder: the run ends, and the train stays in its
 /// ride rather than waiting for a ready, since a rider is told it needn't
 /// ask again.
-fn after_unsent(root: &Path, candidate: &str, log: &Path, run: &Run, splitting: &mut Splitting) {
+/// The ref that said the run is taken back through `git`, unless the
+/// train holds the right of way.
+fn after_unsent(
+    root: &Path,
+    git: &dyn Fn(&[&str]) -> Result<String, String>,
+    candidate: &str,
+    log: &Path,
+    run: &Run,
+    splitting: &mut Splitting,
+) {
     right_of_way::run_ends(root);
+    unsays(root, git);
     let now = crate::state::now();
     if unsent(root, candidate, log, run, splitting, now) {
         std::thread::sleep(UNTAKEN_PAUSE);
@@ -1419,18 +1545,25 @@ fn slug_of(url: &str) -> String {
 
 /// The bound a fetch is run under, as a call to GitHub is: git gives
 /// one none, and a link that stalls would hold the train, between its
-/// own merges where it fetches to judge what moved main.
+/// own merges where it fetches to judge what moved main. A push and a
+/// listing of the remote's refs reach the same link, so each is run
+/// under it too.
 const FETCH_WITHIN: [&str; 4] = ["timeout", "-k", "5", "120"];
 
-/// The bound git is run under for `arguments`: a fetch's, and none
-/// for a word that reaches no remote, or for a clone, which may take
-/// as long as the repository is large.
+/// The bound git is run under for `arguments`: a fetch's, for each
+/// word that reaches the remote, and none for one that reaches none,
+/// or for a clone, which may take as long as the repository is large.
 fn within(arguments: &[&str]) -> &'static [&'static str] {
     match arguments.first() {
-        Some(&"fetch") => &FETCH_WITHIN,
+        Some(&("fetch" | "push" | "ls-remote")) => &FETCH_WITHIN,
         _ => &[],
     }
 }
+
+/// What is said of a word of git's stopped at its bound, which a
+/// reader holds a failure to: one stopped may have reached the
+/// remote, where one git itself failed did not.
+const STOPPED: &str = "gave no answer in time and was stopped";
 
 /// What git says in `folder`, or why it failed.
 fn run_git(folder: &Path, arguments: &[&str]) -> Result<String, String> {
@@ -1456,10 +1589,7 @@ fn run_git_within(within: &[&str], folder: &Path, arguments: &[&str]) -> Result<
     if ran.status.success() {
         Ok(String::from_utf8_lossy(&ran.stdout).trim().to_owned())
     } else if stopped {
-        Err(format!(
-            "git {}: gave no answer in time and was stopped",
-            arguments.join(" ")
-        ))
+        Err(format!("git {}: {STOPPED}", arguments.join(" ")))
     } else {
         Err(format!(
             "git {}: {}",

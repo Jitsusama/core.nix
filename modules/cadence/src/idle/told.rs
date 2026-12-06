@@ -291,8 +291,9 @@ fn stretch<'de, D: Deserializer<'de>>(from: D) -> Result<Option<(i64, i64)>, D::
 }
 
 /// Reads the sessions a line named, or none where they are of another
-/// shape than a list of names: lost, each is named once more, where
-/// read strictly they emptied all that is kept beside them.
+/// shape than a list of names: lost, each is named once more and none
+/// called new (see `cant_read`), where read strictly they emptied all
+/// that is kept beside them.
 fn names<'de, D: Deserializer<'de>>(from: D) -> Result<BTreeSet<String>, D::Error> {
     let read = serde_json::Value::deserialize(from)?;
     Ok(BTreeSet::deserialize(read).unwrap_or_default())
@@ -354,9 +355,12 @@ pub struct Told {
     pub unlisted: Option<(i64, i64)>,
     /// While any session kept above has a presence that is there and
     /// can't be read: the first tick to find one so, and the last to
-    /// tell the journal, in seconds; none once a tick that listed the
-    /// folder finds none. Said as `unlisted` is, as it begins and once
-    /// a day it lasts (see `cant_read`).
+    /// tell the journal of the stretch as begun or as a day older, in
+    /// seconds; none once a tick that listed the folder finds none.
+    /// Said as `unlisted` is, as it begins and once a day it lasts (see
+    /// `cant_read`). A line between those, of a session not yet said,
+    /// leaves the second moment as it found it: moved by each, a
+    /// session a day put the daily line off for good.
     #[serde(
         default,
         deserialize_with = "stretch",
@@ -368,7 +372,10 @@ pub struct Told {
     /// unreadable beside them is said at that tick and once, not at
     /// the stretch's next day: one file unreadable for good kept the
     /// stretch open, and a whole mesh that stopped reading inside it
-    /// was said a day late.
+    /// was said a day late. Emptied with the stretch and begun anew at
+    /// each daily line, so it holds a day's names at most; one said
+    /// and kept no longer stays in it till then, so a presence that
+    /// comes and goes is said once a day, not at each tick it goes.
     #[serde(
         default,
         deserialize_with = "names",
@@ -599,7 +606,10 @@ impl Told {
     /// quiet, where a tick that read none once said so, and one file
     /// unreadable for good kept its session's wake with no line to
     /// find it by. A tick that couldn't list the folder leaves the
-    /// stretch as it found it, and never calls this.
+    /// stretch as it found it, and never calls this. A stretch kept
+    /// with no session said, as a list of another shape leaves it (see
+    /// `names`), is said plainly at its first tick: nothing kept says
+    /// which of them a line spoke of, so none is called new.
     fn cant_read(&mut self, held: &[String], now: i64) {
         if held.is_empty() {
             self.unreadable = None;
@@ -609,9 +619,10 @@ impl Told {
         let (fresh, said): (Vec<&String>, Vec<&String>) = held
             .iter()
             .partition(|session| !self.unreadable_said.contains(*session));
-        let (since, due) = match (due_since(self.unreadable, now), self.unreadable) {
-            (Some(since), _) => (since, true),
-            (None, Some((since, _))) if !fresh.is_empty() => (since.min(now), false),
+        let nameless = self.unreadable.is_some() && self.unreadable_said.is_empty();
+        let (since, last) = match (due_since(self.unreadable, now), self.unreadable) {
+            (Some(since), _) => (since, None),
+            (None, Some((since, last))) if !fresh.is_empty() => (since.min(now), Some(last)),
             (None, _) => return,
         };
         let count = held.len();
@@ -621,13 +632,16 @@ impl Told {
             .map(|session| plain(session.as_str()))
             .collect();
         let names = named(&each);
-        let whom = if fresh.is_empty() || since == now {
+        let whom = if fresh.is_empty() || since == now || nameless {
             format!("({names})")
         } else {
-            format!("({names}; the first {} not said before)", fresh.len())
+            format!(
+                "({names}; {} of them not said before, named first)",
+                fresh.len()
+            )
         };
-        self.unreadable = Some((since, now));
-        if due {
+        self.unreadable = Some((since, last.unwrap_or(now)));
+        if last.is_none() {
             self.unreadable_said.clear();
         }
         self.unreadable_said.extend(held.iter().cloned());

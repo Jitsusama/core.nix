@@ -285,23 +285,30 @@ QtObject {
         check(failures, "and the selection among them as well", named(emoji, 1000), "0 1000");
         check(failures, "rows not said alike are each weighed", named(["", undefined, ""], -1),
             "0 1 2");
-        check(failures, "a run begins again after another row",
-            named(["emoji", "emoji", "", "emoji", "copy", "copy", "emoji"], -1), "0 2 3 4 6");
+        // Joel's unread notices, alike in few ways and each among the
+        // others, were each weighed as a run of one (2026-12-06).
+        check(failures, "rows alike are weighed once though others stand between them",
+            named(["emoji", "emoji", "", "emoji", "copy", "copy", "emoji"], -1), "0 2 4");
+        // A word is its source's own, so rows of two sources that number
+        // their kinds alike never take each other's keys.
+        check(failures, "rows of two sources numbered alike are each weighed",
+            named(["notice:1", "start-new-work:1", "notice:1", "start-new-work:1", "1"], -1),
+            "0 1 4");
         check(failures, "an empty list weighs none", named([], -1), "");
         // A backspace back to Emoji's whole list weighed every row again,
         // though the list was the one shown before (2026-11-11).
         const mixed = ["emoji", "emoji", "", "emoji", "copy", "copy", "emoji", "emoji"]
             .map((like, at) => ({ name: `${at}`, keysAlike: like }));
         const at = Pacing.weighedAt(mixed);
-        // Each row whose kind differs from the one before it, and the
-        // selection, walked as the foot first walked them.
-        const walked = picked => mixed.filter((row, place) => row === picked
-            || row.keysAlike === "" || row.keysAlike !== mixed[place - 1]?.keysAlike);
+        // Each row that's the first of its kind, and the selection,
+        // walked as the foot first walked them.
+        const walked = picked => mixed.filter((row, place) => row === picked || row.keysAlike === ""
+            || mixed.findIndex(one => one.keysAlike === row.keysAlike) === place);
         const kept = [null].concat(mixed).every(picked => Pacing.weighedWith(mixed, at, picked)
             .map(row => row.name).join(" ") === walked(picked).map(row => row.name).join(" "));
         check(failures, "where rows are weighed is kept whatever is selected", kept, true);
         check(failures, "and the selection goes in its place",
-            Pacing.weighedWith(mixed, at, mixed[5]).map(row => row.name).join(" "), "0 2 3 4 5 6");
+            Pacing.weighedWith(mixed, at, mixed[5]).map(row => row.name).join(" "), "0 2 4 5");
     }
 
     // Going home and back weighed every one of Windows' rows again on each
