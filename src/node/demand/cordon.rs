@@ -350,8 +350,8 @@ mod tests {
         // By hand: with the machine it names unsaid, this leg fails.
         let said = said_of_it();
         assert!(
-            matches!(&said[..], [one] if one.contains("cordon.json names osprey, so new work \
-                goes there only where no other machine takes it")),
+            matches!(&said[..], [one] if one.contains("cordon.json names osprey, to be given \
+                new work only where no other machine takes it")),
             "which machine it cordons is said once, read as often: {said:?}"
         );
 
@@ -390,6 +390,124 @@ mod tests {
             !cordoned(&none, now, "osprey") && said_of_it().len() == 2,
             "a node given no file cordons none and says nothing of one"
         );
+        // Council 000009: nothing held this. By hand: with a first read
+        // said whatever it finds, this leg fails.
+        let fresh = Cordon::at(Some(file));
+        assert!(
+            !cordoned(&fresh, now, "osprey")
+                && !cordoned(&fresh, now, "osprey")
+                && said_of_it().len() == 2,
+            "a file that names none from its first read is nothing to say: {:?}",
+            said_of_it()
+        );
+    }
+
+    // Council 000009 on the reader: the journal said a machine cordoned
+    // wherever the file named one, though the node gives nothing to its
+    // own machine, to a name no machine heard goes by, or to a machine
+    // that said nothing of itself, so whoever read it to see a cordon
+    // take saw one that hadn't. And the bound on the node's own machine
+    // was the caller's, which passed it none, where every bound is this
+    // file's to keep.
+    #[test]
+    fn a_cordon_given_over_the_machines_heard_says_once_where_it_lands_on_none() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("cordon.json");
+        let now = pinned_now();
+        written(&file, now, &["osprey"]);
+        let given = Given {
+            cordon: Some(file.clone()),
+            ..Given::default()
+        };
+        let demand = Demand::of(given, "work");
+        let carrying = |machines: &[facts::Machine]| -> Vec<String> {
+            let carry = machines.iter().filter(|one| !cordons(one).is_empty());
+            carry.map(|one| one.name.clone()).collect()
+        };
+
+        let mut machines = [declaring("osprey"), declaring("wren")];
+        for _ in 0..2 {
+            demand.cordon_over(now, "skiff", &mut machines);
+        }
+        assert_eq!(carrying(&machines), ["osprey"], "the one named carries it");
+        assert_eq!(
+            (
+                said_of_it().len(),
+                said_times("names osprey, to be given new work")
+            ),
+            (1, 1),
+            "and where it lands there is no more to say: {:?}",
+            said_of_it()
+        );
+
+        // By hand: with the taint given to the node's own machine where
+        // a caller passes it, or its own unsaid, this leg fails.
+        let mut machines = [declaring("osprey"), declaring("wren")];
+        for _ in 0..2 {
+            demand.cordon_over(now, "osprey", &mut machines);
+        }
+        assert!(
+            carrying(&machines).is_empty(),
+            "the node's own machine is never given it, whoever passes it"
+        );
+        assert_eq!(
+            said_times("names osprey, this node's own machine, which it never cordons"),
+            1,
+            "which the journal says once: {:?}",
+            said_of_it()
+        );
+
+        // By hand: with a name no machine goes by left unsaid, this leg
+        // fails.
+        let mut machines = [declaring("wren")];
+        for _ in 0..2 {
+            demand.cordon_over(now, "skiff", &mut machines);
+        }
+        assert!(carrying(&machines).is_empty(), "no other is given it");
+        assert_eq!(
+            said_times("names osprey, and no machine heard here goes by that name"),
+            1,
+            "a name no machine heard goes by is said once: {:?}",
+            said_of_it()
+        );
+
+        // By hand: with a machine that said nothing of itself left
+        // unsaid, this leg fails.
+        let mut machines = [heard("osprey"), declaring("wren")];
+        for _ in 0..2 {
+            demand.cordon_over(now, "skiff", &mut machines);
+        }
+        assert!(
+            carrying(&machines).is_empty() && machines[0].declared.is_none(),
+            "a machine that said nothing of itself is passed over"
+        );
+        assert_eq!(
+            said_times("names osprey, which has said nothing of itself here"),
+            1,
+            "and that is said once: {:?}",
+            said_of_it()
+        );
+
+        // By hand: with its landing after all left unsaid, the journal's
+        // last word stays that it cordons none, and this leg fails.
+        let mut machines = [declaring("osprey")];
+        for _ in 0..2 {
+            demand.cordon_over(now, "skiff", &mut machines);
+        }
+        assert_eq!(
+            carrying(&machines),
+            ["osprey"],
+            "heard saying itself, it is"
+        );
+        assert_eq!(
+            (
+                said_times("names osprey, which is cordoned now"),
+                said_of_it().len()
+            ),
+            (1, 5),
+            "which is said once, and nothing else was: {:?}",
+            said_of_it()
+        );
     }
 
     // KP0L6A's third bound: a file naming more than one machine gives
@@ -421,7 +539,7 @@ mod tests {
             .filter(|line| line.contains("so it cordons no machine"))
             .collect();
         assert!(
-            matches!(&refused[..], [one] if one.contains("names 2 machines")
+            matches!(&refused[..], [one] if one.contains("names more than one machine")
                 && one.contains("cordon.json")
                 && !one.contains("osprey")
                 && !one.contains("wren")),
@@ -440,6 +558,33 @@ mod tests {
             said_times("is read again and names wren"),
             1,
             "and that it is read again is said once: {:?}",
+            said_of_it()
+        );
+
+        // Council 000009: nothing reached this. By hand: with a file
+        // read again that names none said as a cordon lifted, this leg
+        // fails.
+        written(&file, now, &["osprey", "wren", "tern"]);
+        assert!(!cordoned(&cordon, now, "osprey"), "three named, none is");
+        assert_eq!(
+            said_times("names more than one machine"),
+            2,
+            "said again as it comes again, as two or as three: {:?}",
+            said_of_it()
+        );
+        written(&file, now, &[]);
+        assert!(
+            !cordoned(&cordon, now, "osprey") && !cordoned(&cordon, now, "wren"),
+            "then none named, none is"
+        );
+        assert_eq!(
+            (
+                said_times("is read again and names no machine"),
+                said_times("names no machine now")
+            ),
+            (1, 0),
+            "a file read again that names none is said so once, and as no cordon \
+             lifted: {:?}",
             said_of_it()
         );
     }
@@ -551,6 +696,21 @@ mod tests {
             "and that it is gone is said once: {:?}",
             said_of_it()
         );
+
+        // Council 000009: nothing held this. By hand: with a link
+        // pointing nowhere taken as a file gone, this leg fails.
+        let unread = said_times("can't be read");
+        std::os::unix::fs::symlink(dir.path().join("nowhere"), &file).expect("a link");
+        assert!(
+            !cordoned(&cordon, now, "osprey") && !cordoned(&cordon, now, "osprey"),
+            "a link pointing nowhere cordons none"
+        );
+        assert_eq!(
+            (said_times("can't be read"), said_times("isn't there")),
+            (unread + 1, 1),
+            "and is said once as a file that can't be read, never as one gone: {:?}",
+            said_of_it()
+        );
     }
 
     // DU4LUY's council on the first shape (2026-12-06): nothing held
@@ -574,17 +734,40 @@ mod tests {
             "a file saying more than the node reads still cordons"
         );
 
-        // By hand: with any `v` read as 1, this leg fails.
-        let newer = json!({"v": 2, "at": at, "cordoned": ["osprey"]});
-        holding(&file, &newer.to_string());
-        assert!(
-            !cordoned(&cordon, now, "osprey") && !cordoned(&cordon, now, "osprey"),
-            "a file of another `v` gives nothing"
-        );
+        // Council 000009: a `v` 2 file was only ever tried with a `v` 1
+        // body. By hand: with `v` read with the rest, one of another
+        // body is said broken, and this leg fails.
+        let other = json!({"v": 2, "cordoned": {"osprey": true}});
+        holding(&file, &other.to_string());
+        assert!(!cordoned(&cordon, now, "osprey"), "another `v`, nothing");
         assert_eq!(
-            said_times("is of a shape this node doesn't read, v 2"),
-            1,
-            "said once: {:?}",
+            (
+                said_times("is of a `v` this node doesn't read"),
+                said_times("doesn't read as a cordon")
+            ),
+            (1, 0),
+            "one of another `v` is told from one that is broken, whatever else \
+             it holds: {:?}",
+            said_of_it()
+        );
+
+        // By hand: with any `v` read as 1, this leg fails. Which `v` is
+        // the file's word and isn't said, so a file counting upward is
+        // one reason said once.
+        holding(&file, &more.to_string());
+        assert!(cordoned(&cordon, now, "osprey"), "read again, it cordons");
+        for v in [2, 3, 4] {
+            let newer = json!({"v": v, "at": at, "cordoned": ["osprey"]});
+            holding(&file, &newer.to_string());
+            assert!(
+                !cordoned(&cordon, now, "osprey"),
+                "a file of another `v` gives nothing"
+            );
+        }
+        assert_eq!(
+            said_times("is of a `v` this node doesn't read"),
+            2,
+            "said once each time it comes, whatever `v` it says: {:?}",
             said_of_it()
         );
 
@@ -601,25 +784,56 @@ mod tests {
                 "one that doesn't read as a cordon gives nothing: {said}"
             );
         }
+        // Council 000009: this counted one or more, which held nothing
+        // of once. By hand: with where the reader stopped said, each of
+        // the four is its own line, and this leg fails.
         assert!(
-            said_times("doesn't read as a cordon") >= 1 && said_times("hunter2") == 0,
-            "and why is said in the node's own words, with none of the file's: {:?}",
+            said_times("doesn't read as a cordon") == 1 && said_times("hunter2") == 0,
+            "and why is said once, in the node's own words, with none of the \
+             file's: {:?}",
             said_of_it()
         );
 
-        // By hand: with the name the file gives said as it stands, its
-        // controls with it, this leg fails.
-        let bell = json!({"v": 1, "at": at, "cordoned": ["os\u{7}\u{1b}[2Jprey"]});
-        holding(&file, &bell.to_string());
-        let _ = cordon.read(now);
+        // Council 000009: the leg here before held only that the journal
+        // escapes each line it is given, which `lines::say` does for
+        // every line, so it passed whatever this file did with the name.
+        // What is this file's to keep is that the one word of the
+        // file's it says is a machine's name and nothing else. By hand:
+        // with any word taken as a name, this leg fails.
+        let long = "a".repeat(65);
+        for name in [
+            "os\u{7}\u{1b}[2Jprey",
+            "",
+            long.as_str(),
+            "os prey",
+            "tern, so it cordons no machine; the taints file /etc/x is read",
+        ] {
+            let odd = json!({"v": 1, "at": at, "cordoned": [name]});
+            holding(&file, &odd.to_string());
+            let mut machine = declaring(name);
+            cordon.read(now).give(&mut machine);
+            assert!(
+                cordons(&machine).is_empty(),
+                "a word that is no machine's name cordons none: {name:?}"
+            );
+        }
         let said = said_of_it();
         assert!(
-            said.last()
-                .is_some_and(|line| line.contains("is read again and names os"))
-                && !said.iter().any(|line| line.chars().any(char::is_control)),
-            "the one word of the file's it says, the machine's name, is said with \
-             its controls escaped: {said:?}"
+            said_times("names what is no machine's name") == 1
+                && !said
+                    .iter()
+                    .any(|line| line.contains("[2J") || line.contains("/etc/x")),
+            "said once, with none of the word itself: {said:?}"
         );
+        let longest = "a".repeat(64);
+        for name in [longest.as_str(), "os_prey.local-2"] {
+            let plain = json!({"v": 1, "at": at, "cordoned": [name]});
+            holding(&file, &plain.to_string());
+            assert!(
+                cordoned(&cordon, now, name),
+                "letters, digits, `-`, `_` and `.`, to 64 bytes, name a machine: {name}"
+            );
+        }
 
         // By hand: with a file of any length read, this leg fails.
         let fits = json!({"v": 1, "at": at, "cordoned": ["osprey"]}).to_string();

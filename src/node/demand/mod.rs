@@ -254,6 +254,18 @@ impl Demand {
         self.lock().runs.get(machine).copied().unwrap_or(0)
     }
 
+    /// Stands in, for the tests alone, till the cordon is given over the
+    /// machines heard in one call that knows the node's own: gives each
+    /// what [`Self::cordoned`] names, the node's own among them.
+    #[cfg(test)]
+    pub fn cordon_over(&self, now: jiff::Timestamp, own: &str, others: &mut [facts::Machine]) {
+        let _ = own;
+        let cordoned = self.cordoned(now);
+        for one in others {
+            cordoned.give(one);
+        }
+    }
+
     fn lock(&self) -> std::sync::MutexGuard<'_, Kept> {
         // A panic while holding the lock leaves the marks as they were
         // before the change that panicked, so carrying on with them is

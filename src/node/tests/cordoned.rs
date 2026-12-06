@@ -12,6 +12,11 @@ use crate::placement::CORDONED;
 fn given_a_cordon(dir: &Path, cordon: &Path) -> Shared<Memory> {
     let mut given = bare("/nowhere/steer".into(), None);
     given.book = Book::at(dir.join("made.jsonl")).of_realm("work");
+    // Skiff says something of itself, if nothing in particular, so a
+    // taint given it would have a word to ride on.
+    let declared = json!({"reach": [], "outlives": [], "costs_money": false, "taints": []});
+    fs::write(dir.join("declared.json"), declared.to_string()).expect("written");
+    given.declared = dir.join("declared.json");
     given.demand = demand::Given {
         cordon: Some(cordon.to_owned()),
         ..demand::Given::default()
@@ -133,7 +138,7 @@ fn a_cordoned_machine_takes_no_new_work_while_another_heard_with_room_fits() {
     }
     let said = crate::lines::said();
     let named = |name: &str| {
-        let words = format!("cordon.json names {name}, so new work goes there only");
+        let words = format!("cordon.json names {name}, to be given new work only");
         said.iter().filter(|line| line.contains(&words)).count()
     };
     assert_eq!(
@@ -147,9 +152,11 @@ fn a_cordoned_machine_takes_no_new_work_while_another_heard_with_room_fits() {
 // only for work no machine takes ([`Shared::placed`]), and a start goes
 // to the cloud instead only where it is placed past a machine's room, so
 // work only the cordoned machine fits must be placed there, neither
-// pending nor refused nor past its room.
+// pending nor refused nor past its room. Council 000009: this holds
+// the decision a make follows from and asks no provider, which its
+// name said it did, so it is named for what it holds.
 #[test]
-fn work_only_a_cordoned_machine_fits_goes_to_it_with_no_make_and_no_refusal() {
+fn work_only_a_cordoned_machine_fits_is_placed_on_it_and_not_past_its_room() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let cordon = dir.path().join("cordon.json");
     let shared = given_a_cordon(dir.path(), &cordon);
@@ -210,13 +217,27 @@ fn work_only_a_cordoned_machine_fits_goes_to_it_with_no_make_and_no_refusal() {
     // By hand: with the taint given to this node's own machine where
     // the file names it, this leg fails. A start asked on the machine
     // a packer cordons is that machine's own node's to place, and it
-    // lands there as before.
+    // lands there as before. Council 000009: skiff said nothing of
+    // itself here, so no taint could have been given it and the leg
+    // held nothing; and the journal said skiff cordoned all the while.
     cordon_naming(&cordon, &["skiff"]);
+    let _ = shared.machines();
     let known = shared.machines();
     assert!(
-        known.first().is_some_and(|here| here.name == "skiff")
+        known
+            .first()
+            .is_some_and(|here| here.name == "skiff" && here.declared.is_some())
             && !known.iter().any(carries_the_cordon),
         "a node whose own machine the file names cordons none: its own is weighed \
          as it says itself"
+    );
+    // By hand: with the node's own name kept from the cordon, the
+    // journal says no machine heard goes by it, and this leg fails.
+    let said = crate::lines::said();
+    let own = "names skiff, this node's own machine, which it never cordons";
+    assert_eq!(
+        said.iter().filter(|line| line.contains(own)).count(),
+        1,
+        "which its journal says once, weighed as often: {said:?}"
     );
 }
