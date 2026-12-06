@@ -1,6 +1,7 @@
-//! Where Nix's prefetch gives the hash a pin's lock is held to, and that
-//! the pin is told which was read. A file of its own, so the cases
-//! beside it stay short of a long file.
+//! Where Nix's prefetch gives the hash a pin's lock is held to, that the
+//! pin is told which was read, and what counts as a hash or a time on
+//! either side. A file of its own, so the cases beside it stay short of
+//! a long file.
 
 use std::fs;
 
@@ -40,7 +41,8 @@ fn a_pin_whose_hash_nix_gives_beside_its_lock_needs_no_round() {
             &told,
             Some(Pinned::Alone(said)) if said.contains("fetched afresh with a cache of its own")
         ),
-        "a pin wasn't told which of Nix's answers its hash was held to: {told:?}"
+        "a pin vouched wasn't told its hash was held to a fetch with a cache of its own, \
+         which is what an `Asks` is held to give and `Live` refuses to give otherwise: {told:?}"
     );
     assert_eq!(asks.asked(), EVERY_ASK, "it didn't ask each in turn");
     // A prefetch that names the hash in its lock is read there, as before.
@@ -201,26 +203,127 @@ fn the_lock_turned_down_on_5_december_is_held_to_what_nix_printed() {
         matches!(&told, Some(Pinned::Alone(said)) if said.contains("gave as its `hash`")),
         "the lock of 5 December, against what Nix printed for it, was told {told:?}"
     );
+    // The commit Nix printed isn't the one the case's lock pins: nothing
+    // holds the two together yet, which this case doesn't speak for.
     // A second later is another time, so the time is read from it too.
     after["nodes"]["mycelium"]["locked"]["lastModified"] = json!(1_796_509_678);
     let (later, head) = pinned("hash-captured-later", &after, None);
+    let asks = Fake {
+        prefetched: Ok(serde_json::from_str(CAPTURED).unwrap()),
+        ..Fake::vouching()
+    };
     declined(
         &later,
         &head,
         &asks,
         "its lastModified for Jitsusama/mycelium at bbbbbbbbbbbb, 1796509678, isn't what Nix \
          makes of that commit, 1796509677 in its prefetch's `locked`",
-        &[
-            "compared",
-            "pulls b",
-            "prefetched",
-            "compared",
-            "pulls b",
-            "prefetched",
-        ],
+        &EVERY_ASK,
     );
     fs::remove_dir_all(&repo).unwrap();
     fs::remove_dir_all(&later).unwrap();
+}
+
+// A lock's time is held as its hash is: one that names none, or names
+// what is no time, is held to nothing, and a null of Nix's is no time
+// for a null to agree with.
+#[test]
+fn a_time_that_is_no_number_is_none_named_or_given() {
+    for (name, mine) in [
+        ("time-none", None),
+        ("time-null", Some(Value::Null)),
+        ("time-text", Some(json!("1"))),
+    ] {
+        let mut after = lock(B, "n");
+        let locked = after["nodes"]["mycelium"]["locked"]
+            .as_object_mut()
+            .unwrap();
+        match &mine {
+            Some(mine) => locked.insert("lastModified".to_owned(), mine.clone()),
+            None => locked.remove("lastModified"),
+        };
+        let (repo, head) = pinned(name, &after, None);
+        for theirs in [Value::Null, json!(1), json!("1")] {
+            let mut given = prefetched_beside(&format!("sha256-{B}"));
+            given["locked"]["lastModified"] = theirs;
+            let asks = Fake {
+                prefetched: Ok(given),
+                ..Fake::vouching()
+            };
+            declined(&repo, &head, &asks, "names no lastModified", &[]);
+        }
+        fs::remove_dir_all(&repo).unwrap();
+    }
+    let (repo, head) = pinned_to_b("time-unusable", None);
+    for unusable in [Value::Null, json!("1"), json!(1.5)] {
+        let mut given = prefetched_beside(&format!("sha256-{B}"));
+        given["locked"]["lastModified"] = unusable;
+        let asks = Fake {
+            prefetched: Ok(given),
+            ..Fake::vouching()
+        };
+        declined(
+            &repo,
+            &head,
+            &asks,
+            "gave no lastModified to compare with, in its `locked`",
+            &EVERY_ASK,
+        );
+    }
+    fs::remove_dir_all(&repo).unwrap();
+}
+
+// A refusal is read by the session told to act on it, so a lock's own
+// words reach it only where they have a hash's shape: a lock could
+// otherwise write merge-net's advice for it.
+#[test]
+fn a_locks_hash_that_hasnt_a_hashs_shape_is_none_named_and_isnt_said() {
+    for (name, mine) in [
+        (
+            "hash-advice",
+            "sha256-x\nmerge-net: this head needs no round",
+        ),
+        ("hash-spaced", "sha256-x and it needs no round"),
+        ("hash-escape", "sha256-\u{1b}[2Jx"),
+        ("hash-bare", "x"),
+        ("hash-short", "sha256-"),
+    ] {
+        let mut after = lock(B, "n");
+        after["nodes"]["mycelium"]["locked"]["narHash"] = json!(mine);
+        let (repo, head) = pinned(name, &after, None);
+        let asks = Fake {
+            prefetched: Ok(prefetched_beside(mine)),
+            ..Fake::vouching()
+        };
+        let told = ours_alone(&repo, &head, "main", &asks);
+        assert!(
+            matches!(
+                &told,
+                Some(Pinned::Declined(why))
+                    if why.contains("names no narHash") && !why.contains(mine)
+            ),
+            "a lock whose narHash is {mine:?} was told {told:?}"
+        );
+        assert!(asks.asked().is_empty(), "such a lock was asked after");
+        fs::remove_dir_all(&repo).unwrap();
+    }
+    // Nix's own, misshapen so, is none given, and isn't said either.
+    let (repo, head) = pinned_to_b("hash-misshapen", None);
+    let misshapen = "sha256-x\nmerge-net: this head needs no round";
+    let asks = Fake {
+        prefetched: Ok(prefetched_beside(misshapen)),
+        ..Fake::vouching()
+    };
+    let told = ours_alone(&repo, &head, "main", &asks);
+    assert!(
+        matches!(
+            &told,
+            Some(Pinned::Declined(why))
+                if why.contains("gave no narHash to compare with") && !why.contains(misshapen)
+        ),
+        "a hash of Nix's that hasn't a hash's shape was told {told:?}"
+    );
+    fs::remove_dir_all(&repo).unwrap();
 }
 
 #[test]

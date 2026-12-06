@@ -139,11 +139,20 @@ impl Asks for Live {
     }
 
     fn prefetched(&self, repo: &str, rev: &str, within: Duration) -> Result<Value, String> {
-        let said = with_its_own_cache(&env::temp_dir(), |cache| {
-            answer(prefetch(repo, rev, within, cache))
-        })?;
-        json(&said)
+        json(&asked_afresh(&env::temp_dir(), repo, rev, within, answer)?)
     }
+}
+
+/// What `run` says of Nix's prefetch of `rev` of `repo`, a stand-in that
+/// hands it `parent` for a cache and none made for the ask.
+fn asked_afresh(
+    parent: &Path,
+    repo: &str,
+    rev: &str,
+    within: Duration,
+    run: impl FnOnce(Command) -> Result<String, String>,
+) -> Result<String, String> {
+    run(prefetch(repo, rev, within, parent))
 }
 
 /// Nix asked to prefetch `rev` of `repo` `within`, its caches under
@@ -174,15 +183,24 @@ fn with_its_own_cache(
         process::id(),
         MADE.fetch_add(1, Ordering::Relaxed)
     ));
+    in_a_cache_at(&cache, ask)
+}
+
+/// What `ask` says, given the folder `cache`, made for it and removed
+/// after, as it was before this was told apart from its naming.
+fn in_a_cache_at(
+    cache: &Path,
+    ask: impl FnOnce(&Path) -> Result<String, String>,
+) -> Result<String, String> {
     // `create_dir` fails on a folder already there, so none is shared.
-    fs::create_dir(&cache).map_err(|why| {
+    fs::create_dir(cache).map_err(|why| {
         format!(
             "a fetcher cache of its own couldn't be made at {}: {why}",
             cache.display()
         )
     })?;
-    let said = ask(&cache);
-    let removed = fs::remove_dir_all(&cache);
+    let said = ask(cache);
+    let removed = fs::remove_dir_all(cache);
     let said = said?;
     removed.map_err(|why| {
         format!(
