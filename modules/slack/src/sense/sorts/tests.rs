@@ -184,6 +184,27 @@ fn another_conversation_s_answer_unsays_no_stop() {
 }
 
 #[test]
+fn a_stop_at_a_conversation_nothing_names_any_more_is_forgotten() {
+    let mut sorts = Sorts::default();
+    assert_eq!(sorts.took("C4", None), Err(Short::Stop));
+    sorts.keep(|id| id == "C4");
+    assert_eq!(sorts.took("C4", None), Err(Short::Stop));
+    assert!(
+        sorts.rests("C4"),
+        "a stop is kept while something names its conversation, so the next rests it"
+    );
+    let mut sorts = Sorts::default();
+    assert_eq!(sorts.took("C4", None), Err(Short::Stop));
+    sorts.keep(|_| false);
+    assert_eq!(sorts.took("C4", None), Err(Short::Stop));
+    assert!(
+        !sorts.rests("C4"),
+        "a stop at one nothing names is forgotten, so a stop once it is named again is \
+         its first and rests nothing: the two weren't running"
+    );
+}
+
+#[test]
 fn an_answer_of_another_conversation_than_was_asked_of_sorts_nothing() {
     for said in [
         json!({"ok": true, "channel": {"id": "C9", "is_channel": true}}),
