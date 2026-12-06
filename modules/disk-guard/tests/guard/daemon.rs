@@ -674,8 +674,6 @@ fn a_producer_runs_again_once_what_it_watches_changes() {
     // one until its producer runs: run every six hours, a cache of zone
     // builds held 24 versions of each tool and 17.7 GiB of the store on 28
     // October, where its own rule keeps four.
-    use disk_guard::config::Source;
-    use disk_guard::units::Span;
     // What it watches is said by what it holds, not when it was written:
     // a janitor that rewrote its links and touched its marker each time it
     // looked set off a walk of every source every ten minutes on 29
@@ -693,18 +691,7 @@ fn a_producer_runs_again_once_what_it_watches_changes() {
         fs::remove_file(&latest).unwrap();
         std::os::unix::fs::symlink(at, &latest).unwrap();
     };
-    let mut config = home.config("0%", "0%");
-    config.sources.insert(
-        "gc".to_owned(),
-        Source::Producer {
-            command: echo_ran(&marker),
-            path: home.root.clone(),
-            every: Some(Span(std::time::Duration::from_hours(6))),
-            from: None,
-            watch: vec![stamp.clone(), cache.clone()],
-            timeout: Span(std::time::Duration::from_secs(10)),
-        },
-    );
+    let config = six_hourly(&home, &marker, vec![stamp.clone(), cache.clone()]);
     let runs = || fs::read_to_string(&marker).map_or(0, |text| text.lines().count());
     let start = wall().floor();
     let at = |seconds: f64| Tick {
@@ -778,6 +765,61 @@ fn a_producer_runs_again_once_what_it_watches_changes() {
             "a pass didn't say what it and its survey read from disk: {pass}"
         );
     }
+}
+
+/// A guard whose one producer, on its home, writes to `marker` each run,
+/// due every six hours or once what it watches says something new.
+fn six_hourly(home: &Home, marker: &Path, watch: Vec<PathBuf>) -> Config {
+    use disk_guard::config::Source;
+    use disk_guard::units::Span;
+    let mut config = home.config("0%", "0%");
+    config.sources.insert(
+        "gc".to_owned(),
+        Source::Producer {
+            command: echo_ran(marker),
+            path: home.root.clone(),
+            every: Some(Span(std::time::Duration::from_hours(6))),
+            from: None,
+            watch,
+            timeout: Span(std::time::Duration::from_secs(10)),
+        },
+    );
+    config
+}
+
+/// A producers' pass journals its start as its survey begins, as a whole
+/// survey's does, so a walk a stop cuts short still says a pass began.
+#[test]
+fn a_producers_pass_cut_short_in_its_survey_says_it_began() {
+    let home = Home::new();
+    let marker = home.root.join("ran");
+    let stamp = home.root.join("stamp");
+    fs::write(&stamp, "").unwrap();
+    let config = six_hourly(&home, &marker, vec![stamp.clone()]);
+    let start = wall().floor();
+    let at = |seconds: f64| Tick {
+        wall: start + seconds,
+        monotonic: 3600.0 + seconds,
+        ..tick()
+    };
+    let mut guard = home.guard(config);
+    guard.step(&at(0.0), &CALM).unwrap();
+    fs::write(&stamp, "a version").unwrap();
+    guard.stop_when(Box::new(|| true));
+    let stepped = guard.step(&at(3700.0), &CALM);
+    assert_eq!(
+        stepped.map_err(|error| error.kind()),
+        Err(std::io::ErrorKind::Interrupted),
+        "the stop didn't end the producers' survey"
+    );
+    let journal = home.journal();
+    let started = journal
+        .iter()
+        .rposition(|line| line["event"] == "start" && line["why"] == "producers");
+    assert!(
+        started.is_some_and(|at| journal[at + 1..].iter().all(|line| line["event"] != "pass")),
+        "a producers' pass cut short journalled no start, or a pass after it: {journal:?}"
+    );
 }
 
 /// The walks outside passes, each journaled with what it read from disk.
@@ -2314,6 +2356,14 @@ fn a_stop_during_the_survey_ends_the_step_taking_nothing() {
     assert_eq!(stepped.unwrap_err().kind(), std::io::ErrorKind::Interrupted);
     assert!(old.exists());
     assert!(home.journal().iter().all(|line| line["event"] != "pass"));
+    // Journalled as its survey began, so a start with no pass says so.
+    let journal = home.journal();
+    assert!(
+        journal
+            .iter()
+            .any(|line| line["event"] == "start" && line["path"].is_string()),
+        "a pass cut short in its survey journalled no start: {journal:?}"
+    );
     let kept = home.memory()["surveyed"].clone();
     assert!(
         kept[0].as_f64() >= Some(tick().wall - 60.0),
@@ -2543,6 +2593,7 @@ fn a_pass_is_told_at_work_while_it_runs_and_not_after() {
     use disk_guard::units::Span;
     let home = Home::new();
     let seen = home.root.join("seen.json");
+    let journalled = home.root.join("journalled.jsonl");
     let mut config = home.config("100%", "100%");
     config.sources.insert(
         "gc".to_owned(),
@@ -2551,9 +2602,11 @@ fn a_pass_is_told_at_work_while_it_runs_and_not_after() {
                 "/bin/sh".to_owned(),
                 "-c".to_owned(),
                 format!(
-                    "cp {} {}",
+                    "cp {} {}; cp {} {}",
                     home.root.join("status.json").display(),
-                    seen.display()
+                    seen.display(),
+                    home.root.join("state/journal.jsonl").display(),
+                    journalled.display()
                 ),
             ],
             path: home.root.clone(),
@@ -2571,6 +2624,21 @@ fn a_pass_is_told_at_work_while_it_runs_and_not_after() {
         during["passing"]["why"], "reach",
         "not told at work mid-pass: {}",
         during["passing"]
+    );
+    // Journalled as at work too, as it began rather than as it ended.
+    let journal = fs::read_to_string(&journalled).expect("the journal had nothing mid-pass");
+    let lines: Vec<serde_json::Value> = journal
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert!(
+        lines.iter().any(|line| line["event"] == "start"
+            && line["why"] == "reach"
+            && line["band"].is_string()
+            && line["began"].is_f64())
+            && lines.iter().all(|line| line["event"] != "pass"),
+        "mid-pass the journal held no start saying its band and when it began, or a pass: \
+         {journal}"
     );
     assert!(
         home.status()["passing"].is_null(),
@@ -2619,6 +2687,15 @@ fn a_status_the_disk_cant_hold_stops_no_pass() {
     assert!(stepped.is_err(), "the status was written into a folder");
     let runs = fs::read_to_string(&ran).unwrap_or_default().lines().count();
     assert_eq!(runs, 1, "an unwritable status stopped the pass");
+    // Told before its survey and again before judging, neither telling
+    // written, the pass still journals one start.
+    let journal = home.journal();
+    let count = |event: &str| journal.iter().filter(|line| line["event"] == event).count();
+    assert_eq!(
+        (count("start"), count("pass")),
+        (1, 1),
+        "not one start for the one pass: {journal:?}"
+    );
     // A clear Joel asked for, standing as the disk filled, writes the
     // status before it clears, and stops neither the clear nor the step.
     let scratch = home.cold_scratch("build");

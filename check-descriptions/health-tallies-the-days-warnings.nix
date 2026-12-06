@@ -13,9 +13,10 @@
   go, counts the asks for a secret shown, said yes to unread and asked again though said only as
   information, keeps each disk's least free space and gravest band through a restart as the disk
   guards say them and counts once a guard that stopped beating, each other machine whose calls
-  go unheard, those past the most named as one, records under no name as one, and a mycelium
-  node here that won't answer while it stays so, only a machine heard on a call or none
-  mending and a call under no name mending nothing, keeps a day by kind
+  go unheard, those past the most named as one, records under no name as one, a call among
+  them or not, and a mycelium node here that won't answer while it stays so, only a machine
+  heard on a call or none mending and the records under no name never within the day, keeps a
+  day by kind
   and writes it with the figures cadence holds it to every half minute however busy the
   journals, and shows the three worst pains in plain words, pi's as pi's, then a line a kind,
   the gravest first; it times a launcher ready by today's line, each

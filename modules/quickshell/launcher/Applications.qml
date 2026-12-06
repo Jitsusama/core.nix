@@ -67,6 +67,7 @@ import "Recent.js" as Recent
 
 Provider {
     id: provider
+    searchedThrough: ready
 
     what: "program"
 

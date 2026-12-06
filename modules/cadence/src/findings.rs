@@ -98,7 +98,8 @@ pub struct Entry {
     /// The ids of the questions its owner was asked it in, the latest
     /// last, each kept for `ASKED_FOR`, so each question of the two days
     /// the mesh is read over is known as the hour's, and a reply to one
-    /// read as its owner's word of the fix (`shown`).
+    /// read as its owner's word of the fix (`shown`). An ask told again
+    /// as it grows keeps each whatever its age (`put::mark_asked`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub asked: Vec<String>,
     /// What the hour's line named as its owner's, each cell, file, miss
@@ -132,6 +133,11 @@ pub struct Entry {
     /// and how the hour closed it.
     #[serde(default, skip_serializing_if = "shown::Shown::is_empty")]
     pub shown: shown::Shown,
+    /// The most its measure read in an hour its owner was told of, for an
+    /// ask the hour tells again once an hour reads worse; none for any
+    /// other ask, and for one filed before the hour kept it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub most_told: Option<f64>,
 }
 
 /// Whether a count is nought, so a line never reopened stays as it was.
@@ -460,6 +466,7 @@ pub fn update(
                 moved: None,
                 said_past: None,
                 shown: shown::Shown::default(),
+                most_told: None,
             });
         }
     }

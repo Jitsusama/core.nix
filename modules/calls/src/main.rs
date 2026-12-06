@@ -124,7 +124,7 @@ fn heard(runtimes: Option<&str>, here: bool) -> Heard {
     }
     let peers = calls::elsewhere::hear(runtimes);
     let cautions = cautions(&peers);
-    let on = if peers.calls.is_empty() {
+    let on = if peers.calls.is_empty() && !peers.nameless_call {
         pipewire::on(runtimes)
     } else {
         Ok(true)
@@ -161,20 +161,22 @@ fn cautions(peers: &calls::elsewhere::Heard) -> Vec<String> {
         .iter()
         .map(|why| format!("{why}, so its peers' calls go unheard"));
     // A call no machine can be named for holds every switch back, so it's
-    // said, or nothing would say why each waits.
-    let a_nameless_call =
-        (peers.calls.first().map(String::as_str) == Some(calls::elsewhere::NAMELESS)).then(|| {
-            "a record under no host name says a call is on, so it counts as one; \
-             mycelium machines lists it"
-                .to_owned()
-        });
+    // said, or nothing would say why each waits. The record is in whichever
+    // realm's list, and a bare ask lists only the home realm's.
+    let a_nameless_call = peers.nameless_call.then(|| {
+        "a record under no host name says a call is on, so it counts as one; \
+         mycelium --realm REALM machines, for each realm here, lists it"
+            .to_owned()
+    });
+    // May, since one machine in two realms is two records, and the other
+    // may say what this one doesn't.
     let nameless = (peers.nameless > 0).then(|| match peers.nameless {
         1 => "1 record under no host name says nothing of a call, so a call on its machine \
-              goes unseen"
+              may go unseen"
             .to_owned(),
         many => format!(
             "{many} records under no host name say nothing of a call, so a call on their \
-             machines goes unseen"
+             machines may go unseen"
         ),
     });
     let unnamed = (peers.unnamed > 0).then(|| {

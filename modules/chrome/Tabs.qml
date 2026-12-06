@@ -24,6 +24,7 @@ import "../Fuzzy.js" as Fuzzy
 
 Provider {
     id: provider
+    searchedThrough: ready
 
     // A tab, kitty's or Chrome's, is what it is in Tabs' words, never a site, so one word
     // says it wherever it's listed (RTOIMQ's be11f67c).

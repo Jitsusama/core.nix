@@ -566,6 +566,53 @@ fn the_nodes_mend_once_every_one_answers_and_those_past_the_most_never() {
 }
 
 #[test]
+fn the_records_under_no_name_count_once_a_day_a_call_among_them_or_not() {
+    let into = tempfile::tempdir().expect("a folder");
+    let mut follower = Follower::new("2026-11-12", into.path(), TimeZone::UTC);
+    let second = 1_000_000;
+    let errors = |day: &Day| day.things.get(peers::NAMELESS).map(|thing| thing.errors);
+    // A call under no name, which holds every switch, is a fault once
+    // it's stood three minutes.
+    let a_call = calls::elsewhere::Heard {
+        nameless_call: true,
+        ..look(&[], 1, &[])
+    };
+    follower.see_heard(&a_call, NOON);
+    follower.see_heard(&a_call, NOON + 180 * second);
+    assert_eq!(
+        errors(&follower.day),
+        Some(1),
+        "a call under no name for three minutes left nothing in the day"
+    );
+    // Unsaid on a look with every node answering, or said as silent
+    // records, they count nothing again within the day.
+    let silent = calls::elsewhere::Heard {
+        nameless: 2,
+        ..look(&[], 1, &[])
+    };
+    follower.see_heard(&look(&[], 1, &[]), NOON + 210 * second);
+    follower.see_heard(&silent, NOON + 240 * second);
+    follower.see_heard(&silent, NOON + 420 * second);
+    follower.see_heard(&a_call, NOON + 450 * second);
+    follower.see_heard(&a_call, NOON + 630 * second);
+    assert_eq!(
+        errors(&follower.day),
+        Some(1),
+        "the records under no name, unsaid on one look, were counted again"
+    );
+    // A machine named for them is a machine, and mends only its own.
+    let named_so = heard_well(look(&[], 1, &[]), &[peers::NAMELESS]);
+    follower.see_heard(&named_so, NOON + 660 * second);
+    follower.see_heard(&silent, NOON + 690 * second);
+    follower.see_heard(&silent, NOON + 870 * second);
+    assert_eq!(
+        errors(&follower.day),
+        Some(1),
+        "a machine named for the records under no name mended them"
+    );
+}
+
+#[test]
 fn two_looks_a_suspend_keeps_apart_make_no_three_minutes() {
     let into = tempfile::tempdir().expect("a folder");
     let mut follower = Follower::new("2026-11-12", into.path(), TimeZone::UTC);
@@ -722,15 +769,22 @@ fn each_machine_and_the_nodes_whose_calls_go_unheard_are_a_thing_apart() {
         ],
         "whose calls go unheard wasn't each a thing of its own"
     );
-    // A call under no name is no machine, so it mends nothing, nor a
-    // fault a machine named so could have.
+    // A call under no name holds every switch with no machine named, so
+    // it's the records under no name too, and mends nothing.
     let nameless_call = calls::elsewhere::Heard {
-        calls: vec![calls::elsewhere::NAMELESS.to_owned()],
+        nameless_call: true,
         ..calls::elsewhere::Heard::default()
     };
-    assert!(
-        peers::mended(&nameless_call).is_empty(),
-        "a call under no name mended something"
+    assert_eq!(
+        (
+            peers::unheard(&nameless_call),
+            peers::mended(&nameless_call)
+        ),
+        (
+            vec![(peers::NAMELESS.to_owned(), peers::RECORDS_NAMELESS)],
+            Vec::new()
+        ),
+        "a call under no name wasn't the records under no name, or mended something"
     );
     assert!(
         peers::unheard(&calls::elsewhere::Heard::default()).is_empty(),

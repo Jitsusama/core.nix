@@ -76,6 +76,7 @@ import "launcher/Member.js" as Member
 import "launcher/Parts.js" as Parts
 import "launcher/Rank.js" as Rank
 import "launcher/Shared.js" as Shared
+import "launcher/SearchStands.js" as SearchStands
 import "launcher/Showing.js" as Showing
 import "launcher/DrawerSaid.js" as DrawerSaid
 import "launcher/Felt.js" as Felt
@@ -11189,6 +11190,15 @@ Scope {
             // How many the find found, said after what's typed in normal.
             found: prompt.narrowSaid ? prompt.narrowed : "",
             held: root.held.map(step => step.row.chip ?? step.row.name),
+            // How the held place's own search of its daemon stands, by its
+            // turns alone, or null at home (SearchStands.placeTurns), so a
+            // check whose rows never came inside a place says why. Its
+            // link's counters move with every line, so only the searching
+            // call says those. It can hold words typed earlier, asked again
+            // or lost with the daemon, and for a source that never ends its
+            // search as the launcher shuts, those of the opening before:
+            // the searching call already gives the same by a source's name.
+            placeSearch: SearchStands.placeTurns(root.held),
             // Whether, closed, it holds home kept for the next opening.
             kept: root.homeHeld,
             // Whether the screen may be shared, as it may until niri has

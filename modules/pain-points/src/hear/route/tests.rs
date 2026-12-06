@@ -5,6 +5,8 @@
 use super::super::stalled;
 use super::*;
 
+mod note;
+
 #[test]
 fn his_words_are_quoted_with_no_control_character_a_send_cant_carry() {
     assert_eq!(
@@ -411,6 +413,44 @@ fn each_pain_is_told_how_it_closes_and_only_ledgered_words_by_test_miss() {
     );
 }
 
+/// `test --miss` refuses a time of day two misses of a day share, and on
+/// 6 December an owner asked of 13:25 couldn't tell its own of the two
+/// there, having no ledger to read: a pain with a misses line is named
+/// by that line's time whole, and one with none by his time of day.
+#[test]
+fn a_pain_with_a_misses_line_is_named_by_that_lines_time_whole() {
+    let cells = cells(SESSIONS);
+    let words = pain("s-live", "e1", "why is the dock slow", 1);
+    let mut later = pain("s-live", "e2", "and the bar too", 1);
+    later.at += 37_000;
+    let mut voided = pain("s-ended", "e3", "why is the bar slow", 1);
+    voided.void = true;
+    let mut stall = pain("s-live", "turn-1", "a turn of 391 s lost him 120 s", 1);
+    stall.kinds = vec![stalled::KIND.into()];
+    let said = finding(&[&words, &later, &voided, &stall], &cells, -5 * 3600);
+    let times: Vec<&str> = said
+        .lines()
+        .skip(1)
+        .filter_map(|line| line.split_once(". ")?.1.split_once(", "))
+        .map(|(time, _)| time)
+        .collect();
+    assert_eq!(
+        times,
+        [
+            "2026-11-16T13:55:00-05:00",
+            "2026-11-16T13:55:37-05:00",
+            "13:55",
+            "13:55"
+        ],
+        "two pains of one minute weren't told apart by their misses lines' times, or one \
+         with no misses line was given a line's time: {said}"
+    );
+    assert!(
+        said.contains("--miss AT --none \"why\", AT being its time whole, as said here"),
+        "the finding didn't say which time --miss takes: {said}"
+    );
+}
+
 #[test]
 fn a_finding_is_short_carries_links_and_asks_whether_its_owner_is_on_it() {
     let cells = cells(SESSIONS);
@@ -650,120 +690,4 @@ fn a_pain_in_a_cell_kept_apart_goes_to_it_alone_and_once_it_ends_to_no_one() {
         Some("ORCH01".into()),
         "the void's pains go to the fallback, though said in a cell kept apart"
     );
-}
-
-#[test]
-fn the_ledgers_keeper_is_asked_to_steer_each_pain_no_owner_has_in_a_line() {
-    let cells = cells(SESSIONS);
-    let a = pain("s-live", "e1", "the bar is tight", 1);
-    let b = pain("s-idle", "e2", "no window opened", 2);
-    let note = ledger_note(&[&a, &b], &cells, 0);
-    assert!(
-        note.starts_with(
-            "2 pains heard from Joel that no owner has; yours to steer: take each, or send \
-             it on to its owner naming its #entry."
-        ),
-        "{note}"
-    );
-    assert!(note.contains("\"the bar is tight\""), "{note}");
-    assert!(note.contains("GHI789"), "{note}");
-    let one = ledger_note(&[&a], &cells, 0);
-    assert!(
-        one.starts_with("1 pain heard from Joel") && one.contains("steer: take it, or send"),
-        "a note of one pain spoke of several: {one}"
-    );
-}
-
-/// An answer to the note takes up each pain it names as the answerer's
-/// (landed.rs), so an owner named in one was never sent the pain.
-#[test]
-fn the_keepers_note_asks_for_no_owner_named_in_an_answer_and_says_how_one_is_given_a_pain() {
-    let cells = cells(SESSIONS);
-    let a = pain("s-live", "e1", "the bar is tight", 1);
-    let note = ledger_note(&[&a], &cells, 0);
-    let first = note.lines().next().unwrap_or_default();
-    assert!(
-        !first.contains("name an owner")
-            && first.contains("one that only names an owner reaches nobody")
-            && first.contains("pain-points test --miss AT --owner CELL"),
-        "the note still asked for an owner named in an answer, which sends the pain to \
-         nobody, or didn't say how its misses line is given to one: {first}"
-    );
-    assert!(
-        note.contains("\n1. 18:55, mycelium:cell/ABC123#e1, "),
-        "the pain's line lost the time --miss takes or the #entry a send on names: {note}"
-    );
-}
-
-/// A note joins the thread of each pain it names, so the listener marks
-/// as gone to the keeper those [`noted`] gives and no other.
-#[test]
-fn a_note_names_the_oldest_fifteen_and_says_the_rest_wait_for_their_own() {
-    let cells = cells(SESSIONS);
-    // Each said a minute before the one before it and hit once less, so
-    // the two said last are among those he hit most; but the one said
-    // longest ago he hit most of all, so the fifteen least hit would
-    // leave it out, where it heads the note.
-    let many: Vec<Heard> = (0..NOTED_AT_MOST + 2)
-        .map(|n| {
-            let hits = if n > NOTED_AT_MOST { 50 } else { 20 - n };
-            let said = pain("s-live", &format!("e{n}"), "the bar is tight", hits);
-            Heard {
-                at: said.at - 60_000 * i64::try_from(n).expect("a small count"),
-                ..said
-            }
-        })
-        .collect();
-    let all: Vec<&Heard> = many.iter().collect();
-    let named: Vec<&str> = noted(&all).iter().map(|p| p.entry.as_str()).collect();
-    assert_eq!(
-        (
-            named.len(),
-            named[0],
-            named[1],
-            named.contains(&"e0"),
-            named.contains(&"e1")
-        ),
-        (NOTED_AT_MOST, "e16", "e2", false, false),
-        "the note's pains weren't the fifteen said longest ago, which have the least \
-         time left to be asked of anyone, the worst of them first"
-    );
-    let note = ledger_note(&all, &cells, 0);
-    assert!(
-        note.starts_with("15 pains heard")
-            && note.contains("\n15. ")
-            && !note.contains("\n16. ")
-            && note.ends_with(
-                "\nAnd 2 more, in a note of their own after this one; until it comes they \
-                 are in pain-points' heard.jsonl."
-            ),
-        "the note named more than it has room for, opened with a count it doesn't name, \
-         or didn't say the rest follow and where they are meanwhile: {note}"
-    );
-    for entry in ["e0", "e1"] {
-        assert!(
-            !note.contains(&format!("#{entry},")),
-            "the note named {entry}, which the listener leaves for the next: {note}"
-        );
-    }
-}
-
-#[test]
-fn a_keepers_note_as_it_was_once_worded_is_known_by_its_first_line_alone() {
-    let cells = cells(SESSIONS);
-    let once = "for you to carry into asks or misses";
-    assert!(
-        noted_once(&format!("1 new pain heard from Joel, {once}: e1")),
-        "a note kept from before its words changed wasn't known as the keeper's"
-    );
-    // He quotes the old note, as he did to have it stopped: his words sit
-    // on a line after the listener's own, in a finding and in the note.
-    let quoting = format!("stop sending me 1 new pain heard from Joel, {once}");
-    let a = pain("s-live", "e1", &quoting, 1);
-    for text in [finding(&[&a], &cells, 0), ledger_note(&[&a], &cells, 0)] {
-        assert!(
-            text.contains(once) && !noted_once(&text),
-            "his words quoting the old note made a message read as one: {text}"
-        );
-    }
 }

@@ -11,9 +11,10 @@
 // layers first, its own chord opening on the first of them, until the
 // launcher closes; a program's desktop entry holds its own layer, one run
 // in the terminal, as Neovim or btop is, by its entry rather than its
-// window; and a key that sends its own modifiers, as the Copilot key
-// does, is said as the one key. It exits 0 once every case holds, and otherwise 1, saying which
-// case didn't.
+// window; a terminal the portal runs in leads with the portal's layer,
+// and Shortcuts kept shut is drawn again over one; and a key that sends
+// its own modifiers, as the Copilot key does, is said as the one key. It
+// exits 0 once every case holds, and otherwise 1, saying which case didn't.
 import qs
 import Quickshell
 import QtQuick
@@ -68,7 +69,7 @@ ShellRoot {
         try {
             const top = map.everything();
             expect("the layers", names(top).join(", ")
-                === "Desktop, Terminal, Neovim, Agents, Processes, Picture Viewer, Markdown Reader, Document Viewer, Player, Browser, Mail, Calendar, Meet, Docs, Sheets, Slides, Drive, GitHub, Slack, Passwords, Picture Editor, Drawing Editor, Music",
+                === "Desktop, Terminal, Neovim, Agents, Processes, Portal, Picture Viewer, Markdown Reader, Document Viewer, Player, Browser, Mail, Calendar, Meet, Docs, Sheets, Slides, Drive, GitHub, Slack, Passwords, Picture Editor, Drawing Editor, Music",
                 names(top).join(", "));
             const desktop = top[0];
             // Counted as rows: two chords for one act are one.
@@ -230,7 +231,7 @@ ShellRoot {
             // Shortcuts opens (KeyMap.qml's opened).
             over("kitty", "\u{1F4DD} notes.md");
             expect("over Neovim, its layers first", names(map.everything()).join(", ")
-                === "Neovim, Terminal, Desktop, Agents, Processes, Picture Viewer, Markdown Reader, Document Viewer, Player, Browser, Mail, Calendar, Meet, Docs, Sheets, Slides, Drive, GitHub, Slack, Passwords, Picture Editor, Drawing Editor, Music",
+                === "Neovim, Terminal, Desktop, Agents, Processes, Portal, Picture Viewer, Markdown Reader, Document Viewer, Player, Browser, Mail, Calendar, Meet, Docs, Sheets, Slides, Drive, GitHub, Slack, Passwords, Picture Editor, Drawing Editor, Music",
                 names(map.everything()).join(", "));
             const lead = map.leading();
             expect("the chord opens on Neovim's", lead !== null && lead.name === "Neovim"
@@ -259,6 +260,23 @@ ShellRoot {
             over("kitty", "btop");
             expect("over btop, Processes first", names(map.everything()).slice(0, 3).join(", ")
                 === "Processes, Terminal, Desktop", names(map.everything()).join(", "));
+            // A terminal the portal runs in, by the theme's mark opening its
+            // title, has the portal's keys first though its cell runs pi,
+            // whose letter follows the mark; and its chords say where
+            // they work.
+            over("kitty", `${Theme.glyph.portal} \u03C0 - core.nix`);
+            expect("over the portal, Portal first", names(map.everything()).slice(0, 3).join(", ")
+                === "Portal, Terminal, Desktop", names(map.everything()).join(", "));
+            const portals = map.all.find(one => String(one.key).startsWith("shortcut:portal:"));
+            expect("the portal's chord works in it, by its name",
+                (portals?.note ?? "").startsWith("in the portal"), portals?.note ?? "none");
+            // Kept shut, Shortcuts follows the same reading of a window,
+            // so it's drawn again over a portal where pi's terminal was.
+            const kept = title => map.keptOver({ app_id: "kitty", title: title });
+            const keptBoth = [kept(`${Theme.glyph.portal} \u03C0 - core.nix`),
+                kept("\u03C0 - core.nix")].join("; ");
+            expect("kept shut, it follows the portal's layers apart from pi's",
+                keptBoth === "portal terminal desktop; pi terminal desktop", keptBoth);
             over("kitty", "~");
             expect("over the terminal, its own", map.leading().name === "Terminal"
                 && names(map.everything())[1] === "Desktop", names(map.everything()).join(", "));
