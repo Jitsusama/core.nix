@@ -373,7 +373,15 @@ pub enum Request {
     /// Only the end of the link to that room is to ask it, naming
     /// `room` as its way in pinned it: the request proves nothing of
     /// who asks, so a node is to take it only from a process it reads
-    /// as a link's end.
+    /// as a link's end. `ask` and `opened` tell a later ask of one
+    /// room and source from an earlier one, whichever reaches the
+    /// node first: the later came over the link that opened later,
+    /// or over one link bears the greater number. That holds of the
+    /// asks a node holds at once and no further, so a node is to
+    /// keep neither word past the ask that said it: a clock set back
+    /// makes a later link read as the earlier, and two links that
+    /// opened within a millisecond, as an end built before the
+    /// words, say nothing that tells their asks apart.
     RoomSenses {
         /// The room, as its link's way in names it.
         room: String,
@@ -384,6 +392,21 @@ pub enum Request {
         /// The count the room has read up to, or none for all.
         #[serde(default)]
         after: u64,
+        /// The number the room's end gave the ask, which an end that
+        /// asks is to count upward over one link; nought from an end
+        /// built before the word.
+        #[serde(default)]
+        ask: u64,
+        /// When the link the ask came over opened, in milliseconds of
+        /// the wall clock of the machine whose node is asked: a
+        /// link's numbers start over as it opens again, so this
+        /// tells one link's asks from the next's, unless that clock
+        /// was set back between the two or both opened within a
+        /// millisecond. It is the asked node's own machine's clock,
+        /// so one ahead of that clock is no link's. Nought from an
+        /// end built before the word.
+        #[serde(default)]
+        opened: i64,
     },
     /// As `Sensed`, held open: answered once a record of the cell's
     /// own has moved after `after`, or with none once `within` seconds
@@ -1354,6 +1377,52 @@ mod tests {
                 "{kind}: and reads back as said"
             );
         }
+    }
+
+    // J181AW's 14e6c0d2 and KP0L6A's afd99a88, 6 December 2026: a node
+    // asked what a room senses couldn't tell a later ask of a source
+    // from the one it took the place of, nor one link's asks from the
+    // next's, since the request said neither the ask's number nor its
+    // link.
+    #[test]
+    fn a_rooms_senses_say_their_asks_number_and_when_their_link_opened() {
+        let asked = Request::RoomSenses {
+            room: "tern".to_owned(),
+            source: "threads".to_owned(),
+            units: vec!["threads/harbour/rooms/1".to_owned()],
+            after: 7,
+            ask: 3,
+            opened: 1_796_500_000_000,
+        };
+        let written = serde_json::to_value(&asked).expect("it writes");
+        assert_eq!(
+            written["RoomSenses"]["ask"],
+            serde_json::json!(3),
+            "the number the room's end gave the ask"
+        );
+        assert_eq!(
+            written["RoomSenses"]["opened"],
+            serde_json::json!(1_796_500_000_000_i64),
+            "and when the link it came over opened"
+        );
+        assert_eq!(
+            serde_json::from_value::<Request>(written).expect("it reads back"),
+            asked,
+            "both read back as said"
+        );
+        let older = r#"{"RoomSenses":{"room":"tern","source":"threads","units":[]}}"#;
+        assert_eq!(
+            serde_json::from_str::<Request>(older).expect("an older end's reads"),
+            Request::RoomSenses {
+                room: "tern".to_owned(),
+                source: "threads".to_owned(),
+                units: Vec::new(),
+                after: 0,
+                ask: 0,
+                opened: 0,
+            },
+            "one an end built before the words wrote reads as nought of each"
+        );
     }
 
     #[test]

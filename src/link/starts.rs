@@ -652,15 +652,16 @@ pub(super) async fn end_start(
 
 /// Carries `quest`'s sessions from `here` to `to`, as the other end asks
 /// for the person, through this machine's node at `node`, answering where
-/// each went.
+/// each went; `vouched` as the link's end weighed who asks
+/// ([`crate::carry::through::for_a_link`]).
 pub(super) async fn carry(
     node: PathBuf,
     shares: Places,
     here: String,
-    (quest, to): (String, String),
+    (quest, to, vouched): (String, String, bool),
 ) -> Reply {
     let carried = tokio::task::spawn_blocking(move || {
-        crate::carry::through::for_the_person(node, shares, (&quest, &here, &to))
+        crate::carry::through::for_a_link(node, shares, (&quest, &here, &to), vouched)
     })
     .await;
     match carried {

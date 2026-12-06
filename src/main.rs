@@ -684,9 +684,11 @@ enum Action {
     /// once: where it ends 75, as a machine's queue turns away a run past
     /// its cores, it is asked of the next machine that says them free,
     /// and this ends 75 once none is left. Name a machine to be asked
-    /// once. Asked on a machine lent or paid for, a run stays there
-    /// unless it needs another such machine by name, a network only
-    /// such machines reach, or `cloud`, which holds it to the paid ones.
+    /// once. Any run ends 75 too where the node sends it nowhere only
+    /// because the cores it needs are taken now. Asked on a machine
+    /// lent or paid for, a run stays there unless it needs another
+    /// such machine by name, a network only such machines reach, or
+    /// `cloud`, which holds it to the paid ones.
     #[command(after_help = "Example:\n  mycelium run --need machine=kestrel -- nix flake check")]
     Run(Running),
     /// Steers a session by its address, from standard input.
@@ -6623,7 +6625,8 @@ const DIDNT_RUN: u8 = 255;
 /// What a run ends with when the machine it was sent to turned it away,
 /// as a machine's queue does a run past its cores (sysexits'
 /// `EX_TEMPFAIL`), and so what `mycelium run` ends with once every
-/// machine that could take it has.
+/// machine that could take it has, or where the node sent it nowhere
+/// only for cores taken now ([`node::CORES_TAKEN_NOW`]).
 const TURNED_AWAY: u8 = 75;
 
 /// How one asking of a run went.
@@ -6650,8 +6653,11 @@ enum Went {
 /// but a machine that hasn't turned it away yet, in the node's words,
 /// which may be of no machine at all, or can't be reached to be asked,
 /// said with why. A run no machine turned away that the node sends
-/// nowhere couldn't run, and one whose first asking no node could be
-/// reached for fails with that. An asking that fails once the node was
+/// nowhere couldn't run, unless the node's words open by saying that
+/// only the cores it needs are taken now ([`node::CORES_TAKEN_NOW`]),
+/// which ends it turned away too; and one whose first asking no node
+/// could be reached for fails with that. An asking that fails once
+/// the node was
 /// asked fails with that whatever came before, since a machine may
 /// have the run.
 fn run_where_taken(
@@ -6686,9 +6692,13 @@ fn run_where_taken(
                 turned.push(machine);
             }
             Went::Ended { code, .. } => return Ok(code),
+            // Sent nowhere only for cores taken now, as the node's
+            // words open by saying, it may be asked again later, as a
+            // run a machine's queue turned away may.
             Went::Refused(why) if turned.is_empty() => {
+                let later = why.starts_with(node::CORES_TAKEN_NOW);
                 say(why);
-                return Ok(DIDNT_RUN);
+                return Ok(if later { TURNED_AWAY } else { DIDNT_RUN });
             }
             Went::Refused(why) => {
                 say(format!(
@@ -8349,6 +8359,40 @@ mod tests {
         assert!(
             need("other=").is_err_and(|why| why.contains("a machine to pass over")),
             "no name passes over no machine, so it is no need"
+        );
+    }
+
+    // KP0L6A dab810d6: a first asking the node refused ended 255
+    // whatever the reason, so a run sent nowhere only because every
+    // machine's cores were taken read as one that could never run.
+    #[test]
+    fn a_first_refusal_for_cores_taken_now_ends_75_and_any_other_255() {
+        let nowhere = "nowhere: osprey lacks 12 cores free";
+        let taken_now = format!("{}{nowhere}", mycelium::node::CORES_TAKEN_NOW);
+        for needs in [&["cores=12"][..], &["cores=12", "machine=osprey"]] {
+            let (code, asked, said) = taken(working(needs), &[Went::Refused(taken_now.clone())]);
+            assert_eq!(
+                (code, asked.len()),
+                (75, 1),
+                "its asker may ask again later, and nothing asks again here: {needs:?}"
+            );
+            assert_eq!(
+                said,
+                std::slice::from_ref(&taken_now),
+                "in the node's words, whole"
+            );
+        }
+        let (code, _, said) = taken(working(&["cores=12"]), &[Went::Refused(nowhere.to_owned())]);
+        assert_eq!(
+            (code, said),
+            (255, vec![nowhere.to_owned()]),
+            "a node from before the words refuses without them, and it ends as before"
+        );
+        let further_in = format!("osprey says: {taken_now}");
+        let (code, ..) = taken(working(&["cores=12"]), &[Went::Refused(further_in)]);
+        assert_eq!(
+            code, 255,
+            "the words are read where a refusal opens, never further in"
         );
     }
 

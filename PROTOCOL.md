@@ -1488,8 +1488,25 @@ The lines are:
     saying which and never a unit back, and the log says each reason
     once a link. One taken is handed to the
     answering end's node as `{"RoomSenses": {"room", "source",
-    "units", "after"}}`, `room` the name the way in pinned and never
-    a word of the frame, and answered by `Started`, its reply
+    "units", "after", "ask", "opened"}}`: `room` is the name the way
+    in pinned and never a word of the frame, `ask` the frame's own
+    number, and `opened` when this link opened, in milliseconds of
+    the answering machine's wall clock. A link's numbers start over
+    as it opens again, so `opened` tells one link's asks from the
+    next's, unless that clock was set back between the two or both
+    opened within one millisecond; and an
+    end that asks is to count its asks upward over one link, so of
+    two asks of one room and source the later is the one whose link
+    opened later, or over one link the one numbered higher,
+    whichever reaches the node first. Both read nought where left
+    out, as an end built before them leaves them, and then tell
+    nothing apart. So a node is to order by them only the asks it
+    holds at once, and to keep neither word past the ask that said
+    it: a mark kept longer would, once a clock was set back, leave
+    a room told nothing of a source until that clock passed it.
+    `opened` is the node's own machine's clock, so a node may refuse
+    one ahead of it. It is answered by `Started`,
+    its reply
     `{"RoomSensed": {"lines", "count", "shut"}}` as that node said
     it: at most 1,024 lines, the count to ask after next, and at
     most 1,024 units shut, in a line of at most 1 MiB, its end
@@ -3359,7 +3376,9 @@ is a hand's mistake, not a power loss: it is written over for no end,
 no end is the maker and nothing is answered or asked by the record
 until it is mended, and the log says so as each link opens that says
 `releases`. The record rules whose `given`, `reaches` and told
-carries are kept, and no more: what a worker shares from a link's
+carries are kept, and whose carry this machine's link says `proven`
+to its own node (The Socket, below), and no more: what a worker
+shares from a link's
 opening goes by the hello of the end that dialled, as above, so a
 machine beside this one that dials in by its own key and says
 `releases` is shared with as the machine that made it is, whatever
@@ -5369,7 +5388,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares"}}`, the folders the node was started with |
 | `{"Hypha": {"quest", "document"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](#hyphae)) |
-| `{"RoomSenses": {"room", "source", "units", "after"}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24); every node refuses it yet |
+| `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened"}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24); every node refuses it yet |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Steer": {"address", "steer", "proven"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with"}}`, where it was put, who ordered a carry, whether the node carries it on, and whether with those it named |
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
@@ -7434,7 +7453,8 @@ and the networks' `cell` record says it from its session's (The
 Daemon Interface, below). No command gives a start one yet. It is no
 kin of `made-by`, the file in which a machine keeps the machine that
 made it: that name is as good as the way in that proved it, and
-`given` and the ways passed on rest on it, where `made_by` is an
+`given`, the ways passed on and the `proven` a link says of a carry
+rest on it, where `made_by` is an
 asker's word for one cell and nothing rests on it.
 
 A start may carry `zone`, where within the checkout it was asked in its
@@ -8400,10 +8420,21 @@ left out unless true, for the word that is to change that: what a
 link's end says of the tell and the takes of a carry it runs for the
 person, where its link's key proved the other end the machine that
 made this one and that machine's node said it checked the person
-asked. No end says it yet and no node reads it, so such a carry is
-refused there still; one written without it reads as before, by a
-node built before it too, and such a node reads one that says it as
-one that doesn't.
+asked. The end says it of no other carry: a room beside this one is
+refused the carry whole unless its hello says `releases`, as is the
+far end of a line this node dialled, and any other machine a key
+proved carries with no such word, as before, a room beside this one
+that says `releases` among them. The machine that made this one is
+the one its `made-by` record names (A Shared Quest, above), so a
+record that can't be read, or that names none, lets the end say it
+of no carry; and where this machine kept none as a room beside it
+first said `releases` over its own key, that room is the one kept
+and its carry the one said so, which writing the record as the
+machine is made closes. The starts a carry asks after say nothing
+of it.
+No node reads it yet, so such a carry is refused there still; one
+written without it reads as before, by a node built before it too,
+and such a node reads one that says it as one that doesn't.
 That a node is unattended is a flag on its command line rather than
 a word declared, since a file can fail to be read, and its node says
 it to its realm as its machine's `attended`. A
@@ -8616,8 +8647,26 @@ needing another machine than the one it is held to. Such a run goes to
 another only where it needs another worker by name, a network no
 machine of the person's own reaches, or `"cloud"`, which holds it to
 the paid machines. A run the node never sent anywhere still ends 255,
-and one whose first asking no node could be reached for fails as any
-command its node doesn't answer.
+but for one sent nowhere only for cores taken now: where some machine
+in reach missed it for nothing but cores it has in all and hasn't
+free, the node's refusal opens with
+`the cores it needs are taken now, so ask again later;` and a space,
+before its reasons, and `mycelium run` ends 75, whatever the run
+needs and whether or not it may wait, since a later asking may find
+them free. That 75 says no machine was sent the run, and promises
+nothing: cores a machine's own standing work keeps busy never come
+free, and nothing here waits or asks again, so an asker bounds its own
+wait. Whatever started the command reads it as any other 75: a run
+around it asks its own command again of the next machine, and a
+holder parks it. A machine that misses for anything besides, one out
+of reach, one whose room is unheard or says no runs in hand, one whose
+cores taken can't be counted, as while a run there said none, and one
+that work may use fewer cores of in all than asked make no such
+refusal, however many there are. Only a refusal that opens with the
+words is read by them: a node from before them never says them, and a
+machine that refuses a run handed to it says so as that run's failure,
+which ends 255 whatever its words. A run whose first asking no node
+could be reached for fails as any command its node doesn't answer.
 
 A watch sends the whole state first, `SessionsChanged` and
 `MessagesChanged`, then each change: `SessionChanged`, `SessionForgotten`
@@ -9259,7 +9308,25 @@ holds, so a link that runs apart from the node, as one another
 machine dialled does, sees no hold and may still write that
 machine's presence over it. A file whose owner runs here, a parked
 one, one a pi host here woke and another machine's are each read as
-they stand. A presence refused under one ends the connection's hold
+they stand. A parked one of this machine's gives way all the same,
+where the node holds no presence of the session and the process
+that wrote the park has ended, to a presence said from below the
+hold it names as its `wake`, and the node's log says so. That is
+the rule its store keeps, and no ask reaches it yet: a first
+presence of a session a parked one answers to is refused before
+the store is asked (below), until a node keeps the presence of a
+hold that parked. An empty `wake` is none, and wakes are compared
+as written. The writer
+has ended once the machine says no process has its number, or that
+the one that has it began at another time; one that has exited and
+isn't reaped yet is still ending, one the node's account may
+not signal may run still, and a park that names no process has no
+writer to ask of. Where the machine doesn't tell when a
+process began, a process that took the writer's number keeps the
+park standing until it ends. A park laid over a presence the node
+holds is refused like any other: the presence said then may be its
+own writer's last. A presence refused under a file that stands
+ends the connection's hold
 of the session, as its close would, and the node says so: the file
 says the session is another's, so nothing is kept of it, and the
 connection's next presence is judged as a first one. The hold is
