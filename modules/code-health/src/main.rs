@@ -103,18 +103,30 @@ const DAY: i64 = 24 * 60 * 60;
 /// gone still speaks.
 const WEEK: i64 = 7 * DAY;
 
-/// The merges `repo` is timed by: the last day's, or a day of few's newest
-/// `merges::FEWEST_READ` of the last week.
-fn merged(repo: &options::Repo) -> Result<Vec<merges::Merged>, String> {
+/// Each measure of the merges `repo` is timed by, where it has any: the
+/// last day's, or a day of few's newest `merges::FEWEST_READ` of the last
+/// week. Its files of behaviour size their own day, which may ask for
+/// the week whole (see `merges::files_per_change`); a week that can't
+/// be read leaves that measure out, and says so.
+fn put_merges(health: &mut measure::Health, repo: &options::Repo) -> Result<(), String> {
     let now = Timestamp::now().as_second();
     let (since, back) = (now - DAY, now - WEEK);
-    git::merged(
-        &repo.checkout,
-        &repo.reference,
-        since,
-        back,
-        merges::FEWEST_READ,
-    )
+    let read = |since: i64, fewest: usize| {
+        git::merged(&repo.checkout, &repo.reference, since, back, fewest)
+    };
+    let merged = read(since, merges::FEWEST_READ)?;
+    let mut put = |measure: &'static str, found: Option<(f64, Vec<String>)>| {
+        if let Some((figure, named)) = found {
+            health.figures.insert(measure, figure);
+            health.named.insert(measure, named);
+        }
+    };
+    put("edit-to-merge", merges::edit_to_merge(&merged));
+    put("shared-files", merges::shared_files(&merged));
+    let wide = merges::files_per_change(&merged, since, || read(back, 0))
+        .map_err(|error| format!("files-per-change's week: {error}"))?;
+    put("files-per-change", wide);
+    Ok(())
 }
 
 /// How a figure is said to a person, by its measure: those of the day's
@@ -346,29 +358,10 @@ fn run(context: &Context) -> Result<(), Failure> {
                     let _ = context.tell("caution", "warning", &said);
                 });
                 if repo.under.is_empty() {
-                    match merged(repo) {
-                        Ok(merged) => {
-                            if let Some((figure, named)) = merges::edit_to_merge(&merged) {
-                                health.figures.insert("edit-to-merge", figure);
-                                health.named.insert("edit-to-merge", named);
-                            }
-                            if let Some((figure, named)) = merges::shared_files(&merged) {
-                                health.figures.insert("shared-files", figure);
-                                health.named.insert("shared-files", named);
-                            }
-                            if let Some((figure, named)) = merges::files_per_change(&merged) {
-                                health.figures.insert("files-per-change", figure);
-                                health.named.insert("files-per-change", named);
-                            }
-                        }
-                        Err(error) => {
-                            let _ = context.tell(
-                                "caution",
-                                "warning",
-                                &format!("{name}'s merges left out: {}", joined(&error)),
-                            );
-                        }
-                    }
+                    put_merges(&mut health, repo).unwrap_or_else(|error| {
+                        let said = format!("{name}'s merges left out: {}", joined(&error));
+                        let _ = context.tell("caution", "warning", &said);
+                    });
                 }
                 figures.insert(name.clone(), health.figures);
                 named.insert(name.clone(), health.named);
