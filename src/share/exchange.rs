@@ -26872,6 +26872,53 @@ mod tests {
         );
     }
 
+    // KP0L6A, 6 December 2026 (0bbe6c93), on the council's F20 of the
+    // change that has a room take its maker's relay as the person's:
+    // a record kept on an end's first word read as one laid as the
+    // machine was made, so on a room keeping none the first end a key
+    // proved to say the word, a room beside it as readily, was kept
+    // as the maker whose starts and runs are the person's. One kept so
+    // is marked as said, beside the record, before the record stands.
+    #[test]
+    fn a_maker_kept_at_an_ends_first_word_is_marked_as_said_and_one_laid_isnt() {
+        let said_first = |machine: &Machine| machine.places.state.join("said-made-by");
+        let skiff = Machine::new("skiff");
+        assert_eq!(
+            skiff.places.made_by("wren", false).expect("read"),
+            Maker::NoneKept
+        );
+        assert!(
+            !said_first(&skiff).exists(),
+            "an end no key proved is kept as no maker, so nothing is marked"
+        );
+        assert_eq!(
+            skiff.places.made_by("osprey", true).expect("kept"),
+            Maker::ThatEnd
+        );
+        assert_eq!(
+            fs::read_to_string(said_first(&skiff)).expect("the mark"),
+            "osprey",
+            "the first end a key proved is kept, and marked as kept on its word"
+        );
+        // One laid as the machine was made is no end's first word,
+        // whichever end says the word after.
+        let laid = Machine::new("skiff");
+        fs::create_dir_all(&laid.places.state).expect("its state");
+        fs::write(laid.places.state.join(MADE_BY), "tern\n").expect("laid at its making");
+        let another = Maker::Another("tern".to_owned());
+        for (says, kept) in [("tern", Maker::ThatEnd), ("osprey", another)] {
+            assert_eq!(
+                laid.places.made_by(says, true).expect("read"),
+                kept,
+                "{says} says it made a machine whose record was laid"
+            );
+        }
+        assert!(
+            !said_first(&laid).exists(),
+            "so a record laid at its making is never marked as said"
+        );
+    }
+
     // KP0L6A, 6 December 2026 (41e4c7f8): a room's node tells a room
     // beside it from a machine lent where a person works by its
     // maker's word that it was given a quest or reaches one, whichever
