@@ -715,16 +715,29 @@ The lines are:
    judged again by its file as that word first comes, with what
    the last link kept as held back and what a keep set aside past
    the hour, and again where this machine says later that it is a
-   worker. The machine a person works at
+   worker. Each judging reads every file held back, and the other
+   end chooses how often its word moves, so only the first on a
+   link comes with the word: a later one waits for this machine's
+   next keep, a minute apart at most. The log says each judging,
+   with how many held back it reads, and as an end so judged stops
+   being sent each line, with which of the three holds no longer;
+   a word that comes back between keeps is said at the keep, each
+   line going whole from the word on.
+   What the last link kept reaches back an hour, so the first link
+   of a build with this rule carries the last hour's and none
+   older. The machine a person works at
    keeps it as any word of that worker's and sends it on where it
    can be used, to the room its peer lives on among them where
    that room's `Have` didn't name it, since it can't know the
    rooms' own link carried it: that room keeps the one copy it
    has, whichever came first, and says nothing of the other. A
    word this machine keeps marked as heard over a link is never
-   sent so, being its sender's. An end that says no person works at it, or has
-   yet to say, or runs a build too old to, is sent as before, and
-   a lasting machine sends as before. The
+   sent so, being its sender's; one it kept unmarked, as a machine
+   that declares no worker keeps what another such says, is sent
+   as its own once it declares one, while the reach holds. An end
+   that says no person works at it, or has yet to say, or runs a
+   build too old to, is sent as before, and a lasting machine
+   sends as before. The
    rest are
    held back, and judged again each minute and
    when a presence there arrives that is a session's first or moves
@@ -818,7 +831,19 @@ The lines are:
    which can't read what the link sent. So a node tells nobody of a
    line for a session on a machine in reach by a link it doesn't run,
    nor, where such a machine is in reach, of a line for an address no
-   session here ever went by, which a link sends on. Every dialled
+   session here ever went by, which a link sends on. Nor does it
+   tell of a line it keeps as said on a worker machine for a session
+   on a machine that worker last said it links itself (`links` in
+   its `Machine`), in reach of this node or out of it for less than
+   ten minutes as the line was sent: the worker's own link with that
+   machine, which this node doesn't run, sends it on where the
+   session still is. The log counts those passed over so at each
+   look. The worker's word is of the machine, so a session this node
+   last saw longer ago is told of as out of reach, carried or not,
+   and one that began there since is told of as known nowhere. A
+   worker that says it links none, as one too old to say, is judged
+   as any machine's line is, and so is a line due after the worker
+   said it links that machine no longer. Every dialled
    machine tells nothing of a line bound past its own store, each
    room among them; the node that dialled it, whose end of the link
    is its own, tells of one that ends there.
@@ -841,10 +866,12 @@ The lines are:
    other: it is taken to stop there and counts as held at no far
    end, so its sender is told, though no link sends such a one on
    as the telling says one may. Whether it stops there the node
-   can't see: where that machine links the far end itself, as one
-   given a sibling's line does, the word went and its sender is
-   told all the same, and the mark of a worker stays until the
-   node starts again, however that machine links after. The sender
+   sees only by what that machine says it links: where it says it
+   links the far end itself, as one given a sibling's line does,
+   the word went and its sender is told nothing, as above; where it
+   is too old to say, its sender is told all the same. The mark of
+   a worker stays until the node starts again, however that machine
+   links after. The sender
    of one that waits past the minute on what an end declares is
    told too, though it may yet go.
 4. `{"Presence": {"session", "body", "leases", "held", "started_by"}}`:
