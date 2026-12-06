@@ -40,7 +40,15 @@
 //! its word for a conversation only where it names the one asked of;
 //! the first that names another, or none, is said in the journal by
 //! the id asked, since were Slack's answer to change its shape every
-//! conversation would go so, and a count wouldn't show why.
+//! conversation would go so, and a count wouldn't show why. No other
+//! is said until [`RESTS_UNSAID`] asking rounds have gone by and
+//! Slack has answered of one asked, so one odd answer doesn't spend
+//! the line for good and a changed shape says it once.
+//!
+//! Every rest and held stop is kept only while the daemon runs. One
+//! started again asks of each conversation anew, so a conversation
+//! Slack faults on stops two rounds again after each start, and what
+//! is said here of how little one costs holds between two starts.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
@@ -117,8 +125,12 @@ pub struct Sorts {
     /// The first conversation Slack, asked of it, answered of another
     /// or named none, until it is said ([`Sorts::tells`]).
     astray: Option<String>,
-    /// Whether one has been said since the daemon started.
-    told_astray: bool,
+    /// Once one was said, the asking rounds yet in which no other is,
+    /// and whether Slack has answered of a conversation asked since:
+    /// another is said only with those rounds gone by and such an
+    /// answer heard, so a Slack whose every answer changed shape says
+    /// one line, and one that answers some so, one in that many rounds.
+    told_astray: Option<(u32, bool)>,
 }
 
 impl Sorts {
@@ -174,8 +186,12 @@ impl Sorts {
             Some(Some(_)) => None,
             Some(None) => {
                 let of = said.filter(|said| is_of(said, id));
-                if of.is_none() && !self.told_astray {
-                    self.astray.get_or_insert_with(|| id.to_owned());
+                match (&of, &mut self.told_astray) {
+                    (Some(_), Some((_, answered))) => *answered = true,
+                    (None, None | Some((0, true))) => {
+                        self.astray.get_or_insert_with(|| id.to_owned());
+                    }
+                    _ => {}
                 }
                 of.and_then(sort_of)
             }
@@ -258,29 +274,35 @@ impl Sorts {
     }
 
     /// Says in `notes` the first conversation Slack answered of another
-    /// than asked, by the id asked, once while the daemon runs: it
-    /// rests as any with no sort said, which the round's count holds
-    /// with every other reason.
+    /// than asked, by the id asked, and no other until [`RESTS_UNSAID`]
+    /// asking rounds have gone by and Slack has answered of one asked:
+    /// it rests as any with no sort said, which the round's count
+    /// holds with every other reason.
     pub fn tells(&mut self, notes: &mut dyn Write) {
         if let Some(id) = self.astray.take() {
-            self.told_astray = true;
+            self.told_astray = Some((RESTS_UNSAID, false));
             say(
                 notes,
                 &format!(
                     "<4>Slack, asked what the conversation {id} is, answered of another or \
                      named none, so it is read for no cell and asked again {RESTS_UNSAID} \
                      asking rounds on. Where every conversation goes so, Slack's answer has \
-                     changed and this reader no longer follows it. Only the first is said"
+                     changed and this reader no longer follows it. No other is said until \
+                     those rounds have gone by and Slack has answered of one asked"
                 ),
             );
         }
     }
 
     /// Takes that a round asking Slack went by: each rest is one round
-    /// shorter and each stop one round older, forgotten at its last.
+    /// shorter, as is the quiet after an answer gone astray was said,
+    /// and each stop one round older, forgotten at its last.
     pub fn turned(&mut self) {
         for rests in self.unsaid.values_mut() {
             *rests = rests.saturating_sub(1);
+        }
+        if let Some((quiet, _)) = &mut self.told_astray {
+            *quiet = quiet.saturating_sub(1);
         }
         self.stopped.retain(|_, held| {
             held.rounds = held.rounds.saturating_sub(1);
