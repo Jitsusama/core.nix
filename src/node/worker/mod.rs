@@ -6,16 +6,14 @@
 //! kept, so a worker says to a peer by address or to a group of the
 //! mesh's, never the machine's, a whole kind named alone or the
 //! receptors' network, hears the groups its presence lists and what
-//! the machine's says, and steers nothing.
-//! Its starts are a lane sprouted below the hold it runs
-//! in ([`sprout`]) and a builder borrowed of the machine that made it
-//! ([`lend`]), each asked by the session the kernel's word names, and it
-//! reads its own machine's cells ([`cells`]), or, from a hold the node
-//! started looser than strict on a room, the realm ([`reads`]). A
-//! node started to say so says what its cells want of outside sources
-//! as well ([`wanted`]), as a room's reader asks it, takes what that
-//! reader found and says a lane what its own cell was told
-//! ([`sensed`]).
+//! the machine's says, and steers nothing. It sprouts a lane below its
+//! hold ([`sprout`]), borrows a builder of the machine that made it
+//! ([`lend`]) and runs a command on a room beside it ([`run`]), each for
+//! the session the kernel's word names, and reads its machine's cells
+//! ([`cells`]), or, from a hold the node started looser than strict on a
+//! room, the realm ([`reads`]). A node started to say so says a room's
+//! reader what its cells want of outside sources ([`wanted`]), takes what
+//! it found and says a lane what its cell was told ([`sensed`]).
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -541,7 +539,9 @@ impl<S: Store> Present<'_, S> {
                         | Asked::Lend(_)
                         | Asked::AgainOwn(_)
                         | Asked::UnnameOwn {},
-                    ) => Err("a sprout, its end, a lend or naming opens a connection".to_owned()),
+                    ) => Err(
+                        "a sprout, its end, a lend, a run or naming opens a connection".to_owned(),
+                    ),
                     Err(_) if reads::First::of(&line).is_some() => {
                         Err("a watch or a read is asked on a connection of its own".to_owned())
                     }
