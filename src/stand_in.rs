@@ -15,6 +15,43 @@ use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+/// The most Linux lets `/proc/sys/kernel/pid_max` be: no process has a
+/// pid at or past it.
+const PID_MAX_LIMIT: i32 = 1 << 22;
+
+/// A pid no process has, the `nth` past all the kernel gives, for a
+/// process a test writes into a stand-in for `/proc`. A test's own
+/// process stands in such a folder too, under its real pid, as the
+/// kernel names it at a socket, and a build's sandbox numbers its
+/// processes from one: a test that named a small pid of its own
+/// choosing was run as that very process once, and what it wrote for
+/// another was read as itself.
+#[must_use]
+pub const fn pid(nth: i32) -> i32 {
+    PID_MAX_LIMIT + nth
+}
+
+/// Holds what writes a stand-in for `/proc` to the pids [`pid`] makes.
+///
+/// # Panics
+///
+/// When a process can have `pid`, so a test that names such a one fails
+/// wherever it runs, and not only where it runs as that process.
+pub fn no_process_has(pid: i32) {
+    assert!(
+        pid >= PID_MAX_LIMIT,
+        "{pid} is a pid a process can have, and this test's own could be it: name it by \
+         stand_in::pid"
+    );
+}
+
+/// `pid` as a hold's record says its program, held to the pids
+/// [`pid`] makes as [`no_process_has`] holds one.
+pub fn stands_in(pid: u32) -> u32 {
+    no_process_has(pid.cast_signed());
+    pid
+}
+
 /// A process a test starts, in a process group of its own, which it and
 /// every process it started are killed with as this drops, a failed
 /// assert's unwinding included. One left running past a failed test kept

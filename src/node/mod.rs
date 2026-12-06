@@ -18518,6 +18518,33 @@ mod tests {
     use crate::share::exchange::Say;
     use crate::store::memory::Memory;
 
+    // The pids these tests give the processes they write into a
+    // stand-in for `/proc`, each one no process has: this process
+    // stands there too, under its real pid, and a build's sandbox
+    // once ran it as process 7005, which a test had given a pi.
+    const P7001: i32 = crate::stand_in::pid(7001);
+    const P7002: i32 = crate::stand_in::pid(7002);
+    const P7003: i32 = crate::stand_in::pid(7003);
+    const P7004: i32 = crate::stand_in::pid(7004);
+    const P7005: i32 = crate::stand_in::pid(7005);
+    const P7006: i32 = crate::stand_in::pid(7006);
+    const P7009: i32 = crate::stand_in::pid(7009);
+    const P7100: i32 = crate::stand_in::pid(7100);
+    const P7101: i32 = crate::stand_in::pid(7101);
+    const P7102: i32 = crate::stand_in::pid(7102);
+    const P7999: i32 = crate::stand_in::pid(7999);
+
+    // And those a hold's record names its program by, which the
+    // worker's tests write into their stand-in as well.
+    pub(super) const P4242: u32 = crate::stand_in::pid(4242).cast_unsigned();
+    pub(super) const P4343: u32 = crate::stand_in::pid(4343).cast_unsigned();
+    pub(super) const P4444: u32 = crate::stand_in::pid(4444).cast_unsigned();
+    pub(super) const P4646: u32 = crate::stand_in::pid(4646).cast_unsigned();
+    pub(super) const P4747: u32 = crate::stand_in::pid(4747).cast_unsigned();
+    pub(super) const P5151: u32 = crate::stand_in::pid(5151).cast_unsigned();
+    pub(super) const P5252: u32 = crate::stand_in::pid(5252).cast_unsigned();
+    pub(super) const P5353: u32 = crate::stand_in::pid(5353).cast_unsigned();
+
     // Kept apart, so the tests of machines made from demand don't grow
     // this file further, nor do those of what a link is handed, nor
     // those of a lend handed here that no link reaches its lender for.
@@ -18732,7 +18759,7 @@ mod tests {
             command: vec!["pi".to_owned()],
             folder: dir.to_owned(),
             holder: std::process::id(),
-            pid: 4242,
+            pid: P4242,
             parked: false,
             since: "2026-10-29T06:00:00Z".to_owned(),
             windows: Vec::new(),
@@ -18744,7 +18771,7 @@ mod tests {
             "session": "0e50",
             "addresses": ["SAK9FZ"],
             "at": "2026-10-29T06:00:00Z",
-            "owner": {"pid": 4242},
+            "owner": {"pid": P4242},
         });
         store.start_here("0e50", presence, true);
         held
@@ -21402,7 +21429,7 @@ esac
             serde_json::to_vec(&fenced("skiff", &[]).declared).expect("it is JSON"),
         )
         .expect("this machine's declaration is written");
-        asks_below(&socket, 7009);
+        asks_below(&socket, P7009);
         assert_eq!(
             told_asker(&socket, &told).await,
             "unknown\n",
@@ -21417,7 +21444,7 @@ esac
         let told = dir.path().join("told");
         let (_stop, _node, _client) = orchestrated(&socket, &orchestrations(), &[]).await;
         provider_telling(&socket, &told);
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         assert_eq!(
             told_asker(&socket, &told).await,
             "WCJQSG\n",
@@ -21453,7 +21480,7 @@ esac
             "state": "listening", "at": jiff::Timestamp::now().to_string(),
             "quest": "QEST-20261007-WCJQSG", "orchestratedBy": "WCJQSG",
             "fence": "strict",
-            "owner": {"pid": 7009, "startTicks": started_at(7009)},
+            "owner": {"pid": P7009, "startTicks": started_at(P7009)},
         });
         let store = Memory::default();
         let (_stop, _node, _client) =
@@ -21462,8 +21489,8 @@ esac
         // names no owner at all.
         store.start_here("s-forged", forged, true);
         provider_telling(&socket, &told);
-        pi_runs(&socket, 7009, STRICT);
-        asks_below(&socket, 7009);
+        pi_runs(&socket, P7009, STRICT);
+        asks_below(&socket, P7009);
         assert_eq!(
             told_asker(&socket, &told).await,
             "unknown\n",
@@ -21490,7 +21517,7 @@ esac
         presence["addresses"] = json!([address]);
         store.start_here("s-steward", presence, true);
         provider_telling(&socket, &told);
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         told_asker(&socket, &told).await
     }
 
@@ -22387,6 +22414,7 @@ esac
     /// Tells the stand-in for /proc beside `socket` that the client, this
     /// process, runs below process `parent`, a pi's.
     fn asks_below(socket: &Path, parent: i32) {
+        crate::stand_in::no_process_has(parent);
         let procs = procs_of(socket);
         let client = procs.join(std::process::id().to_string());
         let pi = procs.join(parent.to_string());
@@ -22414,6 +22442,7 @@ esac
     /// traced only by its forebears, and that the host's node shuts its
     /// inspector, as a host's unit starts it.
     fn asks_below_spawner(socket: &Path, spawner: i32, host: i32) {
+        crate::stand_in::no_process_has(spawner);
         let procs = procs_of(socket);
         fs::write(
             procs.join(host.to_string()).join("cmdline"),
@@ -22483,6 +22512,8 @@ esac
     /// `pid` runs below process `parent`, as the agent fence starts one
     /// for each command it fences.
     fn fences_below(socket: &Path, pid: i32, parent: i32) {
+        crate::stand_in::no_process_has(pid);
+        crate::stand_in::no_process_has(parent);
         let bwrap = procs_of(socket).join(pid.to_string());
         fs::create_dir_all(&bwrap).expect("its folder is made");
         fs::write(
@@ -22494,6 +22525,7 @@ esac
 
     /// When the test's pi `pid` started, in clock ticks since boot.
     fn started_at(pid: i32) -> u64 {
+        crate::stand_in::no_process_has(pid);
         u64::try_from(pid).expect("a pid") * 10
     }
 
@@ -22593,21 +22625,21 @@ esac
                 "s-steward",
                 "WCJQSG",
                 "QEST-20261007-WCJQSG",
-                7001,
+                P7001,
                 json!(["#orchestration/wcjqsg"]),
             ),
             (
                 "s-weigh",
                 "OSPHT4",
                 "QEST-20261007-WCJQSG",
-                7002,
+                P7002,
                 json!(["#orchestration/ospht4", "#orchestration/wcjqsg"]),
             ),
             (
                 "s-harbour",
                 "HARBOR",
                 "QEST-20261115-HARBOR",
-                7003,
+                P7003,
                 json!(["#orchestration/wcjqsg", "#repo/mycelium"]),
             ),
         ] {
@@ -22638,8 +22670,12 @@ esac
         fs::write(&beside, quests.to_string()).expect("written");
         fs::rename(&beside, socket.with_file_name("quests.json")).expect("renamed into place");
         client.next().await;
-        for (pid, session) in [(7001, "s-steward"), (7002, "s-weigh"), (7003, "s-harbour")] {
-            pi_runs(socket, pid, if pid == 7003 { began } else { STRICT });
+        for (pid, session) in [
+            (P7001, "s-steward"),
+            (P7002, "s-weigh"),
+            (P7003, "s-harbour"),
+        ] {
+            pi_runs(socket, pid, if pid == P7003 { began } else { STRICT });
             holds_log(socket, pid, session);
         }
         let here = fenced("skiff", &["remote", "big"]).declared;
@@ -22685,6 +22721,7 @@ esac
     /// logs beside `socket`, as a link in its `fd` folder in the stand-in
     /// for /proc.
     fn holds_log(socket: &Path, pid: i32, session: &str) {
+        crate::stand_in::no_process_has(pid);
         let log = socket
             .with_file_name("sessions")
             .join("--home-joel--")
@@ -22735,7 +22772,7 @@ esac
         assert_eq!(
             claims(
                 socket,
-                7001,
+                P7001,
                 Some("QEST-20261007-WCJQSG"),
                 &["QEST-20261108-OSPHT4", "QEST-20261115-HARBOR"],
             )
@@ -22783,23 +22820,23 @@ esac
             json!({"session": "s-fresh", "addresses": ["WCJQSG"], "groups": [],
                    "busy": false, "state": "listening",
                    "at": jiff::Timestamp::now().to_string(),
-                   "owner": {"pid": 7004, "startTicks": started_at(7004)}}),
+                   "owner": {"pid": P7004, "startTicks": started_at(P7004)}}),
             true,
         );
-        holds_log(&socket, 7004, "s-fresh");
+        holds_log(&socket, P7004, "s-fresh");
         let heads = Some("QEST-20261007-WCJQSG");
         let quests = ["QEST-20261108-OSPHT4", "QEST-20261115-HARBOR"];
         assert!(
-            claims(&socket, 7004, heads, &quests).await.is_err(),
+            claims(&socket, P7004, heads, &quests).await.is_err(),
             "while the steward runs, a fresh session takes nothing of its"
         );
-        store.ended(7001);
+        store.ended(P7001);
         assert_eq!(
-            claims(&socket, 7003, heads, &["QEST-20261108-OSPHT4"]).await,
+            claims(&socket, P7003, heads, &["QEST-20261108-OSPHT4"]).await,
             Ok(Response::Orchestrated),
             "once it has ended, its claims lapse, so a helper may race for them"
         );
-        asks_below(&socket, 7003);
+        asks_below(&socket, P7003);
         assert_eq!(
             ask(
                 socket.clone(),
@@ -22819,7 +22856,7 @@ esac
             "but orders nothing the quests' record doesn't agree with"
         );
         assert!(
-            claims(&socket, 7004, heads, &quests).await.is_err(),
+            claims(&socket, P7004, heads, &quests).await.is_err(),
             "and holds the quests from the fresh steward"
         );
         asks_as_the_person(&socket);
@@ -22829,7 +22866,7 @@ esac
             "until the person frees them"
         );
         assert_eq!(
-            claims(&socket, 7004, heads, &quests).await,
+            claims(&socket, P7004, heads, &quests).await,
             Ok(Response::Orchestrated),
             "so the fresh steward claims its quests again"
         );
@@ -22855,7 +22892,7 @@ esac
             json!({"session": "s-harbour", "addresses": ["HARBOR"], "groups": [],
                    "busy": false, "state": "listening", "at": at,
                    "quest": "QEST-20261115-HARBOR",
-                   "owner": {"pid": 7003, "startTicks": started_at(7003)}}),
+                   "owner": {"pid": P7003, "startTicks": started_at(P7003)}}),
             true,
         );
         let far = json!({"session": "s-far", "addresses": ["FARAWY"], "groups": [],
@@ -22884,7 +22921,7 @@ esac
             .expect("tern's session is kept");
         listed(socket.clone(), "s-far").await;
 
-        asks_below(&socket, 7003);
+        asks_below(&socket, P7003);
         assert_eq!(
             carries(&mut client, 2, "QEST-20261115-HARBOR", "osprey").await["error"]["message"],
             json!(
@@ -22923,7 +22960,7 @@ esac
         let socket = dir.path().join("skiff").join("work.sock");
         let (_stop, _node, _client) = orchestrated(&socket, &orchestrations(), &[]).await;
         steward_claims(&socket).await;
-        asks_below(&socket, 7002);
+        asks_below(&socket, P7002);
         assert_eq!(
             frees(&socket, "QEST-20261115-HARBOR").await,
             Err(
@@ -22949,7 +22986,7 @@ esac
             "the person frees one an orchestrator holds"
         );
         assert_eq!(
-            orders_harbour(&socket, 7001).await,
+            orders_harbour(&socket, P7001).await,
             Err(
                 "no orchestrator has told this node it orchestrates QEST-20261115-HARBOR, so \
                  only the person carries it"
@@ -22977,7 +23014,7 @@ esac
                 "at": jiff::Timestamp::now().to_string(),
                 "quest": "QEST-20261115-HARBOR", "orchestratedBy": "WCJQSG",
                 "fence": "strict", "wake": held.join("e0d4.wake"),
-                "owner": {"pid": 7003, "startTicks": started_at(7003)},
+                "owner": {"pid": P7003, "startTicks": started_at(P7003)},
             }),
             true,
         );
@@ -23029,7 +23066,7 @@ esac
         let (held, holder, program) = harbour_held(&store, &socket).await;
 
         assert_eq!(
-            ends_e0d4(&socket, 7001).await,
+            ends_e0d4(&socket, P7001).await,
             Ok(Response::Ended {
                 machine: "skiff".to_owned(),
                 held: "e0d4".to_owned(),
@@ -23059,7 +23096,7 @@ esac
             orchestrated_in(&store, &socket, &orchestrations(), &[]).await;
         let (held, holder, program) = harbour_held(&store, &socket).await;
 
-        let refused = ends_e0d4(&socket, 7003).await;
+        let refused = ends_e0d4(&socket, P7003).await;
         assert!(
             refused
                 .as_ref()
@@ -23070,13 +23107,13 @@ esac
 
         // HARBOR's pi now runs below the hold's program, as a held pi
         // runs below its launcher.
-        asks_below(&socket, 7003);
+        asks_below(&socket, P7003);
         let procs = procs_of(&socket);
         let in_hold = procs.join(program.to_string());
         fs::create_dir_all(&in_hold).expect("its folder is made");
         fs::write(in_hold.join("status"), "Name:\tenv\nPPid:\t1\n").expect("written");
         fs::write(
-            procs.join("7003").join("status"),
+            procs.join(P7003.to_string()).join("status"),
             format!("Name:\tpi\nPPid:\t{program}\n"),
         )
         .expect("written");
@@ -23585,7 +23622,7 @@ esac
 
         let ending = tokio::spawn({
             let socket = socket.clone();
-            async move { ends_e0d4_saying(&socket, 7002, Some(hold::end::Tree::Drop)).await }
+            async move { ends_e0d4_saying(&socket, P7002, Some(hold::end::Tree::Drop)).await }
         });
         begun(begins).await.expect("its lane's leases are read");
 
@@ -23612,7 +23649,7 @@ esac
             "its lane holds a job's lease: {barred:?}"
         );
         store.hold_here("s-harbour", leases(json!([])));
-        let ended = ends_e0d4_saying(&socket, 7002, Some(hold::end::Tree::Drop)).await;
+        let ended = ends_e0d4_saying(&socket, P7002, Some(hold::end::Tree::Drop)).await;
         assert!(ended.is_ok(), "its job done, it ends: {ended:?}");
         assert!(
             !runs(holder) && !runs(program),
@@ -23631,7 +23668,7 @@ esac
             "usage": {"turns": {"last": {"at": turned}}},
             "quest": "QEST-20261115-HARBOR", "orchestratedBy": "WCJQSG",
             "fence": "strict", "wake": held.join("e0d4.wake"),
-            "owner": {"pid": 7003, "startTicks": started_at(7003)},
+            "owner": {"pid": P7003, "startTicks": started_at(P7003)},
         })
     }
 
@@ -23679,7 +23716,7 @@ esac
 
         let ending = tokio::spawn({
             let socket = socket.clone();
-            async move { ends_e0d4_saying(&socket, 7002, Some(hold::end::Tree::Drop)).await }
+            async move { ends_e0d4_saying(&socket, P7002, Some(hold::end::Tree::Drop)).await }
         });
         begun(begins).await.expect("its lane's leases are read");
         // HARBOR runs a turn and idles again while that read is held,
@@ -23704,7 +23741,7 @@ esac
             "what it took up meanwhile the read may have missed: {barred:?}"
         );
         assert!(runs(holder) && runs(program), "so its hold stands");
-        let ended = ends_e0d4_saying(&socket, 7002, Some(hold::end::Tree::Drop)).await;
+        let ended = ends_e0d4_saying(&socket, P7002, Some(hold::end::Tree::Drop)).await;
         assert!(
             ended.is_ok(),
             "asked again, it standing as it did: {ended:?}"
@@ -23726,7 +23763,7 @@ esac
             "at": jiff::Timestamp::now().to_string(),
             "quest": "QEST-20261115-HARBOR", "orchestratedBy": "WCJQSG",
             "fence": "strict", "wake": held.join("e0d4.wake"),
-            "owner": {"pid": 7003, "startTicks": started_at(7003)},
+            "owner": {"pid": P7003, "startTicks": started_at(P7003)},
         });
         if let Some(changed) = changed {
             says["changed"] = json!(changed);
@@ -23780,7 +23817,7 @@ esac
 
         let ending = tokio::spawn({
             let socket = socket.clone();
-            async move { ends_e0d4_saying(&socket, 7002, Some(hold::end::Tree::Drop)).await }
+            async move { ends_e0d4_saying(&socket, P7002, Some(hold::end::Tree::Drop)).await }
         });
         begun(begins).await.expect("its lane's leases are read");
         harbour_beats(&store, &socket, harbour_unturned(&held, changed)).await;
@@ -23986,8 +24023,8 @@ esac
             &["QEST-20261120-KESTRL"]
         };
         let told = [
-            (7001, "QEST-20261007-WCJQSG", &["QEST-20261108-OSPHT4"][..]),
-            (7002, "QEST-20261108-OSPHT4", kestrels),
+            (P7001, "QEST-20261007-WCJQSG", &["QEST-20261108-OSPHT4"][..]),
+            (P7002, "QEST-20261108-OSPHT4", kestrels),
         ];
         kestrels_start_told(store, socket, (also, ended), &told, &[]).await
     }
@@ -24074,7 +24111,7 @@ esac
                 "at": jiff::Timestamp::now().to_string(),
                 "quest": "QEST-20261115-HARBOR", "orchestratedBy": "WCJQSG",
                 "fence": "strict", "wake": held.join("e0d4.wake"),
-                "owner": {"pid": 7003, "startTicks": started_at(7003)},
+                "owner": {"pid": P7003, "startTicks": started_at(P7003)},
             }),
             true,
         );
@@ -24114,14 +24151,14 @@ esac
         let (_node, held, holder, program) = kestrels_start_held(&store, &socket, &[], false).await;
         let pushed = Some(hold::end::Tree::Pushed);
 
-        let above = ends_e0d4_saying(&socket, 7001, pushed).await;
+        let above = ends_e0d4_saying(&socket, P7001, pushed).await;
         assert!(
             above.as_ref().is_err_and(|why| why.contains(
                 "is orchestrated by OSPHT4, which ends it in KESTRL's place, not WCJQSG above it"
             )),
             "WCJQSG orchestrates KESTRL's orchestrator, not KESTRL: {above:?}"
         );
-        let wordless = ends_e0d4_saying(&socket, 7002, None).await;
+        let wordless = ends_e0d4_saying(&socket, P7002, None).await;
         assert!(
             wordless
                 .as_ref()
@@ -24130,7 +24167,7 @@ esac
         );
 
         harbour_works(&store, &socket, &held, true).await;
-        let busy = ends_e0d4_saying(&socket, 7002, pushed).await;
+        let busy = ends_e0d4_saying(&socket, P7002, pushed).await;
         assert!(
             busy.as_ref()
                 .is_err_and(|why| why.starts_with("busy: HARBOR is at work in e0d4")),
@@ -24140,7 +24177,7 @@ esac
 
         let steer = Steer::new("harbor", &json!({"text": "one more thing"})).expect("a steer");
         let name = steer.deliver(&inboxes(&socket)).expect("delivered");
-        let unread = ends_e0d4_saying(&socket, 7002, pushed).await;
+        let unread = ends_e0d4_saying(&socket, P7002, pushed).await;
         assert!(
             unread
                 .as_ref()
@@ -24151,7 +24188,7 @@ esac
         assert!(held.join("e0d4.json").exists(), "HARBOR is still held");
 
         assert_eq!(
-            ends_e0d4_saying(&socket, 7002, pushed).await,
+            ends_e0d4_saying(&socket, P7002, pushed).await,
             Ok(Response::Ended {
                 machine: "skiff".to_owned(),
                 held: "e0d4".to_owned(),
@@ -24176,7 +24213,7 @@ esac
         let (_node, held, holder, program) = kestrels_start_held(&store, &socket, &[], true).await;
         let dropped = Some(hold::end::Tree::Drop);
 
-        let above = ends_e0d4_saying(&socket, 7001, dropped).await;
+        let above = ends_e0d4_saying(&socket, P7001, dropped).await;
         assert!(
             above.as_ref().is_err_and(|why| why.contains(
                 "QEST-20261120-KESTRL ended orchestrated by OSPHT4, and WCJQSG isn't OSPHT4"
@@ -24185,7 +24222,7 @@ esac
         );
         assert!(held.join("e0d4.json").exists(), "HARBOR is still held");
         assert_eq!(
-            ends_e0d4_saying(&socket, 7002, dropped).await,
+            ends_e0d4_saying(&socket, P7002, dropped).await,
             Ok(Response::Ended {
                 machine: "skiff".to_owned(),
                 held: "e0d4".to_owned(),
@@ -24212,12 +24249,12 @@ esac
             "groups": ["#orchestration/ospht4"], "busy": false, "state": "listening",
             "at": jiff::Timestamp::now().to_string(), "quest": "QEST-20261120-KESTRL",
             "orchestratedBy": "OSPHT4", "fence": "strict",
-            "owner": {"pid": 7004, "startTicks": started_at(7004)},
+            "owner": {"pid": P7004, "startTicks": started_at(P7004)},
         });
         let (_node, held, holder, program) =
             kestrels_start_held(&store, &socket, &[kestrel], false).await;
 
-        let refused = ends_e0d4_saying(&socket, 7002, Some(hold::end::Tree::Clean)).await;
+        let refused = ends_e0d4_saying(&socket, P7002, Some(hold::end::Tree::Clean)).await;
         assert!(
             refused
                 .as_ref()
@@ -24270,26 +24307,26 @@ esac
         let forger = standing_as(
             "s-forger",
             "FORGER",
-            7005,
+            P7005,
             &["#orchestration/forger"],
             "QEST-20261121-FORGER",
         );
         let told = [
-            (7001, "QEST-20261007-WCJQSG", &["QEST-20261108-OSPHT4"][..]),
-            (7002, "QEST-20261108-OSPHT4", &[][..]),
-            (7005, "QEST-20261121-FORGER", &["QEST-20261120-KESTRL"][..]),
+            (P7001, "QEST-20261007-WCJQSG", &["QEST-20261108-OSPHT4"][..]),
+            (P7002, "QEST-20261108-OSPHT4", &[][..]),
+            (P7005, "QEST-20261121-FORGER", &["QEST-20261120-KESTRL"][..]),
         ];
         let (_node, held, _holder, _program) =
             kestrels_start_told(&store, &socket, (&[forger], false), &told, &[]).await;
 
-        let refused = ends_e0d4_saying(&socket, 7005, Some(hold::end::Tree::Pushed)).await;
+        let refused = ends_e0d4_saying(&socket, P7005, Some(hold::end::Tree::Pushed)).await;
         assert!(
             refused.as_ref().is_err_and(|why| why.contains(
                 "says FORGER orchestrates QEST-20261120-KESTRL, but the quests' record says OSPHT4"
             )),
             "FORGER claimed KESTRL's quest, which the quests' record gives OSPHT4: {refused:?}"
         );
-        let unnamed = ends_e0d4_saying(&socket, 7002, Some(hold::end::Tree::Pushed)).await;
+        let unnamed = ends_e0d4_saying(&socket, P7002, Some(hold::end::Tree::Pushed)).await;
         assert!(
             unnamed.as_ref().is_err_and(|why| why.contains(
                 "this node's record of orchestrations doesn't lead from QEST-20261120-KESTRL to \
@@ -24312,20 +24349,20 @@ esac
         let sibling = standing_as(
             "s-sibling",
             "OSPHT4",
-            7005,
+            P7005,
             &["#orchestration/ospht4"],
             "QEST-20261231-OSPHT4",
         );
         let told = [
-            (7001, "QEST-20261007-WCJQSG", &["QEST-20261108-OSPHT4"][..]),
-            (7002, "QEST-20261108-OSPHT4", &[][..]),
-            (7005, "QEST-20261231-OSPHT4", &[][..]),
+            (P7001, "QEST-20261007-WCJQSG", &["QEST-20261108-OSPHT4"][..]),
+            (P7002, "QEST-20261108-OSPHT4", &[][..]),
+            (P7005, "QEST-20261231-OSPHT4", &[][..]),
         ];
         let (_node, held, holder, program) =
             kestrels_start_told(&store, &socket, (&[sibling], true), &told, &[]).await;
         let dropped = Some(hold::end::Tree::Drop);
 
-        let sibling = ends_e0d4_saying(&socket, 7005, dropped).await;
+        let sibling = ends_e0d4_saying(&socket, P7005, dropped).await;
         assert!(
             sibling.as_ref().is_err_and(|why| why.contains(
                 "OSPHT4 doesn't head OSPHT4's quest by both this node's record and the quests' \
@@ -24335,7 +24372,7 @@ esac
         );
         assert!(held.join("e0d4.json").exists(), "HARBOR is still held");
         assert_eq!(
-            ends_e0d4_saying(&socket, 7002, dropped).await,
+            ends_e0d4_saying(&socket, P7002, dropped).await,
             Ok(Response::Ended {
                 machine: "skiff".to_owned(),
                 held: "e0d4".to_owned(),
@@ -24360,18 +24397,18 @@ esac
         let sibling = standing_as(
             "s-sibling",
             "OSPHT4",
-            7005,
+            P7005,
             &["#orchestration/ospht4"],
             "QEST-20261108-OSPHT4",
         );
         let told = [
-            (7001, "QEST-20261007-WCJQSG", &["QEST-20261108-OSPHT4"][..]),
-            (7005, "QEST-20261108-OSPHT4", &[][..]),
+            (P7001, "QEST-20261007-WCJQSG", &["QEST-20261108-OSPHT4"][..]),
+            (P7005, "QEST-20261108-OSPHT4", &[][..]),
         ];
         let (_node, held, _holder, _program) =
             kestrels_start_told(&store, &socket, (&[sibling], true), &told, &[]).await;
 
-        let refused = ends_e0d4_saying(&socket, 7005, Some(hold::end::Tree::Drop)).await;
+        let refused = ends_e0d4_saying(&socket, P7005, Some(hold::end::Tree::Drop)).await;
         assert!(
             refused.as_ref().is_err_and(|why| why.starts_with(
                 "KESTRL, which started e0d4, has ended, and QEST-20261120-KESTRL ended \
@@ -24399,7 +24436,7 @@ esac
                 "groups": ["#orchestration/wcjqsg"], "busy": false, "state": "listening",
                 "at": jiff::Timestamp::now().to_string(), "quest": "QEST-20261007-WCJQSG",
                 "orchestratedBy": "WCJQSG", "fence": "strict",
-                "owner": {"pid": 7002, "startTicks": started_at(7002)},
+                "owner": {"pid": P7002, "startTicks": started_at(P7002)},
             }),
             true,
         );
@@ -24427,7 +24464,7 @@ esac
             .expect("the node sees OSPHT4 leave its group in time")
             .expect("the client asks");
 
-        let refused = ends_e0d4_saying(&socket, 7002, Some(hold::end::Tree::Drop)).await;
+        let refused = ends_e0d4_saying(&socket, P7002, Some(hold::end::Tree::Drop)).await;
         assert!(
             refused.as_ref().is_err_and(|why| why.starts_with(
                 "KESTRL, which started e0d4, has ended, and QEST-20261120-KESTRL ended \
@@ -24450,14 +24487,14 @@ esac
         let carried = standing_as(
             "s-kestrel",
             "STAND1",
-            7006,
+            P7006,
             &["#orchestration/ospht4"],
             "QEST-20261120-KESTRL",
         );
         let (_node, held, _holder, _program) =
             kestrels_start_held(&store, &socket, &[carried], false).await;
 
-        let refused = ends_e0d4_saying(&socket, 7002, Some(hold::end::Tree::Clean)).await;
+        let refused = ends_e0d4_saying(&socket, P7002, Some(hold::end::Tree::Clean)).await;
         assert!(
             refused
                 .as_ref()
@@ -24481,7 +24518,7 @@ esac
         let kestrel = standing_as(
             "s-kestrel",
             "KESTRL",
-            7006,
+            P7006,
             &["#orchestration/ospht4"],
             "QEST-20261120-KESTRL",
         );
@@ -24491,7 +24528,7 @@ esac
         // KESTRL orchestrates nothing, HARBOR's quest least of all: only
         // this node's book, which says it asked the start, lets it.
         assert_eq!(
-            ends_e0d4(&socket, 7006).await,
+            ends_e0d4(&socket, P7006).await,
             Ok(Response::Ended {
                 machine: "skiff".to_owned(),
                 held: "e0d4".to_owned(),
@@ -24516,13 +24553,13 @@ esac
         let twin = json!({"id": "QEST-20261125-KESTRL", "address": "KESTRL",
                           "orchestrator": "OSPHT4", "sessions": ["s-kestrel-2"]});
         let told = [
-            (7001, "QEST-20261007-WCJQSG", &["QEST-20261108-OSPHT4"][..]),
-            (7002, "QEST-20261108-OSPHT4", &["QEST-20261120-KESTRL"][..]),
+            (P7001, "QEST-20261007-WCJQSG", &["QEST-20261108-OSPHT4"][..]),
+            (P7002, "QEST-20261108-OSPHT4", &["QEST-20261120-KESTRL"][..]),
         ];
         let (_node, held, _holder, _program) =
             kestrels_start_told(&store, &socket, (&[], false), &told, &[twin]).await;
 
-        let refused = ends_e0d4_saying(&socket, 7002, Some(hold::end::Tree::Clean)).await;
+        let refused = ends_e0d4_saying(&socket, P7002, Some(hold::end::Tree::Clean)).await;
         assert!(
             refused
                 .as_ref()
@@ -24543,13 +24580,13 @@ esac
                           "orchestrator": "OSPHT4", "sessions": ["s-kestrel-2"],
                           "status": "concluded"});
         let told = [
-            (7001, "QEST-20261007-WCJQSG", &["QEST-20261108-OSPHT4"][..]),
-            (7002, "QEST-20261108-OSPHT4", &[][..]),
+            (P7001, "QEST-20261007-WCJQSG", &["QEST-20261108-OSPHT4"][..]),
+            (P7002, "QEST-20261108-OSPHT4", &[][..]),
         ];
         let (_node, held, _holder, _program) =
             kestrels_start_told(&store, &socket, (&[], true), &told, &[twin]).await;
 
-        let refused = ends_e0d4_saying(&socket, 7002, Some(hold::end::Tree::Clean)).await;
+        let refused = ends_e0d4_saying(&socket, P7002, Some(hold::end::Tree::Clean)).await;
         assert!(
             refused.as_ref().is_err_and(|why| why.contains(
                 "no open quest goes by KESTRL, and the ended QEST-20261120-KESTRL and \
@@ -24598,7 +24635,7 @@ esac
             "the node reads the emptied record of ended quests"
         );
 
-        let refused = ends_e0d4_saying(&socket, 7002, Some(hold::end::Tree::Clean)).await;
+        let refused = ends_e0d4_saying(&socket, P7002, Some(hold::end::Tree::Clean)).await;
         assert!(
             refused
                 .as_ref()
@@ -24634,8 +24671,8 @@ esac
         let store = Memory::default();
         let _node = orchestrated_in(&store, &socket, &quests, &[]).await;
         let told = [
-            (7001, "QEST-20261007-WCJQSG", &["QEST-20261108-OSPHT4"][..]),
-            (7002, "QEST-20261108-OSPHT4", &["QEST-20261120-KESTRL"][..]),
+            (P7001, "QEST-20261007-WCJQSG", &["QEST-20261108-OSPHT4"][..]),
+            (P7002, "QEST-20261108-OSPHT4", &["QEST-20261120-KESTRL"][..]),
         ];
         for (pid, heads, quests) in told {
             assert_eq!(
@@ -24653,14 +24690,14 @@ esac
         listed(socket.clone(), "s-harbour-far").await;
         let pushed = Some(hold::end::Tree::Pushed);
 
-        let wordless = ends_e0d4_saying(&socket, 7002, None).await;
+        let wordless = ends_e0d4_saying(&socket, P7002, None).await;
         assert!(
             wordless
                 .as_ref()
                 .is_err_and(|why| why.starts_with("no_word: KESTRL, which started e0d4")),
             "OSPHT4 says nothing of its tree: {wordless:?}"
         );
-        let above = ends_e0d4_saying(&socket, 7001, pushed).await;
+        let above = ends_e0d4_saying(&socket, P7001, pushed).await;
         assert!(
             above
                 .as_ref()
@@ -24669,7 +24706,7 @@ esac
             "WCJQSG is refused, saying both why: {above:?}"
         );
         assert_eq!(
-            ends_e0d4_saying(&socket, 7002, pushed).await,
+            ends_e0d4_saying(&socket, P7002, pushed).await,
             Err("no link reaches tern now".to_owned()),
             "OSPHT4's end goes to tern, over its link"
         );
@@ -24984,12 +25021,12 @@ esac
         let store = Memory::default();
         let (_running, held, ..) = harbour_ended(&store, &socket, "OSPHT4").await;
         assert_eq!(
-            claims(&socket, 7002, Some("QEST-20261108-OSPHT4"), &[]).await,
+            claims(&socket, P7002, Some("QEST-20261108-OSPHT4"), &[]).await,
             Ok(Response::Orchestrated)
         );
 
         assert_eq!(
-            ends_e0d4(&socket, 7002).await,
+            ends_e0d4(&socket, P7002).await,
             Err(
                 "OSPHT4 isn't proved to orchestrate the session held as e0d4, so it can't end \
                  it: the mesh doesn't put HARBOR's session in #orchestration/ospht4, so OSPHT4 \
@@ -25016,7 +25053,7 @@ esac
         assert_eq!(
             claims(
                 &socket,
-                7002,
+                P7002,
                 Some("QEST-20261108-OSPHT4"),
                 &["QEST-20261007-WCJQSG"]
             )
@@ -25025,7 +25062,7 @@ esac
         );
 
         assert_eq!(
-            ends_e0d4(&socket, 7002).await,
+            ends_e0d4(&socket, P7002).await,
             Err(
                 "OSPHT4 isn't proved to orchestrate the session held as e0d4, so it can't end \
                  it: QEST-20261115-HARBOR ended orchestrated by WCJQSG, and OSPHT4 isn't \
@@ -25035,7 +25072,7 @@ esac
             "a session claiming to orchestrate from above ends nothing of a quest that ended"
         );
         assert_eq!(
-            ends_e0d4(&socket, 7001).await,
+            ends_e0d4(&socket, P7001).await,
             Ok(Response::Ended {
                 machine: "skiff".to_owned(),
                 held: "e0d4".to_owned(),
@@ -25068,12 +25105,12 @@ esac
             .retain(|quest| quest["address"] != "HARBOR");
         let (_running, held, ..) = harbour_ended_beside(&store, &socket, "WCJQSG", &open).await;
         assert_eq!(
-            claims(&socket, 7002, Some("QEST-20261117-WCJQSG"), &[]).await,
+            claims(&socket, P7002, Some("QEST-20261117-WCJQSG"), &[]).await,
             Ok(Response::Orchestrated)
         );
 
         assert_eq!(
-            ends_e0d4(&socket, 7002).await,
+            ends_e0d4(&socket, P7002).await,
             Err(
                 "OSPHT4 isn't proved to orchestrate the session held as e0d4, so it can't end \
                  it: QEST-20261115-HARBOR ended orchestrated by WCJQSG, and OSPHT4 isn't \
@@ -25100,7 +25137,7 @@ esac
         let (_running, held, ..) = harbour_ended_beside(&store, &socket, "WCJQSG", &quests).await;
 
         assert_eq!(
-            ends_e0d4(&socket, 7001).await,
+            ends_e0d4(&socket, P7001).await,
             Ok(Response::Ended {
                 machine: "skiff".to_owned(),
                 held: "e0d4".to_owned(),
@@ -25135,7 +25172,7 @@ esac
             harbour_claiming(&store, &socket, &orchestrations(), &[], ("fence", STRICT)).await;
         steward_claims(&socket).await;
         assert_eq!(
-            orders_harbour(&socket, 7001).await,
+            orders_harbour(&socket, P7001).await,
             Err(
                 "HARBOR says it runs fenced, but its process shows it strictly fenced, so where \
                  it may land can't be told"
@@ -25161,9 +25198,10 @@ esac
             matches!(&shown, Err(why) if why.contains(holds_none)),
             "its arrival declares the fence it was seen in: {shown:?}"
         );
-        fs::remove_file(procs_of(&socket).join("7003").join("environ")).expect("removed");
+        fs::remove_file(procs_of(&socket).join(P7003.to_string()).join("environ"))
+            .expect("removed");
         assert_eq!(
-            orders_harbour(&socket, 7001).await,
+            orders_harbour(&socket, P7001).await,
             Err(
                 "s-harbour's process can't be read, so the fence it runs in can't be told"
                     .to_owned()
@@ -25213,9 +25251,9 @@ esac
         let (_stop, _node, _client) =
             harbour_claiming(&store, &socket, &orchestrations(), &[], ("none", UNFENCED)).await;
         steward_claims(&socket).await;
-        fences_below(&socket, 7100, 7003);
+        fences_below(&socket, P7100, P7003);
         assert_eq!(
-            orders_harbour(&socket, 7001).await,
+            orders_harbour(&socket, P7001).await,
             Err(
                 "HARBOR says it runs unfenced, but its process shows it fenced, so where it \
                  may land can't be told"
@@ -25237,9 +25275,9 @@ esac
         let (_stop, _node, _client) =
             orchestrated_in(&store, &socket, &orchestrations(), &[]).await;
         steward_claims(&socket).await;
-        fs::remove_dir_all(procs_of(&socket).join("7003").join("fd")).expect("removed");
+        fs::remove_dir_all(procs_of(&socket).join(P7003.to_string()).join("fd")).expect("removed");
         assert_eq!(
-            orders_harbour(&socket, 7001).await,
+            orders_harbour(&socket, P7001).await,
             Err(
                 "who owns s-harbour can't be proved here, so the fence it runs in can't be told"
                     .to_owned()
@@ -25263,7 +25301,7 @@ esac
             watching.next().await["records"].is_array(),
             "the sessions are sent whole first"
         );
-        fences_below(&socket, 7100, 7003);
+        fences_below(&socket, P7100, P7003);
         // A presence changing has the node look at its sessions' processes.
         let passing = listening("s-passing", &["PASSNG"]);
         store.start_here("s-passing", passing, true);
@@ -25282,9 +25320,9 @@ esac
         })
         .await;
         assert!(seen.is_ok(), "the node sees the fenced command below it");
-        fs::remove_dir_all(procs_of(&socket).join("7100")).expect("its command ended");
+        fs::remove_dir_all(procs_of(&socket).join(P7100.to_string())).expect("its command ended");
         assert_eq!(
-            orders_harbour(&socket, 7001).await,
+            orders_harbour(&socket, P7001).await,
             Err(
                 "HARBOR says it runs unfenced, but its process shows it fenced, so where it \
                  may land can't be told"
@@ -25337,7 +25375,7 @@ esac
             "session": "s-harbour", "addresses": ["harbor"], "groups": [],
             "busy": false, "state": "listening", "at": at,
             "quest": "QEST-20261115-HARBOR", "fence": "strict",
-            "owner": {"pid": 7003, "startTicks": started_at(7003)},
+            "owner": {"pid": P7003, "startTicks": started_at(P7003)},
         });
         if let (Some(presence), Some(also)) = (presence.as_object_mut(), also.as_object()) {
             presence.extend(also.clone());
@@ -25347,8 +25385,8 @@ esac
             .put_machine(&fenced("tern", builders))
             .expect("what it said is kept");
         fs::create_dir_all(socket.parent().expect("its folder")).expect("made");
-        pi_runs(socket, 7003, STRICT);
-        holds_log(socket, 7003, "s-harbour");
+        pi_runs(socket, P7003, STRICT);
+        holds_log(socket, P7003, "s-harbour");
         fs::write(
             socket.with_file_name("declared.json"),
             serde_json::to_vec(&fenced("skiff", &["remote", "big"]).declared).expect("it is JSON"),
@@ -25620,7 +25658,7 @@ esac
     async fn easing_unfenced_to(socket: &Path, attended: facts::Attended) -> Shared<Memory> {
         let unfenced = json!({"fence": "none"});
         let shared = easing_skiff_with(socket, &["remote"], &unfenced, &harbour_quests()).await;
-        pi_runs(socket, 7003, UNFENCED);
+        pi_runs(socket, P7003, UNFENCED);
         fs::write(
             socket.with_file_name("declared.json"),
             serde_json::to_vec(&fenced_each_way("skiff", false).declared).expect("it is JSON"),
@@ -25833,7 +25871,7 @@ esac
         let here = |session: &str, hold: &str| {
             let here = json!({"session": session, "addresses": [session], "groups": [],
                               "busy": false, "state": "listening", "at": at,
-                              "owner": {"pid": 7003, "startTicks": started_at(7003)},
+                              "owner": {"pid": P7003, "startTicks": started_at(P7003)},
                               "wake": hold::wake(&held, hold)});
             store.start_here(session, here, true);
         };
@@ -26424,7 +26462,7 @@ esac
             let socket = socket.clone();
             let machine = machine.to_owned();
             async move {
-                asks_below(&socket, 7001);
+                asks_below(&socket, P7001);
                 ask(
                     socket,
                     Request::Steer {
@@ -26514,10 +26552,10 @@ esac
             "groups": ["#orchestration/wcjqsg"], "busy": false, "state": "listening",
             "at": jiff::Timestamp::now().to_string(), "quest": "QEST-20261007-WCJQSG",
             "orchestratedBy": "WCJQSG", "fence": fence,
-            "owner": {"pid": 7001, "startTicks": started_at(7001)},
+            "owner": {"pid": P7001, "startTicks": started_at(P7001)},
         });
         store.start_here("s-steward", presence, true);
-        pi_runs(socket, 7001, began);
+        pi_runs(socket, P7001, began);
     }
 
     /// What a node on skiff answers WCJQSG, running in the fence `by`,
@@ -26540,7 +26578,7 @@ esac
         store
             .put_machine(&serde_json::from_value(tern.clone()).expect("a machine's facts"))
             .expect("what it said is kept");
-        orders_harbour(&socket, 7001).await
+        orders_harbour(&socket, P7001).await
     }
 
     // PR 865's review (council 000033): the look judged the fence the
@@ -26570,7 +26608,7 @@ esac
         let tern = fenced_each_way("tern", true);
         store.put_machine(&tern).expect("what it said is kept");
         assert_eq!(
-            orders_harbour(&socket, 7001).await,
+            orders_harbour(&socket, P7001).await,
             Err(
                 "HARBOR isn't carried to tern, as the start that brings it back there would be \
                  refused: tern doesn't say it keeps the fence a carried session ran in, or its \
@@ -26683,7 +26721,7 @@ esac
         store
             .put_machine(&serde_json::from_value(tern.clone()).expect("a machine's facts"))
             .expect("what it said is kept");
-        let answered = orders_harbour(&socket, 7001).await;
+        let answered = orders_harbour(&socket, P7001).await;
         let kept = fs::read_to_string(socket.with_file_name("carries.jsonl"))
             .ok()
             .and_then(|kept| {
@@ -26833,7 +26871,7 @@ esac
                 ..fenced_each_way("tern", false)
             })
             .expect("what it said is kept");
-        asks_below(&socket, 7003);
+        asks_below(&socket, P7003);
         let itself = ask(
             socket.clone(),
             Request::Steer {
@@ -26890,7 +26928,7 @@ esac
             orchestrated_in(&store, &socket, &orchestrations(), &[]).await;
         steward_claims(&socket).await;
         let order = || {
-            asks_below(&socket, 7001);
+            asks_below(&socket, P7001);
             ask(
                 socket.clone(),
                 Request::Steer {
@@ -26950,7 +26988,7 @@ esac
         )
         .await;
         tern_says(&store, Some("macos"));
-        asks_below(&socket, 7003);
+        asks_below(&socket, P7003);
         assert_eq!(
             ask(
                 socket.clone(),
@@ -26977,7 +27015,7 @@ esac
         let socket = dir.path().join("skiff").join("work.sock");
         let (_stop, _node, _client) = orchestrated(&socket, &orchestrations(), &[]).await;
         assert_eq!(
-            orders_harbour(&socket, 7001).await,
+            orders_harbour(&socket, P7001).await,
             Err(
                 "no orchestrator has told this node it orchestrates QEST-20261115-HARBOR, so \
                  only the person carries it"
@@ -27001,7 +27039,7 @@ esac
         assert_eq!(
             claims(
                 &socket,
-                7002,
+                P7002,
                 Some("QEST-20261108-OSPHT4"),
                 &["QEST-20261115-HARBOR"]
             )
@@ -27015,7 +27053,7 @@ esac
             "a session taking another's quest is refused"
         );
         assert_eq!(
-            orders_harbour(&socket, 7002).await,
+            orders_harbour(&socket, P7002).await,
             Err(
                 "OSPHT4 doesn't orchestrate QEST-20261115-HARBOR by this node's record, so it \
                  can't order its carry: only WCJQSG's session could"
@@ -27031,7 +27069,11 @@ esac
             heads: None,
             quests: Vec::new(),
         });
-        assert_eq!(read(7002).await, none, "the refused claim is kept for none");
+        assert_eq!(
+            read(P7002).await,
+            none,
+            "the refused claim is kept for none"
+        );
         let held = Ok(Response::Orchestrating {
             heads: Some("QEST-20261007-WCJQSG".to_owned()),
             quests: vec![
@@ -27039,18 +27081,18 @@ esac
                 "QEST-20261115-HARBOR".to_owned(),
             ],
         });
-        assert_eq!(read(7001).await, held, "reading the claim keeps it");
-        assert_eq!(read(7001).await, held, "however often it is read");
+        assert_eq!(read(P7001).await, held, "reading the claim keeps it");
+        assert_eq!(read(P7001).await, held, "however often it is read");
         assert_eq!(
-            claims(&socket, 7001, None, &[]).await,
+            claims(&socket, P7001, None, &[]).await,
             Ok(Response::Orchestrated),
             "the steward releases what it held"
         );
-        assert_eq!(read(7001).await, none, "and holds none once it lets go");
+        assert_eq!(read(P7001).await, none, "and holds none once it lets go");
         assert_eq!(
             claims(
                 &socket,
-                7002,
+                P7002,
                 Some("QEST-20261108-OSPHT4"),
                 &["QEST-20261115-HARBOR"]
             )
@@ -27077,7 +27119,7 @@ esac
         steward_claims(&socket).await;
         let quests = ["QEST-20261108-OSPHT4", "QEST-20261115-HARBOR"];
         assert!(
-            claims(&socket, 7002, Some("QEST-20261007-WCJQSG"), &quests)
+            claims(&socket, P7002, Some("QEST-20261007-WCJQSG"), &quests)
                 .await
                 .is_err(),
             "a session that doesn't continue the steward takes nothing of its"
@@ -27091,7 +27133,7 @@ esac
         .expect("written");
         stops(&store, "s-steward");
         assert_eq!(
-            claims(&socket, 7003, Some("QEST-20261007-WCJQSG"), &quests).await,
+            claims(&socket, P7003, Some("QEST-20261007-WCJQSG"), &quests).await,
             Err(
                 "OSPHT4's session already heads QEST-20261007-WCJQSG by this node's record, so \
                  HARBOR can't: only that session hands it on, by letting go or by ending once a \
@@ -27102,7 +27144,7 @@ esac
              whoever asks first"
         );
         assert_eq!(
-            claims(&socket, 7002, Some("QEST-20261007-WCJQSG"), &quests).await,
+            claims(&socket, P7002, Some("QEST-20261007-WCJQSG"), &quests).await,
             Ok(Response::Orchestrated),
             "one whose log continues it does, once the steward has stopped"
         );
@@ -27142,7 +27184,7 @@ esac
         .expect("written");
         let quests = ["QEST-20261108-OSPHT4", "QEST-20261115-HARBOR"];
         assert_eq!(
-            claims(&socket, 7002, Some("QEST-20261007-WCJQSG"), &quests).await,
+            claims(&socket, P7002, Some("QEST-20261007-WCJQSG"), &quests).await,
             Err(
                 "WCJQSG's session already heads QEST-20261007-WCJQSG by this node's record, so \
                  OSPHT4 can't: only that session hands it on, by letting go or by ending once a \
@@ -27186,7 +27228,10 @@ esac
             ),
         )
         .expect("written");
-        let held = procs_of(&socket).join("7001").join("fd").join("3");
+        let held = procs_of(&socket)
+            .join(P7001.to_string())
+            .join("fd")
+            .join("3");
         fs::remove_file(&held).expect("the old log is let go");
         std::os::unix::fs::symlink(&log, &held).expect("linked");
         let at = jiff::Timestamp::now().to_string();
@@ -27195,12 +27240,12 @@ esac
                    "groups": ["#orchestration/wcjqsg"], "busy": false,
                    "state": "listening", "at": at, "quest": "QEST-20261007-WCJQSG",
                    "orchestratedBy": "WCJQSG", "fence": "strict",
-                   "owner": {"pid": 7001, "startTicks": started_at(7001)}})
+                   "owner": {"pid": P7001, "startTicks": started_at(P7001)}})
         };
         store.start_here("s-steward", presence("s-steward"), false);
         store.start_here("s-steward-2", presence("s-steward-2"), true);
         let read = || {
-            asks_below(&socket, 7001);
+            asks_below(&socket, P7001);
             ask(socket.clone(), Request::Orchestrating)
         };
         assert_eq!(
@@ -27216,19 +27261,19 @@ esac
         );
         assert!(
             matches!(
-                orders_harbour(&socket, 7001).await,
+                orders_harbour(&socket, P7001).await,
                 Ok(Response::Steered { .. })
             ),
             "so the chain of its ordered carry is still found"
         );
         assert!(
-            claims(&socket, 7003, Some("QEST-20261007-WCJQSG"), &[])
+            claims(&socket, P7003, Some("QEST-20261007-WCJQSG"), &[])
                 .await
                 .is_err(),
             "and the quests aren't free for a helper to race for"
         );
         assert_eq!(
-            claims(&socket, 7002, Some("QEST-20261108-OSPHT4"), &[]).await,
+            claims(&socket, P7002, Some("QEST-20261108-OSPHT4"), &[]).await,
             Ok(Response::Orchestrated),
             "OSPHT4 heads its own quest"
         );
@@ -27366,7 +27411,7 @@ esac
         let stands = |said: &Value| said["changed"][0]["state"].clone();
 
         assert!(
-            orders_harbour(&socket, 7001).await.is_ok(),
+            orders_harbour(&socket, P7001).await.is_ok(),
             "WCJQSG orders HARBOR's carry"
         );
         let ordered = client.next().await;
@@ -27845,7 +27890,7 @@ esac
         let kept: String = lines.iter().map(|line| line.to_string() + "\n").collect();
         fs::write(socket.with_file_name("carries.jsonl"), kept).expect("the carries are kept");
         declares_runs(&socket, true);
-        spends(&socket, 7001).await;
+        spends(&socket, P7001).await;
         (socket, stop, node, client)
     }
 
@@ -28014,7 +28059,7 @@ esac
             !counts(&socket, start("s-ferry-1", "then")).await,
             "the newest is uncounted"
         );
-        spends(&socket, 7002).await;
+        spends(&socket, P7002).await;
         let asked = ask(socket.clone(), Request::Start(start("s-ferry-3", "mine"))).await;
         assert!(
             asked
@@ -28068,7 +28113,7 @@ esac
         let itself = json!({"act": "self-carry", "to": "tern",
                             "why": "skiff is short of memory", "by": "WCJQSG"});
 
-        asks_below(&socket, 7002);
+        asks_below(&socket, P7002);
         assert_eq!(
             carry(itself.clone()).await,
             Err("OSPHT4 asks to carry HARBOR, and a session carries only itself".to_owned()),
@@ -28081,7 +28126,7 @@ esac
         );
         assert!(!kept.exists(), "and nothing refused is kept as carried");
 
-        asks_below(&socket, 7003);
+        asks_below(&socket, P7003);
         assert_eq!(
             carry(itself).await,
             Ok(Response::Steered {
@@ -28389,7 +28434,7 @@ esac
         let socket = dir.path().join("skiff").join("work.sock");
         let (_stop, _node, _client) = orchestrated(&socket, &orchestrations(), &[]).await;
         let inbox = inboxes(&socket).join("HARBOR");
-        asks_below(&socket, 7003);
+        asks_below(&socket, P7003);
         let asked = ask(
             socket.clone(),
             Request::Steer {
@@ -28429,7 +28474,7 @@ esac
         let ordered = json!({"act": "ordered-carry", "to": "tern",
                              "why": "it needs the camera", "from": "person", "by": "OSPHT4"});
 
-        asks_below(&socket, 7002);
+        asks_below(&socket, P7002);
         assert_eq!(
             order(ordered.clone()).await,
             Err(
@@ -28446,7 +28491,7 @@ esac
         );
         assert!(!kept.exists(), "and nothing refused is kept as carried");
 
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         assert_eq!(
             order(json!({"act": "carry", "to": "tern", "from": "person"})).await,
             Err(
@@ -28532,7 +28577,7 @@ esac
             "groups": ["#orchestration/wcjqsg"], "busy": false, "state": "listening",
             "at": jiff::Timestamp::now().to_string(), "quest": "QEST-20261115-HARBOR",
             "orchestratedBy": "WCJQSG", "fence": "strict",
-            "owner": {"pid": 7004, "startTicks": started_at(7004)},
+            "owner": {"pid": P7004, "startTicks": started_at(P7004)},
         });
         let store = Memory::default();
         let (_stop, _node, _client) = harbour_sharing(
@@ -28550,8 +28595,8 @@ esac
         store
             .put_machine(&fenced("wren", &["remote"]))
             .expect("what it said is kept");
-        pi_runs(&socket, 7004, STRICT);
-        holds_log(&socket, 7004, "s-ferry");
+        pi_runs(&socket, P7004, STRICT);
+        holds_log(&socket, P7004, "s-ferry");
         steward_claims(&socket).await;
         // FERRY1 started once the node ran, so the node learns of it on a
         // turn of its own; an order asked before then finds no session by
@@ -28580,7 +28625,7 @@ esac
             said["with"] = json!(["ferry1"]);
             said
         };
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         assert_eq!(
             order(
                 "ferry1",
@@ -28735,7 +28780,7 @@ esac
             )
         };
 
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         assert!(carry().await.is_err(), "an agent can't carry as the person");
         assert!(!kept.exists(), "so nothing is kept as the person's carry");
 
@@ -30125,7 +30170,7 @@ esac
             "owner": {"pid": helper, "startTicks": 1},
         });
         let (_stop, _node, _client) = orchestrated(&socket, &orchestrations(), &[borrowed]).await;
-        asks_below(&socket, 7002);
+        asks_below(&socket, P7002);
         assert_eq!(
             ask(
                 socket.clone(),
@@ -30162,7 +30207,7 @@ esac
         let (_stop, _node, _client) = orchestrated(&socket, &forged, &[]).await;
         steward_claims(&socket).await;
         assert_eq!(
-            orders_harbour(&socket, 7002).await,
+            orders_harbour(&socket, P7002).await,
             Err(
                 "OSPHT4 doesn't orchestrate QEST-20261115-HARBOR by this node's record, so it \
                  can't order its carry: only WCJQSG's session could"
@@ -30171,7 +30216,7 @@ esac
             "a forged orchestrator orders nothing"
         );
         assert_eq!(
-            orders_harbour(&socket, 7001).await,
+            orders_harbour(&socket, P7001).await,
             Err(
                 "the quests' record gives QEST-20261115-HARBOR's chain as OSPHT4 then WCJQSG, \
                  but this node's record gives it as WCJQSG, so the chain isn't believed"
@@ -32319,7 +32364,7 @@ esac
         // says it holds only once the gate is there.
         let script = r#"#!/bin/sh
 while [ $# -gt 1 ] && [ "$1" != --id ]; do shift; done
-printf '{"id":"%s","command":["pi"],"folder":"/","holder":HOLDER,"pid":5151,"since":"2026-12-04T06:00:00Z"}' "$2" > HELD/."$2".json.tmp
+printf '{"id":"%s","command":["pi"],"folder":"/","holder":HOLDER,"pid":PROGRAM,"since":"2026-12-04T06:00:00Z"}' "$2" > HELD/."$2".json.tmp
 mv HELD/."$2".json.tmp HELD/"$2".json
 : > HELD/"$2".sock
 n=0
@@ -32333,6 +32378,7 @@ exec sleep 30 >/dev/null 2>&1
             &holder,
             &script
                 .replace("HOLDER", &std::process::id().to_string())
+                .replace("PROGRAM", &P5151.to_string())
                 .replace("HELD", &held.display().to_string())
                 .replace("GATE", &gate.display().to_string()),
         );
@@ -32373,7 +32419,7 @@ exec sleep 30 >/dev/null 2>&1
         .expect("the holder keeps its record and its socket");
         let presence = json!({
             "session": "0e50", "addresses": ["SAK9FZ"],
-            "at": "2026-12-04T06:00:00Z", "owner": {"pid": 5151},
+            "at": "2026-12-04T06:00:00Z", "owner": {"pid": P5151},
         });
         store.start_here("0e50", presence, true);
         let before = listed_as(socket.clone(), "0e50", |one| one.held.is_some()).await;
@@ -32449,8 +32495,8 @@ exec sleep 30 >/dev/null 2>&1
     #[tokio::test]
     async fn a_start_books_its_proven_starters_quest_and_its_askers_owner() {
         for (parent, started_by, quest) in [
-            (7001, json!("WCJQSG"), json!("QEST-20261007-WCJQSG")),
-            (7999, Value::Null, Value::Null),
+            (P7001, json!("WCJQSG"), json!("QEST-20261007-WCJQSG")),
+            (P7999, Value::Null, Value::Null),
         ] {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let socket = dir.path().join("skiff").join("work.sock");
@@ -32540,7 +32586,7 @@ exec sleep 30 >/dev/null 2>&1
         // session doesn't say who asked for it, the book does.
         let presence = json!({
             "session": "0e50", "addresses": ["SAK9FZ"], "title": "pi - lane",
-            "at": "2026-10-29T06:00:00Z", "owner": {"pid": 4242},
+            "at": "2026-10-29T06:00:00Z", "owner": {"pid": P4242},
             "made_by": {"cell": "0WN001"},
         });
         far_store.start_here("0e50", presence, true);
@@ -32735,7 +32781,7 @@ exec sleep 30 >/dev/null 2>&1
         let wanting = |groups: &[&str]| {
             json!({
                 "session": "0e50", "addresses": ["SAK9FZ"], "groups": groups,
-                "at": "2026-10-29T06:00:00Z", "owner": {"pid": 4242}, "wanting": wants,
+                "at": "2026-10-29T06:00:00Z", "owner": {"pid": P4242}, "wanting": wants,
             })
         };
         far_store.start_here("0e50", wanting(&[]), true);
@@ -32952,7 +32998,7 @@ exec sleep 30 >/dev/null 2>&1
         let near_store = Memory::default();
         let here = json!({
             "session": "1e51", "addresses": ["OAR002"],
-            "at": "2026-10-29T06:00:00Z", "owner": {"pid": 4242},
+            "at": "2026-10-29T06:00:00Z", "owner": {"pid": P4242},
         });
         near_store.start_here("1e51", here, true);
         let near_steers = inboxes(&near_socket);
@@ -33166,7 +33212,7 @@ exec sleep 30 >/dev/null 2>&1
         let store = Memory::default();
         let here = json!({
             "session": "1e51", "addresses": ["OAR002"],
-            "at": "2026-10-29T06:00:00Z", "owner": {"pid": 4242},
+            "at": "2026-10-29T06:00:00Z", "owner": {"pid": P4242},
         });
         store.start_here("1e51", here, true);
         let replies = inboxes(&socket).join("OAR002").join("replies");
@@ -33258,7 +33304,7 @@ exec sleep 30 >/dev/null 2>&1
         };
         let near = node(&near_store, "skiff", vec![dial], None, &near_socket);
         known_to(&near_store, "kestrel").await;
-        asks_below(&near_socket, 7001);
+        asks_below(&near_socket, P7001);
         let asked = Request::Start(Start {
             title: None,
             owner: None,
@@ -33346,7 +33392,7 @@ exec sleep 30 >/dev/null 2>&1
             json!({"session": "s-asker", "addresses": ["ASKER1"], "groups": [],
                    "busy": false, "state": "listening", "fence": "strict",
                    "at": jiff::Timestamp::now().to_string(),
-                   "owner": {"pid": 7001, "startTicks": started_at(7001)}}),
+                   "owner": {"pid": P7001, "startTicks": started_at(P7001)}}),
             true,
         );
         let dial = Piped {
@@ -33360,8 +33406,8 @@ exec sleep 30 >/dev/null 2>&1
         };
         let near = node(&near_store, "skiff", vec![dial], None, &near_socket);
         known_to(&near_store, "kestrel").await;
-        asks_below(&near_socket, 7001);
-        holds_log(&near_socket, 7001, "s-asker");
+        asks_below(&near_socket, P7001);
+        holds_log(&near_socket, P7001, "s-asker");
         let asked = Request::Start(Start {
             title: None,
             owner: None,
@@ -33414,7 +33460,7 @@ exec sleep 30 >/dev/null 2>&1
                 "session": "01a1",
                 "addresses": ["4UHC5Q"],
                 "at": "2026-11-11T02:00:00Z",
-                "owner": {"pid": 4242},
+                "owner": {"pid": P4242},
                 "hosted": {"host": "work-attended", "conversation": "01a1"},
             })
             .into(),
@@ -33470,7 +33516,7 @@ exec sleep 30 >/dev/null 2>&1
             "session": "01a1",
             "addresses": ["4UHC5Q"],
             "at": "2026-11-09T19:00:00Z",
-            "owner": {"pid": 4242},
+            "owner": {"pid": P4242},
             "hosted": {"host": "work-attended", "conversation": "c-01a1"},
         });
         store.start_here("01a1", presence, true);
@@ -33509,7 +33555,7 @@ exec sleep 30 >/dev/null 2>&1
                 "session": "0e50",
                 "addresses": ["7M6JKG"],
                 "at": "2026-11-09T19:00:00Z",
-                "owner": {"pid": 4242},
+                "owner": {"pid": P4242},
                 "hosted": {"host": "work-attended", "conversation": "0e50", "view": view},
             }),
             true,
@@ -35700,7 +35746,7 @@ exec sleep 30 >/dev/null 2>&1
             looser.clone(),
             "what it says of who asks makes it stricter"
         );
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         assert_eq!(
             run_through(socket.clone(), run_of("tern", "true"))
                 .await
@@ -35752,7 +35798,7 @@ exec sleep 30 >/dev/null 2>&1
         store.put_machine(&tern).expect("what it said is kept");
         // Here runs a command in its fence, so only tern's runs nothing.
         declares_runs(&socket, true);
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
 
         assert_eq!(
             run_through(socket.clone(), run_of("tern", "true"))
@@ -35875,7 +35921,7 @@ exec sleep 30 >/dev/null 2>&1
         };
         store.put_machine(&osprey).expect("what it said is kept");
         declares_runs(&socket, true);
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
 
         let on_osprey = work(vec![Need::Machine("osprey".to_owned())]);
         let answer =
@@ -35959,7 +36005,7 @@ exec sleep 30 >/dev/null 2>&1
         };
         store.put_machine(&osprey).expect("what it said is kept");
         declares_runs(&socket, true);
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         let on_osprey = work(vec![Need::Machine("osprey".to_owned())]);
         let answer = placement_through(socket.clone(), Request::PlaceToStart(on_osprey)).await;
         let Placement::Placed { machine, .. } = answer else {
@@ -35984,7 +36030,7 @@ exec sleep 30 >/dev/null 2>&1
         };
         store.put_machine(&osprey).expect("what it said is kept");
         declares_runs(&socket, true);
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         let held = Start {
             title: None,
             owner: None,
@@ -36054,7 +36100,7 @@ exec sleep 30 >/dev/null 2>&1
         let (_stop, _node, _client) =
             orchestrated_in(&store, &socket, &orchestrations(), &[]).await;
         declares_runs(&socket, true);
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         let new_work = || Start {
             title: None,
             owner: None,
@@ -36173,7 +36219,7 @@ exec sleep 30 >/dev/null 2>&1
             orchestrated_in(&store, &socket, &orchestrations(), &[]).await;
         tern_runs_nothing(&store);
         declares_runs(&socket, false);
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
 
         assert_eq!(
             run_through(socket.clone(), run_of("skiff", "true"))
@@ -36276,7 +36322,7 @@ exec sleep 30 >/dev/null 2>&1
         let store = Memory::default();
         let (_stop, _node, _client) =
             orchestrated_in(&store, &socket, &orchestrations(), &[]).await;
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         let says = |socket: PathBuf| async move {
             let Ok(Response::Machine(machine)) = ask(socket, Request::Machine).await else {
                 panic!("the node says its machine")
@@ -36351,7 +36397,7 @@ exec sleep 30 >/dev/null 2>&1
                 placement
             }
         };
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         let Placement::Placed { machine, passed } = place(socket.clone()).await else {
             panic!("here takes it");
         };
@@ -36417,7 +36463,7 @@ exec sleep 30 >/dev/null 2>&1
             made_by: None,
         };
         let tern = || vec![Need::Machine("tern".to_owned())];
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         assert_eq!(
             ask(socket.clone(), Request::Start(start(tern(), Vec::new()))).await,
             Err(
@@ -36477,7 +36523,7 @@ exec sleep 30 >/dev/null 2>&1
             .put_presence("s-gone", "tern", &gone)
             .expect("tern's session is kept");
         listed(socket.clone(), "s-gone").await;
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         assert_eq!(
             ask(
                 socket.clone(),
@@ -36587,7 +36633,7 @@ exec sleep 30 >/dev/null 2>&1
                 .expect("tern's node said it ended");
             unlisted(socket.clone(), session).await;
         }
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         assert_eq!(
             ask(socket.clone(), reopen("s-gone")).await,
             Err("no link reaches tern now to judge a reopening".to_owned()),
@@ -36626,7 +36672,7 @@ exec sleep 30 >/dev/null 2>&1
             .put_presence("s-near", "osprey", &near)
             .expect("osprey's session is kept");
         listed(socket.clone(), "s-near").await;
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         let reopen = Request::Start(Start {
             title: None,
             owner: None,
@@ -36687,7 +36733,7 @@ exec sleep 30 >/dev/null 2>&1
             })
         };
         // Every claim above the asker says the strict fence, and each reads.
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         let froms = [FenceFrom::Spawn, FenceFrom::Quest, FenceFrom::Default];
         for from in froms {
             assert_eq!(
@@ -36737,7 +36783,7 @@ exec sleep 30 >/dev/null 2>&1
         // in the agent fence because tern runs none.
         let strictly = "opens builders cloud";
         let fenced_only = "tern runs no";
-        for (fence, asker) in [("strict", 7001), ("fence", 7003)] {
+        for (fence, asker) in [("strict", P7001), ("fence", P7003)] {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let socket = dir.path().join("skiff").join("work.sock");
             let store = Memory::default();
@@ -36853,7 +36899,7 @@ esac
             .replace("FENCE", &fence.to_string())
             .replace("MADE", &made.display().to_string()),
         );
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         let start = Start {
             title: None,
             owner: None,
@@ -36927,7 +36973,7 @@ esac
         let persons = || start_in(vec![Need::Machine("skiff".to_owned())]);
         let unstarted = || Err("skiff's node starts no sessions".to_owned());
         let starts = |act| ask(socket.clone(), Request::Starts { act });
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         for _ in 0..starts::CELL_AN_HOUR {
             assert_eq!(ask(socket.clone(), start()).await, unstarted());
         }
@@ -36968,7 +37014,7 @@ esac
         };
         assert!(stopped);
         assert_eq!(newest.len(), starts::CELL_AN_HOUR + 2);
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         assert_eq!(
             ask(socket.clone(), start()).await,
             Err(
@@ -37085,7 +37131,7 @@ esac
                 made_by: None,
             })
         };
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         for session in &wave {
             assert_eq!(
                 ask(
@@ -37244,7 +37290,7 @@ esac
         };
         let placed = |command: &[&str], needs: Vec<Need>| foldered(command, needs, None);
         let start = |command: &[&str]| placed(command, Vec::new());
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         // The cell spends its eight, so anything counted is refused.
         for _ in 0..starts::CELL_AN_HOUR {
             assert_eq!(
@@ -37367,7 +37413,7 @@ esac
             }
         }
         declares_runs(&socket, true);
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         // On skiff, where each ran, so one that counts is never placed on
         // another machine, out of reach here.
         let start = |session: &str| {
@@ -37457,7 +37503,7 @@ esac
             holders.push(holder);
         }
         declares_runs(&socket, true);
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         let start = |session: &str| {
             Request::Start(Start {
                 title: None,
@@ -37507,7 +37553,7 @@ esac
                    "busy": false, "state": "listening", "at": later}),
             false,
         );
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         let after = tokio::time::timeout(PATIENCE, async {
             loop {
                 let answered = ask(socket.clone(), start("s-turn-0")).await;
@@ -37789,7 +37835,7 @@ esac
                 made_by: None,
             })
         };
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         assert!(
             jiff::Timestamp::now().as_millisecond() < room,
             "asked before there was room, or this proves no wait"
@@ -37844,7 +37890,7 @@ esac
         // The test's client runs in the node's own process, so it relays,
         // though below an agent's unit, as `asks_below` puts it, so the
         // one Start asked at the end is an agent's, and booked.
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         for _ in 0..=starts::CELL_AN_HOUR {
             assert_eq!(
                 ask(socket.clone(), relayed()).await,
@@ -37983,7 +38029,7 @@ esac
             })
         };
         // HARBOR's session, which WCJQSG orchestrates.
-        asks_below(&socket, 7003);
+        asks_below(&socket, P7003);
         for (session, why) in [
             ("s-quest", "a session of its own quest"),
             ("s-led", "one its orchestrator started"),
@@ -38049,11 +38095,11 @@ esac
             "session": "s-forged", "addresses": ["FORGED"], "busy": false,
             "state": "listening", "at": jiff::Timestamp::now().to_string(),
             "quest": "QEST-20261108-OSPHT4", "fence": "strict",
-            "owner": {"pid": 7009, "startTicks": started_at(7009) + 1},
+            "owner": {"pid": P7009, "startTicks": started_at(P7009) + 1},
         });
         store.start_here("s-forged", forged, true);
         listed(socket.clone(), "s-forged").await;
-        asks_below(&socket, 7009);
+        asks_below(&socket, P7009);
         let refused = ask(socket.clone(), reopen("s-theirs")).await;
         assert!(
             matches!(&refused, Err(why) if why.contains(
@@ -38136,7 +38182,7 @@ esac
                           "quest": "QEST-20261112-HARBOR", "to": "tern"});
         fs::write(socket.with_file_name("carries.jsonl"), format!("{away}\n"))
             .expect("its carry is kept");
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         for (session, why) in [
             ("s-new", "held here with no presence yet"),
             ("s-car", "held by a carry's script"),
@@ -38221,7 +38267,7 @@ esac
                           "parked": false, "since": "2026-11-19T06:00:00Z", "windows": []});
         fs::write(holders.join("h-also.json"), also.to_string()).expect("its record");
         fs::write(hold::socket(&holders, "h-also"), b"").expect("its socket stands");
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         assert_eq!(
             ask(socket.clone(), relayed("s-unknown")).await,
             Err("no session s-unknown ended on skiff, so nothing is reopened here".to_owned()),
@@ -38316,7 +38362,7 @@ esac
                              "parked": false, "since": "2026-11-19T06:00:00Z", "windows": []});
         fs::write(holders.join("h-path.json"), by_path.to_string()).expect("its record");
         fs::write(hold::socket(&holders, "h-path"), b"").expect("its socket stands");
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         let held_already = "s-held is held on skiff already, so it isn't reopened";
         for (command, refused) in [
             (["pi", "--session=s-held"].as_slice(), held_already),
@@ -38571,7 +38617,7 @@ esac
                           "quest": "QEST-20261112-HARBOR", "to": "tern"});
         fs::write(socket.with_file_name("carries.jsonl"), format!("{away}\n"))
             .expect("its carry is kept");
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         assert_eq!(
             ask(
                 socket.clone(),
@@ -38647,7 +38693,7 @@ esac
             false,
         );
         let relayed = |session: &str| reopening(&["pi", "--session", session], false);
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         let carries = socket.with_file_name("carries.jsonl");
         fs::create_dir(&carries).expect("a folder where the carries are read");
         let unread = "no start naming a session is taken on skiff, as its carries can't be read";
@@ -38730,7 +38776,7 @@ esac
             "session:s-napped",
         ];
         changed_to(&mut watching, &parked, |_| true).await;
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         assert_eq!(
             ask(socket.clone(), relayed("s-parked")).await,
             Err(
@@ -38822,7 +38868,7 @@ esac
         let (holder, program) = holds_for_real(&held, "e0r3");
         let _let_go = LetGo(vec![holder, program]);
         changed_to(&mut watching, &["session:s-closed"], |_| true).await;
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         assert_eq!(
             ask(
                 socket.clone(),
@@ -38932,7 +38978,7 @@ esac
         // before the judgement lands would find neither session at all.
         listed(socket.clone(), "s-here").await;
         listed(socket.clone(), "s-beside").await;
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         assert_eq!(
             ask(
                 socket.clone(),
@@ -38977,7 +39023,7 @@ esac
         );
         let (holder, program) = holds_for_real(&beside, "e0r6");
         let _let_go = LetGo(vec![holder, program]);
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         assert_eq!(
             ask(
                 socket.clone(),
@@ -39133,7 +39179,7 @@ esac
         );
         let (holder, program) = holds_for_real(&held, "e0r4");
         let _let_go = LetGo(vec![holder, program]);
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         let start = || {
             Request::Start(Start {
                 title: None,
@@ -39471,10 +39517,10 @@ esac
     fn asks_as_link(socket: &Path) {
         let procs = procs_of(socket);
         let client = procs.join(std::process::id().to_string());
-        let sshd = procs.join("7100");
+        let sshd = procs.join(P7100.to_string());
         for (folder, status) in [
-            (&client, "Name:\tmycelium\nPPid:\t7100\n"),
-            (&sshd, "Name:\tsshd-session\nPPid:\t1\n"),
+            (&client, format!("Name:\tmycelium\nPPid:\t{P7100}\n")),
+            (&sshd, "Name:\tsshd-session\nPPid:\t1\n".to_owned()),
         ] {
             fs::create_dir_all(folder).expect("its folder is made");
             fs::write(folder.join("status"), status).expect("its status is written");
@@ -39621,7 +39667,7 @@ esac
             format!("ran\n{}\n", others.display()),
             "the person's run goes through no launcher, wherever it stands"
         );
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         let mut here = run_of("skiff", "echo ran");
         here.folder = Some(harbor.clone());
         let held = run_through(socket.clone(), here)
@@ -39680,7 +39726,7 @@ esac
         let store = Memory::default();
         let (stop, node) = alone(&store, "skiff", &socket);
         declares_launcher(&socket, Some(SAYS_SPARED));
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         let mut said = run_of("skiff", "echo ran");
         said.from = Some("tern".to_owned());
         let refused = run_through(socket.clone(), said)
@@ -39706,12 +39752,12 @@ esac
             json!({"session": "s-asker", "addresses": ["ASKER1"], "groups": [],
                    "busy": false, "state": "listening", "fence": "strict",
                    "at": jiff::Timestamp::now().to_string(),
-                   "owner": {"pid": 7001, "startTicks": started_at(7001)}}),
+                   "owner": {"pid": P7001, "startTicks": started_at(P7001)}}),
             true,
         );
         let running = alone(&store, "skiff", &socket);
         declares_launcher(&socket, Some(SAYS_WHOSE));
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         let unproved = run_through(socket.clone(), run_of("skiff", NAMES_ANOTHER))
             .await
             .expect("an agent's runs here");
@@ -39721,7 +39767,7 @@ esac
             "where no log proves who asks, the fence is told no session, \
              whatever the ask's words say"
         );
-        holds_log(&socket, 7001, "s-asker");
+        holds_log(&socket, P7001, "s-asker");
         let proved = run_through(socket.clone(), run_of("skiff", NAMES_ANOTHER))
             .await
             .expect("an agent's runs here");
@@ -39753,8 +39799,11 @@ esac
         // session.
         let procs = procs_of(&socket);
         for (pid, status) in [
-            (std::process::id(), "Name:\tmycelium\nPPid:\t7001\n"),
-            (7001, "Name:\tnode\nPPid:\t1\n"),
+            (
+                std::process::id(),
+                format!("Name:\tmycelium\nPPid:\t{P7001}\n"),
+            ),
+            (P7001.cast_unsigned(), "Name:\tnode\nPPid:\t1\n".to_owned()),
         ] {
             let folder = procs.join(pid.to_string());
             fs::write(folder.join("status"), status).expect("its status is written");
@@ -39833,7 +39882,7 @@ esac
                    "busy": false, "state": "listening", "fence": "strict",
                    "quest": "QEST-20261201-CLAIMS",
                    "at": jiff::Timestamp::now().to_string(),
-                   "owner": {"pid": 7001, "startTicks": started_at(7001)}}),
+                   "owner": {"pid": P7001, "startTicks": started_at(P7001)}}),
             true,
         );
         let (stop, node) = node_sharing(
@@ -39845,7 +39894,7 @@ esac
             Some(sharing),
         );
         declares_launcher(&socket, Some(SAYS_WHOSE));
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         Scratched {
             dir,
             socket,
@@ -39908,7 +39957,7 @@ esac
             "where no session is proved to ask, no quest's scratch is its own, \
              whatever quest the ask names"
         );
-        holds_log(&socket, 7001, "s-asker");
+        holds_log(&socket, P7001, "s-asker");
         let mut forged = run_of("skiff", says);
         forged.quest = Some("QEST-20261201-OTHERS".to_owned());
         let proved = run_through(socket.clone(), forged)
@@ -40192,15 +40241,15 @@ esac
                 json!({"session": session, "addresses": [], "groups": [],
                        "busy": false, "state": "listening", "fence": "strict",
                        "at": jiff::Timestamp::now().to_string(),
-                       "owner": {"pid": 7101, "startTicks": started_at(7101),
+                       "owner": {"pid": P7101, "startTicks": started_at(P7101),
                                  "host": "work"}}),
                 true,
             );
         }
         let running = alone(&store, "skiff", &socket);
         declares_launcher(&socket, Some(SAYS_WHOSE));
-        asks_below(&socket, 7101);
-        holds_log(&socket, 7101, "s-one");
+        asks_below(&socket, P7101);
+        holds_log(&socket, P7101, "s-one");
         fs::write(
             procs_of(&socket)
                 .join(std::process::id().to_string())
@@ -40208,7 +40257,7 @@ esac
             "PI_SESSION_ID=s-one\0",
         )
         .expect("its command names s-one");
-        hosts_sessions(&socket, 7101, &["s-one"]);
+        hosts_sessions(&socket, P7101, &["s-one"]);
         let unproved = run_through(socket.clone(), run_of("skiff", "true"))
             .await
             .expect("a hosted agent's runs here");
@@ -40225,10 +40274,10 @@ esac
                 .is_some_and(|why| why.contains("sessions share")),
             "its record says why it was told none"
         );
-        let fds = procs_of(&socket).join("7101").join("fd");
+        let fds = procs_of(&socket).join(P7101.to_string()).join("fd");
         fs::rename(fds.join("3"), fds.join("4")).expect("s-one's log is held as 4");
-        holds_log(&socket, 7101, "s-two");
-        hosts_sessions(&socket, 7101, &["s-one", "s-two"]);
+        holds_log(&socket, P7101, "s-two");
+        hosts_sessions(&socket, P7101, &["s-one", "s-two"]);
         let proved = run_through(socket.clone(), run_of("skiff", "true"))
             .await
             .expect("a hosted agent's runs here");
@@ -40237,12 +40286,12 @@ esac
             format!("the fence runs for none{SIGNS}\n"),
             "nor once both prove, whichever its command names"
         );
-        asks_below_spawner(&socket, 7102, 7101);
+        asks_below_spawner(&socket, P7102, P7101);
         let forged = ask(
             socket.clone(),
             Request::Spawned {
-                pid: 7102,
-                started: started_at(7101) + 1,
+                pid: P7102,
+                started: started_at(P7101) + 1,
                 session: "s-two".to_owned(),
             },
         )
@@ -40254,8 +40303,8 @@ esac
         let overlong = ask(
             socket.clone(),
             Request::Spawned {
-                pid: 7102,
-                started: started_at(7101) + 1,
+                pid: P7102,
+                started: started_at(P7101) + 1,
                 session: "s".repeat(257),
             },
         )
@@ -40296,7 +40345,7 @@ esac
             .await
             .expect("the person's runs here");
         assert_eq!(person.out, b"unfenced\n", "the person runs as themself");
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         let agent = run_through(socket.clone(), run_of("skiff", SAYS_ITS_FENCE))
             .await
             .expect("an agent's runs here");
@@ -40411,7 +40460,7 @@ esac
                 let person = run_through(socket.clone(), run_of("skiff", says_its_path))
                     .await
                     .expect("the person's runs here");
-                asks_below(&socket, 7001);
+                asks_below(&socket, P7001);
                 let agent = run_through(socket.clone(), run_of("skiff", says_its_path))
                     .await
                     .expect("an agent's runs here, in its fence");
@@ -40504,7 +40553,7 @@ esac
             .expect("what it said is kept");
         // On kestrel the test asks as the person, so only what skiff says
         // of who asks fences it.
-        asks_below(&near_socket, 7001);
+        asks_below(&near_socket, P7001);
         let refused = run_through(near_socket.clone(), run_of("kestrel", SAYS_ITS_FENCE))
             .await
             .expect("skiff asks it of kestrel");
@@ -41960,7 +42009,7 @@ say() {
   printf '{"id":"%s","command":["pi"],"folder":"/","holder":HOLDER,"pid":%s,"since":"2026-12-04T06:00:00Z"}' "$id" "$1" > HELD/."$id".json.tmp
   mv HELD/."$id".json.tmp HELD/"$id".json
 }
-if [ "$how" = --session ]; then say '0,"parked":true'; else say 5151; fi
+if [ "$how" = --session ]; then say '0,"parked":true'; else say PROGRAM; fi
 : > HELD/"$id".sock
 echo held
 if [ "$how" = parks ]; then sleep 0.2; say '0,"parked":true'; fi
@@ -41973,6 +42022,7 @@ exec sleep 30 >/dev/null 2>&1
             &holder,
             &script
                 .replace("HOLDER", &std::process::id().to_string())
+                .replace("PROGRAM", &P5151.to_string())
                 .replace("HELD", &held.display().to_string()),
         );
         holder
@@ -42978,7 +43028,7 @@ exec sleep 30 >/dev/null 2>&1
             .expect("the machine's folder is its own");
         fs::write(socket.with_file_name("realm"), "work").expect("the realm is named");
         let (_stop, _node, _client) = orchestrated(&socket, &orchestrations(), &[]).await;
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         let book = Book::at(socket.with_file_name("made.jsonl")).of_realm("work");
         // Its own make, asked before its grant, is booked for its address;
         // one asked under the grant is booked for the person, as osprey.
@@ -50759,7 +50809,7 @@ esac
         }
         // An agent that asks it may ask the start next, which starts no
         // looser than that agent runs: the steward runs strict.
-        asks_below(&socket, 7001);
+        asks_below(&socket, P7001);
         let asked = takes_carried(&socket, "s-harbour", "wren").await;
         assert!(
             matches!(&asked, Err(why) if why.contains(holds_none)
@@ -50939,7 +50989,7 @@ esac
             serde_json::to_vec(&fenced_each_way("skiff", false).declared).expect("it is JSON"),
         )
         .expect("this machine declares each fence");
-        asks_below(&socket, 7003);
+        asks_below(&socket, P7003);
         let ordered = takes_as(&socket, "s-dory", "wren", true).await;
         assert!(
             matches!(
@@ -50958,7 +51008,7 @@ esac
         // this node, which files Dory under another id: refused as
         // the person's ask is, by the arrival's own fence, which is
         // weighed ahead of what its asker runs in.
-        asks_below(&socket, 7004);
+        asks_below(&socket, P7004);
         let own = takes_carried(&socket, "s-dory", "wren").await;
         assert!(refused(&own, unattended), "nor its own: {own:?}");
         asks_as_the_person(&socket);
@@ -50980,7 +51030,7 @@ esac
         // (`the_node_carrying_on_asks_as_it_vouched_while_the_asker_ran`).
         let persons = takes_carried(&socket, "s-dory", "gull").await;
         assert!(persons.is_ok(), "gull takes it of the person: {persons:?}");
-        asks_below(&socket, 7004);
+        asks_below(&socket, P7004);
         let own = takes_carried(&socket, "s-dory", "gull").await;
         assert!(
             refused(&own, "gull is a Mac") && refused(&own, "its asker runs"),
@@ -51286,7 +51336,7 @@ esac
         assert!(!kept.exists(), "and is kept as none of the person's");
         // An agent's own process, a command below HARBOR's pi, says the
         // mark as easily as a link's end does.
-        asks_below(socket, 7003);
+        asks_below(socket, P7003);
         let agents = told(carried_to("tern"), true).await;
         assert!(
             refused_the_person(&agents, "believed only of a link's end"),
@@ -51553,7 +51603,7 @@ esac
             );
         }
         keeps_an_arrivals_fence(store, "tern", facts::Attended::ByAPerson);
-        asks_below(socket, 7003);
+        asks_below(socket, P7003);
         let below = looks_at(socket, home(), (false, true)).await;
         assert!(
             agents(&below),
@@ -51691,7 +51741,7 @@ esac
     /// until the wait gave up (train/5b81aec99bf7, 6 December 2026,
     /// red twice; run so in a namespace of its own, it is red so).
     async fn keel_runs_in_the_agent_fence(store: &Memory, socket: &Path) {
-        const KEELS_PI: i32 = 7_000_005;
+        const KEELS_PI: i32 = P7005;
         let weighs = "QEST-20261108-OSPHT4";
         let mut quests = orchestrations();
         quests["quests"][1]["sessions"] = json!(["s-weigh", "s-keel"]);
@@ -52010,7 +52060,7 @@ esac
         keeps_an_arrivals_fence(store, "tern", facts::Attended::ByAPerson);
         // An agent's own process, a command below HARBOR's pi, asks
         // the start as easily as a link's end does.
-        asks_below(socket, 7003);
+        asks_below(socket, P7003);
         agents(
             booked_by(socket, home(), "below").await,
             "an agent's own ask",
@@ -52260,7 +52310,7 @@ esac
             "session": "s-harbour", "addresses": ["HARBOR"], "groups": [], "busy": false,
             "state": "listening", "at": jiff::Timestamp::now().to_string(),
             "quest": "QEST-20261115-HARBOR", "fence": "fence",
-            "owner": {"pid": 7003, "startTicks": started_at(7003)},
+            "owner": {"pid": P7003, "startTicks": started_at(P7003)},
         })
     }
 
@@ -52356,7 +52406,7 @@ esac
             "session": "s-dory", "addresses": ["DORY"], "groups": [], "busy": false,
             "state": "listening", "at": jiff::Timestamp::now().to_string(),
             "quest": "QEST-20261115-HARBOR", "fence": "none",
-            "owner": {"pid": 7004, "startTicks": started_at(7004)},
+            "owner": {"pid": P7004, "startTicks": started_at(P7004)},
         })
     }
 
