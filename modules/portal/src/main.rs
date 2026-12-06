@@ -17,8 +17,9 @@ use std::path::PathBuf;
 use std::process::{Command, ExitCode};
 use std::sync::mpsc;
 
-use portal::cells::{self, Asks};
+use portal::cells;
 use portal::node::{self, Named};
+use portal::reach::Reach;
 use portal::theme::Theme;
 use portal::window::{self, Ended, Opens, Told};
 use terminal_kit::failure::shell_word;
@@ -169,20 +170,18 @@ fn open(context: &Context) -> Result<(), Failure> {
         let _ = watch.send(Told::Node(heard));
     })?;
     let cell = cells::found(&held, &asked.cell)?;
-    let session = node::session(&node, &cell.session)?;
-    let asks = Asks {
-        realm: node.realm.as_deref(),
-        socket: socket.as_deref(),
-    };
-    let words = cells::joining(&session, asks, &cell)?;
-    let address = cell.address.clone();
+    let reach = Reach { node, socket };
+    let words = reach.words(&cell)?;
     let opens = Opens {
         cell,
         words,
         held,
         theme: Theme::read(ink::theme(&context.environment).as_ref(), &context.out),
+        reach,
     };
-    let ended = window::run(opens, &tell, &told).map_err(|why| {
+    // The cell the window showed last is the one its end is said of.
+    let (address, ended) = window::run(opens, &tell, &told);
+    let ended = ended.map_err(|why| {
         Failure::new(
             Exit::Failed,
             format!("the window on {address} couldn't be held"),
@@ -212,7 +211,7 @@ fn ended_as(ended: Ended, address: &str) -> Result<Option<String>, Failure> {
         // session go, as a pi host does when its conversation goes back
         // to plain pi, which is no failure of anyone's.
         Ended::Went { code: Some(3), .. } => Ok(Some(format!(
-            "{address} was let go by what held it, which ended the join"
+            "{address}'s join ended with 3, as a session let go ends one"
         ))),
         Ended::Stopped => Err(Failure::new(
             Exit::Interrupted,
@@ -284,7 +283,7 @@ mod tests {
         let note = ended_as(went(Some(3), ""), "GATE01").expect("a release is no failure");
         assert!(
             note.as_deref()
-                .is_some_and(|note| note.contains("GATE01") && note.contains("was let go")),
+                .is_some_and(|note| note.contains("GATE01") && note.contains("ended with 3")),
             "a window that went by itself went without a word: {note:?}"
         );
         for ended in [Ended::Left, went(Some(0), "")] {

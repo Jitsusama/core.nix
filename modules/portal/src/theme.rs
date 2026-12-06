@@ -28,7 +28,8 @@ pub struct Theme {
 }
 
 /// The marks the portal draws, each by what it means in the theme.
-const MARKS: [&str; 8] = [
+const MARKS: [&str; 9] = [
+    "cursor",
     "separator",
     "more",
     "caution",
