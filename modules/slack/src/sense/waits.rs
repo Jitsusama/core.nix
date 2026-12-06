@@ -40,6 +40,47 @@ impl Waits {
         }
     }
 
+    /// The conversation Slack must say the sort of before the newest
+    /// message waiting in what a round read can be told, if there is
+    /// one: that of the newest message that could be the newest told,
+    /// said since the start and after the one held, whose conversation
+    /// `sort` says nothing of. A message in a direct conversation, or
+    /// in one that `rests` unasked, is passed over for the next newest,
+    /// and a channel's ends the search, since it is the one told. So
+    /// Slack is asked of one conversation a round at most, and only of
+    /// one whose message would be told.
+    pub fn unsorted<'said>(
+        &self,
+        said: &'said Said,
+        sort: impl Fn(&str) -> Option<Sort>,
+        rests: impl Fn(&str) -> bool,
+    ) -> Option<&'said str> {
+        let mut newer: Vec<_> = said
+            .messages
+            .iter()
+            .filter(|message| {
+                message.done.is_none()
+                    && is_stamp(&message.ts)
+                    && is_id(&message.channel)
+                    && message.at >= self.since
+                    && self
+                        .newest
+                        .as_ref()
+                        .is_none_or(|(at, _, _)| *at < message.at)
+            })
+            .collect();
+        newer.sort_by_key(|message| std::cmp::Reverse(message.at));
+        for message in newer {
+            match sort(&message.channel) {
+                Some(Sort::Channel) => return None,
+                Some(Sort::Direct) => {}
+                None if rests(&message.channel) => {}
+                None => return Some(&message.channel),
+            }
+        }
+        None
+    }
+
     /// What waits on the person in what a round read, `sort` saying
     /// what Slack says each conversation is: how many messages wait
     /// now, and the newest that has waited in a channel, by its stamp

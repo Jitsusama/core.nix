@@ -197,12 +197,7 @@ fn serve(
                 messages.heard(&slack, &account, &conversations, &read, checked)?;
                 name_more(&slack, &account, &mut names, &mut nameless, &read)?;
                 let seen = unreads::seen(&read, &names);
-                Ok((
-                    conversations,
-                    recent,
-                    seen,
-                    Listed::new(read.into_keys(), direct),
-                ))
+                Ok((conversations, recent, seen, Listed::new(direct)))
             },
         );
         // The messages wanting Joel are kept through Slack refusing or out

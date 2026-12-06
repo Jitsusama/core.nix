@@ -69,17 +69,38 @@ waits() {
   exit 0
 }
 
+# Runs the command given, with no input, its output dropped and the list's
+# lock closed to it, keeping how it ended in `answer` and the last line
+# of its error stream that isn't blank in `last`, so a wait it causes
+# says why. How it ended is its own status, never read from what it
+# says, and its error stream goes to a file opened first, so a file that
+# can't be made ends this under errexit, which waits, and something it
+# leaves behind holding the stream holds nothing up. The line is read
+# from the file's last 4 KiB as bytes, without the control bytes or any
+# past 0x7f, which a journal line has no use for and a text tool in
+# another locale could stop at; update-to-main cuts it further.
+asking() {
+  local said stream
+  said=$(mktemp)
+  temporaries+=("${said}")
+  exec {stream}> "${said}"
+  answer=0
+  "$@" < /dev/null > /dev/null 2>&"${stream}" 9>&- || answer=$?
+  exec {stream}>&-
+  last=$(tail -c 4096 "${said}" | LC_ALL=C tr -d '\000-\010\013-\037\177-\377' \
+    | LC_ALL=C grep -a -v '^[[:space:]]*$' | tail -n 1) || last=
+}
+
 # Whether someone is there is someone-is-here.sh's, as without
 # switchesWhileHere, so the two never differ on it. It asks logind twice
 # a session, a second at most on a loaded machine, so ten of the 25
 # seconds are ample, and one that hangs is ended rather than left behind
 # once update-to-main kills this.
-here=0
-UPDATE_TO_MAIN_RUNTIME=${runtime} timeout -k 2 10 @here@ || here=$?
-case ${here} in
+UPDATE_TO_MAIN_RUNTIME=${runtime} asking timeout -k 2 10 @here@
+case ${answer} in
   0) ;;
   1) goes ;;
-  *) waits "it couldn't tell whether someone is at the machine: it ended ${here}" ;;
+  *) waits "it couldn't tell whether someone is at the machine: it ended ${answer}${last:+, saying ${last}}" ;;
 esac
 
 system=${UPDATE_TO_MAIN_SYSTEM:-}
@@ -372,12 +393,11 @@ for ((check = 0; check < count; check++)); do
   mapfile -d '' -t command < "${words}"
   why=$(jq -r --argjson at "${check}" '.waitsWhile[$at].why' "${settings}")
   budget
-  answer=0
-  timeout -k 2 "${left}" "${command[@]}" < /dev/null > /dev/null 2>&1 || answer=$?
+  asking timeout -k 2 "${left}" "${command[@]}"
   case ${answer} in
     0) waits "${why}" ;;
     1) ;;
-    *) waits "it can't tell whether ${why}: it ended ${answer}" ;;
+    *) waits "it can't tell whether ${why}: it ended ${answer}${last:+, saying ${last}}" ;;
   esac
 done
 

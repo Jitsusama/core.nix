@@ -4214,10 +4214,16 @@ onLinux {
   # their timer are part of that unit and ordered after it, so systemd
   # ends a round in flight before the off is said, and a switch that only
   # changes the unit keeps it standing, so a reader that stays is never
-  # said off.
+  # said off. That is what systemd and sd-switch do given those words,
+  # which nothing here runs (readers.nix says where each was read), so
+  # the unit is held to what they rest on: no word of its own lets
+  # another unit's stop or restart take it down, its stop is given at
+  # least as long as saying the reader off can take, by the reader's own
+  # source, and the timer names no switch method, so a switch that
+  # stopped it starts it again.
   mycelium-changes-reader-makes-its-rounds =
     holds "mycelium-changes-reader-makes-its-rounds"
-      "A Linux machine opening a change to its cells' senses has no reader on a timer begun a minute after its units start and counted from its last round's end, the reader isn't told its hosts from the store or doesn't ask every realm's node, runs in a slice agents run in, doesn't load a host's credential by name, no unit started with the account's says the reader off to every realm's node as it stops, the rounds or their timer aren't stopped before that unit is, a switch that changes that unit restarts it, GitHub's program isn't first for github.com on a machine with the broker or is named on a Mac, a machine opening no change, one with no node, or a Mac, has a reader, or the switch doesn't warn of exactly the hosts it opens that no program reads."
+      "A Linux machine opening a change to its cells' senses has no reader on a timer begun a minute after its units start and counted from its last round's end, the reader isn't told its hosts from the store or doesn't ask every realm's node, runs in a slice agents run in, doesn't load a host's credential by name, no unit started with the account's says the reader off to every realm's node as it stops, the rounds or their timer aren't stopped before that unit is, a switch that changes that unit restarts it or another unit's stop or restart takes it down, its stop is given less time than saying the reader off can take, the timer names a switch method, GitHub's program isn't first for github.com on a machine with the broker or is named on a Mac, a machine opening no change, one with no node, or a Mac, has a reader, or the switch doesn't warn of exactly the hosts it opens that no program reads."
       (
         let
           forge = "/run/current-system/sw/bin/forge-changes";
@@ -4290,6 +4296,35 @@ onLinux {
           # What the switch says of the hosts an account opens and nothing
           # reads.
           warnedOf = account: lib.filter (lib.hasInfix "which no program reads") account.warnings;
+          # A unit no switch stops or restarts and no other unit's stop
+          # or restart takes down, as `kept` holds of a node in
+          # mycelium-lends-from-the-store.
+          stays =
+            unit:
+            unit.X-SwitchMethod or null == "keep-old"
+            && unit.X-Restart-Triggers or [ ] == [ ]
+            && !(unit ? PartOf)
+            && !(unit ? BindsTo)
+            && !(unit ? Requires);
+          # The seconds the one line of FILE that opens as NAMED gives,
+          # more than any stop is given where no line or several do.
+          secs =
+            file: named:
+            let
+              said = "${named}Duration::from_secs\\(([0-9]+)\\)[,;]";
+              lines = lib.splitString "\n" (builtins.readFile file);
+              found = lib.filter (words: words != null) (map (builtins.match said) lines);
+            in
+            if lib.length found == 1 then lib.toInt (lib.head (lib.head found)) else 86400;
+          # How long saying the reader off can take: each of the two
+          # realms' nodes in turn, given the reader's patience for a
+          # saying and then its grace to be ended in.
+          off =
+            2
+            * (
+              secs ./sense-reader/src/round.rs " *saying: "
+              + secs ./sense-reader/src/run.rs "const GRACE: Duration = "
+            );
         in
         home.systemd.user.sockets ? github-broker
         &&
@@ -4313,6 +4348,7 @@ onLinux {
         && stands.Service.Type == "oneshot"
         && stands.Service.RemainAfterExit
         && stands.Service.TimeoutStopSec == "90s"
+        && off <= 90
         && stands.Service.Slice == "background.slice"
         && stands.Install.WantedBy == [ "default.target" ]
         # A round in flight and the timer that would start another stop
@@ -4329,7 +4365,17 @@ onLinux {
               services.sense-reader-changes
               timers.sense-reader-changes
             ]
-        && stands.Unit.X-SwitchMethod == "keep-old"
+        && stays stands.Unit
+        && !stays (removeAttrs stands.Unit [ "X-SwitchMethod" ])
+        && !stays (stands.Unit // { X-SwitchMethod = "restart"; })
+        && !stays (stands.Unit // { X-Restart-Triggers = [ "/nix/store/reader" ]; })
+        && !stays (stands.Unit // { PartOf = [ "other.service" ]; })
+        && !stays (stands.Unit // { BindsTo = [ "other.service" ]; })
+        && !stays (stands.Unit // { Requires = [ "other.service" ]; })
+        # A switch to an account from before that unit stops it, and the
+        # timer with it; sd-switch starts the timer again only as a
+        # unit that names no method of its own.
+        && !(timers.sense-reader-changes.Unit ? X-SwitchMethod)
         &&
           hosts."github.com".programs == [
             github
@@ -5858,6 +5904,139 @@ onLinux {
         esac
       }
       ${asks}
+      touch $out
+    '';
+
+  # The words core's other programs hand the locked mycelium, beyond the
+  # node's flags, the link key's, the changes reader's and omni's routes,
+  # which the checks above and omni's hold: each asked for its help of the
+  # mycelium core locks, as omni's routes are. It refuses a command, a flag
+  # or a value it lacks, and its usage line names the command it read, so
+  # a lock whose mycelium renamed or dropped one fails here, rather than in
+  # an hourly unit's log, a receptor gone quiet, a sorter that hears no call
+  # elsewhere, or a Mac whose sessions don't come back after a reboot. Each
+  # flag named is looked for in its caller's file too, so a caller that
+  # stops passing one changes its line here. It holds the words alone: what
+  # the node answers to each is held by the callers' tests, to stand-ins.
+  mycelium-takes-its-callers-words =
+    let
+      # Each caller's file, the command its words mean, and the words, as
+      # the caller passes them, with a stand-in for each value it reads.
+      callers = [
+        {
+          file = ./tells-paid.sh;
+          command = "balance";
+          words = [
+            "--hours"
+            "1"
+          ];
+        }
+        {
+          file = ./tells-paid.sh;
+          command = "send";
+          words = [
+            "--from"
+            "someone"
+            "--intent"
+            "fyi"
+            "--text"
+            "-"
+            "group"
+          ];
+        }
+        {
+          file = ./home.nix;
+          command = "balance";
+          words = [ "--follow" ];
+        }
+        # Every source's words are these; mycelium takes any source's name.
+        {
+          file = ../receptor-say/src/lib.rs;
+          command = "receptors say";
+          words = [
+            "slack"
+            "--state"
+            "reading"
+            "--hour"
+            "0"
+            "--today"
+            "0"
+            "--addressed"
+            "0"
+            "--every"
+            "60"
+            "--pid"
+            "1"
+          ];
+        }
+        {
+          file = ../slices/jobs-sorter/src/elsewhere.rs;
+          command = "machines";
+          words = [
+            "--socket"
+            "/run/mycelium.sock"
+          ];
+        }
+        {
+          file = ../sessions-come-back/src/main.rs;
+          command = "holds";
+          words = [ ];
+        }
+        {
+          file = ../sessions-come-back/src/main.rs;
+          command = "sessions";
+          words = [ ];
+        }
+        # Up to the program it starts, whose words follow `--` and are its
+        # own, so mycelium is asked for help before them.
+        {
+          file = ../sessions-come-back/src/main.rs;
+          command = "start";
+          words = [
+            "--need"
+            "machine=somewhere"
+            "--folder"
+            "/home/someone"
+          ];
+        }
+      ];
+      # A line of each, its fields parted by tabs, as omni's are: the
+      # command, then its words after the realm.
+      asks = pkgs.writeText "mycelium-callers-words" (
+        lib.concatMapStrings (
+          caller:
+          lib.concatStringsSep "\t" (
+            [ "mycelium ${caller.command}" ]
+            ++ [
+              "--realm"
+              "work"
+            ]
+            ++ lib.splitString " " caller.command
+            ++ caller.words
+          )
+          + "\n"
+        ) callers
+      );
+      # Each flag named here that its caller's file no longer holds.
+      named = file: lib.removePrefix "${toString ../..}/" (toString file);
+      unpassed = lib.concatMap (
+        caller:
+        map (flag: "${named caller.file} passes no ${flag}") (
+          lib.filter (
+            flag: lib.hasPrefix "--" flag && !lib.hasInfix flag (builtins.readFile caller.file)
+          ) caller.words
+        )
+      ) callers;
+    in
+    assert lib.assertMsg (unpassed == [ ]) (
+      "mycelium-takes-its-callers-words names words its callers no longer pass to mycelium: "
+      + lib.concatStringsSep "; " unpassed
+      + ". Change their lines in modules/mycelium/checks.nix."
+    );
+    pkgs.runCommandLocal "mycelium-takes-its-callers-words" { } ''
+      bash ${../omni/runs-what-mycelium-takes.sh} \
+        ${lib.getExe (lockedFor pkgs.stdenv.hostPlatform.system)} ${asks} \
+        "core's callers" "modules/mycelium/checks.nix's mycelium-takes-its-callers-words"
       touch $out
     '';
 

@@ -225,6 +225,19 @@ in
     # the reader's or mycelium's store path does, keeps it standing: the
     # reader isn't leaving, so nothing says it off, and what it says as
     # it next stops is what the units then hold.
+    #
+    # None of that is run by a check, so where each was read: the stop
+    # of a unit a PartOf names is passed on, and After orders stops in
+    # reverse, in systemd.unit(5). sd-switch 0.6.4, the version the
+    # home-manager checks hold nixpkgs to, stops every running unit the
+    # new account has no file of before it has systemd read the units
+    # again (its lib.rs: exec_pre_reload, then exec_reload), so the stop
+    # runs the ExecStop systemd still holds though the file is gone. A
+    # switch to an account from before this unit stops it so, and the
+    # timer with it; the timer's file differs there and names no switch
+    # method, which sd-switch reads as stop and start
+    # (build_switch_plan), so it is started again after the reload and
+    # the rounds go on.
     services.sense-reader-changes-stands = {
       Unit = {
         Description = "Says the changes reader off once its rounds end for good";
@@ -242,7 +255,9 @@ in
           ]
           ++ spoken
         );
-        # A node has 30 s to take how the reader stands.
+        # A node has 30 s to take how the reader stands and 2 s more to
+        # be ended in (sense-reader/src/round.rs and run.rs), each in
+        # turn, which the 30 s over covers for up to fifteen realms.
         TimeoutStopSec = "${toString (30 + 30 * lib.length realms)}s";
         Slice = "background.slice";
       };

@@ -160,6 +160,75 @@ function linedOnly(drawer, keys) {
         : drawer;
 }
 
+// A served row with only the session's acts this shell can say: one of a
+// session's that the daemon didn't name and the words don't know, which
+// they say back as its key (Words.qml's of), is left out, as a tree's
+// step inside passes it over (`madeOf`). A served act is done as it was
+// served, whatever it is, so left in it was a row named by a raw key that
+// Return did, on the rows Joel looks at most, from a newer daemon's
+// restart until the shell's hand-over; left out here it's off the row's
+// Return, its step inside, its drawer's line and its foot alike (Y2YBTS,
+// 2026-12-06: "Joel should never be offered a raw key, or a row he can
+// press without knowing what it does"). Where the one left out is the
+// one Return does, the row says so (`unreturned`), so the next act
+// isn't made Return's in its place: Return keeps one meaning on a row
+// and never quietly becomes Talk or Stop (Y2YBTS, the same day). Return
+// does the first of the acts the launcher does on a row, which `kept`
+// gives of one (ReadyRows.qml's actsOf), not the first served: a session
+// inside an orchestration is served its drawer's step first, which this
+// launcher takes no step by, so its Return is the act after. A row left
+// with no act the launcher does says nothing, as one served none. An
+// act is named only by words, as the rows made of it take a name
+// (ReadyRows.js's actWorded). An act's own row, as each act inside an
+// orchestration is served, is no row once its act is left out, though the
+// daemon named the row: it would read right and do nothing. The row
+// itself is given back where none is left out, as nearly every one is.
+function worded(row, nameOf, kept) {
+    const unsaid = one => typeof one?.key === "string" && one.key.startsWith(AGENT)
+        && !(typeof one.name === "string" && one.name !== "") && nameOf(one.key) === one.key;
+    if (!(Array.isArray(row?.acts) && row.acts.some(unsaid))) {
+        return row;
+    }
+    const left = row.acts.filter(one => !unsaid(one));
+    if (row.kind === "act" && left.length === 0) {
+        return null;
+    }
+    const made = Object.assign({}, row, { acts: left });
+    return unsaid(kept(row)[0]) && kept(made).length > 0
+        ? Object.assign(made, { unreturned: true }) : made;
+}
+
+// Whether a served row's Return act was left out of it (`worded`): its
+// Return then steps in among the acts it has, as the right arrow does,
+// and does none of them.
+function unreturned(row) {
+    return row?.unreturned === true;
+}
+
+// A drawer whose line of acts marks none as Return's, each named as it
+// was, for a row whose Return does none of them (`unreturned`).
+function unmarked(drawer) {
+    return Array.isArray(drawer?.acts)
+        ? Object.assign({}, drawer, { acts: drawer.acts.map(one => ({ name: one.name, key: "" })) })
+        : drawer;
+}
+
+// The acts a session's drawer names on its line, of those offered, in
+// their order: each that stands there (`lined`) and that the launcher's
+// words know, by its name, Return's (`marked`) by ↵. Words that don't
+// know an act say its key back (Words.qml's of), as they do for one a
+// newer agents daemon serves before the shell is handed over, and the
+// step inside passes that act over (`madeOf`), so the line names none by
+// its raw key. Where the act left off is Return's, no other takes its
+// mark: the line then marks none, rather than one Return doesn't do
+// (Y2YBTS, 2026-12-05).
+function named(ids, marked, nameOf) {
+    return ids
+        .map(id => ({ id, key: AGENT + id, name: nameOf(AGENT + id) }))
+        .filter(one => lined(one.key) && one.name !== one.key)
+        .map(one => ({ name: one.name, key: one.id === marked ? "\u21b5" : "" }));
+}
+
 // The theme's role its glyph is drawn in: a program's, as a live one
 // is, and muted for one paused, parked or closed, which never looks live
 // (#2052; VKCF3Z, 2026-11-07), colour going on glyphs while its name

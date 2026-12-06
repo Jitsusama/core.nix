@@ -17,7 +17,7 @@ if grep -q '@path@' "${script}" || ! grep -q '^PATH=/nix/store/.*-jq-[^:]*/bin:'
 	echo "the script a machine runs hasn't its path filled in" >&2
 	exit 1
 fi
-if grep -q '@here@' "${script}" || ! grep -q "^UPDATE_TO_MAIN_RUNTIME=\${runtime} timeout -k 2 10 /nix/store/.*-update-to-main-someone-is-here " "${script}"; then
+if grep -q '@here@' "${script}" || ! grep -q "^UPDATE_TO_MAIN_RUNTIME=\${runtime} asking timeout -k 2 10 /nix/store/.*-update-to-main-someone-is-here$" "${script}"; then
 	echo "the script a machine runs hasn't its test for someone there filled in" >&2
 	exit 1
 fi

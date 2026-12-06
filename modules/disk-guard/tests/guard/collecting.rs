@@ -2795,11 +2795,20 @@ fn listed_stale(store: &Store) {
     fs::write(store.root.join("listing-stale"), "").unwrap();
 }
 
-/// Steps `guard` until it has kept a listing begun now and heard 100 s on,
-/// so one that took 100 s. Gives garbage made since, which goes only with
-/// the next listing.
+/// Steps `guard` until it has kept a listing begun at the case's first
+/// moment and heard 100 s on, so one that took 100 s. Gives garbage made
+/// since, which goes only with the next listing. Begun at the present
+/// instead, the listing took 100 s and however long its first step ran,
+/// since the case's moments are told from after it: the rest counts that
+/// nine times over, so a first step of 12 s on a loaded builder rests the
+/// next listing past 1,100 s, where a case at load 110 on 5 December gave
+/// up after 300 s.
 fn listed_for_100_s(store: &Store, guard: &mut Guard) -> PathBuf {
-    guard.step(&tick(), &CALM).unwrap();
+    let first = Tick {
+        wall: later(0.0),
+        ..tick()
+    };
+    guard.step(&first, &CALM).unwrap();
     step_later_until(store, guard, 100.0, &CALM, |store, _| kept(store).is_some());
     store.dead("zzz-later", 10.0 * DAY, 4096)
 }
@@ -2829,8 +2838,8 @@ fn a_healthy_store_spends_at_most_a_tenth_of_its_time_listing() {
         "found stale 100 s after a listing of 100 s"
     );
     assert!(later.exists());
-    // Nine times its length after it ended, with room for the seconds the
-    // listing really took, which the rest counts nine times over too.
+    // Nine times its length after it ended, at 1,000 s, and a step past:
+    // each moment is told from the case's start, so it took 100 s exactly.
     step_later_until(&store, &mut guard, 1100.0, &CALM, |_, _| !later.exists());
     assert_eq!(lists(&store), 2, "{:?}", store.log());
 }

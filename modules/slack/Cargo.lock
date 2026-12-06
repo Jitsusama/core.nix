@@ -562,6 +562,7 @@ dependencies = [
  "serde_json",
  "sign-in-program",
  "terminal-kit",
+ "test-pace",
  "ureq",
 ]
 
@@ -612,6 +613,10 @@ dependencies = [
  "serde_json",
  "unicode-width",
 ]
+
+[[package]]
+name = "test-pace"
+version = "0.1.0"
 
 [[package]]
 name = "time"

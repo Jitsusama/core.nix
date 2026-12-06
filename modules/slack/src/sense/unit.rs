@@ -102,36 +102,26 @@ pub enum Sort {
     Direct,
 }
 
-/// The person's conversations as Slack lists them in what a round
-/// already read (`client.counts`): its channels, and its direct
-/// messages, one person's and groups' alike.
+/// The person's direct messages as Slack lists them in what a round
+/// already read (`client.counts`), one person's and groups' alike.
+/// Its list of channels is no part of this: a conversation is a
+/// channel on Slack's own word for it alone (`sorts.rs`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Listed {
-    all: BTreeSet<String>,
     direct: BTreeSet<String>,
 }
 
 impl Listed {
-    /// The lists a round read: `all`, every conversation Slack listed,
-    /// and `direct`, those of them it listed as direct messages.
-    pub fn new(all: impl IntoIterator<Item = String>, direct: BTreeSet<String>) -> Self {
-        Self {
-            all: all.into_iter().collect(),
-            direct,
-        }
+    /// The list a round read: `direct`, each conversation Slack listed
+    /// as a direct message.
+    pub fn new(direct: BTreeSet<String>) -> Self {
+        Self { direct }
     }
 
-    /// What sort `id` is listed as, or none where Slack listed it as
-    /// neither. The list of direct messages is read first, so one is a
-    /// direct message wherever it is listed as one.
-    pub fn sort(&self, id: &str) -> Option<Sort> {
-        if self.direct.contains(id) {
-            Some(Sort::Direct)
-        } else if self.all.contains(id) {
-            Some(Sort::Channel)
-        } else {
-            None
-        }
+    /// Whether Slack listed `id` as a direct message, which it then is
+    /// whatever else is said of it.
+    pub fn direct(&self, id: &str) -> bool {
+        self.direct.contains(id)
     }
 }
 
