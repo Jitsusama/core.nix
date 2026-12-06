@@ -24,16 +24,25 @@
 //!
 //! Each name is kept in `runs-up` in the train's folder before it is
 //! pushed. A train that was killed leaves its ref up, and the next
-//! ride there takes back every name kept. Reading the refs, and
-//! holding one to its age by its name, is `ready`'s, in a change of
-//! its own: until then a ref holds nothing.
+//! ride there takes back every name kept.
+//!
+//! A train reads the refs too, before it cuts and again after its
+//! own push. While another room's says a run it cuts nothing and
+//! takes its own back; of two that went up at once the lesser name
+//! runs, each reaching that answer with no word from the other. A
+//! ref is held to its age, read from its name: past the longest a
+//! run is taken to last (`LONGEST_RUN`), on either side of now, it
+//! says no run, so one never taken back lets go. A train whose
+//! second reading came before another's push, and whose name is
+//! the greater, runs beside that one: two rooms' clocks and a slow
+//! push can still cross, which costs what two trains cost before.
 
 use std::collections::hash_map::RandomState;
 use std::fs;
 use std::hash::BuildHasher;
 use std::path::{Path, PathBuf};
 
-use super::right_of_way::{self, Ended, Way};
+use super::right_of_way::{self, Ended, LONGEST_RUN, Way};
 
 /// Git in the train's checkout: what it says, or why it failed.
 type Git<'a> = &'a dyn Fn(&[&str]) -> Result<String, String>;
@@ -98,14 +107,70 @@ fn push(git: Git, puts: Option<&str>, takes: &[String]) -> Result<(), String> {
     git(&words.collect::<Vec<_>>()).map(drop)
 }
 
+/// The runs other rooms' trains say at `now`, among the refs `up` on
+/// the remote: each with when it began, that isn't one of `own`, is
+/// a name a train gives, and is no older than a run lasts.
+fn others<'a>(up: &'a [String], own: &[String], now: u64) -> Vec<(u64, &'a str)> {
+    let named = up.iter().filter(|name| !own.contains(name));
+    let runs = named.filter_map(|name| Some((began(name)?, name.as_str())));
+    runs.filter(|(began, _)| began.abs_diff(now) < LONGEST_RUN)
+        .collect()
+}
+
+/// Why the train under `root` cuts nothing beside `other`, the run
+/// another room's train says at `now`, its own refs taken back
+/// through `git`: a ref of its own left up would say a run that
+/// isn't cut, and hold that train in turn.
+fn yields(root: &Path, git: Git, (began, other): (u64, &str), now: u64) -> String {
+    let said = format!(
+        "{other} on the remote, put up {} minutes ago, says a merge train in another room \
+         runs",
+        began.abs_diff(now) / 60
+    );
+    match take_back(root, git) {
+        Some(left) => format!("{said}; and {left}"),
+        None => said,
+    }
+}
+
 /// Say on the remote, through `git`, that the train under `root`
-/// runs from `now` on the main at `base`: the name of the ref it put
-/// up, every name kept from before taken away in the same push.
+/// runs from `now` on the main at `base`, where no other room's
+/// train says it does: the name of the ref it put up. The runs said
+/// are read before the push and again after it, where another's of
+/// a lesser name runs in this one's place.
 ///
 /// # Errors
 ///
-/// When the ref isn't up, said for the train's log.
+/// Why the train cuts nothing, for its log: its ref isn't up.
 pub(super) fn put_up(root: &Path, git: Git, base: &str, now: u64) -> Result<String, String> {
+    let read = || {
+        up(git).map_err(|why| {
+            format!("it couldn't read from the remote whether another room's train runs ({why})")
+        })
+    };
+    let said = read()?;
+    if let Some(other) = others(&said, &kept(root), now).into_iter().min() {
+        return Err(yields(root, git, other, now));
+    }
+    let name = pushed(root, git, base, now)
+        .map_err(|why| format!("it couldn't say on the remote that it runs ({why})"))?;
+    // A listing that fails after the push leaves a ref that says a
+    // run nothing cuts, so it comes back down.
+    let said = read().inspect_err(|_| drop(take_back(root, git)))?;
+    let ours = (now, name.as_str());
+    let lesser = others(&said, &kept(root), now)
+        .into_iter()
+        .filter(|other| *other < ours);
+    match lesser.min() {
+        Some(other) => Err(yields(root, git, other, now)),
+        None => Ok(name),
+    }
+}
+
+/// Put up through `git` the ref of the run the train under `root`
+/// begins at `now` on the main at `base`: its name, every name kept
+/// from before taken away in the same push.
+fn pushed(root: &Path, git: Git, base: &str, now: u64) -> Result<String, String> {
     let salt = RandomState::new().hash_one(now) & 0xffff_ffff;
     let name = format!("{RUNS}{now}-{salt:08x}");
     let before = kept(root);

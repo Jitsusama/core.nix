@@ -995,10 +995,7 @@ fn cut_on_main(
     git(&["fetch", "--quiet", "origin", "main"])?;
     let base = git(&["rev-parse", "refs/remotes/origin/main"])?;
     if let Err(why) = elsewhere::put_up(root, git, &base, crate::state::now()) {
-        say!(
-            "merge-net: the train cuts nothing, as it couldn't say on the remote that it \
-             runs ({why}); it tries again after a pause"
-        );
+        say!("merge-net: the train cuts nothing, as {why}; it tries again after a pause");
         return Ok(None);
     }
     let done = cut(git, &base, mergings)?;
