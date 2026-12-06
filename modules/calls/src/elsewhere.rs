@@ -23,9 +23,11 @@
 //!   told.
 //!
 //! A machine's name keeps only a host name's letters, digits, dots, dashes
-//! and underscores, so no record steers or hides itself in the terminal or
-//! the day it's named in, sets the priority of a journal line it opens, or
-//! reads as two machines in a list of them, and at
+//! and underscores, opening with a letter or digit, so no record steers or
+//! hides itself in the terminal or the day it's named in, sets the priority
+//! of a journal line it opens, or reads as two machines, or none, in a list
+//! of them; this machine's own name is held to the same before it's
+//! matched, so its own record is still known for its own, and at
 //! most [`MACHINES_AT_MOST`] machines are kept, so no answer names as many
 //! as it likes; a call past them still counts, and a machine past them on
 //! no call is passed over unremarked.
@@ -121,6 +123,7 @@ pub const MACHINES_AT_MOST: usize = 64;
 /// node's list of machines says nothing; the caller counts a node that
 /// couldn't answer.
 pub fn judge(answers: &[Value], here: &str, now: i64) -> Heard {
+    let here = host_name(here);
     let mut machines: BTreeMap<String, Said> = BTreeMap::new();
     // Each machine past the most named, by its strongest record, so one
     // seen in several realms counts once, and not at all when any says it's
@@ -133,17 +136,8 @@ pub fn judge(answers: &[Value], here: &str, now: i64) -> Heard {
     for record in records {
         let Some(name) = record["name"]
             .as_str()
-            .map(|name| {
-                // A host name's letters: no control, bidi or zero-width
-                // character from a peer reaches a line or the day, nor a
-                // `<` opening a journal line's priority or a `,` a list's
-                // next name.
-                name.chars()
-                    .filter(|&c| c.is_ascii_alphanumeric() || matches!(c, '-' | '.' | '_'))
-                    .take(NAMED_IN)
-                    .collect::<String>()
-            })
-            .filter(|name| !name.is_empty() && name != here)
+            .map(host_name)
+            .filter(|name| !name.is_empty() && *name != here)
         else {
             continue;
         };
@@ -180,6 +174,18 @@ pub fn judge(answers: &[Value], here: &str, now: i64) -> Heard {
         list.push(name);
     }
     heard
+}
+
+/// `name` held to a host name's letters: no control, bidi or zero-width
+/// character from a peer reaches a line or the day, nor a `<` opening a
+/// journal line's priority or a `,` a list's next name, nor a name of dots
+/// and dashes alone that reads as names left out.
+fn host_name(name: &str) -> String {
+    name.chars()
+        .filter(|&c| c.is_ascii_alphanumeric() || matches!(c, '-' | '.' | '_'))
+        .skip_while(|c| !c.is_ascii_alphanumeric())
+        .take(NAMED_IN)
+        .collect()
 }
 
 /// What one machine's record says, or nothing when it's gone stale.
@@ -365,6 +371,25 @@ mod tests {
     }
 
     #[test]
+    fn this_machines_own_name_is_held_as_a_peers_is_before_it_is_matched() {
+        let heard = judge(
+            &[answer(&[record(
+                "joel's-box",
+                NOW,
+                true,
+                &json!({"call": true}),
+            )])],
+            "joel's-box",
+            AT,
+        );
+        assert_eq!(
+            heard,
+            Heard::default(),
+            "its own record, under a name a host name can't hold, was heard as a peer's"
+        );
+    }
+
+    #[test]
     fn a_probe_declared_with_no_yes_or_no_is_untold() {
         for (reached, why) in [
             (json!({}), "no reading"),
@@ -495,13 +520,23 @@ mod tests {
                 record("pu\u{202e}n\u{200b}t", NOW, false, &json!({})),
                 record("<0>dinghy, skiff", NOW, false, &json!({})),
                 record("v2s-gcp.node_1", NOW, false, &json!({})),
+                record("sk\u{456}ff\u{5d0}\u{ff11}", NOW, false, &json!({})),
+                record("...--", NOW, false, &json!({})),
+                record("-.yawl", NOW, false, &json!({})),
             ])],
             HERE,
             AT,
         );
         assert_eq!(
             heard.unseen,
-            ["0dinghyskiff", "punt", "sk52caGkiff", "v2s-gcp.node_1"],
+            [
+                "0dinghyskiff",
+                "punt",
+                "sk52caGkiff",
+                "skff",
+                "v2s-gcp.node_1",
+                "yawl"
+            ],
             "a name kept what a host name holds none of, lost what it holds, \
              or one of nothing but such was named"
         );
