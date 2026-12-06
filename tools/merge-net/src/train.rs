@@ -1005,7 +1005,11 @@ fn cut_for_a_run(
     let why = match cut_on_main(root, git, &turn.takes)? {
         OnMain::Cut(base, done) => {
             unsaid.since = None;
-            return Ok(Some((base, done)).filter(|(_, done)| !done.merged.is_empty()));
+            if done.merged.is_empty() {
+                unsays(root, git);
+                return Ok(None);
+            }
+            return Ok(Some((base, done)));
         }
         OnMain::Unsaid(why) => why,
     };
@@ -1031,6 +1035,10 @@ fn cut_for_a_run(
     unsaid.since = None;
     Ok(None)
 }
+
+/// A stand-in for the red: the ref of a run that didn't follow its
+/// cut stays up on the remote.
+fn unsays(_root: &Path, _git: &dyn Fn(&[&str]) -> Result<String, String>) {}
 
 /// What cutting on main gave: main's head and the cut, or why the
 /// train cut nothing, as it couldn't say on the remote that it runs.
@@ -1065,6 +1073,8 @@ fn cut_on_main(
 /// ask again.
 fn after_unsent(root: &Path, candidate: &str, log: &Path, run: &Run, splitting: &mut Splitting) {
     right_of_way::run_ends(root);
+    let checkout = checkout_in(root);
+    unsays(root, &|arguments| run_git(&checkout, arguments));
     let now = crate::state::now();
     if unsent(root, candidate, log, run, splitting, now) {
         std::thread::sleep(UNTAKEN_PAUSE);
