@@ -10,6 +10,7 @@
 //! Long because the window's tests sit with the loop they drive, each
 //! joining a shell on a pseudo-terminal of its own.
 
+use std::fmt;
 use std::io::{self, Stdout, Write, stdout};
 use std::panic::{self, PanicHookInfo};
 use std::sync::Arc;
@@ -33,7 +34,7 @@ use crossterm::terminal::{
     self, DisableLineWrap, EnableLineWrap, EndSynchronizedUpdate, EnterAlternateScreen,
     LeaveAlternateScreen, SetTitle,
 };
-use crossterm::{execute, queue};
+use crossterm::{Command, csi, execute, queue};
 use daemon_serve::watch::Held;
 use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
@@ -404,16 +405,28 @@ impl<Out: Write> Window<Out> {
     /// whatever reads the title knows the portal runs here and which
     /// cell it shows; the launcher lists the portal's keys over a
     /// terminal titled so. A terminal whose theme holds no such mark is
-    /// titled by the words alone. They're words from outside, the
-    /// cell's or the node's, and go to the terminal with nothing in
-    /// them that could end the title and be read as more.
+    /// titled by the words alone. Both come from outside, the words
+    /// from the cell or the node and the mark from the theme's file,
+    /// and go to the terminal with nothing in them that could end the
+    /// title and be read as more. A terminal given back is titled no
+    /// more: its own title is back on it by then, and nothing would put
+    /// that back a second time.
     pub(super) fn title(&mut self, words: &str) -> io::Result<()> {
         let words = one_line(words);
-        let titled = match self.theme.mark(&["portal"]) {
-            "" => words.into_owned(),
-            mark if words.is_empty() => mark.to_owned(),
-            mark => format!("{mark} {words}"),
+        let mark = one_line(self.theme.mark(&["portal"]));
+        let titled = match (&*mark, &*words) {
+            ("", words) => words.to_owned(),
+            (mark, "") => mark.to_owned(),
+            (mark, words) => format!("{mark} {words}"),
         };
+        // A panic on another thread gives the terminal back from its
+        // hook, which writes through this same lock: held here, the
+        // title is written before the terminal's own is put back, or
+        // not at all.
+        let _whole = stdout().lock();
+        if GIVEN.load(Ordering::SeqCst) {
+            return Ok(());
+        }
         queue!(self.out, SetTitle(titled))
     }
 
@@ -510,11 +523,28 @@ impl<Out: Write> Window<Out> {
 /// its hook, and then again as the window's frame unwinds.
 static TAKEN: AtomicBool = AtomicBool::new(false);
 
+/// Whether the window's terminal was taken and has been given back,
+/// after which its title is its own again and the window sets none.
+static GIVEN: AtomicBool = AtomicBool::new(false);
+
 /// Asks the terminal to keep its title on its stack, and to put back
 /// the one it kept: xterm's own two, which a terminal with no stack
-/// of titles passes over.
-const KEEP_TITLE: &str = "\u{1b}[22;0t";
-const TITLE_BACK: &str = "\u{1b}[23;0t";
+/// of titles passes over. Crossterm has a command for neither, so
+/// both are one here, written after crossterm's own introducer as its
+/// commands are.
+enum OwnTitle {
+    Keep,
+    PutBack,
+}
+
+impl Command for OwnTitle {
+    fn write_ansi(&self, written: &mut impl fmt::Write) -> fmt::Result {
+        written.write_str(match self {
+            Self::Keep => csi!("22;0t"),
+            Self::PutBack => csi!("23;0t"),
+        })
+    }
+}
 
 /// The window's terminal, taken for as long as this is held: raw, on its
 /// other screen, saying pastes, focus and keys apart, its title kept
@@ -526,10 +556,11 @@ impl Terminal {
     fn take() -> io::Result<Self> {
         terminal::enable_raw_mode()?;
         TAKEN.store(true, Ordering::SeqCst);
+        GIVEN.store(false, Ordering::SeqCst);
         let taken = Self;
         execute!(
             stdout(),
-            Print(KEEP_TITLE),
+            OwnTitle::Keep,
             EnterAlternateScreen,
             // Every square is written where it goes, so nothing here
             // wraps; with wrapping off, a character the terminal draws
@@ -554,9 +585,13 @@ impl Terminal {
         // set, so both end before anything else is said. The keyboard's
         // flags are the other screen's own, so they go before it does.
         // Nothing can be said of a terminal that won't be written to,
-        // so a failure here is left.
+        // so a failure here is left. The lock is held from before the
+        // word that it's given back, so a title is written wholly
+        // before its own is put back or isn't written.
+        let mut out = stdout().lock();
+        GIVEN.store(true, Ordering::SeqCst);
         let _ = execute!(
-            stdout(),
+            out,
             EndSynchronizedUpdate,
             ResetColor,
             PopKeyboardEnhancementFlags,
@@ -566,7 +601,7 @@ impl Terminal {
             SetCursorStyle::DefaultUserShape,
             Show,
             LeaveAlternateScreen,
-            Print(TITLE_BACK)
+            OwnTitle::PutBack
         );
         let _ = terminal::disable_raw_mode();
     }
@@ -2347,6 +2382,15 @@ mod tests {
             1,
             "the name ended its own title: {written:?}"
         );
+    }
+
+    #[test]
+    fn a_mark_the_theme_s_file_spells_with_more_in_it_can_t_end_the_title_early() {
+        let mut opened = opened("sleep 30");
+        let more = "\u{2302}\u{7}\u{1b}]52;c;bm8=\u{7}";
+        opened.window.theme = Theme::of(&[], &[("portal", more)]);
+        opened.window.title_by_the_cell().expect("it's written");
+        opened.until_written("\u{1b}]0;\u{2302}]52;c;bm8= Gate on a Room\u{7}");
     }
 
     #[test]
