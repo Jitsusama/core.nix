@@ -4054,9 +4054,11 @@ impl disk_guard::freezer::Freeze for Manager {
         if self.unlisting.load(relaxed) {
             return Err("Connection reset by peer".to_owned());
         }
+        // systemd lists a scope in every state it has, thawing among them.
         let held = self.held.lock().unwrap().clone();
         let running = self.running.lock().unwrap().clone();
-        Ok(held.into_iter().chain(running).collect())
+        let thawing = self.thawing.lock().unwrap().clone();
+        Ok(held.into_iter().chain(running).chain(thawing).collect())
     }
 }
 
@@ -4289,12 +4291,7 @@ fn a_writer_a_failed_freeze_left_in_its_own_scope_is_frozen_there_a_minute_on() 
     let freeze = "freeze disk-guard-freeze-700.scope [700, 701]";
     for (i, written) in [(1.0, 4 * GIB), (2.0, 6 * GIB)] {
         home.writer(700, &its_scope(), written);
-        let later = Tick {
-            wall: wall() + 30.0 + 30.0 * i,
-            monotonic: 3630.0 + 30.0 * i,
-            ..tick()
-        };
-        guard.step(&later, &CALM).unwrap();
+        guard.step(&steps_on(i), &CALM).unwrap();
         if i < 2.0 {
             assert_eq!(manager.calls(), [freeze], "tried again within the minute");
         }
@@ -4312,29 +4309,15 @@ fn a_freeze_a_stop_cut_short_is_taken_as_frozen_by_the_next_guard() {
     // the kernel froze the writer, so it's recorded before systemd is asked.
     let home = Home::new();
     let manager = Manager::default();
-    let path = home.root.join("state/memory.json");
-    manager.memory.lock().unwrap().0 = Some(path.clone());
-    let mut guard = home.guard(home.critically_full(true));
-    guard.freeze_with(Box::new(manager.clone()));
-    running_away(&home, &mut guard, &app(uid()));
-    drop(guard);
-    let read = manager.memory.lock().unwrap().1.clone();
-    let saved: serde_json::Value = serde_json::from_str(&read.expect("no memory")).unwrap();
+    let saved = cut_short(&home, &manager);
     let pid = &saved["unfrozen"][0][0];
     assert_eq!(pid, 700, "not saved before it was asked: {saved}");
-    // The guard stopped there, so that's all the next one knows.
-    fs::write(&path, saved.to_string()).unwrap();
     let mut guard = home.guard(home.critically_full(true));
     guard.freeze_with(Box::new(manager.clone()));
     for i in [1.0, 2.0] {
         // Frozen, it writes nothing more.
         home.writer(700, &its_scope(), 2 * GIB);
-        let later = Tick {
-            wall: wall() + 30.0 + 30.0 * i,
-            monotonic: 3630.0 + 30.0 * i,
-            ..tick()
-        };
-        guard.step(&later, &CALM).unwrap();
+        guard.step(&steps_on(i), &CALM).unwrap();
         if i < 2.0 {
             let none = &home.status()["frozen"];
             assert_eq!(none, &serde_json::json!([]), "looked within the minute");
@@ -4349,6 +4332,30 @@ fn a_freeze_a_stop_cut_short_is_taken_as_frozen_by_the_next_guard() {
     drop(guard);
     // Taken as frozen, it's thawed once the disk has room.
     thawed_with_room(&home, &manager);
+}
+
+/// What a guard a stop cut short as it froze pid 700 through `manager`
+/// had saved as it asked, left as all the next guard knows.
+fn cut_short(home: &Home, manager: &Manager) -> serde_json::Value {
+    let path = home.root.join("state/memory.json");
+    manager.memory.lock().unwrap().0 = Some(path.clone());
+    let mut guard = home.guard(home.critically_full(true));
+    guard.freeze_with(Box::new(manager.clone()));
+    running_away(home, &mut guard, &app(uid()));
+    drop(guard);
+    let read = manager.memory.lock().unwrap().1.clone();
+    let saved: serde_json::Value = serde_json::from_str(&read.expect("no memory")).unwrap();
+    fs::write(&path, saved.to_string()).unwrap();
+    saved
+}
+
+/// The tick `i` half-minutes past the first a writer was seen running away.
+fn steps_on(i: f64) -> Tick {
+    Tick {
+        wall: wall() + 30.0 + 30.0 * i,
+        monotonic: 3630.0 + 30.0 * i,
+        ..tick()
+    }
 }
 
 /// A guard on a disk with room, freezing through `manager`, after a step.
@@ -4714,7 +4721,7 @@ fn thawing(manager: &Manager, unit: &str) {
 }
 
 #[test]
-fn a_writer_thawing_after_a_refused_thaw_is_kept_and_thawed_again() {
+fn a_writer_thawing_after_a_refused_thaw_is_kept() {
     // Let go as not frozen, a writer stuck thawing would stay stopped
     // with nothing to thaw it.
     let home = Home::new();
@@ -4746,6 +4753,50 @@ fn a_writer_thawing_on_a_full_disk_is_kept_rather_than_spared() {
     let spared = &home.memory()["spared"];
     let none = spared.as_array().is_none_or(Vec::is_empty);
     assert!(none, "spared though maybe frozen: {spared}");
+}
+
+#[test]
+fn a_scope_thawing_that_nothing_remembers_is_not_taken_as_frozen() {
+    // Taken as frozen, a scope on its way to running would be met running
+    // on the full disk a step on, and its writer spared for good.
+    let home = Home::new();
+    let manager = Manager::default();
+    drop(froze_a_writer(&home, &manager));
+    memory_rewritten(&home, |saved| saved["frozen"] = serde_json::json!([]));
+    thawing(&manager, "disk-guard-freeze-700.scope");
+    home.writer(700, &its_scope(), 2 * GIB);
+    let mut guard = home.guard(home.critically_full(true));
+    guard.freeze_with(Box::new(manager.clone()));
+    guard.step(&tick(), &CALM).unwrap();
+    let listings = manager.listings.load(std::sync::atomic::Ordering::Relaxed);
+    assert!(listings > 0, "never looked at its own scopes");
+    let frozen = &home.status()["frozen"];
+    assert_eq!(frozen, &serde_json::json!([]), "taken mid-thaw: {frozen}");
+}
+
+#[test]
+fn a_freeze_cut_short_whose_scope_is_thawing_is_left_to_its_own_look() {
+    // A guard stopped mid-freeze leaves a record a minute's look reads;
+    // one thawing by then is on its way to running, so not taken.
+    let home = Home::new();
+    let manager = Manager::default();
+    cut_short(&home, &manager);
+    thawing(&manager, "disk-guard-freeze-700.scope");
+    let mut guard = home.guard(home.critically_full(true));
+    guard.freeze_with(Box::new(manager.clone()));
+    for i in [1.0, 2.0] {
+        home.writer(700, &its_scope(), 2 * GIB);
+        guard.step(&steps_on(i), &CALM).unwrap();
+    }
+    // Asked once as listed at the start, and again by the minute's look.
+    let asked = manager.asked.lock().unwrap().clone();
+    let unit = "disk-guard-freeze-700.scope";
+    let asks = asked.iter().filter(|one| *one == unit).count();
+    assert!(asks >= 2, "the minute's look never asked: {asked:?}");
+    let frozen = &home.status()["frozen"];
+    assert_eq!(frozen, &serde_json::json!([]), "taken mid-thaw: {frozen}");
+    let left = &home.memory()["unfrozen"];
+    assert_eq!(left[0][0], 700, "not left to its own look: {left}");
 }
 
 /// The last thaw `home`'s journal holds.
@@ -5124,12 +5175,7 @@ fn a_writer_thawed_by_hand_is_never_frozen_again() {
     for (i, written) in [(1.0, 4 * GIB), (2.0, 6 * GIB), (3.0, 8 * GIB)] {
         // Where a writer frozen and thawed sits.
         home.writer(700, &its_scope(), written);
-        let later = Tick {
-            wall: wall() + 30.0 + 30.0 * i,
-            monotonic: 3630.0 + 30.0 * i,
-            ..tick()
-        };
-        guard.step(&later, &CALM).unwrap();
+        guard.step(&steps_on(i), &CALM).unwrap();
     }
     assert_eq!(
         manager.calls(),

@@ -368,6 +368,11 @@ mod tests {
         assert_eq!(fresh, Turn::PutOff { named }, "untold once answered again");
     }
 
+    /// What each stand-in answers of whether a unit is frozen, since a thaw
+    /// asks only whether one may be: a thaw asking the narrower question
+    /// would find every writer unanswered, and its tests would fail.
+    const NOT_ASKED: &str = "not asked whether frozen, only whether it may be";
+
     /// A service manager that thaws the writer 900 and never answers for
     /// any other.
     struct HalfAway;
@@ -389,11 +394,11 @@ mod tests {
         }
 
         fn frozen(&mut self, _: &str) -> Result<bool, String> {
-            Err("Connection reset by peer".to_owned())
+            Err(NOT_ASKED.to_owned())
         }
 
-        fn may_be_frozen(&mut self, unit: &str) -> Result<bool, String> {
-            self.frozen(unit)
+        fn may_be_frozen(&mut self, _: &str) -> Result<bool, String> {
+            Err("Connection reset by peer".to_owned())
         }
 
         fn ours(&mut self) -> Result<Vec<String>, String> {
@@ -421,14 +426,14 @@ mod tests {
         }
 
         fn frozen(&mut self, _: &str) -> Result<bool, String> {
+            Err(NOT_ASKED.to_owned())
+        }
+
+        fn may_be_frozen(&mut self, _: &str) -> Result<bool, String> {
             if self.away {
                 return Err("Connection reset by peer".to_owned());
             }
             Ok(true)
-        }
-
-        fn may_be_frozen(&mut self, unit: &str) -> Result<bool, String> {
-            self.frozen(unit)
         }
 
         fn ours(&mut self) -> Result<Vec<String>, String> {
@@ -479,17 +484,17 @@ mod tests {
             self.replied
         }
 
-        fn frozen(&mut self, scope: &str) -> Result<bool, String> {
+        fn frozen(&mut self, _: &str) -> Result<bool, String> {
+            Err(NOT_ASKED.to_owned())
+        }
+
+        fn may_be_frozen(&mut self, scope: &str) -> Result<bool, String> {
             // An answer, or a connection lost, is no reply refused.
             self.replied = false;
             if self.silent.iter().any(|&pid| unit(pid) == scope) {
                 return Err("Connection reset by peer".to_owned());
             }
             Ok(true)
-        }
-
-        fn may_be_frozen(&mut self, scope: &str) -> Result<bool, String> {
-            self.frozen(scope)
         }
 
         fn ours(&mut self) -> Result<Vec<String>, String> {
