@@ -29,9 +29,11 @@
   apart from what Joel did: when its thread was last late, to when what he first did was
   heard, his key as it arrives or the closing where no key made it, so a close heard as a
   stall ends leaves the stall the opening's, a key heard after his first's own work moves
-  nothing, and his pick's own work is his; its line says each form word for word, usable or
-  not, shut first, not usable before, picked and asked again, as the hour's reader takes them,
+  nothing, and his pick's own work is his, the longest stall of its own kept apart from a
+  longer one his pick's work made or ran on from; its line says each form word for word,
+  usable or not, shut first, not usable before, the stall his key sat behind where its head
+  names another, picked and asked again, as the hour's reader takes them,
   sources' parts of its turn too small to say alone said together rather than dropped,
   and the launcher's source is held, statement by statement, to hand the watch each as it's
-  heard and to write the line in those words
+  heard and to write the line in those words, its wait run to the tick that says it
 ''

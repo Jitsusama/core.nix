@@ -483,7 +483,10 @@ QtObject {
     // (modules/call-under-load/src/launcher.rs), and a pick's closing, or
     // a close pressed while its thread hung, each read as the other.
     // Then every form of the line, word for word, since a word moved
-    // here leaves its reader counting a line it can't time.
+    // here leaves its reader counting a line it can't time: it holds the
+    // three that may open what the watch knows, after the `;`, as its
+    // KNOWN, and in `known` the order of all that part says and each
+    // time's `N ms` or `N ms in`, so one moved moves both there.
     function untold(failures) {
         const pace = { every: 16, within: 17, calmFor: 100, watchFor: 600 };
         const tick = (from, times) => times.reduce((felt, at) => Felt.ticked(felt, at, pace),
@@ -583,6 +586,39 @@ QtObject {
             "opening not usable 240 ms from the ask, its longest stall 168 ms, 72 ms in: "
                 + "the drawer 160, closed first; not usable before 40 ms, picked 80 ms in,"
                 + " asked again; its thread ran 150 ms of the stall");
+        // A stall his key sat behind, then his pick's own closing, longer:
+        // the line's head names the closing, the longest, and what the
+        // watch knows keeps the opening's own apart, where the line had
+        // lost it (Y2YBTS, 2026-12-06: a fill holding the thread 60 to 200
+        // ms in, Return heard at 210, its closing 160). Here the fill runs
+        // from the tick at 132 to 272, Return is heard at 280 and the
+        // closing holds the thread from 288 to 448.
+        const behind = his(his(Felt.picked(tick(Felt.begun(100), [116, 132, 272]), 280, 281),
+            288), 448);
+        check(failures, "a stall his key sat behind is kept apart from his pick's longer one",
+            JSON.stringify(behind.behind), JSON.stringify({ stall: 140, stallAt: 132 }));
+        check(failures, "and its line says it after what was its own, before his pick",
+            said(behind, { now: 448, up: false, ranInto: "the drawer 150" }),
+            "opening not usable 388 ms from the ask, its longest stall 160 ms, 228 ms in: "
+                + "the drawer 150, closed first; not usable before 212 ms, after a stall of"
+                + " 140 ms begun 72 ms in, picked 220 ms in");
+        // His key heard as the stall ends, before the tick due meanwhile,
+        // and its own work run before that tick: one gap holds both, and
+        // the opening's own of it ran to his key.
+        const inside = his(Felt.picked(tick(Felt.begun(100), [116, 132]), 272, 273), 432);
+        check(failures, "a stall his pick's work ran on from is the opening's up to his key",
+            said(inside, { now: 432, up: false, ranInto: "filling 130, the drawer 150" }),
+            "opening not usable 372 ms from the ask, its longest stall 300 ms, 72 ms in: "
+                + "filling 130, the drawer 150, closed first; not usable before 212 ms, after"
+                + " a stall of 140 ms begun 72 ms in, picked 212 ms in");
+        // The cases above whose own longest gap was a tick on time, 16 ms,
+        // say none: that's no stall, and the reader takes each as before.
+        const once = his(his(Felt.picked(tick(Felt.begun(100), [116, 132, 300]), 310, 311),
+            316), 330);
+        check(failures, "one whose longest stall was its own says it once, in its head",
+            said(once, { now: 330, up: false, ranInto: "filling 150" }),
+            "opening not usable 270 ms from the ask, its longest stall 168 ms, 72 ms in: "
+                + "filling 150, closed first; not usable before 240 ms, picked 250 ms in");
         check(failures, "one asked again before a tick says only that",
             said(Felt.begun(100), { now: 108, again: true }),
             "opening not usable 48 ms from the ask, its longest stall 0 ms; asked again");
@@ -615,7 +651,10 @@ QtObject {
         // and as the card falls; each input heard as it arrives; the tick
         // saying only whether he acted; one asked again said so before
         // the next begins; and the line written from the watch's own
-        // ask, with whether the card is up and whether it was asked again.
+        // ask, with whether the card is up and whether it was asked again,
+        // its wait run to the tick that says it and not to a clock read
+        // after: the line's own writing, a stall's parts added up first,
+        // read as more of the wait (Y2YBTS, 2026-12-06).
         const view = Beside.text(Qt.resolvedUrl("launcher-view.txt")).split("\n")
             .filter(line => !line.trim().startsWith("//")).join(" ").split(/\s+/u).join(" ");
         const wired = ["traces.began(\"act\", { key: choice.key ?? \"\", depth: held.length });"
@@ -632,11 +671,12 @@ QtObject {
                 + " feltWatch = Felt.ticked(feltWatch, now, feltPace,"
                 + " Object.assign(feltClocks(), { acted })); feltTicks = Felt.told(feltWatch);"
                 + " if (feltWatch.done || !cardUp || now - feltFrom > feltGiveUp)"
-                + " feltSaid(false); }",
-            "if (feltTicking.running) feltSaid(true); feltWatch = Felt.begun(KeyTimes.now(),",
-            "function feltSaid(again) { feltTicking.stop();",
+                + " feltSaid(false, now); }",
+            "if (feltTicking.running) feltSaid(true, KeyTimes.now());"
+                + " feltWatch = Felt.begun(KeyTimes.now(),",
+            "function feltSaid(again, now) { feltTicking.stop();",
             "console.info(\"launcher: \" + Felt.said(feltWatch, { from: feltFrom,"
-                + " chord: feltFromChord, now: KeyTimes.now(), up: cardUp,"
+                + " chord: feltFromChord, now, up: cardUp,"
                 + " again: again === true, ranInto, tail })); }"];
         check(failures, "the launcher's source hands the watch his pick, the closing and"
             + " each input as it's heard, says an opening asked again, and writes the line"

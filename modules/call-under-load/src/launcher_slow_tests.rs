@@ -2,6 +2,7 @@
 //! the journal reader's own: they change with what the launcher's line
 //! says of a stall and of his pick, not with how a line is found.
 
+use super::Ended;
 use super::tests::untold;
 
 /// A line said past `not usable`, and how the hour counts it: as a
@@ -206,6 +207,59 @@ fn a_line_a_second_long_that_says_no_time_is_counted_apart() {
 #[test]
 fn a_line_whose_keys_sat_behind_a_stall_not_his_pick_s_is_counted_apart() {
     counted_as_said(&BEHIND_A_STALL);
+}
+
+#[test]
+fn a_stall_the_watch_keeps_apart_from_his_pick_s_is_held_to_its_own_numbers() {
+    // A fill held the thread from 60 to 200 ms in, Return was heard at
+    // 210 and its closing ran 160: the line's head names the closing,
+    // the longest, which is his pick's own, and what the watch knows
+    // keeps the fill apart (modules/quickshell/launcher/Felt.js). His
+    // keys sat behind that one where it ran a tenth of a second and
+    // ended by his pick, to the 2 ms the line's rounded times may part
+    // by; shorter, or ending past his pick, the line is as one that
+    // says none.
+    let rows = [
+        (
+            ", after a stall of 140 ms begun 60 ms in",
+            Ended::Stalled(200.0),
+        ),
+        (
+            ", after a stall of 140 ms begun 72 ms in",
+            Ended::Stalled(200.0),
+        ),
+        (
+            ", after a stall of 140 ms begun 73 ms in",
+            Ended::Before(200.0),
+        ),
+        (
+            ", after a stall of 99 ms begun 60 ms in",
+            Ended::Before(200.0),
+        ),
+        ("", Ended::Before(200.0)),
+    ];
+    for (behind, read) in rows {
+        let past = format!(
+            " from the ask, its longest stall 160 ms, 210 ms in: closing 150, closed first; \
+             not usable before 200 ms{behind}, picked 210 ms in"
+        );
+        assert_eq!(
+            super::ended(370.0, &past),
+            read,
+            "`{past}` wasn't read by the numbers of the stall its watch keeps apart"
+        );
+    }
+    // With no pick said, it's held to the line's end, as the head's is.
+    assert_eq!(
+        super::ended(
+            370.0,
+            " from the ask, its longest stall 160 ms, 210 ms in: x, closed first; not usable \
+             before 200 ms, after a stall of 140 ms begun 60 ms in"
+        ),
+        Ended::Stalled(200.0),
+        "a stall kept apart that ended before the line was written wasn't one his keys sat \
+         behind"
+    );
 }
 
 #[test]

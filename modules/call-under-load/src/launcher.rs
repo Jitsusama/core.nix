@@ -290,10 +290,10 @@ enum Ended {
     /// no part of it, and a close pressed while the thread still hung
     /// is as late as the hang (modules/quickshell/launcher/Felt.js).
     Before(f64),
-    /// The same time, said by a line whose longest stall ran
-    /// [`STALLED`] or more and ended before his pick or the line's
-    /// end: his keys sat behind work that was no pick's (see
-    /// [`Read::stalled`]).
+    /// The same time, said by a line whose longest stall, or the one
+    /// its watch keeps apart as the opening's own, ran [`STALLED`] or
+    /// more and ended before his pick or the line's end: his keys sat
+    /// behind work that was no pick's (see [`Read::stalled`]).
     Stalled(f64),
     /// No such time said, by a line that names no stall: as the
     /// launcher writes one whose watch counted no tick.
@@ -432,7 +432,10 @@ fn ms_then(text: &str) -> Option<(f64, &str)> {
 /// it began are kept only to tell a stall that ended before his pick,
 /// or before the line was written `waited` ms in where it says none,
 /// by their numbers and never by what the line names in it, which a
-/// daemon's words may be. Reworded where it reads otherwise up to
+/// daemon's words may be. The stall the watch keeps apart (see
+/// `known`) is held to the same test by its own numbers, never on the
+/// launcher's word that it ended first, and a line where either
+/// passes is one his keys sat behind. Reworded where it reads otherwise up to
 /// there or in what the watch knows: the launcher's words have
 /// changed, and a line read in part would pass a slow opening as one
 /// that tells nothing. Reworded
@@ -455,7 +458,11 @@ fn ended(waited: f64, past: &str) -> Ended {
             (None, None) => Ok(Ended::Unbounded),
             (Some(before), at) => {
                 let by = told.picked.map_or(waited - ROUNDED, |pick| pick + ROUNDED);
-                let stalled = ran >= STALLED && at.is_some_and(|at| at + ran <= by);
+                // Each by its own numbers: the stall the line's head
+                // names, and the one the watch keeps apart from it.
+                let behind = |(ran, at): (f64, f64)| ran >= STALLED && at + ran <= by;
+                let stalled =
+                    at.is_some_and(|at| behind((ran, at))) || told.behind.is_some_and(behind);
                 Ok(if stalled {
                     Ended::Stalled(before)
                 } else {
@@ -486,20 +493,28 @@ fn began(past: &str) -> Result<Option<f64>, ()> {
 }
 
 /// What a line's watch knows, as `known` reads it: the earliest the
-/// opening could have been usable and when he picked, each in ms and
-/// only where the line says it.
+/// opening could have been usable, the stall his key sat behind as how
+/// long it ran and how far in it began, and when he picked, each in ms
+/// and only where the line says it.
 #[derive(Default)]
 struct Knows {
     before: Option<f64>,
+    behind: Option<(f64, f64)>,
     picked: Option<f64>,
 }
 
 /// The earliest an opening could have been usable and when he picked,
 /// in ms, as the part of its line `past` its stall that says what the
-/// watch knows gives them: `; not usable before N ms, picked P ms in,
-/// asked again`, each of the three only where known, the first there
-/// after the `;` and the rest after a comma, in that order, then the
-/// line's end or the `;` of its closing words. None where the part is left out or says no
+/// watch knows gives them: `; not usable before N ms, after a stall of
+/// S ms begun I ms in, picked P ms in, asked again`, each of the four
+/// only where known, the first there after the `;` and the rest after
+/// a comma, in that order, then the line's end or the `;` of its
+/// closing words. The stall stands only straight after the earliest
+/// time, which the launcher's watch never leaves out where it says
+/// one: it is the longest of the opening's own up to the first thing
+/// he did, said where the line's head names a longer one of his
+/// pick's or close's (modules/quickshell/launcher/Felt.js's
+/// `behindSaid`). None where the part is left out or says no
 /// such time, and an error where it reads otherwise. A stall's names
 /// come before it and are written as they are, so the part is taken
 /// from the last place one of its three openings stands: a name
@@ -527,6 +542,16 @@ fn known(past: &str) -> Result<Knows, ()> {
     {
         told.before = Some(ms_alone(bound, "").ok_or(())?);
         says.next();
+        if let Some(stall) = says
+            .peek()
+            .copied()
+            .and_then(|s| s.strip_prefix("after a stall of "))
+        {
+            let (ran, began) = ms_then(stall).ok_or(())?;
+            let began = began.strip_prefix(" begun ").ok_or(())?;
+            told.behind = Some((ran, ms_alone(began, " in").ok_or(())?));
+            says.next();
+        }
     }
     if let Some(pick) = says.peek().copied().and_then(|s| s.strip_prefix("picked ")) {
         told.picked = Some(ms_alone(pick, " in").ok_or(())?);
