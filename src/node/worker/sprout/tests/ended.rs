@@ -202,6 +202,29 @@ async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
     );
     assert_eq!(ended_for(&wren).len(), 1, "asked of wren once");
 
+    // What a room answers as its hold is that room's word. One that is
+    // no id, a second line in it here, is booked as its lane and read
+    // as no session's hold, so its sprout is refused naming it; and it
+    // is ended by no name, so it goes to no link as one. The wait for
+    // its session is on a clock stopped while it lasts.
+    let odd = "3e3e3e3e\n3e3e3e3e";
+    let wren = room.asks.ending_as("wren", odd, None);
+    let asked = json!({"words": ["Look"], "on": "wren", "zone": "areas/rows"});
+    tokio::time::pause();
+    let unseen = sprouts(&room, asked).await;
+    tokio::time::resume();
+    let unseen = unseen.expect_err("no session is read as held so");
+    assert!(
+        unseen.starts_with(&format!("it started on wren as {odd}, but no session")),
+        "refused naming the hold wren said: {unseen}"
+    );
+    assert_eq!(
+        asks_socket(&room, &end(odd)).await,
+        none("4UHC5Q", odd),
+        "a hold its room named that is no id"
+    );
+    assert_eq!(ended_for(&wren), Vec::new(), "and wren is asked nothing");
+
     // KP0L6A 16eb34fd: an address is what a session says of itself, so
     // the cell's address said from another hold ends nothing: the book
     // says which hold the lane was sprouted from, and the kernel which
