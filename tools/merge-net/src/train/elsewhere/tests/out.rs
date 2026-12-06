@@ -13,7 +13,7 @@ use super::*;
 #[test]
 fn a_change_that_boards_as_a_rides_ref_is_taken_back_is_ridden_for() {
     for boards in [false, true] {
-        let (remote, state, main) = room(&format!("elsewhere-rides-on-{boards}"));
+        let (remote, state, main) = cloned(&format!("elsewhere-rides-on-{boards}"));
         let asked = RefCell::new(Vec::new());
         let takes = asking(&state, &asked, |_| false);
         put_up(&state, &takes, &main, NOW).unwrap();
@@ -81,7 +81,7 @@ fn a_git_its_bound_had_to_kill_was_stopped_and_a_bound_that_cant_be_run_is_named
 // kept whole.
 #[test]
 fn what_git_said_of_a_failed_push_is_said_on_as_one_bounded_line() {
-    let (remote, state, main) = room("elsewhere-wordy");
+    let (remote, state, main) = cloned("elsewhere-wordy");
     let asked = RefCell::new(Vec::new());
     let takes = asking(&state, &asked, |_| false);
     let up = put_up(&state, &takes, &main, 100).unwrap();
@@ -89,8 +89,16 @@ fn what_git_said_of_a_failed_push_is_said_on_as_one_bounded_line() {
     let refuses = asking_as(&state, &asked, |arguments| arguments[0] == "push", &wordy);
     let put = put_up(&state, &refuses, &main, 200).unwrap_err();
     let said = follow(&state, &Ended::Otherwise, &refuses).unwrap_or_default();
+    // With the listing failing as wordily, both are said so.
+    let unlisted = asking_as(&state, &asked, reaches, &wordy);
+    let unread = put_up(&state, &unlisted, &main, 300).unwrap_err();
     for (what, words, ends) in [
-        ("put", &put, "can never cut"),
+        ("put", &put, "its leave to write there"),
+        (
+            "put with what is up unread",
+            &unread,
+            "nor could what is up be read",
+        ),
         ("take-back", &said, "takes it away"),
     ] {
         assert!(

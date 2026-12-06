@@ -1111,9 +1111,8 @@ enum OnMain {
 
 /// Fetch main and cut a candidate of `mergings` on it, through `git`,
 /// those that conflict falling. The run is said on the remote first,
-/// as one begun `now`,
-/// for every other room (`elsewhere`), and a train that can't say so
-/// cuts nothing.
+/// as one begun `now`, for every other checkout (`elsewhere`), and a
+/// train that can't say so cuts nothing.
 fn cut_on_main(
     root: &Path,
     git: &dyn Fn(&[&str]) -> Result<String, String>,

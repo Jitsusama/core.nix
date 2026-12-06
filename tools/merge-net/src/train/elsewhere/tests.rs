@@ -22,7 +22,7 @@ mod untaken;
 
 /// A stand-in remote holding main, the state folder of a train whose
 /// checkout is a clone of it, and main's head.
-fn room(name: &str) -> (PathBuf, PathBuf, String) {
+fn cloned(name: &str) -> (PathBuf, PathBuf, String) {
     let remote = root(&format!("{name}-remote"));
     let main = based(&remote);
     let state = root(name);
@@ -99,10 +99,10 @@ fn lacked(remote: &Path, arguments: &[&str]) -> bool {
         .any(|name| !up.iter().any(|held| held == name))
 }
 
-/// As `room`, with two riders aboard its train: one whose change
+/// As `cloned`, with two riders aboard its train: one whose change
 /// its checkout holds, and one no turn knows of.
-fn riders_room(name: &str) -> (PathBuf, PathBuf, [String; 2]) {
-    let (remote, state, main) = room(name);
+fn cloned_with_riders(name: &str) -> (PathBuf, PathBuf, [String; 2]) {
+    let (remote, state, main) = cloned(name);
     let head = change(&remote, &main, "rider", "the rider's\n");
     git_in(&remote, &["branch", "rider", &head]).unwrap();
     git_in(
@@ -134,15 +134,15 @@ fn reaches(arguments: &[&str]) -> bool {
 }
 
 // The train's run and right of way are marks in its own state
-// folder, so a `ready` asked in another room finds no train and
+// folder, so a `ready` asked in another checkout finds no train and
 // merges alone beside a run it never heard of. The run is said on
 // the remote instead, and said before the candidate is cut: a ref
 // that went up after would leave the cut's minutes open. A train
-// that can't say so cuts nothing, as a run no other room can hear
+// that can't say so cuts nothing, as a run no other checkout hears
 // of is the run this was written against.
 #[test]
 fn a_runs_ref_is_up_on_the_remote_before_its_candidate_is_cut() {
-    let (remote, state, main) = room("elsewhere-before-the-cut");
+    let (remote, state, main) = cloned("elsewhere-before-the-cut");
     let asked = RefCell::new(Vec::new());
     let git = asking(&state, &asked, |_| false);
     let cut = cut_on_main(&state, &git, &[], NOW);
@@ -193,7 +193,7 @@ fn a_runs_ref_is_up_on_the_remote_before_its_candidate_is_cut() {
 // two for a change elsewhere to merge in.
 #[test]
 fn a_runs_ref_follows_the_right_of_way_out_of_its_run() {
-    let (remote, state, main) = room("elsewhere-ways-out");
+    let (remote, state, main) = cloned("elsewhere-ways-out");
     let asked = RefCell::new(Vec::new());
     let git = asking(&state, &asked, |_| false);
     let mut before = Vec::new();
@@ -248,13 +248,13 @@ fn a_runs_ref_follows_the_right_of_way_out_of_its_run() {
 }
 
 // A train that was killed takes nothing back. Its ref would stand
-// on the remote, holding every room's lone merges, until its age
+// on the remote, holding every checkout's lone merges, until its age
 // let it go, so the name is kept in the state folder before the
 // push and the next ride there takes it back. A ride handed over
 // from one still holds what that one held.
 #[test]
 fn a_killed_trains_ref_is_taken_back_by_the_next_ride_there() {
-    let (remote, state, main) = room("elsewhere-killed");
+    let (remote, state, main) = cloned("elsewhere-killed");
     let (asked, kept_as_pushed) = (RefCell::new(Vec::new()), RefCell::new(Vec::new()));
     let git = asking(&state, &asked, |arguments| {
         if arguments[0] == "push" {
@@ -297,7 +297,7 @@ fn a_killed_trains_ref_is_taken_back_by_the_next_ride_there() {
 #[test]
 fn a_kept_name_already_gone_refuses_no_push_and_asks_for_none_that_names_nothing() {
     for refuses in [false, true] {
-        let (remote, state, main) = room(&format!("elsewhere-gone-{refuses}"));
+        let (remote, state, main) = cloned(&format!("elsewhere-gone-{refuses}"));
         let asked = RefCell::new(Vec::new());
         let git = asking(&state, &asked, |arguments| {
             refuses && lacked(&remote, arguments)
@@ -353,7 +353,7 @@ fn a_kept_name_already_gone_refuses_no_push_and_asks_for_none_that_names_nothing
 // ride.
 #[test]
 fn a_push_with_no_answer_is_read_from_what_is_up_and_a_ref_left_up_is_said() {
-    let (remote, state, main) = room("elsewhere-unanswered");
+    let (remote, state, main) = cloned("elsewhere-unanswered");
     let asked = RefCell::new(Vec::new());
     let checkout = checkout_in(&state);
     // The push is taken, and its answer never comes.
@@ -430,7 +430,7 @@ fn only_a_name_a_train_gives_is_read_as_a_runs_ref() {
             "{name:?} was read as a run's ref begun otherwise"
         );
     }
-    let (remote, state, main) = room("elsewhere-names");
+    let (remote, state, main) = cloned("elsewhere-names");
     git_in(&remote, &["branch", "other", &main]).unwrap();
     let lines = "refs/heads/other\nrefs/merge-net/runs/5-0000000g\n+refs/heads/main\n";
     fs::write(folder(&state).join("runs-up"), lines).unwrap();
@@ -466,7 +466,7 @@ const NOW: u64 = 1_700_000_000;
 // would ask the remote as fast as it refuses.
 #[test]
 fn a_train_that_cant_say_it_runs_pauses_and_lets_its_riders_fall_once_that_lasts() {
-    let (remote, state, [head, unknown]) = riders_room("elsewhere-unsaid");
+    let (remote, state, [head, unknown]) = cloned_with_riders("elsewhere-unsaid");
     way(&state, &Ended::Moved);
     let way_held = || right_of_way::holds(&state, crate::state::now()).is_some();
     let (clock, asked) = (Cell::new(NOW), RefCell::default());
@@ -550,7 +550,7 @@ fn a_train_that_cant_say_it_runs_pauses_and_lets_its_riders_fall_once_that_lasts
 // and no pause, as before the run was said on the remote.
 #[test]
 fn a_cut_the_train_could_say_gives_it_a_run_and_ends_its_wait() {
-    let (remote, state, [head, _]) = riders_room("elsewhere-said");
+    let (remote, state, [head, _]) = cloned_with_riders("elsewhere-said");
     let main = git_in(&remote, &["rev-parse", "main"]).unwrap();
     let (clock, asked) = (Cell::new(NOW), RefCell::default());
     let pauses = RefCell::new(Vec::<Duration>::new());
@@ -631,7 +631,7 @@ fn a_cut_the_train_could_say_gives_it_a_run_and_ends_its_wait() {
 // the same.
 #[test]
 fn a_push_the_remote_refuses_while_it_lists_its_refs_cuts_nothing_and_keeps_no_name() {
-    let (remote, state, main) = room("elsewhere-refused");
+    let (remote, state, main) = cloned("elsewhere-refused");
     let asked = RefCell::new(Vec::new());
     let takes = asking(&state, &asked, |_| false);
     let before = put_up(&state, &takes, &main, 100).unwrap();
@@ -670,7 +670,7 @@ fn a_push_the_remote_refuses_while_it_lists_its_refs_cuts_nothing_and_keeps_no_n
 // no file names and no ride takes back.
 #[test]
 fn a_way_out_asks_the_remote_once_and_a_rides_beginning_reads_what_is_up() {
-    let (remote, state, main) = room("elsewhere-one-gone");
+    let (remote, state, main) = cloned("elsewhere-one-gone");
     let asked = RefCell::new(Vec::new());
     let git = asking_as(
         &state,
@@ -730,7 +730,7 @@ fn a_way_out_asks_the_remote_once_and_a_rides_beginning_reads_what_is_up() {
 #[test]
 fn a_ref_no_run_follows_is_taken_back_unless_the_train_holds_the_right_of_way() {
     for held in [false, true] {
-        let (remote, state, _) = riders_room(&format!("elsewhere-no-run-{held}"));
+        let (remote, state, _) = cloned_with_riders(&format!("elsewhere-no-run-{held}"));
         if held {
             way(&state, &Ended::Moved);
         }

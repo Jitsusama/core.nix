@@ -2,15 +2,16 @@
 //!
 //! The train's run and its right of way are marks in one state
 //! folder (`right_of_way`), so they hold only a change asked of that
-//! folder's merge-net. A `ready` asked in another room reads another
-//! folder: it finds no train, merges its change alone, and moves
+//! folder's merge-net. A `ready` asked in another checkout reads its
+//! own folder: it finds no train, merges its change alone, and moves
 //! main beside a run it never heard of, which costs that run a cut
 //! again or the whole run.
 //!
-//! So a train says that it runs where every room can read it: a ref
+//! So a train says that it runs where every checkout can read it: a ref
 //! on the remote, `refs/merge-net/runs/<when>-<eight hex digits>`,
 //! put up before its candidate is cut and pointing at the main it is
-//! cut from. The name says when, tells two trains apart, and names
+//! cut from. The name says when, by the clock of the machine that
+//! put it up as its cut was asked, tells two trains apart, and names
 //! no machine. The push sends no object, as the remote holds main
 //! already, and is never forced. A train that can't put its ref up
 //! cuts nothing and tries again at its pace: a run nobody elsewhere
@@ -26,6 +27,9 @@
 //! A way out asks the remote once, under a push's bound, and a name
 //! that push didn't take away stays kept: the next run's push, or
 //! the next ride's beginning, reads what is up and takes it away.
+//! A ref left up for the next run stays up while the train waits
+//! with no run, as where its net is held, though the right of way
+//! lapses meanwhile: the age its name gives is all that bounds it.
 //!
 //! Each name is kept in `runs-up` in the train's folder before it is
 //! pushed. A train that was killed leaves its ref up, and the next
@@ -59,8 +63,8 @@ type Git<'a> = &'a dyn Fn(&[&str]) -> Result<String, String>;
 /// Where on the remote a train's run is said, a ref each.
 pub(super) const RUNS: &str = "refs/merge-net/runs/";
 
-/// The names this room's train put up and hasn't taken back, a line
-/// each.
+/// The names the train of this state folder put up and hasn't taken
+/// back, a line each.
 fn kept_file(root: &Path) -> PathBuf {
     super::folder(root).join("runs-up")
 }
@@ -115,18 +119,21 @@ fn stopped(why: &str) -> bool {
 /// What is said of a push that failed as `why` says while the remote
 /// listed its refs: git's words as one bounded line, as a remote
 /// words its refusal as it likes and the reason reaches each asker.
-/// Where git itself failed it, the remote refused: the one failure
-/// no pause mends, said so that one line of the log tells it from a
-/// link that stalls, with where to look.
+/// Where git itself failed it the link didn't stall, which one line
+/// of the log then tells. That is said as what was seen, with what
+/// it means where it repeats, a git that may not write there, the
+/// one failure no pause mends, and where to look: a remote whose
+/// writes fail for a while reads the same on one try.
 fn refused(why: &str) -> String {
     let said = one_line(why);
     if stopped(why) {
         return said;
     }
     format!(
-        "{said}; the remote lists its refs and took no push of a ref under {RUNS}, so a train \
-         whose git may not write there can never cut: look at the git config its unit runs \
-         under and its leave to write there"
+        "{said}; the remote lists its refs, so this is no stalled link, and git failed the \
+         push of a ref under {RUNS}: where that repeats, the train's git may not write there \
+         and can never cut, so look at the git config its unit runs under and its leave to \
+         write there"
     )
 }
 

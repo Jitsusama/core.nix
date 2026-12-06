@@ -14,7 +14,7 @@ use super::*;
 // and is no name stays nobody's, as before.
 #[test]
 fn a_file_of_kept_names_that_cant_be_read_is_left_as_it_is_and_nothing_is_put_up() {
-    let (remote, state, main) = room("elsewhere-unread-kept");
+    let (remote, state, main) = cloned("elsewhere-unread-kept");
     let file = folder(&state).join("runs-up");
     let torn: &[u8] = b"refs/merge-net/runs/100-0000beef\n\xff\xfe torn\n";
     fs::write(&file, torn).unwrap();
@@ -49,14 +49,15 @@ fn a_file_of_kept_names_that_cant_be_read_is_left_as_it_is_and_nothing_is_put_up
 // itself failed is let go once that listing lacks it. With the
 // listing unread nothing says the ref is absent, so the name stays
 // kept whatever failed the push: a name a try, until a listing
-// answers and sheds them. And a remote that lists its refs and
-// refuses the push by its own words is the one a train can never
-// cut beside, which its line says, so one reading of the log tells
-// that apart from a link that stalls.
+// answers and sheds them. And a remote that lists its refs while
+// git fails the push is no link that stalls, which its line says:
+// where that repeats it is the one a train can never cut beside,
+// and said so only of where it repeats, as a remote whose writes
+// fail for a while reads the same on one try.
 #[test]
 fn a_name_is_kept_where_its_push_may_have_been_taken_and_let_go_where_it_wasnt() {
     for (stopped, lists) in [(true, true), (false, true), (true, false), (false, false)] {
-        let (remote, state, main) = room(&format!("elsewhere-may-{stopped}-{lists}"));
+        let (remote, state, main) = cloned(&format!("elsewhere-may-{stopped}-{lists}"));
         let asked = RefCell::new(Vec::new());
         let takes = asking(&state, &asked, |_| false);
         let before = put_up(&state, &takes, &main, 100).unwrap();
@@ -93,11 +94,11 @@ fn a_name_is_kept_where_its_push_may_have_been_taken_and_let_go_where_it_wasnt()
         );
         let never = !stopped && lists;
         assert!(
-            [&first, &second]
-                .iter()
-                .all(|why| why.contains(words) && why.contains("can never cut") == never),
+            [&first, &second].iter().all(|why| why.contains(words)
+                && why.contains("where that repeats") == never
+                && why.contains("can never cut") == never),
             "a push {} wasn't said with git's words, or was{} said as one the train can \
-             never cut beside: {first:?}, {second:?}",
+             never cut beside where it repeats: {first:?}, {second:?}",
             if never {
                 "the remote refused while it listed its refs"
             } else {
@@ -121,7 +122,7 @@ fn a_name_is_kept_where_its_push_may_have_been_taken_and_let_go_where_it_wasnt()
 // refusal sends one.
 #[test]
 fn a_second_push_the_remote_refuses_cuts_nothing_and_keeps_no_name() {
-    let (remote, state, main) = room("elsewhere-refused-twice");
+    let (remote, state, main) = cloned("elsewhere-refused-twice");
     let asked = RefCell::new(Vec::new());
     let takes = asking(&state, &asked, |_| false);
     let gone = put_up(&state, &takes, &main, 100).unwrap();
@@ -160,7 +161,7 @@ fn a_second_push_the_remote_refuses_cuts_nothing_and_keeps_no_name() {
 #[test]
 fn a_stopped_push_keeps_its_name_though_the_other_push_of_its_put_is_refused() {
     for (first, second) in [(STOPPED, DENIED), (DENIED, STOPPED)] {
-        let (remote, state, main) = room(&format!("elsewhere-one-stopped-{}", first.len()));
+        let (remote, state, main) = cloned(&format!("elsewhere-one-stopped-{}", first.len()));
         let asked = RefCell::new(Vec::new());
         let takes = asking(&state, &asked, |_| false);
         let gone = put_up(&state, &takes, &main, 100).unwrap();
@@ -209,7 +210,7 @@ const HUNG_UP: &str = "fatal: the remote end hung up unexpectedly";
 #[test]
 fn a_push_taken_whose_answer_was_lost_keeps_its_name_until_a_listing_lacks_it() {
     for (taken, unread) in [(1, 1), (2, 0), (2, 2)] {
-        let (remote, state, main) = room(&format!("elsewhere-lost-{taken}-{unread}"));
+        let (remote, state, main) = cloned(&format!("elsewhere-lost-{taken}-{unread}"));
         let asked = RefCell::new(Vec::new());
         let takes = asking(&state, &asked, |_| false);
         let first = put_up(&state, &takes, &main, 100).unwrap();
