@@ -1220,11 +1220,6 @@ fn asked_again(root: &Path, mergings: &[Merging], again: Option<&Again>) -> Vec<
     };
     let mut held = Vec::new();
     for rider in riders(root) {
-        // A stand-in for the red: one this cut leaves out is asked
-        // nothing.
-        if !mergings.iter().any(|merging| merging.head == rider.head) {
-            continue;
-        }
         let Some(why) = again(&rider) else {
             continue;
         };
