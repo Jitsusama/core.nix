@@ -51,7 +51,10 @@
 //! second reading came before another's push, and whose name is
 //! the greater, runs beside that one: two machines' clocks and a
 //! slow push can still cross, which costs what two trains cost
-//! before.
+//! before. A train that yields keeps its riders aboard and reads
+//! again after a pause, for as long as another's run is said:
+//! nothing here gives it a turn, so a train elsewhere that runs
+//! without a break keeps this one waiting.
 //!
 //! Holding a change that would merge alone to the refs is `ready`'s,
 //! in a change of its own. A ref up proves nothing of who put it

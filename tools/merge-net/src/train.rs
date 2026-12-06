@@ -1041,7 +1041,9 @@ impl<'a> Unsaid<'a> {
 /// its own. The wait is counted afresh after that, and after each
 /// cut. It is the time since the first failure, as the wait for a
 /// builder is (`Splitting::untaken`): a hold between two tries
-/// counts toward it.
+/// counts toward it. A train that yields to the run another says
+/// failed at nothing: it pauses and reads again for as long as that
+/// run is said, its riders aboard, and the wait is counted afresh.
 fn cut_for_a_run(
     root: &Path,
     git: &dyn Fn(&[&str]) -> Result<String, String>,
@@ -1058,6 +1060,14 @@ fn cut_for_a_run(
                 return Ok(None);
             }
             return Ok(Some((base, done)));
+        }
+        // The remote answered, so what was counted before is no
+        // outage: the wait for one starts afresh.
+        OnMain::Yields(why) => {
+            unsaid.since = None;
+            say!("merge-net: the train cuts nothing, as {why}; it reads again after a pause");
+            (unsaid.pause)(UNTAKEN_PAUSE);
+            return Ok(None);
         }
         OnMain::Unsaid(why) => why,
     };
@@ -1102,10 +1112,12 @@ fn unsays(root: &Path, git: &dyn Fn(&[&str]) -> Result<String, String>) {
 }
 
 /// What cutting on main gave: main's head and the cut, or why the
-/// train cut nothing, as it couldn't say on the remote that it runs.
+/// train cut nothing, as another train says a run on the remote or
+/// as it couldn't say there that it runs.
 #[derive(Debug)]
 enum OnMain {
     Cut(String, Cut),
+    Yields(String),
     Unsaid(String),
 }
 
@@ -1123,9 +1135,8 @@ fn cut_on_main(
     let base = git(&["rev-parse", "refs/remotes/origin/main"])?;
     match elsewhere::say(root, git, &base, now) {
         Ok(elsewhere::Said::Up(_)) => {}
-        // A stand-in for the red: a train that yields to another's
-        // run is read as one that couldn't say its own.
-        Ok(elsewhere::Said::Yields(why)) | Err(why) => return Ok(OnMain::Unsaid(why)),
+        Ok(elsewhere::Said::Yields(why)) => return Ok(OnMain::Yields(why)),
+        Err(why) => return Ok(OnMain::Unsaid(why)),
     }
     let done = cut(git, &base, mergings)?;
     fall_conflicting(root, git, mergings, &done.conflicted, &base);
