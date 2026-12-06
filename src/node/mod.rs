@@ -829,7 +829,9 @@ type SeatsAsked = Arc<Mutex<HashMap<(String, String), SeatAsked>>>;
 /// standing, so what becomes of it is settled by the last of them
 /// answered, on what they all found ([`Self::over`]). Dropped with no
 /// answer, as one whose task unwinds is, it counts as one that may
-/// have landed a session, so the seat is left.
+/// have landed a session, so the seat is left, and so is the carry's
+/// mark as asked, which the node's next start speaks of
+/// ([`through::asked_as_stopped`]).
 struct AskingSeat {
     /// The asks out, this one among them.
     seats: SeatsAsked,
@@ -6390,6 +6392,10 @@ impl<S: Store> Shared<S> {
         let (held, keeping_receptors) =
             keep_receptors(receptors.clone(), &hello.realm, &said, &sensing);
         let demand = Arc::new(demand::Demand::of(demand, &hello.realm));
+        if let Some(places) = &sharing {
+            // Before any ask of this run can mark a carry of its own.
+            through::asked_as_stopped(places);
+        }
         let quests = sharing.as_ref().map(|places| places.quests.clone());
         let hyphae = Arc::new(hyphae::Hyphae::at(quests.clone()));
         let shared = Self {
@@ -9619,7 +9625,9 @@ impl<S: Store> Shared<S> {
     /// was has the seat taken back or left as the asks of the carry
     /// found between them ([`through::seat_after`]), and answers
     /// which for the person; none where no ask out with it gave a
-    /// seat, or it answered as done.
+    /// seat, or it answered as done. The last of them answered,
+    /// refused or not, takes the carry's mark as asked away
+    /// ([`through::settled`]).
     async fn seat_after(
         &self,
         asked: AskingSeat,
@@ -9630,9 +9638,8 @@ impl<S: Store> Shared<S> {
         let carry = (quest.to_owned(), from.to_owned(), to.to_owned());
         tokio::task::spawn_blocking(move || {
             asked.over(gave, landed, |owed| {
-                let (owed, shares) = (owed.filter(|_| refused)?, shares?);
-                let seat = through::seat_after(&shares, (&carry.0, &carry.1), &carry.2, owed);
-                Some(seat)
+                let (owed, shares) = (owed?, shares?);
+                through::settled(&shares, (&carry.0, &carry.1), &carry.2, (owed, refused))
             })
         })
         .await

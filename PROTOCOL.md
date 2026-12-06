@@ -5475,7 +5475,20 @@ the refusal, since they are there. Asks of one carry that are out at
 once share its seat: one refused while another is out leaves the seat
 to that one, and the last of them answered takes it back only where
 none of them can have started a session, whichever gave it. An ask
-dropped with no answer counts as one that may have. The seat given
+dropped with no answer counts as one that may have. What the asks
+found is kept in the node alone, so the ask that gives the carry's
+seat first marks the carry as asked: a file
+`asking/<machine>/<quest>` in the shares' state, holding the machine
+it is asked of on one line. The mark goes once the last ask of that
+carry out is answered, whatever the answer, after the seat is
+settled; it stays where the last of them is dropped with no answer.
+A node that starts on one
+was stopped as it waited, and settled nothing: a seat that still
+reads as the carry's own is left, since a session may have started
+there, and the log says so once, naming the machine asked and
+`mycelium unshare QEST-... --from MACHINE`; of one a person gave
+anew since, or that stands no more, nothing is said. The mark goes
+either way. The seat given
 so is marked as the carry's own: its mark in `given` holds the one
 line `seat for a carry`, ended as a line is, and it is served as
 any seat is. A person's word that gives the machine the quest

@@ -518,6 +518,104 @@ impl Places {
         Ok(())
     }
 
+    /// Marks a carry of quest `id` to worker `to` as one this node
+    /// asks of `from`'s node and has no answer to yet, in
+    /// `asking/<to>/<id>` of this machine's state, holding `from` on
+    /// one line. The ask that gives the carry's seat
+    /// ([`Self::seat_for_a_carry`]) makes it first, so a seat given so
+    /// never stands without it while an ask is out, and a node that
+    /// starts on one knows it was stopped as it waited
+    /// ([`Self::carries_asking`]). One that stands is written over.
+    ///
+    /// # Errors
+    ///
+    /// When `id` isn't a quest's id or `to` can't be a machine's name,
+    /// so a mark is never written outside `asking`, or when it can't
+    /// be written.
+    pub fn asking_a_carry(&self, to: &str, id: &str, from: &str) -> io::Result<()> {
+        if !is_quest(id) || !may_be_machine(to) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!("{id:?} can't be marked as asked to {to:?}: name a quest and a machine"),
+            ));
+        }
+        let asking = self.state.join("asking").join(to);
+        fs::create_dir_all(&asking)?;
+        let from = from.lines().next().unwrap_or_default();
+        fs::write(asking.join(id), format!("{from}\n"))
+    }
+
+    /// Takes away the mark of a carry of quest `id` to worker `to`
+    /// this node asked ([`Self::asking_a_carry`]), as the last ask of
+    /// it out is answered or a node that started on it has said what
+    /// it left. None there is none to take.
+    ///
+    /// # Errors
+    ///
+    /// When the mark stands and can't be taken away.
+    pub fn asked_no_more(&self, to: &str, id: &str) -> io::Result<()> {
+        if !is_quest(id) || !may_be_machine(to) {
+            return Ok(());
+        }
+        let asking = self.state.join("asking").join(to);
+        let taken = fs::remove_file(asking.join(id));
+        // The folder holds that machine's other marks too, so it goes
+        // only once empty, and one that stays is let be.
+        let _ = fs::remove_dir(&asking);
+        match taken {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+            _ => Ok(()),
+        }
+    }
+
+    /// The carries this node asked that stand marked as out
+    /// ([`Self::asking_a_carry`]), each as the machine carried to,
+    /// the quest and the machine asked, in order. Only a folder under
+    /// `asking` named as a machine may be, and a file in it named as
+    /// a quest is, is a mark, as [`Self::asking_a_carry`] makes no
+    /// other, and neither is followed where it is a link; one whose
+    /// line can't be read names no machine asked.
+    ///
+    /// # Errors
+    ///
+    /// When the marks, or one machine's, can't be listed.
+    pub fn carries_asking(&self) -> io::Result<Vec<(String, String, String)>> {
+        let listed = |folder: &Path| -> io::Result<Vec<(String, bool)>> {
+            let entries = match fs::read_dir(folder) {
+                Ok(entries) => entries,
+                Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+                Err(error) => return Err(error),
+            };
+            let mut names = Vec::new();
+            for entry in entries {
+                let entry = entry?;
+                if let Some(name) = entry.file_name().to_str() {
+                    names.push((name.to_owned(), entry.file_type()?.is_dir()));
+                }
+            }
+            names.sort();
+            Ok(names)
+        };
+        let asking = self.state.join("asking");
+        let mut out = Vec::new();
+        for (to, folder) in listed(&asking)? {
+            if !folder || !may_be_machine(&to) {
+                continue;
+            }
+            for (id, folder) in listed(&asking.join(&to))? {
+                if folder || !is_quest(&id) {
+                    continue;
+                }
+                let mark = asking.join(&to).join(&id);
+                let regular = fs::symlink_metadata(&mark).is_ok_and(|mark| mark.is_file());
+                let from = regular.then(|| fs::read_to_string(&mark).ok()).flatten();
+                let from = from.as_deref().and_then(|from| from.lines().next());
+                out.push((to.clone(), id, from.unwrap_or_default().to_owned()));
+            }
+        }
+        Ok(out)
+    }
+
     /// Gives quest `id` to worker `worker` to read, as [`Self::give`]
     /// does, and its attachments whole with it: those past
     /// [`READER_LARGEST`], which a worker given a quest only to read
