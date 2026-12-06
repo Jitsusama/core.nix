@@ -534,6 +534,9 @@ async fn a_workers_line_whose_path_it_names_is_never_told() {
     far_store.start_elsewhere("s-wren", "wren", answers_to("s-wren", "WREN01"));
 
     let named = says(&far_store, "TERN01", &["@WREN01"]);
+    // KP0L6A's go on that change (6d7040e4), row (a): one line for
+    // both, which went on by the path named for the one.
+    let both = says(&far_store, "TERN01", &["@WREN01", "@NOBODY"]);
     let ends_here = says(&far_store, "TERN01", &["@NOBODY"]);
     tokio::time::timeout(A_WHILE, async {
         while naming(&store, &ends_here).is_empty() {
@@ -560,9 +563,17 @@ async fn a_workers_line_whose_path_it_names_is_never_told() {
         naming(&store, &named).is_empty() && naming(&far_store, &named).is_empty(),
         "tern names the line's path, so neither node tells its sender of it: {words}"
     );
+    assert!(
+        store.message(&both).is_some()
+            && naming(&store, &both).is_empty()
+            && naming(&far_store, &both).is_empty(),
+        "a far end a line was sent to stands for the whole of it, so a line for two \
+         addresses, one down a path named and one known nowhere, is told of for neither: {:?}",
+        naming(&store, &both)
+    );
     let line = logged("of its lines went on to wren").await;
     assert!(
-        line.starts_with("skiff takes tern's word that 1 of its lines "),
+        line.starts_with("skiff takes tern's word that 2 of its lines "),
         "the log says whose word it took, of how many lines and for which machines: {line}"
     );
 }

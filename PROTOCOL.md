@@ -1222,8 +1222,12 @@ The lines are:
    session here ever went by, which a link sends on. Nor does it
    tell of a line whose worker named a machine as its path (`path`
    in its `Message`): the link notes each as a far end the line was
-   sent to, whether this node ever saw the session there or not. Nor
-   of a line it keeps as said on a worker machine for a session
+   sent to, whether this node ever saw the session there or not.
+   A far end a line was sent to stands for the whole of it: a line
+   for two addresses, one down a path its worker named and one
+   known nowhere, went on, and is told of for neither. Nor is one
+   told of that the node keeps as said on a worker machine for a
+   session
    on a machine that worker last said it links itself (`links` in
    its `Machine`), in reach of this node or out of it for less than
    ten minutes as the line was sent: the worker's own link with that
