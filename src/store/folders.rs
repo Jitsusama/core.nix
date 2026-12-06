@@ -3402,6 +3402,20 @@ pub fn woken(body: &Value, boot: Option<&str>, began: Option<i64>) -> bool {
         }
 }
 
+/// Whether a presence's writer runs, by what the machine answered of
+/// its number: `signal`, a null signal's answer; `now`, what it tells
+/// of the process that has the number; and `written`, the start the
+/// presence names.
+fn runs(signal: rustix::io::Result<()>, written: Option<u64>, now: Option<&Stat>) -> bool {
+    if signal.is_err() || now.is_some_and(|now| now.exited) {
+        return false;
+    }
+    match (written, now) {
+        (Some(written), Some(now)) => written == now.start_ticks,
+        _ => true,
+    }
+}
+
 /// What the system says of a process (Linux).
 struct Stat {
     /// When it started, in clock ticks since boot.
@@ -4969,13 +4983,15 @@ mod tests {
     }
 
     // A number below one names a group of processes to the machine,
-    // which answers a signal for it as it does for a process, a
-    // refusal among its answers; no presence's writer has such a
-    // number.
+    // which answers a signal for it as it does for a process: this
+    // process's own group is there for as long as the test runs, and
+    // -1 is every process the account may signal. No presence's
+    // writer has such a number.
     #[test]
     fn a_number_that_is_a_group_of_processes_is_no_living_writer() {
         let boot = boot_id();
-        for pid in [0, -1, -0x3fff_fff0] {
+        let own_group = -rustix::process::getpgrp().as_raw_nonzero().get();
+        for pid in [0, -1, -0x3fff_fff0, own_group] {
             let group = Owner {
                 pid,
                 boot_id: boot.clone(),
@@ -4986,6 +5002,112 @@ mod tests {
                 "{pid} is no process, so none of that number lives"
             );
             assert!(!process_exists(pid), "and no process holds {pid}");
+        }
+    }
+
+    // The judgement apart from the asking, so every answer a machine
+    // gives is laid here, inside a build's sandbox and on a Mac as
+    // on a room: no test can make another account's process to be
+    // refused by.
+    #[test]
+    fn a_refusal_is_believed_only_by_the_start_that_stands() {
+        use rustix::io::Errno;
+        let began = |start_ticks| Stat {
+            start_ticks,
+            exited: false,
+        };
+        let exited = || Stat {
+            start_ticks: 7,
+            exited: true,
+        };
+        let rows = [
+            (
+                Err(Errno::PERM),
+                Some(7),
+                Some(began(7)),
+                true,
+                "refused, and the start it wrote stands: another account's writer runs",
+            ),
+            (
+                Err(Errno::PERM),
+                Some(7),
+                Some(began(8)),
+                false,
+                "refused by a process that took its number since",
+            ),
+            (
+                Err(Errno::PERM),
+                Some(7),
+                Some(exited()),
+                false,
+                "refused by one that has exited and isn't reaped yet",
+            ),
+            (
+                Err(Errno::PERM),
+                Some(7),
+                None,
+                false,
+                "refused where the machine tells nothing of the process",
+            ),
+            (
+                Err(Errno::PERM),
+                None,
+                Some(began(7)),
+                false,
+                "refused, and the presence names no start to hold it to",
+            ),
+            (
+                Err(Errno::PERM),
+                None,
+                None,
+                false,
+                "refused, with no start on either side",
+            ),
+            (
+                Err(Errno::SRCH),
+                Some(7),
+                Some(began(7)),
+                false,
+                "no process has the number",
+            ),
+            (
+                Ok(()),
+                Some(7),
+                Some(began(7)),
+                true,
+                "signalled, and its start stands",
+            ),
+            (
+                Ok(()),
+                Some(7),
+                Some(began(8)),
+                false,
+                "signalled, but it began at another time",
+            ),
+            (
+                Ok(()),
+                Some(7),
+                Some(exited()),
+                false,
+                "signalled, but it has exited",
+            ),
+            (
+                Ok(()),
+                Some(7),
+                None,
+                true,
+                "signalled where the machine tells no start, as on a Mac",
+            ),
+            (
+                Ok(()),
+                None,
+                None,
+                true,
+                "signalled, with no start on either side",
+            ),
+        ];
+        for (signal, written, now, lives, why) in rows {
+            assert_eq!(runs(signal, written, now.as_ref()), lives, "{why}");
         }
     }
 
