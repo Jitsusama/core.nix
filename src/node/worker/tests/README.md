@@ -89,6 +89,8 @@ area, each a module of `tests.rs` that shares its helpers:
   its presence and the leases the node wrote stand as its connection
   closes; the same session presenting in that hold takes them over as
   they stand, another ends them, and both go once the hold ends.
+  `stands/` holds its tests of a session kept while its hold is
+  parked.
 - `tidy.rs`: the node's own tidy of the mesh's messages. Where it
   serves workers it moves each message six hours old into its day's
   folder, a standing hold and its thread staying at the top, and lets

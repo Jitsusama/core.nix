@@ -55,11 +55,11 @@ struct Held {
     /// too, and shared with a store opened apart, where the folders'
     /// is each opening's own.
     own: BTreeSet<String>,
-    /// The presences whose writer, living no more, hasn't ended
-    /// either ([`Memory::leave_writer_ending`]): each by its session
-    /// and the body that writer wrote, so one kept of the session
-    /// since is another writer's.
-    ending: BTreeMap<String, Arc<Value>>,
+    /// The processes that wrote a presence, live no more and haven't
+    /// ended either ([`Memory::leave_writer_ending`]): by number, as
+    /// the folders ask the machine of one, so whatever names that
+    /// process is held while it ends, and what another wrote isn't.
+    ending: BTreeSet<i64>,
     /// The presences of sessions elsewhere let go, the latest for each
     /// session and machine kept for good, since memory holds no times to
     /// let them go by.
@@ -145,6 +145,9 @@ struct Held {
     /// disk refuses for a while: a reading leaves each out and says it
     /// came up short.
     unread: BTreeSet<String>,
+    /// The sessions whose presence file is given up unread: a reading
+    /// leaves each out and stays whole, saying it left one out.
+    given_up: BTreeSet<String>,
     /// How many times a message has been read.
     messages_read: usize,
     /// Whether reading a message waits, as a slow disk's open does, until
@@ -262,21 +265,31 @@ impl Memory {
     /// which doesn't live, hasn't ended either: one that exited and
     /// isn't reaped yet, or one this account may not signal, either
     /// of which the folders hold a park for. It is said of that
-    /// writer alone, by what it wrote: until it ends
-    /// ([`Memory::let_writer_end`]), and of no presence kept of the
-    /// session after.
+    /// process, by its number, until it ends
+    /// ([`Memory::let_writer_end`]): of each presence that names it,
+    /// and of none another process wrote.
+    ///
+    /// # Panics
+    ///
+    /// Where no presence of this machine's is kept of `session`, or
+    /// it lives, or it names no process: a test that says this of
+    /// such a one holds nothing, and would pass for no reason.
     pub fn leave_writer_ending(&self, session: &str) {
         let mut held = self.held();
-        let wrote = held.presences.get(session).map(|one| Arc::clone(&one.body));
-        if let Some(wrote) = wrote {
-            held.ending.insert(session.to_owned(), wrote);
-        }
+        let writer = held.writer_gone(session);
+        held.ending.insert(writer);
     }
 
     /// Says the process [`Memory::leave_writer_ending`] left ending has
     /// ended, as one reaped.
+    ///
+    /// # Panics
+    ///
+    /// As [`Memory::leave_writer_ending`] does.
     pub fn let_writer_end(&self, session: &str) {
-        self.held().ending.remove(session);
+        let mut held = self.held();
+        let writer = held.writer_gone(session);
+        held.ending.remove(&writer);
     }
 
     /// Leaves the store as a node started again finds it: it holds no
@@ -285,6 +298,9 @@ impl Memory {
     /// another wrote over one it held stands as its writer left it.
     pub fn start_node_again(&self) {
         let mut held = self.held();
+        // Which processes were said ended is each opening's own word
+        // in the folders, so a node started again has heard of none.
+        held.ended.clear();
         let was = std::mem::take(&mut held.own);
         let mine = i64::from(std::process::id());
         for session in was {
@@ -383,6 +399,18 @@ impl Memory {
     /// again.
     pub fn refuse_presences(&self, sessions: &[&str]) {
         self.held().unread = sessions
+            .iter()
+            .map(|session| (*session).to_owned())
+            .collect();
+    }
+
+    /// Has the presence of each of `sessions` read as none from here
+    /// on, its file still there, as one that alone stayed unread for
+    /// half a minute does: a reading that leaves one out is whole all
+    /// the same and says it left one out. With none named, each reads
+    /// again.
+    pub fn give_up_presences(&self, sessions: &[&str]) {
+        self.held().given_up = sessions
             .iter()
             .map(|session| (*session).to_owned())
             .collect();
@@ -685,8 +713,8 @@ impl Held {
         if writer.and_then(Value::as_i64).is_some_and(|pid| pid <= 0) {
             return Some(super::PARK_NAMES_NO_PROCESS);
         }
-        let ending = self.ending.get(session);
-        if presence.lives || ending.is_some_and(|wrote| Arc::ptr_eq(wrote, &presence.body)) {
+        let ending = writer.and_then(Value::as_i64);
+        if presence.lives || ending.is_some_and(|pid| self.ending.contains(&pid)) {
             return Some(super::PARKS_WRITER_NOT_ENDED);
         }
         self.own
@@ -698,9 +726,38 @@ impl Held {
     /// judge a file: another machine's, or this machine's living and
     /// not said ended, parked in this boot, or woken.
     fn stands(&self, session: &str) -> bool {
-        (self.presences.contains_key(session) && !self.ended_here(session))
-            || self.parked_here(session)
-            || self.woken_here(session)
+        !self.owner_unread(session)
+            && ((self.presences.contains_key(session) && !self.ended_here(session))
+                || self.parked_here(session)
+                || self.woken_here(session))
+    }
+
+    /// Whether what is kept of `session` here names an owner the
+    /// folders couldn't read: one with no process number, or one that
+    /// is no number a process has. A file of such facts is no presence
+    /// to the folders, so nothing of it stands, whatever it says.
+    fn owner_unread(&self, session: &str) -> bool {
+        self.presences.get(session).is_some_and(|presence| {
+            let owner = presence.body.get("owner").filter(|owner| !owner.is_null());
+            presence.elsewhere.is_none()
+                && owner.is_some_and(|owner| {
+                    let pid = owner.get("pid").and_then(Value::as_i64);
+                    pid.is_none_or(|pid| i32::try_from(pid).is_err())
+                })
+        })
+    }
+
+    /// The number of the process that wrote the presence kept of
+    /// `session`, one of this machine's that doesn't live.
+    fn writer_gone(&self, session: &str) -> i64 {
+        let kept = self.presences.get(session);
+        let kept = kept.expect("a presence is kept of the session");
+        assert!(
+            !kept.lives && kept.elsewhere.is_none(),
+            "{session} is this machine's, and doesn't live"
+        );
+        let writer = kept.body.pointer("/owner/pid").and_then(Value::as_i64);
+        writer.expect("its writer has a number")
     }
 
     /// Whether `session` is one a pi host here woke whose pi hasn't named
@@ -787,8 +844,11 @@ impl Store for Memory {
         // Read afresh each time, as the folders read while no watch stands,
         // so a fake's reading is never one older than its last change.
         let held = self.held();
-        let read = |session: &String| !held.unread.contains(session);
-        let whole = held.presences.keys().all(read);
+        let unread = |session: &String| held.unread.contains(session);
+        let given_up = |session: &String| held.given_up.contains(session);
+        let read = |session: &String| !unread(session) && !given_up(session);
+        let whole = !held.presences.keys().any(unread);
+        let left_out = held.presences.keys().any(given_up);
         let presences = held
             .presences
             .iter()
@@ -804,10 +864,14 @@ impl Store for Memory {
                 presence
             })
             .collect();
-        Arc::new(if whole {
+        let reading = if whole {
             Reading::new(presences)
         } else {
             Reading::short(presences)
+        };
+        Arc::new(Reading {
+            left_out,
+            ..reading
         })
     }
 
@@ -1123,7 +1187,8 @@ impl Store for Memory {
         // As the folders judge it: another machine's session, or one of
         // this machine's another process holds, living, parked or woken.
         if let Some(was) = held.presences.get(session)
-            && was.body.pointer("/owner/pid").and_then(Value::as_i64) != Some(mine)
+            && (was.elsewhere.is_some()
+                || was.body.pointer("/owner/pid").and_then(Value::as_i64) != Some(mine))
             && held.stands(session)
             && let Some(why) = held.stands_against_wake(session, body)
         {

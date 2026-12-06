@@ -17,6 +17,8 @@ use crate::node::tests::{P4242, P4343};
 use crate::store::Store;
 use crate::store::memory::Memory;
 
+mod kept;
+
 /// Waits until the node has taken the hang-up of the connection that
 /// held `session`: a watch of it is refused once no connection of
 /// this process's holds it, which the node says only after it has
