@@ -40,8 +40,9 @@ const SAID_WITHIN: Duration = Duration::from_secs(1);
 const SAID_AT_MOST: usize = 200;
 
 /// How often a built switch the follower asked for asks again whether
-/// what it waits on is over, and the longest it waits before it ends with
-/// nothing switched, what it built kept in the store for the next ask.
+/// what it waits on is over, and the least of the longest it waits before
+/// it ends with nothing switched, what it built kept in the store for the
+/// next ask (`waits_at_most`).
 const WAITS_EVERY: Duration = Duration::from_secs(1);
 const WAITS_AT_MOST: Duration = Duration::from_hours(1);
 
@@ -144,8 +145,9 @@ fn refused_for_at_most(config: &Config, busy: &Busy, why: Option<String>) -> Opt
 /// Waits, for a switch only the follower asked for, while any command a
 /// follower waits on says someone is at the machine, each for as long as
 /// it may hold the switch, and gives why it switches nothing once it has
-/// waited an hour. On 9 November a launcher stopped taking keys after five
-/// switches the follower asked for in half an hour, each restarting the
+/// waited an hour, or the longest of those, should one be longer. On 9
+/// November a launcher stopped taking keys after five switches the
+/// follower asked for in half an hour, each restarting the
 /// desktop's shell under Joel's hands; and that evening no switch came for
 /// two hours while he worked, with 26 merges waiting, so someone at the
 /// keys holds it for 45 minutes and an open launcher the whole hour. A
@@ -155,6 +157,7 @@ fn refused_for_at_most(config: &Config, busy: &Busy, why: Option<String>) -> Opt
 /// command is told `system`, the one that would switch.
 pub fn quiet(config: &Config, following: &dyn Fn() -> bool, system: &Path) -> Option<String> {
     let began = Instant::now();
+    let longest = waits_at_most(&config.refuse_while);
     let mut said: Option<(String, &Busy)> = None;
     while !run::stopping() {
         let waited = began.elapsed();
@@ -180,9 +183,10 @@ pub fn quiet(config: &Config, following: &dyn Fn() -> bool, system: &Path) -> Op
             }
             return None;
         };
-        if waited >= WAITS_AT_MOST {
+        if waited >= longest {
             return Some(format!(
-                "{why} for an hour, so what was built waits in the store for the next ask"
+                "{why} for {} minutes, so what was built waits in the store for the next ask",
+                longest.as_secs() / 60
             ));
         }
         // Said again when why it waits changes, the words a check says
@@ -196,6 +200,20 @@ pub fn quiet(config: &Config, following: &dyn Fn() -> bool, system: &Path) -> Op
         thread::sleep(WAITS_EVERY);
     }
     None
+}
+
+/// The longest a built switch's wait runs before it ends with nothing
+/// switched: an hour, or the most any check the follower waits on may hold
+/// it, whichever is longer. A check allowed three hours was cut off at the
+/// hour and its count begun again at the next ask, so it never ran out
+/// while someone stayed at the machine.
+fn waits_at_most(refuse_while: &[Busy]) -> Duration {
+    refuse_while
+        .iter()
+        .filter(|busy| busy.follower_waits)
+        .filter_map(|busy| busy.follower_waits_at_most)
+        .map(Duration::from_secs)
+        .fold(WAITS_AT_MOST, Duration::max)
 }
 
 /// Why a wait last held by `busy` ended after `waited`, `follower` saying
@@ -380,6 +398,30 @@ mod tests {
         assert_eq!(
             without_its_numbers("a call is on, saying 3 people"),
             without_its_numbers("a call is on, saying 12 people")
+        );
+    }
+
+    #[test]
+    fn a_wait_runs_as_long_as_its_longest_cap_and_an_hour_at_least() {
+        let three_hours = someone_here(Some(3 * 60 * 60), false);
+        let short = someone_here(Some(2700), false);
+        let uncapped = someone_here(None, false);
+        let mut asked_alone = someone_here(Some(5 * 60 * 60), false);
+        asked_alone.follower_waits = false;
+        assert_eq!(
+            waits_at_most(&[short.clone(), three_hours, uncapped.clone()]),
+            Duration::from_hours(3),
+            "a check allowed three hours was cut off before them"
+        );
+        assert_eq!(
+            waits_at_most(&[short, uncapped]),
+            Duration::from_hours(1),
+            "checks capped under the hour didn't wait the hour"
+        );
+        assert_eq!(
+            waits_at_most(&[asked_alone]),
+            Duration::from_hours(1),
+            "a check the follower doesn't wait on set how long it waits"
         );
     }
 

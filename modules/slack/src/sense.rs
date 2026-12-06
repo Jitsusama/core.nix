@@ -57,20 +57,28 @@
 //! stops a round, by refusing the sign-in, asking to be left alone,
 //! failing or not answering, nothing is asked for cells for
 //! [`RESTS_STOPPED`] rounds. The unit a round stopped at keeps its
-//! turn in the next, and is passed over once it has stopped two with
-//! no answer of it between, to rest as one Slack won't read, so one
-//! Slack answers badly doesn't keep the rest from their turns; one
-//! that rested so rests again at its first stop, and a rest is never
+//! turn in the next. Every stop is held by its age alone, with the
+//! unit it was at (`sorts.rs`), and only an answer of that unit
+//! unsays it. A second at the unit while it is held rests it as one
+//! Slack won't read, so one Slack answers badly doesn't keep the rest
+//! from their turns, whichever units the rounds between met; one
+//! that rested rests again at its first stop, and a rest is never
 //! lengthened, so an outage of Slack's costs a unit no more once it is
-//! over. So one unit Slack never stops failing on stops a round each
-//! time its rest ends, and with the rest after a stop that leaves the
-//! others unread some eleven rounds in thirty, said in the journal
-//! each time: known, and the price of an outage costing no more.
-//! What waits on the person is counted from what the
-//! round already read, and costs Slack one ask of what a conversation
-//! is, a round at most, for the newest message waiting where that isn't
-//! known yet. With nothing wanted, Slack is asked nothing. It only ever
-//! reads: `conversations.history`, `conversations.replies` and
+//! over. So each unit Slack never stops failing on stops a round each
+//! time its rest ends, and with the rest after a stop one such leaves
+//! the others unread some eleven rounds in thirty, said in the
+//! journal each time: known, and the price of an outage costing no
+//! more. A stop at another unit of the conversation while one is held
+//! rests every unit of it as long, unless Slack has read that unit
+//! since: a cell naming a new thread each round would else stop every
+//! round. Known too: such a cell costs the others two or three stopped
+//! rounds a rest, and a channel's units one rest where two of its
+//! threads stop that close together with neither read between. What
+//! waits on the person is counted from what the round already read,
+//! and costs Slack one ask of what a conversation is, a round at most,
+//! for the newest message waiting where that isn't known yet. With
+//! nothing wanted, Slack is asked nothing. It only ever reads:
+//! `conversations.history`, `conversations.replies` and
 //! `conversations.info`.
 //!
 //! A node that refuses a line of what was found still took the others,
@@ -108,7 +116,7 @@ use crate::unreads::State;
 use crate::{Account, Slack, refuses_the_sign_in};
 
 pub use round::Round;
-pub use sorts::{RESTS_UNSAID, Sorts};
+pub use sorts::{RESTS_UNSAID, Sorts, Stop};
 pub use unit::{Listed, Sort, Wanted, is_id, is_stamp, newest, sort_of, thread, wanted};
 pub use waits::{HELD_ROUNDS, Waits};
 
@@ -126,9 +134,6 @@ pub const RESTS_UNREAD: u32 = 20;
 /// five minutes of them, so a limit met reading for cells is met no
 /// more often than that.
 pub const RESTS_STOPPED: u32 = 10;
-
-/// The rounds in a row one unit may stop before it is passed over.
-const STOPS_PASSED: u32 = 2;
 
 /// The rounds the node must take in a row before what it last refused
 /// is forgotten, so a refusal that comes and goes with which units a
@@ -243,9 +248,6 @@ pub struct Sense {
     after: Option<Unit>,
     /// Each unit Slack wouldn't read, and the rounds it rests yet.
     refused: BTreeMap<Unit, u32>,
-    /// The unit the last asking round stopped at, and the rounds in a
-    /// row it has.
-    stopped_at: Option<(Unit, u32)>,
     /// The rounds yet in which Slack is asked nothing, after a stop.
     resting: u32,
     /// What sort Slack answered each conversation is.
@@ -290,7 +292,6 @@ impl Sense {
             team,
             after: None,
             refused: BTreeMap::new(),
-            stopped_at: None,
             resting: 0,
             sorts: Sorts::default(),
             waits: Waits::default(),
@@ -370,7 +371,8 @@ impl Sense {
         let mut handed = Vec::new();
         for (unit, wanted) in self.due(&read, quiet) {
             let answer = self.sensed(slack, account, &wanted, listed);
-            let goes_on = self.answered(&unit, answer.as_ref().err().copied(), notes);
+            let short = answer.as_ref().err().copied();
+            let goes_on = self.answered(&unit, &wanted, short, notes);
             if let Ok(fields) = answer {
                 handed.push((unit, fields));
             }
@@ -433,11 +435,14 @@ impl Sense {
         }
     }
 
-    /// Whether `unit` is at rest, Slack having refused it or said no
-    /// sort of its conversation, so that nothing of it is read for now.
+    /// Whether `unit` is at rest, Slack having refused it, twice
+    /// stopped at it, said no sort of its conversation or stopped at
+    /// two asks of that, and answered nothing of it since.
     fn rests(&self, unit: &Unit, wanted: &Wanted) -> bool {
         self.refused.contains_key(unit)
-            || wanted.conversation().is_some_and(|id| self.sorts.rests(id))
+            || wanted
+                .conversation()
+                .is_some_and(|id| self.sorts.rested(id))
     }
 
     /// The conversation Slack is to be asked the sort of so the newest
@@ -452,7 +457,7 @@ impl Sense {
 
     /// Asks Slack what sort the conversation `id` is, for what waits on
     /// the person, and answers whether the round goes on: a stop rests
-    /// the asking as a unit's does.
+    /// the asking and is held against `id`, as a unit's is.
     fn sorted(
         &mut self,
         slack: &Slack,
@@ -461,6 +466,7 @@ impl Sense {
         notes: &mut dyn Write,
     ) -> bool {
         if self.sorts.asked(slack, account, id) == Err(Short::Stop) {
+            self.sorts.stopped(id, None, false);
             self.stops(notes);
             return false;
         }
@@ -524,12 +530,14 @@ impl Sense {
     /// order, then round again from the first, at most [`MOST_A_ROUND`],
     /// so each gets its turn however many there are. What waits on the
     /// person isn't one, and a unit Slack wouldn't read, or whose
-    /// conversation it wouldn't say the sort of, rests its rounds out
-    /// first. Each round that asks counts one off every such rest, and
-    /// a unit no longer wanted is forgotten.
+    /// conversation rests, rests its rounds out first. Each round that
+    /// asks counts one off every such rest, wanted or not, so dropping
+    /// a unit and naming it again ends no rest early, and a unit no
+    /// longer wanted is forgotten once its rest is over.
     fn due(&mut self, read: &[(Unit, Wanted)], quiet: bool) -> Vec<(Unit, Wanted)> {
         let wanted: BTreeSet<&Unit> = read.iter().map(|(unit, _)| unit).collect();
-        self.refused.retain(|unit, _| wanted.contains(unit));
+        self.refused
+            .retain(|unit, rests| *rests > 0 || wanted.contains(unit));
         if self.resting > 0 {
             self.resting -= 1;
             return Vec::new();
@@ -609,35 +617,44 @@ impl Sense {
         held.ok_or(Short::Unread)
     }
 
-    /// Takes how Slack answered of `unit`, `short` saying why it gave
-    /// nothing, and answers whether the round goes on. A unit answered,
-    /// read or not, has had its turn; one Slack wouldn't read rests; and
-    /// a stop rests the asking, said once until Slack answers again, and
+    /// Takes how Slack answered of `unit`, which asks what `wanted`
+    /// says, `short` saying why it gave nothing, and answers whether
+    /// the round goes on. A unit answered, read or not, has had its
+    /// turn; one Slack wouldn't read rests; and a stop rests the asking,
+    /// said once until Slack answers again, and is held against the
+    /// unit's conversation with the unit ([`Sorts::stopped`]). It
     /// leaves the unit its turn, first in the round that next asks,
-    /// unless it has stopped [`STOPS_PASSED`] rounds in a row or was
-    /// at rest before, when it is passed over and rests as one Slack
-    /// wouldn't read: the rounds after ask the others without it.
-    fn answered(&mut self, unit: &Unit, short: Option<Short>, notes: &mut dyn Write) -> bool {
+    /// unless something rests for it or the unit was at rest before
+    /// and the stop at what it holds, when the unit is passed over and
+    /// rests as one Slack wouldn't read: the rounds after ask the
+    /// others without it.
+    fn answered(
+        &mut self,
+        unit: &Unit,
+        wanted: &Wanted,
+        short: Option<Short>,
+        notes: &mut dyn Write,
+    ) -> bool {
+        let conversation = wanted.conversation();
         if short == Some(Short::Stop) {
-            let stops = match &self.stopped_at {
-                Some((at, stops)) if at == unit => stops + 1,
-                _ => 1,
+            let rested = self.refused.contains_key(unit);
+            let stop = match conversation {
+                Some(id) => self.sorts.stopped(id, Some(unit), rested),
+                None if rested => Stop::RestsUnit,
+                None => Stop::Held,
             };
-            if stops >= STOPS_PASSED || self.refused.contains_key(unit) {
-                self.after = Some(unit.clone());
-                self.stopped_at = None;
+            if stop != Stop::Held {
                 self.refused.insert(unit.clone(), RESTS_UNREAD);
-            } else {
-                self.stopped_at = Some((unit.clone(), stops));
+                self.after = Some(unit.clone());
             }
             self.stops(notes);
             return false;
         }
         self.after = Some(unit.clone());
         // Only an answer of the unit a round stopped at unsays its
-        // stop, so no other unit's turn keeps it from its rest.
-        if matches!(&self.stopped_at, Some((at, _)) if at == unit) {
-            self.stopped_at = None;
+        // stop, so no other's turn keeps it from its rest.
+        if let Some(id) = conversation {
+            self.sorts.answered(id, unit, short.is_none());
         }
         if short == Some(Short::Unread) {
             self.refused.insert(unit.clone(), RESTS_UNREAD);

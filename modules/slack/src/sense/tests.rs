@@ -134,16 +134,29 @@ fn asked(sense: &mut Sense, read: &[(Unit, Wanted)]) -> Vec<String> {
 }
 
 /// Takes that Slack answered of each of `channels`, `short` of what it
-/// gave, and answers what was said of it.
+/// gave, and answers what was said of it. Each is of a conversation
+/// Slack has said is a channel, as a round reads no unit of another.
 fn answer(sense: &mut Sense, channels: &[String], short: Option<Short>) -> String {
     let mut notes = Vec::new();
     for channel in channels {
-        let unit = unit(&format!("slack/harbour/channels/{channel}"));
-        if !sense.answered(&unit, short, &mut notes) {
+        let read = shaped(&[&format!("slack/harbour/channels/{channel}")]);
+        let (unit, wanted) = &read[0];
+        let unsorted = |id: &&str| sense.sorts.of(id, &lists(&[])).is_none();
+        if let Some(id) = wanted.conversation().filter(unsorted) {
+            sense.sorts.learn(id, Sort::Channel);
+        }
+        if !sense.answered(unit, wanted, short, &mut notes) {
             break;
         }
     }
     String::from_utf8(notes).expect("text")
+}
+
+/// Whether the unit of the channel `of`, or of a thread in one, is at
+/// rest.
+fn at_rest(sense: &Sense, of: &str) -> bool {
+    let read = shaped(&[&format!("slack/harbour/channels/{of}")]);
+    read.iter().all(|(unit, wanted)| sense.rests(unit, wanted))
 }
 
 #[test]
@@ -167,9 +180,9 @@ fn a_conversation_slack_says_is_direct_is_read_for_no_cell() {
     );
     // Slack answers that C7 is a group's direct message.
     sense.sorts.learn("C7", Sort::Direct);
-    let c7 = unit("slack/harbour/channels/C7/1796497200.000200");
+    let (c7, of_c7) = &wants[1];
     assert!(
-        sense.answered(&c7, Some(Short::Direct), &mut Vec::new()),
+        sense.answered(c7, of_c7, Some(Short::Direct), &mut Vec::new()),
         "the round goes on past it"
     );
     assert_eq!(
@@ -434,18 +447,6 @@ fn a_unit_slack_wont_read_rests_and_takes_no_turn_from_the_rest() {
         "its rest over, it is asked again in its turn: {due:?}"
     );
     assert_eq!(sense.refused.len(), 0, "and read, it is refused no longer");
-    answer(&mut sense, &["C3".to_owned()], Some(Short::Unread));
-    let fewer: Vec<(Unit, Wanted)> = read
-        .iter()
-        .filter(|(unit, _)| !unit.as_str().ends_with("/C3"))
-        .cloned()
-        .collect();
-    sense.due(&fewer, false);
-    assert_eq!(
-        sense.refused.len(),
-        0,
-        "a unit no longer wanted is forgotten"
-    );
 }
 
 #[test]
@@ -492,9 +493,7 @@ fn a_stop_ends_the_round_rests_the_asking_and_keeps_the_unit_its_turn() {
         "a unit that stopped two rounds running is passed over, so the rest have their turns"
     );
     assert!(
-        sense
-            .refused
-            .contains_key(&unit("slack/harbour/channels/C2")),
+        at_rest(&sense, "C2"),
         "and it rests as one Slack wouldn't read, so the rounds after ask the others \
          without meeting it"
     );

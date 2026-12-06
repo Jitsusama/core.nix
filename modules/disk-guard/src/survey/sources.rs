@@ -3,13 +3,15 @@
 //! scratch, snapshots, what git staged, quest workspaces, temporary files,
 //! trashes, core dumps and logs.
 
-use super::{Action, Offer, World, changed, device, named, resolved, since_ran, size, sized};
+use super::{
+    Action, LedgerNote, Offer, World, changed, device, named, resolved, since_ran, size, sized,
+};
 use crate::activity;
 use crate::band::Band;
 use crate::config::{CacheProtocol, Nix, Source};
 use crate::git;
 use crate::plan::{Candidate, Class};
-use crate::shared::Ledgers;
+use crate::shared::{Ledgers, Shared};
 use crate::units::Span;
 use crate::{
     age, caches, coredumps, logs, nix_builds, scratch, snapshots, store_roots, temp, trash,
@@ -19,6 +21,7 @@ use std::cell::OnceCell;
 use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -281,6 +284,36 @@ fn ledgers_of(folders: &[PathBuf], workspace: &Path) -> Ledgers {
     }
 }
 
+/// What the quest's `ledgers` say it shares now, noting in `world` a
+/// ledger that couldn't be read, and why, for the daemon to say.
+fn read_noting(ledgers: &Ledgers, world: &World) -> Shared {
+    let shared = ledgers.read();
+    if let Some(unread) = shared.unread() {
+        let tail = format!(
+            "can't be read ({}), so all its quest left is kept until it can",
+            unread.why
+        );
+        let (ledger, note) = (unread.ledger.clone(), LedgerNote { keeps: true, tail });
+        world.ledger_notes.borrow_mut().insert(ledger, note);
+    }
+    shared
+}
+
+/// Notes in `world` each folder of `ledgers` that isn't there, for the
+/// daemon to say: a node keeping its ledgers elsewhere reads to the guard
+/// as one sharing nothing, so what it shares would go by age unsaid.
+fn note_missing(ledgers: &[PathBuf], world: &World) {
+    for folder in ledgers {
+        // Only a folder plainly not there is said: one that can't be
+        // read has each of its ledgers fail too, which keeps their quests.
+        if fs::metadata(folder).is_err_and(|error| error.kind() == io::ErrorKind::NotFound) {
+            let tail = "isn't there, so no quest is read as shared through it".to_owned();
+            let note = LedgerNote { keeps: false, tail };
+            world.ledger_notes.borrow_mut().insert(folder.clone(), note);
+        }
+    }
+}
+
 /// Dates `entry` by what was heard opened or run in it, as a write does:
 /// a script a timer runs a minute at a time is in use, though nothing
 /// writes it and no survey meets it running.
@@ -315,6 +348,7 @@ pub(super) fn offer_workspaces(
     offers: &mut Vec<Offer>,
 ) {
     let Some(device) = device(path) else { return };
+    note_missing(ledgers, world);
     let places = activity::Workplaces::new(world.processes, world.me);
     let worked_in = |path: &Path| places.work_in(path);
     let (over, working): (Vec<_>, Vec<_>) = workspaces::find(path, quests)
@@ -395,7 +429,8 @@ fn offer_beside_tmp(
 ) {
     let quest_ledgers = ledgers_of(ledgers, workspace);
     let ledger = OnceCell::new();
-    let in_ledger = |name: &OsStr| ledger.get_or_init(|| quest_ledgers.read()).holds(name);
+    let read = || read_noting(&quest_ledgers, world);
+    let in_ledger = |name: &OsStr| ledger.get_or_init(read).holds(name);
     for mut entry in scratch::beside_tmp(workspace) {
         heard(world, &mut entry);
         let idle = scratch::idle(&entry, world.awake, world.now);
@@ -432,7 +467,7 @@ fn offer_over(
 ) {
     for workspace in over {
         let quest_ledgers = ledgers_of(ledgers, &workspace.path);
-        if quest_ledgers.read().any() {
+        if read_noting(&quest_ledgers, world).any() {
             continue;
         }
         let written = age::last_write(&workspace.path, WRITE_DEPTH, WRITE_BUDGET);

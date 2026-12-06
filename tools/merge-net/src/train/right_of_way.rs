@@ -175,6 +175,17 @@ fn why_heard(
     yields(held, marked.filter(|_| going), aboard).map(|why| (why, unheard))
 }
 
+/// What the train under the asker's state folder does that a change
+/// merging alone yields to, if it does, by its own files alone: a
+/// marked run is taken to go, and no manager is asked. For a boarder
+/// no door reached a manager for, whose run of its own may end held
+/// beside such a train (`boarding.rs`).
+#[must_use]
+pub fn yields_by_its_files() -> Option<String> {
+    let (root, now) = (crate::state::State::from_env().root, crate::state::now());
+    why_heard(&root, now, || Ok(true)).map(|(why, _)| since(&why, now))
+}
+
 /// What `ready` says of the change at `head`, which would merge alone,
 /// while the train holds the right of way or runs with riders aboard:
 /// that it boards the train instead, so main stays where the train's run
@@ -235,8 +246,9 @@ fn gives_way_as<K: FnOnce() -> bool, B: FnOnce() -> String>(
 /// the train, as `offer` puts it on from its branch, or, asked from no
 /// branch, that it may not merge alone but rides once asked from its own;
 /// nothing when `offer` can't take it, which then merges alone. Where
-/// the user's manager gave `offer` no answer the change neither boards
-/// nor merges alone, as the train that yields may well go on.
+/// the user's manager gave `offer` no answer, or its place on the
+/// train couldn't be written, the change neither boards nor merges
+/// alone, as the train that yields may well go on.
 fn boards(
     head: &str,
     why: &Yields,
@@ -256,6 +268,15 @@ fn boards(
     let boarded = match offer(branch) {
         Offered::Rides(said) => said,
         Offered::Unheard(unheard) => return Some(waits_unheard(head, why, now, &unheard)),
+        Offered::Unwritten(unwritten) => {
+            let head = crate::state::short(head);
+            return Some(format!(
+                "the merge train {since}, and a place on it for {head} couldn't be written \
+                 ({unwritten}): {head} neither merges alone, which would move main beside \
+                 the train, nor boards; ask merge-net ready again once that folder can be \
+                 written"
+            ));
+        }
         Offered::Off => return None,
     };
     Some(format!(

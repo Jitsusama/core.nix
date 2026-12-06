@@ -438,3 +438,62 @@ fn the_user_asked_for_is_the_one_merge_net_runs_as() {
         "the machine's door would be asked for another user's manager"
     );
 }
+
+// A program that couldn't be run asked nothing of any door, so it is
+// no door's refusal. One kept from running by a want that passes, as
+// a fork that fails on a loaded machine is, was told as its shell's
+// standing state: a head behind main was sent to rebase for it and a
+// rider to another shell, where asking again would have ended it. It
+// is silent, and asking again is its step. A program that isn't
+// there, or that the asker may not run, stands for as long as that
+// shell is the one asking, and is the refusal it was.
+#[test]
+fn a_program_kept_from_running_by_a_want_that_passes_is_silent_and_not_a_refusal() {
+    use std::io::{Error, ErrorKind};
+    for passes in [
+        ErrorKind::WouldBlock,
+        ErrorKind::OutOfMemory,
+        ErrorKind::Interrupted,
+    ] {
+        let failed = unrun("timeout systemctl", &Error::from(passes));
+        assert!(
+            matches!(&failed, Failed::Silent(said)
+                if said.starts_with("timeout systemctl couldn't be run: ")),
+            "a program a passing want kept from running was told as a refusal: {failed:?}"
+        );
+        assert_eq!(
+            (failed.of_the_manager(), failed.step()),
+            (
+                "the user's manager gave no answer",
+                "ask merge-net ready again"
+            ),
+            "its asker wasn't told to ask again"
+        );
+    }
+    for stands in [ErrorKind::NotFound, ErrorKind::PermissionDenied] {
+        let failed = unrun("timeout systemctl", &Error::from(stands));
+        assert!(
+            matches!(failed, Failed::Refused(_)),
+            "a program its shell can't run was told as a silence: {failed:?}"
+        );
+    }
+    let absent = Manager {
+        within: &["/nonexistent/timeout"],
+        stops_within: &[],
+        systemctl: &["systemctl"],
+        systemd_run: &["systemd-run"],
+        user: Some("1001".to_owned()),
+        named: nothing,
+    };
+    let (asked, started) = (
+        absent.reached(&SHOW),
+        absent.started(&Door::Plain, Path::new("/fenced/net"), &unit()),
+    );
+    assert!(
+        matches!(&asked, Err(Failed::Refused(said)) if said.contains("/nonexistent/timeout"))
+            && matches!(&started, Err(Failed::Refused(said))
+                if said.contains("/nonexistent/timeout")),
+        "a bound that isn't there wasn't a refusal of the ask and of the start: \
+         {asked:?}, {started:?}"
+    );
+}

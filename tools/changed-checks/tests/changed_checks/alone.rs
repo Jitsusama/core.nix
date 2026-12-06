@@ -226,7 +226,7 @@ const VM_MOVED: &str =
 /// A stand-in whose base is kept with what each check read alone, vm-x
 /// reading its own file, vm-y tests/x.nix, and the two together `TRACE`'s
 /// too; whose tree moves only the VM tests, and whose change is `diff`.
-fn vm_alone(test: &str, diff: &str) -> StandIn {
+pub(super) fn vm_alone(test: &str, diff: &str) -> StandIn {
     let stand_in = vm_traced_alone(test);
     let ran = stand_in.run(&KEEPING);
     assert!(ran.status.success(), "{}", text(&ran.stderr));

@@ -143,6 +143,34 @@
         touch $out
       '';
 
+  # The guard reads each realm's ledgers where that realm's node keeps
+  # them: the home realm's in mycelium's own state, a further realm's in
+  # the state its node is started with. A ledger read elsewhere reads as a
+  # quest sharing nothing, and what it shares goes by age.
+  disk-guard-reads-every-realms-ledgers =
+    let
+      joined = account (bareNixos [
+        self.nixosModules.workstation
+        {
+          home-manager.users.someone.jitsusama.mycelium = {
+            realm = "near";
+            alsoJoins.other.kit = [ ];
+          };
+        }
+      ]);
+      shared = joined.jitsusama.disk-guard.settings.sources.workspaces.shared;
+      alone = (account workstation).jitsusama.disk-guard.settings.sources.workspaces.shared;
+      further = toString joined.systemd.user.services.mycelium-other.Service.ExecStart;
+    in
+    holds "disk-guard-reads-every-realms-ledgers"
+      "The disk guard doesn't read the home realm's ledgers in mycelium's state, or a further realm's in the state its node is started with."
+      (
+        builtins.length shared == 2
+        && builtins.head shared == "/home/someone/.local/state/mycelium/shared"
+        && lib.hasInfix "--state ${builtins.dirOf (builtins.elemAt shared 1)} " further
+        && alone == [ (builtins.head shared) ]
+      );
+
   # The account's GitHub predicate calls a checkout finished only when a
   # merged pull request's head is exactly its own, built as home.nix builds
   # it but over a stand-in gh (tests/disk-guard-asks-github-what-merged.sh).

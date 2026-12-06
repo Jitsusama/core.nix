@@ -38,14 +38,19 @@ onLinux {
   # each to-do is worded for For You from the launcher's words, its note's
   # parts, its drawer's facts in order and its acts asking the daemon; and
   # Joel's word, asked as an act, is kept beside what he said before, and
-  # a file that can't be read is left as it is.
+  # a file that can't be read is left as it is; and its verdicts are kept
+  # in a folder of its own as well as beside the to-dos, what was done
+  # read at a start from that folder alone, a done from before its to-do
+  # was raised judged again, and nothing written through a folder that
+  # is a link, which is kept again once it is a folder.
   to-do-clears-each-to-do-by-itself = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in the to-do daemon, its tests included.
   to-do-passes-clippy = passesClippy "to-do-passes-clippy" (pkgs.callPackage ./package.nix { });
   # The daemon runs in each account with its own git, journalctl and
   # systemctl named, its checks on the user manager's environment as it is
   # when each runs, its socket systemd's and the looks and Joel's word read
-  # beside it, and a switch restarts it.
+  # beside it, its verdicts kept in a folder of its own, and a switch
+  # restarts it.
   to-do-runs-in-each-account =
     let
       home = account (bareNixos [ { home-manager.sharedModules = [ self.homeModules.to-do ]; } ]);
@@ -56,7 +61,7 @@ onLinux {
       started = lib.concatStringsSep " " (lib.toList service.Service.ExecStart);
     in
     holds "to-do-runs-in-each-account"
-      "The to-do daemon lacks its git, journalctl, systemctl or socket, or outlives a switch."
+      "The to-do daemon lacks a tool, its socket or its own folder, or outlives a switch."
       (
         lib.hasInfix "--git /nix/store/" started
         && lib.hasInfix "--journalctl /nix/store/" started
@@ -64,6 +69,8 @@ onLinux {
         && lib.hasInfix "--socket %t/daemons/to-do.sock" started
         && lib.hasInfix "/pi/agentic-harness.pi/looks" started
         && lib.hasInfix "/mission/settled.json" started
+        && lib.hasInfix "--own " started
+        && lib.hasInfix "/mission/verdicts " started
         && socket.Socket.ListenStream == "%t/daemons/to-do.sock"
         && service.Unit.Requires == [ "to-do.socket" ]
         && service.Service.Environment == [ ]
