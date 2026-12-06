@@ -1439,7 +1439,9 @@ fn close_the_answered(
 /// instead once a day, its worst alone, and a pain by its hearer. Each is
 /// owed once while open, and asked at most once in the day it was given,
 /// though one whose measure names a new owner moves to it and is asked of
-/// it at once, at most once a day (`moving`). An hour newly wakes at most
+/// it at once, at most once a day (`moving`), and an open ask of Joel
+/// slowed is told again once an hour reads worse than any its owner was
+/// told of (`worse`). An hour newly wakes at most
 /// [`WOKEN_HOURLY`] owners of the cells' lines (`waiting`).
 /// Unless `asking` says so, no one is asked of a miss or of a cite for a
 /// time told Joel, and an ask about one still open closes; the card

@@ -107,7 +107,7 @@ mod tests {
             owner == "OWNER"
                 && text.contains(against)
                 && text.contains(" This hour: his apps over 2%: some min. ")
-                && text.contains("`cadence owe --done hour:joel-slowed 'FIX'`"),
+                && text.contains("`cadence owe --done 'hour:joel-slowed' 'FIX'`"),
             "the owner wasn't told this hour's figure against the last, what it names, or \
              how the ask closes: {text}"
         );
