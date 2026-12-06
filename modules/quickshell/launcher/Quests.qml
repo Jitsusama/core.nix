@@ -64,7 +64,7 @@ Provider {
         beside: ["summary", "folders", "moved"]
         make: (row, key) => provider.made(row, key)
         maker: provider
-        drawn: provider.launcher?.open ?? false
+        drawn: provider.launcherOpen
         // A row's session parks, wakes or moves about a minute and a half apart, so the rows
         // a step back to Now finds told are made while Joel is elsewhere in the launcher.
         madeAhead: true

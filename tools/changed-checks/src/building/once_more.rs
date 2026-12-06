@@ -23,11 +23,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::compared::{Compared, ONCE_MORE};
+use super::compared::{Compared, ONCE_MORE, again_said};
 use super::{NO_FILE, from_the_flake, is_a_file, named};
-
-/// How much of a line of Nix's is said again.
-const SAID_AT_MOST: usize = 300;
 
 /// What Nix said it couldn't obtain of the derivations a build handed
 /// it by their files (`lost`).
@@ -104,15 +101,6 @@ fn handed<'a>(targets: &[&'a str], words: &'a [String]) -> BTreeMap<&'a str, Vec
     handed
 }
 
-/// A line of Nix's as it is said again: cut short, and without control
-/// characters, though Nix's own line has been passed on already.
-fn again_said(line: &str) -> String {
-    line.chars()
-        .filter(|c| !c.is_control())
-        .take(SAID_AT_MOST)
-        .collect()
-}
-
 /// A build that failed, as `build` made it: `targets` of the flake
 /// `flake` for `system`, each handed to Nix by the word beside it in
 /// `words`, in a tree that was `commit` when the run compared it, if it
@@ -124,7 +112,7 @@ pub(super) struct Failed<'a> {
     pub commit: Option<&'a str>,
     pub targets: &'a [&'a str],
     pub words: &'a [String],
-    pub compared: BTreeMap<&'a str, &'a str>,
+    pub compared: Vec<(&'a str, &'a str)>,
 }
 
 /// The one build more a failed build is given.
@@ -206,9 +194,11 @@ impl<'a> Failed<'a> {
         // handed over among them: Nix names that file for it.
         let compared = Compared {
             how: ONCE_MORE,
-            checks: targets
+            checks: self
+                .compared
                 .iter()
-                .filter_map(|name| Some((*name, *self.compared.get(name)?)))
+                .filter(|(name, _)| targets.contains(name))
+                .copied()
                 .collect(),
         };
         Some(Again {
@@ -222,19 +212,22 @@ impl<'a> Failed<'a> {
 }
 
 impl Again<'_> {
+    /// Whether this build, having passed and written `said` on its
+    /// standard output, built what the run compared; why it didn't
+    /// is said here. One that isn't met is taken as failed, and
+    /// nothing more is said of it: that it passed would be said of
+    /// what the run never compared.
+    pub fn met(&self, said: &[u8]) -> bool {
+        self.compared.met(said)
+    }
+
     /// Whether the run passed by this build, which ended `rebuilt`,
-    /// having said `errors`, its lines that begin `error:`, and
-    /// written `said` on its standard output. Why a run stays failed
-    /// where this build passed, that it built another derivation than
-    /// was compared, and that it lost a file too, are said here,
-    /// since Nix's own lines say none of them.
-    pub fn passed(&self, rebuilt: bool, errors: &[String], said: &[u8]) -> bool {
+    /// and was met if it passed, having said `errors`, its lines that
+    /// begin `error:`. Why a run stays failed where this build
+    /// passed, and that it lost a file too, are said here, since
+    /// Nix's own lines say neither.
+    pub fn passed(&self, rebuilt: bool, errors: &[String]) -> bool {
         if rebuilt {
-            // Said in place of that it passed, which would be said of
-            // what the run never compared.
-            if !self.compared.met(said) {
-                return false;
-            }
             if let Some(beside) = self.beside.as_deref().filter(|_| !self.alone) {
                 eprintln!(
                     "changed-checks: what was built once more passed, and the run stays \

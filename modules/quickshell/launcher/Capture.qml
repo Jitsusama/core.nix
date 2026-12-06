@@ -105,7 +105,7 @@ Provider {
         kind: ["window", "desktop"]
         // Watched while the launcher is open too, as Windows' are, so a
         // step home asks for no window again (Windows.qml).
-        live: provider.wanted || provider.launcher?.open === true
+        live: provider.wanted || provider.launcherOpen
         paced: provider.launcher
         answersWhole: true
         onHeard: (changed, gone) => provider.hear(changed, gone)
@@ -457,7 +457,7 @@ Provider {
         settings: ({ folders: provider.takenIn })
         ahead: provider.takenWanted !== "" ? [provider.takenWanted] : []
         make: (row, key) => provider.servedTaken(row, key)
-        drawn: provider.launcher?.open ?? false
+        drawn: provider.launcherOpen
         // The answer to what's typed takes its place where Recent's found
         // rows are shown, inside it in its order and at the top kept
         // steady, the selection staying on its row (Launcher.qml's reshow).

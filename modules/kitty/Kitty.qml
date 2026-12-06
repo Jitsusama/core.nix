@@ -140,7 +140,7 @@ Provider {
         id: listing
 
         key: provider.settings.open ?? ""
-        wanted: (provider.launcher?.open ?? false) || !listing.read
+        wanted: provider.launcherOpen || !listing.read
 
         onHeard: {
             provider.kitties = Kitty.heard(listing.lines.join("\n"));

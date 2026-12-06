@@ -32,9 +32,9 @@ Provider {
 
         socket: `${Quickshell.env("XDG_RUNTIME_DIR") ?? ""}/daemons/programs.sock`
         place: "code"
-        live: provider.wanted || provider.launcher?.open === true
+        live: provider.wanted || provider.launcherOpen
         maker: provider
-        drawn: provider.launcher?.open ?? false
+        drawn: provider.launcherOpen
         // A repository's own acts lead inside it, and Open a File by Name
         // follows them.
         insideAfterActs: true
@@ -64,7 +64,7 @@ Provider {
     // with the launcher shut.
     readonly property string filesAhead: {
         const launcher = provider.launcher;
-        if (!(launcher?.open ?? false))
+        if (!(launcher && provider.openHere()))
             return "";
         const served = (launcher.held ?? []).map(step => step.row?.servedKey ?? "")
             .filter(key => key.startsWith("row:code:"));

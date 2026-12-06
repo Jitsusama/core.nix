@@ -136,7 +136,10 @@ fn a_passing_check_is_done_and_a_failing_one_waits_with_its_figures() {
 fn a_file_waited_on_is_done_as_it_comes() {
     let dir = tempfile::tempdir().unwrap();
     let running = start(dir.path());
-    let wanted = dir.path().join("deep/er/here");
+    // Away from the folder its verdicts are written in, where nothing
+    // wakes it but the shell's word.
+    let apart = tempfile::tempdir().unwrap();
+    let wanted = apart.path().join("deep/er/here");
     to_dos(
         dir.path(),
         "QEST-2",

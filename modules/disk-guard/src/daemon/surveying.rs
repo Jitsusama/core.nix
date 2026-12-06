@@ -422,7 +422,8 @@ impl Guard {
         let notes = std::mem::take(&mut self.ledgers_noted);
         for (path, note) in notes.anew(&mut self.ledgers_said) {
             let level = if note.keeps { WARNING_LEVEL } else { "" };
-            say!("{level}disk-guard: {} {}", path.display(), note.tail);
+            let (tail, place) = (note.tail, note.place);
+            say!("{level}disk-guard: {} {tail}{place}", path.display());
         }
     }
 

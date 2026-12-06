@@ -4,7 +4,11 @@
 //!
 //! A realm's node that doesn't answer says nothing of what is wanted, so
 //! its realm is left out of the round rather than read as wanting
-//! nothing; the others are still served. The hosts are read once for
+//! nothing; the others are still served. One that gave no answer and
+//! may be starting leaves the round no shorter (silent.rs); one that
+//! doesn't take what was found for it always leaves it short, since
+//! its host is marked read and what it didn't take isn't handed it
+//! again until that host is next due. The hosts are read once for
 //! every realm together, so two realms sensing one change cost its host
 //! one read, and each node is handed only what its own cells want. A
 //! host's programs are handed every unit any realm wants of it, each
@@ -37,8 +41,83 @@ use crate::hosts::{Host, Told};
 use crate::line::{Line, Read};
 use crate::marks::{self, Marks};
 use crate::run::{Ran, ended_well, run, said_on};
+use crate::silent::{self, STARTS_WITHIN, Silent, starts};
 use crate::stand::{self, Kept, State, Unsaid};
 use crate::unit::{self, Unit};
+
+/// How mycelium opens every failure it ends on, before why.
+const MYCELIUM_SAYS: &str = "mycelium: ";
+
+/// How its why opens where nothing answers at the node's socket, as
+/// `Client::connect` says it in mycelium's src/client.rs.
+const NO_NODE: &str = "no node answers at ";
+
+/// How its why opens where a node was reached, before that node's
+/// socket and one of [`GAVE_NONE`], as `went` says them in mycelium's
+/// src/main.rs.
+const THE_NODE: &str = "the node at ";
+
+/// What a node that was reached gave in place of an answer, straight
+/// after its socket and a space: none within mycelium's patience, or
+/// a hang-up, before it read the ask whole or unanswered.
+const GAVE_NONE: [&str; 2] = ["didn't answer within ", "hung up "];
+
+/// The code mycelium ends with where it tried and failed, as it does
+/// where its node gave no answer: the shared table's `failed`.
+const FAILED: i32 = 1;
+
+/// Whether `erred`, mycelium's error output, is its word that the
+/// node it asked gave no answer. Only its first line is read, the one
+/// a round says ([`said_on`]), and only as mycelium opens a failure
+/// with those words: said further on, of something else or on a
+/// later line, they are somebody else's and say nothing of the node.
+/// A socket is read up to its first space, so one whose path holds a
+/// space gives a start no time. The check `mycelium-takes-the-changes-reader-s-words` holds the
+/// first of them to the mycelium core locks; the rest were read in
+/// its source at that revision, and a mycelium that words them
+/// otherwise gives a start no time, which ends a round short as
+/// before.
+fn gave_no_answer(erred: &[u8]) -> bool {
+    let erred = String::from_utf8_lossy(erred);
+    let first = erred.lines().map(str::trim).find(|line| !line.is_empty());
+    let Some(why) = first.and_then(|line| line.strip_prefix(MYCELIUM_SAYS)) else {
+        return false;
+    };
+    why.starts_with(NO_NODE)
+        || why
+            .strip_prefix(THE_NODE)
+            .and_then(|after| after.split_once(' '))
+            .is_some_and(|(_socket, gave)| GAVE_NONE.iter().any(|none| gave.starts_with(none)))
+}
+
+/// Why a node didn't say what its cells sense.
+enum Unanswered {
+    /// By mycelium's own word it gave no answer, as a node that is
+    /// starting gives none.
+    Silent(String),
+    /// Anything else: mycelium couldn't be run, was stopped at its
+    /// time or ended badly for another reason, or the node answered
+    /// what can't be read. None of them is a node starting.
+    Failed(String),
+}
+
+/// `ran`, where mycelium ran and did what it was asked, or why the
+/// node didn't: silent only where mycelium itself ended, in its own
+/// time and as it ends a plain failure, saying the node gave no
+/// answer ([`gave_no_answer`]).
+fn done(ran: Result<Ran, String>) -> Result<Ran, Unanswered> {
+    let ran = ran.map_err(Unanswered::Failed)?;
+    if ended_well(&ran) {
+        return Ok(ran);
+    }
+    let silent = !ran.stopped && ran.code == Some(FAILED) && gave_no_answer(&ran.erred);
+    let why = said_on(&ran);
+    Err(if silent {
+        Unanswered::Silent(why)
+    } else {
+        Unanswered::Failed(why)
+    })
+}
 
 /// How long each step of a round may take.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -97,6 +176,9 @@ pub struct Outcome {
     pub answered: Vec<String>,
     /// The realms whose nodes didn't.
     pub unanswered: Vec<String>,
+    /// Those of them whose nodes gave no answer and may be starting
+    /// ([`starts`]): they leave a round no shorter.
+    pub starting: Vec<String>,
     /// The hosts a program read some of.
     pub read: Vec<String>,
     /// The hosts whose every program read none.
@@ -114,8 +196,15 @@ pub struct Outcome {
 impl Outcome {
     /// What fell short, in a line, or none where nothing did.
     pub fn short(&self) -> Option<String> {
+        let past_a_start = |realm: &&String| !self.starting.contains(realm);
+        let silent: Vec<String> = self
+            .unanswered
+            .iter()
+            .filter(past_a_start)
+            .cloned()
+            .collect();
         let parts: Vec<String> = [
-            ("no answer from the realm", &self.unanswered),
+            ("no answer from the realm", &silent),
             ("nothing read of", &self.unread),
             ("not all taken by the realm", &self.untaken),
         ]
@@ -135,6 +224,13 @@ impl Notes<'_> {
         // A journal that can't be written loses the line, not the round.
         let _ = writeln!(self.0, "sense-reader: {words}");
     }
+
+    /// Says `words` as a warning, by the mark the journal reads a
+    /// line's weight from: for what a round ends well in spite of, so
+    /// a journal read by weight still shows it.
+    fn warn(&mut self, words: impl Display) {
+        let _ = writeln!(self.0, "<4>sense-reader: {words}");
+    }
 }
 
 impl Round<'_> {
@@ -144,6 +240,7 @@ impl Round<'_> {
         let mut notes = Notes(notes);
         let mut outcome = Outcome::default();
         let mut wants: BTreeMap<&str, Vec<Unit>> = BTreeMap::new();
+        let mut unanswered = Vec::new();
         for realm in self.realms {
             match self.wants(realm) {
                 Ok(units) => {
@@ -151,34 +248,31 @@ impl Round<'_> {
                     wants.insert(realm, units);
                 }
                 Err(why) => {
-                    notes.say(format_args!(
-                        "the {realm} realm's node didn't say what its cells sense: {why}"
-                    ));
                     outcome.unanswered.push(realm.clone());
+                    unanswered.push((realm.as_str(), why));
                 }
             }
         }
+        let met = self.silences(&unanswered, &mut outcome, &mut notes);
         let found = self.read(&wants, &mut outcome, &mut notes);
         for (realm, wanted) in &wants {
             let lines = found.found(wanted);
             if lines.is_empty() {
                 continue;
             }
-            let taken = self
-                .mycelium(
-                    realm,
-                    "found",
-                    &[],
-                    lines.into_bytes(),
-                    self.patience.saying,
-                )
-                .and_then(|ran| {
-                    if ended_well(&ran) {
-                        Ok(())
-                    } else {
-                        Err(said_on(&ran))
-                    }
-                });
+            // A node gone since it was asked is given no start's time
+            // here, whatever mycelium says of it: what it didn't take
+            // is lost to it until its host is next due, which only a
+            // round that ends short says.
+            let input = lines.into_bytes();
+            let taken = self.mycelium(realm, "found", &[], input, self.patience.saying);
+            let taken = taken.and_then(|ran| {
+                if ended_well(&ran) {
+                    Ok(())
+                } else {
+                    Err(said_on(&ran))
+                }
+            });
             if let Err(why) = taken {
                 notes.say(format_args!(
                     "the {realm} realm's node didn't take all that was found: {why}"
@@ -192,6 +286,10 @@ impl Round<'_> {
             let ran = (self.clock)().saturating_duration_since(started);
             let every = stand::said_every(kept.every, ran);
             self.stand(every, kept.keeper, &wants, &mut outcome, &mut notes);
+        }
+        if let Some(met) = met {
+            let ran = (self.clock)().saturating_duration_since(started);
+            self.silences_end(met, ran, &mut outcome, &mut notes);
         }
         outcome
     }
@@ -274,7 +372,10 @@ impl Round<'_> {
     /// failing where its node didn't answer or take what was found, or
     /// something it wants is of a host that was read none of, this
     /// round or the last it was tried; quiet where it wants nothing. A
-    /// host nothing reads counts as read, which the switch warns of.
+    /// host nothing reads counts as read, which the switch warns of. A
+    /// node that may be starting is said failing too, though its round
+    /// is no shorter: nothing was read for it, and the next round says
+    /// how that one went.
     fn state(realm: &str, wants: &BTreeMap<&str, Vec<Unit>>, outcome: &Outcome) -> State {
         let Some(wanted) = wants.get(realm) else {
             return State::Failing;
@@ -357,12 +458,113 @@ impl Round<'_> {
 
     /// What `realm`'s node says its cells want of the source, or why it
     /// said nothing.
-    fn wants(&self, realm: &str) -> Result<Vec<Unit>, String> {
-        let ran = self.mycelium(realm, "wants", &[], Vec::new(), self.patience.asking)?;
-        if !ended_well(&ran) {
-            return Err(said_on(&ran));
+    fn wants(&self, realm: &str) -> Result<Vec<Unit>, Unanswered> {
+        let ran = done(self.mycelium(realm, "wants", &[], Vec::new(), self.patience.asking))?;
+        unit::wanted(&ran.said, self.source).map_err(Unanswered::Failed)
+    }
+
+    /// Says each of `unanswered`, a realm and why its node didn't say
+    /// what its cells sense, and counts how long each silence has
+    /// lasted (silent.rs): a node that gave no answer and may be
+    /// starting, by how far apart the reader was told its rounds come
+    /// ([`starts`]), is said in `outcome` as starting, which leaves
+    /// the round no shorter. Where the count can't be read or kept, or
+    /// the reader wasn't told how far apart its rounds come, none may.
+    /// A count that couldn't be read is kept anew, so the next round
+    /// reads it. The count as it stands kept, one kept anew among
+    /// them, for the round's end to hold ([`Self::silences_end`]):
+    /// none where it couldn't be kept.
+    fn silences(
+        &self,
+        unanswered: &[(&str, Unanswered)],
+        outcome: &mut Outcome,
+        notes: &mut Notes,
+    ) -> Option<Silent> {
+        let file = silent::file(self.state);
+        let uncounted = "so no node's silence is taken as a start";
+        let every = self.kept.map(|kept| kept.every);
+        let (mut silent, read) = match Silent::read(&file) {
+            Ok(silent) => (silent, true),
+            Err(why) => {
+                notes.say(format_args!(
+                    "{} couldn't be read, {uncounted}: {why}",
+                    file.display()
+                ));
+                (Silent::default(), false)
+            }
+        };
+        let before = silent.clone();
+        silent.turn(self.now, every.unwrap_or(0));
+        let lasted: Vec<Option<u64>> = unanswered
+            .iter()
+            .map(|(realm, why)| match why {
+                Unanswered::Silent(_) => Some(silent.met(realm, self.now)),
+                Unanswered::Failed(_) => None,
+            })
+            .collect();
+        silent.keep_only(|realm| self.realms.iter().any(|named| named == realm));
+        let mut kept = true;
+        if (!read || silent != before)
+            && let Err(why) = silent.keep(&file)
+        {
+            notes.say(format_args!(
+                "{} couldn't be kept, {uncounted}: {why}",
+                file.display()
+            ));
+            kept = false;
         }
-        unit::wanted(&ran.said, self.source)
+        // A count kept anew says nothing of when a silence began.
+        let counted = read && kept;
+        for ((realm, why), lasted) in unanswered.iter().zip(lasted) {
+            let (Unanswered::Silent(why) | Unanswered::Failed(why)) = why;
+            let lasted = lasted.filter(|_| counted);
+            if lasted
+                .zip(every)
+                .is_some_and(|(lasted, every)| starts(lasted, every))
+            {
+                outcome.starting.push((*realm).to_owned());
+                notes.warn(format_args!(
+                    "the {realm} realm's node didn't say what its cells sense, as one starting \
+                     doesn't, so the round is no shorter for it while the next comes within \
+                     {STARTS_WITHIN} s of its first silence: {why}"
+                ));
+                continue;
+            }
+            let long = lasted.filter(|lasted| *lasted > 0);
+            let how = long.map_or_else(String::new, |lasted| {
+                format!(", and first gave no answer {lasted} s ago")
+            });
+            notes.say(format_args!(
+                "the {realm} realm's node didn't say what its cells sense{how}: {why}"
+            ));
+        }
+        kept.then_some(silent)
+    }
+
+    /// Holds each silence this round met, of `met`, as met until the
+    /// round's end, `ran` after its start: the next round comes a wait
+    /// after that end, so a round that ran long lets no silence go by
+    /// its own length. Where that can't be kept no silence is taken as
+    /// a start, as where the count couldn't be kept at all.
+    fn silences_end(
+        &self,
+        mut met: Silent,
+        ran: Duration,
+        outcome: &mut Outcome,
+        notes: &mut Notes,
+    ) {
+        if !met.until(self.now, self.now.saturating_add(ran.as_secs())) {
+            return;
+        }
+        let file = silent::file(self.state);
+        if let Err(why) = met.keep(&file) {
+            notes.say(format_args!(
+                "{} couldn't be kept as the round ended, so no node's silence is taken as a \
+                 start after all: {why}",
+                file.display()
+            ));
+            outcome.starting.clear();
+        }
     }
 
     /// mycelium run for `realm`'s node to do `act` over the source,
@@ -496,5 +698,43 @@ fn take(said: &[u8], wanted: &[Unit], read: &mut Read, program: &dyn Display, no
         notes.say(format_args!(
             "{unasked} lines of {program} named units nobody asked"
         ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Whether a mycelium that ended with `code`, `stopped` at its
+    /// time or not, having written that nothing answers at its
+    /// node's socket, is taken as a node that gave no answer.
+    fn silent(code: Option<i32>, stopped: bool) -> bool {
+        let ran = Ran {
+            code,
+            stopped,
+            said: Vec::new(),
+            erred: b"mycelium: no node answers at /run/work.sock: refused\n".to_vec(),
+        };
+        matches!(done(Ok(ran)), Err(Unanswered::Silent(_)))
+    }
+
+    #[test]
+    fn only_a_mycelium_that_ended_as_a_plain_failure_says_its_node_gave_no_answer() {
+        assert!(
+            silent(Some(1), false),
+            "mycelium ending 1 in its own time, saying so, is its word of the node"
+        );
+        for (code, stopped, how) in [
+            (Some(1), true, "stopped at its time, though it ended 1"),
+            (None, true, "stopped at its time by a signal"),
+            (None, false, "ended by a signal nobody here sent"),
+            (Some(64), false, "ended as one asked wrongly"),
+            (Some(70), false, "ended as one that broke"),
+        ] {
+            assert!(
+                !silent(code, stopped),
+                "a mycelium {how} says nothing of its node, whatever it had written"
+            );
+        }
     }
 }

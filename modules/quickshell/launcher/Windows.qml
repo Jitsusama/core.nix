@@ -284,7 +284,7 @@ Provider {
         // key, by the pace, 253 ms from Joel's key to its frame (ZINAWZ,
         // 2026-11-11). Rows a change makes while unwanted are those of the
         // windows it names alone.
-        live: provider.wanted || provider.launcher?.open === true
+        live: provider.wanted || provider.launcherOpen
         paced: provider.launcher
         answersWhole: true
         onHeard: (changed, gone) => provider.hear(changed, gone)

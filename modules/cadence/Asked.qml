@@ -44,7 +44,7 @@ Provider {
         live: provider.seen
         paced: provider.launcher
         maker: provider
-        drawn: provider.launcher?.open ?? false
+        drawn: provider.launcherOpen
         make: (row, key) => ready.thing(provider.reaching(row), key,
             { hue: row.hue || "agent" })
         actMade: (key, one, row) => provider.talkTo(one)

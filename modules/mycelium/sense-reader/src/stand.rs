@@ -32,12 +32,13 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::{self, Write};
-use std::os::unix::fs::OpenOptionsExt;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
+
+use crate::kept;
 
 /// How long a refusal that lasts goes unsaid, in seconds: a day.
 const SAID_AGAIN_AFTER: u64 = 24 * 60 * 60;
@@ -164,16 +165,10 @@ impl Unsaid {
                 _ => Ok(()),
             };
         }
-        let beside = file.with_extension("json.new");
-        let mut draft = fs::OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .mode(0o600)
-            .open(&beside)?;
-        draft.write_all(&serde_json::to_vec(&self.refusals).map_err(io::Error::other)?)?;
-        draft.sync_all()?;
-        fs::rename(&beside, file)
+        kept::write(
+            file,
+            &serde_json::to_vec(&self.refusals).map_err(io::Error::other)?,
+        )
     }
 }
 

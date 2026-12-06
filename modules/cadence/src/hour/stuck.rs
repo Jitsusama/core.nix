@@ -211,14 +211,16 @@ pub fn named(out: &BTreeMap<String, Out>, measures: &[Measure], now: i64, tz: &T
             continue;
         };
         let began = date(run.since, tz);
-        let _ = writeln!(
-            lines,
-            "  - {}: {} against at most {}, out since {began}, {}",
+        // One line each, whatever a measure's words or its owners hold:
+        // a break would start a line the card's reader takes for its own.
+        let line = format!(
+            "{}: {} against at most {}, out since {began}, {}",
             m.says,
             figure(m.now),
             figure(target),
             whose(m),
         );
+        let _ = writeln!(lines, "  - {}", crate::card::one_line(&line));
     }
     if lines.is_empty() {
         return lines;

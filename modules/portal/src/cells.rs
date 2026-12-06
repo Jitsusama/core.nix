@@ -9,6 +9,7 @@
 use daemon_serve::watch::Held;
 use serde_json::Value;
 use terminal_kit::failure::shell_word;
+use terminal_kit::layout::one_line;
 use terminal_kit::{Exit, Failure};
 
 /// How a cell stands, in the node's own words (mycelium's PROTOCOL.md,
@@ -81,10 +82,12 @@ fn cell(record: &Value) -> Option<Cell> {
     let address = text(record, "name");
     (text(record, "type") == "session").then(|| Cell {
         address: address.to_owned(),
-        name: Some(named(text(record, "title")))
+        // Named as it's drawn, so two cells that read alike are found
+        // and ordered alike, whatever unseen letters a title holds: they
+        // go before the name is cut from it, so none hides where to cut.
+        name: Some(named(&one_line(text(record, "title"))))
             .filter(|name| !name.is_empty())
-            .unwrap_or(address)
-            .to_owned(),
+            .map_or_else(|| address.to_owned(), str::to_owned),
         session: text(record, "id").to_owned(),
         standing: Standing::of(record.get("standing").and_then(Value::as_str)),
     })
@@ -597,6 +600,24 @@ mod tests {
             found(&untitled, "gate01").expect("it's there").name,
             "GATE01"
         );
+    }
+
+    #[test]
+    fn a_cell_is_named_as_its_title_is_drawn_with_none_of_its_unseen_letters() {
+        // A title's control letters draw nothing, so a cell that holds
+        // them reads as the one without, and is named and ordered so.
+        let title = "\u{3c0} - The \u{1}Mirror\tBuilds\u{1b}[31m - core.nix";
+        let odd = held(&json!([session("MIRROR", title, "quiet")]));
+        let cell = found(&odd, "mirror").expect("it's there");
+        assert_eq!(cell.name, "The Mirror Builds[31m");
+        // Nor does one beside the title's own marks keep its name from
+        // being cut where it reads as cut.
+        let title = "\u{3c0}\u{1} - The Mirror Builds -\u{1} core.nix \u{1}";
+        let cut = held(&json!([session("MIRROR", title, "quiet")]));
+        let cell = found(&cut, "mirror").expect("it's there");
+        assert_eq!(cell.name, "The Mirror Builds");
+        let only = held(&json!([session("GATE01", "\u{1}\u{2}", "quiet")]));
+        assert_eq!(found(&only, "gate01").expect("it's there").name, "GATE01");
     }
 
     #[test]

@@ -202,16 +202,21 @@ Provider {
     Connections {
         target: provider.launcher
 
+        // Felt by its own name: making the reader was the largest part
+        // of a lab's opening turn that no name held, 0.5 to 0.6 ms of
+        // 3.8 (2026-12-05).
         function onOpenChanged(): void {
-            if (provider.launcher.open) {
-                reader.active = true;
-                Qt.callLater(provider.tell);
-                return;
-            }
-            reader.active = false;
-            settled.stop();
-            provider.pending = [];
-            provider.searches = [];
+            provider.feltOpening(() => {
+                if (provider.launcher.open) {
+                    reader.active = true;
+                    Qt.callLater(provider.tell);
+                    return;
+                }
+                reader.active = false;
+                settled.stop();
+                provider.pending = [];
+                provider.searches = [];
+            });
         }
 
         function onChoicesChanged(): void {

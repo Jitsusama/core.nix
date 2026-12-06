@@ -14,8 +14,9 @@
 //! file anything may write. While what goes by that folder's name is a
 //! link, it writes nothing there and takes nothing as done, and goes on
 //! judging, answering the shell and writing the file its readers read.
-//! Each of the two is written when it doesn't hold what was found, and
-//! one that couldn't be is said by itself and tried at the next tick.
+//! Each of the two is written when what was found isn't what the daemon
+//! last wrote there, and one that couldn't be is said by itself and
+//! tried at the next tick.
 //!
 //! It holds what it found for the shell too, over a socket in the shell's
 //! daemon interface (daemon-serve, Joel's word answered by acts.rs),
@@ -46,7 +47,8 @@
 //! A check runs only where its owner is said to be outside every sandbox.
 //!
 //! It wakes only for a change: a to-do file, a sign-in, the system
-//! profile, a file a to-do waits on, a journal line, a check falling
+//! profile, a file a to-do waits on unless it is in a folder the daemon
+//! writes its verdicts in, a journal line, a check falling
 //! due, a check's run ending, or a look waiting going to History by the
 //! clock. A device has no event here, so while a to-do waits on one the
 //! devices are read each ten seconds. A to-do found done stays done,
@@ -79,8 +81,8 @@ use std::fs;
 use std::io::{self, BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
-use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -146,6 +148,10 @@ struct Daemon {
     /// The folders watched toward each file a to-do waits on, let go once
     /// none does.
     folders: HashMap<PathBuf, WatchDescriptor>,
+    /// The folders it writes its verdicts in, each as the watch the
+    /// kernel keeps on it, for the thread that hears: a change in one
+    /// wakes nothing, whatever else watches it and by whatever name.
+    quiet: Arc<Mutex<Vec<WatchDescriptor>>>,
     facts: Facts,
     follower: sources::Follower,
     /// Each check's runs, by `<key>:done` or `<key>:ready`.
@@ -303,7 +309,8 @@ impl Daemon {
     /// Watches the nearest folder toward `path` that's there, so its
     /// coming is heard however deep it is, answering which. The watch is
     /// added to whatever else watches that folder, and one of the folders
-    /// every to-do needs is never let go.
+    /// every to-do needs is never let go. A folder the daemon writes its
+    /// verdicts in is watched as any other and never heard (`hush`).
     fn watch_toward(&mut self, path: &Path) -> Option<PathBuf> {
         let mask = WatchMask::CREATE
             | WatchMask::MOVED_TO
@@ -312,19 +319,9 @@ impl Daemon {
             | WatchMask::MOVED_FROM
             | WatchMask::ATTRIB
             | WatchMask::MASK_ADD;
-        // Its own folder, by whatever name the path reaches it, is never
-        // watched: what the daemon writes there would wake it to write.
-        let own = self
-            .paths
-            .own
-            .as_deref()
-            .and_then(|own| own.canonicalize().ok());
         let mut at = path.parent();
         while let Some(folder) = at {
             if folder.is_dir() {
-                if own.is_some() && folder.canonicalize().ok() == own {
-                    return None;
-                }
                 if !self.folders.contains_key(folder)
                     && let Ok(watch) = self.watches.add(folder, mask)
                     && !self.fixed.contains(&watch)
@@ -336,6 +333,34 @@ impl Daemon {
             at = folder.parent();
         }
         None
+    }
+
+    /// Says to the thread that hears which folders this tick writes its
+    /// verdicts in: its own, while that is a folder and no link, and the
+    /// one holding the file beside the to-dos. Each is named by a watch,
+    /// which the kernel keeps on the folder itself and answers alike for
+    /// every name that reaches it, so a folder watched under another
+    /// name, or moved into place since the last tick, is known for the
+    /// one written in. Told by path, a to-do's writer could have a write
+    /// that fails there wake the daemon to write again, with no wait.
+    /// One of the folders every to-do needs is heard as ever.
+    fn hush(&mut self) {
+        let mask = WatchMask::DELETE_SELF | WatchMask::MASK_ADD;
+        let own = self.paths.own.as_deref().and_then(|own| {
+            // Nothing is written through a link, so none is followed.
+            self.watches.add(own, mask | WatchMask::DONT_FOLLOW).ok()
+        });
+        let holder = self
+            .paths
+            .verdicts
+            .parent()
+            .and_then(|holder| self.watches.add(holder, mask).ok());
+        let written_in = own
+            .into_iter()
+            .chain(holder)
+            .filter(|watch| !self.fixed.contains(watch))
+            .collect();
+        *self.quiet.lock().unwrap_or_else(PoisonError::into_inner) = written_in;
     }
 
     /// Runs every check that's due at once, each on a thread of its own,
@@ -487,6 +512,7 @@ impl Daemon {
                 .is_some_and(|(key, _)| todos.iter().any(|t| t.key == key))
         });
         let text = verdicts::file(&found);
+        self.hush();
         // Its own folder first, then the file every reader reads,
         // whatever came of the first. One that couldn't be written is
         // tried again at the next tick, whatever that finds.
@@ -624,11 +650,13 @@ struct Told {
 
 /// Hears every change inotify says, into `woken`: one in `signals`, the
 /// sign-ins' and the system profiles' folders, and one in `told`, the
-/// looks' folder and Joel's word, apart from every other.
+/// looks' folder and Joel's word, apart from every other; and none in
+/// `quiet`, the folders the daemon writes its verdicts in.
 fn hear(
     mut inotify: Inotify,
     signals: Vec<WatchDescriptor>,
     told: Vec<Told>,
+    quiet: Arc<Mutex<Vec<WatchDescriptor>>>,
     woken: Sender<Woken>,
 ) {
     thread::spawn(move || {
@@ -637,6 +665,9 @@ fn hear(
             let mut signal = false;
             let mut said = false;
             let mut changed = false;
+            // As the tick that wrote last said them, which is before it
+            // wrote, so its own writes are never ahead of this.
+            let quiet = quiet.lock().unwrap_or_else(PoisonError::into_inner).clone();
             for event in events {
                 // A folder watched for one file alone, as Joel's word's,
                 // is heard only of that file, so the daemon's own
@@ -649,7 +680,7 @@ fn hear(
                         .only
                         .as_deref()
                         .is_none_or(|only| event.name == Some(only));
-                } else {
+                } else if !quiet.contains(&event.wd) {
                     changed = true;
                 }
             }
@@ -713,7 +744,8 @@ fn run(
     };
     let vocabulary = paths.words.as_deref().and_then(words::Words::in_file);
     let (tell, woken): (Sender<Woken>, Receiver<Woken>) = mpsc::channel();
-    hear(inotify, signals, told, tell.clone());
+    let quiet = Arc::new(Mutex::new(Vec::new()));
+    hear(inotify, signals, told, Arc::clone(&quiet), tell.clone());
     if let Some(unit) = follower {
         follow_journal(tools.journalctl, unit, tell.clone());
     }
@@ -739,6 +771,7 @@ fn run(
         watches,
         fixed,
         folders: HashMap::new(),
+        quiet,
         facts: Facts::default(),
         follower: sources::Follower::default(),
         paces: HashMap::new(),

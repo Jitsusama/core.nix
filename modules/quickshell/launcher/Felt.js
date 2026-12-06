@@ -24,10 +24,16 @@
 // `before`, the earliest it could have been usable as its last tick of
 // its own found it, which is when its thread was last late; `heard`,
 // when what he first did was heard (`heard` below); `acted`, from when
-// the thread's work may be his, as the tick after took it; and
+// the thread's work may be his, as the tick after took it; `behind`,
+// the longest stall that was the opening's own, as `{ stall, stallAt }`,
+// which is what his key sat behind; and
 // `picked`, when Return was heard on a row that wasn't held still, with
 // the launcher up, whether the row then ran, asked or stepped in. Each
-// is -1 until known. His key is heard only once the thread is free to
+// time is -1 until known, and `behind` is null until he acts and where
+// no tick of its own came late: the record keeps only its longest gap,
+// so a fill that held the thread 140 ms was lost to his pick's closing
+// of 160, and the line said nothing his keys had waited on (Y2YBTS,
+// 2026-12-06). His key is heard only once the thread is free to
 // hear it, so the opening's own time runs to `heard`, and to the tick
 // before where a tick only says he acted: a close pressed while the
 // thread still hung is so timed as late as the hang, where the tick
@@ -40,7 +46,7 @@
 
 function begun(now, clocks = {}) {
     return { first: Pacing.feltBegun(now, clocks), late: null, from: now, done: false,
-        before: -1, heard: -1, acted: -1, picked: -1 };
+        before: -1, heard: -1, acted: -1, picked: -1, behind: null };
 }
 
 // When what Joel did is heard, of the two the launcher can read: `input`,
@@ -60,16 +66,22 @@ function heard(felt, input, otherwise = -1) {
 }
 
 // What was the opening's own of a tick that left it not yet usable
-// (`first`), as `{ before, acted }`.
+// (`first`), as `{ before, acted, behind }`: its record ticked once more
+// at what he did, so a stall his key ended, or ran on from, counts up to
+// the key and no further. A longest gap that was a tick on time is no
+// stall to say.
 function own(felt, first, pace, clocks) {
     if (felt.acted >= 0) {
-        return { before: felt.before, acted: felt.acted };
+        return { before: felt.before, acted: felt.acted, behind: felt.behind };
     }
     if (felt.heard < 0 && clocks.acted !== true) {
-        return { before: first.calm, acted: -1 };
+        return { before: first.calm, acted: -1, behind: null };
     }
     const at = Math.max(felt.heard, felt.first.last);
-    return { before: Pacing.feltTicked(felt.first, at, pace).calm, acted: at };
+    const his = Pacing.feltTicked(felt.first, at, pace);
+    const late = his.stall - pace.every > pace.within;
+    return { before: his.calm, acted: at,
+        behind: late ? { stall: his.stall, stallAt: his.stallAt } : null };
 }
 
 function ticked(felt, now, pace, clocks = {}) {
@@ -82,7 +94,7 @@ function ticked(felt, now, pace, clocks = {}) {
             heard: felt.heard, picked: felt.picked }, own(felt, first, pace, clocks));
     }
     const kept = { from: felt.from, before: felt.before, heard: felt.heard,
-        acted: felt.acted, picked: felt.picked };
+        acted: felt.acted, picked: felt.picked, behind: felt.behind };
     if (clocks.acted === true) {
         return Object.assign({ first, late: felt.late, done: true }, kept);
     }
@@ -122,6 +134,19 @@ function told(felt) {
         stallCollected: late.stallCollected, stallThread: late.stallThread });
 }
 
+// The stall his key sat behind, for the line, each time by `since`:
+// nothing where there was none, or where it's the stall the line's head
+// names from `ticks`, as long and begun where it was, to the ms.
+function behindSaid(behind, ticks, since) {
+    if (behind === null) {
+        return "";
+    }
+    const ran = Math.round(behind.stall);
+    const began = since(behind.stallAt);
+    const named = ran === Math.round(ticks.stall) && began === since(ticks.stallAt);
+    return named ? "" : `after a stall of ${ran} ms begun ${began} ms in`;
+}
+
 // The opening's line for the journal, past the launcher's tag, each time
 // in whole ms since `how.from`, its chord where `how.chord` and its ask
 // otherwise. One told usable says when, its longest stall and, where it
@@ -129,14 +154,18 @@ function told(felt) {
 // not told usable says how long it waited to `how.now`, the same of its
 // stall, `, closed first` unless the launcher is still `how.up`, and
 // then, after a `;`, what the watch knows of it: `not usable before N
-// ms`, `picked N ms in` and `asked again` where another opening was
-// asked over it (`how.again`). `how.tail` ends either, the collector's
-// and the thread's words, each opening with a `;` of its own.
+// ms`, `after a stall of S ms begun I ms in` where the stall his key sat
+// behind isn't the one the line already names, `picked N ms in` and
+// `asked again` where another opening was asked over it (`how.again`).
+// `how.tail` ends either, the collector's and the thread's words, each
+// opening with a `;` of its own.
 //
 // modules/call-under-load/src/launcher.rs reads these words for the
 // hour's figures, and takes `, closed first` only at the line's end or
-// before a `;`, which is why what the watch knows follows one: a word
-// moved before that `;` moves its reader in the same change, and
+// before a `;`, which is why what the watch knows follows one. It holds
+// the three that may open that part as its KNOWN, and in `known` the
+// order of all four and each time's `N ms` or `N ms in`: a word moved
+// on either side of that `;` moves its reader in the same change, and
 // tests/pacing.qml holds every form.
 function said(felt, how) {
     const ticks = told(felt);
@@ -149,6 +178,7 @@ function said(felt, how) {
         return `opening usable ${since(ticks.usable)} ms from ${whence}${stall}${how.tail}`;
     }
     const known = [felt.before < 0 ? "" : `not usable before ${since(felt.before)} ms`,
+        behindSaid(felt.behind, ticks, since),
         felt.picked < 0 ? "" : `picked ${since(felt.picked)} ms in`,
         how.again ? "asked again" : ""].filter(part => part !== "");
     return `opening not usable ${since(how.now)} ms from ${whence}${stall}`

@@ -67,9 +67,10 @@ Scope {
     // says which source held it (Launcher.qml's feltSpan). Joel's openings
     // into Now spent 30 and 44 ms of their longest stalls in "opening",
     // the turn of the launcher's open, against 14 the fill's own laps
-    // named (2026-11-20). What a binding on the launcher's open does in
-    // that turn stays the launcher's "opening", as does the work of a
-    // source whose own handler doesn't come through here (Warp's).
+    // named (2026-11-20). What a binding on the launcher's own `open`
+    // does in that turn stays the launcher's "opening", as does the work
+    // of a source whose own handler doesn't come through here (Warp's);
+    // what binds to `launcherOpen`, below, is felt as its source's.
     // Applications, Capture, Displays, Networks, Now (its whole opening,
     // its writes included), Orchestrators, Quests and Traffic come
     // through here; Agents feels its wraps a frame on, through felt,
@@ -77,6 +78,72 @@ Scope {
     // or in the turn a notice is told before then, not the open's.
     function feltOpening(work) {
         return provider.felt(provider.launcher?.open ? "opening" : "shutting", work);
+    }
+    // Whether the launcher is open, as its `open` says, with what a source
+    // binds to it timed as that changes, so the work those bindings do
+    // (its rows drawn, its daemon watched, its clock run) is felt as
+    // "<its name> opening" rather than left in the launcher's. Over a day
+    // of Joel's openings "opening" held 1112 ms of 61 longest stalls,
+    // about 18 ms each, in bindings on `open` across some sixty sources
+    // with nothing saying whose (2026-12-05); a lab's whole turn took
+    // 3.8 ms, so only his journal can say. A binding reads this rather
+    // than the launcher's `open`; a handler still reads the launcher's,
+    // which has changed before any source hears of it. The few that are
+    // true with no launcher at all (Queue's rows, Spend's listing, Windows'
+    // waiting) keep the launcher's own.
+    //
+    // It's a binding, so it turns where a source's own bindings on the
+    // launcher's open did: Qt was seen to tell a change to bindings in the
+    // order they were first read as the source was made, and this is first
+    // read by the first of the source's that reads it, so it keeps that
+    // one's place before or after `wanted`. Written by a handler instead,
+    // from a property here, an object of its own or a Connections, it
+    // turned after `wanted` in every source that reads `wanted`, and a
+    // source's rows were wanted before its `drawn` had turned. The span
+    // begins as the binding is worked out, which is why it stamps the
+    // time: nothing else runs as the launcher's open reaches a source
+    // and before what's bound here. So it must read nothing that changes
+    // but the launcher's open; a second thing read would work it out
+    // again and move the span's start. It ends in a function connected
+    // to its change, which Qt tells after everything bound to it has run,
+    // and nothing else may write it. The launcher's
+    // own handler runs before any source, as it always did, so through it
+    // this still says the old state: read alone that harms nothing, and
+    // beside something else that must hold, a binding asks openHere.
+    readonly property var launcherTurn: ({ from: 0 })
+    readonly property bool launcherOpen: {
+        launcherTurn.from = KeyTimes.now();
+        return provider.launcher?.open === true;
+    }
+    function launcherTurned() {
+        if (provider.launcher?.spansHeard === true) {
+            const what = provider.launcherOpen ? "opening" : "shutting";
+            provider.launcher.feltSpan(`${provider.settings.name} ${what}`, launcherTurn.from);
+        }
+    }
+    Component.onCompleted: launcherOpenChanged.connect(provider.launcherTurned)
+    // Whether the launcher is open and this source has followed it there,
+    // for a binding that needs something else to hold beside it (a step
+    // held, a drawer out, a row selected). As the launcher shuts, its own
+    // handler and each source made before this one run while
+    // `launcherOpen` still says open, and move what such a binding reads
+    // beside it: read with `launcherOpen` alone it would say, shutting,
+    // what it never said on the launcher's own open, as Agents' landing
+    // drawn naming a row Joel never drew, which marks it read. So this
+    // says shut as soon as the launcher does, as that binding on the
+    // launcher's open did, and open only once the source has followed, so
+    // what it then does is still felt as the source's. A function, since
+    // a property here would be told in its own place and be as late. It
+    // reads `launcherOpen` first, shut or not, so the binding asking is
+    // the one that gives that its place, as one reading it alone would,
+    // and reads the launcher's own open only once that says open, so a
+    // binding shut hears only `launcherOpen`: nothing but its source's
+    // following can work it out as the launcher opens. Reading the
+    // launcher's open first, its rows were wanted before it turned; and
+    // reading that alone, it drew a row the launcher's handler had moved
+    // a turn early, in the launcher's own time.
+    function openHere() {
+        return provider.launcherOpen && provider.launcher?.open === true;
     }
     // Work run and felt as "<its name> <what>", giving what it gives and
     // throwing what it throws. A launcher that feels nothing, as a test's
@@ -425,7 +492,7 @@ Scope {
     // Recent and Programs' counts read a source's rows from Applications' steps (Documents.qml's
     // recentOf), which no walk of its own asks for. Said once here, so each source that needs
     // it keeps to one rule (Y9XISP, 2026-11-16).
-    readonly property bool openOrWanted: provider.launcher?.open === true || provider.wanted
+    readonly property bool openOrWanted: provider.launcherOpen || provider.wanted
     readonly property var madeWhileOpen: ({ rows: [] })
     function rowsWhileOpenOrWanted(make) {
         if (!provider.openOrWanted)

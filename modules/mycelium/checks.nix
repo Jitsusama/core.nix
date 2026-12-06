@@ -5798,8 +5798,10 @@ onLinux {
   # hands it what was found, in mycelium's words and not its own: its unit
   # gives the source and the realms, and sense-reader's round.rs the words
   # between them. So the locked mycelium is run on both for every realm,
-  # with no node to answer: words it takes end 1 saying no node answers,
-  # and words it doesn't end as a usage error. Every error of mycelium's
+  # with no node to answer: words it takes end 1 on a first line that
+  # opens `mycelium: no node answers at `, which is how round.rs knows a
+  # node that gave no answer from any other failure of mycelium's, and
+  # words it doesn't end as a usage error. Every error of mycelium's
   # ends 1, so what it said is held too: a source or a realm it won't
   # take would end 1 as well. A reader ahead of the mycelium that hears
   # it fails here then, not as rounds that each say nothing was read. It
@@ -5962,7 +5964,7 @@ onLinux {
         run "$@"
         case $ended in
           1)
-            grep -q 'no node answers' told || {
+            head -n 1 told | grep -q '^mycelium: no node answers at ' || {
               echo "mycelium ended 1 on the reader's words, and not for want of a node:" "$@"
               cat told
               exit 1

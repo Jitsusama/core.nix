@@ -20,7 +20,9 @@
   # yield: the account's to whatever the account runs, the machine's to what
   # every account runs, at the builds' weight. Past the ceiling the kernel
   # kills in the unit, and systemd's default then stops the whole unit, a
-  # guard that was only waiting on a command among it.
+  # guard that was only waiting on a command among it. The account's high
+  # mark is held too, since at 128M its walks pushed the guard's own heap
+  # out to swap, and nothing else would see it drift back.
   disk-guard-stays-in-the-background =
     let
       inherit (workstation.config) systemd;
@@ -28,11 +30,13 @@
       user = (account workstation).systemd.user.services.disk-guard.Service;
     in
     holds "disk-guard-stays-in-the-background"
-      "A command overrunning the disk guard's memory would stop the guard, or a guard runs outside a background.slice at the builds' weight."
+      "A command overrunning the disk guard's memory would stop the guard, the account's guard has lost its memory marks, or a guard runs outside a background.slice at the builds' weight."
       (
         system.OOMPolicy == "continue"
         && user.OOMPolicy == "continue"
         && user.Slice == "background.slice"
+        && user.MemoryHigh == "256M"
+        && user.MemoryMax == "512M"
         && (system.Slice or null) == "background.slice"
         && (systemd.slices.background.sliceConfig.CPUWeight or null) == 10
       );
@@ -149,9 +153,10 @@
   # quest sharing nothing, and what it shares goes by age. The home node
   # is given no --state, so it keeps its state where the service manager's
   # %S says, ~/.local/state under the account's default state home, which
-  # is the folder the guard's literal names; one given a --state would
-  # fail here. That a node keeps its ledgers in its state's shared/ is
-  # mycelium's own, which only its tests can show.
+  # is the folder the guard's literal names; one given a --state, as two
+  # words or as --state=dir, would fail here. That a node keeps its
+  # ledgers in its state's shared/ is mycelium's own, which only its tests
+  # can show.
   disk-guard-reads-every-realms-ledgers =
     let
       words = unit: lib.splitString " " (toString unit.Service.ExecStart);
@@ -162,6 +167,13 @@
           at = lib.lists.findFirstIndex (word: word == "--state") null said;
         in
         if at == null then null else builtins.elemAt said (at + 1);
+      # The start is shell-quoted, and a word holding `=` arrives quoted,
+      # so the whole start is searched rather than each word's head.
+      givenInOne = unit: lib.hasInfix "--state=" (toString unit.Service.ExecStart);
+      # A start quoted as the node's is, for each reading above to be seen
+      # finding a state, since the real nodes give it them in no word: a
+      # reading that could never find one passed here before.
+      started = said: { Service.ExecStart = lib.escapeShellArgs said; };
       joined = account (bareNixos [
         self.nixosModules.workstation
         {
@@ -183,6 +195,17 @@
         && builtins.head shared == "/home/someone/.local/state/mycelium/shared"
         && stateOf home == null
         && builtins.elem "%S/mycelium" (words home)
+        && !(givenInOne home)
+        && givenInOne (started [
+          "node"
+          "--state=/elsewhere"
+        ])
+        &&
+          stateOf (started [
+            "node"
+            "--state"
+            "/elsewhere"
+          ]) == "/elsewhere"
         && further != null
         && builtins.elemAt shared 1 == "${further}/shared"
         && alone == [ (builtins.head shared) ]

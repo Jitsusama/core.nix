@@ -67,7 +67,7 @@ Provider {
 
     // Whether the launcher shows; the next opening reads them again, as
     // they may have changed since.
-    readonly property bool showing: launcher?.open ?? false
+    readonly property bool showing: launcherOpen
 
     onShowingChanged: {
         if (!showing)
