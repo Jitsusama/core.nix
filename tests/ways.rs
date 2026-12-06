@@ -629,3 +629,78 @@ fn ways_cross_no_link_between_machines_that_are_neither_kin_nor_both_workers() {
         "a way is kept from a machine that neither made this one nor is a worker beside it"
     );
 }
+
+// A room whose own way is held is taken at its word for a name none
+// is held for. Where the machine that made this one says no way of
+// its own that name is free, so a room that said a way under it, with
+// a key of its own, was let in as the maker by whatever reads the
+// ways. The maker's way is its own word over its own link, and no
+// other's (our council's second round, 5 December 2026).
+#[test]
+fn a_sibling_passes_on_no_way_to_the_machine_that_made_this_one() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let (_node, ways) = kestrel(home);
+    // skiff made kestrel, which keeps it as the one that did before
+    // it says a way to it; skiff says none of its own.
+    let maker = linked(home, "skiff", true);
+    assert_eq!(maker.ways(), [way("kestrel", "10.0.0.7")]);
+    let mut far = linked(home, "osprey", false);
+    far.declares_as_it_does("osprey");
+
+    let minute = SignedDuration::from_mins(1);
+    far.say(&saying(&[
+        (way("osprey", "192.0.2.8"), minute),
+        (way("skiff", "192.0.2.66"), minute),
+        (way("tern", "192.0.2.10"), minute),
+    ]));
+
+    // Kept in the order said, so the one before it was judged.
+    assert_eq!(
+        kept(home, &ways.join("tern")),
+        ("osprey".to_owned(), way("tern", "192.0.2.10")),
+        "a way a sibling passed on after its own is kept"
+    );
+    assert!(
+        !ways.join("skiff").exists(),
+        "a way to the machine that made this one is kept from a sibling"
+    );
+    let log = far.ended();
+    assert!(
+        log.contains("it is a way to skiff, the machine that made this one"),
+        "its log says nothing of the way let go: {log}"
+    );
+}
+
+// Which machine made this one is known once an end says it did. Until
+// then no way can be refused for naming it, so the log says, once a
+// link, that a way passed on was judged without it: a reading of the
+// log shows which rooms ran so (the owner's word, 5 December 2026).
+#[test]
+fn a_link_says_when_a_way_is_passed_on_with_no_maker_kept() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let (_node, ways) = kestrel(home);
+    let mut far = linked(home, "osprey", false);
+    far.declares_as_it_does("osprey");
+
+    let minute = SignedDuration::from_mins(1);
+    far.say(&saying(&[
+        (way("osprey", "192.0.2.8"), minute),
+        (way("tern", "192.0.2.10"), minute),
+        (way("skiff", "192.0.2.1"), minute),
+    ]));
+
+    assert_eq!(
+        kept(home, &ways.join("skiff")),
+        ("osprey".to_owned(), way("skiff", "192.0.2.1")),
+        "a way a sibling passed on after its own is kept"
+    );
+    let log = far.ended();
+    let said = log
+        .matches("no machine is kept as the one that made this one")
+        .count();
+    assert_eq!(said, 1, "its log says it other than once: {log}");
+}
