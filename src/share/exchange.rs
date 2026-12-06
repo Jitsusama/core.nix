@@ -950,21 +950,18 @@ impl Places {
     /// the maker until it is mended ([`Self::left_by_no_hand`]).
     /// Nothing makes that
     /// first of two as a hard link does: two that write over one
-    /// and read it again in the same instant may each be kept for
-    /// that link's life, and the record keeps the later. The log says
+    /// and read it again in the same instant may each be kept as
+    /// its link opens, and the record keeps the later, so the
+    /// other's link ends as it is next weighed. The log says
     /// which end is kept as its name is written, since any end a key
     /// proved can say the word.
     ///
     /// # Errors
     ///
     /// When the file can't be read or put in place, holds what names
-    /// no machine, or `other` is no name a machine is kept by
-    /// ([`sibling_name`]).
+    /// no machine, or names none while `other` is no name a machine
+    /// is kept by ([`sibling_name`]).
     fn made_by(&self, other: &str, proven: bool) -> io::Result<Maker> {
-        if !sibling_name(other) {
-            let unfit = format!("{other:?} is no name a machine is kept by");
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, unfit));
-        }
         let kept = self.state.join(MADE_BY);
         let kept_as = |maker: String| {
             if maker == other {
@@ -973,8 +970,15 @@ impl Places {
                 Maker::Another(maker)
             }
         };
+        // Read before the asking end's name is judged: a record that
+        // names a machine names another than any end whose name no
+        // machine is kept by, so it speaks against that one too.
         if let Some(maker) = self.maker()? {
             return Ok(kept_as(maker));
+        }
+        if !sibling_name(other) {
+            let unfit = format!("{other:?} is no name a machine is kept by");
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, unfit));
         }
         self.left_by_no_hand()?;
         if !proven {
@@ -2104,6 +2108,10 @@ pub struct Exchange {
     outbox_passed: BTreeMap<String, BTreeMap<String, State>>,
     /// Which end made the other's machine ([`Self::made`]).
     made: Made,
+    /// What the record of which machine made this one says of the
+    /// other end's word that it did ([`Self::made_by_another`]): the
+    /// record's word, which no hello says, so no caller sets it.
+    record: Record,
     /// How many looks this end took, so who was given what is looked
     /// at every [`GIVEN_LOOKED_EVERY`] of them.
     looks: u32,
@@ -2253,12 +2261,17 @@ pub enum Made {
     ByThisEnd,
     /// The other end made this machine, so what it names so is kept.
     ByTheOther,
-    /// The other end says it made this machine, whose record of that
-    /// names another: neither made the other, as [`Self::Neither`],
-    /// and the record speaks against that end's word
-    /// ([`Exchange::made_by_another`]). No hellos say this: the
-    /// record does ([`Exchange::made`]).
-    ByAnother,
+}
+
+/// What a machine's record of which machine made it says of the
+/// other end's word that it did ([`Exchange::made`]).
+#[derive(Debug, Clone, Copy)]
+enum Record {
+    /// Nothing against it: that end never said so, or the record
+    /// names it, names none or can't be read.
+    Silent,
+    /// The record names another machine.
+    Against,
 }
 
 /// Whether `name` can be a machine's, as a hostname is: letters, digits,
@@ -2650,6 +2663,7 @@ impl Exchange {
             outbox_failed: BTreeMap::new(),
             outbox_passed: BTreeMap::new(),
             made: Made::Neither,
+            record: Record::Silent,
             looks: 0,
             given_said: (false, false),
             judge: None,
@@ -2786,7 +2800,7 @@ impl Exchange {
     /// does any record of an end that never said so.
     #[must_use]
     pub const fn made_by_another(&self) -> bool {
-        matches!(self.made, Made::ByAnother)
+        matches!(self.record, Record::Against)
     }
 
     /// This end's talk where `judge` says which machine reaches which
@@ -2823,6 +2837,7 @@ impl Exchange {
     #[must_use]
     pub fn made(mut self, made: Made, proven: bool) -> Self {
         self.made = made;
+        self.record = Record::Silent;
         if made != Made::ByTheOther {
             return self;
         }
@@ -2846,7 +2861,8 @@ impl Exchange {
                      machines given its quests, as the first end that said so",
                     self.other
                 );
-                self.made = Made::ByAnother;
+                self.made = Made::Neither;
+                self.record = Record::Against;
             }
             Err(error) => {
                 said!(
@@ -26387,6 +26403,44 @@ mod tests {
             Maker::Another("kestrel".to_owned()),
             "a name with a newline after it is the machine kept"
         );
+    }
+
+    // Council 20261206T054319627-000037, 6 December 2026: an end
+    // whose name no machine is kept by was refused before the record
+    // was read, so against a record that names a machine it read as
+    // one whose maker can't be told, and its word that it made this
+    // machine stood.
+    #[test]
+    fn a_record_that_names_a_machine_speaks_against_an_end_of_an_unfit_name() {
+        let skiff = Machine::new("skiff");
+        for unfit in ["tern_2", "@tern", "-tern", "tern.example"] {
+            assert!(
+                !sibling_name(unfit),
+                "{unfit} is no name a machine is kept by"
+            );
+            let unkept = skiff.places.made_by(unfit, true);
+            let refused =
+                (unkept.as_ref()).is_err_and(|why| why.kind() == io::ErrorKind::InvalidInput);
+            assert!(
+                refused && !skiff.places.state.join(MADE_BY).exists(),
+                "{unfit}: where no record names a machine it is kept as none: {unkept:?}"
+            );
+        }
+        fs::create_dir_all(&skiff.places.state).expect("its state");
+        fs::write(skiff.places.state.join(MADE_BY), "kestrel").expect("its maker kept");
+        let unfit = [
+            ("tern_2", false),
+            ("@tern", true),
+            ("-tern", false),
+            ("tern.example", true),
+        ];
+        for (unfit, proven) in unfit {
+            assert_eq!(
+                skiff.places.made_by(unfit, proven).ok(),
+                Some(Maker::Another("kestrel".to_owned())),
+                "{unfit}: the record names kestrel, another than any end of that name"
+            );
+        }
     }
 
     // The same finding: where no maker is kept, any end whose hello
