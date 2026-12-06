@@ -354,11 +354,11 @@ mod tests {
         let _ = fs::remove_dir_all(root);
     }
 
-    // Asking whether a way stands takes its file's lock where nobody
+    // Asking whether a way stands takes a lock on its file where nobody
     // holds it. A lock is the open file's, so a run forked in that
     // moment holds a copy of it until it execs: an ask that let go only
-    // by closing would leave a way its relay left reading as standing to
-    // the next to ask. The copy here stands for that run.
+    // by closing would leave the file held until then, whatever came to
+    // lock it. The copy here stands for that run.
     #[test]
     fn a_way_asked_while_unheld_is_left_so_though_a_copy_stays_open() {
         let root = scratch("asked-unheld");
@@ -369,10 +369,29 @@ mod tests {
         drop(asked);
         let next = fs::File::open(root.join("left")).expect("the way, opened");
         assert!(
-            !stands(&next),
-            "an ask of a way left unlocked left it standing to the next"
+            next.try_lock().is_ok(),
+            "an ask of a way nobody holds left it held to the next to lock it"
         );
         drop((next, copy));
+        let _ = fs::remove_dir_all(root);
+    }
+
+    // Round 000098: two runs reading their ways at once each ask of the
+    // same file, and an ask that took the lock as a relay does read as
+    // the relay to the other. An ask only looks, so one beside it reads
+    // the way as left.
+    #[test]
+    fn a_way_another_only_asks_of_does_not_stand() {
+        let root = scratch("asked-beside");
+        fs::write(root.join("left"), "127.0.0.1:1\n").expect("a way");
+        let beside = fs::File::open(root.join("left")).expect("the way, opened");
+        beside.try_lock_shared().expect("the way, asked of beside");
+        let asked = fs::File::open(root.join("left")).expect("the way, opened");
+        assert!(
+            !stands(&asked),
+            "a way another was only asking of stood, as though its relay ran"
+        );
+        drop((asked, beside));
         let _ = fs::remove_dir_all(root);
     }
 
