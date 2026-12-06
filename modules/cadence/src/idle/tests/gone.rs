@@ -24,9 +24,26 @@ fn unlisted(told: &mut Told, at: &[i64]) {
 /// What a tick at `now` keeps of `sessions` when the presence file of
 /// `torn` is there and can't be read.
 fn seen_but(told: &mut Told, sessions: &[Quiet], torn: &str, now: i64) {
+    seen_but_each(told, sessions, &[torn], now);
+}
+
+/// The same, the presence file of each of `torn` there and unreadable.
+fn seen_but_each(told: &mut Told, sessions: &[Quiet], torn: &[&str], now: i64) {
     reread(told);
-    told.blind.sessions.insert(torn.to_owned());
+    told.blind
+        .sessions
+        .extend(torn.iter().copied().map(str::to_owned));
     watch(sessions, told, now);
+}
+
+/// A wake, for a session a case keeps beside the one it hears of.
+fn woken() -> Woken {
+    Woken {
+        since: NOW,
+        at: NOW,
+        next: "x".into(),
+        to_quest: None,
+    }
 }
 
 /// What the journal is told as a stretch of ticks that can't list the
@@ -387,6 +404,97 @@ fn each_stretch_a_kept_presence_cant_be_read_is_said_as_it_begins_and_once_a_day
 }
 
 #[test]
+fn a_presence_gone_unreadable_inside_a_stretch_already_said_is_said_then_and_once() {
+    // One file unreadable for good kept the stretch open, and every
+    // presence that stopped reading inside it was said at its next
+    // day, dated to the first file's tick.
+    let mut told = Told::default();
+    hearing(&mut told, &stepped_from(NOW - IDLE_FOR));
+    let from = NOW + 3600;
+    let said = told.notes.len();
+    seen_but(&mut told, &[], "s-1", from);
+    told.woken.insert("s-2".into(), woken());
+    seen_but_each(&mut told, &[], &["s-1", "s-2"], from + 300);
+    // The second is kept no longer, a third is, and then the second
+    // is kept again: said once in this stretch, it waits for the day.
+    let second = told.woken.remove("s-2").expect("the second's wake");
+    told.woken.insert("s-3".into(), woken());
+    seen_but_each(&mut told, &[], &["s-1", "s-3"], from + 600);
+    told.woken.insert("s-2".into(), second);
+    seen_but_each(&mut told, &[], &["s-1", "s-2", "s-3"], from + 900);
+    let since: Vec<&str> = told.notes.iter().skip(said).map(String::as_str).collect();
+    assert_eq!(
+        (told.woken.len(), told.unreadable, since),
+        (
+            3,
+            Some((from, from + 600)),
+            vec![
+                CANT_READ,
+                "cadence: a presence still can't be read for 2 kept in idle.json (s-2, s-1; \
+                 the first 1 not said before), 0 h after the first tick that couldn't read \
+                 one, so what is kept of each is still left as found.",
+                "cadence: a presence still can't be read for 2 kept in idle.json (s-3, s-1; \
+                 the first 1 not said before), 0 h after the first tick that couldn't read \
+                 one, so what is kept of each is still left as found."
+            ]
+        ),
+        "a presence that went unreadable beside one already said wasn't said at that \
+         tick, the new one first, or was said twice in one day of the stretch"
+    );
+}
+
+#[test]
+fn a_tick_that_cant_list_the_folder_leaves_an_unreadable_stretch_as_found() {
+    // Ended by a tick that couldn't look, the stretch was said as
+    // begun again at each tick after one, as often as a folder came
+    // and went.
+    let mut told = Told::default();
+    hearing(&mut told, &stepped_from(NOW - IDLE_FOR));
+    let from = NOW + 3600;
+    let said = told.notes.len();
+    seen_but(&mut told, &[other()], "s-1", from);
+    unlisted(&mut told, &[from + 300]);
+    let through = told.unreadable;
+    seen_but(&mut told, &[other()], "s-1", from + 600);
+    let read = told
+        .notes
+        .iter()
+        .skip(said)
+        .filter(|note| note.contains("can't be read"))
+        .count();
+    assert_eq!(
+        (through, told.unreadable, read),
+        (Some((from, from)), Some((from, from)), 1),
+        "a tick that couldn't list the folder ended the stretch of a presence that \
+         can't be read, or the tick after said it anew"
+    );
+}
+
+#[test]
+fn an_unreadable_note_names_eight_plainly_and_counts_the_rest() {
+    // The names are another's words: a session id a presence gave,
+    // matched by a file's name.
+    let mut told = Told::default();
+    let mut torn: Vec<String> = (0..9).map(|n| format!("g-{n}")).collect();
+    torn.push("g\n9".to_owned());
+    for session in &torn {
+        told.woken.insert(session.clone(), woken());
+    }
+    let each: Vec<&str> = torn.iter().map(String::as_str).collect();
+    seen_but_each(&mut told, &[], &each, NOW + 300);
+    assert_eq!(
+        told.notes,
+        [
+            "cadence: a presence that is there can't be read for 10 kept in idle.json (one \
+             named oddly, g-0, g-1, g-2, g-3, g-4, g-5, g-6 and 2 more), so what is kept \
+             of each is left as found while its file stays unreadable."
+        ],
+        "a note of ten unreadable presences didn't count ten, name eight plainly and \
+         count two more"
+    );
+}
+
+#[test]
 fn a_listing_cut_short_beside_sessions_it_read_counts_nobody_unread() {
     // The listing failed part-way, having read another session: judged
     // blind only where it read none, such a tick counted the rest
@@ -483,12 +591,13 @@ fn each_stretch_the_folder_cant_be_listed_is_said_as_it_begins_and_once_a_day() 
 fn a_count_kept_in_another_shape_is_left_out_and_empties_nothing_beside_it() {
     let odd = Told::kept(
         br#"{"woken": {"s-9": {"since": 1, "at": 2, "next": "x"}}, "unlisted": "soon",
+            "unreadable": "soon", "unreadable_said": {"s-9": 4},
             "missed": {"s-1": "x", "s-2": 7}, "unread": [3]}"#,
     );
     assert_eq!(
         (
             odd.woken.len(),
-            odd.unlisted,
+            (odd.unlisted, odd.unreadable, odd.unreadable_said.len()),
             odd.missed,
             odd.unread.len(),
             odd.lost,
@@ -496,7 +605,7 @@ fn a_count_kept_in_another_shape_is_left_out_and_empties_nothing_beside_it() {
         ),
         (
             1,
-            None,
+            (None, None, 0),
             BTreeMap::from([("s-2".to_owned(), 7)]),
             0,
             false,
@@ -533,15 +642,9 @@ fn a_count_kept_in_another_shape_is_left_out_and_empties_nothing_beside_it() {
 
 #[test]
 fn a_note_names_eight_sessions_and_counts_the_rest_and_cuts_a_long_why() {
-    let woken = Woken {
-        since: NOW,
-        at: NOW,
-        next: "x".into(),
-        to_quest: None,
-    };
     let mut told = Told::default();
     for n in 0..10 {
-        told.woken.insert(format!("g-{n}"), woken.clone());
+        told.woken.insert(format!("g-{n}"), woken());
     }
     seen(&mut told, &[other()], NOW + 300);
     seen(&mut told, &[other()], NOW + 600);
@@ -556,7 +659,7 @@ fn a_note_names_eight_sessions_and_counts_the_rest_and_cuts_a_long_why() {
     // Why the folder couldn't be listed, and why idle.json couldn't
     // be read, are another's words: two hundred characters of them.
     let mut told = Told::default();
-    told.woken.insert("g-0".into(), woken);
+    told.woken.insert("g-0".into(), woken());
     told.blind.folder = Some("x".repeat(300));
     watch(&[], &mut told, NOW);
     let unread = Told::kept(format!("{{\"spells\": \"{}\"}}", "y".repeat(300)).as_bytes());

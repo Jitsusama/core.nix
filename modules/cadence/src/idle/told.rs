@@ -280,13 +280,22 @@ fn seconds<'de, D: Deserializer<'de>>(from: D) -> Result<BTreeMap<String, i64>, 
         .collect())
 }
 
-/// Reads the stretch of ticks that couldn't list the presence folder,
-/// or none where it is of another shape than two whole numbers of
-/// seconds: lost, the journal is told once more of a folder it was
-/// told of, where read strictly it emptied all that is kept beside it.
+/// Reads a stretch of ticks that couldn't list the presence folder, or
+/// couldn't read a kept session's presence, or none where it is of
+/// another shape than two whole numbers of seconds: lost, the journal
+/// is told once more of what it was told of, where read strictly it
+/// emptied all that is kept beside it.
 fn stretch<'de, D: Deserializer<'de>>(from: D) -> Result<Option<(i64, i64)>, D::Error> {
     let read = serde_json::Value::deserialize(from)?;
     Ok(<(i64, i64)>::deserialize(read).ok())
+}
+
+/// Reads the sessions a line named, or none where they are of another
+/// shape than a list of names: lost, each is named once more, where
+/// read strictly they emptied all that is kept beside them.
+fn names<'de, D: Deserializer<'de>>(from: D) -> Result<BTreeSet<String>, D::Error> {
+    let read = serde_json::Value::deserialize(from)?;
+    Ok(BTreeSet::deserialize(read).unwrap_or_default())
 }
 
 /// The spells already told and steps already woken to, by session, so
@@ -354,6 +363,18 @@ pub struct Told {
         skip_serializing_if = "Option::is_none"
     )]
     pub unreadable: Option<(i64, i64)>,
+    /// The sessions that stretch's lines spoke of, from the one that
+    /// began it or its last daily one on, so one whose presence goes
+    /// unreadable beside them is said at that tick and once, not at
+    /// the stretch's next day: one file unreadable for good kept the
+    /// stretch open, and a whole mesh that stopped reading inside it
+    /// was said a day late.
+    #[serde(
+        default,
+        deserialize_with = "names",
+        skip_serializing_if = "BTreeSet::is_empty"
+    )]
+    pub unreadable_said: BTreeSet<String>,
     /// What this tick couldn't look at, given by whoever listed the
     /// presences, and taken by `gone`: none, where nothing says so.
     #[serde(skip)]
@@ -572,7 +593,8 @@ impl Told {
     /// Keeps whether the tick at `now`, which listed the presence
     /// folder, found the presence of any of `held`, sessions kept here,
     /// there and unreadable, and tells the journal of a stretch of such
-    /// ticks as it begins and once a day it lasts, naming them. Held
+    /// ticks as it begins, once a day it lasts and at any tick that
+    /// finds one the last line didn't speak of, naming those first. Held
     /// and never said, a mesh whose every presence stopped reading went
     /// quiet, where a tick that read none once said so, and one file
     /// unreadable for good kept its session's wake with no line to
@@ -581,25 +603,44 @@ impl Told {
     fn cant_read(&mut self, held: &[String], now: i64) {
         if held.is_empty() {
             self.unreadable = None;
+            self.unreadable_said.clear();
             return;
         }
-        let Some(since) = due_since(self.unreadable, now) else {
-            return;
+        let (fresh, said): (Vec<&String>, Vec<&String>) = held
+            .iter()
+            .partition(|session| !self.unreadable_said.contains(*session));
+        let (since, due) = match (due_since(self.unreadable, now), self.unreadable) {
+            (Some(since), _) => (since, true),
+            (None, Some((since, _))) if !fresh.is_empty() => (since.min(now), false),
+            (None, _) => return,
+        };
+        let count = held.len();
+        let each: Vec<&str> = fresh
+            .iter()
+            .chain(&said)
+            .map(|session| plain(session.as_str()))
+            .collect();
+        let names = named(&each);
+        let whom = if fresh.is_empty() || since == now {
+            format!("({names})")
+        } else {
+            format!("({names}; the first {} not said before)", fresh.len())
         };
         self.unreadable = Some((since, now));
-        let count = held.len();
-        let each: Vec<&str> = held.iter().map(|session| plain(session)).collect();
-        let names = named(&each);
+        if due {
+            self.unreadable_said.clear();
+        }
+        self.unreadable_said.extend(held.iter().cloned());
         self.notes.push(if since == now {
             format!(
                 "cadence: a presence that is there can't be read for {count} kept in \
-                 idle.json ({names}), so what is kept of each is left as found while its \
+                 idle.json {whom}, so what is kept of each is left as found while its \
                  file stays unreadable."
             )
         } else {
             format!(
                 "cadence: a presence still can't be read for {count} kept in idle.json \
-                 ({names}), {} h after the first tick that couldn't read one, so what is \
+                 {whom}, {} h after the first tick that couldn't read one, so what is \
                  kept of each is still left as found.",
                 now.saturating_sub(since) / 3600
             )

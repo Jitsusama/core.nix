@@ -403,7 +403,8 @@ pub fn wake(mesh: &Mesh, config: &Path, logs: &Path, quests: &Path, folder: &Pat
 /// While `paused`, it only keeps what it saw, sending nothing. What it
 /// forgot of what an orchestrator heard, each line it withheld for
 /// what one heard, what it couldn't read of `idle.json`, a presence
-/// folder it couldn't list (see `Told::gone`), and each session whose
+/// folder it couldn't list and each kept session's presence it
+/// couldn't read (see `Told::gone`), and each session whose
 /// running note holds entries it reads as no work (see `jobs`), is
 /// given to `journal`, being in no line it sends.
 ///
