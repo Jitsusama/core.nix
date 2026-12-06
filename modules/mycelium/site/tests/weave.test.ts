@@ -39,6 +39,41 @@ it("a cell hangs from the cell that made it, a start said ahead of a split", () 
   assert.deepEqual(weave.alone, []);
 });
 
+// A split is the word of the cell that says it, so it moves that cell
+// and no other: GULL01 stands by TERN01 through their talk, and TERN01
+// saying it split from GULL01 doesn't put GULL01 out from under it.
+it("a cell saying it split from one that stands by it unseats nothing", () => {
+  const cells = ["TERN01", "GULL01", "SKIFF1"];
+  const ties = [tie("TERN01", "GULL01", 3), tie("TERN01", "SKIFF1", 2)];
+  const weave = weaveOf(cells, [{ cell: "TERN01", by: "GULL01", split: true as const }], ties);
+  assert.deepEqual(stemsOf(weave.stems), {
+    GULL01: { from: "TERN01", by: "talks", strength: 3, most: true },
+    SKIFF1: { from: "TERN01", by: "talks", strength: 2, most: true },
+  });
+  assert.deepEqual(weave.roots, ["TERN01"]);
+});
+
+it("a cell that split from another hangs from it in place of the cell it talks with most", () => {
+  const cells = ["OSPREY", "TERN01", "GULL01"];
+  const ties = [tie("OSPREY", "TERN01", 3), tie("OSPREY", "GULL01", 2)];
+  const weave = weaveOf(cells, [{ cell: "TERN01", by: "GULL01", split: true as const }], ties);
+  assert.deepEqual(stemsOf(weave.stems), {
+    GULL01: { from: "OSPREY", by: "talks", strength: 2, most: true },
+    TERN01: { from: "GULL01", by: "split" },
+  });
+});
+
+it("of two cells that each say they split from the other, the same one hangs however told", () => {
+  const split = [
+    { cell: "TERN01", by: "GULL01", split: true as const },
+    { cell: "GULL01", by: "TERN01", split: true as const },
+  ];
+  for (const made of [split, [...split].reverse()]) {
+    const weave = weaveOf(["TERN01", "GULL01"], made, []);
+    assert.deepEqual(stemsOf(weave.stems), { GULL01: { from: "TERN01", by: "split" } });
+  }
+});
+
 it("a maker that isn't drawn, a cell said to have made itself and a loop hang nothing", () => {
   const made = [
     { cell: "TERN01", by: "ENDED1" },

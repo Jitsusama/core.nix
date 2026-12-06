@@ -1,12 +1,13 @@
 # shellcheck shell=bash
 # Checks mycelium-map-check, given as $1, built on a stand-in for its browser
 # test that records what was beside the test and what had been said on the
-# way when it was opened. Before the browser opens, it says what the kept
-# reading found and when, here rather than in UTC, with the day when it
-# wasn't today, then that it's looking again; it keeps each answer whole; it
-# hands pytest the test alone in a folder of its own; as JSON it says nothing
-# on the way; a kept file no reading writes, or none, says only that it's
-# looking; and with no home at all it still answers.
+# way when it was opened, and answers as the layout by quest does. Before
+# the browser opens, it says what the kept reading found and when, here
+# rather than in UTC, with the day when it wasn't today, then that it's
+# looking again; it keeps each answer whole; it hands pytest the test alone
+# in a folder of its own; as JSON it says nothing on the way; a kept file no
+# reading writes, or none, says only that it's looking; and with no home at
+# all it still answers. Its answer says which layout judged the map.
 set -o errexit -o nounset -o pipefail
 
 check=$1
@@ -31,7 +32,7 @@ opens() {
 printf '%s' '{"at":"2026-01-02T13:05:22.164Z","cells":5,"count":2,"failures":[]}' > "${kept}"
 opens "At 08:05 on 2 January the map missed 2 of 5 cells."$'\n'"${looking}" \
   "it didn't say the last answer, here and with its day, then that it's looking"
-[[ $(< out) == "The map reaches all 3 cells." ]] || {
+[[ $(< out) == "The map, laid out by quest, reaches all 3 cells." ]] || {
   echo "its answer was: $(< out)" >&2
   exit 1
 }
@@ -78,7 +79,7 @@ env -u XDG_STATE_HOME -u HOME "${check}" > out 2> err || {
   echo "with no home, it broke: $(< err)" >&2
   exit 1
 }
-[[ $(< out) == "The map reaches all 3 cells." ]] || {
+[[ $(< out) == "The map, laid out by quest, reaches all 3 cells." ]] || {
   echo "with no home it said: $(< out)" >&2
   exit 1
 }

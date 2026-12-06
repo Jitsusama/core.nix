@@ -723,9 +723,19 @@ def talking_served(tmp_path: Path) -> Iterator[Served]:
     stand_in.leave()
 
 
+# The address the machine's own check opens (live-reach-test.py), read out
+# of that file: it runs only against a live machine, so these tests open
+# the very address it does, and one that stopped asking for the layout by
+# quest would fail the cases below that only that layout can say.
+LIVE_ASKS = re.search(
+    r'page\.goto\(f"\{ROOT\}([^"]+)"\)', Path(__file__).with_name("live-reach-test.py").read_text()
+)
+
+
 def reach(browser: Browser, root: str, timeout: int = PACE_MS) -> dict[str, Any]:
-    """Say what the map opened with `?reach` says of whether it reaches every cell."""
-    opened = Opened(browser, f"{root}mycelium/?reach&by=quests", SIZES[-1], "dark")
+    """Say what the map opened as the machine's check opens it says of its reach."""
+    assert LIVE_ASKS, "the machine's check opens no address these tests can read"
+    opened = Opened(browser, f"{root}{LIVE_ASKS[1]}", SIZES[-1], "dark")
     expect(opened.page.locator("html"), "the map never said its reach").to_have_attribute(
         "data-reach", re.compile("."), timeout=timeout
     )
@@ -733,6 +743,7 @@ def reach(browser: Browser, root: str, timeout: int = PACE_MS) -> dict[str, Any]
         opened.page.locator("html").get_attribute("data-reach") or "{}"
     )
     opened.close()
+    assert said.get("by") == "quests", f"the map answered for its layout by {said.get('by')}"
     return said
 
 
@@ -4926,6 +4937,13 @@ EACH_CELL_PLACED = """() => Object.fromEntries(
     return [mark.dataset.key, [Math.round(x), Math.round(y)]];
   }),
 )"""
+# Where each cell's mark is on the map itself, by its key: its seat, which
+# no pan, zoom or line of the page above the map moves.
+EACH_CELL_SEATED = """() => Object.fromEntries(
+  [...document.querySelectorAll('#world circle.cell.m-hit')].map((mark) => {
+    return [mark.dataset.key, [mark.getAttribute('cx'), mark.getAttribute('cy')]];
+  }),
+)"""
 
 
 def tie(one: str, other: str, strength: float) -> dict[str, object]:
@@ -5060,6 +5078,19 @@ def laid_out(page: Page, talk: int = len(TALKING)) -> dict[str, list[int]]:
     return where
 
 
+def seats(page: Page, made: int = len(MADE_BY), talk: int | None = None) -> dict[str, list[str]]:
+    """Say each cell's seat on the map, once it has drawn `made` made lines and `talk` arcs.
+
+    A seat is read off the map itself, so two pages are compared by where
+    their cells sit and not by where their views or their words left them.
+    """
+    arcs = "" if talk is None else f" && p.talk === {talk}"
+    page.wait_for_function(f"(p => p.made === {made}{arcs})({PAINTED})", timeout=PACE_MS)
+    page.wait_for_timeout(REDRAWN_MS)
+    where: dict[str, list[str]] = page.evaluate(EACH_CELL_SEATED)
+    return where
+
+
 # The map draws once the cells and either the messages or the ties have
 # answered, so which a load hears first is the sockets' to say. A ground's
 # cells take its seats oldest first, and a cell that came to a ground a
@@ -5071,7 +5102,7 @@ def test_ties_heard_late_seat_each_cell_where_ties_heard_at_once_do(
     first, second, node = seated
     at_once = Opened(browser, f"{first}mycelium/", SIZES[-1], "dark")
     try:
-        heard_at_once = laid_out(at_once.page, len(SEATED_BY_TALK))
+        heard_at_once = seats(at_once.page, talk=len(SEATED_BY_TALK))
     finally:
         at_once.close()
     assert len(heard_at_once) == CELLS, f"the map placed {len(heard_at_once)} of {CELLS} cells"
@@ -5080,10 +5111,125 @@ def test_ties_heard_late_seat_each_cell_where_ties_heard_at_once_do(
         the_map_counts(late.page, COUNTED, "the map didn't draw before the ties were heard")
         late.page.wait_for_timeout(REDRAWN_MS)
         node.answer("tie")
-        heard_late = laid_out(late.page, len(SEATED_BY_TALK))
+        heard_late = seats(late.page, talk=len(SEATED_BY_TALK))
     finally:
         late.close()
     assert heard_late == heard_at_once, "which socket answered first seated a cell"
+
+
+# The oldest cell, which a forage says split from TERN01, a cell that made
+# a younger one: it stands by SKIFF1 through talk until that is heard.
+SPLIT_CELL, SPLIT_FROM = "HERON2", "TERN01"
+
+
+def split_and_talking() -> dict[str, list[dict[str, object]]]:
+    """Give the realm with SEATED_BY_TALK and a forage saying SPLIT_CELL split from SPLIT_FROM."""
+    heard = int(datetime.now(UTC).timestamp() * 1000)
+    lineage = {"started_by": None, "split_from": SPLIT_FROM, "parent": None}
+    forage = {"key": f"forage:{SPLIT_CELL}", "kind": "forage", "heard": heard, "cell": SPLIT_CELL}
+    return {**made_and_talking(talk=SEATED_BY_TALK), "forage": [{**forage, "lineage": lineage}]}
+
+
+@pytest.fixture
+def split_late(tmp_path: Path) -> Iterator[tuple[str, str, StandIn]]:
+    """Serve the realm with a split twice, as `seated` does, the second holding its forages back.
+
+    A real node serves forages, so a visit there hears who talks with whom
+    and who split from whom apart, in either order.
+    """
+    at_once = StandIn(tmp_path / "split-at-once.sock", "node", split_and_talking())
+    late = StandIn(tmp_path / "split-late.sock", "node", split_and_talking())
+    at_once.start().withhold("message")
+    late.start().withhold("forage")
+    folders = [tmp_path / "split-heard-at-once", tmp_path / "split-heard-late"]
+    for folder in folders:
+        folder.mkdir()
+    try:
+        for first, _ in serve(folders[0], at_once):
+            for second, _ in serve(folders[1], late):
+                yield first, second, late
+    finally:
+        at_once.leave()
+        late.leave()
+
+
+# The other socket a first drawing doesn't wait on: the forages, which say
+# who split from whom. A split is a made line and a seat in the ground of
+# the cell split from, heard late as heard at once.
+def test_a_split_heard_late_seats_and_joins_each_cell_as_one_heard_at_once_does(
+    browser: Browser, split_late: tuple[str, str, StandIn]
+) -> None:
+    first, second, node = split_late
+    joined = len(MADE_BY) + 1
+    at_once = Opened(browser, f"{first}mycelium/", SIZES[-1], "dark")
+    try:
+        heard_at_once = seats(at_once.page, made=joined)
+    finally:
+        at_once.close()
+    assert len(heard_at_once) == CELLS, f"the map placed {len(heard_at_once)} of {CELLS} cells"
+    late = Opened(browser, f"{second}mycelium/", SIZES[-1], "dark")
+    try:
+        before = seats(late.page, talk=len(SEATED_BY_TALK))
+        node.answer("forage")
+        heard_late = seats(late.page, made=joined)
+        dashed = late.page.evaluate(f"{PAINTED}.split")
+    finally:
+        late.close()
+    key = f"c:{SPLIT_CELL}"
+    assert before[key] != heard_late[key], "the split moved its cell to no other ground"
+    assert dashed == 1, f"{dashed} lines were drawn as a split's, where one cell says it split"
+    assert heard_late == heard_at_once, "which socket answered first seated a cell"
+
+
+# A cell that stands by another through talk and is then said to have been
+# made by it stands where it stood: only the line between them changes, to
+# a made line, and a reading that moves no cell still draws it.
+def test_a_cell_made_by_the_cell_it_stood_by_through_talk_gains_its_made_line(
+    browser: Browser, made_served: Served, made_node: StandIn
+) -> None:
+    root, _ = made_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        before = seats(page, talk=len(TALKING))
+        made: dict[str, object] = {"key": "cell:HERON2", "started_by": "HERON1"}
+        made["started_by_from"] = "book"
+        made_node.tell("cell", changed=[made])
+        after = seats(page, made=len(MADE_BY) + 1)
+        assert after == before, "a cell moved though it stands by the cell it stood by"
+        made_node.tell("cell", changed=[{**made, "started_by": None, "started_by_from": None}])
+        seats(page, made=len(MADE_BY))
+    finally:
+        opened.close()
+
+
+# How far a mark brought to the middle again may sit from where it was,
+# in pixels: a place is rounded to one, on each side.
+NEAR_PX = 2
+
+
+# A link to a cell brings the view close up on it, and the view follows
+# nothing after. The reading that first says who talks with whom seats
+# the cell elsewhere, and the view is brought to it again.
+def test_a_cell_opened_by_its_address_stays_in_view_when_late_ties_seat_it_elsewhere(
+    browser: Browser, tied_late: tuple[Served, StandIn]
+) -> None:
+    (root, _), node = tied_late
+    key = "c:HERON2"
+    opened = Opened(browser, f"{root}mycelium/#cell=HERON2", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        the_map_counts(page, COUNTED, "the map didn't draw before the ties were heard")
+        page.wait_for_timeout(REDRAWN_MS)
+        seat, shown = page.evaluate(EACH_CELL_SEATED)[key], page.evaluate(EACH_CELL_PLACED)[key]
+        node.answer("tie")
+        assert seats(page, talk=len(TALKING))[key] != seat, "the ties seated the cell where it sat"
+        still = page.evaluate(EACH_CELL_PLACED)[key]
+        assert all(abs(now - was) <= NEAR_PX for now, was in zip(still, shown, strict=True)), (
+            f"the cell was brought to {shown} and is at {still} once the ties seated it"
+        )
+    finally:
+        opened.close()
 
 
 # Told within one page, so both layouts come of one hearing of the realm:
@@ -5568,6 +5714,7 @@ def test_a_map_laid_out_by_its_cells_reaches_every_cell(
             "data-reach", re.compile(rf'"talk":{len(TALKING)}\b'), timeout=PACE_MS
         )
         said = json.loads(html.get_attribute("data-reach") or "{}")
+        assert said["by"] == "cells", f"the map answered for its layout by {said['by']}"
         assert said["cells"] == CELLS, f"the map reached {said['cells']} of {CELLS} cells"
         assert said["failures"] == [], f"a cell standing where it stands was missed: {said}"
     finally:

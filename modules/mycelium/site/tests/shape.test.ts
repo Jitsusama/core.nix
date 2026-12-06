@@ -54,6 +54,12 @@ it("changes with each thing the whole draw reads", () => {
     ["a cell's id", { ...READING, cells: [{ ...CELL, id: "c2" }] }, READS],
     ["a cell's address", { ...READING, cells: [{ ...CELL, address: "TERN02" }] }, READS],
     ["a cell asking", { ...READING, cells: [{ ...CELL, standing: "asks" }] }, READS],
+    [
+      "how a cell stands by another",
+      { ...READING, cells: [{ ...CELL, stem: { by: "made" } }] },
+      READS,
+    ],
+    ["how a head stands by another", { ...READING, hubs: [{ ...HUB, by: "made" }] }, READS],
     ["a cell's home", READING, { ...READS, home: () => "repo.osprey" }],
     ["a cell's network", READING, { ...READS, net: () => undefined }],
     ["a cell's place", READING, { ...READS, at: () => [10, 21] }],
