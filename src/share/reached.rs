@@ -1021,6 +1021,23 @@ mod tests {
             super::super::version::Version::default().changed_on("kestrel"),
             "a file the look hasn't seen counts as it will"
         );
+
+        // KP0L6A's row on the mend that lets a link's look pass over
+        // what it may not read, and a mutant of it that stood: whoever
+        // tells what reached a machine must have looked at all of the
+        // quest. By hand: with a wait passing over a path as a look
+        // does, or failing only at some, this leg fails.
+        let own = places.record(QUEST).join("attachments/own.txt");
+        put(own.clone(), "its own\n");
+        let Some(_shut) = super::super::tree::shut::Shut::at(&own) else {
+            return;
+        };
+        let refused = holds_here(&places, QUEST, "kestrel").expect_err("a path is kept from it");
+        assert!(
+            refused.kind() == io::ErrorKind::PermissionDenied
+                && refused.to_string().contains(&own.display().to_string()),
+            "a wait fails naming the path it may not read, and counts nothing: {refused}"
+        );
     }
 
     #[test]

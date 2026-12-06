@@ -166,20 +166,40 @@ impl Ledger {
         }
     }
 
+    /// Whether the ledger names one of `machines` in what letting it
+    /// go drops ([`Self::let_go`]): as sharing the quest or reading
+    /// it, or by a copy it was sent ([`Ledger::sent`]) or one it said
+    /// it held ([`Ledger::held_by`]). The bytes it wrote
+    /// ([`Ledger::written`]) name none, since they stay.
+    #[must_use]
+    pub fn names_one_of(&self, machines: &BTreeSet<String>) -> bool {
+        let named = self.theirs.keys().chain(self.read.keys());
+        let mut named = named.chain(self.sent.keys()).chain(self.held_by.keys());
+        named.any(|machine| machines.contains(machine))
+    }
+
     /// Lets go of `machines`, which the realm has let go of for good, as
     /// sharing the quest or reading it, with the copies each was sent
-    /// ([`Ledger::sent`]), then forgets each file deleted that every
-    /// machine left holds deleted. Answers whether any was named.
+    /// ([`Ledger::sent`]) and those each said it held
+    /// ([`Ledger::held_by`]), so a machine that takes a name let go
+    /// starts with none of them, then forgets each file deleted that
+    /// every machine left holds deleted. The bytes each wrote
+    /// ([`Ledger::written`]) stay, as the files do: they say a README
+    /// is a worker's word, which no machine is given a quest through,
+    /// and they count against what a machine of that name may write,
+    /// so letting a name go and linking again buys no room. Answers
+    /// whether any was named ([`Self::names_one_of`]).
     pub fn let_go(&mut self, machines: &BTreeSet<String>) -> bool {
-        let named = self.theirs.len() + self.read.len() + self.sent.len();
+        if !self.names_one_of(machines) {
+            return false;
+        }
         self.theirs.retain(|machine, _| !machines.contains(machine));
         self.read.retain(|machine, _| !machines.contains(machine));
         self.sent.retain(|machine, _| !machines.contains(machine));
+        self.held_by
+            .retain(|machine, _| !machines.contains(machine));
         self.readme_alone
             .retain(|machine| !machines.contains(machine));
-        if self.theirs.len() + self.read.len() + self.sent.len() == named {
-            return false;
-        }
         let deleted: Vec<String> = self
             .files
             .iter()
@@ -530,6 +550,86 @@ mod tests {
         assert!(
             !ledger.files.contains_key(KEY),
             "what only tern lacked is forgotten"
+        );
+    }
+
+    // HBZALA's row R-ledger-keeps-let-go-workers: a worker let go for
+    // good stayed in each ledger's record of what it held of this
+    // machine's copies and of the bytes it wrote, so a machine that
+    // took its name later had its writes judged by what another had
+    // built on. Council 000013 of 6 December: the bytes it wrote are
+    // another matter, since the files stand here still: they say a
+    // README is a worker's word, and count against what a machine of
+    // that name may write, so they stay.
+    #[test]
+    fn a_worker_let_go_for_good_leaves_what_it_held_and_keeps_what_it_wrote() {
+        const QUEST: &str = "QEST-20261013-AAAAAA";
+        let gone = BTreeSet::from(["tern".to_owned()]);
+        let held = |ledger: &mut Ledger, worker: &str| {
+            let held = ledger.held_by.entry(worker.to_owned()).or_default();
+            held.insert(KEY.to_owned(), "a hash".to_owned());
+        };
+        let wrote = |ledger: &mut Ledger, worker: &str| {
+            let wrote = ledger.written.entry(worker.to_owned()).or_default();
+            wrote.insert("plans/PLAN-20261115-AAAAAA.md".to_owned(), 7);
+        };
+
+        // By hand: with what it held kept of a worker let go, or what
+        // it wrote dropped, this leg fails.
+        let mut ledger = Ledger::default();
+        for worker in ["tern", "wren"] {
+            ledger.read_by(worker, BTreeMap::new());
+            held(&mut ledger, worker);
+            wrote(&mut ledger, worker);
+        }
+        assert!(ledger.let_go(&gone), "tern, named, is let go");
+        let named = |named: Vec<&String>| named.into_iter().cloned().collect::<Vec<_>>();
+        assert_eq!(
+            (
+                named(ledger.held_by.keys().collect()),
+                named(ledger.written.keys().collect())
+            ),
+            (
+                vec!["wren".to_owned()],
+                vec!["tern".to_owned(), "wren".to_owned()]
+            ),
+            "nothing tern held is kept, what it wrote is, and wren's are"
+        );
+
+        // By hand: with a worker named only by what it held passed
+        // over, or one named only by what it wrote held to be let
+        // go at each round, these legs fail.
+        let (mut built, mut written) = (Ledger::default(), Ledger::default());
+        held(&mut built, "tern");
+        wrote(&mut written, "tern");
+        assert!(
+            built.let_go(&gone) && built.held_by.is_empty(),
+            "a ledger naming it only by what it held lets it go"
+        );
+        assert!(
+            !written.let_go(&gone) && written.written.contains_key("tern"),
+            "one naming it only by what it wrote names none to let go"
+        );
+
+        // By hand: with a ledger looked at for those sharing or
+        // reading alone, this leg fails.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let ledgers = Ledgers::in_state(dir.path());
+        let mut kept = ledgers.hold(QUEST).expect("held");
+        held(&mut kept.ledger, "tern");
+        wrote(&mut kept.ledger, "tern");
+        kept.keep().expect("kept");
+        drop(kept);
+        let let_go = ledgers.let_go(&gone).expect("the quests are listed");
+        assert_eq!(
+            let_go.quests,
+            [QUEST],
+            "a ledger on disk naming it so is found"
+        );
+        let kept = ledgers.read(QUEST).expect("read");
+        assert!(
+            kept.held_by.is_empty() && kept.written.contains_key("tern"),
+            "and is kept without what it held, with what it wrote"
         );
     }
 }
