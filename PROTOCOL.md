@@ -4245,9 +4245,12 @@ the presence it carries as `heldAs`. A presence alone is its
 session's word, so it lets no hold go, and one on any other machine,
 or back on this one, is all the node sees of the session, so neither
 does it. One refused or back keeps its hold, as does a hold another
-session stands in here, running or parked, and one whose program
-runs: the look passes it over, and the end reads the hold again as
-it starts and keeps one whose record no longer says parked, or
+session stands in here, running or parked. Where carries of two
+sessions name one hold, the newest judges it alone, so a session
+carried on from it later and held nowhere yet keeps it. So does one
+whose program runs: the look passes it over, and the end reads the
+hold again as it starts and keeps one whose record no longer says
+parked, or
 beside which a wake stands, saying so; while that wake stands each
 look says both lines again. Only a wake not yet taken keeps a hold:
 its holder takes one within a second, its record says parked until

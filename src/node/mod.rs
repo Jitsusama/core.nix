@@ -6645,7 +6645,10 @@ impl<S: Store> Shared<S> {
     /// keeps it ([`held_on`]); one refused or back keeps its hold. So
     /// does a hold another session stands in here, since a hold
     /// outlives a conversation and the line names it as it was when
-    /// the carry was ordered, and one whose program runs: the look
+    /// the carry was ordered; for the same reason the newest carry
+    /// naming a hold judges it alone, so a session carried on from it
+    /// later and held nowhere yet keeps it. So does one whose program
+    /// runs: the look
     /// passes it over, and the end, run off the node's loop, reads it
     /// again and keeps one that no longer says parked or has a wake
     /// beside it (`hold::end::end_parked`). A look says each hold it
@@ -6661,8 +6664,13 @@ impl<S: Store> Shared<S> {
             return;
         }
         let sessions = self.lock().state.sessions();
+        let mut named = HashSet::new();
         for carry in settle::newest_each(self.carries_looked_at()) {
             let (id, to) = (carry.said("held"), carry.said("to"));
+            // Newest first, so a hold a later carry named is that one's.
+            if !named.insert(id.to_owned()) {
+                continue;
+            }
             let parked = holds.iter().any(|one| one.parked && one.id == id);
             let stood_in = sessions.iter().any(|one| {
                 stands(one) && one.machine == self.machine && one.held.as_deref() == Some(id)
