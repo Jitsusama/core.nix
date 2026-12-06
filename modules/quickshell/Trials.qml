@@ -8,6 +8,7 @@
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import "launcher/DrawerSaid.js" as DrawerSaid
 import "launcher/Presented.js" as Presented
 import "launcher/Stepped.js" as Stepped
 import "launcher/Thread.js" as Thread
@@ -173,10 +174,10 @@ Scope {
     // "as fast as thought"). `parts` says how much of it was the launcher
     // making it, what of that went on which (Trials.makingSplit), then
     // waiting for its frame to begin, then drawing it, its key quoted as the
-    // drawer's other lines are (Presented.drawerTook).
+    // drawer's other lines are, and past the bar what held it (DrawerSaid.took).
     function drawerTimed(key, drawn, parts) {
         if (Trials.felt(drawn))
-            console.info(Presented.drawerTook(key, drawn, parts,
+            console.info(DrawerSaid.took(key, drawn, parts,
                 Trials.makingSplit(parts.making, parts.split)));
     }
 

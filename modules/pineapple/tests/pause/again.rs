@@ -232,13 +232,28 @@ fn a_restart_takes_up_each_machines_wait_where_it_stood() {
         "so it isn't tried a minute on: {early:?}"
     );
 
+    let mut stepped_back = Carrier::kept(&state, failed - 1).expect("the waits are read");
     assert_eq!(
-        Carrier::kept(&state, failed - 1)
-            .expect("the waits are read")
-            .again_at("mac", Gift::Resume, C1),
+        stepped_back.again_at("mac", Gift::Resume, C1),
         Some(failed - 1 + AGAIN_MOST_MS),
         "a wait kept from later than the clock reads now, as after it stepped back, counts \
          from now and keeps its hour"
+    );
+    stepped_back.keep(&state).expect("the waits are kept");
+    assert_eq!(
+        Carrier::kept(&state, failed + 5_000)
+            .expect("the waits are read")
+            .again_at("mac", Gift::Resume, C1),
+        Some(failed - 1 + AGAIN_MOST_MS),
+        "and is kept as read, so a second restart takes it up where it stood rather than \
+         beginning the hour again"
+    );
+    fs::write(state.join(WAITS), "kept already").expect("a mark over the file");
+    stepped_back.keep(&state).expect("the waits are kept");
+    assert_eq!(
+        fs::read_to_string(state.join(WAITS)).expect("the file is read"),
+        "kept already",
+        "and only once: with nothing changed since, the file is left as it is"
     );
     assert_eq!(
         Carrier::kept(&scratch("carry-no-waits"), failed)
@@ -462,6 +477,34 @@ fn a_machine_that_failed_while_the_clock_ran_ahead_is_given_a_stop_a_minute_on()
 }
 
 #[test]
+fn a_machine_that_fails_as_the_clock_steps_back_in_a_look_is_given_nothing_more_in_it() {
+    let state = scratch("carry-clock-back-in-a-look");
+    keep(&state, C1, &heard("slack:C1:1.000000"));
+    keep(&state, C2, &heard("slack:C2:2.000000"));
+    // The look begins two minutes on, and the clock is stepped back to
+    // nought while the first stop's run is out.
+    let mut here = Machine {
+        unreached: Some("machine=mac"),
+        clock: Some(0),
+        ..machine()
+    };
+    let mut carrier = Carrier::default();
+    let at = 2 * AGAIN_MS;
+
+    let tried = carry(&mut carrier, &state, at, &mut here);
+    assert_eq!(
+        (runs_on_mac(&here), tried.len()),
+        (1, 1),
+        "the Mac fails the first stop, and isn't tried with the second: {tried:?}"
+    );
+    assert_eq!(
+        carrier.again_at("mac", Gift::Stop, C2),
+        Some(at + AGAIN_MS),
+        "its failure is stamped no earlier than the look, so the minute holds within it"
+    );
+}
+
+#[test]
 fn an_end_killed_late_holds_what_follows_a_minute_from_its_answer() {
     let state = scratch("carry-end-killed-late");
     keep(&state, C1, &heard("slack:C1:1.000000"));
@@ -481,15 +524,18 @@ fn an_end_killed_late_holds_what_follows_a_minute_from_its_answer() {
         "its minute counts from when its run answered, not from the look's start"
     );
 
-    // The clock read as the next one answers is earlier than the last.
+    // The clock read as the next one answers is earlier than the last
+    // failure, and than the look. On a machine the next look's clock
+    // would read as early and bring the stamp back to it; what this shows
+    // is the hold for the rest of this look.
     here.clock = Some(5);
     let again = carry(&mut carrier, &state, 10 + 2 * AGAIN_MS, &mut here);
     assert_eq!(again.len(), 1, "it's tried again and fails: {again:?}");
     assert_eq!(
         carrier.again_at("mac", Gift::Removal, C1),
-        Some(10 + 3 * AGAIN_MS),
-        "a clock read earlier than the last failure moves no wait back, and the doubled \
-         one counts from the later"
+        Some(10 + 4 * AGAIN_MS),
+        "a clock read earlier than the look moves no wait back, and the doubled one \
+         counts from the look it was tried in"
     );
 }
 

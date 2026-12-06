@@ -90,6 +90,7 @@
   "launcher/Awaited.js"
   "launcher/TalkOn.js"
   "launcher/Thread.js"
+  "launcher/DrawerSaid.js"
   "launcher/RowsPlace.js"
   "launcher/Gathering.qml"
   "launcher/Reached.js"

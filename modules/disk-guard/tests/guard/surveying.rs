@@ -154,6 +154,29 @@ fn news_waits_the_hour_from_a_run_and_no_more_after_a_clock_set_back() {
     assert!(!news(said_at_run, late), "the same rewritten read as news");
 }
 
+// A FIFO under a watched folder is never opened: one opened to read waits
+// for a writer, and the guard's step with it. A writer opens one without
+// waiting only while a reader holds it, so every try failing until the
+// reading ends shows the reading never held it.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_fifo_under_a_watch_is_never_opened() {
+    use rustix::fs::{Mode, OFlags};
+    let home = Home::new();
+    let cache = home.root.join("cache");
+    fs::create_dir(&cache).unwrap();
+    let fifo = cache.join("pipe");
+    rustix::fs::mkfifoat(rustix::fs::CWD, &fifo, Mode::RUSR | Mode::WUSR).unwrap();
+    let watch = [cache];
+    let saying = std::thread::spawn(move || disk_guard::survey::said(&watch));
+    while !saying.is_finished() {
+        let writer = rustix::fs::open(&fifo, OFlags::WRONLY | OFlags::NONBLOCK, Mode::empty());
+        assert!(writer.is_err(), "reading the watch opened a FIFO under it");
+        std::thread::yield_now();
+    }
+    saying.join().unwrap();
+}
+
 #[test]
 fn a_producers_pass_leaves_what_a_boot_spent_to_be_judged() {
     // A producer's news walks only its own sources, so its pass is

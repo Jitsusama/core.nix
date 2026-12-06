@@ -707,6 +707,7 @@ fn each_machine_and_the_nodes_whose_calls_go_unheard_are_a_thing_apart() {
         undated: vec!["punt".to_owned()],
         unanswered: vec!["one".to_owned(), "two".to_owned()],
         unnamed: 40_000,
+        nameless: 3,
         ..calls::elsewhere::Heard::default()
     };
     assert_eq!(
@@ -717,8 +718,19 @@ fn each_machine_and_the_nodes_whose_calls_go_unheard_are_a_thing_apart() {
             ("calls on punt".to_owned(), peers::CALL_UNDATED),
             (peers::NODES.to_owned(), peers::NODE_SILENT),
             (peers::UNNAMED.to_owned(), peers::MACHINES_UNNAMED),
+            (peers::NAMELESS.to_owned(), peers::RECORDS_NAMELESS),
         ],
         "whose calls go unheard wasn't each a thing of its own"
+    );
+    // A call under no name is no machine, so it mends nothing, nor a
+    // fault a machine named so could have.
+    let nameless_call = calls::elsewhere::Heard {
+        calls: vec![calls::elsewhere::NAMELESS.to_owned()],
+        ..calls::elsewhere::Heard::default()
+    };
+    assert!(
+        peers::mended(&nameless_call).is_empty(),
+        "a call under no name mended something"
     );
     assert!(
         peers::unheard(&calls::elsewhere::Heard::default()).is_empty(),

@@ -56,10 +56,15 @@
 //! note, so until the note is written it may name a machine that has
 //! since taken the stop, or miss one that hasn't. A failure stamped later
 //! than the clock now reads, as after the clock was stepped back, is read
-//! as failing now, at each look and at a restart alike: the step costs
-//! each wait at most its minute from now, never the step, and a wait
-//! keeps how long it had grown, so a machine gone a week isn't tried at
-//! once.
+//! as failing now, at each look and at a restart alike: a standing stop
+//! waits at most its minute from now, never the step, and a resume or an
+//! end keeps how long its wait had grown and counts it whole from now, so
+//! it may wait up to twice that once, but a machine gone a week isn't
+//! tried at once. A clock that comes forward again then shortens each
+//! such wait by the step, so each the step outlasts is tried at once. A
+//! failure within a look is
+//! stamped no earlier than the look began, so a clock stepped back while
+//! a lot runs can't free a machine that just failed for the rest of it.
 //! A failure here, or of a run that began there, waits a minute and
 //! shortens the shared wait back to it: mycelium's client ends 1, not the
 //! 255 of a run that never ran, when it can't reach this machine's node (a
@@ -325,8 +330,8 @@ impl Carrier {
 
     /// Reads each failure stamped later than `at`, as after the clock was
     /// stepped back, as failing at `at`, so the step costs each wait at
-    /// most its minute from now rather than the step, and a wait keeps how
-    /// long it had grown.
+    /// most its own length from now rather than the step, and a wait keeps
+    /// how long it had grown.
     fn read_as_now(&mut self, at: u64) {
         for waiting in self.again.values_mut() {
             waiting.failed_at = waiting.failed_at.min(at);
@@ -387,10 +392,10 @@ impl Carrier {
     /// tried each minute and would double it sixty times an hour. One
     /// that took anything is in reach, so it waits on nothing, and one
     /// that couldn't start here holds back only this stop from it, for
-    /// the minute. Within a look a machine's stamp never moves back, so a
-    /// clock read earlier than the last answer can't cut its wait short;
-    /// between looks [`Carrier::read_as_now`] brings back one later than
-    /// the clock.
+    /// the minute. `at` is never earlier than the look began, and
+    /// [`Carrier::read_as_now`] leaves no stamp later, so a failure never
+    /// moves a stamp back; the later of the two is kept all the same, so
+    /// that holds should a stamp ever come from elsewhere.
     fn took(&mut self, machine: &str, at: u64, gift: Gift, name: &str, failed: Option<&Failed>) {
         let Some(failed) = failed else {
             self.again.remove(machine);
@@ -463,7 +468,7 @@ impl Carrier {
             })
             .collect();
         let answers = give(here.plan, runs, &lacking, &script(name, record, here.host));
-        let answered = runs.now_ms().unwrap_or(here.at);
+        let answered = answered_at(here, runs);
         let mut carried = Vec::new();
         let mut waiting = false;
         for target in one_each(&targets) {
@@ -516,7 +521,7 @@ impl Carrier {
             .partition(|(target, _)| self.waits(&target.machine, here.at, Gift::Removal, name));
         let targets: Vec<Reached> = taking.iter().map(|(target, _)| target.clone()).collect();
         let answers = give(here.plan, runs, &targets, &taken_away(name));
-        let answered = runs.now_ms().unwrap_or(here.at);
+        let answered = answered_at(here, runs);
         let mut carried = Vec::new();
         for ((target, holds), answer) in taking.into_iter().zip(answers) {
             let failed = answer.err();
@@ -620,6 +625,15 @@ fn give(plan: &Plan, runs: &mut dyn Runs, at: &[Reached], script: &str) -> Vec<R
             })
         })
         .collect()
+}
+
+/// When a give answered, as the clock reads once it has, but never before
+/// the look began: every hold in a look is read against its start, so a
+/// failure stamped earlier, as when the clock is stepped back while a lot
+/// runs, would leave its machine free for the rest of the look. The next
+/// look's [`Carrier::read_as_now`] brings it back if it reads later.
+fn answered_at(here: Here<'_>, runs: &dyn Runs) -> u64 {
+    runs.now_ms().unwrap_or(here.at).max(here.at)
 }
 
 /// What a give answers when what each machine was given couldn't be noted:

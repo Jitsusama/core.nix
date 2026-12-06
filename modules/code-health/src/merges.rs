@@ -95,6 +95,9 @@ const SHARED_FILES: &str = "shared-files";
 const FILES_PER_CHANGE: &str = "files-per-change";
 
 /// Each of them, which a day of merges unread leaves out together.
+/// The hour keeps, by name, the two whose entries are changes (its
+/// `owing::OF_CHANGES`), as it closes their asks otherwise than a
+/// file's: one added here whose entries are changes is added there.
 pub const MEASURES: [&str; 3] = [EDIT_TO_MERGE, FILES_PER_CHANGE, SHARED_FILES];
 
 /// A change merged into the line read: its merge commit, its title, when
@@ -122,6 +125,11 @@ pub struct Named {
     pub own: Option<f64>,
     pub files: Vec<String>,
 }
+
+/// The most of a change's title its entry says, in characters: a title
+/// is its author's words, of any length, and the hour tells each entry
+/// whole to its owner.
+const TITLE_AT_MOST: usize = 100;
 
 /// The fewest merges a day is read as, so one merge on a quiet day is a
 /// tenth of its figure rather than all of it.
@@ -370,8 +378,9 @@ fn ranked(
             } else {
                 change.files.clone()
             };
+            let title: String = change.title.chars().take(TITLE_AT_MOST).collect();
             Named {
-                entry: format!("{short} {}: {}", change.title, said(change, *figure)),
+                entry: format!("{short} {title}: {}", said(change, *figure)),
                 own: Some(*figure),
                 files,
             }

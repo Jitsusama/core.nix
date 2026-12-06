@@ -11,7 +11,9 @@ use std::path::Path;
 use jiff::tz::TimeZone;
 use serde::Deserialize;
 
-use super::{Handed, Quiet, Told, dated, detached, due, rests, routes, step_waits, unsay, watch};
+use super::{
+    Blind, Handed, Quiet, Told, dated, detached, due, rests, routes, step_waits, unsay, watch,
+};
 use crate::asking::To;
 use crate::hour::measures::{Quest, handed_on, quest};
 use crate::hour::put;
@@ -100,11 +102,18 @@ fn jobs(root: &Path, p: &Presence) -> (BTreeSet<String>, usize) {
 /// the tick writes over it and the journal's line was left pointing at
 /// a file already gone: appended to `idle.json.torn` as one line, in
 /// one write, that gives the moment of the tick at `now` and what the
-/// file held, as a string. The file is written over many lines, so
-/// set aside as it was, two records ran together with nothing to say
-/// where one ended or when either was kept. The journal is told
-/// where. Nothing trims that file: it grows by one line a read that
-/// lost something.
+/// file held, as a string under `held`, or byte by byte under `bytes`
+/// where it is no text: made text by guessing, what was kept wasn't
+/// what the file held, while the journal said it was. The file is
+/// written over many lines, so set aside as it was, two records ran
+/// together with nothing to say where one ended or when either was
+/// kept. The journal is told where. Where it can't be set aside the
+/// journal is told why, and the tick goes on and writes over what it
+/// couldn't read: stopped there, as for a file that can't be read off
+/// the disk, no idle session would be asked or told of for as long as
+/// the side file can't be written, for the sake of bytes this cadence
+/// can't read. Nothing trims that file: it grows by one line a read
+/// that lost something.
 fn kept(path: &Path, now: i64) -> io::Result<Told> {
     let bytes = match fs::read(path) {
         Ok(bytes) => bytes,
@@ -123,8 +132,11 @@ fn kept(path: &Path, now: i64) -> io::Result<Told> {
     let mut told = Told::kept(&bytes);
     if told.lost {
         let aside = path.with_extension("json.torn");
-        let held = String::from_utf8_lossy(&bytes);
-        let mut line = serde_json::json!({"at": now, "held": held}).to_string();
+        let record = match std::str::from_utf8(&bytes) {
+            Ok(held) => serde_json::json!({"at": now, "held": held}),
+            Err(_) => serde_json::json!({"at": now, "bytes": bytes}),
+        };
+        let mut line = record.to_string();
         line.push('\n');
         let appended = fs::OpenOptions::new()
             .create(true)
@@ -390,9 +402,11 @@ pub fn wake(mesh: &Mesh, config: &Path, logs: &Path, quests: &Path, folder: &Pat
 /// are left alone, and a step dated ahead begins its spell at its start.
 /// While `paused`, it only keeps what it saw, sending nothing. What it
 /// forgot of what an orchestrator heard, each line it withheld for
-/// what one heard, what it couldn't read of `idle.json`, and each
-/// session whose running note holds entries it reads as no work (see
-/// `jobs`), is given to `journal`, being in no line it sends.
+/// what one heard, what it couldn't read of `idle.json`, a presence
+/// folder it couldn't list and each kept session's presence it
+/// couldn't read (see `Told::gone`), and each session whose
+/// running note holds entries it reads as no work (see `jobs`), is
+/// given to `journal`, being in no line it sends.
 ///
 /// # Errors
 ///
@@ -417,7 +431,12 @@ pub fn tell_idle(
     let read = quests_read(quests);
     let alone = left_alone(&read);
     let zone = TimeZone::system();
-    let presences = mesh.all();
+    let listed = mesh.listed();
+    told.blind = Blind {
+        folder: listed.unlisted,
+        sessions: listed.torn,
+    };
+    let presences = listed.presences;
     let mut unkept = Vec::new();
     let each: Vec<Quiet> = presences
         .iter()
@@ -1349,6 +1368,18 @@ mod tests {
             fs::write(self.idle_json(), kept).expect("what was kept");
             self.tick().expect("a tick")
         }
+
+        /// What the last tick kept of `session`: how many wakes in
+        /// all, and the ticks it is counted unread and missed from.
+        fn after(&self, session: &str) -> (usize, Option<i64>, Option<i64>) {
+            let kept: Told = serde_json::from_slice(&fs::read(self.idle_json()).expect("kept"))
+                .expect("what was kept");
+            (
+                kept.woken.len(),
+                kept.unread.get(session).copied(),
+                kept.missed.get(session).copied(),
+            )
+        }
     }
 
     /// A wake of an hour ago, as idle.json keeps one.
@@ -1376,6 +1407,11 @@ mod tests {
             "what was kept isn't written over many lines, as a tick writes it"
         );
         let notes = scratch.tick_over(&kept);
+        assert_eq!(
+            notes.len(),
+            4,
+            "the journal wasn't told four things: {notes:?}"
+        );
         assert_eq!(
             (&notes[..1], &notes[2..]),
             (
@@ -1457,40 +1493,72 @@ mod tests {
     }
 
     #[test]
-    fn a_tick_reading_no_presence_forgets_none_and_a_barred_idle_json_stops_it() {
+    fn a_tick_that_cant_list_the_presences_forgets_none_and_a_barred_idle_json_stops_it() {
         let scratch = Scratch::new();
         assert_eq!(
             scratch.tick().expect("a first tick"),
             Vec::<String>::new(),
             "an idle.json never written was said to be unreadable"
         );
-        // No presence is read at all, at two ticks running.
+        // The presence folder is gone, at two ticks running.
+        let presences = scratch.mesh.root.join("mesh-workflow/presence");
+        fs::remove_dir(&presences).expect("the presences, removed");
         let kept = serde_json::json!({"woken": {"s-9": woken()}, "unread": {"s-9": TICK - 300}});
-        assert_eq!(
-            scratch.tick_over(&kept.to_string()),
-            [
-                "cadence: this tick read no presence at all, so none of the 1 kept in \
-                 idle.json is counted unread by it: the presence folder may be unreadable. \
-                 Each is kept while no presence is read, and its day unread begins anew \
-                 once one is."
-            ],
-            "the journal wasn't told that a tick read no presence at all"
+        let notes = scratch.tick_over(&kept.to_string());
+        assert!(
+            notes.len() == 1
+                && notes[0].starts_with("cadence: the presence folder can't be listed (")
+                && notes[0].ends_with(
+                    "), so this tick counts none of the 1 kept in idle.json unread. Each is \
+                     kept while it can't be listed, and its day unread begins anew once it \
+                     can."
+                ),
+            "the journal wasn't told that a tick couldn't list the presences: {notes:?}"
         );
-        let after: Told = serde_json::from_slice(&fs::read(scratch.idle_json()).expect("kept"))
-            .expect("what was kept");
         assert_eq!(
-            (
-                after.woken.len(),
-                after.unread.get("s-9"),
-                after.missed.get("s-9")
-            ),
-            (1, Some(&(TICK - 300)), Some(&TICK)),
-            "a tick that read no presence at all forgot a wake, or counted its session unread"
+            scratch.after("s-9"),
+            (1, Some(TICK - 300), Some(TICK)),
+            "a tick that couldn't list the presences forgot a wake, or counted its \
+             session unread"
         );
         assert_eq!(
             scratch.tick().expect("a second tick"),
             Vec::<String>::new(),
             "it was said again at the next such tick"
+        );
+        // The folder lists again, the session's own presence there and
+        // unreadable: it is left as it was found, and the journal is
+        // told whose.
+        fs::create_dir(&presences).expect("the presences, back");
+        fs::write(presences.join("s-9.json"), "{\"session\": \"s-").expect("half a presence");
+        assert_eq!(
+            (scratch.tick_over(&kept.to_string()), scratch.after("s-9")),
+            (
+                vec![
+                    "cadence: a presence that is there can't be read for 1 kept in \
+                     idle.json (s-9), so what is kept of each is left as found while its \
+                     file stays unreadable."
+                        .to_owned()
+                ],
+                (1, Some(TICK - 300), None)
+            ),
+            "a tick that couldn't read a session's own presence forgot its wake, counted \
+             it unread, or didn't tell the journal whose"
+        );
+        // Listed and holding no presence of it, the folder is looked
+        // at: this is the second tick running to miss it.
+        fs::remove_file(presences.join("s-9.json")).expect("its presence, removed");
+        assert_eq!(
+            (scratch.tick_over(&kept.to_string()), scratch.after("s-9")),
+            (
+                vec![
+                    "cadence: the wake of each of these is forgotten, its presence unread: \
+                     s-9. One read again is asked anew."
+                        .to_owned()
+                ],
+                (0, None, None)
+            ),
+            "two ticks running that listed a folder holding no presence of it kept its wake"
         );
         // A folder where idle.json is kept can't be read, and isn't
         // nothing kept: the tick stops before it asks or tells.
@@ -1504,6 +1572,49 @@ mod tests {
                 .to_string()
                 .contains("can't be read, so no idle session is asked or told of from it"),
             "the tick didn't say why it stopped: {refused}"
+        );
+        let sent = fs::read_dir(scratch.mesh.root.join("mesh-workflow/messages"))
+            .expect("the messages")
+            .count();
+        assert!(
+            sent == 0
+                && scratch.idle_json().is_dir()
+                && !scratch.folder.join("idle.json.torn").exists(),
+            "a tick that stopped sent a line, wrote over what it couldn't read, or set it \
+             aside as if it had read it"
+        );
+    }
+
+    #[test]
+    fn what_idle_json_held_is_kept_as_it_was_and_a_failed_keeping_stops_no_tick() {
+        let scratch = Scratch::new().with_one_at_work();
+        let aside = scratch.folder.join("idle.json.torn");
+        // No text: made text by guessing, it wasn't what the file held.
+        let held = b"{\"spells\": \xff";
+        fs::write(scratch.idle_json(), held).expect("what was kept");
+        scratch.tick().expect("a tick");
+        let torn = fs::read_to_string(&aside).expect("nothing was set aside");
+        let record: Option<serde_json::Value> = serde_json::from_str(torn.trim_end()).ok();
+        assert_eq!(
+            record,
+            Some(serde_json::json!({"at": TICK, "bytes": held.to_vec()})),
+            "what idle.json held that is no text wasn't kept byte by byte: {torn}"
+        );
+        // Where it can't be set aside the journal is told, and the tick
+        // still keeps what it saw: stopped there, nobody idle is asked
+        // or told of until the side file can be written.
+        fs::remove_file(&aside).expect("what was set aside, removed");
+        fs::create_dir(&aside).expect("a folder in its place");
+        let notes = scratch.tick_over("{\"spells\": 4");
+        assert!(
+            notes.len() == 2
+                && notes[1].starts_with("cadence: what idle.json held couldn't be kept in "),
+            "the journal wasn't told that what idle.json held couldn't be kept: {notes:?}"
+        );
+        let after = fs::read(scratch.idle_json()).expect("what the tick kept");
+        assert!(
+            serde_json::from_slice::<Told>(&after).is_ok(),
+            "a tick that couldn't set aside what idle.json held didn't keep what it saw"
         );
     }
 }

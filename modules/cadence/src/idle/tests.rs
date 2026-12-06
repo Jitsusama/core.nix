@@ -37,9 +37,9 @@ fn reread(told: &mut Told) {
 }
 
 /// Another session, at work and led by nobody, for a tick that reads
-/// no presence of the one a case is about: a tick that reads none at
-/// all counts nobody unread (see `Told::gone`). It names no turn, so
-/// nothing is kept of it.
+/// no presence of the one a case is about, as the ticks of a machine
+/// of several sessions do. It names no turn, so nothing is kept of
+/// it.
 fn other() -> Quiet {
     Quiet {
         address: "0THER0".into(),
