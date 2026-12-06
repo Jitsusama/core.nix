@@ -661,7 +661,8 @@ fn one_chunk_a_side(test: &str, available: u64, builder: bool) -> (StandIn, std:
 // merge beside the run before gave main a tree no run had evaluated.
 #[test]
 fn on_a_builder_a_base_is_evaluated_beside_its_trees_other_checks() {
-    let (stand_in, ran) = one_chunk_a_side("base-beside", 64, true);
+    // The least memory two go side by side with is enough for it.
+    let (stand_in, ran) = one_chunk_a_side("base-beside", 24, true);
 
     assert!(ran.status.success(), "{}", text(&ran.stderr));
     assert_eq!(text(&ran.stdout).lines().last(), Some("changed  a"));
@@ -728,5 +729,95 @@ fn a_base_goes_before_its_tree_where_two_evaluations_have_no_room_or_no_builder(
     assert!(
         stand_in.runs()[0]["beside"].is_null(),
         "a run on a person's machine logged that it went side by side"
+    );
+}
+
+#[test]
+fn a_base_kept_already_leaves_its_tree_the_whole_builder() {
+    // Getting a kept base evaluates nothing, so a tree that took half the
+    // builder's room beside it would give the other half to no one.
+    let stand_in = StandIn::new("base-kept");
+    stand_in.checks("base", ONE_CHUNK[0]);
+    stand_in.checks("working", ONE_CHUNK[1]);
+    let meminfo = stand_in.path("meminfo");
+    fs::write(&meminfo, "MemAvailable: 67108864 kB\n").expect("written");
+    let meminfo = meminfo.to_str().expect("a path as text").to_owned();
+    let told = [
+        ("CHANGED_CHECKS_HERE", "1"),
+        ("CHANGED_CHECKS_MEMINFO", meminfo.as_str()),
+    ];
+    let first = stand_in.run_told(&["--system", "x86_64-linux"], &told);
+    assert!(first.status.success(), "{}", text(&first.stderr));
+    assert!(
+        text(&first.stderr).contains("evaluates the base beside the tree's other checks"),
+        "a base nothing had kept didn't go beside its tree: {}",
+        text(&first.stderr)
+    );
+    // The tree changes, so it is evaluated again; the base is kept now.
+    stand_in.checks("working", r#"{"a": "a3.drv", "b": "b.drv"}"#);
+    fs::write(stand_in.path("apart"), "").expect("written");
+
+    let ran = stand_in.run_told(&["--system", "x86_64-linux"], &told);
+
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    let said = text(&ran.stderr);
+    assert!(
+        !said.contains("beside") && !said.contains("GiB"),
+        "a run whose base was kept spoke of going side by side: {said}"
+    );
+    let runs = stand_in.runs();
+    assert!(
+        runs[1]["beside"].is_null(),
+        "a run whose base was kept logged that it went side by side: {}",
+        runs[1]
+    );
+    assert_eq!(evaluated(&runs[1]), ["tree"], "a kept base was evaluated");
+}
+
+#[test]
+fn two_sides_evaluated_side_by_side_take_half_the_builders_room_each() {
+    // With 24 GiB free a builder has room for four chunks of 6 GiB at
+    // once: one evaluation alone takes all four where it has the cores,
+    // and each of two side by side takes two, so no more than four are
+    // ever under way, where a side that kept the whole room made it six.
+    let stand_in = StandIn::new("half-each");
+    let many = |moved: &str| -> String {
+        let checks: serde_json::Map<String, serde_json::Value> = (0..150)
+            .map(|at| (format!("check-{at}"), format!("{at}{moved}.drv").into()))
+            .collect();
+        serde_json::to_string(&checks).expect("derivations")
+    };
+    // A hundred and fifty ordinary checks are four chunks a side.
+    stand_in.checks("base", &many(""));
+    stand_in.checks("working", &many("-moved"));
+    fs::write(stand_in.path("counted"), "").expect("written");
+    let meminfo = stand_in.path("meminfo");
+    fs::write(&meminfo, "MemAvailable: 25165824 kB\n").expect("written");
+    let meminfo = meminfo.to_str().expect("a path as text").to_owned();
+
+    let ran = stand_in.run_told(
+        &["--system", "x86_64-linux", "--name-only"],
+        &[
+            ("CHANGED_CHECKS_HERE", "1"),
+            ("CHANGED_CHECKS_MEMINFO", meminfo.as_str()),
+        ],
+    );
+
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    assert!(
+        text(&ran.stderr).contains("each with half this builder's room"),
+        "the two sides didn't go side by side: {}",
+        text(&ran.stderr)
+    );
+    let under_way = fs::read_to_string(stand_in.path("under-way")).expect("counted");
+    let counted: Vec<usize> = under_way
+        .lines()
+        .map(|line| line.trim().parse().expect("a count"))
+        .collect();
+    assert_eq!(counted.len(), 8, "four chunks a side were evaluated");
+    assert!(
+        counted.iter().all(|at_once| *at_once <= 4),
+        "more chunks were under way at once than two halves of the builder's room take: \
+         {counted:?}"
     );
 }
