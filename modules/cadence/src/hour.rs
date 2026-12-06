@@ -98,8 +98,9 @@ const CODE_HEALTH: &str = "code-health/hour.json";
 /// checks merged, beside core's and the harness's; each realm's node says
 /// whether a machine is crowded beside one with room, and where its
 /// sessions run; each owner line whose prefix opens `hour:` names who a
-/// measure goes to (see `measures::laid`), split at its first `=` as
-/// the tick splits it.
+/// measure asked of one owner goes to (see `measures::laid`), split at
+/// its first `=` as the tick splits it, and a run given none lays by the
+/// lines the machine's settings keep.
 pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
     let mut to = None;
     let mut checkouts = Vec::new();
@@ -111,8 +112,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
             ("--checkout", Some(named)) if named.contains('=') => checkouts.push(named),
             ("--realm", Some(realm)) => realms.push(realm),
             ("--owner", Some(line)) if line.contains('=') => {
-                let (prefix, address) = line.split_once('=').unwrap_or_default();
-                owning.push((prefix.to_owned(), address.to_owned()));
+                owning.extend(measures::owner_line(&line));
             }
             _ => {
                 return Err(wrongly(
@@ -168,6 +168,39 @@ fn is_stream(stream: &str, dev: u64, ino: u64) -> bool {
         .is_some_and(|(d, i)| d.parse() == Ok(dev) && i.parse() == Ok(ino))
 }
 
+/// The owner lines the hour lays by: those it was `given`, or, given
+/// none, those the machine's settings keep in the config folder of
+/// `home`, so a look by hand names whom the timer's hour asks. Kept
+/// lines that can't be read are said, and the look lays by none.
+fn owning_here(given: &[(String, String)], home: &Path) -> Vec<(String, String)> {
+    if !given.is_empty() {
+        return given.to_vec();
+    }
+    let config = config_home(home, std::env::var_os("XDG_CONFIG_HOME"));
+    let file = config.join(measures::OWNER_LINES);
+    measures::owner_lines(&file).unwrap_or_else(|err| {
+        eprintln!(
+            "cadence: the owner lines in {} couldn't be read, so this look lays by none: {err}",
+            file.display()
+        );
+        Vec::new()
+    })
+}
+
+/// Lays `measures` by the owner `lines`, telling the journal each a line
+/// moved; and, once the hour's `last` measure is counted, each line that
+/// laid none, which is how a prefix typed wrong, or a figure its writer
+/// renamed, is found.
+fn lay(measures: &mut [Measure], lines: &[(String, String)], last: bool) {
+    let mut said = measures::laid(measures, lines);
+    if last {
+        said.extend(measures::laying_none(measures, lines));
+    }
+    for one in said {
+        eprintln!("cadence: {one}");
+    }
+}
+
 fn hour(
     to: Option<&str>,
     checkouts: &[String],
@@ -175,6 +208,7 @@ fn hour(
     owning: &[(String, String)],
 ) -> io::Result<()> {
     let (home, state_home, folder) = folders()?;
+    let owning = &owning_here(owning, &home);
     let now = now_ms() / 1000;
     // Only the timer's hour, which sends, is paused: a look by hand still
     // shows the card.
@@ -219,6 +253,9 @@ fn hour(
     // until it judges, so Joel isn't told it's fixed before it is; one
     // the last hour judged gone stays so.
     measures::held(&misses, &mut measures, kept.seen());
+    // Every measure read, each goes to whom the machine's owner lines
+    // name for it, before the week's list or any ask says an owner.
+    lay(&mut measures, owning, false);
     // The loop itself, judged by its red lines falling against a week back,
     // counted once the misses are held, so it counts the lines the card
     // shows; only the definition's own count, which must hold this one to
@@ -234,9 +271,8 @@ fn hour(
     // Held again, so a miss whose check names one of those two is held by
     // it as by any other; a miss already held isn't held twice.
     measures::held(&misses, &mut measures, kept.seen());
-    // Every measure there is, each goes to whom the machine's owner
-    // lines name for it, before the card or any ask says an owner.
-    measures::laid(&mut measures, owning);
+    // The loop's own three, counted since, are laid as the rest were.
+    lay(&mut measures, owning, true);
     let said = measures::said(&misses, &TimeZone::system());
     let (mut card, mut next) = compose(&clock(now), &measures, &kept, &said);
     next.catch(&misses, &measures, &kept);
