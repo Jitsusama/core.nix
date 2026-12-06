@@ -24,9 +24,12 @@
 //! removal together, so no gap opens between two runs. A ref no run
 //! follows, as where the cut merged no rider or no builder took the
 //! candidate, is taken back unless the train holds the right of way.
-//! A way out asks the remote once, under a push's bound, and a name
-//! that push didn't take away stays kept: the next run's push, or
-//! the next ride's beginning, reads what is up and takes it away.
+//! A way out asks one push. Where git itself failed that, the
+//! remote has answered, so what is up is read and the names still
+//! there are taken away with one more. Where it was stopped at its
+//! bound the way out asks no more, as the next run waits on it: the
+//! names stay kept, and the next run's push, or the next ride's
+//! beginning, reads what is up and takes them away.
 //! A ref left up for the next run stays up while the train waits
 //! with no run, as where its net is held, though the right of way
 //! lapses meanwhile: the age its name gives is all that bounds it.
@@ -133,16 +136,29 @@ fn stopped(why: &str) -> bool {
     why.ends_with(super::STOPPED)
 }
 
+/// What git said as it failed, `why`, as it is said on to the log
+/// and each asker: the command by its verb alone, as the train's
+/// own line names the refs, then git's words as one line of at most
+/// 300 characters, none of them one that steers a terminal. A
+/// remote words its refusal as it likes. The bound is on git's
+/// words alone: laid over the command too, a few kept names spent
+/// it, and what git said fell off the end.
+fn heard(why: &str) -> String {
+    let (command, words) = why.split_once(": ").unwrap_or(("git", why));
+    let verb: Vec<&str> = command.split(' ').take(2).collect();
+    let words = one_line(words).replace(char::is_control, "");
+    format!("{}: {words}", verb.join(" "))
+}
+
 /// What is said of a push that failed as `why` says while the remote
-/// listed its refs: git's words as one bounded line, as a remote
-/// words its refusal as it likes and the reason reaches each asker.
+/// listed its refs: what git said (`heard`), then the train's words.
 /// Where git itself failed it the link didn't stall, which one line
 /// of the log then tells. That is said as what was seen, with what
 /// it means where it repeats, a git that may not write there, the
 /// one failure no pause mends, and where to look: a remote whose
 /// writes fail for a while reads the same on one try.
 fn refused(why: &str) -> String {
-    let said = one_line(why);
+    let said = heard(why);
     if stopped(why) {
         return said;
     }
@@ -293,7 +309,7 @@ pub(super) fn put_up(root: &Path, git: Git, base: &str, now: u64) -> Result<Stri
     // push: the name stays kept with those before it, a name a try
     // until a listing answers and sheds them.
     let unread = |why: &str, unread: &str| {
-        let (why, unread) = (one_line(why), one_line(unread));
+        let (why, unread) = (heard(why), heard(unread));
         format!("{why}; nor could what is up be read: {unread}")
     };
     let seen = match up(git) {
@@ -353,26 +369,34 @@ pub(super) fn follow(root: &Path, ended: &Ended, git: Git) -> Option<String> {
 }
 
 /// Take back, through `git`, every ref the train under `root` has
-/// up, in one push and no more: the next run waits on a way out of
-/// the last, and so does a change that boards as a ride ends. What
-/// is said of names that push didn't take away, which stay kept:
-/// the next run's push takes them away, or the next ride's
-/// beginning (`sweep`).
+/// up, on a way out of a run. A push stopped at its bound is all
+/// that is asked: the next run waits on a way out of the last, and
+/// so does a change that boards as a ride ends. What is said of
+/// names it didn't take away, which stay kept: the next run's push
+/// takes them away, or the next ride's beginning (`sweep`).
 pub(super) fn take_back(root: &Path, git: Git) -> Option<String> {
     taken_back(root, git, false)
 }
 
-/// As `take_back` at a ride's beginning, where nothing waits on the
-/// train: where the push is refused what is up is read, and the
-/// names still there are taken away with one more push.
+/// As `take_back` at a ride's beginning, the one place a kept name
+/// is read with no run before it: what is up is read after a push
+/// stopped at its bound too, and the names still there are taken
+/// away with one more push. The rider whose boarding began the ride
+/// waits on that, as it would on the fetch that follows, which a
+/// link that stalls here would stall the same.
 pub(super) fn sweep(root: &Path, git: Git) -> Option<String> {
     taken_back(root, git, true)
 }
 
 /// Take back, through `git`, every ref the train under `root` has
-/// up, reading what is up once that is refused where `thorough`:
-/// what is said of names it couldn't, which stay kept. A name kept
-/// may never have gone up, so it isn't said to stand there.
+/// up. Where the push fails what is up is read, unless the push was
+/// stopped at its bound and this isn't `thorough`: a push git itself
+/// failed has had its answer, so the reading costs no bound, and a
+/// remote that refuses the removal of a name it lacks would refuse
+/// the same push each time it is asked. What is said of names it
+/// couldn't take back, which stay kept. A name kept may never have
+/// gone up, so it isn't said to stand there, and one that does says
+/// a run only to the age its name gives.
 fn taken_back(root: &Path, git: Git, thorough: bool) -> Option<String> {
     let names = match kept(root) {
         Ok(names) => names,
@@ -388,7 +412,7 @@ fn taken_back(root: &Path, git: Git, thorough: bool) -> Option<String> {
     // One already gone refuses the whole push: those still up are
     // taken away with one more, and where what is up can't be read
     // every name stays kept.
-    let still: Vec<String> = match thorough.then(|| up(git)) {
+    let still: Vec<String> = match (thorough || !stopped(&why)).then(|| up(git)) {
         Some(Ok(up)) => names
             .iter()
             .filter(|name| up.contains(name))
@@ -409,9 +433,10 @@ fn taken_back(root: &Path, git: Git, thorough: bool) -> Option<String> {
     };
     Some(format!(
         "the train couldn't take {first}{more} back from the remote ({}), so each name stays \
-         kept for the next run or ride here to take back: `git push origin :{first}` takes \
-         it away",
-        one_line(&why)
+         kept for the next run or ride here to take back, and one left up says a run only \
+         until its name is {} hours old: `git push origin :{first}` takes it away",
+        heard(&why),
+        right_of_way::LONGEST_RUN / 3600
     ))
 }
 

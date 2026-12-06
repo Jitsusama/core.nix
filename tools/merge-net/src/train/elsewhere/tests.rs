@@ -73,7 +73,9 @@ fn asking<'a>(
 /// What a remote says that takes no push from this train.
 const DENIED: &str = "remote: Permission to write there denied";
 
-/// As `asking`, each ask `fails` picks failing as `why` says.
+/// As `asking`, each ask `fails` picks failing as `why` says, in the
+/// shape the train's own git fails in: the whole command it asked,
+/// then the words.
 fn asking_as<'a>(
     state: &Path,
     asked: &'a RefCell<Vec<String>>,
@@ -84,7 +86,7 @@ fn asking_as<'a>(
     move |arguments: &[&str]| {
         asked.borrow_mut().push(arguments.join(" "));
         if fails(arguments) {
-            return Err(format!("git {}: {why}", arguments[0]));
+            return Err(format!("git {}: {why}", arguments.join(" ")));
         }
         git_in(&checkout, arguments)
     }
@@ -665,60 +667,71 @@ fn a_push_the_remote_refuses_while_it_lists_its_refs_cuts_nothing_and_keeps_no_n
 // The names kept are often one that is up and one that never went
 // up, as after a put whose push and listing both failed. A remote
 // that refuses the removal of a ref it lacks refuses that whole
-// push. On a way out of a run the train asks once and no more: the
-// next run waits on it, and so does a change that boards as the
-// ride ends, so the names stay kept, said. A ride's beginning,
-// which nothing waits on, reads what is up and takes the one still
-// there away alone. Forgetting both then would leave a ref up that
-// no file names and no ride takes back.
+// push, and the same each time it is asked: left at one ask, a ride
+// ended with the first ref up and neither a train nor the right of
+// way behind it. A push git itself failed has had its answer, so
+// reading what is up after it costs a round trip and no bound: the
+// way out reads, and takes the one still there away alone. A push
+// stopped at its bound is all a way out asks, as the next run waits
+// on it and so does a change that boards as the ride ends: the
+// names stay kept for a ride's beginning, which reads what is up
+// after a stop too.
 #[test]
-fn a_way_out_asks_the_remote_once_and_a_rides_beginning_reads_what_is_up() {
-    let (remote, state, main) = cloned("elsewhere-one-gone");
-    let asked = RefCell::new(Vec::new());
-    let git = asking_as(
-        &state,
-        &asked,
-        |arguments| lacked(&remote, arguments),
-        DENIED,
-    );
-    let up = put_up(&state, &git, &main, 100).unwrap();
-    let never = format!("{RUNS}200-0000beef");
-    fs::write(folder(&state).join("runs-up"), format!("{up}\n{never}\n")).unwrap();
-    assert_eq!(
-        (names_kept(&state).len(), names_up(&remote).len()),
-        (2, 1),
-        "the case's premise"
-    );
-    asked.borrow_mut().clear();
-    way_by(&state, &Ended::Otherwise, &git);
-    let words = |asks: &[String]| -> Vec<String> {
-        let first = asks.iter().filter_map(|ask| ask.split(' ').next());
-        first.map(str::to_owned).collect()
-    };
-    assert!(
-        words(&asked.borrow()) == ["push"]
-            && names_up(&remote) == [up.clone()]
-            && names_kept(&state) == [up, never],
-        "a way out of a run whose push the remote refused asked more than that one push, \
-         or let a kept name go: {:?}, up {:?}, kept {:?}",
-        asked.borrow(),
-        names_up(&remote),
-        names_kept(&state)
-    );
-    asked.borrow_mut().clear();
-    begin_by(&state, false, &git);
-    assert!(
-        words(&asked.borrow()) == ["push", "ls-remote", "push"]
-            && names_up(&remote).is_empty()
-            && names_kept(&state).is_empty(),
-        "with one kept name gone and one up, a ride's beginning left a ref up or a name \
-         kept, or didn't read what is up between two pushes: {:?}, up {:?}, kept {:?}",
-        asked.borrow(),
-        names_up(&remote),
-        names_kept(&state)
-    );
-    for folder in [&remote, &state] {
-        fs::remove_dir_all(folder).unwrap();
+fn a_way_out_reads_what_is_up_where_git_failed_its_push_and_asks_once_where_it_was_stopped() {
+    for stops in [false, true] {
+        let (remote, state, main) = cloned(&format!("elsewhere-one-gone-{stops}"));
+        let asked = RefCell::new(Vec::new());
+        let takes = asking(&state, &asked, |_| false);
+        let up = put_up(&state, &takes, &main, 100).unwrap();
+        let never = format!("{RUNS}200-0000beef");
+        fs::write(folder(&state).join("runs-up"), format!("{up}\n{never}\n")).unwrap();
+        // The first push asked fails, stopped or by git's word.
+        let pushes = Cell::new(0);
+        let first_push = |arguments: &[&str]| {
+            pushes.set(pushes.get() + usize::from(arguments[0] == "push"));
+            arguments[0] == "push" && pushes.get() == 1
+        };
+        let failed = if stops { STOPPED } else { DENIED };
+        let git = asking_as(&state, &asked, first_push, failed);
+        let words = |asks: &[String]| -> Vec<String> {
+            let first = asks.iter().filter_map(|ask| ask.split(' ').next());
+            first.map(str::to_owned).collect()
+        };
+        asked.borrow_mut().clear();
+        way_by(&state, &Ended::Otherwise, &git);
+        if stops {
+            assert!(
+                words(&asked.borrow()) == ["push"]
+                    && names_up(&remote) == [up.clone()]
+                    && names_kept(&state) == [up, never],
+                "a way out of a run whose push was stopped at its bound asked more than \
+                 that one push, or let a kept name go: {:?}, up {:?}, kept {:?}",
+                asked.borrow(),
+                names_up(&remote),
+                names_kept(&state)
+            );
+            asked.borrow_mut().clear();
+            pushes.set(0);
+            begin_by(&state, false, &git);
+        }
+        assert!(
+            words(&asked.borrow()) == ["push", "ls-remote", "push"]
+                && names_up(&remote).is_empty()
+                && names_kept(&state).is_empty(),
+            "with one kept name gone and one up, {} left a ref up or a name kept, or \
+             didn't read what is up between two pushes: {:?}, up {:?}, kept {:?}",
+            if stops {
+                "a ride's beginning whose push was stopped"
+            } else {
+                "a way out whose push git failed"
+            },
+            asked.borrow(),
+            names_up(&remote),
+            names_kept(&state)
+        );
+        for folder in [&remote, &state] {
+            fs::remove_dir_all(folder).unwrap();
+        }
     }
 }
 
