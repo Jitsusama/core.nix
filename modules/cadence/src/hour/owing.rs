@@ -814,7 +814,8 @@ const MERGED_CLOSE: &str = "its figure is back in or it names none of yours";
 /// the figure, it stayed open and went late beside a session that
 /// couldn't close it.
 fn merged(m: &Measure) -> Option<&'static str> {
-    let name = m.key.rsplit(':').next()?;
+    // REDMUT: a measure is named by its key's first part
+    let name = m.key.split(':').next()?;
     OF_MERGES
         .iter()
         .find(|(of, _)| *of == name)
