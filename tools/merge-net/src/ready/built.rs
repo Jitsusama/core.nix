@@ -26,7 +26,7 @@ use crate::{SYSTEM, git};
 
 /// What this program was built from, as `build.rs` wrote it: a line for
 /// each file, `NAME PATH`, or nothing where git couldn't name them.
-const BUILT_FROM: &str = include_str!(concat!(env!("OUT_DIR"), "/built-from.txt"));
+pub const BUILT_FROM: &str = include_str!(concat!(env!("OUT_DIR"), "/built-from.txt"));
 
 /// The crate's folder in the repository.
 const FOLDER: &str = "tools/merge-net/";
@@ -128,8 +128,9 @@ pub fn older(built: &str, mains: &str, main: &str, step: &str) -> Option<String>
 /// `main`, asking `git` from whatever folder it runs in. A main holding
 /// no merge-net is another repository's, which no program is older
 /// than; one that holds it and lists nothing of it refuses, since only
-/// a listing gone wrong reads so.
-fn older_by(
+/// a listing gone wrong reads so. The train asks it of its own checkout
+/// (`train/stood.rs`).
+pub fn older_by(
     git: &dyn Fn(&[&str]) -> Result<String, String>,
     built: &str,
     main: &str,

@@ -80,9 +80,14 @@ pub(super) struct Ran<'a> {
 /// as, and how long since its run began. The run's length isn't a rider's
 /// wait: one boarded behind a split waited through every run before, which
 /// only its boarding time shows. Its pull request and who opened it say
-/// whose change it was, which a head alone doesn't.
+/// whose change it was, which a head alone doesn't. A landing whose
+/// candidate ran no gate keeps no seconds, and names the candidate's
+/// tree and the commit whose kept pass stood for it, so the runs the
+/// rule saved can be counted and each traced to the pass it landed on;
+/// the tree is the whole candidate's, which a landing GitHub cut short
+/// holds only the first riders of.
 pub(super) fn keep_landed(root: &Path, landed: &str, heads: &[String], rode: &Rode, ran: &Ran) {
-    let line = json!({
+    let mut line = json!({
         "at": crate::state::now(),
         "landed": landed,
         "heads": heads,
@@ -91,6 +96,10 @@ pub(super) fn keep_landed(root: &Path, landed: &str, heads: &[String], rode: &Ro
         "authors": rode.authors,
         "seconds": ran.seconds,
     });
+    if let Some(stood) = ran.stood {
+        line["tree"] = json!(stood.tree);
+        line["stood"] = json!(stood.commit);
+    }
     keep(root, &line, &format!("landing at {landed}"));
 }
 

@@ -36,6 +36,11 @@
 //! changes that would merge alone board it rather than move main again
 //! (`right_of_way.rs`).
 //!
+//! A candidate whose tree is, by git's name for it, the tree of a commit
+//! that already holds the pass `ready` takes for a head on main runs no
+//! gate: the train lands it on that pass, saying the tree and the commit
+//! in its log and in the record, as a run of no seconds (`stood.rs`).
+//!
 //! A candidate whose gate ran whole and failed only checks that report
 //! every failure and fail at its base as they fail at it, or that pass
 //! there and when built again at the candidate, lands as a pass would,
@@ -857,12 +862,10 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
         let candidate = git(&["rev-parse", "HEAD"])?;
         let log = folder(&root).join(format!("{candidate}.log"));
         let began = crate::state::now();
-        let run = turn.run(&done.merged, began);
-        if splitting.clear() {
-            open_the_run(&root, began, &log);
-        }
-        say_it_runs(&candidate, &done.merged);
-        let (ended, code) = gate(&checkout, &log);
+        let kept = stood::Kept::here(&root, &checkout);
+        let stood = stood::stood(&kept, &base, &candidate, &done.merged);
+        let run = turn.run(&done.merged, began).on(stood.as_ref());
+        let (ended, code) = ended(&kept, &candidate, &log, &run, splitting.clear());
         let gated_red = flaky::Red {
             checkout: &checkout,
             base: &base,
@@ -909,6 +912,30 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
         after_landing(&root, landing, &run, &mut splitting);
         say!("merge-net: the landing of {} ends", short(&candidate));
     }
+}
+
+/// How the `candidate` of `run` ended: passed on the kept pass that
+/// stood for it, where one did, which the train says and runs nothing;
+/// else as its gate ends, run in the checkout `kept` names with its
+/// words going to `log`, the run opened first to changes that would
+/// merge alone when it is `clear`. No run is opened for a pass that
+/// stood, since none goes: the landing follows at once.
+fn ended(
+    kept: &stood::Kept,
+    candidate: &str,
+    log: &Path,
+    run: &Run,
+    clear: bool,
+) -> (Gated, Option<i32>) {
+    if let Some(stood) = run.stood {
+        say!("merge-net: {}", stood::said(candidate, stood));
+        return (Gated::Passed, Some(0));
+    }
+    if clear {
+        open_the_run(kept.root, run.began, log);
+    }
+    say_it_runs(candidate, run.merged);
+    gate(kept.checkout, log)
 }
 
 /// A turn of the ride: every rider it could cut (`known`), those of them
@@ -1052,9 +1079,14 @@ impl<'a> Run<'a> {
         Self { stood, ..self }
     }
 
-    /// How long the run's gate and landing took, at `now`.
+    /// How long the run's gate and landing took, at `now`: nothing where
+    /// a kept pass stood for its candidate, which ran no gate, so the
+    /// record's sum of seconds is the time the train's runs cost.
     const fn seconds(&self, now: u64) -> u64 {
-        now.saturating_sub(self.began)
+        match self.stood {
+            Some(_) => 0,
+            None => now.saturating_sub(self.began),
+        }
     }
 
     /// The same run, of a turn that could cut `known`.

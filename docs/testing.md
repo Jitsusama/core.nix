@@ -365,6 +365,20 @@ louder: no run saw what main moved since, and on 2026-11-26 a change that
 passed at two commits merged as it stood after main moved a file it
 shared, and formatting went red on main. Where main moves faster than a
 run, the change boards the merge train, whose run checks the merged tree.
+The train runs nothing where a pass already stands for that tree: when
+the merge it cuts holds, by git's own name for a tree, the tree of a
+commit that has the pass `ready` takes for a head on main, it lands on
+that pass and says so, in its log and in `train/landed.jsonl` as a run
+of 0 seconds naming the tree (`tree`) and that commit (`stood`). That is
+most often one rider whose head already holds main's tip. The pass is a
+changed-checks run that built what it named against a base main holds,
+kept here or brought under `passed-elsewhere/`, a `needs` asked at that
+same commit and answered by the merge-net main builds, and a pass kept
+there for every VM test it named, one the quarantine list names whole
+included. The commits asked are the riders, then those a record was
+kept for in the last day. A tree one file apart, several riders whose
+join is no one commit's tree, a rider or a commit the train let fall,
+and anything short of that pass run as before.
 Each pass `ready` reads there costs a diff of what main moved since its
 base, so it reads at most two of a change's passes that share files with
 main's moves; a clean pass past those goes unread, which costs a run at
