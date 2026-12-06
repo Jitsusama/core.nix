@@ -71,6 +71,29 @@ fn words(arguments: &[OsString]) -> Vec<&str> {
         .collect()
 }
 
+/// How a round of one review asked a minute ago is counted to the work
+/// realm by process 7: what a receptor says whether or not it names a
+/// change after it.
+const ONE_COUNTED: [&str; 17] = [
+    "--realm",
+    "work",
+    "receptors",
+    "say",
+    "slack",
+    "--state",
+    "reading",
+    "--hour",
+    "1",
+    "--today",
+    "1",
+    "--addressed",
+    "1",
+    "--every",
+    "120",
+    "--pid",
+    "7",
+];
+
 #[test]
 fn a_review_request_in_a_dm_is_fed_to_the_cell_claiming_its_change() {
     let round = said(
@@ -78,33 +101,17 @@ fn a_review_request_in_a_dm_is_fed_to_the_cell_claiming_its_change() {
         vec![message("1.000100", NOW - 60_000, REVIEW_ASKED)],
     );
     let arguments = receptor("/bin/mycelium").arguments(&round, NOW, 7);
+    let named = [
+        "--owner",
+        "Acme",
+        "--owner",
+        "acme",
+        "--item",
+        "acme/world#2533597",
+    ];
     assert_eq!(
         words(&arguments),
-        [
-            "--realm",
-            "work",
-            "receptors",
-            "say",
-            "slack",
-            "--state",
-            "reading",
-            "--hour",
-            "1",
-            "--today",
-            "1",
-            "--addressed",
-            "1",
-            "--every",
-            "120",
-            "--pid",
-            "7",
-            "--owner",
-            "Acme",
-            "--owner",
-            "acme",
-            "--item",
-            "acme/world#2533597",
-        ],
+        [&ONE_COUNTED[..], &named[..]].concat(),
         "the change alone is named, once, with its owner as the link spells it"
     );
 }
@@ -239,25 +246,7 @@ fn a_receptor_of_counts_alone_says_how_it_stands_and_names_no_change() {
     let arguments = counting.arguments(&round, NOW, 7);
     assert_eq!(
         words(&arguments),
-        [
-            "--realm",
-            "work",
-            "receptors",
-            "say",
-            "slack",
-            "--state",
-            "reading",
-            "--hour",
-            "1",
-            "--today",
-            "1",
-            "--addressed",
-            "1",
-            "--every",
-            "120",
-            "--pid",
-            "7",
-        ],
+        ONE_COUNTED,
         "the counts, and no owner or change though a message links one"
     );
     let failing = counting.arguments(&said(Asked::SignedOut, Vec::new()), NOW, 7);
