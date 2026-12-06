@@ -568,6 +568,8 @@ fn reading_only_what_the_networks_read_makes_the_same_mycelium() {
     // Each starter a cell says is read from what the networks read.
     sessions[0]["orchestrated_by"] = json!("BUSY01");
     sessions[1]["started_by"] = json!("ASKS01");
+    // And who it says asked for it.
+    sessions[1]["made_by"] = json!({"cell": "OAR001"});
     let kept = |records: &[Value]| -> Vec<Value> {
         records.iter().map(|each| pruned(each, &RECORD)).collect()
     };
@@ -588,6 +590,13 @@ fn reading_only_what_the_networks_read_makes_the_same_mycelium() {
             (Some("ASKS01".to_owned()), Some("book"))
         ),
         "each cell says its starter"
+    );
+    assert!(
+        whole
+            .lines()
+            .iter()
+            .any(|line| line["made_by"] == json!({"cell": "OAR001"})),
+        "and who asked for it"
     );
     assert_eq!(lean[1].get("landings"), None);
     assert_eq!(lean[1]["presence"].get("owner"), None);
@@ -1583,6 +1592,67 @@ fn a_cells_starter_is_its_machines_books_else_its_orchestrators_and_only_an_addr
         (&json!("OAR001"), &json!("book")),
         "as its line says: {line}"
     );
+}
+
+#[test]
+fn a_cell_says_who_asked_for_it_as_its_record_names_them_and_never_itself() {
+    let saying = |address: &str, n: u8, fields: Value| {
+        let mut one = session(address, n, address, "busy", &[]);
+        for (key, value) in fields.as_object().expect("fields") {
+            one[key] = value.clone();
+        }
+        one
+    };
+    let sessions = [
+        saying(
+            "MADE01",
+            1,
+            json!({"made_by": {"cell": "OAR001"}, "started_by": "HAND01"}),
+        ),
+        saying("PERS01", 2, json!({"made_by": "person"})),
+        saying("NONE01", 3, json!({"started_by": "HAND01"})),
+        saying("ODDS01", 4, json!({"made_by": {"cell": "not an address"}})),
+        saying("SELF01", 5, json!({"made_by": {"cell": "SELF01"}})),
+        saying(
+            "ALSO01",
+            6,
+            json!({
+                "made_by": {"cell": "also02"},
+                "presence": {"addresses": ["ALSO01", "ALSO02"]},
+            }),
+        ),
+        saying("CREW01", 7, json!({"made_by": {"crew": ["OAR001"]}})),
+    ];
+    let mycelium = Mycelium::of("work", &[], &sessions, &[]);
+    let lines = mycelium.lines();
+    let line = |address: &str| {
+        lines
+            .iter()
+            .find(|line| line["name"] == address)
+            .expect("its line")
+    };
+    assert_eq!(
+        (&line("MADE01")["made_by"], &line("MADE01")["started_by"]),
+        (&json!({"cell": "OAR001"}), &json!("HAND01")),
+        "the cell its record says asked, apart from the hand that ran its start"
+    );
+    assert_eq!(
+        line("PERS01")["made_by"],
+        json!("person"),
+        "the person, said apart from none"
+    );
+    for (none, why) in [
+        ("NONE01", "a record naming none says none"),
+        ("ODDS01", "a cell that could be no address is no maker"),
+        ("SELF01", "no cell asks for itself"),
+        ("ALSO01", "by any address it goes by, in any case"),
+        (
+            "CREW01",
+            "a shape this build doesn't read costs the word alone",
+        ),
+    ] {
+        assert_eq!(line(none).get("made_by"), None, "{why}: {}", line(none));
+    }
 }
 
 #[test]
