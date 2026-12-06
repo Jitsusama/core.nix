@@ -158,14 +158,21 @@ fn a_head_naming_a_path_a_rider_took_away_or_judged_by_what_one_changed_isnt_apa
     let main = commit(&repo, &based, &files, &[]);
     let took_away = commit(&repo, &main, &[], &["old.sh"]);
     let names = commit(&repo, &main, &[("run.txt", "./old.sh\n")], &[]);
-    let shared = apart(&repo, &main, &names, &[took_away])
-        .err()
-        .unwrap_or_default();
-    assert!(
-        shared.contains("run.txt"),
-        "a head naming a path a rider took away was judged apart, or its file wasn't \
-         named: {shared:?}"
-    );
+    // `ready` judges in the folder it is asked from, which may be any
+    // of the checkout's: git names a change's files from the top, so
+    // read from a folder below it a file was listed as none, held no
+    // words, and named nothing.
+    for asked_in in [repo.clone(), repo.join("tools/merge-net")] {
+        let shared = apart(&asked_in, &main, &names, std::slice::from_ref(&took_away))
+            .err()
+            .unwrap_or_default();
+        assert!(
+            shared.contains("run.txt"),
+            "a head naming a path a rider took away was judged apart, asked in {}, or \
+             its file wasn't named: {shared:?}",
+            asked_in.display()
+        );
+    }
     let judges = commit(&repo, &main, &[(judge, "{ a = 1; }\n")], &[]);
     let listed = commit(&repo, &main, &[(list, "{\"a\": 1}\n")], &[]);
     let shared = apart(&repo, &main, &listed, &[judges])
