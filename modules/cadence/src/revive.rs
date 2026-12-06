@@ -65,6 +65,18 @@ pub struct Seen {
     pub hosted: Option<Hosting>,
 }
 
+impl Seen {
+    /// The orchestrator its presence names, none where it writes empty
+    /// words: a session writes its own presence, and one led by `""`
+    /// is led by nobody, so it is watched as an orchestrator where it
+    /// is one, and no line of it goes to no address.
+    #[must_use]
+    pub fn led_by(&self) -> Option<&str> {
+        let by = self.orchestrated_by.as_deref()?;
+        (!by.trim().is_empty()).then_some(by)
+    }
+}
+
 /// A hosted session's host, as far as reviving asks of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Hosting {
@@ -262,6 +274,17 @@ pub fn strand(memory: &mut Memory, session: &str, now: i64) -> bool {
     memory.stranded.insert(session.to_owned(), hour) != Some(hour)
 }
 
+/// Whether a session last said down in the hour `said`, if ever, is
+/// newly down at `now`: it wasn't said in the hour before this one, so
+/// this is the first hour of the spell it is down in. One said every
+/// hour it stays down is newly down once; an hour no look ran in, as
+/// while the machine slept, begins the spell again. Asked before
+/// `strand`, or a defect's report, notes this hour as said.
+#[must_use]
+pub fn newly_down(said: Option<i64>, now: i64) -> bool {
+    said.is_none_or(|said| now / 3600 - said > 1)
+}
+
 /// Whether `what` is still to be said today, noting it said when it is:
 /// once in a day, where `strand` says a session each hour. It is kept
 /// beside what `strand` keeps, under words no session's id can be, and
@@ -292,15 +315,11 @@ pub fn watched<'a>(
     orchestrator: &str,
     skip: &[String],
 ) -> Vec<&'a Seen> {
-    let named: Vec<&str> = seen
-        .iter()
-        .filter_map(|s| s.orchestrated_by.as_deref())
-        .collect();
+    let named: Vec<&str> = seen.iter().filter_map(Seen::led_by).collect();
     let is_orchestrator = |s: &Seen| {
         orchestrators.contains(&s.address)
             || s.address == orchestrator
-            || (s.orchestrated_by.is_none()
-                && (s.orchestrates || named.contains(&s.address.as_str())))
+            || (s.led_by().is_none() && (s.orchestrates || named.contains(&s.address.as_str())))
     };
     let leads: Vec<&str> = seen
         .iter()
@@ -310,10 +329,7 @@ pub fn watched<'a>(
         .collect();
     let mut by_address: BTreeMap<&str, &Seen> = BTreeMap::new();
     for s in seen {
-        let led = s
-            .orchestrated_by
-            .as_deref()
-            .is_some_and(|by| leads.contains(&by));
+        let led = s.led_by().is_some_and(|by| leads.contains(&by));
         if skip.contains(&s.address) || !(is_orchestrator(s) || led) {
             continue;
         }
@@ -986,6 +1002,32 @@ mod tests {
         assert_eq!(names, ["ALONE", "ORCH", "THEIRS"]);
     }
 
+    #[test]
+    fn one_whose_presence_names_empty_words_above_it_is_led_by_nobody() {
+        // A session writes its own presence. One naming empty words
+        // above it was watched neither as the orchestrator it is nor as
+        // anyone's session, so it died unsaid; and on a machine set an
+        // empty word as its orchestrator every such session was watched.
+        let all = vec![
+            Seen {
+                orchestrates: true,
+                ..seen("ALONE", Some(""), false, "1")
+            },
+            seen("NAMED", Some(" "), false, "1"),
+            seen("THEIRS", Some("NAMED"), false, "1"),
+            seen("LONER", Some(""), false, "1"),
+        ];
+        for orchestrator in ["STEW", ""] {
+            let watched = watched(&all, &[], orchestrator, &[]);
+            let names: Vec<&str> = watched.iter().map(|s| s.address.as_str()).collect();
+            assert_eq!(
+                names,
+                ["ALONE", "NAMED", "THEIRS"],
+                "orchestrator {orchestrator:?}: empty words above a session read as someone"
+            );
+        }
+    }
+
     fn quest_with(status: &str, entry: &str, pid: Option<u32>) -> Quest {
         Quest {
             status: status.into(),
@@ -1449,6 +1491,35 @@ mod tests {
         assert!(
             !memory.stranded.contains_key("t") && memory.stranded.contains_key("s"),
             "an hour a day gone is forgotten, and one 23 hours gone isn't"
+        );
+    }
+
+    #[test]
+    fn a_session_is_newly_down_in_the_first_hour_of_the_spell_it_is_down_in() {
+        // The hour 7 200 s falls in is the second.
+        assert_eq!(
+            [
+                newly_down(None, 7_200),
+                newly_down(Some(1), 7_200),
+                newly_down(Some(2), 7_300),
+                newly_down(Some(0), 7_200),
+            ],
+            [true, false, false, true],
+            "one never said down wasn't newly down, one said the hour before or this hour \
+             was, or one unsaid for an hour between wasn't"
+        );
+        // As the look asks it: before `strand` notes the hour.
+        let mut memory = Memory::default();
+        let mut first = Vec::new();
+        for now in [7_200, 10_800, 14_400, 25_200] {
+            first.push(newly_down(memory.stranded.get("s").copied(), now));
+            assert!(strand(&mut memory, "s", now), "not said in a new hour");
+        }
+        assert_eq!(
+            first,
+            [true, false, false, true],
+            "one said each hour it stayed down was newly down again, or one back down \
+             after hours up wasn't"
         );
     }
 

@@ -21,6 +21,8 @@ use crate::{offload_dir, run, state};
 mod compared;
 mod once_more;
 
+use compared::Outcome;
+
 /// The seconds a check built here may print nothing before Nix fails it,
 /// as nix-offload's `there` gives every build it sends. A build here goes
 /// to the standing builders too, which a hung one would otherwise hold,
@@ -114,6 +116,7 @@ pub fn built(
         there: false,
         bytes: None,
         failed: BTreeSet::new(),
+        uncompared: false,
     };
     let kept = Kept {
         targets: targets.iter().map(String::as_str).collect(),
@@ -131,7 +134,9 @@ pub fn built(
                 eprintln!("changed-checks: {name} failed, but {why}, so it blocks nothing");
             } else {
                 let unlisted = entry.unlisted(&alone.failed);
-                let which = if unlisted.is_empty() {
+                let which = if alone.uncompared {
+                    "a build this run can't hold to what it compared".to_owned()
+                } else if unlisted.is_empty() {
                     "no test its log names".to_owned()
                 } else {
                     unlisted.join(", ")
@@ -230,7 +235,7 @@ impl<'a> Kept<'a> {
     /// build asked what it built is held to (`compared`), letter for
     /// letter: Nix names a derivation as its evaluation wrote it,
     /// wherever the store's folder is.
-    fn compared<'t>(&self, targets: &[&'t str]) -> BTreeMap<&'t str, &'a str> {
+    fn compared<'t>(&self, targets: &[&'t str]) -> Vec<(&'t str, &'a str)> {
         let compared = |name: &&'t str| Some((*name, self.after.get(*name)?.as_deref()?));
         targets.iter().filter_map(compared).collect()
     }
@@ -320,8 +325,10 @@ fn from_the_flake(flake: &str, commit: Option<&str>, system: &str, name: &str) -
 }
 
 /// The line saying `what` of `checks`, `NAMED_AT_MOST` of them named
-/// and how many more. Their names are held to a name's letters; their
-/// derivations' words are never said.
+/// and how many more. Their names are held to a name's letters; a
+/// derivation is said by `compared`, cleaned and cut short, and whole
+/// of one the store lacks (`Kept::words`), which is written as a path
+/// (`written_as_a_path`) and so holds no control character.
 fn named(what: &str, checks: &[&str]) -> String {
     let named = &checks[..checks.len().min(NAMED_AT_MOST)];
     let and_more = match checks.len() - named.len() {
@@ -367,14 +374,12 @@ fn build(flake: &str, system: &str, targets: &[&str], kept: &Kept) -> Result<Sen
     // A flake's word no commit pins reads the tree as it stands by
     // now, so a build that carries one is asked which derivations it
     // built, and held to those the run compared (`compared`).
-    let unpinned = kept.commit.is_none() && words.iter().any(|word| !word.ends_with("^*"));
-    let first = nix(&words, unpinned)?;
-    let (mut passed, mut failed) = (first.passed, first.failed);
-    if passed && unpinned {
-        let checks = kept.compared(targets).into_iter().collect();
-        let how = compared::AS_IT_STANDS;
-        passed = compared::Compared { how, checks }.met(&first.named);
-    } else if !passed {
+    let read = compared::as_it_stands(kept.commit, targets, &words);
+    let first = nix(&words, !read.is_empty())?;
+    let mut failed = first.failed;
+    let ended = if first.passed {
+        compared::passed(&read, kept.compared(targets), &first.named)
+    } else {
         // What Nix couldn't obtain from a file handed it is built once
         // more, and no more than once, and that build is asked which
         // derivations it built (`once_more`).
@@ -385,18 +390,30 @@ fn build(flake: &str, system: &str, targets: &[&str], kept: &Kept) -> Result<Sen
             targets,
             words: &words,
             compared: kept.compared(targets),
+            read: &read,
         };
-        if let Some(again) = lost.again(&first.errors) {
-            let second = nix(&again.words, true)?;
-            passed = again.passed(second.passed, &second.errors, &second.named);
-            failed.extend(second.failed);
+        match lost.again(&first.errors) {
+            Some(again) => {
+                let second = nix(&again.words, true)?;
+                failed.extend(second.failed);
+                again.ended(second.passed, &second.errors, &second.named)
+            }
+            None => compared::failed(&read),
         }
+    };
+    // The log of a build that isn't met, or that failed reading a
+    // tree no commit pins, may be of a derivation the run never
+    // compared: a test it names as failed is no known failure of the
+    // check compared, so none is left for a quarantine entry to excuse.
+    if ended == Outcome::Unknown {
+        failed.clear();
     }
     Ok(Sent {
-        passed,
+        passed: ended == Outcome::Passed,
         there: false,
         bytes: None,
         failed,
+        uncompared: ended == Outcome::Unknown,
     })
 }
 

@@ -164,7 +164,10 @@ let
     "--orchestrator"
     cfg.orchestrator
   ];
-  reviving = cfg.revive.restart != null && cfg.orchestrator != null;
+  # The tick is given its orchestrator only beside a watcher (`asking`),
+  # and revives nothing without one, so reviving needs all three; a
+  # machine set to revive with one missing is refused below.
+  reviving = cfg.revive.restart != null && cfg.orchestrator != null && cfg.watcher != null;
   revive = lib.optionals reviving (
     [
       "--restart"
@@ -446,7 +449,8 @@ in
         description = ''
           The words a login shell runs to start a died session, before
           `--session <id>`; null revives nothing. It needs `orchestrator`, who
-          is told of each start.
+          is told of each start, and `watcher`: set without both, the build
+          is refused, since nothing would be revived.
         '';
       };
       orchestrators = lib.mkOption {
@@ -513,6 +517,13 @@ in
         {
           assertion = owners.reader (cfg.owners.nones or "");
           message = "jitsusama.cadence.owners: `nones` names `${cfg.owners.nones or ""}`, which reads as no session's address: six to eight capitals and digits, a capital among them.";
+        }
+        # Set to revive with no orchestrator or no watcher, the tick was
+        # given `--restart` alone, or nothing, and revived no session,
+        # with nothing saying so.
+        {
+          assertion = cfg.revive.restart == null || reviving;
+          message = "jitsusama.cadence.revive: `restart` is set, yet no session is revived without both `jitsusama.cadence.orchestrator` and `jitsusama.cadence.watcher`: set them, or leave `restart` null.";
         }
       ];
 

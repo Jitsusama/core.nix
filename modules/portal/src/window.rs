@@ -14,7 +14,7 @@ use std::io::{self, Stdout, Write, stdout};
 use std::panic::{self, PanicHookInfo};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, Sender};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -47,6 +47,7 @@ use crate::modes::{Does, Mode, Modes, Move};
 use crate::node::Heard;
 use crate::reach::{self, Answered, Asked, Reach};
 use crate::theme::Theme;
+use crate::verbs;
 
 mod finding;
 
@@ -75,6 +76,9 @@ pub enum Told {
     Node(Heard),
     /// The node's answer about one cell.
     Reach(Answered),
+    /// The time came that the window asked to be woken at, with
+    /// nothing else heard first.
+    Woke(Instant),
     /// A signal asked the window to close.
     Stop,
     /// The window's terminal can no longer be read.
@@ -273,7 +277,9 @@ impl<Out: Write> Window<Out> {
             // A join the window left says nothing it still hears.
             Told::Cell(..) => {}
             Told::Reach(answered) => self.answered(answered)?,
+            Told::Woke(at) => self.modes.woke(at),
             Told::Node(Heard::Answer(answer)) => {
+                let counted = self.in_the_counts_place();
                 self.held.took(&answer);
                 self.answering = true;
                 match cells::at(&self.held, &self.cell.address) {
@@ -282,9 +288,21 @@ impl<Out: Write> Window<Out> {
                     // it last said, and is counted among no others.
                     None => self.cell.standing = Standing::Unsaid,
                 }
+                // A note that says how many need him stands in the
+                // counts' place. Once what they'd say there changes,
+                // that's the news and the note is old.
+                if self.in_the_counts_place() != counted {
+                    self.modes.counted();
+                }
                 self.found_again();
             }
-            Told::Node(Heard::Silent) => self.answering = false,
+            Told::Node(Heard::Silent) => {
+                // No count is known now, which the line says in a
+                // note's place once the note speaks of them.
+                if std::mem::take(&mut self.answering) {
+                    self.modes.counted();
+                }
+            }
         }
         Ok(None)
     }
@@ -378,6 +396,21 @@ impl<Out: Write> Window<Out> {
         })
     }
 
+    /// How many cells need Joel and how many are stuck, as the node
+    /// last said; none while it isn't answering.
+    fn counts(&self) -> Option<(usize, usize)> {
+        self.answering.then(|| cells::wanting(&self.held))
+    }
+
+    /// What decides the words in the counts' place: the counts, and
+    /// whether the cell shown is among each, since the line leaves it
+    /// out of what it says.
+    fn in_the_counts_place(&self) -> (Option<(usize, usize)>, bool, bool) {
+        let standing = self.cell.standing;
+        let among = (standing == Standing::NeedsYou, standing == Standing::Stuck);
+        (self.counts(), among.0, among.1)
+    }
+
     /// The whole window as it should read now.
     pub fn frame(&self) -> Frame {
         let mut frame = Frame::new(self.columns, self.rows);
@@ -394,14 +427,23 @@ impl<Out: Write> Window<Out> {
             Mode::Normal => line::Mode::Normal,
             Mode::Command(typed) => line::Mode::Command(typed),
         };
+        let row = self.rows - 1;
+        // The leader's verbs are named in a float once it has waited,
+        // and on the line where the window has no room for one.
+        // There they're one part, said whole or not at all: half of
+        // them would name a verb as though it were the only one.
+        let unfloated = self.modes.lists() && !verbs::draw(&mut frame, row, &self.theme);
+        let verbs = unfloated.then(|| [verbs::on_a_line().join(&line::separator(&self.theme))]);
         let says = Says {
             mode,
             cell: &self.cell,
             back: self.joined.back(),
-            wanting: self.answering.then(|| cells::wanting(&self.held)),
-            note: self.modes.note.as_deref(),
+            wanting: self.counts(),
+            note: verbs
+                .as_ref()
+                .map(<[String; 1]>::as_slice)
+                .or(self.modes.note.as_deref()),
         };
-        let row = self.rows - 1;
         let typing = line::draw(&mut frame, row, &says, &self.theme);
         frame.caret = match self.modes.mode {
             Mode::Cell => cursor,
@@ -580,6 +622,26 @@ pub fn run(
     (shown, ended)
 }
 
+/// The next thing the window hears: that its time came, where it asked
+/// to be woken at one and nothing else came first. None once nobody is
+/// left to tell it anything.
+fn heard_next(told: &Receiver<Told>, wakes: Option<Instant>) -> Option<Told> {
+    let Some(at) = wakes else {
+        return told.recv().ok();
+    };
+    // A time already come is said before anything that waits, so a
+    // cell that never stops talking can't keep the window from it.
+    let now = Instant::now();
+    if now >= at {
+        return Some(Told::Woke(now));
+    }
+    match told.recv_timeout(at.saturating_duration_since(now)) {
+        Ok(told) => Some(told),
+        Err(RecvTimeoutError::Timeout) => Some(Told::Woke(Instant::now())),
+        Err(RecvTimeoutError::Disconnected) => None,
+    }
+}
+
 /// Holds the window to its end, keeping `shown` the address of the cell
 /// it shows.
 fn hold(
@@ -617,7 +679,7 @@ fn hold(
         // and a frame waits out its pace for what follows close behind.
         // With nobody left to tell it anything the window is done, rather
         // than drawing for ever.
-        let Ok(first) = told.recv() else {
+        let Some(first) = heard_next(told, window.modes.wakes()) else {
             return Ok(Ended::Left);
         };
         let mut next = Some(first);
@@ -864,12 +926,29 @@ mod tests {
         let mut opened = opened_in("echo ready; sleep 30", (60, 14));
         opened.until("ready");
         opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
-        opened.press(KeyCode::Char(' '), KeyModifiers::NONE);
-        assert!(
-            opened.rows()[13].ends_with("b back \u{b7} f find \u{b7} n next \u{b7} w close"),
-            "the leader's verbs aren't said by name: {:?}",
-            opened.rows()[13]
+        let led = Instant::now();
+        opened.pressed_at(KeyCode::Char(' '), led);
+        // Nothing is named until the leader has waited; then a float
+        // in the window's middle names each key, over the cell, and
+        // the line holds still.
+        let rested = opened.rows();
+        assert_eq!(rested[1..13], [""; 12], "the leader drew at once");
+        opened
+            .window
+            .hear(Told::Woke(led + verbs::WAITS))
+            .expect("it hears");
+        let rows = opened.rows();
+        let named: Vec<&str> = rows[4..8].iter().map(|row| row.trim()).collect();
+        assert_eq!(
+            named,
+            [
+                "b  back   the cell shown before",
+                "f  find   any cell, by name",
+                "n  next   the next cell that needs you",
+                "w  close  leaves the cell running",
+            ]
         );
+        assert_eq!((&rows[0], &rows[13]), (&rested[0], &rested[13]));
         opened.press(KeyCode::Char('f'), KeyModifiers::NONE);
         let rows = opened.rows();
         assert_eq!(rows[0], "ready", "the cell doesn't show over the float");
@@ -1200,6 +1279,154 @@ mod tests {
             }
             said_in_normal(&opened, "The Mirror Builds \u{b7} needs you");
         }
+        // The two keys split by the node's answer take the keys too.
+        let (mut opened, now) = chose_the_mirror_long_ago();
+        opened.struck_at(first.0, first.1, now);
+        opened.hears_joined("MIRROR", TWICE);
+        opened.struck_at(second.0, second.1, now + Duration::from_millis(100));
+        said_in_normal(&opened, "The Mirror Builds \u{b7} needs you");
+    }
+
+    #[test]
+    fn the_keys_that_leave_a_cell_both_read_before_it_opens_keep_the_keys_from_it() {
+        let (mut opened, now) = chose_the_mirror_long_ago();
+        opened.struck_at(KeyCode::Char('\\'), KeyModifiers::CONTROL, now);
+        let then = now + Duration::from_millis(50);
+        opened.struck_at(KeyCode::Char('n'), KeyModifiers::CONTROL, then);
+        opened.hears_joined("MIRROR", TWICE);
+        said_in_normal(&opened, "The Mirror Builds \u{b7} needs you");
+        // What he types on is the window's, however long after.
+        opened.pressed_at(KeyCode::Char('q'), now + Duration::from_secs(60));
+        said_in_normal(&opened, "q does nothing \u{b7} :q closes");
+        // Shift+Escape while it opens is Escape: the cell is left
+        // unopened, and a late answer swaps nothing in.
+        let (mut opened, now) = chose_the_mirror_long_ago();
+        opened.struck_at(KeyCode::Esc, KeyModifiers::SHIFT, now);
+        opened.hears_joined("MIRROR", TWICE);
+        said_in_normal(&opened, "W 1 needs you");
+        let line = &opened.rows()[13];
+        assert!(line.contains("Gate on a Room"), "{line:?}");
+    }
+
+    #[test]
+    fn a_note_of_the_counts_gives_way_once_they_change_and_no_other_note_does() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        let hears = |opened: &mut Opened, address: &str, standing: &str| {
+            let changed = json!({"changed": [says(address, "Trains Move", standing)]});
+            let heard = Told::Node(Heard::Answer(changed));
+            opened.window.hear(heard).expect("it hears");
+        };
+        hears(&mut opened, "MIRROR", "quiet");
+        opened.leads('n');
+        said_in_normal(&opened, "no other cell needs you");
+        // A cell that only moves changes no count, and the note stays.
+        hears(&mut opened, "MOVING", "moving");
+        said_in_normal(&opened, "no other cell needs you");
+        // The need moves from the cell shown to another in one answer:
+        // as many need him, and the note is old all the same.
+        hears(&mut opened, "GATE01", "needs-you");
+        opened.type_in(" n");
+        said_in_normal(&opened, "no other cell needs you");
+        let moved = json!({"changed": [
+            says("GATE01", "Trains Move", "quiet"),
+            says("NEARBY", "Trains Move", "needs-you"),
+        ]});
+        let swapped = Told::Node(Heard::Answer(moved));
+        opened.window.hear(swapped).expect("it hears");
+        said_in_normal(&opened, "1 needs you");
+        hears(&mut opened, "NEARBY", "quiet");
+        opened.type_in(" n");
+        said_in_normal(&opened, "no other cell needs you");
+        // The cell shown moving again changes nothing said there.
+        hears(&mut opened, "GATE01", "moving");
+        said_in_normal(&opened, "no other cell needs you");
+        // The node gone silent is no count at all, and is said.
+        let silent = Told::Node(Heard::Silent);
+        opened.window.hear(silent).expect("it hears");
+        said_in_normal(&opened, "the node isn't answering");
+        opened.type_in(" n");
+        let line = &opened.rows()[13];
+        assert!(line.contains("no word on who needs you"), "{line:?}");
+        // It answers, and one has come to need him: that's the news.
+        hears(&mut opened, "NEARBY", "needs-you");
+        said_in_normal(&opened, "1 needs you");
+        // A note that says nothing of the counts stays whatever they
+        // do: the command line's menu, and no cell to go back to.
+        opened.type_in(":");
+        hears(&mut opened, "LISTS1", "needs-you");
+        let line = &opened.rows()[13];
+        assert!(line.ends_with("q closes \u{b7} quit closes"), "{line:?}");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in(" b");
+        hears(&mut opened, "LISTS1", "quiet");
+        said_in_normal(&opened, "no cell before this one");
+    }
+
+    #[test]
+    fn a_window_too_small_for_the_float_says_the_leader_s_verbs_whole_on_its_line() {
+        // A window with no room for them even so says what it would
+        // with no leader waiting, and not a line emptied for them.
+        let mut narrow = opened_in("echo ready; sleep 30", (30, 8));
+        narrow.until("ready");
+        narrow.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        let rested = narrow.rows()[7].clone();
+        let led = Instant::now();
+        narrow.pressed_at(KeyCode::Char(' '), led);
+        narrow
+            .window
+            .hear(Told::Woke(led + verbs::WAITS))
+            .expect("it hears");
+        assert_eq!(narrow.rows()[7], rested, "the line gave way to nothing");
+        // The narrower has no room for the cell's name beside them,
+        // and the name gives way: the verbs are said whole.
+        for columns in [60, 44] {
+            let mut opened = opened_in("echo ready; sleep 30", (columns, 8));
+            opened.until("ready");
+            opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+            let led = Instant::now();
+            opened.pressed_at(KeyCode::Char(' '), led);
+            let verbs = "b back \u{b7} f find \u{b7} n next \u{b7} w close";
+            let line = &opened.rows()[7];
+            assert!(!line.ends_with(verbs), "the line said them at once");
+            opened
+                .window
+                .hear(Told::Woke(led + verbs::WAITS))
+                .expect("it hears");
+            let rows = opened.rows();
+            assert!(rows[7].ends_with(verbs), "{:?}", rows[7]);
+            assert_eq!(rows[1..7], [""; 6], "a float was drawn with no room");
+            // A verb ends it, and the line says what it did.
+            opened.press(KeyCode::Char('b'), KeyModifiers::NONE);
+            let line = &opened.rows()[7];
+            assert!(line.ends_with("no cell before this one"), "{line:?}");
+        }
+    }
+
+    #[test]
+    fn the_window_is_woken_at_the_time_it_asked_for_where_nothing_else_comes_first() {
+        let (tell, told) = mpsc::channel();
+        let soon = Instant::now() + Duration::from_millis(20);
+        let woke = heard_next(&told, Some(soon));
+        let Some(Told::Woke(at)) = woke else {
+            panic!("it wasn't woken");
+        };
+        assert!(at >= soon, "it was woken early");
+        // A time already come is said before what waits to be heard.
+        tell.send(Told::Stop).expect("the window listens");
+        let due = heard_next(&told, Some(Instant::now()));
+        assert!(matches!(due, Some(Told::Woke(_))), "what waited came first");
+        // What comes first is heard first, and with no time asked for
+        // it waits for it; with nobody left to tell it, it's done.
+        let later = Instant::now() + Duration::from_secs(60);
+        let first = heard_next(&told, Some(later));
+        assert!(matches!(first, Some(Told::Stop)), "it waited out its time");
+        tell.send(Told::Deaf).expect("the window listens");
+        let only = heard_next(&told, None);
+        assert!(matches!(only, Some(Told::Deaf)), "it heard nothing");
+        drop(tell);
+        assert!(heard_next(&told, Some(later)).is_none(), "it waited on");
+        assert!(heard_next(&told, None).is_none(), "it waited on nobody");
     }
 
     #[test]

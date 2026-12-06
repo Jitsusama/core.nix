@@ -1252,21 +1252,50 @@ QtObject {
         expect("and one that is no text names none, the helper's own guard",
             Reopening.plainId(7), false);
         // A hand-over's folder or quest is said quoted, with no line end
-        // left whole to start a journal line of its own, and a long one
-        // keeps its head and the tail that names it.
-        const forged = "/x\nsessions: A1 opened\r\u001b\u2028\u2029\u0085\"q";
-        expect("words from outside are said with no line end whole",
-            /[\n\r\u001b\u2028\u2029\u0085]/u.test(Viewers.wordsSaid(forged, 80)), false);
+        // left whole to start a journal line of its own, no control a
+        // terminal acts on and no mark that turns the text's direction, and
+        // a long one keeps its head and the tail that names it.
+        const forged = "/x\nsessions: A1 opened"
+            + "\r\u001b\u2028\u2029\u0085\u009b\u007f\u202e\u2066\"q";
+        expect("words from outside are said with no line end, control or turn whole",
+            /[\n\r\u001b\u2028\u2029\u0085\u009b\u007f\u202e\u2066]/u
+                .test(Viewers.wordsSaid(forged, 80)), false);
         expect("and read back as they were",
             JSON.parse(Viewers.wordsSaid(forged, 80)), forged);
         expect("a plain folder is said quoted", Viewers.wordsSaid("/home/x", 80), "\"/home/x\"");
+        // A hand-over's folder or model that's no text is said as its JSON,
+        // even one whose own toString is no function, which String() throws
+        // on, so one such entry loses none of the others.
+        expect("words that are no text are said as their JSON, never their toString",
+            [Viewers.wordsSaid(JSON.parse('{"toString":0}'), 80),
+                Viewers.wordsSaid(["/home/x"], 80), Viewers.wordsSaid(undefined, 80)],
+            ["\"{\\\"toString\\\":0}\"", "\"[\\\"/home/x\\\"]\"", "\"undefined\""]);
+        expect("and no words as none", Viewers.wordsSaid("", 80), "\"\"");
         const deep = `/${"a".repeat(150)}/tail-names-it`;
         const said = Viewers.wordsSaid(deep, 80);
-        expect("a long one keeps its head and tail, 80 long within its quotes",
-            [said.length, said.startsWith(`"/${"a".repeat(19)}...`),
-                said.endsWith("/tail-names-it\"")], [82, true, true]);
-        expect("and a cut never halves a character",
-            Array.from(JSON.parse(Viewers.wordsSaid("\u{1F600}".repeat(100), 80))).length, 80);
+        expect("a long one keeps its head and tail, 80 long, the cut outside the quotes",
+            [said.length, said.startsWith(`"/${"a".repeat(19)}"..."`),
+                said.endsWith("/tail-names-it\"")], [84, true, true]);
+        expect("and each piece reads back as it was",
+            said.split("...").map(piece => JSON.parse(piece)).join("").length, 77);
+        // Counted by UTF-16 unit, as Qt's Array.from would split them: a
+        // halved character leaves a piece of odd length.
+        const smiles = Viewers.wordsSaid("\u{1F600}".repeat(100), 80).split("...")
+            .map(piece => JSON.parse(piece));
+        expect("and a cut never halves a character, however the engine splits them",
+            [smiles.map(piece => piece.length), smiles.every(piece => piece
+                === "\u{1F600}".repeat(piece.length / 2))], [[40, 114], true]);
+        // A record's env passes on its plain fence alone, and says what it
+        // leaves out quoted, so a name holding a line end can't forge a line.
+        const again = Viewers.startedAgain("A1", { PI_SANDBOX: "fence", PI_SPAWNER: "a b",
+            "X\nsessions: A2 opened": "1" }, ["PI_SANDBOX", "PI_SPAWNER"], 80);
+        expect("a record's env passes on its plain fence alone", again.kept,
+            ["PI_SANDBOX=fence"]);
+        expect("and says what it left out in one line, quoted",
+            [again.said.includes("\n"), again.said.includes("\"PI_SPAWNER\""),
+                again.said.includes("\"X\\nsessions: A2 opened\"")], [false, true, true]);
+        expect("and none when it has none", Viewers.startedAgain("A1", null, [], 80),
+            { kept: [], said: "" });
         // The marks themselves take an id of any name, whatever a way in
         // asks of one before it words it: marked again, handed back and
         // kept past another's going.

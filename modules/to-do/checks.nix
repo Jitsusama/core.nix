@@ -44,7 +44,10 @@ onLinux {
   # was raised judged again, and nothing written through a folder that
   # is a link, which is kept again once it is a folder; each of the two
   # files written once for what was found, each one's failure said, and
-  # nothing the daemon writes in its own folder waking it to write.
+  # nothing the daemon writes, in its own folder or beside the to-dos,
+  # waking it to write, by whatever name either folder is reached and
+  # whatever else it is heard for, while every other file there is
+  # heard; and a folder moved aside and made again watched afresh.
   to-do-clears-each-to-do-by-itself = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in the to-do daemon, its tests included.
   to-do-passes-clippy = passesClippy "to-do-passes-clippy" (pkgs.callPackage ./package.nix { });

@@ -79,8 +79,9 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use crate::state::short;
+pub use beside::gives_way;
 use right_of_way::Ended;
-pub use right_of_way::{gives_way, yields_by_its_files};
+pub use right_of_way::yields_by_its_files;
 
 /// Say a line in the train's log, written rather than printed: `println`
 /// panics when its write fails, and a full disk under the log, which
@@ -94,6 +95,7 @@ macro_rules! say {
 }
 
 mod apart;
+mod beside;
 mod excused;
 mod flaky;
 mod gated;
@@ -864,18 +866,14 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
         // ends is the landing's, and a train stopped between leaves it
         // unended, so an outside merge waits on.
         say!("merge-net: the train lands {} on main", short(&candidate));
-        let landing = land(
-            &checkout,
-            &git,
-            &GitHub { slug: slug.clone() },
-            &base,
-            &candidate,
-            &turn.takes,
-            &done.merged,
-        );
-        // Held through the landing, whose recuts a change merged alone
-        // would send back to run again.
-        right_of_way::run_ends(&root);
+        // The run is held through the landing, whose recuts a change
+        // merged alone would send back to run again, and ends with it.
+        // No change merges beside it from before its first look at main.
+        let landing = beside::landing(&root, || {
+            let hub = GitHub { slug: slug.clone() };
+            let (cut, merged) = (&turn.takes, &done.merged);
+            land(&checkout, &git, &hub, &base, &candidate, cut, merged)
+        });
         after_landing(&root, landing, &run, &mut splitting);
         say!("merge-net: the landing of {} ends", short(&candidate));
     }

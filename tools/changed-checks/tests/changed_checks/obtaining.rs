@@ -172,6 +172,17 @@ fn a_build_that_failed_beside_one_nix_couldnt_obtain_still_fails_the_run_and_say
         ),
         "why the run stayed failed once a was built wasn't said: {said}"
     );
+    assert!(
+        !said.contains("taken as failed though it passed"),
+        "a first build that failed was held as one that passed: {said}"
+    );
+    // The first build's failure of new stands, and it read the tree
+    // as it stands: said once, of new, and not of a built once more.
+    assert_eq!(
+        said.matches("running again tells: new\n").count(),
+        1,
+        "what the failed first build read wasn't said once, of new alone: {said}"
+    );
 }
 
 // A flake evaluated beside a derivation handed over by its file can
@@ -362,20 +373,42 @@ fn a_check_built_alone_that_nix_couldnt_obtain_is_built_once_more_and_judged_as_
 
 // An entry that names subtests excuses a failure only in them, by what
 // the failed build's log names. The first build of a check Nix couldn't
-// obtain has no log, so the log judged is the build once more's: a
-// failure in a listed subtest there is excused, and one outside them
-// blocks, named.
+// obtain has no log, so the log judged is the build once more's: at
+// the tree's commit, a failure in a listed subtest there is excused,
+// and one outside them blocks, named. In a tree no commit pins, the
+// build once more reads the tree as it stands and Nix names nothing
+// of one that failed, so its log is of a derivation the run can't
+// know it compared: excused there, a tree that moved under the run
+// passed with the compared derivation never built. It blocks.
 #[test]
 fn a_check_built_once_more_is_judged_by_the_subtests_its_second_log_names() {
-    let stand_in = kept_as_files("unobtained-alone-subtests", &[]);
-    let new = stand_in.path("n.drv");
-    fs::write(
-        stand_in.path("quarantine.json"),
-        r#"[{"test": "new", "reason": "r", "owner_pr": 7, "subtests": ["test_q"]}]"#,
-    )
-    .expect("written");
-    fs::write(stand_in.path("unobtained"), format!("{}\n", new.display())).expect("written");
-    fs::write(stand_in.path("failing"), "new\n").expect("written");
+    let listing = |test: &str| {
+        let stand_in = kept_as_files(test, &[]);
+        let new = stand_in.path("n.drv");
+        fs::write(
+            stand_in.path("quarantine.json"),
+            r#"[{"test": "new", "reason": "r", "owner_pr": 7, "subtests": ["test_q"]}]"#,
+        )
+        .expect("written");
+        fs::write(stand_in.path("unobtained"), format!("{}\n", new.display())).expect("written");
+        fs::write(stand_in.path("failing"), "new\n").expect("written");
+        stand_in
+    };
+    let as_it_stands = listing("unobtained-alone-subtests-as-it-stands");
+    let in_test_q = "vm-test-run-new> FAILED new/new-vm-test.py::test_q - e\n";
+    fs::write(as_it_stands.path("failing.said"), in_test_q).expect("written");
+    let ran = as_it_stands.run(&BUILDING);
+    let said = text(&ran.stderr);
+    assert!(
+        !ran.status.success()
+            && said.matches("running again tells: new\n").count() == 1
+            && said.contains("new failed in a build this run can't hold to what it compared"),
+        "a check built once more from the tree as it stands was excused by a subtest its \
+         log named, or wasn't said once to block for what it read: {said}"
+    );
+
+    let stand_in = listing("unobtained-alone-subtests");
+    fs::write(stand_in.path("clean"), "").expect("written");
     let failing_in = |said: &str| {
         fs::write(stand_in.path("failing.said"), said).expect("written");
         stand_in.run(&BUILDING)
@@ -568,6 +601,13 @@ fn a_check_whose_derivation_isnt_written_as_the_store_writes_it_is_held_to_it_as
             changed.display()
         ),
         "new wasn't built from the flake by both builds: {said}"
+    );
+    // The first build failed for a lost file alone, and the build
+    // once more was held and met: nothing of new failed.
+    assert!(
+        !said.contains("running again tells"),
+        "a run that passed, held, by its build once more was told a saved file may be what \
+         failed: {said}"
     );
 }
 

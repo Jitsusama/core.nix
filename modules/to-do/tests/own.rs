@@ -5,75 +5,38 @@
 //! again; and a folder that is a link written through by nothing, the
 //! daemon running on and the file beside the to-dos still written, and
 //! kept again once it is a folder; each file written once, whatever
-//! becomes of the other; each failure said; and the daemon's own writes
-//! waking it to write nothing again.
+//! becomes of the other; and each failure said. What wakes the daemon
+//! there is in `hears.rs`.
 
 use std::fs;
 use std::io::{BufRead, BufReader};
-use std::os::unix::fs::symlink;
-use std::path::Path;
+use std::os::unix::fs::{MetadataExt, symlink};
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::mpsc;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use serde_json::{Value, json};
 
 mod common;
+mod kept;
 use common::{Running, command, state, to_dos, until};
+use kept::{refusal, says_done, start_heard, start_keeping};
 
-/// Starts the daemon over `dir` keeping its verdicts in `dir/own` too, a
-/// folder it alone writes; the verdicts read are the ones it keeps there.
-fn start_keeping(dir: &Path) -> Running {
-    let mut command = command(dir, Path::new("none"));
-    command.arg("--own").arg(dir.join("own"));
-    Running {
-        child: command.spawn().unwrap(),
-        verdicts: dir.join("own/verdicts.json"),
-    }
+/// A second name, in `dir`, for the file at `path` as it is now. The
+/// daemon writes a file anew and renames it, so once it has written
+/// again `path` names another file than this one, whatever the clock
+/// says of either.
+fn held(dir: &Path, path: &Path) -> PathBuf {
+    let other = dir.join("held.json");
+    fs::hard_link(path, &other).unwrap();
+    other
 }
 
-/// Starts the daemon as `start_keeping` does, with what it says to its
-/// journal heard a line at a time.
-fn start_heard(dir: &Path) -> (Running, mpsc::Receiver<String>) {
-    let mut command = command(dir, Path::new("none"));
-    command.arg("--own").arg(dir.join("own"));
-    let mut running = Running {
-        child: command.stderr(Stdio::piped()).spawn().unwrap(),
-        verdicts: dir.join("own/verdicts.json"),
-    };
-    let said = BufReader::new(running.child.stderr.take().unwrap());
-    let (tell, told) = mpsc::channel();
-    thread::spawn(move || {
-        for line in said.lines().map_while(Result::ok) {
-            if tell.send(line).is_err() {
-                break;
-            }
-        }
-    });
-    (running, told)
-}
-
-/// The next line the daemon says of verdicts it couldn't write, within
-/// five seconds.
-fn refusal(told: &mpsc::Receiver<String>) -> Option<String> {
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while let Some(left) = deadline.checked_duration_since(Instant::now()) {
-        match told.recv_timeout(left) {
-            Ok(line) if line.contains("couldn't be written") => return Some(line),
-            Ok(_) => {}
-            Err(_) => break,
-        }
-    }
-    None
-}
-
-/// Whether the file at `path` says `key` done.
-fn says_done(path: &Path, key: &str) -> bool {
-    fs::read_to_string(path)
-        .ok()
-        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-        .is_some_and(|said| state(&said, key) == Some("done"))
+/// Whether two names are one file.
+fn one_file(a: &Path, b: &Path) -> bool {
+    fs::metadata(a).unwrap().ino() == fs::metadata(b).unwrap().ino()
 }
 
 /// A file of verdicts that says each of `keys` done, as the daemon
@@ -268,7 +231,7 @@ fn the_file_beside_is_written_once_while_its_own_folder_stays_a_link() {
     daemon_client::until("the file beside the to-dos says it done", || {
         says_done(&beside, "QEST-1:yes")
     });
-    let written = fs::metadata(&beside).unwrap().modified().unwrap();
+    let written = held(dir.path(), &beside);
     // What it said so far is of the ticks before this.
     while told.try_recv().is_ok() {}
     // Its to-dos written again wake it with nothing new to say. Twice,
@@ -279,36 +242,10 @@ fn the_file_beside_is_written_once_while_its_own_folder_stays_a_link() {
         let refused = refusal(&told).expect("no tick came of the to-dos written again");
         assert!(refused.contains("a link"), "it refused for more: {refused}");
     }
-    let again = fs::metadata(&beside).unwrap().modified().unwrap();
-    assert_eq!(again, written, "the file beside was written again");
-}
-
-#[test]
-fn its_own_writes_never_wake_it_to_write_again() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::create_dir_all(dir.path().join("own")).unwrap();
-    fs::create_dir_all(dir.path().join("waiting")).unwrap();
-    // A folder under the name it writes by, so the file beside can't be.
-    fs::create_dir_all(dir.path().join("verdicts.json.writing")).unwrap();
-    // A to-do waiting on a file in the daemon's own folder.
-    let waited = dir.path().join("own/x");
-    let to_do = format!(
-        r#"{{"id":"f","title":"F","doneWhen":{{"signal":"file:{}"}}}}"#,
-        waited.display()
+    assert!(
+        one_file(&beside, &written),
+        "the file beside was written again"
     );
-    to_dos(dir.path(), "QEST-1", &to_do);
-    let (_running, told) = start_heard(dir.path());
-    refusal(&told).expect("the daemon said nothing of the file beside");
-    // Each write it tries and can't make is a line; counted for a second.
-    let deadline = Instant::now() + Duration::from_secs(1);
-    let mut said = 0;
-    while let Some(left) = deadline.checked_duration_since(Instant::now()) {
-        if told.recv_timeout(left).is_err() {
-            break;
-        }
-        said += 1;
-    }
-    assert!(said < 20, "it went on writing: {said} lines in a second");
 }
 
 #[test]
@@ -320,7 +257,8 @@ fn each_file_it_could_not_write_is_said() {
     fs::create_dir_all(dir.path().join("waiting")).unwrap();
     fs::create_dir_all(dir.path().join("verdicts.json.writing")).unwrap();
     let (_running, told) = start_heard(dir.path());
-    let beside = format!("{}:", dir.path().join("verdicts.json").display());
+    // Named by what is in its way, the file it writes by.
+    let beside = format!("{}:", dir.path().join("verdicts.json.writing").display());
     let mut heard = (false, false);
     while heard != (true, true) {
         let refused = refusal(&told).unwrap_or_else(|| {
@@ -341,46 +279,17 @@ fn its_own_is_written_once_while_the_file_beside_can_not_be() {
     to_dos(dir.path(), "QEST-1", to_do);
     let (running, told) = start_heard(dir.path());
     until(&running, |v| state(v, "QEST-1:yes") == Some("done"));
-    let written = fs::metadata(&running.verdicts).unwrap().modified().unwrap();
+    let written = held(dir.path(), &running.verdicts);
     // What it said so far is of the ticks before this.
     while told.try_recv().is_ok() {}
-    // Its to-dos written again wake it with nothing new to say.
-    to_dos(dir.path(), "QEST-1", to_do);
-    refusal(&told).expect("no tick came of the to-dos written again");
-    let again = fs::metadata(&running.verdicts).unwrap().modified().unwrap();
-    assert_eq!(again, written, "its own file was written again");
-}
-
-#[test]
-fn its_own_writes_that_fail_never_wake_it_to_write_again() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::create_dir_all(dir.path().join("waiting")).unwrap();
-    // A folder where its own file would be, so each write there makes
-    // the file it writes by and then can't rename it.
-    fs::create_dir_all(dir.path().join("own/verdicts.json")).unwrap();
-    let waited = dir.path().join("own/x");
-    let to_do = format!(
-        r#"{{"id":"f","title":"F","doneWhen":{{"signal":"file:{}"}}}}"#,
-        waited.display()
-    );
-    to_dos(dir.path(), "QEST-1", &to_do);
-    let (_running, told) = start_heard(dir.path());
-    refusal(&told).expect("the daemon said nothing of its own file");
-    // Its readers are told all the same, in the file beside the to-dos.
-    let beside = dir.path().join("verdicts.json");
-    daemon_client::until("the file beside the to-dos says what was found", || {
-        fs::read_to_string(&beside)
-            .ok()
-            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-            .is_some_and(|found| state(&found, "QEST-1:f").is_some())
-    });
-    let deadline = Instant::now() + Duration::from_secs(1);
-    let mut said = 0;
-    while let Some(left) = deadline.checked_duration_since(Instant::now()) {
-        if told.recv_timeout(left).is_err() {
-            break;
-        }
-        said += 1;
+    // Its to-dos written again wake it with nothing new to say. Twice,
+    // since a line of the tick before may still be on its way.
+    for _ in 0..2 {
+        to_dos(dir.path(), "QEST-1", to_do);
+        refusal(&told).expect("no tick came of the to-dos written again");
     }
-    assert!(said < 20, "it went on writing: {said} lines in a second");
+    assert!(
+        one_file(&running.verdicts, &written),
+        "its own file was written again"
+    );
 }

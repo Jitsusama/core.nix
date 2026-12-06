@@ -1504,6 +1504,11 @@ pub(super) fn git_in(repo: &Path, arguments: &[&str]) -> Result<String, String> 
     }
 }
 
+/// A rider at `head` put aboard the train under `root`.
+pub(super) fn aboard(root: &Path, head: &str) {
+    board(root, &rider(head, 1)).unwrap();
+}
+
 /// A repository at `repo` holding one commit on main, which it gives.
 pub(super) fn based(repo: &Path) -> String {
     fs::create_dir_all(repo).unwrap();

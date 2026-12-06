@@ -14865,9 +14865,8 @@ Scope {
     // began 533 ms after its ask. It's about forty more ticks an opening,
     // each reading the collector's count and the thread's clocks, and two
     // seconds at most where the thread never calms.
-    // modules/call-under-load/src/launcher.rs holds `calmFor` as its CALM
-    // and `every` with `within` as its TICK, to read an opening's line
-    // by: one moved here moves there in the same change.
+    // modules/call-under-load/src/launcher.rs reads an opening's line by
+    // the times the line says, and holds none of these.
     readonly property var feltPace: ({ every: 16, within: 17, calmFor: 100, watchFor: 800,
         watchMost: 2000 })
     property var feltWatch: Felt.begun(0)
@@ -14879,7 +14878,7 @@ Scope {
         // noting the frame in flight, so it's asked before feltSaid ends it.
         const listening = spansHeard;
         if (feltTicking.running)
-            feltSaid(true);
+            feltSaid(true, KeyTimes.now());
         feltWatch = Felt.begun(KeyTimes.now(),
             Object.assign(feltClocks(), { asked: openAskedHeap }));
         feltTicks = feltWatch.first;
@@ -14982,14 +14981,16 @@ Scope {
             Object.assign(feltClocks(), { acted }));
         feltTicks = Felt.told(feltWatch);
         if (feltWatch.done || !cardUp || now - feltFrom > feltGiveUp)
-            feltSaid(false);
+            feltSaid(false, now);
     }
     // modules/call-under-load/src/launcher.rs holds this as its GIVES_UP.
     readonly property int feltGiveUp: 15000
     // The opening's line, in Felt.said's words, which the hour's figures
     // are read from (modules/call-under-load/src/launcher.rs): `again`
-    // where another opening was asked over this one.
-    function feltSaid(again) {
+    // where another opening was asked over this one, and `now` when it's
+    // said, the tick's own or the ask's, since a clock read here, after
+    // the stall's parts are added up, counted that work as the wait.
+    function feltSaid(again, now) {
         feltTicking.stop();
         const usable = feltTicks.usable < 0 ? -1 : Math.round(feltTicks.usable - feltFrom);
         const stalled = Math.round(feltTicks.stall);
@@ -15009,7 +15010,7 @@ Scope {
             + Thread.said(feltTicks.stall, feltTicks.stallThread, "the stall");
         feltSpans = [];
         console.info("launcher: " + Felt.said(feltWatch, { from: feltFrom, chord: feltFromChord,
-            now: KeyTimes.now(), up: cardUp, again: again === true, ranInto, tail }));
+            now, up: cardUp, again: again === true, ranInto, tail }));
     }
     Timer {
         id: feltTicking

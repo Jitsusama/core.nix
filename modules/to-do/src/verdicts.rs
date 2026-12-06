@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
 
@@ -158,7 +158,7 @@ pub fn file(verdicts: &BTreeMap<String, Verdict>) -> String {
 }
 
 /// The name the verdicts go by in the folder the daemon alone writes.
-const KEPT: &str = "verdicts.json";
+pub const KEPT: &str = "verdicts.json";
 
 /// Makes `own`, the folder the daemon alone writes, and holds it to a
 /// folder that is no link, since a link leads where whatever made it
@@ -259,10 +259,11 @@ pub fn write_beside(beside: &Path, text: &str) -> io::Result<()> {
 /// Writes `text` to `path`, in a folder already there, through a file
 /// made anew and a rename, so no reader sees half and nothing left
 /// under the name it writes by, a link among it, is written through.
-/// A failure names the file, since the daemon writes two.
+/// A failure names what it was about, since the daemon writes two
+/// files: the name it writes by until the rename, the file after.
 fn write_whole(path: &Path, text: &str) -> io::Result<()> {
+    let writing = writing(path);
     let written = || {
-        let writing = path.with_extension("json.writing");
         match fs::remove_file(&writing) {
             Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
             _ => {}
@@ -271,10 +272,15 @@ fn write_whole(path: &Path, text: &str) -> io::Result<()> {
             .write(true)
             .create_new(true)
             .open(&writing)?;
-        file.write_all(text.as_bytes())?;
-        fs::rename(&writing, path)
+        file.write_all(text.as_bytes())
     };
-    written().map_err(|error| naming(path, &error))
+    written().map_err(|error| naming(&writing, &error))?;
+    fs::rename(&writing, path).map_err(|error| naming(path, &error))
+}
+
+/// The name `path` is written through, beside it.
+pub fn writing(path: &Path) -> PathBuf {
+    path.with_extension("json.writing")
 }
 
 /// `error`, saying which path it was about.
@@ -431,8 +437,24 @@ mod tests {
         let refused = write_own(&own, "new").unwrap_err();
         let said = refused.to_string();
         assert!(
-            said.contains(&own.join(KEPT).display().to_string()),
-            "the failure names no file: {said}"
+            said.starts_with(&format!("{}:", own.join(KEPT).display())),
+            "the failure names another path: {said}"
+        );
+    }
+
+    #[test]
+    fn what_is_in_the_way_of_the_file_it_writes_by_is_named() {
+        let dir = tempfile::tempdir().unwrap();
+        let beside = dir.path().join("verdicts.json");
+        // A folder under the name it writes by, the file itself sound.
+        fs::write(&beside, "old").unwrap();
+        let writing = dir.path().join("verdicts.json.writing");
+        fs::create_dir_all(&writing).unwrap();
+        let refused = write_beside(&beside, "new").unwrap_err();
+        let said = refused.to_string();
+        assert!(
+            said.starts_with(&format!("{}:", writing.display())),
+            "the failure names another path: {said}"
         );
     }
 
