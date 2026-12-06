@@ -338,6 +338,34 @@ fn a_folder_made_again_under_its_name_is_heard() {
 }
 
 #[test]
+fn a_folder_moved_aside_is_heard_no_more() {
+    let dir = tempfile::tempdir().unwrap();
+    let w = dir.path().join("w");
+    let aside = dir.path().join("aside");
+    fs::create_dir_all(&w).unwrap();
+    fs::create_dir_all(dir.path().join("waiting")).unwrap();
+    // A folder where the file beside would be, so each tick says a line.
+    fs::create_dir_all(dir.path().join("verdicts.json")).unwrap();
+    to_dos(dir.path(), "QEST-1", &waits_on(&w.join("x")));
+    let (mut running, told) = start_heard(dir.path());
+    refusal(&told).expect("the daemon said nothing of the file beside");
+    // Moved aside and made again, as a build's is: the move is heard,
+    // and the tick it brings watches the folder there now.
+    fs::rename(&w, &aside).unwrap();
+    fs::create_dir_all(&w).unwrap();
+    refusal(&told).expect("the move brought no tick");
+    // What its ticks go on to say is let by, until a second says none.
+    for _ in 0..10 {
+        if lines_in_a_second(&mut running, &told) == 0 {
+            break;
+        }
+    }
+    fs::write(aside.join("y"), "").unwrap();
+    let said = lines_in_a_second(&mut running, &told);
+    assert_eq!(said, 0, "the folder moved aside woke it: {said} lines");
+}
+
+#[test]
 fn a_folder_moved_aside_wakes_it_to_watch_what_is_there_now() {
     let dir = tempfile::tempdir().unwrap();
     let w = dir.path().join("w");
