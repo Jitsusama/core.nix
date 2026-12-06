@@ -665,3 +665,88 @@ async fn a_sprout_beside_under_no_name_a_start_takes_asks_nothing() {
     );
     assert!(!given.exists(), "nothing was started on skiff");
 }
+
+/// What the words `given` keeps of a start begun behind `cut` do, run
+/// from `began` with `echo ran` in place of the start's own command:
+/// whether they ended well, and what they said on each stream.
+fn cut_then_ran(given: &Path, cut: &Path, began: &Path) -> (bool, String, String) {
+    let told = fs::read_to_string(given).expect("its words");
+    // The holder is told what each run goes within as one word of JSON.
+    let within = told
+        .lines()
+        .skip_while(|word| *word != "--within")
+        .nth(1)
+        .expect("what it runs within");
+    let words: Vec<String> = serde_json::from_str(within).expect("words");
+    let at = words
+        .iter()
+        .position(|word| Path::new(word) == cut)
+        .expect("the cut's program among its words");
+    assert_eq!(words[at - 4], "sh", "a shell runs the cut: {words:?}");
+    // `-c WORDS cut CUT NAME ZONE`, then the start's own command.
+    let out = std::process::Command::new("sh")
+        .args(&words[at - 3..at + 3])
+        .args(["echo", "ran"])
+        .current_dir(began)
+        .output()
+        .expect("it runs");
+    (
+        out.status.success(),
+        String::from_utf8_lossy(&out.stdout).into_owned(),
+        String::from_utf8_lossy(&out.stderr).into_owned(),
+    )
+}
+
+// KP0L6A 855a6a07: a lane from beside names no folder, so where the
+// room's cut failed its command ran where the launcher began, the
+// sessions' home, and only the guard a sprout's own command carries
+// ended it there. A strict start naming no folder has nowhere else to
+// begin: where no tree is cut it runs no command and ends badly, the
+// cut's line its last words. One naming a folder still begins there,
+// since a session in the wrong folder can still cut a tree.
+#[tokio::test]
+async fn a_lane_from_beside_whose_cut_fails_runs_no_command() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _, _) = skiff_beside_rooms(dir.path());
+    let sent = skiff.asks.starting_as("tern", "7e7e7e7e");
+    let asked = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows"});
+    sprouts(&skiff, asked).await.expect("it sprouts on tern");
+    let start = sent.lock().expect("what tern was asked")[0].clone();
+    let far = tempfile::tempdir().expect("a temporary folder");
+    let (tern, given, cut) = a_room(far.path(), "tern");
+    crate::stand_in::program(&cut, "#!/bin/sh\necho 'no room for a tree' >&2\nexit 3\n");
+    match tern.relayed_over("skiff", start.clone(), true).await {
+        Ok(Response::Started(started)) => assert_eq!(started.machine, "tern"),
+        other => panic!("a room begins it: {other:?}"),
+    }
+    let (well, out, err) = cut_then_ran(&given, &cut, far.path());
+    assert!(
+        !well && out.is_empty(),
+        "it runs no command and ends badly: {out:?} {err:?}"
+    );
+    let last = err.lines().last().unwrap_or_default();
+    assert!(
+        last.contains("no tree was cut") && last.contains("areas/rows"),
+        "the cut's line its last words: {err:?}"
+    );
+    assert!(
+        err.starts_with("no room for a tree"),
+        "after the cut's own: {err:?}"
+    );
+    // One that names a folder begins there all the same.
+    let folder = far.path().join("worker").join("src");
+    fs::create_dir_all(&folder).expect("a folder of the sessions'");
+    let named = Start {
+        folder: Some(folder),
+        ..start
+    };
+    match tern.relayed_over("skiff", named, true).await {
+        Ok(Response::Started(started)) => assert_eq!(started.machine, "tern"),
+        other => panic!("a room begins one naming a folder: {other:?}"),
+    }
+    let (well, out, err) = cut_then_ran(&given, &cut, far.path());
+    assert!(
+        well && out == "ran\n" && err.contains("no tree was cut"),
+        "its command runs where it began, the cut's line said: {out:?} {err:?}"
+    );
+}
