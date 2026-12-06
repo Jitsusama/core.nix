@@ -367,11 +367,13 @@ pub(super) fn read(
     Some(pack)
 }
 
-/// Whether `machine` is kept: never software's to drain or stop. None
-/// is today; a machine's entry in what the realm declares will say so,
-/// and this is the one place that reads it.
-fn kept(_machine: &Machine) -> bool {
-    false
+/// Whether `machine` is kept: never software's to drain or stop, by
+/// what it declares ([`crate::declared::Declared::kept`]). This is the
+/// one place that reads it: a kept machine is weighed as any other and
+/// never the one to go.
+fn kept(machine: &Machine) -> bool {
+    let declared = machine.declared.as_ref();
+    declared.is_some_and(|said| said.kept == crate::declared::Kept::Yes)
 }
 
 /// The cores work on `machine` may use, as placement counts them: those

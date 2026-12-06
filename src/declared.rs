@@ -21,7 +21,8 @@ use serde::{Deserialize, Serialize};
 use crate::hold::start::Kit;
 use crate::placement::Need;
 
-/// Whether a machine is kept: never software's to drain or stop.
+/// Whether a machine is kept: never software's to drain or stop. Said
+/// as `true`; nothing is said of one that isn't.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Kept {
     /// It isn't, as one that says nothing of it.
@@ -29,6 +30,34 @@ pub enum Kept {
     No,
     /// It is.
     Yes,
+}
+
+impl Kept {
+    /// Whether it isn't, as one that says nothing of it, so nothing is
+    /// said of it.
+    #[must_use]
+    pub fn is_unkept(&self) -> bool {
+        *self == Self::No
+    }
+}
+
+impl Serialize for Kept {
+    fn serialize<S: serde::Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
+        to.serialize_bool(*self == Self::Yes)
+    }
+}
+
+/// Kept in every shape but `false` and nothing at all: a word this
+/// build doesn't read, as a later build may write, keeps a machine no
+/// less, since read as unkept it is a machine drained that was to stay.
+impl<'de> Deserialize<'de> for Kept {
+    fn deserialize<D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
+        let said = serde_json::Value::deserialize(said)?;
+        Ok(match said {
+            serde_json::Value::Bool(false) | serde_json::Value::Null => Self::No,
+            _ => Self::Yes,
+        })
+    }
 }
 
 /// What a machine's configuration says of it. Tests alone have a
@@ -97,8 +126,10 @@ pub struct Declared {
     /// none, and one of the person's own machines takes them either way.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub takes_carries: bool,
-    /// Whether it is kept: never software's to drain or stop.
-    #[serde(skip)]
+    /// Whether it is kept: never software's to drain or stop, as the
+    /// machine a realm's builds are signed on, or one holding work no
+    /// other machine can take.
+    #[serde(default, skip_serializing_if = "Kept::is_unkept")]
     pub kept: Kept,
     /// The basin it is one of, as each cell a basin makes says it, so a
     /// map can draw the basin once rather than every cell in it; none
