@@ -121,15 +121,15 @@ pub struct VerdictHeld {
 /// never an eleventh.
 const LAST_SECONDS: i64 = 600;
 
-/// What a reading said of the pack: its verdict, of which machines,
-/// where it is one fewer the machine that would go first, and which
-/// of them were kept.
-type Said = (Verdict, Vec<String>, Option<String>, Vec<String>);
+/// What a reading said of the pack: its verdict, of which machines
+/// and, where it is one fewer, the machine that would go first.
+type Said = (Verdict, Vec<String>, Option<String>);
 
 /// What each of the last [`WINDOW`] readings said of the pack, with
-/// when it was read: none where it said no verdict.
+/// when it was read and which machines it kept: none said where it
+/// said no verdict, which tells what it kept no less.
 #[derive(Debug, Default)]
-pub struct Verdicts(VecDeque<(jiff::Timestamp, Option<Said>)>);
+pub struct Verdicts(VecDeque<(jiff::Timestamp, Option<Said>, Vec<String>)>);
 
 impl Verdicts {
     /// Takes in what a reading's `pack` says, read `at`, answering what
@@ -139,11 +139,11 @@ impl Verdicts {
     /// machines and, where it is one fewer, named the same machine to
     /// go first. So a verdict is held with at most two of its ten
     /// minutes unread, and never on what was said of other machines,
-    /// as before one was made or let go, nor with other machines
-    /// kept. One fewer isn't held while any of them said one more or
-    /// kept the machine it names, and one more is held whatever they
-    /// said: the two are opposite, and a machine drained in error is
-    /// the dearer. A reading that says no verdict, as one with a
+    /// as before one was made or let go. One fewer isn't held while
+    /// any of them said one more or kept the machine it names, said
+    /// a verdict or not, and one more is held whatever they said: the
+    /// two are opposite, and a machine drained in error is the
+    /// dearer. A reading that says no verdict, as one with a
     /// machine unsaid or with no machine that costs money, counts for
     /// none, so nothing is held on a guess. The times are the
     /// follower's clock's, so one read at no time it says, or before
@@ -165,29 +165,30 @@ impl Verdicts {
             let verdict = pack.verdict?;
             let goes = pack.emptiest.as_ref().map(|one| one.machine.clone());
             let goes = goes.filter(|_| verdict == Verdict::OneFewer);
-            Some((verdict, pack.weighed.clone(), goes, pack.kept.clone()))
+            Some((verdict, pack.weighed.clone(), goes))
         });
-        if self.0.back().is_some_and(|(last, _)| at < *last) {
+        let kept = pack.map(|pack| pack.kept.clone()).unwrap_or_default();
+        if self.0.back().is_some_and(|(last, ..)| at < *last) {
             self.0.clear();
         }
-        self.0.push_back((at, said.clone()));
+        self.0.push_back((at, said.clone(), kept));
         self.0
-            .retain(|(then, _)| at.duration_since(*then).as_secs() < LAST_SECONDS);
+            .retain(|(then, ..)| at.duration_since(*then).as_secs() < LAST_SECONDS);
         while self.0.len() > WINDOW {
             self.0.pop_front();
         }
-        let last = || self.0.iter().map(|(_, one)| one.as_ref());
+        let last = || self.0.iter().map(|(_, one, _)| one.as_ref());
         let readings = said
             .as_ref()
             .map_or(0, |said| last().filter(|one| *one == Some(said)).count());
         let wanted_more = last().any(|one| matches!(one, Some((Verdict::OneMore, ..))));
-        let kept_then = |goes: &String| last().flatten().any(|(.., kept)| kept.contains(goes));
-        let held = said.filter(|(verdict, _, goes, _)| {
+        let kept_then = |goes: &String| self.0.iter().any(|(.., kept)| kept.contains(goes));
+        let held = said.filter(|(verdict, _, goes)| {
             let spared = wanted_more || goes.as_ref().is_some_and(kept_then);
             readings >= HELD_FROM && !(*verdict == Verdict::OneFewer && spared)
         });
         let (verdict, machine) =
-            held.map_or((None, None), |(verdict, _, goes, _)| (Some(verdict), goes));
+            held.map_or((None, None), |(verdict, _, goes)| (Some(verdict), goes));
         VerdictHeld {
             verdict,
             machine,
