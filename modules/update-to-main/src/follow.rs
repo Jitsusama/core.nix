@@ -1636,6 +1636,7 @@ pub(crate) mod tests {
         vec![
             busy("someone is at the machine", true, Some(2700)),
             busy("a call is on", false, None),
+            busy("the launcher is open", true, None),
         ]
     }
 
@@ -1691,7 +1692,8 @@ pub(crate) mod tests {
 
     /// What a door held its system for counts only when it names a check a
     /// follower's switch waits on for a while at most: a call's time isn't
-    /// someone's at the machine, and words naming no check count nothing.
+    /// someone's at the machine, nor is an open launcher's, which holds
+    /// with no cap, and words naming no check count nothing.
     #[test]
     fn only_a_hold_on_what_the_switch_waits_on_is_counted() {
         let minutes = |n: u64| Duration::from_secs(n * 60);
@@ -1700,6 +1702,7 @@ pub(crate) mod tests {
         let mut held = HeldAtTheAsk::default();
         for why in [
             "the command holds its system until its switch may go: \"a call is on\"",
+            "the command holds its system until its switch may go: \"the launcher is open\"",
             "the command holds its system until its switch may go: \"the door's room didn't \
              give its units, so whether its switch may go is unread\"",
             "the command said held at the ask",

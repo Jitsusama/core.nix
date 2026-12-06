@@ -4600,10 +4600,9 @@ fn an_ask_naming_a_system_built_elsewhere_switches_to_it_building_nothing() {
 /// counts that time as waited against each check's own longest wait:
 /// someone staying at the machine, who may hold a switch five seconds,
 /// held it ten before the ask, so the check isn't asked at all; held it
-/// three, so it's asked for what is left. A person's ask counts none of
-/// it, for a check every ask waits on. Seconds that aren't whole ones are
-/// refused. Each step is proved by how often the check was asked, not by
-/// a clock.
+/// three, so it's asked for what is left. Seconds that aren't whole ones
+/// are refused. Each step is proved by how often the check was asked, not
+/// by a clock.
 #[test]
 fn a_system_held_before_its_ask_waits_only_what_is_left() {
     let (mut world, _, _) = switched_trusting_a_builder();
@@ -4614,12 +4613,7 @@ fn a_system_held_before_its_ask_waits_only_what_is_left() {
         1000,
         Some(5),
     )];
-    let at = |claimed: &str, path: &str, held: &str| -> update_to_main::follows::Followed {
-        [("self", claimed), ("system", path), ("held", held)]
-            .iter()
-            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
-            .collect()
-    };
+    let at = held_at;
     let claimed = world.signed("claimed");
     let path = built_elsewhere(&world, &claimed).display().to_string();
     let refused = update::update_at(
@@ -4664,8 +4658,27 @@ fn a_system_held_before_its_ask_waits_only_what_is_left() {
         (1..=2).contains(&waited),
         "a system held three of someone's five seconds didn't wait what was left: asked {waited}"
     );
-    // A cap far from the clock, below the time held, so only whether held
-    // is counted decides how often the launcher is asked.
+}
+
+/// The commits and system an ask for a system built elsewhere names, with
+/// how long its command held it.
+fn held_at(claimed: &str, path: &str, held: &str) -> update_to_main::follows::Followed {
+    [("self", claimed), ("system", path), ("held", held)]
+        .iter()
+        .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+        .collect()
+}
+
+/// A held time shortens no check every ask waits on, whoever asks: a
+/// person's ask counts none of it, and a follower's counts none toward
+/// such a check, since anyone who may ask can say `follow`, nor toward
+/// root's own hour. Each cap is far from the clock and below the time
+/// held, so only whether held is counted decides how often the launcher
+/// is asked.
+#[test]
+fn a_held_time_shortens_no_wait_every_ask_keeps() {
+    let (mut world, _, _) = switched_trusting_a_builder();
+    let at = held_at;
     world.config.refuse_while = vec![the_launcher_in_use(&world, 2, Some(1000))];
     let person = world.signed("a person's");
     let path = built_apart(&world, &person);
@@ -4702,7 +4715,7 @@ fn a_system_held_before_its_ask_waits_only_what_is_left() {
         update::update_at(
             &world.config,
             &|| true,
-            &at(&follower, &path, "2000"),
+            &at(&follower, &path, "4000"),
             &mut |_| {}
         ),
         done(&follower),
