@@ -1769,41 +1769,45 @@ mod tests {
         );
     }
 
-    // Round 000093, F12 and F14: a watch that took no reading for ten
-    // minutes or more has none left to look back over, as one new to
-    // its run has none, and the minutes before its next are as unseen.
-    // Its count went on all the same, so a watch that stood silent
-    // named a machine on eight readings where one started again waits
-    // for ten. The count begins again there.
+    // Rounds 000093 and 000095: a watch left fewer than eight readings
+    // to look back over, as by minutes nobody read, can hold nothing
+    // on them, and the minutes it missed are as unseen as those
+    // before one new to its run. Its count went on all the same, so a
+    // watch that stood silent named a machine on eight readings where
+    // one started again waits for ten. The count begins again there.
     #[test]
-    fn a_watch_that_took_no_reading_for_ten_minutes_begins_its_count_again() {
+    fn a_watch_left_fewer_than_eight_readings_begins_its_count_again() {
         let skiff_goes = packing_without("skiff");
         let held_off = |taken: usize| json!({"verdict": null, "readings": taken, "taken": taken});
+        // Nine minutes nobody read leave it none of its ten readings,
+        // the next being ten minutes after the last; three leave it
+        // six, seven with the next.
+        for unread in [9, 3] {
+            let mut followed = Followed::seasoned();
+            followed.minute += unread;
+            assert_eq!(
+                followed.held_after(HELD_FROM, &skiff_goes),
+                held_off(HELD_FROM),
+                "{unread} unread: with too few left to look back over, it takes its ten again"
+            );
+            assert_eq!(
+                followed.held(&skiff_goes),
+                held_off(HELD_FROM + 1),
+                "{unread} unread: saying so in each line it holds one off in"
+            );
+            assert_eq!(
+                followed.held(&skiff_goes),
+                goes("skiff", WINDOW),
+                "{unread} unread: and names the machine once it has"
+            );
+        }
         let mut followed = Followed::seasoned();
-        // Nine minutes nobody read: the next is ten after the last.
-        followed.minute += 9;
-        assert_eq!(
-            followed.held_after(HELD_FROM, &skiff_goes),
-            held_off(HELD_FROM),
-            "with none of its readings left to look back over, it takes its ten again"
-        );
-        assert_eq!(
-            followed.held(&skiff_goes),
-            held_off(HELD_FROM + 1),
-            "saying so in each line it holds one off in"
-        );
-        assert_eq!(
-            followed.held(&skiff_goes),
-            goes("skiff", WINDOW),
-            "and names the machine once it has"
-        );
-        let mut followed = Followed::seasoned();
-        // Eight: the last it took is nine minutes back, one of the ten.
-        followed.minute += 8;
+        // Two: eight are left with the next, as many as hold a verdict.
+        followed.minute += 2;
         assert_eq!(
             followed.held_after(HELD_FROM, &skiff_goes),
             goes("skiff", HELD_FROM),
-            "a shorter silence leaves it a reading to look back over, so its count goes on"
+            "two unread minutes leave the count as it was"
         );
     }
 
