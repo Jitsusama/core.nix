@@ -2382,9 +2382,6 @@ struct Doubt {
     hash: String,
     /// Whether a second copy came off it, so it is asked no more.
     twice: bool,
-    /// Whether it was sent with no body under it, so it is asked no
-    /// more ([`Exchange::sent_no_body`]).
-    none: bool,
 }
 
 /// This end's part in the talk.
@@ -2471,8 +2468,7 @@ pub struct Exchange {
     /// from its start, and a second copy off the same hash isn't asked
     /// again, so an end that sends a stale hash isn't asked the same file
     /// for ever. One doubted twice is still waited on, so a machine
-    /// handing over isn't let go without it. One sent with no body
-    /// under its hash is kept here too ([`Self::sent_no_body`]).
+    /// handing over isn't let go without it.
     untrue: BTreeMap<(String, String), Doubt>,
     /// Each file whose sessions were told it came twice off its hash on
     /// this link, by quest and file, so another hash of it said and missed
@@ -2587,9 +2583,9 @@ pub struct Exchange {
     /// said at the next, or as this talk ends ([`SentDeleted`]).
     deleted_whole: SentDeleted,
     /// The files the other end sent with no body under the hash it
-    /// says of each since the last look, said at the next, or as this
-    /// talk ends ([`SentNoBody`]).
-    no_body: SentNoBody,
+    /// says of each: asked no more under it for a while, and said
+    /// together at a look, or as this talk ends ([`SentNoBody`]).
+    no_body: Box<SentNoBody>,
     /// The quests the other end's machine holds a living session of, as
     /// the link last said ([`Self::living_there`]): none until it does.
     living_there: BTreeSet<String>,
@@ -2985,6 +2981,13 @@ const ANSWERED_WITHIN: Duration = Duration::from_secs(120);
 /// again: each hash reads the whole file, under its quest's ledger lock.
 const REHASHED_FOR: Duration = Duration::from_secs(60);
 
+/// How long a file the other end sent with no body under its hash is
+/// asked no more under that hash on a link ([`SentNoBody`]): an hour.
+/// That end says nothing anew of one it holds again under the same
+/// hash, so only asking again finds it, and a link that stands asks so
+/// once an hour, where it asked at each word of the file before.
+const NO_BODY_UNASKED: Duration = Duration::from_secs(60 * 60);
+
 /// How long what a link left staged of a file crossing in pieces is
 /// kept for the next link to its machine to ask on from
 /// ([`Pieces::left`]): a day, which outlasts a night's lost link. It
@@ -3255,7 +3258,8 @@ impl Exchange {
     pub fn new(places: Places, machine: String, other: String) -> Self {
         let pieces = Pieces::from(&places.state, &other);
         let deleted_whole = SentDeleted::at_the_word_of(&other);
-        let no_body = SentNoBody::by(&other);
+        // Boxed, so the talk a link holds is no larger for it.
+        let no_body = Box::new(SentNoBody::by(&other));
         // Unread, none is known to be staged, so each is asked from its
         // start, which drops what was staged of it.
         let left = pieces.left(STAGED_FOR).unwrap_or_else(|error| {
@@ -5380,7 +5384,7 @@ impl Exchange {
     /// Where the look fails and no file was asked for in its turn.
     pub fn look(&mut self) -> io::Result<Vec<Say>> {
         self.deleted_whole.say();
-        self.no_body.say();
+        self.no_body.looked();
         // What a worker said of a quest given it since is asked for with
         // the turns, so a look that fails loses none of it.
         let mut turns = self.hear_ungiven_holds();
@@ -6751,6 +6755,7 @@ impl Exchange {
         self.wanted.retain(|(quest, _), _| quest != id);
         self.unanswered.retain(|(quest, _)| quest != id);
         self.untrue.retain(|(quest, _), _| quest != id);
+        self.no_body.unasked.retain(|(quest, _), _| quest != id);
         self.told_untrue.retain(|(quest, _)| quest != id);
         self.beside_as.retain(|(quest, _), _| quest != id);
         self.stands_over.retain(|(quest, _), _| quest != id);
@@ -8291,6 +8296,7 @@ impl Exchange {
             {
                 self.untrue.remove(&file);
             }
+            self.no_body.said_under(&file, theirs.hash.as_deref());
             let asked = self.wanted.remove(&file);
             self.unanswered.remove(&file);
             if let Some(queued) = self.to_want.get_mut(id) {
@@ -9067,26 +9073,21 @@ impl Exchange {
     /// of quest `id` under `hash`, the hash it says of it, as an end
     /// answers whose ledger holds the file and whose disk doesn't: one
     /// of a scratch folder taken away whole is held so for good, since
-    /// that is no word on another machine's copy. Asking again can't
-    /// mend it, so it is asked no more on this link, even from a
-    /// `Holds` naming that hash, until that end says another hash of
-    /// it or its deletion, as one doubted twice isn't; another link
-    /// asks it once more, since that end may hold it by then. It is
-    /// still waited on, as it always was. They are said together, a
-    /// line a quest ([`SentNoBody`]), where each was a line of its own
-    /// each time it was asked. Then the next of the quest's are asked
-    /// in their turn.
+    /// that is no word on another machine's copy. Asking at once can't
+    /// mend it, so it is asked no more under that hash on this link,
+    /// even from a `Holds` naming it, for [`NO_BODY_UNASKED`]: then it
+    /// is asked once more, since that end may hold it again under the
+    /// same hash by then, which it says to no one. Said under another
+    /// hash, or deleted, it is so marked no more, as one doubted isn't
+    /// ([`SentNoBody::said_under`]), and another link asks it once more. It is
+    /// no doubt of that end's hash ([`Self::doubt`]), which a copy off
+    /// it still is, the first as the first. It is still waited on, as
+    /// it always was. They are said together, a line a quest
+    /// ([`SentNoBody`]), where each was a line of its own each time it
+    /// was asked. Then the next of the quest's are asked in their turn.
     fn sent_no_body(&mut self, id: &str, key: &str, hash: &str) -> Vec<Say> {
-        let file = (id.to_owned(), key.to_owned());
-        let twice = (self.untrue.get(&file)).is_some_and(|doubt| doubt.twice && doubt.hash == hash);
-        let doubt = Doubt {
-            hash: hash.to_owned(),
-            twice,
-            none: true,
-        };
-        self.untrue.insert(file.clone(), doubt);
-        self.unanswered.insert(file);
-        self.no_body.came(id, key);
+        self.unanswered.insert((id.to_owned(), key.to_owned()));
+        self.no_body.came(id, key, hash);
         self.ask_more(id)
     }
 
@@ -9113,8 +9114,7 @@ impl Exchange {
                 self.other,
             );
             self.unanswered.remove(&file);
-            let (twice, none) = (true, false);
-            self.untrue.insert(file, Doubt { hash, twice, none });
+            self.untrue.insert(file, Doubt { hash, twice: true });
             return None;
         }
         match self.untrue.get_mut(&file) {
@@ -9153,9 +9153,8 @@ impl Exchange {
                 None
             }
             _ => {
-                let (twice, none) = (false, false);
                 self.untrue
-                    .insert(file.clone(), Doubt { hash, twice, none });
+                    .insert(file.clone(), Doubt { hash, twice: false });
                 if lapsed && self.asked_of(id) >= ASKED_AT_ONCE {
                     let queued = self.to_want.entry(id.to_owned()).or_default();
                     queued.insert(key.to_owned());
@@ -9172,12 +9171,15 @@ impl Exchange {
     }
 
     /// Whether the other end's copy of `file` under `theirs` came twice
-    /// not holding what its hash says, or with no body under it, so it
-    /// isn't asked again.
+    /// not holding what its hash says, so it isn't asked again, or with
+    /// no body under it, so it isn't for a while
+    /// ([`SentNoBody::is_unasked`]).
     fn is_untrue(&self, file: &(String, String), theirs: &State) -> bool {
-        self.untrue.get(file).is_some_and(|doubt| {
-            (doubt.twice || doubt.none) && theirs.hash.as_ref() == Some(&doubt.hash)
-        })
+        let Some(hash) = &theirs.hash else {
+            return false;
+        };
+        let doubted = |doubt: &Doubt| doubt.twice && doubt.hash == *hash;
+        self.untrue.get(file).is_some_and(doubted) || self.no_body.is_unasked(file, hash)
     }
 
     /// How a whole file of `quest` that `settled` so against the other
@@ -10421,17 +10423,29 @@ impl Drop for SentDeleted {
 }
 
 /// The files the other end sent with no body under the hash it says of
-/// each ([`Exchange::sent_no_body`]) since they were last said, by
-/// quest: how many, and the first. An end holding a scratch folder's
+/// each ([`Exchange::sent_no_body`]): which, under which hash and until
+/// when each is asked no more under it, and of those not yet said, by
+/// quest, how many and the first. An end holding a scratch folder's
 /// files in its ledger and not on its disk sends every one so at each
-/// link, 1,824 of one quest's at a time on 6 December, so they are said
-/// together, a line a quest: at each look, and as this is dropped, so
-/// that a talk that ends before its next look says them all the same.
+/// link, 1,824 of one quest's in fifteen seconds on 6 December, so they
+/// are said together, a line a quest: at the first look since which
+/// none came, so that those of many looks are one line, and as this is
+/// dropped, so that a talk that ends before then says them all the
+/// same. Each is counted as it is marked, so one answered so again
+/// while its mark stands, as one crossing in pieces is by each piece
+/// asked, is no file more.
 struct SentNoBody {
     /// The other end's machine, which sent them so.
     other: String,
-    /// How many of each quest came so, and the first of them.
+    /// The hash each came so under and until when it is asked no more
+    /// under it, by quest and file. One past then is forgotten at the
+    /// next look.
+    unasked: BTreeMap<(String, String), (String, Instant)>,
+    /// How many of each quest came so and aren't said yet, and the
+    /// first of them.
     quests: BTreeMap<String, (usize, String)>,
+    /// Whether any came so since the last look.
+    coming: bool,
 }
 
 impl SentNoBody {
@@ -10439,20 +10453,59 @@ impl SentNoBody {
     fn by(other: &str) -> Self {
         Self {
             other: other.to_owned(),
+            unasked: BTreeMap::new(),
             quests: BTreeMap::new(),
+            coming: false,
         }
     }
 
-    /// Counts file `key` of quest `id`, which came so.
-    fn came(&mut self, id: &str, key: &str) {
+    /// Whether `file` came so under `hash` less than
+    /// [`NO_BODY_UNASKED`] ago, so it isn't asked under it.
+    fn is_unasked(&self, file: &(String, String), hash: &str) -> bool {
+        let stands = |(under, until): &(String, Instant)| under == hash && Instant::now() < *until;
+        self.unasked.get(file).is_some_and(stands)
+    }
+
+    /// Marks file `key` of quest `id`, which came so under `hash`, and
+    /// counts it, unless it is marked so already.
+    fn came(&mut self, id: &str, key: &str, hash: &str) {
+        let file = (id.to_owned(), key.to_owned());
+        if self.is_unasked(&file, hash) {
+            return;
+        }
+        let until = Instant::now() + NO_BODY_UNASKED;
+        self.unasked.insert(file, (hash.to_owned(), until));
         let first = || (0, key.to_owned());
         self.quests.entry(id.to_owned()).or_insert_with(first).0 += 1;
+        self.coming = true;
+    }
+
+    /// Forgets the mark of `file` where the other end says it under
+    /// `hash`, another than it came so under, or deleted for `None`, so
+    /// said under the first again it is asked.
+    fn said_under(&mut self, file: &(String, String), hash: Option<&str>) {
+        let another = |(under, _): &(String, Instant)| hash != Some(under.as_str());
+        if self.unasked.get(file).is_some_and(another) {
+            self.unasked.remove(file);
+        }
+    }
+
+    /// Takes a look: forgets each mark past its time, and says what
+    /// came so unless more did since the last look.
+    fn looked(&mut self) {
+        let now = Instant::now();
+        self.unasked.retain(|_, (_, until)| now < *until);
+        if !std::mem::take(&mut self.coming) {
+            self.say();
+        }
     }
 
     /// Says what came so since this was last said, once. The file is
-    /// that end's word, so its controls are escaped.
+    /// that end's word, so its controls are escaped. Why that end has
+    /// no body of it isn't known here, so the line says only what may
+    /// be.
     fn say(&mut self) {
-        let other = &self.other;
+        let (other, minutes) = (&self.other, NO_BODY_UNASKED.as_secs() / 60);
         for (id, (count, first)) in std::mem::take(&mut self.quests) {
             let (noun, each) = match count {
                 1 => ("file", "it"),
@@ -10460,10 +10513,10 @@ impl SentNoBody {
             };
             said!(
                 "sharing quests with {other}: {count} {noun} of {id} came from {other} with no \
-                 body under the hash it says, first {}, so {each} is asked no more on this \
-                 link until {other} says another state of it: {other} holds {each} in its \
-                 ledger and not on its disk, as it does a file of a scratch folder taken \
-                 away whole",
+                 body under the hash it says, first {}, so {each} is asked no more under that \
+                 hash on this link for {minutes} minutes and is still waited on: {other} may \
+                 hold {each} in its ledger and not on its disk, as it would a file of a \
+                 scratch folder taken away whole",
                 crate::declared::controls_escaped(&first),
             );
         }
@@ -15845,7 +15898,11 @@ mod tests {
 
     /// Lets the while pass in which `far` asks no file again that came
     /// with no body under its hash.
-    fn the_while_unasked_passes(_far: &mut Exchange) {}
+    fn the_while_unasked_passes(far: &mut Exchange) {
+        for (_, until) in far.no_body.unasked.values_mut() {
+            *until = Instant::now();
+        }
+    }
 
     // The folders are the other end's words, and it may name many.
     #[test]
