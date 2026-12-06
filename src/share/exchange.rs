@@ -2192,9 +2192,6 @@ struct Beside {
     /// The quests whose handover it went past what this end takes of
     /// one, each refused whole from then ([`Exchange::refuse_past`]).
     past: BTreeSet<String>,
-    /// Whether a look that couldn't hear again what it said was told
-    /// to the log on this link ([`Exchange::unheard_beside`]).
-    unheard: bool,
 }
 
 /// The start of the key of each file under `machine`'s own folder of a
@@ -5499,12 +5496,14 @@ impl Exchange {
     /// end says nothing twice. Its shares said again since the mark
     /// take the quest as marked before this look does, so what was
     /// kept is heard for every quest marked, not only one this look
-    /// is first to find so. What was kept of a quest is let go only
-    /// once it was heard: a look that can't hear its shares, or what
-    /// was kept of one quest, hears no more, leaves the rest kept and
-    /// the marks as they stood before it, so the next look hears
-    /// again, and says so in the log once a link
-    /// ([`Self::unheard_beside`]).
+    /// is first to find so. What was kept of a quest is never let go
+    /// unheard: where its hearing fails, the quest is refused as one
+    /// whose Holds can't be heard is, holding what was kept of it for
+    /// the try the wait brings ([`Self::refuse_holding`]), and the
+    /// rest are heard all the same. The marks read as heard then, so
+    /// no look hears again before that try: heard again at each look,
+    /// a second apart, the other end's quests were taken up afresh
+    /// each second for as long as the fault stood.
     fn hear_marked_since(&mut self) -> Vec<Say> {
         let Some(beside) = &self.beside else {
             return Vec::new();
@@ -5524,54 +5523,32 @@ impl Exchange {
         if marked == beside.taken && kept.is_empty() {
             return Vec::new();
         }
-        let before = beside.taken.clone();
         let shares = self.shares_of_sibling(false);
         let mut says = Vec::new();
-        let mut heard = self.answer(shares).map(|asked| says.extend(asked));
-        for quest in kept {
-            if heard.is_err() {
-                break;
-            }
-            let files = |beside: &Beside| beside.holds.get(&quest).cloned();
-            let files = self.beside.as_deref().and_then(files);
-            if let Some(files) = files.and_then(|files| self.names_within(&quest, files)) {
-                let holds = Say::Holds {
-                    quest: quest.clone(),
-                    files,
-                };
-                heard = self.answer(holds).map(|asked| says.extend(asked));
-            }
-            if heard.is_ok()
-                && let Some(beside) = self.beside.as_mut()
-            {
-                beside.holds.remove(&quest);
-            }
+        match self.answer(shares) {
+            Ok(asked) => says.extend(asked),
+            Err(error) => said!(
+                "hearing again what {} shares, as its quests are marked for a carry \
+                 now: {error}",
+                self.other
+            ),
         }
-        if let Err(error) = heard {
-            self.unheard_beside(before, &error);
+        for quest in kept {
+            let files = |beside: &mut Beside| beside.holds.remove(&quest);
+            let files = self.beside.as_deref_mut().and_then(files);
+            let Some(files) = files.and_then(|files| self.names_within(&quest, files)) else {
+                continue;
+            };
+            let holds = Say::Holds {
+                quest: quest.clone(),
+                files: files.clone(),
+            };
+            match self.answer(holds) {
+                Ok(asked) => says.extend(asked),
+                Err(error) => self.refuse_holding(&quest, &error, files),
+            }
         }
         says
-    }
-
-    /// Leaves a look that couldn't hear again what the other end, a
-    /// worker beside this one, said ([`Self::hear_marked_since`]) as
-    /// one not made: the quests marked as its shares were last heard
-    /// are `taken` again, as before the look, so the next look hears
-    /// them anew whatever is still kept. The log is told the fault
-    /// once a link, since a look comes each second.
-    fn unheard_beside(&mut self, taken: BTreeSet<String>, error: &io::Error) {
-        let Some(beside) = self.beside.as_mut() else {
-            return;
-        };
-        beside.taken = taken;
-        if std::mem::replace(&mut beside.unheard, true) {
-            return;
-        }
-        said!(
-            "hearing again what {} said of a quest marked for a carry since, which stays \
-             kept for the next look and is said here once a link: {error}",
-            self.other
-        );
     }
 
     /// Whether quest `id`, which the other end, a worker beside this

@@ -2844,11 +2844,13 @@ since that end says nothing twice; what it says it holds between the
 mark and that look is kept for it the same way. Where its shares
 were said again first, what is kept of a marked quest is heard
 with that end's next word of the quest, under it, or at the next
-look, whichever comes first. What is kept of a quest is let go only
-once it was heard: a look that can't hear it, as where the quest's
-ledger can't be read, hears no more, leaves it kept and the marks
-as they stood before that look, and each look after hears again;
-the log says the first such fault of a link. An ask is answered
+look, whichever comes first. What is kept of a quest is never let
+go unheard: where a look can't hear it, as where the quest's ledger
+can't be read, the quest is refused as any whose Holds can't be
+heard is, with what was kept of it held for the next try, a minute
+on and then as refused quests wait, and the log says each refusal.
+The rest are heard all the same, and no look between hears again.
+An ask is answered
 only for a file under
 the asked end's own folder of the handover of a quest given to the
 asker, and an ask by name never. The log says the first of each kind
