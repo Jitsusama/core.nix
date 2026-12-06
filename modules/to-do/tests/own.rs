@@ -453,7 +453,11 @@ fn a_folder_watched_before_it_became_its_own_never_wakes_it() {
     to_dos(dir.path(), "QEST-1", &more);
     refusal(&told).expect("the daemon said nothing of its own file");
     let said = lines_in_a_second(&mut running, &told);
-    assert_eq!(said, 0, "it went on writing: {said} lines in a second");
+    // The to-dos written just now made four events in their folder, and
+    // one heard only after the refusal wakes it once more, to say it
+    // again: a line each at the most, where its own writes waking it
+    // say thousands.
+    assert!(said <= 4, "it went on writing: {said} lines in a second");
 }
 
 #[test]
