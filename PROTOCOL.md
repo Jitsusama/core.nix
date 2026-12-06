@@ -2214,8 +2214,9 @@ The lines are:
     log says the lanes' mark once a run, naming the room and the
     file the mark rests in. It says the rooms' bound when an ask
     is refused by it an hour or longer after it last said so,
-    naming the room, how many would be asked of, how many the ask
-    named and in place of how many, and what the sixteen rooms
+    naming the room, how many would be asked of, how many of the
+    ask's units the table opens to a room, each once, and in place
+    of how many, and what the sixteen rooms
     that ask of most ask of, the most first, with how many more
     rooms there are. And it says a room past its own share once an
     hour for each room, with the same counts of that room, for

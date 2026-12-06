@@ -117,7 +117,10 @@ const MOST_STRANGERS: usize = 16;
 
 /// How long after the log said a bound on what rooms ask of was
 /// reached it says so again: an hour of time passed, whatever is
-/// asked meanwhile, so no asker chooses when it is said.
+/// asked meanwhile, so an ask that fits brings it no sooner and no
+/// asker has it said more often. The first ask refused past the
+/// hour is the one said, as it stands then: which that is, is the
+/// askers' doing.
 const SAID_AGAIN_AFTER: Duration = Duration::from_secs(60 * 60);
 
 /// The most rooms one line of the log names what they ask of.
@@ -228,7 +231,8 @@ struct Past {
     /// How many would be asked of with it, for the log alone, as
     /// the two below are.
     would: usize,
-    /// How many it asked of.
+    /// How many of its units the table opens to a room, each once:
+    /// what it asked to have kept, as the other counts are of.
     asked: usize,
     /// How many its room asked of that source before, whose place
     /// it would take.
@@ -525,9 +529,10 @@ impl Tray {
     /// names who holds it and not only whom it turned away; of a
     /// room's own, where that room wasn't said past it within the
     /// hour, nor sixteen others. Either says how many would be
-    /// asked of, how many the ask named and how many its room asked
-    /// of that source before, so the counts can be held against
-    /// each other. The room is told the bound alone.
+    /// asked of, how many of the ask's units are open to a room
+    /// and how many its room asked of that source before, so the
+    /// counts can be held against each other. The room is told the
+    /// bound alone.
     fn past_a_bound(&self, room: &str, past: &Past, rooms: &Rooms) -> Option<String> {
         let Past {
             refusal,
@@ -537,8 +542,8 @@ impl Tray {
             stood,
         } = past;
         let this = match stood {
-            0 => format!("the {asked} of this ask"),
-            stood => format!("the {asked} of this ask in place of {stood}"),
+            0 => format!("this ask's {asked} open to a room"),
+            stood => format!("this ask's {asked} open to a room in place of {stood}"),
         };
         let counted = if matches!(refusal, Refusal::Share) {
             let last = match self.refusals.share(room)? {
