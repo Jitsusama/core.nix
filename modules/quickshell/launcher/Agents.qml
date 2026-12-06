@@ -124,7 +124,7 @@ Provider {
             ?? provider.topCarryBack(key, one, row)
             ?? provider.topLetStart(key, one)
         maker: provider
-        drawn: provider.launcher?.open ?? false
+        drawn: provider.launcherOpen
     }
     readonly property bool topServed: top.keys.length > 0
     // An act's name by its key, as the words say it: the key back where
@@ -3630,8 +3630,8 @@ Provider {
     // It's read once the drawer leaves it, for another row's or as the
     // launcher closes, so the row he's on stays there for his Return,
     // which a row gone dimmed would not take.
-    readonly property string landingDrawn: provider.launcher?.open === true
-        && provider.launcher.drawerOut === true
+    readonly property string landingDrawn: provider.openHere()
+        && provider.launcher?.drawerOut === true
         ? String(provider.launcher.drawerRow?.readsLanding ?? "") : ""
     property string landingShown: ""
     onLandingDrawnChanged: {

@@ -62,7 +62,7 @@ Provider {
         // In the machine's ink, as Machine's are, where a row's own hue
         // doesn't warn or ask.
         make: (row, key) => ready.thing(row, key, { hue: row.hue || "machine" })
-        drawn: provider.launcher?.open ?? false
+        drawn: provider.launcherOpen
     }
     // What the daemon serves, for a reader told of each change it hears.
     readonly property alias served: ready

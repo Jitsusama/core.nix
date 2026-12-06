@@ -465,7 +465,9 @@ function lapName(name) {
 // then stalled a median 73 ms, over a fill, a frame and more the journal
 // didn't name (2026-11-13). Each span is `{ name, from, to }`; where one
 // runs inside another, the one begun last has the time, as it's the work
-// then running, so none is counted twice.
+// then running, so none is counted twice. Names that each round to
+// nothing are said together, as sixty sources' parts of an opening's turn
+// would else leave the line unsaid (Provider.qml's `launcherOpen`).
 function stallSpent(spans, from, to) {
     const edges = [from, to];
     for (const span of spans) {
@@ -475,25 +477,24 @@ function stallSpent(spans, from, to) {
     }
     edges.sort((a, b) => a - b);
     const spent = new Map();
-    let unnamed = 0;
     // Two edges at one time hold no time between them.
     const segments = edges.slice(0, -1).map((start, at) => [start, edges[at + 1]])
         .filter(([start, end]) => end > start);
     for (const [start, end] of segments) {
         const running = spans.filter(span => span.from <= start && span.to >= end)
             .reduce((last, span) => last === null || span.from >= last.from ? span : last, null);
-        if (running === null) {
-            unnamed += end - start;
-        } else {
-            spent.set(running.name, (spent.get(running.name) ?? 0) + end - start);
-        }
+        const name = running?.name ?? "";
+        spent.set(name, (spent.get(name) ?? 0) + end - start);
+    }
+    const unnamed = Math.round(spent.get("") ?? 0);
+    spent.delete("");
+    for (const [name, ms] of [...spent].filter(([, each]) => Math.round(each) === 0)) {
+        spent.delete(name);
+        spent.set("smaller parts", (spent.get("smaller parts") ?? 0) + ms);
     }
     // Ties go to the one that ran first, as Qt's sort may not keep order.
     const said = [...spent].map(([name, ms], first) => [name, Math.round(ms), first])
         .filter(([, ms]) => ms > 0).sort((a, b) => b[1] - a[1] || a[2] - b[2])
         .map(([name, ms]) => `${name} ${ms}`);
-    if (Math.round(unnamed) > 0) {
-        said.push(`${Math.round(unnamed)} unnamed`);
-    }
-    return said.join(", ");
+    return said.concat(unnamed > 0 ? [`${unnamed} unnamed`] : []).join(", ");
 }

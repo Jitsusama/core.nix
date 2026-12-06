@@ -90,7 +90,7 @@ Provider {
         // and what each program's binds do is what it's found by too.
         settings: ({ shown: provider.declared, also: provider.bound })
         make: row => provider.served(row)
-        drawn: provider.launcher?.open ?? false
+        drawn: provider.launcherOpen
         // The answer to what's typed in Programs now takes its order, the
         // selection staying on its row (Launcher.qml's reshow).
         onSearched: words => {
@@ -494,7 +494,7 @@ Provider {
     LazyLoader {
         id: entries
 
-        active: provider.entryWanted !== "" && (provider.launcher?.open ?? false)
+        active: provider.entryWanted !== "" && provider.openHere()
 
         Daemon {
             socket: `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/programs.sock`
@@ -817,7 +817,7 @@ Provider {
     LazyLoader {
         id: trees
 
-        active: provider.treesWanted.length > 0 && (provider.launcher?.open ?? false)
+        active: provider.treesWanted.length > 0 && provider.openHere()
 
         Daemon {
             socket: `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/machine.sock`

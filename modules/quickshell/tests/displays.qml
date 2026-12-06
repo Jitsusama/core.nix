@@ -256,6 +256,77 @@ ShellRoot {
         settings: ({ name: "Screens" })
     }
 
+    // Sources with a binding of their own on the launcher's open, as every
+    // source's `drawn` was, beside one on `launcherOpen`, as it is now, and
+    // one that reads `wanted`, as a source's rows do: the first reads the
+    // launcher's open first, the second `wanted`.
+    Component {
+        id: drawnFirst
+
+        Launcher.Provider {
+            readonly property bool direct: launcher?.open === true
+            readonly property bool drawn: launcherOpen
+            readonly property bool rows: wanted
+        }
+    }
+    Component {
+        id: wantedFirst
+
+        Launcher.Provider {
+            readonly property bool rows: wanted
+            readonly property bool direct: launcher?.open === true
+            readonly property bool drawn: launcherOpen
+        }
+    }
+
+    // A source whose binding needs more of the launcher than its open to
+    // hold, asked as sources ask it, and counting each time it's worked
+    // out. It reads the launcher's row open or shut, so it's worked out
+    // again whenever the launcher's own handler moves that.
+    Component {
+        id: besides
+
+        Launcher.Provider {
+            readonly property var worked: ({ times: 0 })
+            readonly property bool direct: launcher?.open === true
+            readonly property string drawn: {
+                worked.times += 1;
+                const row = launcher.row;
+                return openHere() ? row : "none";
+            }
+            readonly property bool rows: wanted
+        }
+    }
+
+    // A launcher that wants a source's rows only while it's open, as the
+    // launcher's own `wants` reads its `open`, and whose own handler, run
+    // before any source hears, moves its row as it opens and as it shuts,
+    // as the launcher's moves what it holds.
+    QtObject {
+        id: openWants
+
+        property bool open: false
+        property string row: "other"
+
+        onOpenChanged: row = open ? "first" : "other"
+
+        function wants(source) {
+            return open;
+        }
+    }
+
+    // Each change of Screens' `launcherOpen`, as anything bound to it hears it:
+    // when, what it was, and how many spans the launcher had noted by then.
+    property var openedHeard: []
+    Connections {
+        target: displays
+
+        function onLauncherOpenChanged() {
+            root.openedHeard.push({ at: KeyTimes.now(), open: displays.launcherOpen,
+                noted: theLauncher.spans.length });
+        }
+    }
+
     // Nothing here waits forever: a case that never comes fails, by name.
     Timer {
         running: true
@@ -483,15 +554,91 @@ ShellRoot {
     // A source's work as the launcher opens is felt by the source's name,
     // so an opening's stall says which held it (Provider.qml's feltOpening).
     function felt() {
+        // A source made as the launcher makes its own, its launcher given as
+        // it's made, turns what it binds to `launcherOpen` where its own
+        // binding on the launcher's open turns, opening and shutting: before
+        // `wanted` in a source that reads it first, after in one that reads
+        // `wanted` first. Written by a handler, it turned after `wanted` in
+        // both, and the first's rows were wanted before its `drawn` turned.
+        const order = shape => {
+            const told = [];
+            const made = shape.createObject(root, { settings: { name: "made" },
+                launcher: openWants });
+            made.drawnChanged.connect(() => told.push(`drawn ${made.drawn}`));
+            made.wantedChanged.connect(() => told.push(`wanted ${made.wanted}`));
+            made.directChanged.connect(() => told.push(`direct ${made.direct}`));
+            openWants.open = true;
+            openWants.open = false;
+            made.destroy();
+            return told.join(", ");
+        };
+        const first = order(drawnFirst);
+        Expect.expect("a source that reads the launcher's open first follows it before wanted",
+            first === "direct true, drawn true, wanted true, direct false, "
+                + "drawn false, wanted false",
+            first);
+        const second = order(wantedFirst);
+        Expect.expect("and one that reads wanted first follows it after",
+            second === "wanted true, direct true, drawn true, wanted false, "
+                + "direct false, drawn false",
+            second);
+        // A binding that needs more than the open to hold says shut as the
+        // launcher does, though the launcher's own handler moved its row
+        // first: it never draws the row moved to, as it would reading
+        // `launcherOpen` alone, which still said open then. Opening, it
+        // says open only as its source follows, though the launcher's
+        // handler moved the row before then, and holds its place before
+        // `wanted`; reading the launcher's open alone it would draw the
+        // row in the launcher's own turn. And it's worked out twice as
+        // the launcher opens, for the row moved and as its source follows,
+        // not a third time as the launcher's open reaches it.
+        const said = [];
+        const asker = besides.createObject(root, { settings: { name: "beside" },
+            launcher: openWants });
+        asker.drawnChanged.connect(() => said.push(`drawn ${asker.drawn}`));
+        asker.wantedChanged.connect(() => said.push(`wanted ${asker.wanted}`));
+        asker.directChanged.connect(() => said.push(`direct ${asker.direct}`));
+        const shutWorked = asker.worked.times;
+        openWants.open = true;
+        const opening = asker.worked.times - shutWorked;
+        openWants.open = false;
+        asker.destroy();
+        Expect.expect("a binding needing more than the open says shut as the launcher does",
+            said.join(", ") === "direct true, drawn first, wanted true, drawn none, "
+                + "direct false, wanted false" && opening === 2,
+            `${said.join(", ")}; worked out ${opening} times opening`);
         displays.felt("unheard", () => 1);
-        Expect.expect("a launcher that records no spans is given none",
-            theLauncher.spans.length === 0, JSON.stringify(theLauncher.spans));
+        theLauncher.open = true;
+        const unheard = displays.launcherOpen;
+        theLauncher.open = false;
+        Expect.expect("a launcher that records no spans is given none, and is followed still",
+            theLauncher.spans.length === 0 && unheard && !displays.launcherOpen,
+            `${unheard} ${displays.launcherOpen} ${JSON.stringify(theLauncher.spans)}`);
         theLauncher.spansHeard = true;
+        openedHeard = [];
+        const turning = KeyTimes.now();
         theLauncher.open = true;
         const opened = theLauncher.spans;
-        Expect.expect("opening felt Screens' own work as one span by its name",
-            JSON.stringify(opened.map(span => span.name)) === '["Screens opening"]',
+        // Its following of the launcher and its own handler's refresh, each a
+        // span.
+        Expect.expect("opening felt Screens' following it and its own work by its name",
+            JSON.stringify(opened.map(span => span.name))
+                === '["Screens opening","Screens opening"]',
             JSON.stringify(opened));
+        // What binds to a source's `launcherOpen` runs as that turns, so
+        // inside the span: heard once, between the two ends of the span
+        // noted next after it, which began no sooner than the launcher
+        // turned. Ended before what's bound had run, its work would stay
+        // in the launcher's own "opening". And that span is the first,
+        // before Screens' own handler has run, as a binding on the
+        // launcher's open was: a handler finds what's bound to it already
+        // turned.
+        const bound = openedHeard.length === 1 ? openedHeard[0] : { noted: -1, at: -1 };
+        const within = opened[bound.noted] ?? { from: 0, to: -1 };
+        Expect.expect("what binds to its launcherOpen runs inside its span",
+            openedHeard.length === 1 && bound.open === true && bound.noted === 0
+                && turning <= within.from && within.from <= bound.at && bound.at <= within.to,
+            `${turning} ${JSON.stringify(openedHeard)} ${JSON.stringify(opened)}`);
         // Stamped inside the work, so a span read after its work, or from 0, fails.
         let inside = -1;
         const before = KeyTimes.now();
@@ -503,7 +650,13 @@ ShellRoot {
             timed.name === "Screens timed" && before <= timed.from && timed.from <= inside
                 && inside <= timed.to,
             `${before} ${inside} ${JSON.stringify(timed)}`);
+        const shutFrom = theLauncher.spans.length;
         theLauncher.open = false;
+        Expect.expect("shutting is followed in a span of its own, named shutting",
+            !displays.launcherOpen && theLauncher.spans.length === shutFrom + 1
+                && theLauncher.spans[shutFrom].name === "Screens shutting"
+                && openedHeard.length === 2 && openedHeard[1].noted === shutFrom,
+            `${JSON.stringify(openedHeard)} ${JSON.stringify(theLauncher.spans)}`);
         Expect.expect("work felt while it's shut is shutting, and gives what the work gives",
             displays.feltOpening(() => 7) === 7
                 && theLauncher.spans[theLauncher.spans.length - 1].name === "Screens shutting",

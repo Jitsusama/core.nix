@@ -40,7 +40,7 @@ Provider {
         // Its head, served while a program has a window open and its tabs can't be read.
         beside: ["head"]
         maker: provider
-        drawn: provider.launcher?.open ?? false
+        drawn: provider.launcherOpen
         // A page whose Return goes to its program is gone to here, to the
         // window it's in front of; a kitty tab's Return asks the daemon,
         // which goes to the tab itself (modules/programs/src/kitty_tabs.rs),

@@ -333,7 +333,7 @@ Provider {
     Timer {
         id: glancing
 
-        interval: provider.launcher?.open ? 250 : 1000
+        interval: provider.launcherOpen ? 250 : 1000
         // Felt by its name, since open it runs about a quarter second into
         // each opening, where eleven of Joel's longest stalls, 173 to 270 ms
         // in, left 72 to 174 ms of theirs unnamed (2026-11-20).
@@ -810,7 +810,7 @@ Provider {
     // whether one is: stepped into, one of its parts, or the cards on a
     // cable asked alone.
     readonly property var connections: (links ?? []).map(link => `networks:${link.name}`)
-    readonly property bool watching: launcher !== null && launcher.open
+    readonly property bool watching: launcher !== null && openHere()
         && ((launcher.held ?? []).some(step => cableHeld(step.row))
             || ((launcher.held ?? []).length === 0 && cableHeld(launcher.answer)))
 

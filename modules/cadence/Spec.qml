@@ -25,10 +25,10 @@ Provider {
         socket: `${Quickshell.env("XDG_RUNTIME_DIR") ?? ""}/daemons/cadence-spec.sock`
         place: "spec"
         beside: ["head"]
-        live: provider.launcher?.open ?? false
+        live: provider.launcherOpen
         paced: provider.launcher
         maker: provider
-        drawn: provider.launcher?.open ?? false
+        drawn: provider.launcherOpen
         make: (row, key) => ready.thing(row, key, { hue: row.hue || "agent" })
     }
     // What the daemon serves, for a reader told of each change it hears.

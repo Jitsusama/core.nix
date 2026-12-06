@@ -587,7 +587,7 @@ Provider {
     // While its answer is shown, caps lock, the layer and the laptop's
     // lights changing ask it again, so the headline says how they are now;
     // they're heard rather than read on a clock.
-    readonly property bool shown: launcher !== null && launcher.open && launcher.held.length === 0
+    readonly property bool shown: launcher !== null && openHere() && launcher.held.length === 0
         && launcher.answer?.live === provider
 
     Connections {

@@ -57,7 +57,7 @@ Provider {
         beside: ["summary"]
         make: (row, key) => provider.made(row, key)
         maker: provider
-        drawn: provider.launcher?.open ?? false
+        drawn: provider.launcherOpen
     }
 
     readonly property string summaryKey: "summary:asks"
