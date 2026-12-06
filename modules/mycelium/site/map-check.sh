@@ -8,9 +8,10 @@
 # "count","failures":[{"cell","orchestration","owner","why"}],"talk"},
 # each why "alone", "unnamed network", "unreachable", "unnamed" or
 # "ungrouped", and the owner a mesh address. "by" is the layout that
-# judged it, "quests", which the text answer says too: the test takes no
-# other for an answer, so a map that only looked whole is a check that
-# broke. "talk" is how many ties the node had said when the map answered,
+# judged it, "quests", which the text answer says too: this script takes
+# no other for an answer, and neither does the test, so a map that only
+# looked whole is a check that broke, said as one, and is never counted
+# or kept. "talk" is how many ties the node had said when the map answered,
 # or null, and this layout judges nothing by it.
 # For a session named only by where it runs ("unnamed") or drawn in no
 # network with only its machine's cells ("ungrouped"), the owner is its
@@ -166,6 +167,18 @@ if [[ ! -s ${said} ]]; then
     "  try  mycelium-map-check again, and tell the map's owner if it repeats" >&2
   exit 70
 fi
+# The check asks for the layout by quest. A page that answers for another,
+# or names none, as one served from before the map said which does, has
+# not said what was asked, so its count is refused here, where the exit
+# is decided, and not by the test alone.
+if ! jq -e '.by == "quests"' "${said}" > /dev/null 2>&1; then
+  by=$(jq -r '.by // "none it names" | tostring | gsub("[\u0000-\u001f\u007f-\u009f]"; " ")' \
+    "${said}" 2> /dev/null) || by="none it could say"
+  printf '%s\n' "the map answered for another layout than the check asked for" \
+    "  the page at ${root} said its reach laid out by ${by}, not by quests" \
+    "  try  systemctl --user restart local-sites, then mycelium-map-check again" >&2
+  exit 70
+fi
 # Kept for the next run to open with, replaced whole so no run reads half
 # of it; a run that can't keep it still answers, and says nothing of it.
 if [[ -n ${kept} ]]; then
@@ -177,9 +190,8 @@ if [[ ${format} == json ]]; then
 else
   jq -r -f /dev/stdin "${said}" << 'EOF'
 def plain: tostring | gsub("[\u0000-\u001f\u007f-\u009f]"; " ");
-def laid: if .by == "quests" then ", laid out by quest," else "" end;
-if .count == 0 then "The map\(laid) reaches all \(.cells) cells."
-else "The map\(laid) misses \(.count) of \(.cells) cells.",
+if .count == 0 then "The map, laid out by quest, reaches all \(.cells) cells."
+else "The map, laid out by quest, misses \(.count) of \(.cells) cells.",
   (.failures[] | "  \(.cell | plain)  \(.why)"
     + (if .orchestration then "  in \(.orchestration | plain)" else "" end))
 end

@@ -778,8 +778,15 @@ import {
   // A reading that first says who talks with whom, or who split from
   // whom, and so moved a cell already seated, is sown afresh, and `sow`
   // says so (layout.ts `sowSaid`).
-  const sown = { seeds, said: 0 };
-  const sow = (m) => sowSaid(sown, m, m.said);
+  const sown = { seeds, said: 0, stood: new Map() };
+  // How many readings sowed every hub afresh, for a test to read: none on
+  // a page that heard everything before it first drew.
+  let sowings = 0;
+  const sow = (m) => {
+    const afresh = sowSaid(sown, m, m.said);
+    if (afresh) sowings += 1;
+    return afresh;
+  };
   let layout = null;
   let layoutKey = "";
   const lay = (m) => {
@@ -1037,6 +1044,10 @@ import {
     hung: (groundLayers[1] || []).filter((l) => l.cls.includes("hung")).length,
     made: groundLayers.flat().filter((l) => l.cls.includes("m-made")).length,
     split: groundLayers.flat().filter((l) => l.cls.includes("m-split")).length,
+    // Of the made lines, those the canvas strokes in dashes, by the ink it
+    // paints with: a split's long dashes are in the stylesheet alone.
+    madeDashed: groundLayers.flat().filter((l) => l.cls.includes("m-made") && inkOf(l.tag, l.cls, l.parent).dash.length > 0).length,
+    sowings,
     cords: groundLayers.flat().filter((l) => l.cls.includes("m-cord") && !l.cls.includes("m-made")).length,
     hyphae: groundLayers.flat().filter((l) => l.cls.includes("m-hypha") && !l.cls.includes("m-made")).length,
     talk: talkLayer.length,
@@ -2263,6 +2274,7 @@ import {
     const EDGE = 90;
     if (sx >= EDGE && sx <= w - EDGE && sy >= EDGE && sy <= h - EDGE) return;
     auto = false;
+    centred = null;
     goTo([k, w / 2 - k * p[0], h / 2 - k * p[1]]);
   };
 
@@ -2586,6 +2598,7 @@ import {
   };
   const fit = (animate = true) => {
     auto = true;
+    centred = null;
     if (!current) return;
     goTo(viewOf(wholeBox(), 1.4, LABEL_ROOM, footRoom()), animate);
   };
@@ -2602,6 +2615,7 @@ import {
 
   const zoomAt = (factor, sx, sy) => {
     auto = false;
+    centred = null;
     const k2 = Math.max(kFloor(), Math.min(K_MAX, k * factor));
     tx = sx - ((sx - tx) * k2) / k;
     ty = sy - ((sy - ty) * k2) / k;
@@ -2778,6 +2792,7 @@ import {
     if (!dragged && Math.hypot(dx, dy) < 1 && Math.abs(dx) + Math.abs(dy) < 4) return;
     dragged = true;
     auto = false;
+    centred = null;
     tx += dx;
     ty += dy;
     frame();
@@ -2844,6 +2859,7 @@ import {
     e.preventDefault();
     if (asked.act === "pan") {
       auto = false;
+      centred = null;
       tx -= asked.way[0] * PAN;
       ty -= asked.way[1] * PAN;
       frame();
@@ -3034,21 +3050,24 @@ import {
 
   // Bring the chosen thing to the middle of the map: a cell close up, a
   // network whole.
-  // The cell the view was last brought to and the view that left, so a
-  // reading that seats it elsewhere can bring it back while he hasn't
-  // moved the map himself (`centredAgain`).
+  // What the view was last brought to, of any kind, forgotten the moment
+  // he moves the map himself: a drag, a zoom, a key that pans or walks
+  // past the edge, or the whole map asked for. So a reading that says more
+  // and stands things elsewhere can bring it back (`centredAgain`). It is
+  // the thing that is kept and not the view it left, since a resize and a
+  // glide move the view too and neither is his hand.
   let centred = null;
   const centre = (c, animate = true) => {
     if (!L) return;
     auto = false;
+    centred = { kind: c.kind, id: c.id };
     const [w, h] = seen();
     if (c.kind === "cell") {
       const s = current.byAddress.get(c.id);
       const p = s && pos.get(s.id);
       if (!p) return;
       const kk = Math.max(k, K_NEAR);
-      centred = { id: c.id, view: [kk, w / 2 - kk * p[0], h / 2 - kk * p[1]] };
-      goTo(centred.view, animate);
+      goTo([kk, w / 2 - kk * p[0], h / 2 - kk * p[1]], animate);
     } else if (c.kind === "talk") {
       const points = c.id.split("|").map((end) => spots.get(end)).filter(Boolean);
       if (points.length) goTo(viewOf(boundsOf(points, HUB_R * 2), 1.6), animate);
@@ -5384,13 +5403,19 @@ import {
   let first = true;
   // How many readings the first path has been tried on.
   let firstTries = 0;
-  // A reading sown afresh seats cells elsewhere, and a cell chosen by a
-  // link was centred where the reading before put it: the view is close
-  // up there, and follows nothing. So it is brought to the cell again,
-  // unless he has moved the map since, which is his to keep.
+  // A reading that says more of who talks with whom or who split from
+  // whom stands cells and grounds elsewhere, whether or not it sowed
+  // afresh, and what a link chose was brought to the middle where the
+  // reading before put it: the view follows nothing. So it is brought to
+  // the chosen thing again, unless he has moved the map since, which is
+  // his to keep. It is owed from the reading that says more until one is
+  // drawn whole, so a drawing that fails leaves it to the next.
+  let saidAtCentre = 0;
+  let centreOwed = false;
   const centredAgain = () => {
-    const held = chosen?.kind === "cell" && centred?.id === chosen.id;
-    if (held && [k, tx, ty].every((part, i) => part === centred.view[i])) centre(chosen, false);
+    if (!centreOwed) return;
+    centreOwed = false;
+    if (chosen && centred?.kind === chosen.kind && centred.id === chosen.id) centre(chosen, false);
   };
   // Whether any reading has been drawn whole yet, by either path.
   let drawnWhole = false;
@@ -5422,7 +5447,9 @@ import {
       const started = performance.now();
       // model.ts has written every cut title's ellipsis as three full stops.
       current = model(now);
-      const afresh = sow(current);
+      sow(current);
+      if (current.said !== saidAtCentre) centreOwed = true;
+      saidAtCentre = current.said;
       if (!findLine.hidden) refind({ keep: true });
       if (first) {
         // A first path that fails is tried whole once more, and then left to
@@ -5487,9 +5514,12 @@ import {
         // centred on where the drawing put it.
         if (awaitedNoMore()) chooseFromAddress();
         else panel();
-        if (afresh) centredAgain();
+        centredAgain();
       }
       drawStatus();
+      // Drawn whole: a first drawing chose from the address on this very
+      // reading, so nothing is owed past it either.
+      centreOwed = false;
       drawnWhole = true;
       performance.clearMeasures("mycelium-redraw");
       performance.measure("mycelium-redraw", { start: started });

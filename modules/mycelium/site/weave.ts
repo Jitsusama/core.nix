@@ -188,8 +188,9 @@ function under(stems: ReadonlyMap<string, Stem>, cell: string, head: string): bo
  * Hangs each cell no start made from the cell it says it split from,
  * once every other stem is hung, in place of the one its talk gave it,
  * and only where the cell it names doesn't hang from it. So a cell's own
- * word moves that cell alone: it unseats no stem another cell has, and a
- * cell can't put the cell it stands round under itself by saying so. In
+ * word changes that cell's stem alone: it unseats no stem another cell
+ * has, and a cell can't put the cell it stands round under itself by
+ * saying so. The cells hanging from it go where it goes. In
  * the order of the cells' names, so of two that name each other the same
  * one hangs however they were told.
  */
@@ -417,8 +418,8 @@ function saidOf(now: Pick<Heard, "ties" | "foraged">): number {
  * say more ([`saidOf`]) is woven from no memory, as a load that heard it
  * all at once is, so which socket answered first hangs no cell. Until the
  * node says who talks with whom (`ties` none) the cells hang by who made
- * whom alone, and that forest is no memory to keep: nothing hung by talk
- * in it.
+ * whom alone; that forest is kept too and holds nothing, since no cell
+ * hangs by talk in it and the reading that first says who talks says more.
  */
 function weaveAfter(woven: Woven, cells: readonly string[], now: Heard): Weave {
   const said = saidOf(now);
@@ -426,11 +427,9 @@ function weaveAfter(woven: Woven, cells: readonly string[], now: Heard): Weave {
     woven.before = { stems: new Map(), roots: [] };
     woven.said = said;
   }
-  const ties = Array.isArray(now.ties) ? now.ties : null;
-  const weave = weaveOf(cells, now.made ?? [], ties ?? [], woven.before);
-  if (ties) {
-    woven.before = weave;
-  }
+  const ties = Array.isArray(now.ties) ? now.ties : [];
+  const weave = weaveOf(cells, now.made ?? [], ties, woven.before);
+  woven.before = weave;
   return weave;
 }
 
