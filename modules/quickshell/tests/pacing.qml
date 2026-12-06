@@ -27,12 +27,15 @@
 // of the lap it's in, and its settling keeps work that ran past it
 // (launcher/Laps.js). An opening calm from its first frame is watched on,
 // so a stall that comes after is its longest, said with the daemon lines
-// heard in it (launcher/Felt.js).
+// heard in it, and one not yet usable keeps what was its own apart from
+// what Joel did, its line's every form held word for word
+// (launcher/Felt.js).
 // Long because its cases
 // share one check's qml run, so each part split from it would need a check
 // and a run of its own.
 import QtQuick
 import "ActsSaid.js" as ActsSaid
+import "Beside.js" as Beside
 import "ChangesPresented.js" as ChangesPresented
 import "Collector.js" as Collector
 import "Felt.js" as Felt
@@ -369,6 +372,7 @@ QtObject {
         stalled(failures);
         framed(failures);
         watched(failures);
+        untold(failures);
     }
 
     // An opening calm from its first frame said its longest stall a tenth
@@ -474,6 +478,153 @@ QtObject {
     // What the collector took of an opening's longest stall and of all of
     // it, from its own count at each tick: profiles of Joel's openings
     // found 24 to 64 ms of collecting in each, unnamed (2026-11-14).
+    // An opening not yet usable keeps what was its own apart from what
+    // Joel did: the hour's figures read its line to say how late it was
+    // (modules/call-under-load/src/launcher.rs), and a pick's closing, or
+    // a close pressed while its thread hung, each read as the other.
+    // Then every form of the line, word for word, since a word moved
+    // here leaves its reader counting a line it can't time.
+    function untold(failures) {
+        const pace = { every: 16, within: 17, calmFor: 100, watchFor: 600 };
+        const tick = (from, times) => times.reduce((felt, at) => Felt.ticked(felt, at, pace),
+            from);
+        // A tick that finds he's acted, what he did heard at `heard` where
+        // the launcher heard it, as it does a key as it arrives.
+        const his = (felt, at, heard) => Felt.ticked(
+            heard === undefined ? felt : Felt.heard(felt, heard), at, pace, { acted: true });
+        const own = felt => JSON.stringify([felt.before, felt.acted, felt.picked]);
+        check(failures, "an opening begun knows nothing of itself yet",
+            own(Felt.begun(100)), "[-1,-1,-1]");
+        const late = tick(Felt.begun(100), [116, 132, 300, 316]);
+        check(failures, "one not yet usable wasn't before its thread was last late",
+            own(late), "[300,-1,-1]");
+        check(failures, "a close heard as a stall ends leaves the stall the opening's own",
+            own(his(tick(Felt.begun(100), [116, 132]), 500, 480)), "[480,480,-1]");
+        check(failures, "a key heard with the thread calm leaves what follows it his",
+            own(his(tick(Felt.begun(100), [116, 132]), 500, 140)), "[100,140,-1]");
+        check(failures, "with nothing said of when he acted, it's his from the tick before",
+            own(his(tick(Felt.begun(100), [116, 132]), 500)), "[100,132,-1]");
+        const after = tick(his(tick(Felt.begun(100), [116, 132]), 500, 140), [516, 800]);
+        check(failures, "and what the thread runs once he's acted moves neither",
+            own(after), "[100,140,-1]");
+        // As the launcher's ticks go once a key is heard: each finds him
+        // acted, and a later key is heard before each.
+        check(failures, "nor does a key heard later, at ticks that each find he's acted",
+            own(his(his(his(tick(Felt.begun(100), [116, 132]), 500, 140), 900, 890), 916, 910)),
+            "[100,140,-1]");
+        // His first key's own work holds the thread as a stall would, and
+        // a second key is heard as it ends, before the tick due meanwhile.
+        const twice = Felt.heard(Felt.heard(tick(Felt.begun(100), [116, 132]), 135), 400);
+        check(failures, "of two keys heard before a tick, the first is when he acted",
+            [twice.heard, own(his(twice, 401))].join(" "), "135 [100,135,-1]");
+        const ticked = tick(Felt.begun(100), [116, 132]);
+        check(failures, "what he did is heard at the input since the watch began, at the"
+            + " closing where there's none, and not at all before it began or with neither",
+            [Felt.heard(ticked, 140, 150).heard, Felt.heard(ticked, 90, 150).heard,
+                Felt.heard(ticked, 100, 150).heard, Felt.heard(ticked, 90).heard,
+                Felt.heard(ticked, 90, 95).heard].join(" "), "140 150 150 -1 -1");
+        check(failures, "a closing no key made is his from when the card fell",
+            own(his(Felt.heard(ticked, 90, 480), 500)), "[480,480,-1]");
+        const picked = Felt.picked(ticked, 140, 145);
+        check(failures, "Return on a row while it's watched is his pick from when its key was"
+            + " heard, the first kept, and is what he did",
+            [picked.picked, Felt.picked(picked, 150, 155).picked, picked.heard,
+                own(his(picked, 300))].join(" "), "140 140 140 [100,140,140]");
+        const keyless = Felt.picked(ticked, 90, 145);
+        check(failures, "a pick no key of the shell's made is his from when it was taken",
+            [keyless.picked, keyless.heard].join(" "), "145 145");
+        const typedFirst = Felt.picked(Felt.heard(ticked, 135), 170, 175);
+        check(failures, "a pick after a letter is timed by its own key, he by the letter's",
+            [typedFirst.picked, own(his(typedFirst, 300))].join(" "), "170 [100,135,170]");
+        const usable = tick(Felt.begun(100), [116, 180, 196, 212, 228, 244, 260, 276, 292]);
+        check(failures, "one taken once it's usable is no pick of the opening's",
+            [Felt.told(usable).usable, Felt.picked(usable, 300, 301).picked].join(" "),
+            "180 -1");
+        const watchedOut = Felt.ticked(usable, 1000, pace, { acted: true });
+        check(failures, "and a watch that's done hears nothing more",
+            [watchedOut.done, Felt.heard(watchedOut, 1010) === watchedOut,
+                Felt.picked(watchedOut, 1010, 1011) === watchedOut].join(" "),
+            "true true true");
+
+        const said = (felt, how) => Felt.said(felt, Object.assign({ from: 60, chord: false,
+            now: 0, up: true, again: false, ranInto: "", tail: "" }, how));
+        check(failures, "an opening told usable says when, from its chord, and its stall",
+            said(usable, { chord: true, ranInto: "filling 9, 7 unnamed",
+                tail: "; its thread ran 12 ms of the stall" }),
+            "opening usable 120 ms from the chord, its longest stall 64 ms, 56 ms in: "
+                + "filling 9, 7 unnamed; its thread ran 12 ms of the stall");
+        check(failures, "one shut first says what was its own and when he picked",
+            said(his(picked, 300), { now: 300, up: false, ranInto: "the drawer 160",
+                tail: "; its thread ran 150 ms of the stall" }),
+            "opening not usable 240 ms from the ask, its longest stall 168 ms, 72 ms in: "
+                + "the drawer 160, closed first; not usable before 40 ms, picked 80 ms in"
+                + "; its thread ran 150 ms of the stall");
+        check(failures, "one saying all it can says each part in its place, after the shut",
+            said(his(picked, 300), { now: 300, up: false, again: true,
+                ranInto: "the drawer 160", tail: "; its thread ran 150 ms of the stall" }),
+            "opening not usable 240 ms from the ask, its longest stall 168 ms, 72 ms in: "
+                + "the drawer 160, closed first; not usable before 40 ms, picked 80 ms in,"
+                + " asked again; its thread ran 150 ms of the stall");
+        check(failures, "one asked again before a tick says only that",
+            said(Felt.begun(100), { now: 108, again: true }),
+            "opening not usable 48 ms from the ask, its longest stall 0 ms; asked again");
+        check(failures, "one asked again later says what was its own too",
+            said(late, { now: 330, again: true, chord: true, ranInto: "filling 150" }),
+            "opening not usable 270 ms from the chord, its longest stall 168 ms, 72 ms in: "
+                + "filling 150; not usable before 240 ms, asked again");
+        check(failures, "one given up on says how late it could have been usable",
+            said(late, { now: 15070, ranInto: "filling 150" }),
+            "opening not usable 15010 ms from the ask, its longest stall 168 ms, 72 ms in: "
+                + "filling 150; not usable before 240 ms");
+        check(failures, "one shut before a tick says it was shut and no more",
+            said(Felt.begun(100), { now: 104, up: false }),
+            "opening not usable 44 ms from the ask, its longest stall 0 ms, closed first");
+        // As the launcher writes one shut: by the tick that finds it shut.
+        check(failures, "one shut by no key, a tick in, says it was usable from its start",
+            said(his(Felt.heard(tick(Felt.begun(100), [116]), 90, 130), 132),
+                { now: 132, up: false, ranInto: "opening 16" }),
+            "opening not usable 72 ms from the ask, its longest stall 16 ms, 40 ms in: "
+                + "opening 16, closed first; not usable before 40 ms");
+        // The launcher's own watch runs on the shell's clocks, which no
+        // case here can set, and an opening is told usable or not by how
+        // its thread ran, so no nested run can ask for one form. Which
+        // reading the watch takes is Felt's, held above; what's left in
+        // the view is each place it's handed one, and the line's writing.
+        // The launcher's source, copied beside this file by the check, is
+        // held to those statements whole, its comments and layout apart:
+        // the pick noted where a row's Return is taken up, past the
+        // returns that take none; the closing heard before its own work,
+        // and as the card falls; each input heard as it arrives; the tick
+        // saying only whether he acted; one asked again said so before
+        // the next begins; and the line written from the watch's own
+        // ask, with whether the card is up and whether it was asked again.
+        const view = Beside.text(Qt.resolvedUrl("launcher-view.txt")).split("\n")
+            .filter(line => !line.trim().startsWith("//")).join(" ").split(/\s+/u).join(" ");
+        const wired = ["traces.began(\"act\", { key: choice.key ?? \"\", depth: held.length });"
+                + " if (feltTicking.running) feltWatch = Felt.picked(feltWatch,"
+                + " KeyTimes.lastInputHeard(), KeyTimes.now());",
+            "onCardUpChanged: { if (cardUp) primeEnd(\"cut short by an opening\");"
+                + " else feltHeard(KeyTimes.now()); }",
+            "onOpenChanged: { let lapped = KeyTimes.now(); if (!open) feltHeard(lapped);",
+            "function feltHeard(otherwise) { if (feltTicking.running) feltWatch ="
+                + " Felt.heard(feltWatch, KeyTimes.lastInputHeard(), otherwise); }"
+                + " Connections { target: KeyTimes enabled: feltTicking.running"
+                + " function onInputArriving() { root.feltHeard(-1); } }",
+            "const acted = !cardUp || KeyTimes.lastInputHeard() > feltWatch.from;"
+                + " feltWatch = Felt.ticked(feltWatch, now, feltPace,"
+                + " Object.assign(feltClocks(), { acted })); feltTicks = Felt.told(feltWatch);"
+                + " if (feltWatch.done || !cardUp || now - feltFrom > feltGiveUp)"
+                + " feltSaid(false); }",
+            "if (feltTicking.running) feltSaid(true); feltWatch = Felt.begun(KeyTimes.now(),",
+            "function feltSaid(again) { feltTicking.stop();",
+            "console.info(\"launcher: \" + Felt.said(feltWatch, { from: feltFrom,"
+                + " chord: feltFromChord, now: KeyTimes.now(), up: cardUp,"
+                + " again: again === true, ranInto, tail })); }"];
+        check(failures, "the launcher's source hands the watch his pick, the closing and"
+            + " each input as it's heard, says an opening asked again, and writes the line"
+            + " as these read", wired.filter(line => !view.includes(line)).join(" | "), "");
+    }
+
     function collector(failures, pace) {
         const ticks = [[16, 2], [32, 2], [90, 32], [106, 33], [122, 40], [138, 40]];
         const felt = ticks.reduce((was, [at, collected]) => Pacing.feltTicked(was, at, pace,

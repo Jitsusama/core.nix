@@ -27,7 +27,9 @@
   of them each say what they took of the line, the join with its counts, each one's work inside
   what it says, the join, the banding and the saying said once, and none reads a clock where
   no opening listens; and a notice held that changes in what no row of Now's says makes none of
-  its rows again, though it's read as it now is, while one come makes them again; and the
+  its rows again, though it's read as it now is, while one come makes them again, and the rows
+  made, their Desktop row stepped into and its drawer drawn, read of a held notice only its id,
+  when it came and who sent it; and the
   margin's own Notices piece, with as many waiting at another line, keeps its drawer, and Now
   its rows, and has none once none wait
 ''
