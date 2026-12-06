@@ -50,9 +50,11 @@
 //! cache still being written back at an ask is taken at a later one, and
 //! memory reclaim can't take isn't asked for every look. One above it
 //! that comes due is asked at once, for what it holds then less what those
-//! under it asked lately kept, so no page is asked twice inside AGAIN through
-//! its parents, and memory.reclaim, which goes on past the inactive cache
-//! to mapped pages when it falls short, isn't sent past it: held back,
+//! under it asked lately kept, inactive and unmapped each, so what a child
+//! kept isn't asked again through its parents inside AGAIN, nor is
+//! memory.reclaim, which goes on to mapped pages when it falls short, sent
+//! after it. A child removed since its ask can't be read, so what it kept
+//! is asked again through its parent: held back,
 //! it would shadow siblings never asked, and siblings asked in turn
 //! could hold it back for good, with the cache charged to it alone.
 //!
@@ -90,9 +92,11 @@ pub const AGAIN: Duration = Duration::from_mins(10);
 // What runs under a cgroup after it's asked restarts its clock, so it
 // comes due no sooner than the ask's entry lapses, and one made anew under
 // an asked one's name can't be due before then either: shorter, either
-// would sit unasked and unsaid for what's left of AGAIN.
+// would sit unasked and unsaid for what's left of AGAIN. It's also why a
+// child's figures, read when its parent comes due, are what it kept: work
+// run in it since would have started its parent's clock again.
 const _: () = assert!(
-    IDLE_FOR.as_secs() >= AGAIN.as_secs(),
+    IDLE_FOR.as_nanos() >= AGAIN.as_nanos(),
     "IDLE_FOR is shorter than AGAIN, so what's under an asked cgroup can wait unsaid"
 );
 
@@ -163,11 +167,41 @@ fn stat_of(stat: &str, key: &str) -> Result<u64, String> {
         .ok_or_else(|| format!("its memory.stat names no {key}"))
 }
 
-/// The inactive cache the cgroup at `cgroup` holds, or its file pages
-/// nothing maps where those are fewer, from its `memory.stat`; none when
-/// it has no memory controller of its own, its pages being its parent's,
-/// or why it can't be read.
-fn cold(cgroup: &Path) -> Result<Option<u64>, String> {
+/// What a cgroup holds that may be asked for: its inactive cache, and its
+/// file pages nothing maps.
+#[derive(Clone, Copy, Default)]
+struct Cold {
+    inactive: u64,
+    unmapped: u64,
+}
+
+impl Cold {
+    /// What to ask for: the fewer of the two.
+    fn ask(self) -> u64 {
+        self.inactive.min(self.unmapped)
+    }
+
+    /// These less `kept`, each figure on its own.
+    fn less(self, kept: Cold) -> Cold {
+        Cold {
+            inactive: self.inactive.saturating_sub(kept.inactive),
+            unmapped: self.unmapped.saturating_sub(kept.unmapped),
+        }
+    }
+
+    /// These and `more`, each figure on its own.
+    fn and(self, more: Cold) -> Cold {
+        Cold {
+            inactive: self.inactive.saturating_add(more.inactive),
+            unmapped: self.unmapped.saturating_add(more.unmapped),
+        }
+    }
+}
+
+/// What the cgroup at `cgroup` holds that may be asked for, from its
+/// `memory.stat`; none when it has no memory controller of its own, its
+/// pages being its parent's, or why it can't be read.
+fn cold(cgroup: &Path) -> Result<Option<Cold>, String> {
     // No memory.stat is a cgroup without the memory controller, whose
     // pages its parent holds, so it has nothing of its own to give.
     let stat = match fs::read_to_string(cgroup.join("memory.stat")) {
@@ -178,7 +212,10 @@ fn cold(cgroup: &Path) -> Result<Option<u64>, String> {
     let inactive = stat_of(&stat, "inactive_file")?;
     let file = stat_of(&stat, "file")?;
     let mapped = stat_of(&stat, "file_mapped")?;
-    Ok(Some(inactive.min(file.saturating_sub(mapped))))
+    Ok(Some(Cold {
+        inactive,
+        unmapped: file.saturating_sub(mapped),
+    }))
 }
 
 /// What a look sees of one cgroup under the slice.
@@ -242,6 +279,12 @@ fn walk(slice: &Path) -> Vec<Seen> {
     found
 }
 
+/// When a cgroup was asked, and whether it was, or only held off as if.
+struct Asked {
+    at: Instant,
+    given: bool,
+}
+
 /// How long one cgroup has stayed ended with nothing run in it.
 struct Idle {
     inode: u64,
@@ -256,10 +299,11 @@ pub struct Giver {
     ask: Ask,
     /// Each cgroup seen ended, while it stays so unchanged.
     idle: HashMap<PathBuf, Idle>,
-    /// When each cgroup was last asked, until [`AGAIN`] has passed. One
-    /// made anew under an asked one's name keeps its entry, which holds
-    /// nothing back while [`IDLE_FOR`] is no shorter than [`AGAIN`].
-    asked: HashMap<PathBuf, Instant>,
+    /// When each cgroup was last asked, or held off as if it were, until
+    /// [`AGAIN`] has passed. One made anew under an asked one's name keeps
+    /// its entry, which holds nothing back while [`IDLE_FOR`] is no shorter
+    /// than [`AGAIN`].
+    asked: HashMap<PathBuf, Asked>,
     /// Whether the slice's use or ceiling couldn't be read at the last look,
     /// so that's said once rather than every look.
     blind: bool,
@@ -318,8 +362,8 @@ impl Giver {
     /// asked is forgotten after [`AGAIN`], or once gone.
     fn note(&mut self, seen: &[Seen], now: Instant) {
         let here: HashSet<&Path> = seen.iter().map(|cgroup| cgroup.path.as_path()).collect();
-        self.asked.retain(|cgroup, at| {
-            here.contains(cgroup.as_path()) && now.saturating_duration_since(*at) < AGAIN
+        self.asked.retain(|cgroup, asked| {
+            here.contains(cgroup.as_path()) && now.saturating_duration_since(asked.at) < AGAIN
         });
         let mut idle = HashMap::new();
         for cgroup in seen.iter().filter(|cgroup| cgroup.ended) {
@@ -372,29 +416,32 @@ impl Giver {
         due
     }
 
-    /// What [`cold`] says of `cgroup`, less what it says of each highest
-    /// cgroup under it asked lately, since a parent's figures count what
-    /// its children kept, and those were asked for it already. One under
-    /// it that can't be read takes nothing off.
+    /// What to ask `cgroup` for: what [`cold`] says of it, less what it
+    /// says of each highest cgroup under it asked lately, each figure on its
+    /// own, since a parent's figures count what its children kept, and
+    /// those were asked for already. One under it held off unasked, or that
+    /// can't be read, takes nothing off.
     fn unasked(&self, cgroup: &Path) -> Result<Option<u64>, String> {
         let Some(held) = cold(cgroup)? else {
             return Ok(None);
         };
-        let kept: u64 = self
+        let given = |under: &Path| self.asked.get(under).is_some_and(|asked| asked.given);
+        let kept = self
             .asked
             .keys()
             .filter(|under| {
                 under.starts_with(cgroup)
                     && under.as_path() != cgroup
+                    && given(under.as_path())
                     && !under
                         .ancestors()
                         .skip(1)
                         .take_while(|above| *above != cgroup)
-                        .any(|above| self.asked.contains_key(above))
+                        .any(&given)
             })
             .filter_map(|under| cold(under).ok().flatten())
-            .sum();
-        Ok(Some(held.saturating_sub(kept)))
+            .fold(Cold::default(), Cold::and);
+        Ok(Some(held.less(kept).ask()))
     }
 
     /// Looks once at `now`, and asks each cgroup idle for [`IDLE_FOR`] for
@@ -470,7 +517,13 @@ impl Giver {
             Ok(_) => return true,
             Err(why) => {
                 // Held off as if asked, so this is said once in AGAIN.
-                self.asked.insert(cgroup.to_path_buf(), now);
+                self.asked.insert(
+                    cgroup.to_path_buf(),
+                    Asked {
+                        at: now,
+                        given: false,
+                    },
+                );
                 said.push(format!(
                     "Can't read what {name} holds, so it isn't asked: {why}"
                 ));
@@ -478,7 +531,13 @@ impl Giver {
             }
         };
         let asked = (self.ask)(cgroup, inactive);
-        self.asked.insert(cgroup.to_path_buf(), now);
+        self.asked.insert(
+            cgroup.to_path_buf(),
+            Asked {
+                at: now,
+                given: true,
+            },
+        );
         let Ok(after) = figure(&cgroup.join("memory.current")) else {
             said.push(format!(
                 "{name} went as it was asked for its {} MiB of inactive cache.",
@@ -581,6 +640,16 @@ mod tests {
             format!("usage_usec {used}\nuser_usec {used}\nsystem_usec 0\n"),
         )
         .expect("its processor time can be written");
+    }
+
+    /// Writes the cgroup at `path` a memory.stat of `file`, `mapped` of it
+    /// mapped, and `inactive` of it inactive cache.
+    fn stat(path: &Path, file: u64, mapped: u64, inactive: u64) {
+        fs::write(
+            path.join("memory.stat"),
+            format!("anon 0\nfile {file}\nfile_mapped {mapped}\ninactive_file {inactive}\n"),
+        )
+        .expect("its stat can be written");
     }
 
     /// A slice at `slice` holding `current` under a ceiling of `high`.
@@ -852,7 +921,206 @@ mod tests {
         assert_eq!(
             asks(&asked).len(),
             2,
-            "the quest was asked again inside AGAIN of its tier's ask"
+            "the tier, or the quest under it, was asked again inside the tier's AGAIN"
+        );
+    }
+
+    #[test]
+    fn what_is_kept_under_two_asked_levels_is_taken_off_once() {
+        let (_own, jobs) = jobs("two-levels");
+        let tier = jobs.join("jobs-work.slice");
+        let quest = tier.join("jobs-work-quest.slice");
+        let scope = quest.join("run-1.scope");
+        let later = quest.join("run-2.scope");
+        let other = tier.join("jobs-work-other.slice");
+        cgroup(&tier, 9 * GIB, 9 * GIB, 110, true);
+        cgroup(&quest, 6 * GIB, 6 * GIB, 80, true);
+        cgroup(&scope, 4 * GIB, 4 * GIB, 20, false);
+        cgroup(&later, 2 * GIB, 2 * GIB, 50, true);
+        cgroup(&other, 3 * GIB, 3 * GIB, 30, true);
+        // The scope keeps 1 GiB of the 4 it's asked for; the quest, asked
+        // next, gives back all it's asked for and holds the scope's.
+        let (t, q, s) = (tier.clone(), quest.clone(), scope.clone());
+        let (mut giver, asked) = giver(&jobs, move |asked_of, _| {
+            if asked_of == s.as_path() {
+                cgroup(&s, GIB, GIB, 20, false);
+                cgroup(&q, 3 * GIB, 3 * GIB, 80, false);
+                cgroup(&t, 6 * GIB, 6 * GIB, 110, false);
+            } else if asked_of == q.as_path() {
+                cgroup(&q, GIB, GIB, 80, false);
+                cgroup(&t, 4 * GIB, 4 * GIB, 110, false);
+            }
+            Ok(())
+        });
+        let began = Instant::now();
+        giver.step(began);
+        ran(&later, 50, false);
+        ran(&quest, 80, false);
+        giver.step(began + Duration::from_mins(3));
+        ran(&other, 30, false);
+        ran(&tier, 110, false);
+        giver.step(began + Duration::from_mins(6));
+        giver.step(began + IDLE_FOR);
+        giver.step(began + Duration::from_mins(13));
+        giver.step(began + Duration::from_mins(16));
+        assert_eq!(
+            asks(&asked),
+            vec![
+                ("run-1.scope".to_owned(), 4 * GIB),
+                ("jobs-work-quest.slice".to_owned(), 2 * GIB),
+                ("jobs-work.slice".to_owned(), 3 * GIB)
+            ],
+            "what the scope kept wasn't taken off its quest, or was taken off the tier twice"
+        );
+    }
+
+    #[test]
+    fn what_two_asked_under_one_parent_kept_is_taken_off_it() {
+        let (_own, jobs) = jobs("two-under");
+        let tier = jobs.join("jobs-work-tier.slice");
+        let first = tier.join("jobs-work-tier-a.slice");
+        let second = tier.join("jobs-work-tier-b.slice");
+        let working = tier.join("jobs-work-tier-c.slice");
+        cgroup(&tier, 9 * GIB, 9 * GIB, 100, true);
+        cgroup(&first, 4 * GIB, 4 * GIB, 10, false);
+        cgroup(&second, 3 * GIB, 3 * GIB, 20, false);
+        cgroup(&working, 2 * GIB, 2 * GIB, 70, true);
+        // Each keeps 1 GiB of what it's asked for.
+        let (t, a, b) = (tier.clone(), first.clone(), second.clone());
+        let (mut giver, asked) = giver(&jobs, move |asked_of, _| {
+            if asked_of == a.as_path() {
+                cgroup(&a, GIB, GIB, 10, false);
+                cgroup(&t, 6 * GIB, 6 * GIB, 100, false);
+            } else if asked_of == b.as_path() {
+                cgroup(&b, GIB, GIB, 20, false);
+                cgroup(&t, 4 * GIB, 4 * GIB, 100, false);
+            }
+            Ok(())
+        });
+        let began = Instant::now();
+        giver.step(began);
+        ran(&working, 70, false);
+        ran(&tier, 100, false);
+        let sibling_ended = began + Duration::from_mins(5);
+        giver.step(sibling_ended);
+        giver.step(began + IDLE_FOR);
+        giver.step(sibling_ended + IDLE_FOR);
+        assert_eq!(
+            asks(&asked),
+            vec![
+                ("jobs-work-tier-a.slice".to_owned(), 4 * GIB),
+                ("jobs-work-tier-b.slice".to_owned(), 3 * GIB),
+                ("jobs-work-tier.slice".to_owned(), 2 * GIB)
+            ],
+            "the tier wasn't asked for its own less what both under it kept"
+        );
+    }
+
+    #[test]
+    fn a_parent_is_asked_for_each_figure_less_its_asked_childs() {
+        let (_own, jobs) = jobs("each-figure");
+        let tier = jobs.join("jobs-work-tier.slice");
+        let ended = tier.join("jobs-work-tier-ended.slice");
+        let working = tier.join("jobs-work-tier-working.slice");
+        cgroup(&tier, 9 * GIB, 7 * GIB, 100, true);
+        stat(&tier, 9 * GIB, 3 * GIB / 2, 7 * GIB);
+        cgroup(&ended, 5 * GIB, 4 * GIB, 30, false);
+        stat(&ended, 5 * GIB, 3 * GIB / 2, 4 * GIB);
+        cgroup(&working, 4 * GIB, 3 * GIB, 70, true);
+        // The ended quest keeps 1 GiB inactive, but only half a GiB of its
+        // file pages are left unmapped.
+        let (t, e) = (tier.clone(), ended.clone());
+        let (mut giver, asked) = giver(&jobs, move |asked_of, _| {
+            if asked_of == e.as_path() {
+                stat(&e, 2 * GIB, 3 * GIB / 2, GIB);
+                stat(&t, 6 * GIB, 3 * GIB / 2, 4 * GIB);
+            }
+            Ok(())
+        });
+        let began = Instant::now();
+        giver.step(began);
+        ran(&working, 70, false);
+        ran(&tier, 100, false);
+        let sibling_ended = began + Duration::from_mins(5);
+        giver.step(sibling_ended);
+        giver.step(began + IDLE_FOR);
+        giver.step(sibling_ended + IDLE_FOR);
+        assert_eq!(
+            asks(&asked),
+            vec![
+                ("jobs-work-tier-ended.slice".to_owned(), 7 * GIB / 2),
+                ("jobs-work-tier.slice".to_owned(), 3 * GIB)
+            ],
+            "the tier's ask wasn't the fewer of its inactive and unmapped, each less the quest's"
+        );
+    }
+
+    #[test]
+    fn an_asked_cgroup_that_cant_be_read_takes_nothing_off_its_parent() {
+        let (_own, jobs) = jobs("unread-under");
+        let tier = jobs.join("jobs-work-tier.slice");
+        let ended = tier.join("jobs-work-tier-ended.slice");
+        let working = tier.join("jobs-work-tier-working.slice");
+        cgroup(&tier, 9 * GIB, 7 * GIB, 100, true);
+        cgroup(&ended, 5 * GIB, 4 * GIB, 30, false);
+        cgroup(&working, 4 * GIB, 3 * GIB, 70, true);
+        // The quest keeps 1 GiB, and its stat can't be read after.
+        let (t, e) = (tier.clone(), ended.clone());
+        let (mut giver, asked) = giver(&jobs, move |asked_of, _| {
+            if asked_of == e.as_path() {
+                fs::write(e.join("memory.stat"), "garbled\n").expect("its stat can be written");
+                cgroup(&t, 5 * GIB, 4 * GIB, 100, false);
+            }
+            Ok(())
+        });
+        let began = Instant::now();
+        giver.step(began);
+        ran(&working, 70, false);
+        ran(&tier, 100, false);
+        let sibling_ended = began + Duration::from_mins(5);
+        giver.step(sibling_ended);
+        giver.step(began + IDLE_FOR);
+        giver.step(sibling_ended + IDLE_FOR);
+        assert_eq!(
+            asks(&asked),
+            vec![
+                ("jobs-work-tier-ended.slice".to_owned(), 4 * GIB),
+                ("jobs-work-tier.slice".to_owned(), 4 * GIB)
+            ],
+            "an asked quest that can't be read took something off its tier's ask"
+        );
+    }
+
+    #[test]
+    fn a_cgroup_held_off_unasked_takes_nothing_off_its_parent() {
+        let (_own, jobs) = jobs("held-under");
+        let tier = jobs.join("jobs-work-tier.slice");
+        let ended = tier.join("jobs-work-tier-ended.slice");
+        let working = tier.join("jobs-work-tier-working.slice");
+        cgroup(&tier, 9 * GIB, 7 * GIB, 100, true);
+        cgroup(&ended, 5 * GIB, 4 * GIB, 30, false);
+        cgroup(&working, 4 * GIB, 3 * GIB, 70, true);
+        let (mut giver, asked) = giver(&jobs, |_, _| Ok(()));
+        let began = Instant::now();
+        giver.step(began);
+        ran(&working, 70, false);
+        ran(&tier, 100, false);
+        let sibling_ended = began + Duration::from_mins(5);
+        giver.step(sibling_ended);
+        // What the quest holds can't be read as it comes due, then can.
+        fs::remove_file(ended.join("memory.current")).expect("its use can be taken away");
+        let said = giver.step(began + IDLE_FOR);
+        assert!(
+            said.iter().any(|line| line.starts_with("Can't read what")),
+            "the quest wasn't held off for what can't be read: {said:?}"
+        );
+        fs::write(ended.join("memory.current"), format!("{}\n", 5 * GIB))
+            .expect("its use can be written");
+        giver.step(sibling_ended + IDLE_FOR);
+        assert_eq!(
+            asks(&asked),
+            vec![("jobs-work-tier.slice".to_owned(), 7 * GIB)],
+            "a quest held off unasked took its cache off its tier's ask"
         );
     }
 
