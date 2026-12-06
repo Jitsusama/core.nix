@@ -403,6 +403,23 @@ fn a_program_that_hangs_when_tried_holds_no_asker_and_is_kept_as_no_ask() {
         stand_ins.order(),
         stand_ins.heard()
     );
+    let asked = trial(&["systemctl", "--user"]).map(|asked| {
+        let words: Vec<_> = asked.get_args().map(OsString::from).collect();
+        (asked.get_program().to_owned(), words)
+    });
+    assert_eq!(
+        asked,
+        Some((
+            "systemctl".into(),
+            vec!["--user".into(), "--version".into()]
+        )),
+        "a try asked its program more than its version, or another program"
+    );
+    assert_eq!(
+        BOUND_SAYS,
+        format!("{}: ", WITHIN[0]),
+        "the bound's own lines aren't told by the name it is run by"
+    );
 }
 
 // The machine's door is asked only from a shell that names a runtime

@@ -92,30 +92,37 @@ const SYSTEMD_RUN: [&str; 1] = ["/nonexistent/systemd-run"];
 const STOPPED: i32 = 124;
 const KILLED: i32 = 9;
 
-/// How `timeout` ends when it ran nothing: by the first where its own
-/// fork failed, and by the second where it found the program and
-/// couldn't run it. GNU timeout 9.12 did on 6 December, the first
-/// under a limit of one process, saying "fork system call failed:
-/// Resource temporarily unavailable". The second it gave for a
-/// program its asker may not run and for one named through a file,
-/// which stand, and gives for one the machine had no memory to run,
-/// which passes. Only its words tell those apart, in whatever
-/// language its shell speaks, so merge-net tries the program itself
-/// (`found`): one it may not run either stands, and is the refusal
-/// the same want is one fork up (`unrun`). Anything else is held as
-/// what passes is, one named through a file among them, as it is one
-/// fork up: its asker is told to ask again, where one refused for a
-/// want that passed lost its place. Held whatever it was, a shell
-/// that may never run
-/// `systemctl` was told to ask again at every ask, with nothing to
-/// end it, where it has always run its own. A program that isn't
-/// there ends it 127, which stands and stays a refusal. A
-/// `systemctl` that ended by one of these itself would be read so
-/// too: systemd 262's manual gives it the codes 0 to 4, and a
+/// How `timeout` ends when its own fork failed, and it ran nothing:
+/// GNU timeout 9.12 did on 6 December under a limit of one process,
+/// saying "fork system call failed: Resource temporarily
+/// unavailable". That passes, so it is a silence, and no program is
+/// tried, as none was found. It ends so too given words it won't
+/// take, which would stand: those it is given here it takes
+/// (`WITHIN`), so no 125 of its own stands.
+const UNFORKED: i32 = 125;
+
+/// How `timeout` ends when it found the program and couldn't run it:
+/// GNU timeout 9.12 did on 6 December for a program its asker may not
+/// run and for one named through a file, which stand, and does for
+/// one the machine had no memory to run, which passes. Only its
+/// words tell those apart, in whatever language its shell speaks, so
+/// merge-net tries the program itself (`found`). A program that
+/// isn't there ends it 127, which stands and stays a refusal.
+const FOUND_UNRUN: i32 = 126;
+
+/// How each line `timeout` says of itself opens: its name as it was
+/// run, which no language changes, and it is run here by this name
+/// (`WITHIN`). A program may end 125 or 126 itself, as one that wraps
+/// another does where it can't invoke what it wraps, and the ending
+/// doesn't tell whose it was. An ask's last line does: one that
+/// doesn't open so is its program's, which ran, and is that
+/// program's refusal as any other ending of it is. An ask that said
+/// nothing is held, as nothing shows whose ending it was. A start's
+/// words go to its asker's own standard error, unread here, so a
+/// start is read by its ending alone: systemd 262's manual gives a
 /// `systemd-run` that waits on no unit, as none here does, its own
 /// failure alone.
-const UNFORKED: i32 = 125;
-const FOUND_UNRUN: i32 = 126;
+const BOUND_SAYS: &str = "timeout: ";
 
 /// How much of a refusal is said on.
 const SAID_AT_MOST: usize = 300;
@@ -395,14 +402,17 @@ impl Door {
 /// from another program are wherever a session told to act reads them.
 /// That line is `timeout`'s own where it ran nothing, and is then a
 /// silence's and no refusal's, said after how the ask ended, so what
-/// another program said follows merge-net's own words.
+/// another program said follows merge-net's own words. An ask that
+/// ended as `timeout` does when it ran nothing, in a last line that
+/// isn't `timeout`'s, ended so itself (`BOUND_SAYS`).
 fn refusal(asked: &str, said: &Output) -> Failed {
     if cut_off(said.status) {
         return Failed::Silent(format!("{asked} gave no answer in time and was stopped"));
     }
     let stderr = String::from_utf8_lossy(&said.stderr);
     let last = stderr.lines().rev().find(|line| !line.trim().is_empty());
-    match never_run(asked, said.status) {
+    let its_own = last.is_some_and(|last| !last.starts_with(BOUND_SAYS));
+    match never_run(asked, said.status).filter(|_| !its_own) {
         Some(unsaid) => Failed::Silent(match last {
             Some(last) => format!("{unsaid}: {}", said_on(last)),
             None => unsaid,
@@ -430,9 +440,10 @@ fn never_run(asked: &str, status: ExitStatus) -> Option<String> {
 /// that ends it and runs its own as it always has. Any other want,
 /// and a program that does start, leaves what the bound's ending
 /// said, a silence: the want that kept it from running has passed,
-/// or may.
+/// or may. An ask already read as its program's own refusal ran, and
+/// is tried for nothing.
 fn found(program: &[&str], ended: ExitStatus, failed: Failed) -> Failed {
-    if ended.code() != Some(FOUND_UNRUN) {
+    if ended.code() != Some(FOUND_UNRUN) || matches!(failed, Failed::Refused(_)) {
         return failed;
     }
     match tried(program).map_err(|why| unrun(&program.join(" "), &why)) {
@@ -441,26 +452,38 @@ fn found(program: &[&str], ended: ExitStatus, failed: Failed) -> Failed {
     }
 }
 
-/// Start `program` under no bound, asked only its version, and end
-/// it at once. Whether it can be started is all that is wanted, and
-/// the start alone says so: nothing it does is waited on, so a
-/// program that hangs holds no asker here.
+/// What a try of `program` runs: the program under no bound, asked
+/// only its version, none of a door's words, so it asks no manager
+/// anything, and given nothing to read or to write on.
+fn trial(program: &[&str]) -> Option<Command> {
+    let mut asked = run_as(&[], program)?;
+    asked
+        .arg("--version")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    Some(asked)
+}
+
+/// Start `program` as a try of it, and end it at once. Whether it
+/// can be started is all that is wanted, and the start alone says
+/// so: what it does is never waited on, so a program that hangs
+/// when asked its version holds no asker here. The start itself is
+/// waited on, under no bound: its bound's start of the same file
+/// failed at once a moment before.
 ///
 /// # Errors
 ///
 /// Where it couldn't be started, with why.
 fn tried(program: &[&str]) -> io::Result<()> {
-    let Some(mut asked) = run_as(&[], program) else {
+    let Some(mut asked) = trial(program) else {
         return Ok(());
     };
-    let mut started = asked
-        .arg("--version")
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()?;
-    // It started, which is the answer. Ending it fails only where it
-    // has ended already, and it is waited on so none is left behind.
+    let mut started = asked.spawn()?;
+    // It started, which is the answer. The kill fails only where
+    // merge-net may not signal what it started, as a program that
+    // became another user: the wait after it, which leaves no child
+    // behind, is then as long as that program runs.
     let _ = started.kill();
     let _ = started.wait();
     Ok(())
