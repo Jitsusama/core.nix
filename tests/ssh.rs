@@ -12,6 +12,10 @@ fn asking(dir: &std::path::Path, asked: &str) -> Output {
         .arg(dir)
         .env("SSH_ORIGINAL_COMMAND", asked)
         .env("XDG_RUNTIME_DIR", dir)
+        // Round council-20261206T214342956-000066 (F18): the node's
+        // socket is looked for under this one first, so a login that
+        // sets it would have a test here ask that login's own node.
+        .env_remove("AGENTS_RUNTIME_DIR")
         .output()
         .expect("mycelium runs")
 }
@@ -27,8 +31,13 @@ fn the_acts_a_pinned_key_reaches_are_listed_a_line_each() {
     assert!(listed.status.success(), "it lists: {listed:?}");
     let lines: Vec<&str> = said.lines().collect();
     assert_eq!(
-        lines[..3],
-        ["ask link", "ask attach", "ask attach-hosted"],
+        lines[..4],
+        [
+            "ask link",
+            "ask attach",
+            "ask attach-hosted",
+            "ask attach-on"
+        ],
         "the asks first: {said}"
     );
     assert!(

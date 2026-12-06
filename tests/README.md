@@ -212,6 +212,13 @@ reader.
   runs of the one found in its data home; and one whose data home
   isn't named whole from the root saying once, as it starts, that it
   looks for no record there
+- `through.rs`: a session opened through the room beside the machine
+  that holds it, each end against a stand-in node: the room becoming,
+  for its maker's pinned key alone, the words its node says join the
+  hold over its own link, telling any other key only that it isn't
+  the maker's with no session read, and keeping each refusal whole;
+  and `attach --through ROOM CELL` dialling the room by the way its
+  node says and asking it for that hold
 - `tray.rs`: `mycelium receptors found` handing a node its input's
   lines, as many at once as a node takes, printing what became of
   them and ending 1 where any was refused, and `mycelium sensed`

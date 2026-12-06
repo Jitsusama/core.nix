@@ -85,6 +85,14 @@ pub enum Asked {
         /// The conversation's pi session id.
         session: String,
     },
+    /// Joining, through this machine, the session held by this id on
+    /// another machine, by the words this machine's node says join it.
+    AttachOn {
+        /// The machine that holds it, by a name shaped as a machine's.
+        machine: String,
+        /// Its hold's id there, shaped as a hold's.
+        id: String,
+    },
 }
 
 impl Asked {
@@ -95,6 +103,7 @@ impl Asked {
             Self::Link => "link",
             Self::Attach(_) => "attach",
             Self::AttachHosted { .. } => "attach-hosted",
+            Self::AttachOn { .. } => "attach-on",
         }
     }
 }
@@ -180,6 +189,18 @@ fn held(id: &str) -> Result<Asked, String> {
     }
 }
 
+/// Whether `name` is shaped as a machine's: none is yet.
+#[must_use]
+pub fn shaped_as_a_machine(_name: &str) -> bool {
+    false
+}
+
+/// Whether `id` is shaped as the id a holder is given: none is yet.
+#[must_use]
+pub fn shaped_as_a_holds_id(_id: &str) -> bool {
+    false
+}
+
 /// `ask`, if `asks` names it, so an ask added to [`Asked`] but not to
 /// [`ASKS`] is refused rather than served unlisted.
 fn listed(ask: Asked, asks: &[&str]) -> Result<Asked, String> {
@@ -261,6 +282,10 @@ mod tests {
                 host: "work-attended".to_owned(),
                 session: "0193-ab".to_owned(),
             },
+            Asked::AttachOn {
+                machine: "tern".to_owned(),
+                id: "7bf12940".to_owned(),
+            },
         ];
         assert_eq!(
             asked.iter().map(Asked::name).collect::<Vec<_>>(),
@@ -307,6 +332,128 @@ mod tests {
             .chain(says.iter().map(|name| format!("share {name}")))
             .collect();
         assert_eq!(acts(), named, "an act was added or taken away");
+    }
+
+    #[test]
+    fn a_session_held_on_another_machine_is_asked_by_its_machine_and_its_hold() {
+        assert_eq!(
+            asked(
+                Some("mycelium --realm work attach --on tern 7bf12940"),
+                "work"
+            ),
+            Ok(Asked::AttachOn {
+                machine: "tern".to_owned(),
+                id: "7bf12940".to_owned(),
+            }),
+            "joining through this machine a session held on another"
+        );
+        assert_eq!(
+            asked(
+                Some("mycelium --realm personal attach --on tern 7bf12940"),
+                "work"
+            ),
+            Err("a link key of realm work can't ask in realm personal".to_owned()),
+            "and in its own realm alone"
+        );
+    }
+
+    #[test]
+    fn a_session_on_another_machine_is_asked_in_no_words_but_a_machines_and_a_holds() {
+        let longest = "a".repeat(63);
+        for machine in ["tern", "Tern-2", "7tern", longest.as_str()] {
+            let original = format!("mycelium --realm work attach --on {machine} 7bf12940");
+            assert!(
+                asked(Some(&original), "work").is_ok(),
+                "{machine:?} is shaped as a machine's name"
+            );
+        }
+        let longer = "a".repeat(64);
+        for machine in [
+            "-oProxyCommand=id",
+            "-tern",
+            "tern.example",
+            "../tern",
+            "tern_2",
+            "worker@tern",
+            "tern:22",
+            longer.as_str(),
+        ] {
+            let original = format!("mycelium --realm work attach --on {machine} 7bf12940");
+            assert_eq!(
+                asked(Some(&original), "work"),
+                Err(format!("{machine:?} is shaped as no machine's name")),
+                "a machine named in other letters is refused"
+            );
+        }
+        for id in [
+            "7bf1294",
+            "7bf129400",
+            "7BF12940",
+            "7bf1294g",
+            "--host=x",
+            "../7bf12",
+            ".7bf1294",
+        ] {
+            let original = format!("mycelium --realm work attach --on tern {id}");
+            assert_eq!(
+                asked(Some(&original), "work"),
+                Err(format!("{id:?} is shaped as no hold's id")),
+                "a hold named in other letters is refused"
+            );
+        }
+        for more in [
+            "mycelium --realm work attach --on tern",
+            "mycelium --realm work attach --on tern 7bf12940 -- ssh tern",
+            "mycelium --realm work attach --on tern --host work-attended --session 0193-ab",
+            "mycelium --realm work holds 7bf12940 attach --on tern",
+        ] {
+            assert!(
+                asked(Some(more), "work")
+                    .is_err_and(|why| why.contains("isn't a link or an attach")),
+                "{more:?} is no ask a key makes"
+            );
+        }
+    }
+
+    // Round council-20261206T214342956-000066 (F16, F19): a key's ask is
+    // held to plain words before either shape is read, so nothing above
+    // hands either a letter a shell reads; the end that asks holds a
+    // peer's own text to the same two shapes, with no such sieve first.
+    #[test]
+    fn a_machines_name_and_a_holds_id_are_each_one_word_no_shell_reads() {
+        for machine in ["tern", "Tern-2", "7tern"] {
+            assert!(shaped_as_a_machine(machine), "{machine:?} names a machine");
+        }
+        for machine in [
+            "",
+            "tern;id",
+            "$(id)",
+            "`id`",
+            "tern id",
+            "tern'",
+            "tern\"",
+            "tern|id",
+            "tern&",
+            "tern>x",
+            "tern\nid",
+            "t\u{e9}rn",
+            "-tern",
+        ] {
+            assert!(!shaped_as_a_machine(machine), "{machine:?} names none");
+        }
+        assert!(shaped_as_a_holds_id("7bf12940"), "a holder's id");
+        for id in [
+            "",
+            "7bf1 294",
+            "7bf1;294",
+            "$(id)890",
+            "7bf1294`",
+            "7BF12940",
+            "7bf1294\u{e9}",
+            "7bf129400",
+        ] {
+            assert!(!shaped_as_a_holds_id(id), "{id:?} is no hold's id");
+        }
     }
 
     #[test]
