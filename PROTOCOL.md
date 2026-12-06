@@ -912,9 +912,17 @@ The lines are:
    meanwhile, nor does a worker take its names. An end older
    than `living` names none, and every session of its machine out of
    reach is let go, to come again as it sends each.
-   The reach goes back to a minute before the end last heard the
-   other, and never past the mesh's week, so a link never hands back
-   what the other end has let go. A link whose other end fell silent
+   The reach goes back to ten minutes before the end last heard the
+   other, as long as an end notes a line a far end holds, and never
+   past the mesh's week, so a link never hands back what the other
+   end has let go. So a line an end kept minutes late, by another
+   machine, while no link stood is sent over the next link or named
+   in the other end's `Have`; one so kept that is stamped more than
+   ten minutes before the other end was last heard crosses no link,
+   unless the last link held it back. An end of a build that reaches back one
+   minute is sent again, as each link opens, what it holds of the
+   nine before, and keeps each once. A link whose other
+   end fell silent
    stands for minutes before it ends, so what was sent into it is
    offered again. A link that drops again before the other end is heard
    a minute after this end sent what it lacked leaves the reach where
@@ -923,7 +931,10 @@ The lines are:
    nothing either. A
    first link reaches back to nothing, since a
    session takes every message that arrives as new, and a week of talk
-   from before the machines were linked was never its to hear.
+   from before the machines were linked was never its to hear. The
+   link after it reaches from where the first was last heard, so up
+   to ten minutes of what was said before the machines were first
+   linked crosses then.
    A `Have` names at most 48 MiB of message ids, over a million as
    the mesh writes them: the newest that fit, by the time each id
    says it was sent, an id counted at the most it could take written
@@ -2253,7 +2264,8 @@ The lines are:
     it, so any other client of the socket is refused, the end of a
     link the other machine dialled among them, which runs in a
     process of its own; the log says the first such ask of each
-    process a run, naming it, for sixteen processes at most. And it
+    process a run, naming it, for sixteen processes at most, the
+    sixteenth said as the last. And it
     answers only for a machine a link it keeps in its own process
     reaches as the ask comes, by the name that link took, whoever
     carries the node's asks of that machine meanwhile: `room` is
@@ -2273,7 +2285,13 @@ The lines are:
     source the table says, each as its source's reader says a
     line: a unit the node holds beneath one asked that
     moved after `after`, as the file at rest says it, lowest count
-    first and each once. Every field is told whole, a change's
+    first and each once. A change held with a state its ending
+    disagrees with is told without `state`: one ended and still
+    open, as one its reader ended with no state is, and one merged
+    or closed and going on, as only a file at rest can have a node
+    hold one. That reader says neither, so the asking end's would
+    refuse the line. Every other field is told
+    whole, a change's
     failed checks by name among them: which cell of the room wants
     what isn't asked, so the room's node cuts what each of its cells
     is told as it takes the line, as it does a line of its own
@@ -2286,15 +2304,38 @@ The lines are:
     that count having begun again. The node refuses, saying why and
     never a unit back, an ask that comes before it has read its
     table, one of a source it keeps nothing of, one of more than
-    1,024 units, one naming what is no unit of the source, and one
-    that would have its rooms ask of more than 4,096 units between
-    them; and a node whose own tray lanes say into refuses every
-    such ask, a line carrying no mark of whose word it is. The log
-    says each of those last two once a run, naming the room: the
-    bound, and the lanes' mark with the file it rests in. What a
+    1,024 units, one naming what is no unit of the source, one
+    that would have its room ask of more than 1,024 units over all
+    its sources, and one that would have its rooms ask of more
+    than 4,096 between them, over every source together; and a
+    node whose own tray lanes say into refuses every such ask, a
+    line carrying no mark of whose word it is. A room past a bound
+    is told the bound, in words that say no count. That keeps what
+    other rooms ask of out of the words and not out of a room's
+    reach: whether an ask of so many units fits tells a room how
+    near the others are to the rooms' bound, once they hold three
+    quarters of it. A refused ask takes no place of what its room
+    asked of before, which lapses as it would have. A room's share
+    is judged by what stands as the ask comes, so an end at its
+    share that moves units from one source to another is to ask
+    of fewer of the one before it asks of more of the other. The
+    log says the lanes' mark once a run, naming the room and the
+    file the mark rests in. It says the rooms' bound when an ask
+    is refused by it an hour or longer after it last said so,
+    naming the room, how many would be asked of, how many of the
+    ask's units the table opens to a room, each once, and in place
+    of how many, and what the sixteen rooms
+    that ask of most ask of, the most first, with how many more
+    rooms there are. And it says a room past its own share once an
+    hour for each room, with the same counts of that room, for
+    sixteen rooms an hour at most, the sixteenth said as the last.
+    What a
     room asks of a source that the table opens to it
     the node keeps for five minutes past the ask, in place of what
-    the room asked of that source before. A line a receptor says of
+    the room asked of that source before; of two asks of one room
+    and source it keeps the one that reaches it last, whichever
+    was sent first, the room's next ask mending it. A line a
+    receptor says of
     a unit so kept is held as one a cell senses is, and tells no
     cell; a tray with no room left lets it go no sooner than what a
     cell senses, and says, where it keeps a unit out for want of
@@ -2310,11 +2351,18 @@ The lines are:
     held. Nothing of a room rests. No
     receptor is asked yet to read a unit only a room senses; and as
     yet the node answers at once, holding no ask, so an asking end
-    is to wait before it asks again. Nothing
-    of a source is sent a room unasked, and nothing is kept for a
-    machine out of reach: while the machine that reads a source
-    sleeps, or its link is down, a room is told nothing of that
-    source, and nothing queues for it.
+    is to wait before it asks again; the five minutes run from
+    the ask's arrival, and a node that comes to hold an ask is to
+    run them from that ask's end. Nothing
+    of a source is sent a room unasked, and nothing queues for a
+    room: while the machine that reads a source sleeps, or its
+    link is down, a room is told nothing of that source, and it
+    is told what moved meanwhile only as it next asks. What it
+    asked of stays kept its five minutes though its link ends,
+    and no longer: a line said after that of a unit no cell and no
+    other room senses is held for no one, so a room whose asks
+    stopped longer is told the unit as it stood, until its reader
+    says it again.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
@@ -2713,9 +2761,18 @@ Three seams shape a link:
   node's
   memory, as the line
   that names it says: a home node that stops keeps none of it, so
-  the worker says again over the next link only what it sent in the
-  minute before it was last heard, and one that had waited longer
-  is lost. One whose name a session elsewhere has taken since it
+  the worker says again over the next link what it sent in the
+  ten minutes before it was last heard, and each waits afresh, its
+  time begun again. So does one let go in those minutes for want of
+  a presence, which may be taken then; one refused in them is
+  refused and logged again, and its sender is told again where the
+  new link has written no telling for that name yet. A link that
+  drops again before it has stood a minute leaves the reach where it
+  was, so the next brings all of that again. Those said again count
+  toward the 64 that may wait, and past it the one that came first
+  is let go: one kept from the link before, where any was. One whose
+  name
+  a session elsewhere has taken since it
   came
   waits on, within its time, until a session of the worker's is kept
   without that name, so whichever judges it first, a look or that
@@ -10133,13 +10190,40 @@ link alone, and the node writes each `Lent` it answers as a line:
 then `"Done"`; or `{"Refused": {"status", "why"}}`, before the head or
 after it, which ends it. A node named no lender refuses every lend 403,
 so a lender's own node hands none on. One whose lender no link reaches
-now, or whose link ends before the lender said anything of it, asks it
-again every quarter second for up to two minutes, since a lender's
-node restarting ends every link to it for a few seconds; it then
-refuses it 503. One whose link ends partway through its answer is
-refused 503 at once, since pi's answer has begun, as is one the link
-took but the lender never answered, which asking again might lend
-twice. A client that hangs up lets the lend go, waiting or not.
+now asks each other machine a link here reaches for the lend at once,
+in the order of their names and once a lend, and never while a link to
+its lender stands, whatever that lender answers. Each machine asked
+judges for itself: a room lends a room beside it of what it was handed,
+as below, and any other refuses. One that refuses, says nothing
+before its link ends, or can't be asked at all, as one too old to
+lend, is passed over for the next. One whose link ended after it took
+the lend may have asked it upstream, so the next may ask it again, as
+pi asking again would. A link's end asks a lend only of an end whose
+name a pinned key or a dialled line proved, whatever that end says or
+declares it is, and never of a worker of its own machine: it refuses
+each 403 itself, naming the machine and the proof missing. That holds
+for the lender too, so a borrower whose lender's link nothing proved
+borrows nothing. So a lender's node restarting, which ends every link
+to it for a few seconds, borrows beside it for that gap, bounded by
+the part of its day a room lends the rooms beside it. Where none
+lends, or its lender's link ends before the lender said anything of it, the node
+asks its lender again every quarter second for up to two minutes; it
+then refuses it 503, saying too what each machine asked beside it
+said, or that no link reaches one. Its journal says once that lends go
+to the rooms beside it, and once that they go to its lender again,
+each time that changes. A node whose lender's last word refused it
+whatever it asks, as cut off, as lent nothing, or as past its day's
+cap, asks no machine beside it while no link reaches that lender: it
+refuses the lend at once with that status and those words, until the
+lender lends to it again, so no hand beside it lends past a cut or a
+cap. A refusal of one request's shape, or a failure, keeps nothing
+and lets nothing go. It keeps this in memory alone, so not through
+its own start; and a capped room whose lender stays away past the
+day's turn borrows nothing until that lender answers. One whose link
+ends partway through its answer is refused 503 at once, since pi's
+answer has begun, as is one the link took but the lender never
+answered, which asking again might lend twice. A client that hangs
+up lets the lend go, waiting or not.
 
 A lender may hand a borrowing machine a budget of its own instead.
 Its file's vm entry names one as `"hands": NAME`, a budget whose
@@ -13927,7 +14011,10 @@ its presence, which no node but its own machine's gathers, and each
 node answers its own machine's cells from its own tray. What a room
 is told over its link (`Senses`, above) is the one word of a source
 that crosses: lines of a source by its name, as the answering node's
-table says them. So a node that asks another of a source is to take
+table says them. The ask crosses the other way, with the units the
+room's cells sense though none of their terms, and the answering
+node keeps those units as said there, refusing a source its table
+doesn't say. So a node that asks another of a source is to take
 its lines only as its own table says that source, and the two tables
 are to say it alike; of every other source two nodes of unlike
 builds never have to agree.

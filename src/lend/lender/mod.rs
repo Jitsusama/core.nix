@@ -1480,6 +1480,41 @@ pub fn folder() -> PathBuf {
     crate::place::state().join("lend")
 }
 
+/// How the words a machine cut off is refused with end, after its name.
+const CUT_OFF: &str = "is cut off from this machine's lend";
+
+/// What every machine is refused with where the cuts can't be read.
+const CUTS_UNREAD: &str = "this machine's lend cuts can't be read, so it lends nothing";
+
+/// How the words a machine no lend names is refused with begin, before
+/// its name.
+const LENDS_NOTHING_TO: &str = "this machine lends nothing to ";
+
+/// How the words a machine more than one lend names is refused with
+/// end.
+const LENT_BY_NONE: &str = ", so it is lent by none";
+
+/// Whether a lender's refusal, by its `status` and its words `why`, is
+/// one it makes of the machine that asked, whatever that asks: it cut
+/// the machine off ([`Lender::cut_off_why`]), lends it nothing
+/// ([`allowed`]), or the machine has had its day, the only 429 a
+/// lender says itself. So a machine refused so tells that refusal from
+/// one of a single request's shape, or a failure, and asks no other
+/// machine to lend past it.
+#[must_use]
+pub fn refuses_its_machine(status: u16, why: &str) -> bool {
+    match status {
+        429 => true,
+        403 => {
+            why.ends_with(CUT_OFF)
+                || why == CUTS_UNREAD
+                || why.starts_with(LENDS_NOTHING_TO)
+                || why.ends_with(LENT_BY_NONE)
+        }
+        _ => false,
+    }
+}
+
 /// Why `machine` is cut off by the cuts `folder` keeps, where it is, as
 /// [`Lender::cut_off_why`] says it.
 fn cut_off_in(folder: &Path, machine: &str) -> Option<String> {
@@ -1487,14 +1522,14 @@ fn cut_off_in(folder: &Path, machine: &str) -> Option<String> {
         Ok(cuts) => cuts
             .iter()
             .any(|cut| cut == machine || cut == EVERY)
-            .then(|| format!("{machine} is cut off from this machine's lend")),
+            .then(|| format!("{machine} {CUT_OFF}")),
         Err(error) => {
             said!(
                 "mycelium: this machine's lend cuts, in {}, can't be read, so it lends \
                  nothing: {error}",
                 folder.display()
             );
-            Some("this machine's lend cuts can't be read, so it lends nothing".to_owned())
+            Some(CUTS_UNREAD.to_owned())
         }
     }
 }
@@ -2131,9 +2166,9 @@ fn allowed(
         return Err(refused(
             403,
             if named == 0 {
-                format!("this machine lends nothing to {machine}")
+                format!("{LENDS_NOTHING_TO}{machine}")
             } else {
-                format!("{machine} is named by {named} lends, so it is lent by none")
+                format!("{machine} is named by {named} lends{LENT_BY_NONE}")
             },
         ));
     };
