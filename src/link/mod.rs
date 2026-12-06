@@ -5325,8 +5325,8 @@ impl<S: Store> End<S> {
     /// tells one that waited and was taken from one that wasn't. What
     /// is kept is in the node's memory, and the line says so, since a
     /// link ends this way as its node stops too ([`Drop`] above). The
-    /// worker's next link says again only what is within its reach, a
-    /// minute before this one was last heard ([`reach_start`]), so one
+    /// worker's next link says again only what is within its reach, ten
+    /// minutes before this one was last heard ([`reach_start`]), so one
     /// that waited longer would be lost with time still to wait. Each
     /// keeps the time it came, and one no link comes for within its
     /// own time is let go and said by the machine's watch
@@ -10450,8 +10450,12 @@ async fn send(writing: &mut Counted<impl AsyncWrite + Unpin>, frame: &Frame) -> 
 
 /// How far back a link to `machine` reaches for messages, in milliseconds
 /// since the epoch: to when this end last heard `machine` over a link
-/// ([`Hearing::linked_until`]), a minute early for what was in flight when
-/// it was last heard, and never past the mesh's week.
+/// ([`Hearing::linked_until`]), earlier by as long as a far end's line is
+/// noted ([`store::NOTED_WITHIN`]), and never past the mesh's week. So far
+/// back for what was in flight when it was last heard and for a line this
+/// end kept late, by another machine, while no link stood: a line young
+/// enough for its sender to be told of is then one this link sends or one
+/// the other end's `Have` names, never one neither end spoke of.
 /// Messages from before two machines were ever linked never cross, since
 /// every session hearing them on the other machine would take a week of
 /// talk it was never part of as new.
@@ -10460,7 +10464,7 @@ fn reach_start(store: &impl Store, machine: &str) -> i64 {
     let week = now.saturating_sub(millis(REACH));
     store
         .linked_until(machine)
-        .map_or(now, |until| until.saturating_sub(millis(KEEP_EVERY)))
+        .map_or(now, |until| until.saturating_sub(store::NOTED_WITHIN))
         .max(week)
 }
 
@@ -10597,7 +10601,7 @@ impl Hearing {
     /// now. A link whose other end went silent stands for minutes before
     /// it is judged gone, and what this end sent in them was written into
     /// a connection that carried nothing. Marked now, the next link would
-    /// reach back only to a minute before the end. On 22 November,
+    /// reach back from the end, then only to a minute before it. On 22 November,
     /// messages sent a minute before a Mac left the network didn't cross
     /// once it came back, which, read from the source, this explains.
     /// Marked at the last word heard, they are offered again; what the
@@ -10609,7 +10613,7 @@ impl Hearing {
     /// link that drops again before its catch-up could cross leaves the
     /// next one reaching as far back as it did. Hearing the other end is
     /// no proof that what this end wrote arrived, only that the link stood
-    /// a minute past it, which the minute's slack in the reach covers.
+    /// a minute past it, which the slack in the reach covers.
     fn linked_until(&self) -> i64 {
         let stood = self
             .caught_up
@@ -20823,9 +20827,9 @@ mod tests {
         let reach = reach_start(&store, "kestrel");
         assert_eq!(
             reach,
-            hearing.heard - minute,
-            "a message sent after the other end went quiet, or the minute before, which may \
-             not have crossed, is offered again, and no earlier"
+            hearing.heard - store::NOTED_WITHIN,
+            "a message sent after the other end went quiet, or in the ten minutes before, \
+             which may not have crossed, is offered again, and no earlier"
         );
 
         let dropped_again = Hearing {

@@ -912,16 +912,22 @@ The lines are:
    meanwhile, nor does a worker take its names. An end older
    than `living` names none, and every session of its machine out of
    reach is let go, to come again as it sends each.
-   The reach goes back to a minute before the end last heard the
-   other, and never past the mesh's week, so a link never hands back
-   what the other end has let go. A link whose other end fell silent
+   The reach goes back to ten minutes before the end last heard the
+   other, as long as an end notes a line a far end holds, and never
+   past the mesh's week, so a link never hands back what the other
+   end has let go. So a line an end kept minutes late, by another
+   machine, while no link stood is sent over the next link or named
+   in the other end's `Have`; one kept over ten minutes after it was
+   sent, with no link standing, crosses no link. A link whose other
+   end fell silent
    stands for minutes before it ends, so what was sent into it is
    offered again. A link that drops again before the other end is heard
    a minute after this end sent what it lacked leaves the reach where
    that link began, as does one that fails as it opens, or a node
    stopped or killed in that minute, so a quick second drop loses
    nothing either. A
-   first link reaches back to nothing, since a
+   first link reaches back those ten minutes from when it was let
+   in and no further, since a
    session takes every message that arrives as new, and a week of talk
    from before the machines were linked was never its to hear.
    A `Have` names at most 48 MiB of message ids, over a million as
@@ -2617,7 +2623,7 @@ Three seams shape a link:
   memory, as the line
   that names it says: a home node that stops keeps none of it, so
   the worker says again over the next link only what it sent in the
-  minute before it was last heard, and one that had waited longer
+  ten minutes before it was last heard, and one that had waited longer
   is lost. One whose name a session elsewhere has taken since it
   came
   waits on, within its time, until a session of the worker's is kept
