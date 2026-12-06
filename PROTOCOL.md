@@ -14277,22 +14277,28 @@ one is asked for:
   minute say them for each machine named, and past those that
   machine's asks are said as
   `, for one of "tern" past 30 lines a minute by its link's end's word,`,
-  once a minute for each thing asked for, as any line is. A line said
-  within the minute isn't said again and takes no place.
+  once a minute for each thing asked for, as they were said before a
+  link's end said who asked: by the log's memory of the lines it last
+  said, which holds 64. A line said within the minute isn't said again
+  and takes no place.
 - The node writes them only for an asker that is a link's end: a
-  process of the node's own account that is the node's own, as the
-  end of a link it dialled is, or one judged the person's; and where
-  no person works, one that speaks for a link as a relayed start's
-  asker does ([A Link](#a-link), `Relayed`), on a machine whose
-  sessions run as an account of their own, as the end SSH started is
-  on a room. A session is none of these. Said by any other
-  asker they are dropped and the line reads as it would without
-  them; it errs towards dropping them, so a machine whose kernel
-  proves no link's end, as a Mac, names only for its own process.
-  They decide nothing: who is answered, and what, is the same with
-  them and without, and said in a shape a node doesn't read they are
-  taken as absent, never as an ask it can't read. A node older than
-  the field ignores it, and an end older than it says none.
+  process of the node's own account that is the node's own process,
+  as the end of a link it dialled is; or, where no person works and
+  sessions run as an account of their own, one that speaks for a link
+  as a relayed start's asker does ([A Link](#a-link), `Relayed`), as
+  the end SSH started is on a room. A session is neither. Said by any
+  other asker they are dropped, the line reads as it would without
+  them, and a line of its own says why:
+  `names who asked, which this log leaves out: <why>`. It errs
+  towards dropping them: where a person works a session runs as the
+  node's account and can shed every mark of what it is, so the end
+  SSH started there is believed no more than it, nor is any asker but
+  the node's own process on a machine whose kernel proves no link's
+  end, as a Mac. They decide nothing: who is answered, and what, is
+  the same with them and without, and said as JSON of a shape a node
+  doesn't read they are taken as absent, never as an ask it can't
+  read. A node older than the field ignores it, and an end older than
+  it says none.
 
 The shapes of a token, few, and each told in one walk of the text
 however it was written:
