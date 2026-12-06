@@ -49,6 +49,22 @@ async fn a_room_runs_nothing_of_an_agents_start_at_home_where_no_tree_is_cut() {
         given()
     );
 
+    // One an agent asks of this node itself, which places it in a
+    // fence, is an agent's too; the person's own, placed in none,
+    // isn't.
+    for (fence, runs_nothing) in [(Some(crate::declared::Kind::Fence), true), (None, false)] {
+        let _ = fs::remove_file(dir.path().join("given"));
+        let placed =
+            (link.start_on(link.machine.clone(), lacking.clone(), (fence, PATIENCE))).await;
+        assert!(matches!(placed, Ok(Response::Started(_))), "{placed:?}");
+        assert_eq!(
+            nowhere(),
+            runs_nothing,
+            "one placed here in {fence:?} runs nothing only as an agent's: {}",
+            given()
+        );
+    }
+
     let there = Start {
         folder: fenced.folder.clone(),
         ..lacking

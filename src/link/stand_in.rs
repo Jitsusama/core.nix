@@ -128,6 +128,19 @@ impl Asks {
         });
         lends
     }
+
+    /// Stands in for a link to `machine` that is going: it reads as
+    /// there for `stands` more, though nothing takes what is asked of
+    /// it, as a link does between its end and its being let go.
+    pub(crate) fn going_as(&self, machine: &str, stands: std::time::Duration) {
+        let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let (asked, reaching) = self.reach(machine, there);
+        drop(asked);
+        tokio::spawn(async move {
+            tokio::time::sleep(stands).await;
+            drop(reaching);
+        });
+    }
 }
 
 impl Asks {
