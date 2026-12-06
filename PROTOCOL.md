@@ -14262,25 +14262,37 @@ one is asked for:
   how it was answered, and never a word of what the document holds:
   one line an ask, the same line said once a minute however often it
   is asked. It names a quest only where the index holds it, and a
-  document only where the hypha names it, so nothing an asker made up
-  is written there. A kept token is said by its shape, in the node's
-  own words. A client of the node's own socket is named as the kernel
-  names it, by its process, its account and its control group. The
-  end of a link is such a client, and the kernel names it alike for
-  every machine it answers, so it says with its ask who asked:
+  document only where the hypha names it, so no name of either that
+  an asker made up is written there. A kept token is said by its
+  shape, in the node's own words. A client of the node's own socket
+  is named as the kernel names it, by its process, its account and
+  its control group.
+- The end of a link is such a client, and the kernel names it alike
+  for every machine it answers, so it says with its ask who asked:
   `asked_by`, the machine at its other end and who asked that
   machine's node. The node writes the two beside the end, as
-  `, for "5e551011" of "tern" by its link's end's word,`, each cut to
-  one line of 64 letters, for thirty askers a minute: an ask said to
-  be by one more is written
-  `, for one its link's end named past 30 a minute,`, since the other
-  machine chooses the names and what it can have written here is
-  bounded by count. It writes them only where the kernel shows the
-  asker is a process of the node's own account, as a link's end is;
-  said by any other they are dropped and the line reads as it would
-  without them. They decide nothing: who is answered, and what,
-  is the same with them and without. A node older than the field
-  ignores it, and an end older than it says none.
+  `, for "5e551011" of "tern" by its link's end's word,`. They are
+  the one thing in the line an asker chose, so each is cut to one
+  line of 64 letters and quoted, and they are counted: thirty lines a
+  minute say them for each machine named, and past those that
+  machine's asks are said as
+  `, for one of "tern" past 30 lines a minute by its link's end's word,`,
+  once a minute for each thing asked for, as any line is. A line said
+  within the minute isn't said again and takes no place.
+- The node writes them only for an asker that is a link's end: a
+  process of the node's own account that is the node's own, as the
+  end of a link it dialled is, or one judged the person's; and where
+  no person works, one that speaks for a link as a relayed start's
+  asker does ([A Link](#a-link), `Relayed`), on a machine whose
+  sessions run as an account of their own, as the end SSH started is
+  on a room. A session is none of these. Said by any other
+  asker they are dropped and the line reads as it would without
+  them; it errs towards dropping them, so a machine whose kernel
+  proves no link's end, as a Mac, names only for its own process.
+  They decide nothing: who is answered, and what, is the same with
+  them and without, and said in a shape a node doesn't read they are
+  taken as absent, never as an ask it can't read. A node older than
+  the field ignores it, and an end older than it says none.
 
 The shapes of a token, few, and each told in one walk of the text
 however it was written:
