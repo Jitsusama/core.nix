@@ -3,6 +3,9 @@
 //! its own among them, and none whose way is misshapen, lapsed, said
 //! from a time to come or more than it holds. And its links, which say
 //! those ways to the machines they reach and keep the ways those say.
+//!
+//! Long because each test starts a node of its own and speaks to it as
+//! a link's far end would, over one set of helpers they all share.
 
 use std::ffi::OsStr;
 use std::fs;
@@ -669,6 +672,45 @@ fn a_sibling_passes_on_no_way_to_the_machine_that_made_this_one() {
     let log = far.ended();
     assert!(
         log.contains("it is a way to skiff, the machine that made this one"),
+        "its log says nothing of the way let go: {log}"
+    );
+}
+
+// A way's file is read within 4,096 bytes, and a line of the longest
+// words a way takes is longer than that. One kept so stood unread: it
+// held its name against every word but its machine's own, was never
+// said on and never lapsed (our council on the ways a link says, 5
+// December 2026).
+#[test]
+fn a_link_keeps_no_way_longer_than_one_is_read_within() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let (_node, ways) = kestrel(home);
+    let mut far = linked(home, "skiff", true);
+    let key = |mark: &str| format!("ssh-{} {}", "x".repeat(1020), mark.repeat(1024));
+    let lengthy = format!("osprey 192.0.2.8 {} {}", key("d"), key("h"));
+
+    let minute = SignedDuration::from_mins(1);
+    far.say(&saying(&[
+        (way("skiff", "192.0.2.1"), minute),
+        (lengthy, minute),
+        (way("tern", "192.0.2.10"), minute),
+    ]));
+
+    // Kept in the order said, so the one before it was judged.
+    assert_eq!(
+        kept(home, &ways.join("tern")),
+        ("skiff".to_owned(), way("tern", "192.0.2.10")),
+        "a way its maker passed on after the long one is kept"
+    );
+    assert!(
+        !ways.join("osprey").exists(),
+        "a way longer than its file is read within is kept all the same"
+    );
+    let log = far.ended();
+    assert!(
+        log.contains("its way to osprey can't be kept"),
         "its log says nothing of the way let go: {log}"
     );
 }
