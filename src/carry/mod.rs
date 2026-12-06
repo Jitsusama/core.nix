@@ -1512,6 +1512,7 @@ pub(crate) fn arriving(
         carries: false,
         once: Some(arrival_name(quest, to, one)),
         zone: None,
+        made_by: None,
     }
 }
 
@@ -1766,7 +1767,8 @@ pub(crate) fn sibling_arrival<'a>(
         && start.title.is_none()
         && start.owner.is_none()
         && start.folder.is_none()
-        && start.zone.is_none();
+        && start.zone.is_none()
+        && start.made_by.is_none();
     if !plain {
         return Err("it says more of its start than a carry's arrival does".to_owned());
     }
@@ -2990,7 +2992,7 @@ mod tests {
                 "{start:?}"
             );
         }
-        let cases: [Altered; 8] = [
+        let cases: [Altered; 9] = [
             |start| start.work.prefers.push(Need::Machine("skiff".to_owned())),
             |start| start.work.tolerates.push("heat".to_owned()),
             |start| start.work.may_wait = true,
@@ -2999,6 +3001,7 @@ mod tests {
             |start| start.owner = Some("WCJQSG".to_owned()),
             |start| start.folder = Some("/home/worker".into()),
             |start| start.zone = Some("/world".into()),
+            |start| start.made_by = Some(crate::wire::Maker::Person),
         ];
         for more in cases {
             let mut start = siblings("s1", None);

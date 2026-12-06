@@ -92,6 +92,7 @@ pub(super) async fn lend<S: Store>(
         title: None,
         owner: None,
         zone: None,
+        made_by: None,
     };
     let (answered, handed) = match shared.asks.ask(&lender, start).await {
         Ok(Ok(Response::Started(started))) => (Ok(started), false),

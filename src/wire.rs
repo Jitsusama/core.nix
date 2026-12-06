@@ -438,6 +438,123 @@ pub struct Start {
     /// it, and begins it where it would have.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub zone: Option<PathBuf>,
+    /// Who asked for its cell, as the asker says: kept in the book with
+    /// the start for as long as the book holds its line, so a map says
+    /// which cell made which. The starter the node finds itself is the
+    /// hand the start came by, which for a cell started through another
+    /// is that other, whoever asked it. This is the asker's word alone,
+    /// so it proves nothing and nothing weighs it: it is drawn, never
+    /// judged by. One left out names none, an end that knows no maker
+    /// passes over it, and one this build can't read, or whose cell
+    /// could be no address, is read as none: a start that didn't read
+    /// would end the link it came over, for a word nothing rests on.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "Maker::or_none"
+    )]
+    pub made_by: Option<Maker>,
+}
+
+/// Who asked for a cell, as a [`Start`] says it: `{"cell": ADDRESS}` or
+/// `"person"`. Apart from the person rather than an address left out,
+/// so a start that says the person asked is told from one that says
+/// nothing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Maker {
+    /// A cell, by its address.
+    Cell(String),
+    /// The person, by their own hand or through a cell they told to.
+    Person,
+}
+
+impl Maker {
+    /// It where it could be so: a cell whose address could be none
+    /// ([`crate::forage::is_address`]) is no maker.
+    #[must_use]
+    pub fn fit(self) -> Option<Self> {
+        match &self {
+            Self::Cell(address) => crate::forage::is_address(address).then_some(self),
+            Self::Person => Some(self),
+        }
+    }
+
+    /// What a start or its line says of who made it: none where it
+    /// says nothing, and none too where what it says isn't a maker as
+    /// this build writes one, as a later build may write another, or
+    /// names a cell that could be no address ([`Self::fit`]), so that
+    /// costs the start or the line this word alone. It is read as it
+    /// was said, key by key, not out of a value already made of it: a
+    /// value keeps the last of a key said twice, where another reader
+    /// keeps the first, and each reader of a line has to make the same
+    /// of it.
+    ///
+    /// # Errors
+    ///
+    /// Only where what is said is held by no read at all: nested
+    /// deeper than a line is read to, a number past any kept, a string
+    /// that is no text. One said twice is no start either, as any word
+    /// a start knows is that is said twice.
+    pub fn or_none<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Self>, D::Error> {
+        Ok(said.deserialize_any(Said)?.and_then(Self::fit))
+    }
+}
+
+/// Reads what is said of a maker, whatever its shape
+/// ([`Maker::or_none`]).
+struct Said;
+
+impl<'de> serde::de::Visitor<'de> for Said {
+    type Value = Option<Maker>;
+
+    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("who asked for a cell")
+    }
+
+    fn visit_unit<E>(self) -> Result<Self::Value, E> {
+        Ok(None)
+    }
+
+    fn visit_bool<E>(self, _: bool) -> Result<Self::Value, E> {
+        Ok(None)
+    }
+
+    fn visit_i64<E>(self, _: i64) -> Result<Self::Value, E> {
+        Ok(None)
+    }
+
+    fn visit_u64<E>(self, _: u64) -> Result<Self::Value, E> {
+        Ok(None)
+    }
+
+    fn visit_f64<E>(self, _: f64) -> Result<Self::Value, E> {
+        Ok(None)
+    }
+
+    fn visit_str<E>(self, said: &str) -> Result<Self::Value, E> {
+        Ok((said == "person").then_some(Maker::Person))
+    }
+
+    /// A list names none, and is read to its end as a value is, so
+    /// one no read holds is no start here either.
+    fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut said: A) -> Result<Self::Value, A::Error> {
+        while said.next_element::<serde_json::Value>()?.is_some() {}
+        Ok(None)
+    }
+
+    /// A cell where `cell` is the one key said, once, and names text.
+    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut said: A) -> Result<Self::Value, A::Error> {
+        let mut keys = 0_usize;
+        let mut cell = None;
+        while let Some((key, value)) = said.next_entry::<String, serde_json::Value>()? {
+            keys += 1;
+            if let ("cell", serde_json::Value::String(address)) = (key.as_str(), value) {
+                cell = Some(address);
+            }
+        }
+        Ok(cell.filter(|_| keys == 1).map(Maker::Cell))
+    }
 }
 
 /// The longest title a start may name, in characters, so a cell's name
@@ -1291,6 +1408,71 @@ mod tests {
             serde_json::from_str::<Start>(&written).expect("a titled start reads"),
             titled,
             "the title and owner cross whole, as a relay carries them"
+        );
+    }
+
+    // A start says who asked for its cell, a cell or the person, apart
+    // from the hand that ran the start; one that names none, as an older
+    // end writes it, reads as before, and one whose word this build
+    // can't read is still a start, without it.
+    #[test]
+    fn a_start_carries_who_asked_for_its_cell_and_reads_without_one() {
+        let bare = r#"{"work":{},"command":["pi"]}"#;
+        let start = serde_json::from_str::<Start>(bare).expect("a start naming none reads");
+        let written = serde_json::to_string(&start).expect("a start writes");
+        assert!(!written.contains("made_by"), "{written}");
+        // Each is read from a line's text, as a socket and a link read
+        // it: a word read out of a value already held proves less.
+        let read = |maker: &str| {
+            let said = format!(r#"{{"work":{{}},"command":["pi"],"made_by":{maker}}}"#);
+            serde_json::from_str::<Start>(&said)
+        };
+        for maker in [r#"{"cell":"TERN01"}"#, r#""person""#] {
+            let start = read(maker).expect("a start naming one reads");
+            let written = serde_json::to_value(&start).expect("a start writes");
+            assert_eq!(
+                written["made_by"].to_string(),
+                maker,
+                "who asked is written as it was read"
+            );
+        }
+        // A start that didn't read would end the link it came over, so a
+        // word a later build may write, or one that could be no cell's,
+        // costs the start that word alone. Only a word written as this
+        // build writes it names a maker.
+        for unread in [
+            "null",
+            r#""TERN01""#,
+            r#"{"cell":7}"#,
+            r#"{"machine":"kestrel"}"#,
+            r#"{"cell":"TERN 01"}"#,
+            r#"{"cell":""}"#,
+            r#"{"person":null}"#,
+            r#"{"cell":"TERN01","machine":"kestrel"}"#,
+            r#"{"cell":"OSPREY","cell":"TERN01"}"#,
+            r#"{"cell":"TERN01","cell":"TERN01"}"#,
+            r#"["person"]"#,
+            "[]",
+            "7",
+            "0.5",
+            "true",
+        ] {
+            let start = read(unread).expect("still a start");
+            assert_eq!(
+                (start.command.as_slice(), &start.made_by),
+                (["pi".to_owned()].as_slice(), &None),
+                "{unread} names no maker, and its start reads without one"
+            );
+        }
+        // What a line's read can't hold at all is no start.
+        let deep = format!("{}7{}", "[".repeat(200), "]".repeat(200));
+        for unheld in ["1e999", r#""\ud800""#, &deep] {
+            assert!(read(unheld).is_err(), "{unheld} is held by no read");
+        }
+        let twice = r#"{"work":{},"command":["pi"],"made_by":"person","made_by":"person"}"#;
+        assert!(
+            serde_json::from_str::<Start>(twice).is_err(),
+            "nor is a start one that says it twice"
         );
     }
 
