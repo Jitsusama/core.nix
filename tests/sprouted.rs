@@ -660,3 +660,48 @@ fn a_sprout_beside_goes_under_a_name_said_where_it_fails() {
         "the person's sprout takes no name: {said}"
     );
 }
+
+// KP0L6A 1997422e, read on a proof room on 6 December 2026: a sprout
+// `--on` a room, said from within a zone of a tree with `--in` that
+// zone's path, as a seat names a zone, was told to work in the zone's
+// path twice over, and the room, asked to cut a tree with that, cut
+// none, so its lane ran in its sessions' home. The folder was made
+// whole from where the command stood, where it isn't. It is refused
+// now before the node is asked anything.
+#[test]
+fn a_folder_said_from_where_it_stands_that_isnt_there_is_refused_and_nothing_asked() {
+    let (home, rows) = checkout_on_tern();
+    let zone = rows.join("areas/rows");
+    std::fs::create_dir_all(&zone).expect("a zone of the checkout");
+    let socket = home.path().join("now.sock");
+    let asked = node_answering(&socket, vec![started_in(&zone)]);
+    let named = ["--on", "wren", "--in", "areas/rows", "make", "tea"];
+
+    let (ran, said) = sprout_asking(home.path(), &socket, &zone, &named);
+
+    assert!(!ran, "said from the zone it names, it is refused: {said}");
+    let twice = zone.join("areas/rows");
+    assert!(
+        said.contains(&format!(
+            "--in areas/rows names no place, and {} is no folder on this machine",
+            twice.display()
+        )),
+        "it says the folder it made of it: {said}"
+    );
+    assert_eq!(
+        asked.lock().expect("the asks kept").len(),
+        0,
+        "and the node is asked nothing"
+    );
+
+    // Said from the tree's top it names the zone, and the node is asked.
+    let (ran, said) = sprout_asking(home.path(), &socket, &rows, &named);
+    assert!(ran, "said from the top, it starts: {said}");
+    let asks = asked.lock().expect("the asks kept");
+    assert_eq!(asks.len(), 1, "one ask");
+    assert!(
+        asks[0].contains("areas/rows") && !asks[0].contains("areas/rows/areas/rows"),
+        "of the zone once: {}",
+        asks[0]
+    );
+}
