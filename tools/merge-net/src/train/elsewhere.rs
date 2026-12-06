@@ -45,9 +45,12 @@
 //! own push. While another train's says a run it cuts nothing and
 //! takes its own back; of two that went up at once the lesser name
 //! runs, each reaching that answer with no word from the other. A
-//! ref is held to its age, read from its name: past the longest a
-//! run is taken to last (`LONGEST_RUN`), on either side of now, it
-//! says no run, so one never taken back lets go. A train whose
+//! ref is held to its age, read from its name: as old as the longest
+//! a run is taken to last (`LONGEST_RUN`) it says no run, so one
+//! never taken back lets go, and one dated ahead of this machine's
+//! clock says a run only within a few minutes (`AHEAD`), so a name
+//! dated far ahead holds nothing. A train whose clock runs further
+//! ahead than that goes unheard by the others. A train whose
 //! second reading came before another's push, and whose name is
 //! the greater, runs beside that one: two machines' clocks and a
 //! slow push can still cross, which costs what two trains cost
@@ -187,15 +190,13 @@ const AHEAD: u64 = 5 * 60;
 
 /// The runs other trains say at `now`, among the refs `up` on
 /// the remote: each with when it began, that isn't one of `own`, is
-/// a name a train gives, and is no older than a run lasts.
-///
-/// A stand-in for the red: a name dated ahead says a run for as
-/// long as one dated behind.
+/// a name a train gives, and is dated neither as far back as a run
+/// lasts nor further ahead than two clocks stand apart (`AHEAD`).
 fn others<'a>(up: &'a [String], own: &[String], now: u64) -> Vec<(u64, &'a str)> {
     let named = up.iter().filter(|name| !own.contains(name));
     let runs = named.filter_map(|name| Some((began(name)?, name.as_str())));
-    runs.filter(|(began, _)| began.abs_diff(now) < LONGEST_RUN.max(AHEAD))
-        .collect()
+    let young = |began: u64| began.saturating_sub(now) <= AHEAD && now < began + LONGEST_RUN;
+    runs.filter(|(began, _)| young(*began)).collect()
 }
 
 /// Why the train under `root` cuts nothing beside `other`, the run
@@ -203,11 +204,14 @@ fn others<'a>(up: &'a [String], own: &[String], now: u64) -> Vec<(u64, &'a str)>
 /// through `git`: a ref of its own left up would say a run that
 /// isn't cut, and hold that train in turn.
 fn yields(root: &Path, git: Git, (began, other): (u64, &str), now: u64) -> String {
-    let said = format!(
-        "{other} on the remote, put up {} minutes ago, says a merge train in another \
-         checkout runs",
-        began.abs_diff(now) / 60
-    );
+    let minutes = began.abs_diff(now) / 60;
+    let when = if began > now {
+        format!("dated {minutes} minutes ahead of this machine's clock")
+    } else {
+        format!("put up {minutes} minutes ago")
+    };
+    let said =
+        format!("{other} on the remote, {when}, says a merge train in another checkout runs");
     match take_back(root, git) {
         Some(left) => format!("{said}; and {left}"),
         None => said,
