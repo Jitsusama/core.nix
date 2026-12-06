@@ -908,6 +908,78 @@ fn waits_unsaid(
     pause(UNTAKEN_PAUSE);
 }
 
+/// What a turn of the ride asks before it cuts: its git, its pause,
+/// what holds the net, the hand-over to the build installed, GitHub
+/// of a rider, and the repository's owner. The ride gives the real
+/// ones, and a case steps a turn with a stand-in for each.
+struct Ride<'a> {
+    git: &'a dyn Fn(&[&str]) -> Result<String, String>,
+    pause: &'a dyn Fn(Duration),
+    held: &'a dyn Fn() -> Option<crate::holds::Held>,
+    go_on: &'a dyn Fn(),
+    ask: &'a dyn Fn(&Rider) -> pulls::Asked,
+    owner: &'a str,
+}
+
+/// What a turn of the ride comes to before it cuts.
+enum Next {
+    /// No one waits on the train, so the ride ends.
+    Ends,
+    /// The train waited, or has no rider to cut: the ride looks again.
+    Again,
+    /// The riders this turn cuts.
+    Cuts(Turn),
+}
+
+/// The turn the ride of the train under `root` takes next, asking
+/// as `ride` gives, `splitting` and `waits` kept across turns. It
+/// waits with no run in three places: while a fall left no trace,
+/// while the net is held, and where every rider it could cut waits
+/// on GitHub. Each takes back the ref the train left up before it
+/// pauses (`waits_unsaid`, `waits_while_held`), as every other
+/// checkout's train yields to that ref for as long as it stands.
+fn next_turn(
+    root: &Path,
+    ride: &Ride,
+    splitting: &mut Splitting,
+    waits: &mut pulls::Waits,
+) -> Next {
+    // A stand-in for the red: each wait asks a git that does nothing.
+    let unasked = |_: &[&str]| Ok(String::new());
+    if falls_again(root) {
+        say!("merge-net: a fall left no trace, so the train starts no run until one is kept");
+        waits_unsaid(root, &unasked, ride.pause);
+        return Next::Again;
+    }
+    let waiting = riders(root);
+    if waiting.is_empty() {
+        say!("merge-net: no one waits on the train");
+        return Next::Ends;
+    }
+    if waits_while_held(root, &unasked, ride.held) {
+        return Next::Again;
+    }
+    (ride.go_on)();
+    let asking = pulls::Asking {
+        ask: ride.ask,
+        git: ride.git,
+        now: crate::state::now(),
+    };
+    let heads: Vec<String> = waiting.iter().map(|rider| rider.head.clone()).collect();
+    splitting.aboard(&heads);
+    let aboard = aboard(root, &asking, ride.owner, &waiting, waits);
+    let turn = this_run(root, &waiting, aboard.mergings, splitting);
+    if turn.takes.is_empty() {
+        // Riders left waiting on GitHub are asked again after a pause,
+        // rather than at once and over again while it can't answer.
+        if aboard.waited {
+            waits_unsaid(root, &unasked, ride.pause);
+        }
+        return Next::Again;
+    }
+    Next::Cuts(turn)
+}
+
 /// Ride the train whose state is under `root` from the repository at
 /// `url`, until no one waits on it.
 fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
@@ -927,38 +999,20 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
     let ask = |rider: &Rider| pulls::asked_of(&slug, rider);
     let mut flakes = flaky::Flakes::default();
     let mut unsaid = Unsaid::by(&crate::state::now, &std::thread::sleep);
+    let ride = Ride {
+        git: &git,
+        pause: &std::thread::sleep,
+        held: &|| net_held(&root),
+        go_on: &|| go_on_as_installed(&root),
+        ask: &ask,
+        owner: &owner,
+    };
     loop {
-        if falls_again(&root) {
-            say!("merge-net: a fall left no trace, so the train starts no run until one is kept");
-            waits_unsaid(&root, &git, &std::thread::sleep);
-            continue;
-        }
-        let waiting = riders(&root);
-        if waiting.is_empty() {
-            say!("merge-net: no one waits on the train");
-            return Ok(ExitCode::SUCCESS);
-        }
-        if waits_while_held(&root, &git, || net_held(&root)) {
-            continue;
-        }
-        go_on_as_installed(&root);
-        let asking = pulls::Asking {
-            ask: &ask,
-            git: &git,
-            now: crate::state::now(),
+        let turn = match next_turn(&root, &ride, &mut splitting, &mut waits) {
+            Next::Ends => return Ok(ExitCode::SUCCESS),
+            Next::Again => continue,
+            Next::Cuts(turn) => turn,
         };
-        let heads: Vec<String> = waiting.iter().map(|rider| rider.head.clone()).collect();
-        splitting.aboard(&heads);
-        let aboard = aboard(&root, &asking, &owner, &waiting, &mut waits);
-        let turn = this_run(&root, &waiting, aboard.mergings, &mut splitting);
-        if turn.takes.is_empty() {
-            // Riders left waiting on GitHub are asked again after a pause,
-            // rather than at once and over again while it can't answer.
-            if aboard.waited {
-                waits_unsaid(&root, &git, &std::thread::sleep);
-            }
-            continue;
-        }
         let cut = cut_for_a_run(&root, &git, &turn, &mut unsaid, &mut splitting)?;
         let Some((base, done)) = cut else { continue };
         let candidate = git(&["rev-parse", "HEAD"])?;

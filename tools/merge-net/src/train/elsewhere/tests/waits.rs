@@ -108,3 +108,84 @@ fn a_train_that_pauses_with_no_run_takes_its_ref_back_first() {
         fs::remove_dir_all(folder).unwrap();
     }
 }
+
+/// What a turn of the ride of the train under `state` comes to, its
+/// net held for `held_for` looks and GitHub answering for no rider:
+/// what the ride does next, how many refs stood on `remote` at each
+/// pause, and whether it went on as the build installed.
+fn stepped(state: &Path, remote: &Path, git: Git, held_for: usize) -> Stepped {
+    let (looks, pauses, went_on) = (Cell::new(0), RefCell::new(Vec::new()), Cell::new(false));
+    let held = || {
+        looks.set(looks.get() + 1);
+        (looks.get() <= held_for).then(|| crate::holds::Held {
+            why: "a switch holds the net".to_owned(),
+            from: None,
+        })
+    };
+    let ride = Ride {
+        git,
+        pause: &|_| pauses.borrow_mut().push(names_up(remote).len()),
+        held: &held,
+        go_on: &|| went_on.set(true),
+        ask: &|_| Err("gh pr: unexpected EOF".to_owned()),
+        owner: "o",
+    };
+    let (mut splitting, mut waits) = (Splitting::default(), pulls::Waits::new());
+    let next = match next_turn(state, &ride, &mut splitting, &mut waits) {
+        Next::Ends => "ends",
+        Next::Again => "looks again",
+        Next::Cuts(_) => "cuts",
+    };
+    (next, pauses.into_inner(), went_on.get())
+}
+
+/// What `stepped` gives.
+type Stepped = (&'static str, Vec<usize>, bool);
+
+// The two cases above hold the waits themselves, and nothing held
+// that the ride calls them: a plain pause put back where its riders
+// wait on GitHub or a fall left no trace, or a held train handed a
+// git that does nothing, passed every case, and the ref then said a
+// run through each wait as before. So the head of the ride's loop
+// is a turn a case can step. Each of its three waits with no run
+// leaves no ref up: before the pause where it pauses, and by the
+// time the hold is seen gone. Only a turn past the first two goes
+// on as the build installed, and a train with no rider ends its
+// ride.
+#[test]
+fn each_wait_of_the_ride_with_no_run_takes_its_ref_back() {
+    let (remote, state, [head, _]) = cloned_with_riders("elsewhere-waits-ride");
+    let main = git_in(&remote, &["rev-parse", "main"]).unwrap();
+    let asked = RefCell::new(Vec::new());
+    let git = asking(&state, &asked, |_| false);
+    missed(&state, &git, &main);
+    let on_github = stepped(&state, &remote, &git, 0);
+    missed(&state, &git, &main);
+    let paused = (stepped(&state, &remote, &git, 1), names_up(&remote).len());
+    // A fall that can keep neither its reason nor its line leaves no
+    // trace, and the ride starts no run until one is kept.
+    fs::write(fell_folder(&state), "").unwrap();
+    fs::create_dir_all(folder(&state).join("landed.jsonl")).unwrap();
+    let merged = [merging(&head, 7)];
+    let untraced = fall(&state, &head, "it fell", Fell::of(&merged)).is_err();
+    missed(&state, &git, &main);
+    let after_a_fall = stepped(&state, &remote, &git, 0);
+    assert!(
+        untraced
+            && on_github == ("looks again", vec![0], true)
+            && paused == (("looks again", vec![], false), 0)
+            && after_a_fall == ("looks again", vec![0], false),
+        "a turn of the ride that waited with no run left the train's ref up, or didn't \
+         wait as a train does there: riders waiting on GitHub {on_github:?}, a held net \
+         {paused:?}, a fall that left no trace ({untraced}) {after_a_fall:?}"
+    );
+    let (empty_remote, empty, _) = cloned("elsewhere-waits-ride-empty");
+    assert_eq!(
+        stepped(&empty, &empty_remote, &git, 0),
+        ("ends", vec![], false),
+        "the ride of a train no one waits on didn't end"
+    );
+    for folder in [&remote, &state, &empty_remote, &empty] {
+        fs::remove_dir_all(folder).unwrap();
+    }
+}
