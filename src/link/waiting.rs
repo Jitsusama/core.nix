@@ -23,10 +23,11 @@
 //!
 //! What waits is held with the link while it stands, and the store
 //! holds none of it as a message until it is taken, so this end's
-//! next link says it has none of it. A worker says again only what
-//! is within a link's reach, a minute before it was last heard, so
-//! one that waited longer as its link dropped was lost with most of
-//! its time left. As a link ends, what waits is kept for the worker's
+//! next link says it has none of it. A worker says again what is
+//! within a link's reach, ten minutes before it was last heard, and
+//! one said again that waits no more waits afresh, its time begun
+//! again, as one let go in those minutes does; one refused in them
+//! is refused again. As a link ends, what waits is kept for the worker's
 //! next link ([`crate::store::Store::keep_waited`]), which takes it
 //! up and judges it by the time it first came; one no link comes
 //! for in its own time is let go and said by the one watch its
