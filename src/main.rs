@@ -4889,6 +4889,7 @@ fn serve_link(
             worker: false,
             named: None,
             way: None,
+            reached: None,
             hello_within: Some(link::dial::HELLO_WITHIN),
         };
         // A build installed since this end began ends it, for its dialler

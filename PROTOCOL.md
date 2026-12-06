@@ -2002,12 +2002,24 @@ Three seams shape a link:
   not a name: the name is the one that line's far end first said,
   held to its line after, and SSH holds a far end to a told host key
   only as the options the node dials with say, which it neither sets
-  nor checks. It rests on that line being the word
-  of whoever made the room, as every line is today, its host key
-  told by the same hand: a line written from a way another machine
-  passed on would read the same, so once a room's lines are written
-  from the ways its node holds, the dialled half holds only by the
-  way kept for that name (Discovery). An end that answers gates for
+  nor checks. A line may be the word of whoever made the room, its
+  host key told by the same hand, or be written from a way another
+  machine passed on, with the address and host key of the one machine
+  that way names. So the name a line's far end says is held, as its
+  link opens, to the ways the node keeps (Discovery): the dialled
+  half holds where the way kept under that name is at the address
+  dialled, whatever other name's way is there too, and where no way
+  is kept under that name or at that address, the line being then
+  its writer's word alone. Where a way kept says otherwise, the
+  name's at another address or, the name having none, another
+  name's at that one, or the name's way can't be taken, the far end
+  is a sibling nothing proved, and the node's log says which. It is
+  linked on under the name it said, but no way it says over that
+  link is kept, since its own word of its way would prove it at its
+  next dial. A way a day unsaid is none kept, and another name's way
+  that can't be taken is passed over as at no address. An address is
+  held by its numbers, so a line that names a host by name is at no
+  way's address. An end that answers gates for
   its workers, as only one its node dialled does, answers a sibling
   by them alone but for the arrival of a carry its maker told of
   (above), so a link that came in to a room takes a sibling's
@@ -2273,8 +2285,10 @@ Three seams shape a link:
   they were heard from changed, so a time there may be older than the
   one kept. The node dials none of them and lets none in: what keeps
   the machine's links and its let-in keys reads the file and judges
-  each way itself. The node keeps its own way there too, under its
-  own name and written again every ten minutes, and each of its
+  each way itself. The node goes by them only to hold what a line of
+  its SSH file reached to the name it says (A Link). The node keeps
+  its own way there too, under its own name and written again every
+  ten minutes, and each of its
   links says the ways held there to the machine it reaches and keeps
   those that machine says, by the rules of a `Ways` frame, above. So
   a machine that can't reach the one that made it still hears of a
