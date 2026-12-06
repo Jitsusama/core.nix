@@ -10,7 +10,7 @@
   slowed to three and a half seconds is still heard, and a mute one beside PipeWire's second look
   still answers within nine seconds; that an account's first 16 nodes are asked and the rest
   named, a linked socket or node folder never asked, at most 64 machines named and those past
-  them counted once each, those declaring no call probe said in one line naming three, a
+  them counted once each, those declaring no call probe each named in one line, a
   mistyped flag refused while --verbose isn't, and under --json no
   caution is said in words; and that calls-heard's ready line reads calls-heard: ready in N ms
 ''

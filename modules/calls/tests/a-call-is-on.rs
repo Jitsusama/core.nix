@@ -464,22 +464,40 @@ fn machines_past_the_most_are_said_to_go_unnamed() {
     node(&world, "1000", "work", &fleet.join(","));
     let told = world.told(&[world.runtimes()]);
     assert_eq!(told.status.code(), Some(1), "no call was one: {told:?}");
-    let stderr = String::from_utf8_lossy(&told.stderr);
     assert!(
-        stderr.contains("so 6 machines past them go unnamed"),
+        String::from_utf8_lossy(&told.stderr).contains("so 6 machines past them go unnamed"),
         "the records past the most weren't said to go unnamed: {told:?}"
     );
-    // The 64 named, none declaring a call probe, are said in one line.
+}
+
+#[test]
+fn machines_declaring_no_call_probe_are_each_named_in_one_line() {
+    let world = World::new();
+    world.account("1000", "[]");
+    let skiff = peer(10, false, "{}");
+    let fleet: Vec<String> = ["dinghy", "skiff", "yawl"]
+        .iter()
+        .map(|name| skiff.replace("\"skiff\"", &format!("\"{name}\"")))
+        .chain([peer(10, true, "{}").replace("\"skiff\"", "\"ketch\"")])
+        .collect();
+    node(&world, "1000", "work", &fleet.join(","));
+    let told = world.told(&[world.runtimes()]);
+    assert_eq!(told.status.code(), Some(1), "no call was one: {told:?}");
+    let stderr = String::from_utf8_lossy(&told.stderr);
     let unseen: Vec<&str> = stderr
         .lines()
         .filter(|line| line.contains("no call probe"))
         .collect();
     assert!(
-        matches!(unseen.as_slice(), [line] if line.contains(
-            "64 machines declare no call probe, so a call on any of them goes unseen: m00, m01, \
-             m02 and 61 more"
+        matches!(unseen.as_slice(), [line] if line.ends_with(
+            "3 machines declare no call probe, so a call on any of them goes unseen: dinghy, \
+             skiff, yawl"
         )),
-        "the machines declaring no call probe weren't said in one line: {told:?}"
+        "the machines declaring no call probe weren't each named in one line: {told:?}"
+    );
+    assert!(
+        stderr.contains("ketch's call probe said nothing lately"),
+        "the machine whose probe said nothing wasn't named on its own: {told:?}"
     );
 }
 

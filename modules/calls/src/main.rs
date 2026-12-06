@@ -132,14 +132,11 @@ fn heard(runtimes: Option<&str>, here: bool) -> Heard {
     Heard { on, cautions }
 }
 
-/// The most machines declaring no call probe named in its one line.
-#[cfg(target_os = "linux")]
-const UNSEEN_NAMED: usize = 3;
-
 /// What's said of each peer and node whose calls went unheard. Machines
-/// declaring no call probe are said in one line, naming a few: cloud
+/// declaring no call probe are named together in one line: cloud
 /// machines nobody calls from declare none, and a line each, at every
-/// ask, buried what an asker said of itself.
+/// ask, buried what an asker said of itself. Every one is still named,
+/// so one that fell back to a core from before the probe stands out.
 #[cfg(target_os = "linux")]
 fn cautions(peers: &calls::elsewhere::Heard) -> Vec<String> {
     let unseen = match peers.unseen.as_slice() {
@@ -147,19 +144,11 @@ fn cautions(peers: &calls::elsewhere::Heard) -> Vec<String> {
         [machine] => Some(format!(
             "{machine} declares no call probe, so a call there goes unseen"
         )),
-        machines => {
-            let named = machines[..machines.len().min(UNSEEN_NAMED)].join(", ");
-            let more = machines.len().saturating_sub(UNSEEN_NAMED);
-            let named = if more > 0 {
-                format!("{named} and {more} more")
-            } else {
-                named
-            };
-            Some(format!(
-                "{} machines declare no call probe, so a call on any of them goes unseen: {named}",
-                machines.len()
-            ))
-        }
+        machines => Some(format!(
+            "{} machines declare no call probe, so a call on any of them goes unseen: {}",
+            machines.len(),
+            machines.join(", ")
+        )),
     };
     let untold = peers.untold.iter().map(|machine| {
         format!("{machine}'s call probe said nothing lately, so a call there goes unseen")
