@@ -85,7 +85,7 @@ impl Home {
     }
 
     /// A scratch entry nothing has written to since 2001.
-    pub(crate) fn cold_scratch(&self, name: &str) -> PathBuf {
+    pub(crate) fn cold_scratch(&self, name: &(impl AsRef<Path> + ?Sized)) -> PathBuf {
         let entry = self.root.join("scratch").join(name);
         fs::create_dir_all(&entry).unwrap();
         fs::write(entry.join("out"), "x".repeat(8192)).unwrap();
@@ -3023,6 +3023,39 @@ fn a_disk_in_a_band_is_answered_by_a_pass() {
             .unwrap()
             .starts_with("Cleared scratch space, "),
         "{cleared}"
+    );
+}
+
+// A folder named in another encoding, as one unpacked from an old archive
+// is, stopped the guard at every pass that came to it: its journal line
+// panicked before it was moved, and the guard started again 30 s on to
+// the same folder.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_folder_whose_name_isnt_utf8_is_cleared_and_told() {
+    use std::os::unix::ffi::OsStrExt;
+    let home = Home::new();
+    let odd = home.cold_scratch(std::ffi::OsStr::from_bytes(b"caf\xe9"));
+    let mut guard = home.guard(home.config("100%", "100%"));
+    guard.step(&tick(), &CALM).unwrap();
+    assert!(
+        !odd.exists(),
+        "a folder whose name isn't UTF-8 stayed: {:?}",
+        home.journal()
+    );
+    let shown = odd.to_string_lossy().into_owned();
+    let journal = home.journal();
+    assert!(
+        journal.iter().any(|line| line["event"] == "action"
+            && line["path"] == shown.as_str()
+            && line["outcome"] == "reclaimed"),
+        "its action wasn't journalled by its text: {journal:?}"
+    );
+    let cleared = &home.status()["cleared"][0];
+    assert_eq!(
+        cleared["path"],
+        shown.as_str(),
+        "the status file didn't list it by its text: {cleared}"
     );
 }
 

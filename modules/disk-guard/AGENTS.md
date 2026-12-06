@@ -363,7 +363,14 @@ or launchd, and [`home.nix`][2] the account's.
   disk too full to rename deletes in place. Each step is in the journal,
   stamped when it was done rather than when its pass began, since a pass
   can run for hours, and a guard starting after a crash empties what was
-  begun. `disk-guard
+  begun. A path that isn't UTF-8, as a folder unpacked from an old
+  archive is named, is journalled as text with U+FFFD where it isn't,
+  as every reader shows it, and its bytes exactly beside it under the
+  key and `_bytes` (`path_bytes`, `root_bytes`, `target_bytes`), which
+  the guard reads again to find what it began; the status file lists
+  it as the text alone. Serde refuses such a path, and the journal's
+  line panicked on it, stopping the guard at every pass that came to
+  it. `disk-guard
   journal` shows the account's guard and the machine's together, by time,
   each line saying whose: the machine's guard owns the store and what lies
   outside every home, so the account's alone never said where most of a
