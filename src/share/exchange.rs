@@ -912,37 +912,62 @@ impl Places {
         }
     }
 
-    /// Which machine is kept as the one that made this, where it is
-    /// another than `other`; none where it is `other`, which is kept
-    /// as it where none was yet: the first end that said its way in
+    /// Which machine is kept as the one that made this, as `other`,
+    /// an end that says it did, finds it ([`Maker`]). Where none was
+    /// yet, `other` is kept as it only where `proven` says a pinned
+    /// key proved its link: the first such end that said its way in
     /// releases this machine, in the file `made-by` under the shares'
-    /// state. A machine is made once, and any end can say that word
-    /// in its hello, so no end that says it later is taken for the
-    /// one that did first. The file is written through to the disk
+    /// state. A machine is made once, and any end that dials in can
+    /// say that word in its hello, so no end that says it later is
+    /// taken for the one that did first, and none is kept on the word
+    /// of an end no key proved to be the machine it says it is: such
+    /// an end is the maker only where the record already names it,
+    /// as it stood before a first word asked a key. That leaves the
+    /// first among ends a key proved: one of those that says the
+    /// word before the maker does, on a machine whose record names
+    /// none, is kept, until the record is written as the machine is
+    /// made. The file is written through to the disk
     /// and then put in place whole, so no reader finds it half
     /// written, a power loss leaves the whole name or no record, and
     /// two ends that say it at once keep one of them. A record
-    /// that names none ([`Self::maker`]) is written over by the
-    /// first end that says it after, and read again, so an end
-    /// written over in that moment is another. Nothing makes that
+    /// that names none ([`Self::maker`]) and holds nothing, as a
+    /// power loss leaves one, is written over by the first end a
+    /// key proved that says it after, and read again, so an end
+    /// written over in that moment is another. One that holds
+    /// anything else a hand wrote, as the machine's making may, and
+    /// wrote wrongly: it is written over for no end, and no end is
+    /// the maker until it is mended ([`Self::left_by_no_hand`]).
+    /// Nothing makes that
     /// first of two as a hard link does: two that write over one
     /// and read it again in the same instant may each be kept for
-    /// that link's life, and the record keeps the later. The log says which end is
-    /// kept as its name is written, since any end can say the word.
+    /// that link's life, and the record keeps the later. The log says
+    /// which end is kept as its name is written, since any end a key
+    /// proved can say the word.
     ///
     /// # Errors
     ///
-    /// When the file can't be read or put in place, or `other` is no
-    /// name a machine is kept by ([`sibling_name`]).
-    fn made_by(&self, other: &str) -> io::Result<Option<String>> {
+    /// When the file can't be read or put in place, holds what names
+    /// no machine, or `other` is no name a machine is kept by
+    /// ([`sibling_name`]).
+    fn made_by(&self, other: &str, proven: bool) -> io::Result<Maker> {
         if !sibling_name(other) {
             let unfit = format!("{other:?} is no name a machine is kept by");
             return Err(io::Error::new(io::ErrorKind::InvalidInput, unfit));
         }
         let kept = self.state.join(MADE_BY);
-        let another = |maker: String| (maker != other).then_some(maker);
+        let kept_as = |maker: String| {
+            if maker == other {
+                Maker::ThatEnd
+            } else {
+                Maker::Another(maker)
+            }
+        };
         if let Some(maker) = self.maker()? {
-            return Ok(another(maker));
+            return Ok(kept_as(maker));
+        }
+        self.left_by_no_hand()?;
+        if !proven {
+            return Ok(Maker::NoneKept);
         }
         fs::create_dir_all(&self.state)?;
         // A name of this call's own, so no two links of one process
@@ -959,33 +984,69 @@ impl Places {
         let put = written.and_then(|()| match fs::hard_link(&new, &kept) {
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
                 if let Some(maker) = self.maker()? {
-                    return Ok(another(maker));
+                    return Ok(kept_as(maker));
                 }
-                // A record stands there that names none: this name
-                // takes its place, whole, unless another's did since.
+                // A record stands there that names none and holds
+                // nothing: this name takes its place, whole, unless
+                // another's did since.
+                self.left_by_no_hand()?;
                 fs::rename(&new, &kept)?;
-                if let Some(maker) = self.maker()?.and_then(another) {
-                    return Ok(Some(maker));
+                if let Some(maker) = self.maker()?.filter(|maker| maker != other) {
+                    return Ok(Maker::Another(maker));
                 }
                 said!(
-                    "{other} is kept as the machine that made this one, the first end to \
-                     say its way in releases it since the record of that was found to name \
-                     none, as a power loss could leave it: which machine it named before \
-                     isn't known"
+                    "{other} is kept as the machine that made this one, the first end a \
+                     pinned key proved to say its way in releases it since the record of \
+                     that was found to name none, as a power loss could leave it: which \
+                     machine it named before isn't known"
                 );
-                Ok(None)
+                Ok(Maker::ThatEnd)
             }
             Ok(()) => {
                 said!(
-                    "{other} is kept as the machine that made this one, the first end to \
-                     say its way in releases it"
+                    "{other} is kept as the machine that made this one, the first end a \
+                     pinned key proved to say its way in releases it"
                 );
-                Ok(None)
+                Ok(Maker::ThatEnd)
             }
             Err(error) => Err(error),
         });
         let _ = fs::remove_file(&new);
         put
+    }
+
+    /// That the record of which machine made this one, where it
+    /// names none ([`Self::maker`]), holds nothing either: no file,
+    /// or one with only blank or zero bytes in it, as a power loss
+    /// could leave what an older build wrote. Such a record may be
+    /// written over. One that holds anything else is a hand's, since
+    /// PROTOCOL.md has a machine's making write the record, and a
+    /// name written wrongly there, with a dot in it say, is no leave
+    /// to keep the first end that asks: written over, the hand's
+    /// close of the first word would fail open and the log would
+    /// blame a power loss.
+    ///
+    /// # Errors
+    ///
+    /// When the record holds anything but blank and zero bytes, or
+    /// can't be read.
+    fn left_by_no_hand(&self) -> io::Result<()> {
+        let left = match fs::read(self.state.join(MADE_BY)) {
+            Ok(left) => left,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+            Err(error) => return Err(error),
+        };
+        if left
+            .iter()
+            .all(|byte| *byte == 0 || byte.is_ascii_whitespace())
+        {
+            return Ok(());
+        }
+        let unfit = format!(
+            "{MADE_BY}: holds what names no machine and isn't written over: it must hold \
+             the name of the machine that made this one alone, letters, digits and `-`"
+        );
+        Err(io::Error::new(io::ErrorKind::InvalidData, unfit))
     }
 
     /// This machine's ledgers.
@@ -2149,6 +2210,19 @@ fn sibling_name(name: &str) -> bool {
     may_be_machine(name) && crate::store::folders::safe(name).is_ok()
 }
 
+/// What a machine keeps of which machine made it, as an end that
+/// says it did finds it ([`Places::made_by`]).
+#[derive(Debug, PartialEq, Eq)]
+enum Maker {
+    /// That end's machine, kept before it said so or as it did.
+    ThatEnd,
+    /// Another machine, named: the first that said so.
+    Another(String),
+    /// None, and that end's isn't kept either, since no pinned key
+    /// proved its link.
+    NoneKept,
+}
+
 /// Which end of a link made the other's machine, as their hellos say:
 /// the end whose way in releases the machine it reaches is taken for
 /// the one that made it, as a link takes it ([`Exchange::made`]).
@@ -2675,20 +2749,36 @@ impl Exchange {
     /// be reached, which of its siblings holds a quest it holds, by
     /// no sibling's own word.
     ///
-    /// Any end can say in its hello that it made this machine, so the
-    /// first that does is kept as the one ([`Places::made_by`]), and
-    /// an end that says so after, being another, made it no more than
-    /// one that never said it: the log says whose word is kept. Nor
-    /// did it where which machine is kept can't be read.
+    /// Any end that dials in can say in its hello that it made this
+    /// machine, so the first that does over a link a pinned key
+    /// proved, as `proven` says of this one, is kept as the one
+    /// ([`Places::made_by`]), and an end that says so after, being
+    /// another, made it no more than one that never said it: the log
+    /// says whose word is kept. Nor did one that says so first over a
+    /// link no key proved, which is kept by no record and so made
+    /// nobody here; nor any where which machine is kept can't be
+    /// read.
     #[must_use]
-    pub fn made(mut self, made: Made) -> Self {
+    pub fn made(mut self, made: Made, proven: bool) -> Self {
         self.made = made;
         if made != Made::ByTheOther {
             return self;
         }
-        match self.places.made_by(&self.other) {
-            Ok(None) => {}
-            Ok(Some(maker)) => {
+        match self.places.made_by(&self.other, proven) {
+            Ok(Maker::ThatEnd) => {}
+            Ok(Maker::NoneKept) => {
+                said!(
+                    "{} says it made this machine, and no machine is kept as the one that \
+                     did: its word isn't kept, nor its word of the machines given its \
+                     quests, since no key pinned to its name let its link in, which the \
+                     first word of that asks: it is kept from its next link once such a \
+                     key lets it in or the record names it, as PROTOCOL.md says a \
+                     machine's making writes it",
+                    self.other
+                );
+                self.made = Made::Neither;
+            }
+            Ok(Maker::Another(maker)) => {
                 said!(
                     "{} says it made this machine, which keeps {maker:?}'s word alone of the \
                      machines given its quests, as the first end that said so",
@@ -24904,20 +24994,39 @@ mod tests {
                 !(skiff.places.sibling_given("tern", QUEST)).unwrap_or(false),
                 "{left:?}: and nothing is read as told by a maker, though a mark stands"
             );
+            // An end no pinned key proved isn't kept in its place,
+            // and the record stands as it was left.
             assert_eq!(
-                skiff.places.made_by("osprey").expect("kept"),
-                None,
-                "{left:?}: the first end to say it made this machine is kept as it"
+                skiff.places.made_by("wren", false).expect("read"),
+                Maker::NoneKept,
+                "{left:?}: an end no key proved isn't kept where none is"
+            );
+            assert_eq!(
+                fs::read_to_string(state.join(MADE_BY)).expect("its record"),
+                left,
+                "{left:?}: so the record isn't written over for it"
+            );
+            assert_eq!(
+                skiff.places.made_by("osprey", true).expect("kept"),
+                Maker::ThatEnd,
+                "{left:?}: the first end a key proved to say it made this machine is kept"
             );
             assert_eq!(
                 fs::read_to_string(state.join(MADE_BY)).expect("its record"),
                 "osprey",
                 "{left:?}: the record is written again, whole"
             );
+            for proven in [true, false] {
+                assert_eq!(
+                    skiff.places.made_by("tern", proven).expect("read"),
+                    Maker::Another("osprey".to_owned()),
+                    "{left:?}: and an end that says so after is another than the one kept"
+                );
+            }
             assert_eq!(
-                skiff.places.made_by("tern").expect("read"),
-                Some("osprey".to_owned()),
-                "{left:?}: and an end that says so after is another than the one kept"
+                skiff.places.made_by("osprey", false).expect("read"),
+                Maker::ThatEnd,
+                "{left:?}: while the end kept is it by its name, as before a key was asked"
             );
             let entries = fs::read_dir(state).expect("its state read");
             let names: Vec<String> = entries
@@ -24927,6 +25036,37 @@ mod tests {
                 .collect();
             assert_eq!(names, [MADE_BY], "{left:?}: nothing is left beside it");
         }
+        // What a hand wrote is no such leaving (our council 000079):
+        // a machine's making may write the record, and one written
+        // wrongly was written over for the first end that asked.
+        let skiff = Machine::new("skiff");
+        let kept = skiff.places.state.join(MADE_BY);
+        fs::create_dir_all(&skiff.places.state).expect("its state");
+        for wrong in [
+            "kestrel.example\n",
+            "build_box",
+            "kestrel\nosprey\n",
+            "# kestrel",
+        ] {
+            fs::write(&kept, wrong).expect("a record a hand wrote wrongly");
+            for proven in [true, false] {
+                let read = skiff.places.made_by("osprey", proven);
+                assert_eq!(
+                    read.as_ref().map_err(io::Error::kind),
+                    Err(io::ErrorKind::InvalidData),
+                    "{wrong:?}: no end is kept over what a hand wrote: {read:?}"
+                );
+            }
+            let stands = fs::read_to_string(&kept).expect("its record");
+            assert_eq!(stands, wrong, "and it stands as it was written");
+        }
+        fs::write(&kept, "kestrel\n").expect("a record a hand wrote");
+        let read = skiff.places.made_by("osprey", true).expect("read");
+        assert_eq!(
+            read,
+            Maker::Another("kestrel".to_owned()),
+            "a name with a newline after it is the machine kept"
+        );
     }
 
     // The same finding: where no maker is kept, any end whose hello
@@ -24943,10 +25083,25 @@ mod tests {
                 .collect()
         };
         let before = crate::lines::said().len();
-        for (says, another) in [("osprey", None), ("osprey", None), ("tern", Some("osprey"))] {
+        assert_eq!(
+            skiff.places.made_by("wren", false).expect("read"),
+            Maker::NoneKept,
+            "wren says first that it made skiff, proved by no key"
+        );
+        assert!(
+            !skiff.places.state.join(MADE_BY).exists(),
+            "so no record is written for it"
+        );
+        let another = || Maker::Another("osprey".to_owned());
+        let said = [
+            ("osprey", Maker::ThatEnd),
+            ("osprey", Maker::ThatEnd),
+            ("tern", another()),
+        ];
+        for (says, kept) in said {
             assert_eq!(
-                skiff.places.made_by(says).expect("kept or read"),
-                another.map(str::to_owned),
+                skiff.places.made_by(says, true).expect("kept or read"),
+                kept,
                 "{says} says it made skiff"
             );
         }
@@ -24957,7 +25112,8 @@ mod tests {
         );
         fs::write(skiff.places.state.join(MADE_BY), "").expect("its record emptied");
         let before = crate::lines::said().len();
-        assert_eq!(skiff.places.made_by("tern").expect("kept"), None);
+        let healed = skiff.places.made_by("tern", true).expect("kept");
+        assert_eq!(healed, Maker::ThatEnd);
         let said = kept_since(before);
         assert!(
             said.len() == 1
