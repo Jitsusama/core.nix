@@ -1102,8 +1102,11 @@ impl Places {
     /// say that word before its maker does, so where the word buys
     /// more than what a maker tells, a record so kept is as good as
     /// no record until a hand that knows the maker has checked the
-    /// name and taken the mark away. One kept by a build older than
-    /// the mark has none, and reads as laid.
+    /// name and taken the mark away. Anything standing at the mark's
+    /// name is the mark, whatever it holds: two ends that say the
+    /// word at once can leave it naming the one that wasn't kept. A
+    /// record kept by a build older than the mark has none, and reads
+    /// as laid.
     ///
     /// # Errors
     ///
@@ -1119,13 +1122,30 @@ impl Places {
     /// Marks that `other` is about to be kept as the machine that
     /// made this one on its own first word ([`Self::maker_said_first`]):
     /// its name in a file beside the record, written through to the
-    /// disk with the folder that names it before the record is put in
-    /// place, so a power loss leaves no record without its mark.
+    /// disk before the record is put in place, so no record stands
+    /// without its mark.
+    ///
+    /// # Errors
+    ///
+    /// When the mark can't be written, naming it, since the record
+    /// is what a reader of the error looks at first.
     fn mark_said_first(&self, other: &str) -> io::Result<()> {
-        let mut mark = fs::File::create(self.state.join(SAID_MADE_BY))?;
-        io::Write::write_all(&mut mark, other.as_bytes())?;
-        mark.sync_all()?;
-        fs::File::open(&self.state)?.sync_all()
+        let written = fs::File::create(self.state.join(SAID_MADE_BY)).and_then(|mut mark| {
+            io::Write::write_all(&mut mark, other.as_bytes())?;
+            mark.sync_all()
+        });
+        written.map_err(|error| {
+            let unmarked = format!(
+                "its mark {SAID_MADE_BY}, which goes beside the record before it, \
+                 couldn't be written: {error}"
+            );
+            io::Error::new(error.kind(), unmarked)
+        })?;
+        // A folder that won't sync only leaves the mark's name to the
+        // system's own time, as it leaves the record's after it; no
+        // first word is lost to that where a person works.
+        let _ = fs::File::open(&self.state).and_then(|folder| folder.sync_all());
+        Ok(())
     }
 
     /// Which machine is kept as the one that made this, as `other`,
