@@ -393,16 +393,22 @@ or launchd, and [`home.nix`][2] the account's.
   minutes, and nothing said it was at work until it ended. It's sorted
   by its step's time, as its pass line is, and its `began` says when it
   truly began, as `disk-guard journal` does. One with no pass line after
-  it was cut short, or its disk needed no pass once surveyed. A survey
-  for a clear, producers or an ended tree whose start has no pass line
-  after it, its disk offering nothing or running no pass, journals its
-  walk as it ends, so a start with neither there was cut short, or its
-  write failed on a full disk. One that told no start, its folders on
-  no disk watched, journals no walk either. A producer offered nothing,
-  its folder gone, no folder or kept, has its news spent as a run
-  would, or the next minute's look would survey it again. Reading what
-  producers watch comes before any start, so a step held there
-  journals nothing.
+  it was cut short, its survey failed (the keeps unreadable, or
+  `/proc/stat` or the processes not read), or its disk needed no pass
+  once surveyed. A survey for a clear, producers or an ended tree whose
+  start has no pass line after it, its disk offering nothing or running
+  no pass, journals its walk at its step's time, after its start, so a
+  start with neither there was cut short, its survey failed, or the
+  walk's write failed on a full disk. One that told no start, its
+  folders on no disk watched, journals no walk either. A survey whose
+  start is on one disk and whose pass ran on another journals both, and
+  the pass's `surveyed` and `survey_read` are the walk's own seconds
+  and read again, not a second walk. A producer offered nothing, its
+  folder gone, no folder or kept, keeps what it heard, so it runs once
+  the folder is back, but is heard again only an hour on, as after a
+  run, which the guard's log says; else each minute's look would survey
+  it again for nothing. Reading what producers watch comes before any
+  start, so a step held there journals nothing.
   Judged reads beside the line's end: a pass
   that ended `exhausted` having judged none had nothing due, and one that
   judged some and freed nothing kept or failed all it judged, which its

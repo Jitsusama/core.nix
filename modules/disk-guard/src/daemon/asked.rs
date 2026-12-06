@@ -140,29 +140,32 @@ impl Guard {
         let (mut scan, offers, surveyed) = self
             .offers(tick, Some(&producers))
             .inspect_err(|_| self.stop_telling(tick))?;
-        self.rest_unoffered(&names, &offers);
+        self.rest_unoffered(tick, &names, &offers);
         let produced = self.produce_on(tick, &offers, (Why::Producers, surveyed), &mut scan);
         // One that offered nothing ran no pass to end the telling.
         self.end_survey(tick, "producers", surveyed);
         produced.map(|()| true)
     }
 
-    /// Spends the news of each of `names` the survey offered nothing for,
-    /// its folder gone, no folder or kept, as a run would: news is spent
-    /// only by a run, so the owners' look a minute on would hear it again
-    /// and survey for nothing, each minute until the folder came back. It
-    /// runs again by its schedule, or once what it watches says more.
-    fn rest_unoffered(&mut self, names: &[String], offers: &[Offer]) {
+    /// Notes when the survey offered each of `names` nothing, its folder
+    /// gone, no folder or kept, so the owners' look hears it again only an
+    /// hour on: news is spent only by a run, and the look a minute on
+    /// would otherwise survey for nothing each minute the folder stayed
+    /// away. What it heard is kept rather than spent, so it runs once the
+    /// folder is back, the way it would have the minute after.
+    fn rest_unoffered(&mut self, tick: &Tick, names: &[String], offers: &[Offer]) {
         for name in names {
             let offered = offers
                 .iter()
                 .any(|offer| matches!(&offer.action, Action::Run { source, .. } if source == name));
-            if !offered
-                && let Some(Source::Producer { watch, .. }) = self.config.sources.get(name)
-                && !watch.is_empty()
-            {
-                let said = crate::survey::said(watch);
-                self.memory.said.insert(name.clone(), said);
+            if offered {
+                self.memory.unoffered.remove(name);
+            } else {
+                say!(
+                    "disk-guard: producer {name} was offered nothing, {}; heard again an hour on",
+                    "its folder gone, no folder or kept"
+                );
+                self.memory.unoffered.insert(name.clone(), tick.wall);
             }
         }
     }
@@ -172,8 +175,10 @@ impl Guard {
     /// or no pass running there: a start with neither was cut short.
     fn end_survey(&mut self, tick: &Tick, step: &'static str, surveyed: Walked) {
         if !self.started.is_empty() {
-            // Stamped as it ends, so it reads no older than its start.
-            self.journal_walk(super::wall_now(), step, surveyed, None);
+            // Stamped with the step, as its start and any pass are, so the
+            // journal's stable sort keeps it after its start and before
+            // the next step's lines.
+            self.journal_walk(tick.wall, step, surveyed, None);
         }
         self.stop_telling(tick);
     }

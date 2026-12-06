@@ -75,8 +75,9 @@ pub enum Line {
     /// when another's survey served it, on the disk mounted at `path`, in
     /// `band`, for `why`. Its own line comes only as it ends, and one on 6
     /// December surveyed and judged for 18 minutes with nothing to say it
-    /// was at work. One with no pass line after it was cut short, or its
-    /// disk needed no pass once surveyed. `at` is its step's, as its pass
+    /// was at work. One with no pass line after it was cut short, its
+    /// survey failed (the keeps, `/proc/stat` or the processes unread), or
+    /// its disk needed no pass once surveyed. `at` is its step's, as its pass
     /// line's is, so the journal sorted by time keeps it first, and
     /// `began` when it truly began: a step's second disk waits out the
     /// first one's pass.
@@ -90,6 +91,8 @@ pub enum Line {
     /// A walk no pass took, `step` naming it (what holds the disks, the
     /// builds' marks, or a survey for a clear, producers or ended trees whose
     /// start no pass followed), how long it took and what it read from disk.
+    /// A survey's may stand beside a pass on another disk, whose `surveyed`
+    /// and `survey_read` are this same walk's again.
     Walk {
         at: f64,
         step: &'static str,

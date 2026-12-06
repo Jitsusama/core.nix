@@ -823,8 +823,8 @@ fn producer_heard(home: &Home, folder: &Path) -> (Guard, Tick) {
 
 /// A producer whose folder is a file by its survey is offered nothing,
 /// though its disk is known, and its walk says it was surveyed, where a
-/// start alone was cut short. Its news is spent, or the owners' look a
-/// minute on would survey it again, and each minute after.
+/// start alone was cut short. It's heard again only an hour on, or the
+/// owners' look a minute on would survey it again, and each minute after.
 #[test]
 fn a_producers_survey_that_offers_nothing_journals_its_walk() {
     let home = Home::new();
@@ -866,6 +866,13 @@ fn a_producers_survey_that_offers_nothing_journals_its_walk() {
         "a producers' survey that offered nothing journalled no start and walk after it: \
          {journal:?}"
     );
+    // Stamped with its step, as its start is, so sorted by time it still
+    // follows its start rather than the next step's lines.
+    let [start, walk] = [started, walked].map(|at| at.and_then(|at| journal[at]["at"].as_f64()));
+    assert!(
+        start.is_some() && walk == start,
+        "the walk wasn't stamped with its start's step: {start:?} and {walk:?}"
+    );
     assert!(
         home.status()["passing"].is_null(),
         "a producers' survey that offered nothing left its telling: {}",
@@ -873,34 +880,109 @@ fn a_producers_survey_that_offers_nothing_journals_its_walk() {
     );
 }
 
-/// A producers' pass journals its start as its survey begins, as a whole
-/// survey's does, so a walk a stop cuts short still says a pass began.
+/// A producers' pass or a clear journals its start as its survey begins,
+/// as a whole survey's does, so a walk a stop cuts short still says a
+/// pass began, and nothing after it: no pass, nor the walk a survey that
+/// ran to its end and offered nothing journals.
 #[test]
-fn a_producers_pass_cut_short_in_its_survey_says_it_began() {
-    let home = Home::new();
-    let (mut guard, due) = producer_heard(&home, &home.root);
-    guard.stop_when(Box::new(|| true));
-    let stepped = guard.step(&due, &CALM);
-    assert_eq!(
-        stepped.map_err(|error| error.kind()),
-        Err(std::io::ErrorKind::Interrupted),
-        "the stop didn't end the producers' survey"
-    );
-    let journal = home.journal();
-    let started = journal
-        .iter()
-        .rposition(|line| line["event"] == "start" && line["why"] == "producers");
-    assert!(
-        started.is_some_and(|at| journal[at + 1..].iter().all(|line| line["event"] != "pass")),
-        "a producers' pass cut short journalled no start, or a pass after it: {journal:?}"
-    );
-    // Told before its survey, so a survey that ends early must end the
-    // telling, or the status says it's at work until another pass.
-    assert!(
-        home.status()["passing"].is_null(),
-        "a producers' pass cut short was still told at work: {}",
-        home.status()["passing"]
-    );
+fn a_pass_cut_short_in_its_survey_says_it_began_and_nothing_more() {
+    for why in ["producers", "clear"] {
+        let home = Home::new();
+        let (mut guard, due) = if why == "clear" {
+            let mut guard = home.guard(home.config("100%", "100%"));
+            guard.step(&tick_at(0.0), &CALM).unwrap();
+            let scratch = home.cold_scratch("build");
+            let state = home.root.join("state");
+            disk_guard::clears::ask(&state, scratch.parent().unwrap(), 60.0).unwrap();
+            (guard, tick_at(60.0))
+        } else {
+            producer_heard(&home, &home.root)
+        };
+        guard.stop_when(Box::new(|| true));
+        let stepped = guard.step(&due, &CALM);
+        assert_eq!(
+            stepped.map_err(|error| error.kind()),
+            Err(std::io::ErrorKind::Interrupted),
+            "the stop didn't end the {why} survey"
+        );
+        let journal = home.journal();
+        let started = journal
+            .iter()
+            .rposition(|line| line["event"] == "start" && line["why"] == why);
+        assert_eq!(
+            started.map(|at| at + 1),
+            Some(journal.len()),
+            "a {why} pass cut short journalled no start, or something after it: {journal:?}"
+        );
+        // Told before its survey, so a survey that ends early must end the
+        // telling, or the status says it's at work until another pass.
+        assert!(
+            home.status()["passing"].is_null(),
+            "a {why} pass cut short was still told at work: {}",
+            home.status()["passing"]
+        );
+    }
+}
+
+/// The ways a producer's survey offers it nothing: its folder a file, or
+/// gone, which names no disk to tell a start on.
+const UNOFFERED: [&str; 2] = ["no folder", "gone"];
+
+/// A producer its survey offered nothing keeps what it heard, so it runs
+/// once its folder is back, as it would have the minute after, but isn't
+/// heard again until an hour on, as after a run: spending its news, as a
+/// run would, lost that run, and hearing it each minute surveyed for
+/// nothing each minute the folder stayed away.
+#[test]
+fn a_producer_offered_nothing_keeps_its_news_and_runs_an_hour_on() {
+    for way in UNOFFERED {
+        let home = Home::new();
+        fs::create_dir_all(home.root.join("scratch")).unwrap();
+        let cache = home.root.join("cache");
+        fs::create_dir_all(&cache).unwrap();
+        let (mut guard, due) = producer_heard(&home, &cache);
+        let said = home.memory()["said"]["gc"].clone();
+        fs::remove_dir_all(&cache).unwrap();
+        if way == "no folder" {
+            fs::write(&cache, "not a folder").unwrap();
+        }
+        let at = |seconds: f64| Tick {
+            wall: due.wall + seconds,
+            monotonic: due.monotonic + seconds,
+            ..tick()
+        };
+        let runs = || {
+            let ran = fs::read_to_string(home.root.join("ran")).unwrap_or_default();
+            ran.lines().count()
+        };
+        guard.step(&due, &CALM).unwrap();
+        guard.step(&at(61.0), &CALM).unwrap();
+        let memory = home.memory();
+        assert_eq!(
+            (
+                runs(),
+                &memory["said"]["gc"],
+                memory["unoffered"]["gc"].as_f64()
+            ),
+            (1, &said, Some(due.wall)),
+            "a producer whose folder was {way} ran, spent its news or wasn't rested: {memory}"
+        );
+        // Back within the hour, it waits the hour out.
+        if way == "no folder" {
+            fs::remove_file(&cache).unwrap();
+        }
+        fs::create_dir_all(&cache).unwrap();
+        guard.step(&at(122.0), &CALM).unwrap();
+        assert_eq!(runs(), 1, "a producer offered nothing ran within the hour");
+        guard.step(&at(3600.0), &CALM).unwrap();
+        let memory = home.memory();
+        assert_eq!(
+            (runs(), &memory["unoffered"]["gc"]),
+            (2, &serde_json::Value::Null),
+            "a producer whose folder was {way} and came back didn't run on what it heard \
+             an hour on, or stayed rested: {memory}"
+        );
+    }
 }
 
 /// The walks outside passes, each journaled with what it read from disk.
