@@ -38,6 +38,7 @@ use mycelium::record::Intent;
 use mycelium::share::exchange::Places;
 use mycelium::share::reached::{self, Reached};
 use mycelium::ssh::Asked as KeyAsked;
+use mycelium::ssh::shaped_as_a_holds_id;
 use mycelium::store::Store as _;
 use mycelium::store::folders::Folders;
 use mycelium::web::Said;
@@ -1865,12 +1866,16 @@ fn tree(action: &Action) -> Option<Result<Tree, String>> {
             id,
             on: None,
             host: None,
+            through: None,
             ..
         }) if id.is_empty() => Tree::AttachNext,
         // Every word is one name, as `cells` takes a title's.
-        Action::Attach(Attaching { id, on: None, .. }) if !id.is_empty() => {
-            Tree::Attach(id.join(" "))
-        }
+        Action::Attach(Attaching {
+            id,
+            on: None,
+            through: None,
+            ..
+        }) if !id.is_empty() => Tree::Attach(id.join(" ")),
         Action::Again { id, command } => Tree::Again {
             id: id.clone(),
             command: command.clone(),
@@ -5124,13 +5129,334 @@ fn run_asked(here: Here, realm: String, socket: PathBuf, from: String) -> io::Re
             attach(&place::held(&realm), &id, Joining::OverALink).map(|()| ExitCode::SUCCESS)
         }
         Ok(KeyAsked::AttachHosted { host, session }) => attach_hosted(&realm, &host, &session),
-        Ok(KeyAsked::AttachOn { .. }) => Err(io::Error::other("no key asks it yet")),
+        Ok(KeyAsked::AttachOn { machine, id }) => {
+            // Told to any key alike, before the record is read, so it
+            // says nothing of it; and kept nowhere, since no key was
+            // refused for what it is (round
+            // council-20261206T224446246-000069, F3, F11, F24).
+            let (maker, state) = maker_kept(&socket).map_err(io::Error::other)?;
+            match through_here(&socket, &realm, (maker, &from), (&machine, &id)) {
+                Ok(words) => join_through(&words),
+                // Told to its maker alone, as a hold that isn't there
+                // is to a key that attaches: no key asked what it may
+                // not.
+                Err(Unopened::Missed(why)) => Err(not_found(why)),
+                Err(Unopened::Refused { said, kept }) => {
+                    // Beside the record just read, where its node said
+                    // that is: this login's own state folder needn't
+                    // be the node's (round
+                    // council-20261206T221624510-000067, F22).
+                    keep_refused(&state, &from, original.as_deref(), &kept);
+                    Err(io::Error::new(io::ErrorKind::PermissionDenied, said))
+                }
+            }
+        }
         Err(why) => {
             let state = here.state.unwrap_or_else(place::state);
             keep_refused(&state, &from, original.as_deref(), &why);
             Err(io::Error::new(io::ErrorKind::PermissionDenied, why))
         }
     }
+}
+
+/// What this machine opens a session on another for.
+const OPENS_ONLY_FOR: &str =
+    "this machine opens a session on another only for the machine that made it";
+
+/// How long a key's ask to open a session on another machine waits
+/// for this machine's node to serve and then to say where it keeps
+/// its record, and how often it looks: a room's sshd answers before
+/// its node serves as the room starts, and a node at work answers
+/// slower than it is looked for (round
+/// council-20261206T214342956-000066, F30).
+const MAKER_AWAITED: (std::time::Duration, std::time::Duration) = (SWARM_WITHIN, REALM_AWAITED.1);
+
+/// Why a key that asked this machine to open a session on another is
+/// given none.
+#[derive(Debug, PartialEq, Eq)]
+enum Unopened {
+    /// It isn't read as the key of the machine that made this one.
+    Refused {
+        /// What it is told: nothing of the record this machine keeps,
+        /// nor of what is held where.
+        said: String,
+        /// What is kept of it among the keys refused, for the person
+        /// of this machine: the whole of why.
+        kept: String,
+    },
+    /// The maker's key asked for what isn't there to open now.
+    Missed(String),
+}
+
+/// The words that join, from this machine, the session held as `id` on
+/// `machine`, as the node at `socket` says them in `realm`, for `from`,
+/// the machine a pinned key proved the asker to be, where `maker` is
+/// the machine read as having made this one ([`maker_kept`]); or which
+/// of three things keeps them back: `from` isn't that machine, its
+/// node reads no such hold on `machine`, or no link of its node's
+/// reaches `machine` now ([`opened_through`]).
+fn through_here(
+    socket: &Path,
+    realm: &str,
+    (maker, from): (Result<String, String>, &str),
+    (machine, id): (&str, &str),
+) -> Result<Vec<String>, Unopened> {
+    if !matches!(&maker, Ok(maker) if maker == from) {
+        // Said before the node is asked of its sessions, so no other
+        // machine learns from the refusal what is held where, nor has
+        // the node read them out for it.
+        return opened_through(maker, from, None, (realm, machine, id));
+    }
+    let stands = stands(socket).map_err(|(what, why)| {
+        Unopened::Missed(format!(
+            "this machine's node didn't say {what} ({why}), so no session on {machine} is \
+             opened through it now"
+        ))
+    })?;
+    opened_through(maker, from, Some(&stands), (realm, machine, id))
+}
+
+/// The machine kept as having made this one ([`maker_laid`]), or why
+/// none is read; and the state folder its record is kept in, which a
+/// refusal is kept beside. That is the folder the node at `socket`
+/// says it keeps, whatever folder a key's line names: there the
+/// making laid the record, and there the node reads which machine
+/// is its home, where a line's own folder is one an end's first word
+/// writes to (round council-20261206T224446246-000069, F19). Where
+/// the node doesn't say its folders, that is all that is answered:
+/// nothing of any record is read, so it is no refusal of a key and
+/// passes with time, as while the node starts.
+fn maker_kept(socket: &Path) -> Result<(Result<String, String>, PathBuf), String> {
+    let keeps = match kept_by_node(socket, MAKER_AWAITED) {
+        Ok(Some(keeps)) => keeps,
+        Ok(None) => {
+            let old = "this machine's node is of a build from before this one, and doesn't \
+                       say where it keeps the record of which machine made it: this machine \
+                       opens a session on another once its node is started again";
+            return Err(old.to_owned());
+        }
+        Err(error) => {
+            return Err(format!(
+                "this machine opens no session on another now, as its node didn't say where \
+                 it keeps the record of which machine made it: {error}"
+            ));
+        }
+    };
+    let state = keeps.state;
+    let Some(shares) = keeps.shares else {
+        let unshared = "this machine's node shares nothing, and one that shares nothing keeps \
+                        no record of which machine made it";
+        return Ok((Err(unshared.to_owned()), state));
+    };
+    let maker = maker_laid(&Places {
+        quests: shares.quests,
+        scratch: shares.scratch,
+        home: shares.home,
+        state: state.clone(),
+    });
+    Ok((maker, state))
+}
+
+/// The machine `places` keeps as having made this one, where the
+/// record of it was laid as the machine was made; or why it names
+/// none to open a session for. A record kept on the first word of an
+/// end that said it made this machine ([`Places::maker_said_first`])
+/// names none, as one that can't be read does: a room beside this one
+/// may say that word before its maker does, and would be given a road
+/// through this machine by it.
+fn maker_laid(places: &Places) -> Result<String, String> {
+    let maker = places
+        .maker()
+        .map_err(|error| {
+            format!("the record of which machine made this one can't be read ({error})")
+        })?
+        .ok_or("no machine is kept as the one that made this one")?;
+    // Read after the record, which is put in place after its mark.
+    match places.maker_said_first() {
+        Ok(false) => Ok(maker),
+        Ok(true) => Err(format!(
+            "{maker} is kept as the one that did on its own first word, which no hand has \
+             checked: one that knows its maker checks the name and takes the mark \
+             `said-made-by` away, with the node stopped"
+        )),
+        Err(error) => Err(format!(
+            "whether {maker} is kept as the one that did on its own first word can't be looked \
+             for ({error})"
+        )),
+    }
+}
+
+/// The words this machine's node says join, in `realm`, the session
+/// held as `id` on `machine`, for `from`, where `maker` reads `from`
+/// as the machine that made this one and `stands` is what its node
+/// says of its sessions; or which of the three kept them back. They
+/// are the node's own words, which it builds for a session on another
+/// machine from the way its own link reaches it: `machine` and `id`
+/// only pick which, so no word that is run is the asker's. A session
+/// on this machine is never opened so, since the words its node says
+/// for one in a pi host here are that session's own text.
+///
+/// A key not read as the maker's is told the first alone, in one
+/// sentence whatever is held where and whatever the record says or
+/// lacks: why is kept for this machine's own person (round
+/// council-20261206T221624510-000067, F18).
+///
+/// Where the node wraps its words to join again each time the way
+/// drops (`attach --on MACHINE ID --`, [`rejoin::served`]), what is
+/// after the wrap is all that is answered: the end that asked joins
+/// again itself, on a terminal that hears its person's Ctrl+C, and a
+/// second wait here, on a terminal held raw, would hear none (round
+/// council-20261206T214342956-000066, F28).
+fn opened_through(
+    maker: Result<String, String>,
+    from: &str,
+    stands: Option<&Stands>,
+    (realm, machine, id): (&str, &str, &str),
+) -> Result<Vec<String>, Unopened> {
+    let kept = match maker {
+        Ok(maker) if maker == from => None,
+        Ok(maker) => Some(format!(
+            "{OPENS_ONLY_FOR}, which {from} isn't: {maker} is kept as that one"
+        )),
+        Err(why) => Some(format!("{OPENS_ONLY_FOR}, and {why}")),
+    };
+    if let Some(kept) = kept {
+        let said = format!(
+            "{OPENS_ONLY_FOR}, and it doesn't read {from} as that one now: why is kept among \
+             the keys it refused"
+        );
+        return Err(Unopened::Refused { said, kept });
+    }
+    let unread = || {
+        Unopened::Missed(format!(
+            "this machine's node reads no session held as {id} on {machine}"
+        ))
+    };
+    let stands = stands.ok_or_else(unread)?;
+    if machine == stands.here {
+        return Err(Unopened::Missed(format!(
+            "{machine} is this machine, which opens a session only on another"
+        )));
+    }
+    let session = stands
+        .sessions
+        .iter()
+        .find(|session| session.machine == machine && session.held.as_deref() == Some(id))
+        .ok_or_else(unread)?;
+    let words = session
+        .attach
+        .as_deref()
+        .filter(|words| !words.is_empty())
+        .ok_or_else(|| {
+            Unopened::Missed(format!(
+                "{id} is held on {machine}, which no link of this machine's node reaches now"
+            ))
+        })?;
+    let wrap = rejoin::served(machine, &hold::start::attach_here(realm, id), Vec::new());
+    match words.strip_prefix(wrap.as_slice()) {
+        Some(there) if !there.is_empty() => Ok(asking_no_terminal(there)),
+        // Words that open as this program's own and aren't that wrap
+        // round a join are a wrap this build doesn't know, as its
+        // node's may be until it is started again. Run whole, they
+        // would wait here to join again, on a terminal held raw, by
+        // SSH that asks a terminal (round
+        // council-20261206T224446246-000069, F2, F18, F23).
+        _ if words.first().is_some_and(|program| program == "mycelium") => {
+            Err(Unopened::Missed(format!(
+                "`{}`, which this machine's node says joins it, is no join over a link as \
+                 this build reads one, so it isn't run",
+                words.join(" ")
+            )))
+        }
+        _ => Ok(asking_no_terminal(words)),
+    }
+}
+
+/// `words` as this machine runs them for a key's client: where they
+/// run SSH, it asks the far machine no terminal (`-T` for each `-t`
+/// among its options), reads no escape (`EscapeChar=none`), asks
+/// its person nothing (`BatchMode=yes`) and waits five seconds at
+/// most to be answered (`ConnectTimeout=5`), each said first, since
+/// the first said is the one SSH keeps. This machine's terminal is
+/// raw by then, so a far machine that takes no connection would
+/// hold the window for as long as the kernel waits, deaf to Ctrl+C,
+/// where ending as a drop lets the asker join again (round
+/// council-20261206T231819663-000070, F18). Five, since the end
+/// that asked takes a try that ran ten for a join that held and
+/// waits only a second after it: a wait here as long, with this
+/// machine's login before it, would keep those waits from growing
+/// (round council-20261206T233916518-000071, F1). That terminal is the
+/// asker's, so
+/// a question of its own, for a password or of a host's key, would
+/// be answered by what the asker types for the session (round
+/// council-20261206T224446246-000069, F15). A terminal
+/// asked for and refused ends SSH with 255 and nothing run (read on
+/// OpenSSH 10.6p1, 6 December 2026), and a room's key is given none
+/// on the room beside it; and SSH with a terminal reads a `~` typed
+/// after a newline as a word to itself, so what is typed would steer
+/// this machine's SSH and not only pass through it (round
+/// council-20261206T221624510-000067, F16 and F17). Words that run
+/// another program are left whole.
+fn asking_no_terminal(words: &[String]) -> Vec<String> {
+    let Some((program, rest)) = words.split_first().filter(|(program, _)| *program == "ssh") else {
+        return words.to_vec();
+    };
+    let options = rest
+        .iter()
+        .position(|word| word == "--")
+        .unwrap_or(rest.len());
+    let (options, there) = rest.split_at(options);
+    let unasked = options.iter().map(|word| match word.as_str() {
+        "-t" => "-T".to_owned(),
+        _ => word.clone(),
+    });
+    [
+        program.as_str(),
+        "-o",
+        "EscapeChar=none",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ConnectTimeout=5",
+    ]
+    .map(str::to_owned)
+    .into_iter()
+    .chain(unasked)
+    .chain(there.iter().cloned())
+    .collect()
+}
+
+/// Becomes `words`, which this machine's node says join a session on
+/// another machine, for the terminal a key's client asked through
+/// ([`through_here`]); it returns only when it can't, saying which
+/// words didn't run. The terminal is put in raw mode first and left
+/// so: a room's key is given no terminal on the room beside it, and
+/// the SSH those words run asks none ([`asking_no_terminal`]), so it
+/// leaves this one as it finds it, and found cooked, it would echo
+/// each key and hold each line back. Raw as it is found, it passes
+/// every key on as typed, Ctrl+C among them.
+fn join_through(words: &[String]) -> io::Result<ExitCode> {
+    use rustix::termios::{self, OptionalActions};
+    let input = io::stdin();
+    let was = termios::isatty(&input)
+        .then(|| termios::tcgetattr(&input))
+        .transpose()?;
+    if let Some(was) = &was {
+        let mut raw = was.clone();
+        raw.make_raw();
+        termios::tcsetattr(&input, OptionalActions::Now, &raw)?;
+    }
+    let failed = join_started(words).map_err(|error| {
+        let said = format!(
+            "`{}`, which this machine's node says joins it, didn't run: {error}",
+            words.join(" ")
+        );
+        io::Error::new(error.kind(), said)
+    });
+    if let Some(was) = &was {
+        let _ = termios::tcsetattr(&input, OptionalActions::Now, was);
+    }
+    failed.map(|()| ExitCode::SUCCESS)
 }
 
 /// Keeps, in `state`'s `refused-keys.jsonl`, that `from`'s key asked
@@ -5142,11 +5468,14 @@ fn keep_refused(state: &Path, from: &str, original: Option<&str>, why: &str) {
         "asked": original,
         "why": why,
     });
+    // Whole in one write, so two refusals kept at once tear neither's
+    // line (round council-20261206T221624510-000067, F26).
+    let line = format!("{line}\n");
     let kept = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
         .open(state.join("refused-keys.jsonl"))
-        .and_then(|mut file| writeln!(file, "{line}"));
+        .and_then(|mut file| file.write_all(line.as_bytes()));
     if let Err(error) = kept {
         tell!("mycelium: the refusal wasn't kept: {error}");
     }
@@ -7481,15 +7810,6 @@ fn join(realm: &str, held: &Path, joined: Joined) -> io::Result<ExitCode> {
     }
 }
 
-/// Whether `asked` is shaped as the id a holder is given
-/// ([`hold::new_id`]): eight digits of lower-case hex.
-fn shaped_as_a_holds_id(asked: &str) -> bool {
-    asked.len() == 8
-        && asked
-            .bytes()
-            .all(|digit| matches!(digit, b'0'..=b'9' | b'a'..=b'f'))
-}
-
 /// A session a name picked, and how it is joined.
 struct Joined {
     /// Its cell's name.
@@ -7650,47 +7970,142 @@ struct Opened {
     words: Vec<String>,
 }
 
-/// Why a key that asked this machine to open a session on another is
-/// given none.
-#[derive(Debug, PartialEq, Eq)]
-enum Unopened {
-    /// It isn't read as the key of the machine that made this one.
-    Refused {
-        /// What it is told: nothing of the record this machine keeps,
-        /// nor of what is held where.
-        said: String,
-        /// What is kept of it among the keys refused, for the person
-        /// of this machine: the whole of why.
-        kept: String,
-    },
-    /// The maker's key asked for what isn't there to open now.
-    Missed(String),
-}
-
-/// What joins a cell's session through a room: nothing yet.
+/// What joins the session `cell` is, by its `id`, through `room` from a
+/// terminal on the machine whose node `stands` so: the way that node
+/// says reaches `room` ([`way_to`]), asking `room` to join the hold on
+/// its machine, `attach --on MACHINE ID`, which `room` serves by its
+/// own node's words where this machine made it. The two words of that
+/// ask that this node only read, the machine and the hold, are run by
+/// `room`'s shell, so each is held to its shape first. Only a session
+/// held on a third machine is opened so: one here or on `room` is
+/// joined as ever, and one in a pi host by nothing yet.
 fn joined_through(
-    _realm: &str,
-    _room: &str,
-    _cell: (&str, Option<&str>),
-    _id: &str,
-    _stands: &Stands,
+    realm: &str,
+    room: &str,
+    cell: (&str, Option<&str>),
+    id: &str,
+    stands: &Stands,
 ) -> Result<Opened, String> {
-    Err(String::new())
+    let (name, title) = cell;
+    if room == stands.here {
+        return Err(format!(
+            "{room} is this machine, and a session is opened through another"
+        ));
+    }
+    let Some(session) = stands.sessions.iter().find(|each| each.id == id) else {
+        return Err(format!(
+            "{name} went as it was read: `mycelium cells` lists what stands"
+        ));
+    };
+    let machine = &session.machine;
+    if *machine == stands.here || machine == room {
+        return Err(format!(
+            "{name} is on {machine}, which needs no room to open it through: `mycelium attach \
+             {name}` joins it"
+        ));
+    }
+    let Some(held) = &session.held else {
+        return Err(format!(
+            "{name} isn't held on {machine}, and only a held session is opened through a room"
+        ));
+    };
+    if !mycelium::ssh::shaped_as_a_machine(machine) || !shaped_as_a_holds_id(held) {
+        return Err(format!(
+            "{name} says it is held as {held:?} on {machine:?}, which is no hold's id on a \
+             machine's name"
+        ));
+    }
+    let way = way_to(realm, room, &stands.sessions);
+    // Round council-20261206T224446246-000069 (F16, F22): a room a
+    // program reaches takes the ask as a plain command, under no
+    // pinned key, so it would dial the machine by its bare name with
+    // a wait of its own and none of what its node says.
+    if let Some(program) = way.as_ref().and_then(|(way, _)| way.first())
+        && program != "ssh"
+    {
+        return Err(format!(
+            "this machine's node reaches {room} by `{program}`, and a session is opened only \
+             through a room SSH reaches, for now"
+        ));
+    }
+    let Some((way, asks)) = way else {
+        // Round council-20261206T214342956-000066 (F37): which of the
+        // two it is, since only one is a link that is down.
+        let stands_there = stands.sessions.iter().any(|each| each.machine == room);
+        return Err(if stands_there {
+            format!(
+                "this machine's node says no way to {room} now: it says one in the words that \
+                 join a session held there, and says none, as while no link of its own \
+                 reaches {room} or nothing there is held"
+            )
+        } else {
+            format!(
+                "this machine's node says no way to {room} now: it says one in the words that \
+                 join a session held there, and reads no session on {room} at all"
+            )
+        });
+    };
+    let on = ["--on", machine.as_str(), held.as_str()].map(str::to_owned);
+    let title = title.unwrap_or("untitled");
+    Ok(Opened {
+        said: format!("{name} ({title}) on {machine}, held as {held}, through {room}"),
+        on: machine.clone(),
+        held: held.clone(),
+        words: way.into_iter().chain(asks).chain(on).collect(),
+    })
 }
 
-/// The machine kept as having made this one: none yet.
-fn maker_laid(_places: &Places) -> Result<String, String> {
-    Err(String::new())
+/// The words that run a command on `room` from a terminal here, and
+/// after them those that ask its `mycelium` to attach in `realm`, each
+/// as this machine's node says them among `sessions`: in the words
+/// that join a session held on `room`, which end in that join. None
+/// where it says no such words, as while no link of its own reaches
+/// `room` or nothing is held there.
+fn way_to(
+    realm: &str,
+    room: &str,
+    sessions: &[mycelium::record::Session],
+) -> Option<(Vec<String>, Vec<String>)> {
+    sessions
+        .iter()
+        .filter(|session| session.machine == room)
+        .find_map(|session| {
+            let joins = hold::start::attach_here(realm, session.held.as_deref()?);
+            let words = session.attach.as_deref()?;
+            // What a way that says it dropped is wrapped in, to join again.
+            let wrap = rejoin::served(room, &joins, Vec::new());
+            let there = words.strip_prefix(wrap.as_slice()).unwrap_or(words);
+            let (way, join) = there.split_at_checked(there.len().checked_sub(joins.len())?)?;
+            // All of the join but its last word, the hold's id; its
+            // first is the name `mycelium` goes by there.
+            let asks = join.get(..join.len().checked_sub(1)?)?;
+            (!way.is_empty() && join.get(1..)? == joins.get(1..)?)
+                .then(|| (way.to_vec(), asks.to_vec()))
+        })
 }
 
-/// The words a room joins a hold on another by: none yet.
-fn opened_through(
-    _maker: Result<String, String>,
-    _from: &str,
-    _stands: Option<&Stands>,
-    _held: (&str, &str, &str),
-) -> Result<Vec<String>, Unopened> {
-    Err(Unopened::Missed(String::new()))
+/// Joins the session the cell `asked` names through `room`, from this
+/// terminal, again each time the way to `room` drops ([`attach_on`]),
+/// once it has said which session that is; or says why it isn't. A
+/// name of no letters is refused first, as `attach` refuses one: every
+/// cell's title holds it.
+fn attach_through(realm: &str, socket: &Path, room: &str, asked: &str) -> io::Result<ExitCode> {
+    if asked.trim().is_empty() {
+        return Err(asked_wrongly_by("attach --through takes a cell's name"));
+    }
+    if room.trim().is_empty() {
+        return Err(asked_wrongly_by("attach --through takes a room's name"));
+    }
+    // No hold here is looked for by that name: one here needs no room.
+    let unfound = format!("nothing is opened through {room} as {asked}");
+    let opened = cell_found(socket, realm, (asked, &unfound), |cell, id, stands| {
+        joined_through(realm, room, (&cell.name, cell.title.as_deref()), id, stands)
+            .map_err(not_found)
+    })?;
+    tell!("mycelium: joining {}", opened.said);
+    let waits = rejoin::Waits::default();
+    let held = rejoin::Target::Held(opened.held);
+    attach_on(realm, socket, &opened.on, held, opened.words, waits)
 }
 
 /// The session `cell` is, by its `id`, as its node `stands`, and what
@@ -7888,9 +8303,15 @@ fn attach_asked(realm: &str, socket: &Path, asked: Attaching) -> io::Result<Exit
         on,
         words,
         first_wait,
-        through: _,
+        through,
     } = asked;
     let id = (!id.is_empty()).then(|| id.join(" "));
+    if let Some(room) = through {
+        return match id {
+            Some(asked) => attach_through(realm, socket, &room, &asked),
+            None => Err(asked_wrongly_by("attach --through takes a cell's name")),
+        };
+    }
     let target = match (id, host, session) {
         (Some(id), _, _) => rejoin::Target::Held(id),
         (None, Some(host), Some(conversation)) => {

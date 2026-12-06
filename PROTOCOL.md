@@ -2440,8 +2440,11 @@ Three seams shape a link:
   ssh --from NAME`, which reads what was asked from
   `SSH_ORIGINAL_COMMAND` and runs only `mycelium link --realm REALM`,
   `mycelium --realm REALM attach ID` (or `holds ID attach`, as it is
-  spelt now) or `mycelium --realm REALM attach --host HOST --session
-  ID`, each in plain words. That link
+  spelt now), `mycelium --realm REALM attach --host HOST --session
+  ID` or `mycelium --realm REALM attach --on MACHINE ID`, each in
+  plain words; the last joins a session held on another machine
+  through this one, for the machine that made this one alone ([A Held
+  Session](#a-held-session)). That link
   admits only NAME, since the key proved it, and refuses an end saying
   it is another; anything else asked is refused, said to the asker, and
   kept as a JSON line in `refused-keys.jsonl` in mycelium's folder.
@@ -15238,6 +15241,124 @@ it didn't run, naming them. One picked whose hold has gone says, as
 attach` reads the same. An attach asked through a machine's link
 key takes a hold's id alone, and `attach --on` that names neither a
 hold's id nor a host and its conversation is a usage error, 64.
+
+`mycelium attach --through ROOM <name>` joins a cell's session held
+on a machine no link of this node's reaches, through ROOM, a machine
+one does reach that is beside it: the person names the room, and
+nothing picks one for them yet. The session is found as `attach
+<name>` finds it, and is opened so only where it is held, on a
+machine that is neither this one nor ROOM, by a hold's id on a name
+shaped as a machine's (letters, digits and dashes, at most 63,
+beginning with a letter or a digit); any other is refused, saying
+which.
+The way to ROOM is the one this node says: the words it says join a
+session held on ROOM end in that join, and what stands before it,
+SSH to ROOM, is run from this terminal asking ROOM `mycelium
+--realm REALM attach --on MACHINE ID` in its place. A ROOM its
+node reaches by a provider's program is refused for now, naming
+the program: it would take the ask as a plain command (below),
+under no pinned key. Where the node says no such words, as while no
+link of its own reaches ROOM or nothing is held there, it is
+refused as no way to ROOM, saying whether it reads any session on
+ROOM at all. It is joined again each time the way to ROOM drops, as
+`attach --on` is, while this node reads the session as standing;
+anything ROOM refuses ends it. ROOM's own way to MACHINE ends, when
+it drops, as a dropped way does, so that is joined again too, but
+only while ROOM's node still says words for the hold: once ROOM's
+link to MACHINE is down its node says none, ROOM says so, and the
+join ends there. A MACHINE that refuses ROOM's login ends the same
+way, so it shows as reconnecting, SSH's own error above each try,
+until Ctrl+C between tries. A ROOM of a build from before this
+ask refuses it as no ask a key makes, so rooms take the build
+before the machine that asks through them.
+
+ROOM serves that ask where it comes in under a pinned link key ([A
+Link](#a-link)), by becoming the words its own node says join that
+hold: those of the `attach` of the session its node reads as held
+by ID on MACHINE, so MACHINE and ID pick among what its node says
+and no word of the asker's is run. Where its node wraps those words
+to join again (`attach --on MACHINE ID --` before them), ROOM
+becomes what is after the wrap: the end that asked joins again
+itself and hears its person's Ctrl+C, which a second wait on ROOM
+would not. Words that open as `mycelium` and are not that wrap
+round a join are a wrap this build doesn't read, as its node's may
+be until it is started again: they are refused, said whole, and
+not run. Where those words run SSH, ROOM's asks MACHINE no
+terminal, reads no escape among what is typed, asks its person
+nothing and waits five seconds at most for MACHINE to take its
+connection (`-T` for their `-t`, `EscapeChar=none`,
+`BatchMode=yes` and `ConnectTimeout=5`): a pinned key is given
+no terminal on MACHINE,
+and SSH that asks for one and is refused ends with nothing run;
+and a question of SSH's own, for a password or of a host's key,
+would be answered by what the asker types for the session, so a
+MACHINE whose key ROOM doesn't know, or that wants a password, is
+an error of SSH's and no question; and ROOM's terminal is raw by
+then, so a MACHINE that takes no connection would hold the window
+where no Ctrl+C is heard, and ends instead as a way that dropped,
+which the end that asked joins again from, waiting longer each
+time, since five seconds is under what it counts as a join that
+held. Those words were built
+for a
+terminal on ROOM: a key
+file its node's link is given stays named in them, but not the
+agent that link signs with, nor that it offers that key alone. So
+the login a pinned key is given on ROOM must read that file, or
+itself hold a key MACHINE lets in, and find `ssh`, or the program
+the words name, on its path; the words that didn't run are said
+where one isn't found. The same
+words asked of ROOM as a plain command, under a key that isn't
+pinned or through a provider's program, are `attach --on` as ever:
+ROOM dials MACHINE by its name, and nothing here holds of it.
+
+ROOM opens none where it lacks one of three. The first is its
+maker's key: the asker's is pinned to a name that isn't the machine
+kept as having made ROOM in `made-by` ([A Shared
+Quest](#a-shared-quest)), where a record that can't be read, or
+one kept on an end's first word (`said-made-by` beside it), names
+none. The record is
+read in the state folder ROOM's node says it keeps, where the
+making laid it and the node reads its home, whatever folder the
+key's line names (`--state`): an end's first word writes the
+record in the folder its line names, so read there, a line could
+name a folder that names its own key the maker's. Such a key is
+refused and the refusal kept in that folder's `refused-keys.jsonl`
+as any a key is refused, with why whole, the mend of a first
+word's record among it; that needn't be the file a key's other
+refusals are kept in, which is in the folder its line names or
+its login's own. The key
+itself is told one sentence, that ROOM opens a session for its
+maker alone and doesn't read the key's machine as that one: nothing
+of the record, not whether it names another or none, and the same
+whatever is held where, since its node is asked of no session for
+it. A ROOM whose node doesn't say its folders, one of a build from
+before it said them or one that answers nothing within 4 seconds,
+reads no record: it says that plainly to any key, the maker's among them,
+and keeps no refusal, since it refused no key for what it is and
+it passes once the node is started or answers. So no room beside
+ROOM is given a road through it,
+but for one case no build can tell apart: a record kept on a first
+word by a build from before the mark (6 December 2026) bears none
+and reads as laid, so a room made before then has its record
+checked against its maker's own record of making it before it
+takes a build that serves this ask, as before its node runs
+`--unattended`. The other two are told to the maker's key alone
+and kept nowhere, as a hold that isn't there is to a key that
+attaches: its node reads no session held by ID on MACHINE, or
+MACHINE is ROOM itself; or its node says no words for it, as while
+no link of its own reaches MACHINE.
+
+ROOM puts the terminal the ask came with in raw mode before it
+becomes those words and leaves it so: the session is joined on
+MACHINE with no terminal, at 24 rows by 80 columns whatever the
+person's window is, and every key is passed on as typed, a Ctrl+C
+typed before MACHINE answers among them. What ROOM's SSH says of
+its own, as when MACHINE refuses it, lands on that raw terminal,
+so its lines step down without returning to the margin. Where its
+words didn't run, ROOM puts the terminal back as it found it
+before it says so. MACHINE's end of the join, given no terminal,
+hears that ROOM went only as its input ends, and may stay joined
+there until the session next shows something.
 
 `mycelium attach`, with no name, joins the cell that has needed its
 person longest. Of the cells standing `needs-you` (`mycelium cells

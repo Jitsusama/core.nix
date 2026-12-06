@@ -1,9 +1,11 @@
 //! What another machine's link key may run on this one. Its key is pinned
 //! in this account's `authorized_keys` to `mycelium --realm REALM ssh
 //! --from NAME`, so whatever its SSH client asks, this runs, and reads
-//! what was asked from `SSH_ORIGINAL_COMMAND`. Only the two things a node
-//! asks of another machine are let through: its end of a link, and
-//! joining a session held here or a conversation a pi host here holds.
+//! what was asked from `SSH_ORIGINAL_COMMAND`. Only the three things a
+//! machine asks of another are let through: its end of a link, joining a
+//! session held here or a conversation a pi host here holds, and joining
+//! through this machine a session held on another, which is served only
+//! to the machine that made this one.
 //! A link run so knows the machine at its far end is NAME, proven by its
 //! key, and refuses an end saying it is another.
 
@@ -16,7 +18,7 @@ use crate::share::exchange::Say;
 /// [`asked`] refuses any ask not named here, so one added to [`Asked`]
 /// is never served unlisted: it is refused until it is named here, and
 /// naming it lists it in [`acts`].
-pub const ASKS: [&str; 3] = ["link", "attach", "attach-hosted"];
+pub const ASKS: [&str; 4] = ["link", "attach", "attach-hosted", "attach-on"];
 
 /// Each kind of act a pinned key reaches on this machine, a line each:
 /// each ask it may make as `ask NAME`, and each kind of frame its link may
@@ -115,7 +117,9 @@ impl Asked {
 /// --realm REALM attach ID` to join a session, or `holds ID attach` as
 /// it is spelt now, or `attach --host KEY --session ID` for a
 /// conversation within a pi host, each word plain,
-/// since those are all that a node dials with; any other words are
+/// since those are all that a node dials with, and a person's `mycelium
+/// attach --through` asks `attach --on MACHINE ID`, a session held on
+/// another machine joined through this one; any other words are
 /// refused, whatever program the first names.
 ///
 /// # Errors
@@ -154,6 +158,9 @@ pub fn asked(original: Option<&str>, realm: &str) -> Result<Asked, String> {
         {
             realm_is(asked).and_then(|()| held(id))
         }
+        [program, "--realm", asked, "attach", "--on", machine, id] if is_mycelium(program) => {
+            realm_is(asked).and_then(|()| held_on(machine, id))
+        }
         [
             program,
             "--realm",
@@ -189,16 +196,51 @@ fn held(id: &str) -> Result<Asked, String> {
     }
 }
 
-/// Whether `name` is shaped as a machine's: none is yet.
+/// The most letters a machine's name has, as one label of a hostname.
+const MACHINE_MOST: usize = 63;
+
+/// Whether `name` is shaped as a machine's: letters, digits and dashes,
+/// beginning with a letter or a digit, so it is one plain word that can
+/// be no option of a command's and nothing a path is made of. That is
+/// narrower than the names a realm keeps a machine by, which may hold
+/// `_` or `@`: this word is read by another machine's shell and stands
+/// where SSH may read a destination, in which `@` parts a login from
+/// its host, so it is held to what one label of a hostname holds, and
+/// a session on a machine named otherwise is opened through no room.
 #[must_use]
-pub fn shaped_as_a_machine(_name: &str) -> bool {
-    false
+pub fn shaped_as_a_machine(name: &str) -> bool {
+    name.len() <= MACHINE_MOST
+        && name.starts_with(|first: char| first.is_ascii_alphanumeric())
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
 }
 
-/// Whether `id` is shaped as the id a holder is given: none is yet.
+/// Whether `id` is shaped as the id a holder is given: eight digits of
+/// lower-case hex.
 #[must_use]
-pub fn shaped_as_a_holds_id(_id: &str) -> bool {
-    false
+pub fn shaped_as_a_holds_id(id: &str) -> bool {
+    id.len() == 8
+        && id
+            .bytes()
+            .all(|digit| matches!(digit, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// Joining through this machine the session held as `id` on `machine`,
+/// if each is shaped as what it names: they are the only words of the
+/// asker's that pick what is run, and they pick among what this
+/// machine's node says, so neither is let be anything else.
+fn held_on(machine: &str, id: &str) -> Result<Asked, String> {
+    if !shaped_as_a_machine(machine) {
+        Err(format!("{machine:?} is shaped as no machine's name"))
+    } else if !shaped_as_a_holds_id(id) {
+        Err(format!("{id:?} is shaped as no hold's id"))
+    } else {
+        Ok(Asked::AttachOn {
+            machine: machine.to_owned(),
+            id: id.to_owned(),
+        })
+    }
 }
 
 /// `ask`, if `asks` names it, so an ask added to [`Asked`] but not to
