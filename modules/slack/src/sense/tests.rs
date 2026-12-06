@@ -719,7 +719,7 @@ fn the_node_s_refusal_is_said_once_through_rounds_it_comes_and_goes_in() {
     let mut notes = Vec::new();
     let refusal = "<4>the node didn't take what its cells sense of Slack: it ended 1";
     for _ in 0..3 {
-        sense.refused_by_the_node(&mut notes, refusal);
+        sense.refused_by_the_node(&mut notes, refusal, true);
         for _ in 0..FORGETS_AFTER - 1 {
             sense.taken_by_the_node(&mut notes);
         }
@@ -730,11 +730,11 @@ fn the_node_s_refusal_is_said_once_through_rounds_it_comes_and_goes_in() {
         "a refusal met again within the rounds it is kept for is said the once, with \
          where to look first"
     );
-    sense.refused_by_the_node(&mut notes, "<4>another reason");
+    sense.refused_by_the_node(&mut notes, "<4>another reason", true);
     for _ in 0..FORGETS_AFTER {
         sense.taken_by_the_node(&mut notes);
     }
-    sense.refused_by_the_node(&mut notes, "<4>another reason");
+    sense.refused_by_the_node(&mut notes, "<4>another reason", true);
     assert_eq!(
         String::from_utf8(notes).expect("text"),
         format!(
@@ -743,6 +743,16 @@ fn the_node_s_refusal_is_said_once_through_rounds_it_comes_and_goes_in() {
              reason. {STARTS_AGAIN}\n"
         ),
         "another reason is news, and so is the same one once the node took every round between"
+    );
+    // A node that didn't say what is wanted was handed nothing: it is
+    // down, hung or not there to run, and no table of its is why.
+    let mut notes = Vec::new();
+    let unsaid = "<4>the node didn't say what its cells sense of Slack: it ended 1";
+    sense.refused_by_the_node(&mut notes, unsaid, false);
+    assert_eq!(
+        String::from_utf8(notes).expect("text"),
+        format!("{unsaid}\n"),
+        "its own words are said alone, pointing nobody at a table"
     );
 }
 
@@ -759,16 +769,16 @@ fn a_refusal_whose_counts_turn_with_the_round_is_one_refusal() {
              slack has no field name"
         )
     };
-    sense.refused_by_the_node(&mut notes, &refusal(3, 2));
-    sense.refused_by_the_node(&mut notes, &refusal(0, 5));
-    sense.refused_by_the_node(&mut notes, &refusal(12, 0));
+    sense.refused_by_the_node(&mut notes, &refusal(3, 2), true);
+    sense.refused_by_the_node(&mut notes, &refusal(0, 5), true);
+    sense.refused_by_the_node(&mut notes, &refusal(12, 0), true);
     assert_eq!(
         String::from_utf8(notes.clone()).expect("text"),
         format!("{}. {STARTS_AGAIN}\n", refusal(3, 2)),
         "said once, with the counts it first came with and where to look first"
     );
     let other = refusal(3, 2).replace("no field name", "no field title");
-    sense.refused_by_the_node(&mut notes, &other);
+    sense.refused_by_the_node(&mut notes, &other, true);
     assert!(
         String::from_utf8(notes)
             .expect("text")

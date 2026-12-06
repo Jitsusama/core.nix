@@ -125,7 +125,7 @@ fn a_conversation_slack_wont_say_the_sort_of_is_asked_what_it_is_once() {
         "and nothing of either is read for a cell: {heard:?}"
     );
     assert_eq!(
-        sensing.journalled("3 Slack wouldn't read with this sign-in"),
+        sensing.journalled("3 Slack wouldn't read or kept failing on"),
         1,
         "each unit of them is counted as one Slack wouldn't read: {}",
         sensing.kept("journal")

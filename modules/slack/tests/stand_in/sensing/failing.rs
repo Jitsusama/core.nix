@@ -57,7 +57,7 @@ fn once_slack_stops_a_round_what_was_read_is_handed_on_and_it_is_left_alone() {
         times(&stand_in.heard(), "client.counts") >= rounds + 2
     });
     assert_eq!(
-        sensing.journalled("Slack wouldn't read with this sign-in"),
+        sensing.journalled("Slack wouldn't read or kept failing on"),
         0,
         "one fault of Slack's own is no word on the unit, which rests nowhere: {}",
         sensing.kept("journal")
@@ -143,9 +143,9 @@ fn once_slack_stops_a_round_what_was_read_is_handed_on_and_it_is_left_alone() {
         states(&sensing).contains("reading")
     });
     assert_eq!(
-        sensing.journalled("1 Slack wouldn't read with this sign-in"),
+        sensing.journalled("1 Slack wouldn't read or kept failing on"),
         1,
-        "and it is counted as one Slack won't read, said once: {}",
+        "and it is counted as one Slack kept failing on, said once: {}",
         sensing.kept("journal")
     );
 }
@@ -172,7 +172,7 @@ fn slack_giving_no_answer_of_a_unit_stops_the_round_and_rests_no_unit() {
         sensing.kept("journal")
     );
     assert_eq!(
-        sensing.journalled("Slack wouldn't read with this sign-in"),
+        sensing.journalled("Slack wouldn't read or kept failing on"),
         0,
         "and no word on the unit, which rests nowhere: {}",
         sensing.kept("journal")
@@ -270,7 +270,7 @@ fn a_daemon_whose_every_unit_slack_wont_read_says_itself_failing() {
     assert_eq!(
         sensing.journalled(
             "<4>cells sense 3 units of Slack, none read for the node: 1 of no unit read \
-             here, 2 Slack wouldn't read with this sign-in"
+             here, 2 Slack wouldn't read or kept failing on"
         ),
         1,
         "that nothing wanted is read is said once, with why: {}",
@@ -419,6 +419,12 @@ fn a_node_that_wont_say_what_is_wanted_is_said_once_and_slack_is_left_alone() {
         "the node's own reason is said, once: {}",
         sensing.kept("journal")
     );
+    assert_eq!(
+        sensing.journalled("must start again"),
+        0,
+        "and nobody is pointed at a table: a node that says nothing is down, not stale: {}",
+        sensing.kept("journal")
+    );
     let heard = stand_in.heard();
     assert_eq!(
         (times(&heard, "limit=1 "), sensing.asked("found")),
@@ -453,6 +459,12 @@ fn a_node_that_wont_take_what_was_found_is_said_once() {
     assert!(
         sensing.journalled(", same 0, unwanted 0, refused 1: no node answers") == 1,
         "with what it counted and why: {}",
+        sensing.kept("journal")
+    );
+    assert_eq!(
+        sensing.journalled("where that table changed since, the node must start again"),
+        1,
+        "and with where to look first, once: {}",
         sensing.kept("journal")
     );
     assert_eq!(

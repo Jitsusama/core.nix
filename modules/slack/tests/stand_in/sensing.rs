@@ -499,7 +499,7 @@ const WANTS: &str = "slack/harbour/channels/C3\n\
 
 /// What the journal says of a round over `WANTS`.
 const ROUND: &str = "<5>cells sense 11 units of Slack: 6 of no unit read here, 2 Slack wouldn't \
-                     read with this sign-in, the rest read for the node as they change";
+                     read or kept failing on, the rest read for the node as they change";
 
 /// What a cell is handed of what waits on the person in the planted
 /// Slack: that two messages do, and of the one in a channel when it
