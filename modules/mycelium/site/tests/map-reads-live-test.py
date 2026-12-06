@@ -1615,6 +1615,10 @@ def test_a_cell_and_a_network_each_open_on_its_purpose_doing_and_health(
         re.compile(r"\S")
     )
     expect(told.nth(2), "the cell's glance said no health").to_have_text(HEALTH_SAID)
+    # Its turns and their cost are words.ts's to say, wired here by hand.
+    expect(told.nth(2), "the cell's sum read as the bill, or went unsaid").to_contain_text(
+        "12 turns and $1.25 today at list prices"
+    )
     page.evaluate(f"location.hash = '#net={BRANCHED_FROM}'")
     expect(page.locator("#panel-title"), "the skiff's drawer never opened").to_have_text(
         SKIFF_TITLE
@@ -4117,8 +4121,13 @@ def spent(page: Page) -> list[str]:
     fold = page.locator("#panel details.spend")
     # A click landing while the drawer is redrawn can be lost, and a redraw
     # keeps an open fold open, so press only while it is shut and wait for it.
+    # Shut, the fold says its sum alone, so its heading says what the sum is.
+    heading = fold.locator("summary")
+    expect(heading, "no Spent Today fold drew, or its sum read as the bill").to_contain_text(
+        "at List Prices"
+    )
     if fold.get_attribute("open") is None:
-        fold.locator("summary").click()
+        heading.click()
     expect(fold.locator("ul.rows").first, "the Spent Today fold never opened").to_be_visible()
     lines = [line for line in fold.inner_text().splitlines() if line.strip()]
     return lines[1:2] + lines[3:]

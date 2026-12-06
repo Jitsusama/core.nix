@@ -15,7 +15,8 @@
 // by what changes for one reason as it is rewritten in TypeScript on the
 // kit (modules/mycelium/site/README.md says what remains). What each key
 // asks is decided in keys.ts, which network grows out of which in
-// lineage.ts, what each thing is in words in words.ts, what each cell is
+// lineage.ts, what each thing is in words in words.ts, how networks are
+// told apart in labels.ts, what each cell is
 // called and where one in no network gathers in names.ts, the tree beside the
 // map, its rows and their walk, in outline.ts, how a time is said in
 // when.ts, how each thing stands and why in health.ts, what each is doing
@@ -100,10 +101,10 @@ import {
   spends,
   spentOf,
   cellsOn as machineCells,
-  labelsApart,
-  toldApart,
+  turnedWords,
   waitingWords,
 } from "./words.js";
+import { labelsApart, toldApart } from "./labels.js";
 import { agoWords as agoWordsAt, atWords as atWordsAt, clock } from "./when.js";
 import {
   ageOf as ageOfAt,
@@ -685,7 +686,7 @@ import {
       s.loose = loose.get(group.key);
       s.loose.cells.push(s);
     }
-    // No two networks read alike (words.ts), nor on the map, where a name
+    // No two networks read alike (labels.ts), nor on the map, where a name
     // is clipped and what told it apart could be cut off, nor like a group
     // of cells in no network drawn beside them.
     const named = [...hubs.values()].map(({ key, name, carries }) => ({ key, name, carries }));
@@ -3348,10 +3349,8 @@ import {
   const groupDoing = (cells) => groupDoingAt(cells, current.at);
   const cellDoing = (s) => cellDoingAt(s, current.at);
   const cellHealth = (s) => {
-    const u = s.usage || {};
     const owed = s.owes.map((o) => owedWords(o, current, current.at));
-    const today = [u.turns_today != null ? plural(u.turns_today, "turn") : "", u.cost_today ? money(u.cost_today) : ""].filter(Boolean).join(" and ");
-    const bits = [s.standing === "asks" ? "needs you" : "", s.standing === "stuck" ? "stuck" : "", ...owed, ...s.holds.map(holdWords), contextWords(s), today ? `${today} today` : ""].filter(Boolean);
+    const bits = [s.standing === "asks" ? "needs you" : "", s.standing === "stuck" ? "stuck" : "", ...owed, ...s.holds.map(holdWords), contextWords(s), turnedWords(s.usage)].filter(Boolean);
     return `<p class="health-line">${verdictMark(verdictOf([s]))}: ${esc(bits.join("; ") || "nothing said")}.</p>`;
   };
   // A basin's machines each take a row of their own, named, their cells
@@ -3480,7 +3479,7 @@ import {
     const top = bySpend(cells);
     const shown = parts.filter(([, rows]) => splits(rows.length));
     return (
-      `<details class="fold spend" data-keep="spend"><summary>${TURN}<span>Spent Today</span><span class="sum mono">${esc(money(spentOf(cells)))}</span></summary>` +
+      `<details class="fold spend" data-keep="spend"><summary>${TURN}<span>Spent Today at List Prices</span><span class="sum mono">${esc(money(spentOf(cells)))}</span></summary>` +
       `<p class="hint">Since midnight, at the list price of each call, as the sessions count it; the bill may differ.</p>` +
       shown.map(partList).join("") +
       (top.length ? cellList(top) : "") +
