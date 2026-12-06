@@ -18681,6 +18681,8 @@ mod tests {
     mod makers;
     // And a line that reached nobody.
     mod nowhere;
+    // And a run a room's seat asks to its end on the room beside.
+    mod seated;
 
     /// How long the test waits on the node before failing. Each wait ends
     /// the moment what it waits for happens, so this only bounds a hang:

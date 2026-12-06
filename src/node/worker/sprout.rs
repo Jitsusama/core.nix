@@ -791,4 +791,4 @@ impl Drop for Sweeping {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

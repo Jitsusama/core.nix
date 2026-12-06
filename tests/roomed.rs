@@ -18,6 +18,21 @@ const REFUSED: &str = r#"{"Err":"it reads its own machine's cells alone"}"#;
 /// read of it.
 const OLDER: &str = r#"{"Err":"not an ask of the worker socket: unknown variant `Sessions`, expected one of `Presence`, `Cells`"}"#;
 
+/// What a worker socket answers a run it took: where it runs, what it
+/// said on its output, `hi` and a line's end, and that it ended with 3.
+const RAN: &str = r#"{"Ok":{"Running":{"machine":"tern"}}}
+{"Out":"aGkK"}
+{"Exited":3}"#;
+
+/// What it answers a run the room asked then refused: that it began,
+/// since a node answers so once its link has the run, and why it ran
+/// nothing.
+const UNRUN: &str = r#"{"Ok":{"Running":{"machine":"wren"}}}
+{"Failed":"wren runs nothing for skiff: it names no quest"}"#;
+
+/// What it answers a run it took, before anything of it is said.
+const RUNNING: &str = r#"{"Ok":{"Running":{"machine":"tern"}}}"#;
+
 /// How the node behind a stand-in worker socket answers.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Node {
@@ -70,6 +85,20 @@ fn answer(node: Node, line: &str) -> Option<String> {
             Node::Whole => r#"{"Ok":"Parked"}"#,
             Node::Alone => r#"{"Err":"this process runs in no hold here"}"#,
             Node::Older | Node::Breaks => "{}",
+        };
+        return Some(said.to_owned());
+    }
+    // A run a session asks of a room beside its own: where it runs
+    // and what it says, a line each, as a node answers one it took;
+    // of wren, that it began and then that wren refused it, as a room
+    // asked answers what it doesn't let; or why the node took none.
+    // One that breaks says where it runs and hangs up ([`answered`]).
+    if line.starts_with(r#"{"Run":"#) && node != Node::Older {
+        let said = match node {
+            Node::Whole if line.contains(r#""on":"wren""#) => UNRUN,
+            Node::Whole => RAN,
+            Node::Breaks => RUNNING,
+            _ => r#"{"Err":"this process runs in no hold here"}"#,
         };
         return Some(said.to_owned());
     }
@@ -155,6 +184,10 @@ fn answered(node: Node, stream: UnixStream, heard: &Mutex<Vec<String>>) {
             break;
         };
         if writeln!(writing, "{answer}").is_err() {
+            break;
+        }
+        // A node that breaks hangs up on a run it said it took.
+        if node == Node::Breaks && answer == RUNNING {
             break;
         }
     }
@@ -561,5 +594,128 @@ fn a_session_told_no_worker_socket_names_no_program_for_itself() {
     assert!(
         said.contains("no worker socket is named here"),
         "it says why: {said}"
+    );
+}
+
+// Joel, 5 December 2026 (b4b38cff): "a mycelial network that is self
+// supporting and growing". A room ran a command for the room beside
+// it and no seat could ask one: `mycelium run` asked the node's own
+// socket, which a room's session never has (KP0L6A 13322842). A run
+// that names one room and nothing else asks the worker socket its
+// node named to it, with the room and the command alone.
+#[test]
+fn a_session_with_no_node_socket_asks_its_run_of_the_worker_socket() {
+    let home = tempfile::tempdir().expect("a home");
+    let (worker, asked) = worker(home.path(), true);
+    let run = ["run", "--need", "machine=tern", "--", "echo", "hi"];
+    let (ran, printed) = read(home.path(), &worker, &run);
+    assert_eq!(
+        (ran.status.code(), printed.as_str()),
+        (Some(3), "hi\n"),
+        "it prints what the run said and ends as the run did: {ran:?}"
+    );
+    let heard = taken(&asked);
+    let [line] = heard.as_slice() else {
+        panic!("the worker socket is asked once: {heard:?}");
+    };
+    let said: serde_json::Value =
+        serde_json::from_str(line.strip_prefix('>').expect("a connection's first line"))
+            .expect("a line of JSON");
+    assert_eq!(
+        said,
+        serde_json::json!({"Run": {"on": "tern", "command": ["echo", "hi"]}}),
+        "the room and the command, and nothing else"
+    );
+}
+
+// Council 000034 (F10, F27): a run that never ran, or never ended,
+// ends 255 and says why, however far the node got with it: the room
+// asked refuses most runs after the node here said it began.
+#[test]
+fn a_run_asked_of_the_worker_socket_that_never_ran_ends_255_saying_why() {
+    let tern = ["run", "--need", "machine=tern", "--", "echo", "hi"];
+    let wren = ["run", "--need", "machine=wren", "--", "echo", "hi"];
+    for (node, run, why) in [
+        (
+            Node::Alone,
+            tern,
+            "mycelium: this process runs in no hold here\n",
+        ),
+        (
+            Node::Whole,
+            wren,
+            "mycelium: wren runs nothing for skiff: it names no quest\n",
+        ),
+        (
+            Node::Breaks,
+            tern,
+            "mycelium: the node hung up before the run ended\n",
+        ),
+        (
+            Node::Older,
+            tern,
+            "mycelium: the node here was started before it took a run through its worker \
+             socket: restart it on this build (not an ask of the worker socket: unknown \
+             variant `Sessions`, expected one of `Presence`, `Cells`)\n",
+        ),
+    ] {
+        let home = tempfile::tempdir().expect("a home");
+        let (worker, _) = worker_of(home.path(), node);
+        let (ran, printed) = read(home.path(), &worker, &run);
+        assert_eq!(
+            (ran.status.code(), printed.as_str()),
+            (Some(255), ""),
+            "{why}: it never ran, or never ended: {ran:?}"
+        );
+        assert_eq!(String::from_utf8_lossy(&ran.stderr), why, "and says why");
+    }
+}
+
+// Council 000034 (F6, F13, F28): only a run that names one room and
+// nothing else, asked of the realm its process is held in, is a
+// seat's. Any other asks the node's own socket as it did, so a
+// session where the person works, told a worker socket too, is
+// answered as before while its node is away.
+#[test]
+fn a_run_that_is_no_seats_asks_the_nodes_own_socket_as_it_did() {
+    let home = tempfile::tempdir().expect("a home");
+    let (worker, asked) = worker(home.path(), true);
+    for more in [
+        &[][..],
+        &["--need", "system=linux"],
+        &["--need", "machine=tern", "--need", "machine=wren"],
+        &["--need", "machine=tern", "--need", "cores=2"],
+        &["--need", "machine=tern", "--prefer", "system=linux"],
+        &["--need", "machine=tern", "--tolerate", "on-battery"],
+        &["--need", "machine=tern", "--may-wait"],
+        &["--need", "machine=tern", "--lasts", "90m"],
+        &["--need", "machine=tern", "--folder", "/"],
+    ] {
+        let args: Vec<&str> = (["run"].into_iter())
+            .chain(more.iter().copied())
+            .chain(["--", "true"])
+            .collect();
+        let (ran, printed) = read(home.path(), &worker, &args);
+        let said = String::from_utf8_lossy(&ran.stderr);
+        assert!(
+            !ran.status.success() && printed.is_empty() && said.contains("no node answers at"),
+            "{more:?} asks the node's own socket, which isn't there: {ran:?}"
+        );
+    }
+    let seats = ["run", "--need", "machine=tern", "--", "true"];
+    for ran in [
+        mycelium(home.path(), &worker, "home", &seats),
+        told(home.path(), &worker, None, &seats),
+    ] {
+        let said = String::from_utf8_lossy(&ran.stderr);
+        assert!(
+            !ran.status.success() && said.contains("no node answers at"),
+            "one held in another realm, or told none, asks the node's own too: {ran:?}"
+        );
+    }
+    assert_eq!(
+        taken(&asked),
+        [""; 0],
+        "and the worker socket is asked none"
     );
 }

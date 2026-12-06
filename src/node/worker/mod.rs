@@ -96,6 +96,8 @@ enum Asked {
     Sprout(sprout::Sprouting),
     /// An end of a lane its cell sprouted beside ([`sprout::EndStarted`]).
     EndStarted(sprout::EndStarted),
+    /// A run on a room beside this one ([`run::Running`]).
+    Run(run::Running),
     /// A builder borrowed of the machine this one borrows from, for the
     /// quest the asking process's session says it works on, on a
     /// connection of its own: the kernel names its hold, its presence.
@@ -448,6 +450,7 @@ pub(super) async fn serve<S: Store>(
             let _ = write(&mut writing, &reply).await;
         }
         Ok(Asked::EndStarted(asked)) => sprout::ended(&shared, client, &asked, writing).await,
+        Ok(Asked::Run(asked)) => run::run(&shared, client, asked, lines, writing).await,
         Ok(Asked::Cells(named)) => {
             let reply = cells::here(&shared, client, &named);
             let _ = write(&mut writing, &reply).await;
@@ -534,6 +537,7 @@ impl<S: Store> Present<'_, S> {
                     Ok(
                         Asked::Sprout(_)
                         | Asked::EndStarted(_)
+                        | Asked::Run(_)
                         | Asked::Lend(_)
                         | Asked::AgainOwn(_)
                         | Asked::UnnameOwn {},
@@ -780,6 +784,7 @@ mod leases;
 mod lend;
 mod own;
 mod reads;
+mod run;
 mod sensed;
 mod socket;
 mod sprout;
@@ -792,4 +797,4 @@ pub use socket::Worker;
 pub(super) use socket::{Listening, accept, bind};
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
