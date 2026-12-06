@@ -75,7 +75,23 @@ impl Ledgers {
     /// What the quest shares now.
     #[must_use]
     pub fn read(&self) -> Shared {
-        Shared::read_each(&self.folders, &self.quest)
+        self.read_seeing(|_, _| {})
+    }
+
+    /// What the quest shares now, as `read` says, showing `seen` each
+    /// realm's folder and what its ledger says as it's read. The survey and
+    /// the pass both read through it, so what one offers the other judges
+    /// by the same fold.
+    #[must_use]
+    pub fn read_seeing(&self, mut seen: impl FnMut(&Path, &Shared)) -> Shared {
+        self.folders
+            .iter()
+            .map(|folder| {
+                let one = Shared::read(folder, &self.quest);
+                seen(folder, &one);
+                one
+            })
+            .fold(Shared::Nothing, Shared::and)
     }
 }
 
@@ -124,19 +140,9 @@ impl Shared {
         }
     }
 
-    /// What the ledgers for `quest` in each of `folders` name together: a
-    /// folder any names is shared, and anything is once one can't be read.
-    #[must_use]
-    pub fn read_each(folders: &[PathBuf], quest: &str) -> Self {
-        folders
-            .iter()
-            .map(|ledgers| Shared::read(ledgers, quest))
-            .fold(Shared::Nothing, Shared::and)
-    }
-
-    /// What this and `other` share between them.
-    #[must_use]
-    pub fn and(self, other: Shared) -> Shared {
+    /// What this and `other` share between them: a folder either names is
+    /// shared, and anything is once one can't be read.
+    fn and(self, other: Shared) -> Shared {
         match (self, other) {
             (Shared::Unknown(unread), _) | (_, Shared::Unknown(unread)) => Shared::Unknown(unread),
             (Shared::Nothing, shared) | (shared, Shared::Nothing) => shared,
@@ -188,21 +194,38 @@ fn parsed(text: &[u8]) -> Result<BTreeSet<String>, String> {
     }
     serde_json::from_slice::<Ledger>(text)
         .map(|ledger| ledger.scratch)
-        .map_err(|error| error.to_string())
+        .map_err(|error| unplaced(&error))
 }
 
-/// The most of a reason said, in characters. A ledger comes from another
-/// machine, and one name or wrongly typed value in it could otherwise put
-/// megabytes into one line of the guard's log, which on a Mac is a file on
-/// the disk it watches.
-const WHY_MOST: usize = 200;
-
-/// `why`, cut to `WHY_MOST` characters and marked as cut where it was.
-fn cut(why: String) -> String {
-    match why.char_indices().nth(WHY_MOST) {
-        Some((at, _)) => format!("{}...", &why[..at]),
-        None => why,
+/// What `error` says is wrong, without where in the text: a ledger another
+/// machine rewrites at a new length would put a missing `files` at a new
+/// column each time, and each would read as a new reason to say again.
+fn unplaced(error: &serde_json::Error) -> String {
+    let said = error.to_string();
+    let place = format!(" at line {} column {}", error.line(), error.column());
+    match said.strip_suffix(&place) {
+        Some(what) => what.to_owned(),
+        None => said,
     }
+}
+
+/// The most of a reason said from each end, in characters. A ledger comes
+/// from another machine, and one name or wrongly typed value in it could
+/// otherwise put megabytes into one line of the guard's log, which on a
+/// Mac is a file on the disk it watches.
+const WHY_EACH_END: usize = 100;
+
+/// `why`, its middle cut where it's longer than both ends allow, and
+/// marked as cut: a reason names the value from another machine first and
+/// what's wrong with it last, so both ends are kept.
+fn cut(why: String) -> String {
+    let length = why.chars().count();
+    if length <= 2 * WHY_EACH_END {
+        return why;
+    }
+    let at = |nth: usize| why.char_indices().nth(nth).map_or(why.len(), |(at, _)| at);
+    let (head, tail) = (at(WHY_EACH_END), at(length - WHY_EACH_END));
+    format!("{}...{}", &why[..head], &why[tail..])
 }
 
 /// Whether `name` is a folder's bare name, as mycelium names what it

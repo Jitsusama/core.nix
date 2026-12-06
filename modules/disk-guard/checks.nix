@@ -149,9 +149,10 @@
   # quest sharing nothing, and what it shares goes by age. The home node
   # is given no --state, so it keeps its state where the service manager's
   # %S says, ~/.local/state under the account's default state home, which
-  # is the folder the guard's literal names; one given a --state would
-  # fail here. That a node keeps its ledgers in its state's shared/ is
-  # mycelium's own, which only its tests can show.
+  # is the folder the guard's literal names; one given a --state, as two
+  # words or as --state=dir, would fail here. That a node keeps its
+  # ledgers in its state's shared/ is mycelium's own, which only its tests
+  # can show.
   disk-guard-reads-every-realms-ledgers =
     let
       words = unit: lib.splitString " " (toString unit.Service.ExecStart);
@@ -162,6 +163,9 @@
           at = lib.lists.findFirstIndex (word: word == "--state") null said;
         in
         if at == null then null else builtins.elemAt said (at + 1);
+      # The start is shell-quoted, and a word holding `=` arrives quoted,
+      # so the whole start is searched rather than each word's head.
+      givenInOne = unit: lib.hasInfix "--state=" (toString unit.Service.ExecStart);
       joined = account (bareNixos [
         self.nixosModules.workstation
         {
@@ -183,6 +187,7 @@
         && builtins.head shared == "/home/someone/.local/state/mycelium/shared"
         && stateOf home == null
         && builtins.elem "%S/mycelium" (words home)
+        && !(givenInOne home)
         && further != null
         && builtins.elemAt shared 1 == "${further}/shared"
         && alone == [ (builtins.head shared) ]

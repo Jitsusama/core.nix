@@ -364,12 +364,13 @@ in
         # Killing it is safe: what it learns is saved as it goes, and its
         # commands are killed the same way.
         TimeoutStopSec = "3s";
-        # What the guard holds itself, 17 MiB at its peak while planning a
-        # pass of 14,000 candidates on a workstation, is far under the high
-        # mark, which reclaims the page cache its walks fill. The ceiling is the
-        # producers it runs, Podman's prune among them, which need more than
-        # the guard does.
-        MemoryHigh = "128M";
+        # The high mark reclaims the page cache the guard's walks fill. What
+        # the guard holds itself rested at 48 to 59 MiB on a workstation on
+        # 6 December, and at a mark of 128M a pass's walk pushed that out:
+        # its cgroup read about 560 MB back from swap in 80 minutes. So the
+        # mark leaves room for both. The ceiling is the producers it runs,
+        # Podman's prune among them, which need more than the guard does.
+        MemoryHigh = "256M";
         MemoryMax = "512M";
         # A command that still overruns it is killed and journaled, never
         # the guard.

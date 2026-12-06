@@ -198,10 +198,11 @@ or launchd, and [`home.nix`][2] the account's.
   but unreadable, not an object, without mycelium's `files`, or naming a
   folder other than by its bare name keeps every folder. The guard's log
   (the system journal, or a Mac's log file, not `disk-guard journal`)
-  says which ledger and why, its reason cut to 200 characters, as it
-  does of a folder of ledgers not there: once each start, and again
-  only once a survey reads that ledger whole or finds it gone, then
-  meets it unreadable again, or meets it in other words. A realm the
+  says which ledger and why, a reason past 200 characters cut in the
+  middle and without where in the text, as it does of a folder of
+  ledgers not there: once each start, and again only once a survey
+  reads that ledger whole or finds it gone, then meets it unreadable
+  again, or meets it in other words. A realm the
   machine leaves is no longer read, though its ledgers stay on the disk.
   Mycelium never shares `tmp/`, and leaves out a `target`, a
   `node_modules` or a hidden folder at any depth by name; the

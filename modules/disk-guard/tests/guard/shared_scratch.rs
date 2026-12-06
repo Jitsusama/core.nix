@@ -244,10 +244,11 @@ fn a_ledger_that_cant_be_read_and_a_folder_of_them_not_there_are_noted() {
     let named = "QEST-20200101-NOTENM";
     home.quest(named, "active", &["lab"]);
     home.ledger(named, r#"{"files":{},"scratch":["a\n<0>b/c"]}"#);
-    // One as long as a journal line can hold is said cut short.
+    // A long one is said with its middle cut, counted in characters, so
+    // the line keeps what's wrong with it, at its end.
     let long = "QEST-20200101-NOTELG";
     home.quest(long, "active", &["lab"]);
-    let name = format!("{}/y", "x".repeat(300));
+    let name = format!("{}/y", "é".repeat(300));
     home.ledger(long, &format!(r#"{{"files":{{}},"scratch":["{name}"]}}"#));
     // Each realm's ledger is said, not only the first a quest's reading
     // meets, and so is a finished quest's, which keeps its whole folder.
@@ -281,7 +282,8 @@ fn a_ledger_that_cant_be_read_and_a_folder_of_them_not_there_are_noted() {
         Some(&kept(r#"it names "a\n<0>b/c", not a folder's bare name"#)),
         "the name that isn't bare wasn't noted quoted: {notes:?}"
     );
-    let cut = format!("it names \"{}...", "x".repeat(190));
+    let (head, tail) = ("é".repeat(90), "é".repeat(71));
+    let cut = format!("it names \"{head}...{tail}/y\", not a folder's bare name");
     assert_eq!(said(&home.ledgers, long), Some(&kept(&cut)), "{notes:?}");
     let missing = LedgerNote {
         keeps: false,
@@ -300,6 +302,63 @@ fn a_ledger_that_cant_be_read_and_a_folder_of_them_not_there_are_noted() {
         let why = format!("{path:?} wasn't read whole: {notes:?}");
         assert!(notes.mended.contains(&path), "{why}");
     }
+    let at_once: Vec<_> = notes
+        .noted
+        .keys()
+        .filter(|path| notes.mended.contains(*path))
+        .collect();
+    assert!(at_once.is_empty(), "noted and read whole: {at_once:?}");
+}
+
+// What a survey notes, given to the daemon's rule each survey, is said
+// once; a ledger mended on the disk and then torn in the same words again
+// is said again, while a folder of ledgers still not there isn't.
+#[test]
+fn a_survey_says_a_ledger_again_only_once_it_was_seen_mended() {
+    let home = Home::new();
+    let torn = "QEST-20200101-AGAINT";
+    home.quest(torn, "active", &["lab"]);
+    home.ledger(torn, "[{}]");
+    let gone = home.ledgers.with_file_name("gone");
+    let folders = [&home.ledgers, &home.further, &gone].map(PathBuf::as_path);
+    let mut said = BTreeMap::new();
+    let first = home.noted(&folders).anew(&mut said);
+    assert_eq!(first.len(), 2, "both weren't said: {first:?}");
+    let again = home.noted(&folders).anew(&mut said);
+    assert!(again.is_empty(), "a second survey said again: {again:?}");
+    home.ledger(torn, r#"{"files":{}}"#);
+    let mended = home.noted(&folders).anew(&mut said);
+    assert!(mended.is_empty(), "a mend was said: {mended:?}");
+    home.ledger(torn, "[{}]");
+    let retorn = home.noted(&folders).anew(&mut said);
+    let paths: Vec<_> = retorn.iter().map(|(path, _)| path).collect();
+    let ledger = home.ledgers.join(format!("{torn}.json"));
+    assert_eq!(paths, [&ledger], "not only the torn one was said");
+}
+
+// A ledger another machine rewrites at a new length is met in the same
+// words, so where in its text the fault now lies doesn't say it again.
+#[test]
+fn a_ledger_torn_at_another_length_is_noted_in_the_same_words() {
+    let home = Home::new();
+    let (short, long) = ("QEST-20200101-PLACES", "QEST-20200101-PLACEL");
+    let padded = format!(r#"{{"other":"{}"}}"#, "z".repeat(50));
+    for (quest, text) in [(short, r#"{"other":1}"#), (long, padded.as_str())] {
+        home.quest(quest, "active", &["lab"]);
+        home.ledger(quest, text);
+    }
+    let notes = home.noted(&[&home.ledgers]);
+    let tail = |quest: &str| {
+        let ledger = home.ledgers.join(format!("{quest}.json"));
+        notes.noted.get(&ledger).map(|note| note.tail.clone())
+    };
+    let short_tail = tail(short).unwrap_or_default();
+    let says = short_tail.contains("(missing field `files`)");
+    assert!(says, "it doesn't say what's wrong: {notes:?}");
+    let place = short_tail.contains(" at line ");
+    assert!(!place, "it says where: {short_tail}");
+    let long_tail = tail(long).unwrap_or_default();
+    assert_eq!(short_tail, long_tail, "the place was said: {notes:?}");
 }
 
 // A note is said once, and said again only once its ledger is seen mended
@@ -330,6 +389,8 @@ fn a_ledger_note_is_said_once_until_it_is_mended() {
     assert!(unread.is_empty(), "a survey not reading it said it");
     let read_again = survey(&torn, &[]).anew(&mut said);
     assert!(read_again.is_empty(), "one unread then read was said again");
+    let folder = survey(&torn, &[Path::new("/ledgers")]).anew(&mut said);
+    assert!(folder.is_empty(), "its folder read whole said it again");
     let other = [(ledger.as_path(), "torn otherwise")];
     let changed = survey(&other, &[]).anew(&mut said);
     assert_eq!(changed.len(), 1, "a note in other words wasn't said");
