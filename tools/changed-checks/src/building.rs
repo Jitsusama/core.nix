@@ -661,15 +661,18 @@ fn standing_door() -> PathBuf {
 
 /// The flake a builder can fetch what the run compared from by itself:
 /// `compared`, the commit the tree was when the run compared it, from
-/// origin, while the tree is still that commit and origin has it.
-/// Otherwise why not, since then only this machine has what's built.
+/// origin, where origin has it. Otherwise why not, since then only
+/// this machine has what's built.
 ///
-/// The tree is read again at each build, and a check built alone is
-/// built minutes to an hour after the comparison: a checkout that moved
-/// meanwhile sent the builder a commit the run never compared, under
-/// the names the comparison chose. So the commit sent is the run's own
-/// and never the tree's of the moment, and a tree that has left it, or
-/// that had changes when compared, is built here.
+/// The commit sent is the run's own and never the tree's of the
+/// moment: a check built alone is built minutes to an hour after the
+/// comparison, and a checkout that moved meanwhile once sent the
+/// builder a commit the run never compared, under the names the
+/// comparison chose. The run evaluated at that commit and the builder
+/// fetches it from origin, so where the checkout has gone since bears
+/// on neither, and a checkout worked in while a run goes still spares
+/// this machine the build. Only a tree that had changes when compared,
+/// which no commit holds, is built here.
 pub fn published(compared: Option<&str>) -> Result<String, String> {
     let Some(commit) = compared else {
         return Err(
@@ -677,20 +680,6 @@ pub fn published(compared: Option<&str>) -> Result<String, String> {
         );
     };
     let short = commit.get(..12).unwrap_or(commit);
-    match clean_commit()? {
-        Some(now) if now == commit => {}
-        Some(now) => {
-            return Err(format!(
-                "the working tree is at {} now, not at {short}, the commit this run compared",
-                now.get(..12).unwrap_or(&now)
-            ));
-        }
-        None => {
-            return Err(format!(
-                "the working tree has changed since this run compared it at {short}"
-            ));
-        }
-    }
     let on = run(
         "git",
         &["branch", "-r", "--contains", commit, "--list", "origin/*"],
