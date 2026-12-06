@@ -55,10 +55,9 @@ impl Elsewhere {
         let hearing = Arc::clone(&heard);
         let (sockets, mycelium) = (sockets.to_path_buf(), mycelium.to_path_buf());
         // The node's answer holds this machine's own record too, whose call
-        // the sorter already hears from the sound server; mycelium names a
-        // machine by its hostname.
-        let here = fs::read_to_string("/proc/sys/kernel/hostname")
-            .map(|name| name.trim().to_owned())
+        // the sorter already hears from the sound server.
+        let here = fs::read("/proc/sys/kernel/hostname")
+            .map(|name| own_name(&name))
             .unwrap_or_default();
         let followed = thread::Builder::new()
             .name("calls-elsewhere".into())
@@ -98,6 +97,19 @@ impl Heard {
         self.yes
             .is_some_and(|yes| now.saturating_duration_since(yes) < HELD)
     }
+}
+
+/// The name this machine's node goes by, from the kernel's `hostname`: up
+/// to its first dot, read as lossily as mycelium reads it (its
+/// src/place.rs), so a dotted host's own record isn't heard as a call
+/// elsewhere, braking builds past its own call's end.
+fn own_name(hostname: &[u8]) -> String {
+    let whole = String::from_utf8_lossy(hostname);
+    let whole = whole.trim();
+    whole
+        .split_once('.')
+        .map_or(whole, |(short, _)| short)
+        .to_owned()
 }
 
 /// Whether a node's answer to `mycelium machines` says a call is on on any
@@ -271,6 +283,22 @@ mod tests {
             "",
         ] {
             assert_eq!(seconds_of(unread), None, "{unread:?} was read as a time");
+        }
+    }
+
+    #[test]
+    fn this_machine_goes_by_its_host_name_up_to_the_first_dot() {
+        for (hostname, named) in [
+            (&b"cistern\n"[..], "cistern"),
+            (&b"cistern.lan\n"[..], "cistern"),
+            (&b"cistern.lan.example\n"[..], "cistern"),
+            (&b""[..], ""),
+        ] {
+            assert_eq!(
+                own_name(hostname),
+                named,
+                "the host name {hostname:?} wasn't known by its node's name"
+            );
         }
     }
 
