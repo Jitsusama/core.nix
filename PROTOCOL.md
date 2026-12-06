@@ -4809,7 +4809,17 @@ A change found while hearing the other end is said at the next look:
   sessions are told, once a link until one is taken; of a worker's copy
   they are never told, since the worker picks its name, and it is only
   logged. It is still waited on, so a machine handing over isn't let
-  go without it. A file said, or a copy or piece sent, under what
+  go without it. One asked for and sent with no body under a hash, as
+  an end sends of a file its ledger holds and its disk doesn't, which
+  a file of a scratch folder taken away whole stays, isn't taken, nor
+  asked again under that hash on this link for an hour, even from a
+  `Holds` naming it: then it is asked once more, since that end says
+  nothing anew of one it holds again under the same hash. Said under
+  another hash, or deleted, it is held so no more; another link asks
+  it once more; and it is no doubt of that end's hash. It is still
+  waited on, and the log says those of a quest together, with how many
+  came so and the first: at the first look since which none came, or
+  as the talk ends. A file said, or a copy or piece sent, under what
   isn't a hash (64 lowercase hex digits) is passed over: asked no more
   under it, not waited on, and only logged, since no node writes one.
   A sender hashes a whole file again as it
