@@ -1374,10 +1374,19 @@ Singleton {
     // to its workspace without the focus, and so wherever niri puts it
     // there, since only a column that's focused can be moved.
     function placeSession(entry, beside) {
-        const place = root.placeOf(entry, beside);
-        if (place === null)
+        const window = Niri.windows[entry.id];
+        const workspace = window ? Niri.workspace(window.workspace_id) : null;
+        const column = window?.layout?.pos_in_scrolling_layout?.[0];
+        if (!workspace || column === undefined)
             return "waiting";
-        const { window, workspace, column, where, holds } = place;
+        const found = Places.whereBack(entry.at, beside);
+        const where = found.make ? Object.assign({}, found,
+            { output: found.output ?? entry.at.output }) : found;
+        // One sent to a workspace by its kept name holds there, though
+        // that workspace stands on another screen than the one kept.
+        const holds = entry.quiet === true && !where.make ? workspace.id === where.join
+            : where.make && Reopening.onNamed(entry.at, workspace)
+                || Places.holds(where, { workspace, column }, beside);
         // One that holds on a screen standing in for its own, gone as it
         // opened, only stands there: it hasn't landed, so settling places
         // it again once its screen is back. Taken as landed, two sessions
@@ -1389,6 +1398,7 @@ Singleton {
             return own === "" || workspace.output === own ? "held" : "standing";
         }
         root.askedNiri = false;
+        root.tookFocus = false;
         const into = entry.quiet === true ? root.moveQuietly(window, where, workspace)
             : root.moveTo(window, where, workspace, column, beside);
         if (into === null)
@@ -1400,30 +1410,19 @@ Singleton {
         // Where the move found it, so settling waits for niri to carry it
         // out (settleWaitMs). Only a move that asked niri something is
         // waited for: one that asked nothing, as a window already in the
-        // column it'd be moved to, would wait in vain.
-        entry.moved = root.askedNiri ? { to: into } : undefined;
+        // column it'd be moved to, would wait in vain. It notes when it
+        // was asked, and the windows it focused, the moved one or the one
+        // it goes beside, so the focus is given back only from those.
+        entry.moved = root.askedNiri ? { workspace: workspace.id, column,
+            tile: window.layout.pos_in_scrolling_layout[1], to: into, at: root.settleClock(),
+            focused: root.tookFocus ? [entry.id, where.after, where.before]
+                .filter(one => one !== undefined) : [] } : undefined;
         return "moved";
     }
-    // Where a session's window is and where whereBack says it goes, and
-    // whether it holds there, or null while niri hasn't laid it out.
-    function placeOf(entry, beside) {
-        const window = Niri.windows[entry.id];
-        const workspace = window ? Niri.workspace(window.workspace_id) : null;
-        const column = window?.layout?.pos_in_scrolling_layout?.[0];
-        if (!workspace || column === undefined)
-            return null;
-        const found = Places.whereBack(entry.at, beside);
-        const where = found.make ? Object.assign({}, found,
-            { output: found.output ?? entry.at.output }) : found;
-        // One sent to a workspace by its kept name holds there, though
-        // that workspace stands on another screen than the one kept.
-        const holds = entry.quiet === true && !where.make ? workspace.id === where.join
-            : where.make && Reopening.onNamed(entry.at, workspace)
-                || Places.holds(where, { workspace, column }, beside);
-        return { window, workspace, column, where, holds };
-    }
-    // Whether moveTo or moveQuietly asked niri for anything.
+    // Whether moveTo or moveQuietly asked niri for anything, and whether
+    // that took the focus.
     property bool askedNiri: false
+    property bool tookFocus: false
     function askNiri(action) {
         root.askedNiri = true;
         Niri.act(action);
@@ -1495,6 +1494,7 @@ Singleton {
     // Joel's window is focused again once every one is placed. A session
     // that opened where it goes (opensOn) never moves it.
     function focusedToPlace() {
+        root.tookFocus = true;
         if (reopening !== null)
             reopening.focused = true;
     }
@@ -1537,7 +1537,11 @@ Singleton {
             return;
         reopening.settling = true;
         reopening.rounds = 0;
-        reopening.waitsEnd = undefined;
+        // Each settling has its own waits: one a window ran out before
+        // may be carried out now, as when its screen is back.
+        reopening.ranOutMs = 0;
+        for (const one of reopening.placed)
+            one.ranOut = false;
         if (reopening.back === null)
             reopening.back = Niri.current;
         reopenSettling.interval = 150;
@@ -1556,22 +1560,24 @@ Singleton {
     // Read by its case, that a wait brings its own next round.
     readonly property alias settleTimer: reopenSettling
     readonly property int settleTries: 3
-    // How long settling waits in all for niri to carry out one window's
-    // moves, from the first time it waits on it, before it's taken as one
-    // niri won't move. niri slow under a screen coming back takes seconds
-    // to carry out a move, and each round meanwhile found the window
-    // unmoved and moved it again, so its three tries were spent before
-    // the first took. The window kept beside it was then judged beside
-    // where it no longer was, and left on the wrong screen
-    // (screens-keep-places, 5 Dec, at 1b76ffc7eb21: its kin moved three
-    // times from one place in three seconds, and sat on its own screen by
-    // the test's end). It's a span rather than a count of rounds, since any
-    // window's change brings a round 150 ms on; and one span for all of a
-    // window's tries, so one niri won't move holds settling about ten
-    // seconds, its later tries coming a round apart, as before.
+    // How long a window moved is waited for, from when the move was asked,
+    // while niri still lists it where the move found it. niri slow under a
+    // screen coming back takes seconds to carry out a move, and each round
+    // meanwhile found the window unmoved and moved it again, so its three
+    // tries were spent before the first took. The window kept beside it
+    // was then judged beside where it no longer was, and left on the wrong
+    // screen (screens-keep-places, 5 Dec, at 1b76ffc7eb21: its kin moved
+    // three times from one place in three seconds, and sat on its own
+    // screen by the test's end). It's a span rather than a count of
+    // rounds, since any window's change brings a round 150 ms on. A window
+    // niri leaves where it was for the span is taken as one it won't move:
+    // its later tries aren't waited for, and come a round apart, as
+    // before, so one stuck holds settling about ten seconds. One niri
+    // moves elsewhere than asked is moved again a round on, as before.
     readonly property int settleWaitMs: 8000
-    // And for all of one settling's windows, so a niri that moves none
-    // holds comeHome and putBackOpen this long, not ten seconds a window.
+    // And for the waits of one settling that run out, so a niri that moves
+    // none holds comeHome and putBackOpen about this long, not ten seconds
+    // a window; a wait that ends as niri moves its window costs none of it.
     readonly property int settleWaitsMs: 30000
     // Added to the clock settling waits by, so its case can move time.
     property real clockShift: 0
@@ -1579,37 +1585,41 @@ Singleton {
         return Date.now() + root.clockShift;
     }
     // How long more one moved is waited for, or 0: while niri lists its
-    // window where the move hasn't put it, a move half carried out
-    // included, and the workspace it was sent to is still there. A wait
-    // further off than its span, as when the clock is set back, is taken
-    // as run out.
-    function waitsOn(entry, beside, going) {
-        const place = root.placeOf(entry, beside);
-        if (place === null || place.holds || !Niri.workspace(entry.moved.to))
+    // window where the move found it, on the workspace it was on by niri's
+    // id, so a renumbering doesn't read as a move, in the column and tile
+    // it was in, with the workspace it was sent to still there. A move
+    // older than its span that was never waited on, as one asked as its
+    // window opened, isn't; a wait further off than its span, as when the
+    // clock is set back, is taken as run out.
+    function waitsOn(entry, going) {
+        const moved = entry.moved;
+        const window = Niri.windows[entry.id];
+        const place = window?.layout?.pos_in_scrolling_layout;
+        if (entry.ranOut || (going.ranOutMs ?? 0) >= root.settleWaitsMs || !window
+            || !Niri.workspace(moved.to) || window.workspace_id !== moved.workspace
+            || place?.[0] !== moved.column || place?.[1] !== moved.tile)
             return 0;
-        const now = root.settleClock();
-        if (going.waitsEnd === undefined || going.waitsEnd - now > root.settleWaitsMs)
-            going.waitsEnd = now + root.settleWaitsMs;
-        if (entry.until === undefined) {
-            entry.until = Math.min(now + root.settleWaitMs, going.waitsEnd);
-            console.info(`sessions: waiting for niri to move window ${entry.id}`);
-        }
-        const left = entry.until - now;
-        if (left > 0 && left <= root.settleWaitMs)
+        const left = moved.at + root.settleWaitMs - root.settleClock();
+        if (left > 0 && left <= root.settleWaitMs) {
+            if (!moved.waiting)
+                console.info(`sessions: waiting for niri to move window ${entry.id}`);
+            moved.waiting = true;
             return left;
-        if (entry.until !== 0)
-            console.info(`sessions: window ${entry.id} still sits at `
-                + `${root.sitsSaid(entry.id)} as its wait runs out`);
-        entry.until = 0;
+        }
+        if (!moved.waiting)
+            return 0;
+        entry.ranOut = true;
+        going.ranOutMs = (going.ranOutMs ?? 0) + root.settleWaitMs;
+        console.info(`sessions: window ${entry.id} still sits at `
+            + `${root.sitsSaid(entry.id)} as its wait runs out`);
         return 0;
     }
     // Joel's window is given the focus back while a move is waited for,
-    // so what he types goes to it rather than to a session's: only once a
-    // move of settling's took it, and while the focus is on a window
-    // settling is placing, so a window he has gone to since stays his.
-    function giveBack(going, ordered) {
-        if (going.back === null || !going.focused
-            || !ordered.some(one => one.id === Niri.current))
+    // so what he types goes to it rather than to a session's: only while
+    // the focus is on a window that move itself focused, so a window he
+    // has gone to since, a session's among them, stays his.
+    function giveBack(going, moved) {
+        if (going.back === null || !moved.focused.includes(Niri.current))
             return false;
         Niri.act({ FocusWindow: { id: going.back } });
         return true;
@@ -1628,6 +1638,10 @@ Singleton {
             return;
         const ordered = going.placed.filter(one => Niri.windows[one.id])
             .sort((a, b) => root.keptOrder(a.at, b.at));
+        // The focus on a window none of these is, which no move of
+        // settling's focuses, is where Joel has gone: given back there.
+        if ((Niri.current ?? null) !== null && !ordered.some(one => one.id === Niri.current))
+            going.back = Niri.current;
         for (let at = 0; at < ordered.length; at += 1) {
             // A window that has landed stays wherever it is now, so a
             // move Joel or a session makes after it lands sticks (Joel,
@@ -1639,13 +1653,11 @@ Singleton {
             // those after it are judged beside where it goes: on its last
             // try only while one after it is still to be judged.
             const spent = (entry.tries ?? 0) >= root.settleTries;
-            const beside = root.besideOf(ordered.slice(0, at));
             const left = entry.moved !== undefined
-                && (!spent || root.judgedAfter(ordered, at))
-                ? root.waitsOn(entry, beside, going) : 0;
+                && (!spent || root.judgedAfter(ordered, at)) ? root.waitsOn(entry, going) : 0;
             if (left > 0) {
                 if (!entry.moved.gaveBack)
-                    entry.moved.gaveBack = root.giveBack(going, ordered);
+                    entry.moved.gaveBack = root.giveBack(going, entry.moved);
                 reopenSettling.interval = Math.min(1000, left);
                 reopenSettling.restart();
                 return;
@@ -1653,6 +1665,7 @@ Singleton {
             entry.moved = undefined;
             if (entry.landed || spent)
                 continue;
+            const beside = root.besideOf(ordered.slice(0, at));
             const placed = root.placeSession(entry, beside);
             entry.landed = placed === "held";
             if (placed === "moved") {

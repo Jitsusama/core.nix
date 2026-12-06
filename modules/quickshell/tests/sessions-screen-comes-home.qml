@@ -15,14 +15,15 @@ pragma ComponentBehavior: Bound
 // are, comes and goes: its workspace waits while only the first is there, and
 // goes to it once it's back, on a connector of its own, and isn't noted away
 // again as niri moves it. Last, two sessions reopened while the monitor was
-// gone: the first is moved back to it and waited for until niri has put it
-// there, however many of niri's events come, the second judged only once it
-// has, and beside it. Then the wait's edges: a last try waited for only while
-// one after it is still to be judged; Joel's window focused while one is
-// waited for, unless he's gone to another, and never for a quiet move; 8 s a
-// window and 30 s in all, a workspace gone or a clock set back ending it; and
-// a move that asks niri nothing not waited for. It exits 0 once that holds,
-// and otherwise 1, saying what didn't.
+// gone: the first is moved back to it and waited for while niri still lists
+// it where it was, however many of niri's events come, the second judged only
+// once niri has moved the first, and beside it. Then the wait's edges: a last
+// try waited for only while one after it is still to be judged; the focus
+// given back while one is waited for, to the window Joel went to meanwhile,
+// and never for a quiet move; 8 s a move and 30 s of waits run out in all, a
+// workspace gone or a clock set back ending one; one niri moves elsewhere
+// moved again at once; and a move that asks niri nothing not waited for. It
+// exits 0 once that holds, and otherwise 1, saying what didn't.
 import qs
 import Quickshell
 import QtQuick
@@ -378,12 +379,13 @@ ShellRoot {
         root.lastTry();
         root.givesUp();
         root.quietly();
+        root.landsElsewhere();
         root.withinAll();
         root.asksNothing();
         console.log("a session niri is slow to move is waited for, and its kin judged after it");
     }
-    function backs() {
-        return Niri.acts.filter(act => act.FocusWindow?.id === 90).length;
+    function backs(id) {
+        return Niri.acts.filter(act => act.FocusWindow?.id === id).length;
     }
 
     // A window's last try is waited for while one after it is still to be
@@ -408,29 +410,34 @@ ShellRoot {
     }
 
     // One that niri never moves, kept before one that opened where it
-    // goes: Joel's window has the focus back while it's waited for, only
-    // while the focus is on a session's window, and once 8 s are past its
-    // later tries come a round apart, his window focused once they're done.
+    // goes. Joel goes to a window of his own while it's waited for: it
+    // stays his, it's the one given back once the move has the focus, and
+    // it's focused again after the later tries, a round apart once 8 s
+    // are past.
     function givesUp() {
         root.laptopHolds([7, 8]);
         const stuck = root.keptAt(7, 1);
         const landed = Object.assign(root.keptAt(8, 2), { landed: true });
         root.reopened([stuck, landed]);
         Sessions.reopening.back = 90;
+        Niri.current = 90;
         const before = root.movesOf(7);
-        const backsBefore = root.backs();
-        const said = () => `${root.movesOf(7) - before} moves, `
-            + `${root.backs() - backsBefore} backs, ${JSON.stringify(Sessions.reopening)}`;
+        const his = root.backs(95);
+        const old = root.backs(90);
+        const said = () => `${root.movesOf(7) - before} moves, ${root.backs(95) - his} to 95, `
+            + `${root.backs(90) - old} to 90, ${JSON.stringify(Sessions.reopening)}`;
         root.rounds(1);
-        // Joel has gone to a window of his own meanwhile: it stays his.
         Niri.current = 95;
         root.rounds(2);
         Expect.expect("a window Joel went to meanwhile keeps the focus",
-            root.movesOf(7) === before + 1 && root.backs() === backsBefore, said());
+            root.movesOf(7) === before + 1 && root.backs(95) === his && root.backs(90) === old,
+            said());
+        // niri carries out the move's focus, and not the move.
         Niri.current = 7;
         root.rounds(3);
-        Expect.expect("while it's waited for, Joel's window has the focus back, asked once",
-            root.movesOf(7) === before + 1 && root.backs() === backsBefore + 1, said());
+        Expect.expect("once the move has the focus, it's given back to his window, once",
+            root.movesOf(7) === before + 1 && root.backs(95) === his + 1
+                && root.backs(90) === old, said());
         Sessions.clockShift += 9000;
         root.rounds(1);
         Expect.expect("after 9 s it's moved again", root.movesOf(7) === before + 2, said());
@@ -439,12 +446,14 @@ ShellRoot {
         Expect.expect("its later tries come a round apart, and settling ends after the last",
             root.movesOf(7) === before + 3 && stuck.tries === 3
                 && Sessions.reopening?.settling !== true, said());
-        Expect.expect("Joel's window is focused after the last move",
-            last.FocusWindow?.id === 90 && root.backs() === backsBefore + 2, JSON.stringify(last));
+        Expect.expect("the window Joel went to is focused after the last move",
+            last.FocusWindow?.id === 95 && root.backs(95) === his + 2 && root.backs(90) === old,
+            JSON.stringify(last));
     }
 
-    // One handed over quietly, which takes no focus, so none is given
-    // back. The workspace it was sent to goes while it's waited for, so
+    // One handed over quietly, which takes no focus, waited for after a
+    // move that took it, with the focus on its window: none is given back
+    // for it. The workspace it was sent to goes while it's waited for, so
     // it's judged again at once; then the clock is set back an hour, which
     // runs the wait out rather than holding it an hour.
     function quietly() {
@@ -452,22 +461,24 @@ ShellRoot {
         const quiet = Object.assign(root.keptAt(7, 1), { quiet: true });
         root.reopened([quiet]);
         Sessions.reopening.back = 90;
+        Sessions.reopening.focused = true;
         Niri.current = 7;
         const before = root.movesOf(7);
-        const backsBefore = root.backs();
+        const backsBefore = root.backs(90);
         const said = () => `${root.movesOf(7) - before} moves, `
-            + `${root.backs() - backsBefore} backs, ${JSON.stringify(Sessions.reopening)}`;
+            + `${root.backs(90) - backsBefore} backs, ${JSON.stringify(Sessions.reopening)}`;
         root.rounds(3);
         Expect.expect("a quiet move is waited for, with no focus given back",
-            root.movesOf(7) === before + 1 && root.backs() === backsBefore, said());
+            root.movesOf(7) === before + 1 && root.backs(90) === backsBefore, said());
         root.workspacesAre([
             { id: 6, idx: 1, output: "Virtual-1", is_focused: true, active_window_id: 90 },
-            { id: 10, idx: 1, output: "Virtual-2", active_window_id: 91 }
+            { id: 10, idx: 1, output: "Virtual-2", active_window_id: 91 },
+            { id: 18, idx: 2, output: "Virtual-2" }
         ]);
         root.rounds(1);
         const to = Niri.acts.filter(act => act.MoveWindowToWorkspace?.window_id === 7).pop();
         Expect.expect("once the workspace it was sent to is gone, it's sent where it goes now",
-            root.movesOf(7) === before + 2 && to.MoveWindowToWorkspace.reference?.Id === 10,
+            root.movesOf(7) === before + 2 && to.MoveWindowToWorkspace.reference?.Id === 18,
             said());
         root.rounds(2);
         Sessions.clockShift -= 3600000;
@@ -475,26 +486,48 @@ ShellRoot {
         Expect.expect("a clock set back runs the wait out", root.movesOf(7) === before + 3,
             said());
         root.rounds(1);
-        Expect.expect("and settling ends with the focus left alone",
-            Sessions.reopening?.settling !== true && root.backs() === backsBefore, said());
+        Expect.expect("and settling ends", Sessions.reopening?.settling !== true, said());
     }
 
-    // Once settling has waited 30 s in all, a window it moves next isn't
-    // waited for, so a niri that moves none holds it 30 s, not 10 s each.
+    // One niri moves, but not where it was sent, is moved again a round on
+    // rather than waited for.
+    function landsElsewhere() {
+        root.laptopHolds([7]);
+        const off = root.keptAt(7, 1);
+        root.reopened([off]);
+        const before = root.movesOf(7);
+        root.rounds(2);
+        Niri.windows = Object.assign({}, Niri.windows, { "7": Object.assign({}, Niri.windows["7"],
+            { layout: { pos_in_scrolling_layout: [1, 2] } }) });
+        Niri.revision += 1;
+        root.rounds(1);
+        Expect.expect("one niri moves elsewhere than it was sent is moved again a round on",
+            root.movesOf(7) === before + 2 && off.tries === 2, JSON.stringify(off));
+    }
+
+    // Once a settling's waits that ran out come to 30 s, a window it moves
+    // next isn't waited for; a settling begun again waits again.
     function withinAll() {
         root.laptopHolds([8, 7]);
         const first = root.keptAt(7, 1);
         const second = root.keptAt(8, 2);
         root.reopened([first, second]);
+        // As though three windows' waits had run out before these.
+        Sessions.reopening.ranOutMs = 24000;
         const said = () => `${JSON.stringify(first)} ${JSON.stringify(second)}`;
         root.rounds(2);
-        Sessions.clockShift += 31000;
+        Sessions.clockShift += 9000;
         root.rounds(3);
         Expect.expect("the first is moved three times, and the second once",
             first.tries === 3 && second.tries === 1 && second.moved !== undefined, said());
         root.rounds(1);
-        Expect.expect("with 30 s spent, the second is moved again in the next round",
+        Expect.expect("with 30 s of waits run out, the second is moved again the next round",
             second.tries === 2, said());
+        Sessions.settleReopened();
+        root.rounds(1);
+        Expect.expect("a settling begun again waits again",
+            second.tries === 2 && Sessions.reopening?.settling === true
+                && Sessions.settleTimer.running, said());
     }
 
     // One already in the column of the one it goes after, stacked under
