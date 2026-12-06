@@ -1369,4 +1369,64 @@ mod tests {
         assert_eq!(third, refused, "and is told what kestrel refused");
         drop(later);
     }
+
+    // Our council's fourth round on this half (000027), 6 December
+    // 2026: each ask the tests answered was answered as it was heard,
+    // so a pace counted from an ask's answer read as one counted from
+    // its going. An honest home answers late: it holds an ask until
+    // something moves.
+    #[tokio::test(start_paused = true)]
+    async fn the_next_ask_of_a_source_counts_from_when_the_one_before_went_not_its_answer() {
+        let asks = Asks::default();
+        let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let (mut asked, _reaching) = asks.reach("kestrel", there);
+        let ask = || asks.senses("kestrel", "threads", Vec::new(), 0);
+        let refused: Reply =
+            Err("kestrel senses nothing for skiff: its node refused it".to_owned());
+        let (secs, millis) = (Duration::from_secs, Duration::from_millis);
+        // How long kestrel holds each ask, what it answers then, and
+        // how soon after that answer it hears the next.
+        let held_said_next = [
+            (
+                secs(30),
+                refused.clone(),
+                secs(30)..secs(31),
+                "refused half a minute on",
+            ),
+            (
+                secs(30),
+                Ok(sensed(1)),
+                secs(0)..secs(1),
+                "moved after its second",
+            ),
+            (
+                secs(90),
+                refused.clone(),
+                secs(0)..secs(1),
+                "unmoved after its minute",
+            ),
+            (
+                millis(500),
+                Ok(sensed(1)),
+                millis(500)..millis(600),
+                "moved within its second",
+            ),
+        ];
+        let mut asking = Box::pin(ask());
+        let mut kept = asked_by(&mut asked, &mut asking).await;
+        for (held, said, next, answered) in held_said_next {
+            tokio::time::sleep(held).await;
+            // Its asker waits on it.
+            let _ = kept.answer.send(said.clone());
+            assert_eq!(asking.await, said, "the asker hears what kestrel said");
+            let since = tokio::time::Instant::now();
+            asking = Box::pin(ask());
+            kept = asked_by(&mut asked, &mut asking).await;
+            let waited = since.elapsed();
+            assert!(
+                next.contains(&waited),
+                "one {answered} is followed {next:?} after its answer: {waited:?}"
+            );
+        }
+    }
 }

@@ -36136,8 +36136,9 @@ mod tests {
             Ok(Err(too_old.to_owned())),
             "the first ask over the link whose asker waits is told why"
         );
-        // The next, of whichever source, is held: a steer said after it
-        // is the next ask tern hears, and is answered while it waits.
+        // The next is held, asked of another source so it waits no
+        // turn: a steer said after it is the next ask tern hears, and
+        // is answered while it waits.
         let mut held = std::pin::pin!(asks.senses("tern", "changes", Vec::new(), 0));
         let steer = steer::Steer {
             address: "20KSI7".to_owned(),
