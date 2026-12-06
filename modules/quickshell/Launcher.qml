@@ -9130,6 +9130,10 @@ Scope {
             return;
         }
         traces.began("act", { key: choice.key ?? "", depth: held.length });
+        // Run while its opening is still watched, it's his pick from when
+        // its key was heard, which the opening's line says (Felt.picked).
+        if (feltTicking.running)
+            feltWatch = Felt.picked(feltWatch, feltHeard(KeyTimes.now()));
         // A command puts its start in the field, to be finished there.
         if (choice.start !== undefined) {
             fill(choice.start);
@@ -12836,6 +12840,8 @@ Scope {
     onCardUpChanged: {
         if (cardUp)
             primeEnd("cut short by an opening");
+        else if (feltTicking.running)
+            feltShut = KeyTimes.now();
     }
 
     // Priming ends after three seconds even with no frame swapped, as when
@@ -14855,6 +14861,9 @@ Scope {
     // began 533 ms after its ask. It's about forty more ticks an opening,
     // each reading the collector's count and the thread's clocks, and two
     // seconds at most where the thread never calms.
+    // modules/call-under-load/src/launcher.rs holds `calmFor` as its CALM
+    // and `every` with `within` as its TICK, to read an opening's line
+    // by: one moved here moves there in the same change.
     readonly property var feltPace: ({ every: 16, within: 17, calmFor: 100, watchFor: 800,
         watchMost: 2000 })
     property var feltWatch: Felt.begun(0)
@@ -14866,7 +14875,8 @@ Scope {
         // noting the frame in flight, so it's asked before feltSaid ends it.
         const listening = spansHeard;
         if (feltTicking.running)
-            feltSaid();
+            feltSaid(true);
+        feltShut = -1;
         feltWatch = Felt.begun(KeyTimes.now(),
             Object.assign(feltClocks(), { asked: openAskedHeap }));
         feltTicks = feltWatch.first;
@@ -14943,19 +14953,34 @@ Scope {
     function threadNow() {
         return { ran: KeyTimes.ran(), waited: KeyTimes.waited(), faulted: KeyTimes.faulted() };
     }
+    // When the launcher was shut while an opening was watched, or -1.
+    property real feltShut: -1
+    // When Joel's key since the watch began was heard, or the closing
+    // where no key of his made it, or `otherwise`.
+    function feltHeard(otherwise) {
+        const key = KeyTimes.lastInputHeard();
+        if (key > feltWatch.from)
+            return key;
+        return feltShut >= 0 ? feltShut : otherwise;
+    }
     function feltTicked() {
         const now = KeyTimes.now();
         // A key, a click or the closing since its first frame is Joel's
-        // own, which the watch past usable leaves out (Felt.ticked).
+        // own, which the watch past usable leaves out, and before it's
+        // usable keeps apart from the opening's own (Felt.ticked).
         const acted = !cardUp || KeyTimes.lastInputHeard() > feltWatch.from;
         feltWatch = Felt.ticked(feltWatch, now, feltPace,
-            Object.assign(feltClocks(), { acted }));
+            Object.assign(feltClocks(), { acted, heard: feltHeard(-1) }));
         feltTicks = Felt.told(feltWatch);
         if (feltWatch.done || !cardUp || now - feltFrom > feltGiveUp)
-            feltSaid();
+            feltSaid(false);
     }
+    // modules/call-under-load/src/launcher.rs holds this as its GIVES_UP.
     readonly property int feltGiveUp: 15000
-    function feltSaid() {
+    // The opening's line, in Felt.said's words, which the hour's figures
+    // are read from (modules/call-under-load/src/launcher.rs): `again`
+    // where another opening was asked over this one.
+    function feltSaid(again) {
         feltTicking.stop();
         const usable = feltTicks.usable < 0 ? -1 : Math.round(feltTicks.usable - feltFrom);
         const stalled = Math.round(feltTicks.stall);
@@ -14963,26 +14988,19 @@ Scope {
         if (last)
             openingsTimed = openingsTimed.slice(0, -1)
                 .concat([Object.assign({}, last, { usable, stalled })]);
-        const from = feltFromChord ? "the chord" : "the ask";
-        const waited = Math.round(KeyTimes.now() - feltFrom);
         const stallAt = feltTicks.stallAt;
         // With the daemon lines heard in it, whose hearing nothing here
         // spans (Hearing.noted).
         const heard = Hearing.listen(false);
         const ranInto = stalled > 0
-            ? `, ${Math.round(stallAt - feltFrom)} ms in: `
-                + Pacing.stallSpent(feltSpans.concat(heard), stallAt, stallAt + feltTicks.stall)
-            : "";
-        const collecting = Collector.collectorSaid(feltTicks.stallCollected,
+            ? Pacing.stallSpent(feltSpans.concat(heard), stallAt, stallAt + feltTicks.stall) : "";
+        const tail = Collector.collectorSaid(feltTicks.stallCollected,
             Heap.collected() - feltCollectedFrom)
             + Collector.standingSaid(feltTicks.stallCollected, feltTicks.asked)
             + Thread.said(feltTicks.stall, feltTicks.stallThread, "the stall");
         feltSpans = [];
-        console.info(usable >= 0
-            ? `launcher: opening usable ${usable} ms from ${from}, its longest stall ${stalled} ms`
-                + ranInto + collecting
-            : `launcher: opening not usable ${waited} ms from ${from}, its longest stall`
-                + ` ${stalled} ms` + ranInto + (cardUp ? "" : ", closed first") + collecting);
+        console.info("launcher: " + Felt.said(feltWatch, { from: feltFrom, chord: feltFromChord,
+            now: KeyTimes.now(), up: cardUp, again: again === true, ranInto, tail }));
     }
     Timer {
         id: feltTicking
