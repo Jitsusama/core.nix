@@ -610,8 +610,13 @@ in
         command must be safe to end at any moment, and a copy cut short is
         taken up at the next look only where it resumes path by path. A
         system the daemon refuses is held back at those heads for five
-        minutes, with the command not run meanwhile. None to have the
-        follower's asks built as any other.
+        minutes, with the command not run meanwhile. Its environment's
+        UPDATE_TO_MAIN_LOOK says `ask` when the follower asks at once for
+        what it names, and `ahead` while the spacing after a switch holds
+        the ask: ahead it may have the system built and signed elsewhere
+        and print nothing, bringing it in only at the ask, so a system a
+        newer one overtakes is never copied. None to have the follower's
+        asks built as any other.
       '';
     };
     health = mkOption {

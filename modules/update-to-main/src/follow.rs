@@ -744,17 +744,19 @@ fn remote_head(config: &Config, repository: &str, branch: &str) -> Result<String
 /// ended once it ends, as `ended` ends them, so nothing it left behind
 /// holds the follower by its streams; each stream is read for at most
 /// `END_GRACE` after that, and only its last `SAID_AT_MOST` bytes or so
-/// are kept.
+/// are kept. It's told which look runs it by `LOOK` in its environment.
 pub fn built_elsewhere(
     said: &[String],
     heads: &Followed,
     within: Duration,
+    look: Look,
 ) -> Result<Option<String>, String> {
     let (program, args) = said
         .split_first()
         .ok_or("the command for a system built elsewhere is empty")?;
     let mut command = Command::new(program);
     let mut child = asking_nobody(&mut command)
+        .env(LOOK, look.word())
         .args(args)
         .args(
             named(heads)
@@ -787,6 +789,35 @@ pub fn built_elsewhere(
         None => Ok(None),
         Some(path) if crate::elsewhere::is_store_path(path) => Ok(Some(path.to_owned())),
         Some(other) => Err(format!("{program} named {other:?}, not a store path")),
+    }
+}
+
+/// The name of the word in its environment that tells a command for a
+/// system built elsewhere which look runs it (`Look`).
+pub const LOOK: &str = "UPDATE_TO_MAIN_LOOK";
+
+/// Which look runs a command for a system built elsewhere, told it as
+/// `LOOK`. On 6 December a machine's home line took ten copies of signed
+/// systems in under three hours, two over 100 MB in their minute, and
+/// one was copied while the spacing held its ask and never run, since a
+/// newer one overtook it. So a command may have a system built and
+/// signed elsewhere ahead, and bring it in only when it's asked for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Look {
+    /// The spacing after a switch holds the ask: the command may bring
+    /// nothing in, and name nothing, until it's asked for.
+    Ahead,
+    /// The follower asks at once for what the command names.
+    Ask,
+}
+
+impl Look {
+    /// The word `LOOK` says.
+    fn word(self) -> &'static str {
+        match self {
+            Look::Ahead => "ahead",
+            Look::Ask => "ask",
+        }
     }
 }
 
@@ -1353,12 +1384,12 @@ pub(crate) mod tests {
              echo copying it in first; echo {system}; echo"
         );
         assert_eq!(
-            built_elsewhere(&built_by(&script), &heads, WITHIN),
+            built_elsewhere(&built_by(&script), &heads, WITHIN, Look::Ask),
             Ok(Some(system)),
             "the command wasn't given main as self and core by name, or its path wasn't taken"
         );
         assert_eq!(
-            built_elsewhere(&built_by("true"), &heads, WITHIN),
+            built_elsewhere(&built_by("true"), &heads, WITHIN, Look::Ask),
             Ok(None),
             "a command naming nothing was taken for a system"
         );
@@ -1386,6 +1417,7 @@ pub(crate) mod tests {
             &built_by("echo the door is away >&2; echo >&2; exit 3"),
             &heads,
             WITHIN,
+            Look::Ask,
         );
         assert!(
             failed
@@ -1399,6 +1431,7 @@ pub(crate) mod tests {
             )),
             &heads,
             WITHIN,
+            Look::Ask,
         );
         assert!(
             forged.as_ref().is_err_and(|why| why.contains("\\u{1b}")
@@ -1406,7 +1439,12 @@ pub(crate) mod tests {
                 && why.len() < WHY_AT_MOST + 100),
             "a failed command's last words weren't quoted and cut short: {forged:?}"
         );
-        let wrong = built_elsewhere(&built_by("echo /nix/store/short"), &heads, WITHIN);
+        let wrong = built_elsewhere(
+            &built_by("echo /nix/store/short"),
+            &heads,
+            WITHIN,
+            Look::Ask,
+        );
         assert!(
             wrong
                 .as_ref()
@@ -1414,7 +1452,7 @@ pub(crate) mod tests {
             "a command naming no store path wasn't refused: {wrong:?}"
         );
         assert!(
-            built_elsewhere(&[], &heads, WITHIN).is_err(),
+            built_elsewhere(&[], &heads, WITHIN, Look::Ask).is_err(),
             "an empty command wasn't refused"
         );
     }
@@ -1560,6 +1598,7 @@ pub(crate) mod tests {
             )),
             &heads,
             Duration::from_millis(500),
+            Look::Ask,
         );
         assert!(
             ended
@@ -1619,6 +1658,7 @@ pub(crate) mod tests {
             )),
             &heads,
             within,
+            Look::Ask,
         );
         let took = began.elapsed();
         assert!(
@@ -1678,7 +1718,8 @@ pub(crate) mod tests {
             built_elsewhere(
                 &built_by(&format!("sleep 30 & echo {system}")),
                 &heads,
-                WITHIN
+                WITHIN,
+                Look::Ask,
             ),
             Ok(Some(system)),
             "a command that left something holding its streams lost its path"
@@ -1832,9 +1873,33 @@ pub(crate) mod tests {
         let system = format!("/nix/store/{}-nixos-system-here", "n".repeat(32));
         let script = format!("head -c 1000000 /dev/zero | tr '\\0' 'x'; echo; echo {system}");
         assert_eq!(
-            built_elsewhere(&built_by(&script), &heads, WITHIN),
+            built_elsewhere(&built_by(&script), &heads, WITHIN, Look::Ask),
             Ok(Some(system)),
             "a path said after much else wasn't kept"
+        );
+    }
+
+    #[test]
+    fn a_command_for_a_system_built_elsewhere_is_told_which_look_runs_it() {
+        let heads = Followed::from([(MAIN.to_owned(), COMMIT.to_owned())]);
+        let system = format!("/nix/store/{}-nixos-system-here", "n".repeat(32));
+        // As a door may ask ahead and copy only at the ask.
+        let script = format!("[ \"${LOOK}\" = ask ] && echo {system}; true");
+        assert_eq!(
+            built_elsewhere(&built_by(&script), &heads, WITHIN, Look::Ask),
+            Ok(Some(system.clone())),
+            "a command asked at once wasn't told it was the ask"
+        );
+        assert_eq!(
+            built_elsewhere(&built_by(&script), &heads, WITHIN, Look::Ahead),
+            Ok(None),
+            "a command run ahead of the ask wasn't told it looked ahead"
+        );
+        let script = format!("[ \"${LOOK}\" = ahead ] && echo {system}; true");
+        assert_eq!(
+            built_elsewhere(&built_by(&script), &heads, WITHIN, Look::Ahead),
+            Ok(Some(system)),
+            "a command run ahead heard some other word than ahead"
         );
     }
 

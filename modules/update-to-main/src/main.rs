@@ -45,7 +45,7 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use terminal_kit::{Exit, Failure, Help};
 use update_to_main::config::Config;
-use update_to_main::follow::{self, Follower};
+use update_to_main::follow::{self, Follower, Look};
 use update_to_main::follows::Followed;
 use update_to_main::line::Line;
 use update_to_main::{ask, serve, session};
@@ -354,7 +354,7 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
                 }
                 follower.saw(follow::someone_here(), Instant::now());
                 let asking = if follower.should_ask(&heads, &ended, Instant::now(), every) {
-                    built_elsewhere.asking(&config, &heads, follower.runs_heads())
+                    built_elsewhere.asking(&config, &heads, follower.runs_heads(), Look::Ask)
                 } else {
                     built_elsewhere.ahead(&config, &mut follower, &heads, &ended, every);
                     None
@@ -454,7 +454,9 @@ impl Elsewhere {
 
     /// Has a system built elsewhere at `heads` while a switch spaces the
     /// next ask, once at each heads, so the ask that follows finds it
-    /// here; what it would ask is said and dropped until then.
+    /// built; what it would ask is said and dropped until then. The
+    /// command is told it looks ahead, so it may bring nothing in until
+    /// the ask, and its naming nothing is said by nobody.
     fn ahead(
         &mut self,
         config: &Config,
@@ -465,7 +467,7 @@ impl Elsewhere {
     ) {
         if config.built_elsewhere.is_some()
             && follower.should_build_ahead(heads, ended, Instant::now(), every)
-            && let Some((at, had)) = self.asking(config, heads, follower.runs_heads())
+            && let Some((at, had)) = self.asking(config, heads, follower.runs_heads(), Look::Ahead)
             && follower.had_ahead(heads, &at)
         {
             println!(
@@ -483,12 +485,14 @@ impl Elsewhere {
     /// behind `heads` (`follow::built_at`), unless they're `runs`, the
     /// heads the machine runs, or its last ask behind them is held back.
     /// While a system refused at these heads is held back the command
-    /// isn't run, so its door isn't asked again either.
+    /// isn't run, so its door isn't asked again either. The command is
+    /// told `look`.
     fn asking(
         &mut self,
         config: &Config,
         heads: &Followed,
         runs: Option<&Followed>,
+        look: Look,
     ) -> Option<(Followed, Asking)> {
         let Some(said) = config.built_elsewhere.as_deref() else {
             return Some((heads.clone(), Asking::Built));
@@ -498,7 +502,7 @@ impl Elsewhere {
         } else if !heads.contains_key(follow::MAIN) {
             follow::no_main()
         } else {
-            match follow::built_elsewhere(said, heads, follow::BUILT_ELSEWHERE_WITHIN) {
+            match follow::built_elsewhere(said, heads, follow::BUILT_ELSEWHERE_WITHIN, look) {
                 Ok(Some(path)) => match follow::built_at(heads, Path::new(&path), runs) {
                     Ok(built) => {
                         let held = if built == *heads {
@@ -517,6 +521,8 @@ impl Elsewhere {
                     }
                     Err(why) => why,
                 },
+                // Ahead, a command may name nothing by design.
+                Ok(None) if look == Look::Ahead => return None,
                 Ok(None) => "no system is built elsewhere at these heads yet".to_owned(),
                 Err(why) => why,
             }
