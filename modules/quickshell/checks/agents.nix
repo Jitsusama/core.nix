@@ -442,7 +442,8 @@
   # A pi session offers its acts as it stands, its place on the map opened
   # only as the link served with that act and left off its drawer's line
   # of acts, an act served that the shell has no making of passed over and
-  # told of once, its drawer's times are
+  # told of once and left off that line where the words don't know it, each
+  # act the view's own source makes having a word, its drawer's times are
   # worded, and the sessions beside the one drawn are found to watch their
   # drawers ahead, as modules/quickshell/tests/session-row.qml holds
   # launcher/SessionRow.js and SessionDrawer.js to them in Qt's own engine, and
@@ -453,9 +454,15 @@
   the-launcher-says-how-each-session-stands =
     let
       qt = pkgs.qt6.qtdeclarative;
+      words =
+        pkgs.writeText "words.json"
+          (account graphical).xdg.configFile."quickshell/launcher/words.json".text;
     in
     pkgs.runCommandLocal "the-launcher-says-how-each-session-stands" { } ''
       cp ${../tests/session-row.qml} session-row.qml
+      cp ${../../../tests/lib/Beside.js} Beside.js
+      cp ${words} words.json
+      cp ${../launcher/Agents.qml} agents-view.txt
       cp ${../launcher/Holders.js} Holders.js
       cp ${../launcher/SessionRow.js} SessionRow.js
       cp ${../launcher/Order.js} Order.js
@@ -464,7 +471,7 @@
       cp ${../launcher/SessionDrawer.js} SessionDrawer.js
       ${copied [ "Reading.js" ]}
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
-      export FONTCONFIG_FILE=${noFonts}
+      export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml session-row.qml
       touch $out

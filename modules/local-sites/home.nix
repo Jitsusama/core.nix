@@ -57,12 +57,16 @@ let
   # home read from the one copy the sites share.
   webKit = config.xdg.dataFile."jitsusama/web".source;
   documents = "${config.xdg.dataHome}/jitsusama/sites";
+  # Where the sites are: what the server listens on and names itself by,
+  # and what a program that asks is told (address), so the two can't part.
+  host = "sites.localhost";
+  port = 8484;
   # Loopback, under the names a browser sends there by itself.
   served = pkgs.writeText "local-sites.json" (
     builtins.toJSON {
-      listen = "127.0.0.1:8484";
+      listen = "127.0.0.1:${toString port}";
       names = [
-        "sites.localhost"
+        host
         "localhost"
         "127.0.0.1"
       ];
@@ -269,6 +273,17 @@ in
 {
   # Every live site wears the theme's web kit.
   imports = [ ../theme/home.nix ];
+
+  options.jitsusama.local-sites.address = lib.mkOption {
+    type = lib.types.str;
+    default = "http://${host}:${toString port}/";
+    readOnly = true;
+    description = ''
+      Where a browser on this machine finds the sites, each at
+      <address><name>/, for a program that opens one to be told rather
+      than to write the server's name and port a second time.
+    '';
+  };
 
   options.jitsusama.local-sites.feeds = lib.mkOption {
     type = lib.types.attrsOf feed;
