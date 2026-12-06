@@ -13766,6 +13766,68 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_home_end_tells_a_room_no_stub_of_a_machine_the_room_links_itself() {
+        // Proves a home node's link to a room ends the stub it told of
+        // a session whose machine the room says it links itself, and
+        // tells it again once the room says it links that machine no
+        // longer: two rooms that link each other heard of each other's
+        // sessions twice, from the room and from home. A machine with
+        // more sessions than one worker tells another whole keeps its
+        // stubs, since the room may be told fewer of them over its own
+        // link than home tells it, and other ones.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        skiff.mark_worker("wren", true);
+        skiff.mark_worker("tern", true);
+        let seat = |session: &str| json!({"session": session, "addresses": [], "groups": []});
+        skiff
+            .put_presence("tern01", "tern", &seat("tern01"))
+            .expect("tern's session kept");
+        for nth in 0..=stubs::MOST_FROM {
+            let session = format!("wren{nth:03}");
+            skiff
+                .put_presence(&session, "wren", &seat(&session))
+                .expect("wren's session kept");
+        }
+        let (_skiff_end, far_reading, mut far_writing) = home_over(skiff.clone(), true, dir.path());
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("kestrel").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+            ],
+        )
+        .await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let mut heard = heard_until(&mut lines, |frame| presence_of(frame, "wren063")).await;
+        // Kestrel's machine as the wire says it, so this reads against
+        // a build that doesn't know the word.
+        let linking = |links: &[&str]| {
+            let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
+            let mut machine = serde_json::to_value(kestrel).expect("a machine says itself");
+            machine["links"] = json!(links);
+            serde_json::from_value::<Frame>(json!({"Machine": machine})).expect("a frame")
+        };
+        let ended =
+            |frame: &Frame| matches!(frame, Frame::Ended { session } if session == "tern01");
+
+        says(&mut far_writing, &[linking(&["tern", "wren"])]).await;
+        heard.extend(heard_until(&mut lines, ended).await);
+        says(&mut far_writing, &[linking(&["wren"])]).await;
+        heard.extend(heard_until(&mut lines, |frame| presence_of(frame, "tern01")).await);
+
+        let of_wren = |frame: &&Frame| matches!(frame, Frame::Ended { session } if session.starts_with("wren"));
+        assert_eq!(
+            heard.iter().filter(of_wren).count(),
+            0,
+            "a machine with more sessions than are told whole keeps its stubs: {heard:?}"
+        );
+    }
+
+    #[tokio::test]
     async fn a_home_end_tells_a_peer_of_a_workers_session_until_it_ends() {
         // Proves a home node's link to a peer carries a stub of a session
         // living on a worker, cut to who it is and holding no lease, and
