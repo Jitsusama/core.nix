@@ -10454,7 +10454,11 @@ scratch for the two, the node keeps the one below the same, so the
 launcher's account enters it: only one the node's account owns that
 is of that group, where that account is of the group itself,
 whenever it was made and however it was kept before, and by the
-folder it opened, never by its path. A folder another account owns,
+folder it opened, never by its path. The `tmp` is kept so only where
+it holds nothing, as one the node made does: an account of the group
+may rename what a shared quest's folder holds, so another of the
+node's own closed folders can stand at that name, and what one holds
+stays the node's alone. A folder another account owns,
 one of another group, and one below a folder kept any other way, a
 wider one among them, are left as they are, nothing is logged of
 it, and a launcher that can't enter what was left is refused as

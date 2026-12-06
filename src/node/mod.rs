@@ -755,9 +755,12 @@ fn begins_nowhere(from: &str, why: Option<&str>) -> String {
 /// opened and never by its path: a machine whose launcher runs a
 /// command as another account keeps its scratch so for the two, and
 /// what the node made there for itself alone that account couldn't
-/// enter. The path is handed on, not the folder held, so a session of
-/// that quest, which may write there, can still change it before the
-/// run reads it.
+/// enter. The `tmp` is so kept only where it holds nothing
+/// ([`holds_nothing`]), as one the node made does: an account of the
+/// group may rename what a shared quest's folder holds, and so stand
+/// another of this account's closed folders at that name. The path is
+/// handed on, not the folder held, so a session of that quest, which
+/// may write there, can still change it before the run reads it.
 fn temporary_of(scratch: &Path, quest: &str) -> Result<PathBuf, String> {
     use rustix::fs::{Mode, OFlags};
     use rustix::io::Errno;
@@ -768,7 +771,7 @@ fn temporary_of(scratch: &Path, quest: &str) -> Result<PathBuf, String> {
     let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
     let mut folder =
         rustix::fs::open(scratch, flags, Mode::empty()).map_err(|error| unmade(&error))?;
-    for name in [quest, "tmp"] {
+    for (name, emptied) in [(quest, false), ("tmp", true)] {
         let shared = shared_with(&folder);
         match rustix::fs::mkdirat(&folder, name, Mode::from_raw_mode(0o700)) {
             Ok(()) | Err(Errno::EXIST) => {}
@@ -776,7 +779,7 @@ fn temporary_of(scratch: &Path, quest: &str) -> Result<PathBuf, String> {
         }
         folder = rustix::fs::openat(&folder, name, flags | OFlags::NOFOLLOW, Mode::empty())
             .map_err(|error| format!("{shown} is no folder of its own: {error}"))?;
-        if let Some(group) = shared {
+        if let Some(group) = shared.filter(|_| !emptied || holds_nothing(&folder)) {
             opened_to(&folder, group).map_err(|error| {
                 format!(
                     "{shown} couldn't be opened to the group its scratch is shared with: {error}"
@@ -821,6 +824,18 @@ fn opened_to(folder: &impl std::os::fd::AsFd, group: u32) -> rustix::io::Result<
         return Ok(());
     }
     rustix::fs::fchmod(folder, SHARED)
+}
+
+/// Whether `folder` holds nothing, read through the folder opened;
+/// one that can't be read holds something, so it is left as it is.
+/// A folder the node made for a run and kept to itself holds nothing,
+/// no other account having entered it, so only such a one is opened
+/// at a name another account may stand a folder at.
+fn holds_nothing(folder: &impl std::os::fd::AsFd) -> bool {
+    let unheld = |entry: rustix::io::Result<rustix::fs::DirEntry>| {
+        entry.is_ok_and(|entry| matches!(entry.file_name().to_bytes(), b"." | b".."))
+    };
+    rustix::fs::Dir::read_from(folder).is_ok_and(|mut held| held.all(unheld))
 }
 
 /// Whether this account is of `group`, by the group it acts as or one
