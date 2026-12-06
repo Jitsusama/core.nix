@@ -41,7 +41,7 @@ use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{self, ErrorKind, Read as _};
-use std::os::unix::fs::MetadataExt;
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
@@ -171,6 +171,16 @@ enum Got {
 /// Why a file that isn't the one found at its path is left out.
 const CHANGED: &str = "it was changed for another as it was read";
 
+/// The flag a file is opened with so the open waits on nothing: a pipe
+/// put at its path since the look opens at once with it, where it would
+/// wait for a writer without, and reading a plain file is the same
+/// either way. The kernel's `O_NONBLOCK`, by its number on each system
+/// this is built for, as the crate links no libc to name it.
+#[cfg(target_os = "macos")]
+const UNWAITING: i32 = 0x0004;
+#[cfg(not(target_os = "macos"))]
+const UNWAITING: i32 = 0o4000;
+
 /// The text of the file at `path`, found there by a `look` and read as
 /// [`as_found`] reads it. A writer that replaces a file by writing
 /// beside it and renaming puts another in its place between the look
@@ -189,9 +199,9 @@ fn text(path: &Path, look: impl Fn() -> io::Result<fs::Metadata>, most: u64) -> 
 /// and what was opened is held to what was found, so a file changed
 /// for another between the look and the read is left out, and one that
 /// grew is never read whole. A file changed for a pipe in that instant
-/// is still waited on, in the open itself: only a writer in the quest's
-/// own folder can time that, and no reader here opens with a flag that
-/// wouldn't wait.
+/// is left out the same way and not waited on: the open is given
+/// [`UNWAITING`], so a writer in the quest's own folder can't hold a
+/// reader here until its unit's time is up.
 fn as_found(path: &Path, found: io::Result<fs::Metadata>, most: u64) -> Got {
     let absent =
         |err: &io::Error| matches!(err.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory);
@@ -207,7 +217,9 @@ fn as_found(path: &Path, found: io::Result<fs::Metadata>, most: u64) -> Got {
     if found.len() > most {
         return Got::Left(past);
     }
-    let read = fs::File::open(path).and_then(|file| {
+    let mut open = fs::OpenOptions::new();
+    open.read(true).custom_flags(UNWAITING);
+    let read = open.open(path).and_then(|file| {
         let opened = file.metadata()?;
         if (opened.dev(), opened.ino()) != (found.dev(), found.ino()) {
             return Err(io::Error::other(CHANGED));
@@ -232,6 +244,10 @@ fn as_found(path: &Path, found: io::Result<fs::Metadata>, most: u64) -> Got {
 /// `folder`, in the order of their names, and what to say where they
 /// can't be listed. Only a file named as one is taken, in a folder that
 /// is one and no link to one; a quest with no such folder keeps none.
+/// A machine's file named otherwise, or gone between this listing and
+/// its read, keeps its word from the record with nothing said and the
+/// record not marked short: neither can be told here from a folder that
+/// never held it.
 fn beside(folder: &Path) -> (Vec<PathBuf>, Option<String>) {
     let attachments = folder.join(ATTACHMENTS);
     let unlisted = |why: &str| {

@@ -51,10 +51,11 @@
 
 use std::ffi::OsString;
 use std::fmt;
+use std::io;
 use std::os::unix::fs::MetadataExt;
 use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
-use std::process::{Command, ExitStatus, Output};
+use std::process::{Command, ExitStatus, Output, Stdio};
 
 /// What each ask and each start of the manager runs under: stopped
 /// after five seconds and killed two later, as a send's start is
@@ -91,6 +92,31 @@ const SYSTEMD_RUN: [&str; 1] = ["/nonexistent/systemd-run"];
 const STOPPED: i32 = 124;
 const KILLED: i32 = 9;
 
+/// How `timeout` ends when it ran nothing: by the first where its own
+/// fork failed, and by the second where it found the program and
+/// couldn't run it. GNU timeout 9.12 did on 6 December, the first
+/// under a limit of one process, saying "fork system call failed:
+/// Resource temporarily unavailable". The second it gave for a
+/// program its asker may not run and for one named through a file,
+/// which stand, and gives for one the machine had no memory to run,
+/// which passes. Only its words tell those apart, in whatever
+/// language its shell speaks, so merge-net tries the program itself
+/// (`found`): one it may not run either stands, and is the refusal
+/// the same want is one fork up (`unrun`). Anything else is held as
+/// what passes is, one named through a file among them, as it is one
+/// fork up: its asker is told to ask again, where one refused for a
+/// want that passed lost its place. Held whatever it was, a shell
+/// that may never run
+/// `systemctl` was told to ask again at every ask, with nothing to
+/// end it, where it has always run its own. A program that isn't
+/// there ends it 127, which stands and stays a refusal. A
+/// `systemctl` that ended by one of these itself would be read so
+/// too: systemd 262's manual gives it the codes 0 to 4, and a
+/// `systemd-run` that waits on no unit, as none here does, its own
+/// failure alone.
+const UNFORKED: i32 = 125;
+const FOUND_UNRUN: i32 = 126;
+
 /// How much of a refusal is said on.
 const SAID_AT_MOST: usize = 300;
 
@@ -109,43 +135,57 @@ const SAID_AT_MOST: usize = 300;
 const CARRIED: [&str; 3] = ["NIX_REMOTE", "GIT_CONFIG_GLOBAL", "TMPDIR"];
 
 /// How an ask or a start of the manager that didn't end well ended,
-/// with what is said of it. The two are kept apart because they mean
+/// with what is said of it. They are kept apart because they mean
 /// different things of the unit asked of: a refusal is the manager's
 /// or the door's own answer, and silence is no answer at all, after
-/// which a start may yet be taken and a unit may well go.
+/// which a start may yet be taken and a unit may well go. A unit
+/// still stopping is an answer that passes by itself: no start of it
+/// is taken until it has gone, and one is then.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Failed {
     /// It was refused, or couldn't be made.
     Refused(String),
-    /// It was stopped at its bound, having given no answer.
+    /// It gave no answer: stopped at its bound, or never asked at
+    /// all, its program kept from running by a want that passes or
+    /// may, whether the program is the bound or what the bound runs.
     Silent(String),
+    /// The unit was shown still stopping, so no start of it was made
+    /// or taken.
+    Stopping(String),
 }
+
+/// What a silence says of the manager: true of one stopped at its
+/// bound and of one whose program never ran, which asked nothing.
+pub const UNHEARD: &str = "the user's manager gave no answer or was asked nothing";
 
 impl Failed {
     /// What it says of the manager, for an asker that then knows
-    /// nothing of a unit: silence is the manager's, and may pass, where
-    /// a refusal by every door is the asker's shell's, and stands for
-    /// as long as that shell is the one asking.
+    /// nothing of a unit: silence is the manager's or the machine's,
+    /// and may pass, as a unit's stopping does, where a refusal by
+    /// every door is the asker's shell's, and stands for as long as
+    /// that shell is the one asking. Which silence it was is in its
+    /// own words, said beside this wherever an asker is told.
     pub fn of_the_manager(&self) -> &'static str {
         match self {
             Self::Refused(_) => "no door reached the user's manager from this shell",
-            Self::Silent(_) => "the user's manager gave no answer",
+            Self::Silent(_) => UNHEARD,
+            Self::Stopping(_) => "the user's manager showed the unit still stopping",
         }
     }
 
-    /// What its asker does about it: asking again ends a silence, and
-    /// never a refusal.
+    /// What its asker does about it: asking again ends a silence and
+    /// finds a unit that was stopping gone, and never ends a refusal.
     pub fn step(&self) -> &'static str {
         match self {
             Self::Refused(_) => "ask merge-net ready from a shell that reaches the user's manager",
-            Self::Silent(_) => "ask merge-net ready again",
+            Self::Silent(_) | Self::Stopping(_) => "ask merge-net ready again",
         }
     }
 }
 
 impl fmt::Display for Failed {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let (Self::Refused(said) | Self::Silent(said)) = self;
+        let (Self::Refused(said) | Self::Silent(said) | Self::Stopping(said)) = self;
         f.write_str(said)
     }
 }
@@ -261,8 +301,15 @@ impl Manager<'_> {
             Ok(status) if cut_off(status) => Err(Failed::Silent(format!(
                 "{asked} gave no answer in time and was stopped"
             ))),
-            Ok(_) => Err(Failed::Refused(format!("{asked} was refused"))),
-            Err(why) => Err(Failed::Refused(format!("{asked} couldn't be run: {why}"))),
+            Ok(status) => Err(found(
+                self.systemd_run,
+                status,
+                never_run(&asked, status).map_or_else(
+                    || Failed::Refused(format!("{asked} was refused")),
+                    Failed::Silent,
+                ),
+            )),
+            Err(why) => Err(unrun(&asked, &why)),
         }
     }
 }
@@ -314,11 +361,11 @@ impl Door {
             .args(self.words())
             .args(arguments)
             .output()
-            .map_err(|why| Failed::Refused(format!("{asked} couldn't be run: {why}")))?;
+            .map_err(|why| unrun(&asked, &why))?;
         if said.status.success() {
             Ok(String::from_utf8_lossy(&said.stdout).into_owned())
         } else {
-            Err(refusal(&asked, &said))
+            Err(found(systemctl, said.status, refusal(&asked, &said)))
         }
     }
 
@@ -346,13 +393,93 @@ impl Door {
 /// gave no answer where `timeout` stopped it, else the last line of its
 /// standard error, without control characters and cut short, as words
 /// from another program are wherever a session told to act reads them.
+/// That line is `timeout`'s own where it ran nothing, and is then a
+/// silence's and no refusal's, said after how the ask ended, so what
+/// another program said follows merge-net's own words.
 fn refusal(asked: &str, said: &Output) -> Failed {
     if cut_off(said.status) {
         return Failed::Silent(format!("{asked} gave no answer in time and was stopped"));
     }
     let stderr = String::from_utf8_lossy(&said.stderr);
     let last = stderr.lines().rev().find(|line| !line.trim().is_empty());
-    Failed::Refused(last.map_or_else(|| format!("{asked} ended badly and said nothing"), said_on))
+    match never_run(asked, said.status) {
+        Some(unsaid) => Failed::Silent(match last {
+            Some(last) => format!("{unsaid}: {}", said_on(last)),
+            None => unsaid,
+        }),
+        None => Failed::Refused(
+            last.map_or_else(|| format!("{asked} ended badly and said nothing"), said_on),
+        ),
+    }
+}
+
+/// What is said of `asked` where it ended as `timeout` does when it
+/// ran nothing, and nothing where it ended any other way.
+fn never_run(asked: &str, status: ExitStatus) -> Option<String> {
+    let code = status.code()?;
+    matches!(code, UNFORKED | FOUND_UNRUN)
+        .then(|| format!("{asked} ended {code}, its program never run"))
+}
+
+/// How an ask or a start of `program` failed that ended as `ended`
+/// under its bound, which read from that ending alone is `failed`.
+/// Where the bound found the program and couldn't run it, merge-net
+/// tries it itself, under no bound: one it doesn't find or may not
+/// run stands for as long as this shell is the one asking, and is
+/// the refusal `unrun` makes of it, so its asker is told the step
+/// that ends it and runs its own as it always has. Any other want,
+/// and a program that does start, leaves what the bound's ending
+/// said, a silence: the want that kept it from running has passed,
+/// or may.
+fn found(program: &[&str], ended: ExitStatus, failed: Failed) -> Failed {
+    if ended.code() != Some(FOUND_UNRUN) {
+        return failed;
+    }
+    match tried(program).map_err(|why| unrun(&program.join(" "), &why)) {
+        Err(refused @ Failed::Refused(_)) => refused,
+        _ => failed,
+    }
+}
+
+/// Start `program` under no bound, asked only its version, and end
+/// it at once. Whether it can be started is all that is wanted, and
+/// the start alone says so: nothing it does is waited on, so a
+/// program that hangs holds no asker here.
+///
+/// # Errors
+///
+/// Where it couldn't be started, with why.
+fn tried(program: &[&str]) -> io::Result<()> {
+    let Some(mut asked) = run_as(&[], program) else {
+        return Ok(());
+    };
+    let mut started = asked
+        .arg("--version")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()?;
+    // It started, which is the answer. Ending it fails only where it
+    // has ended already, and it is waited on so none is left behind.
+    let _ = started.kill();
+    let _ = started.wait();
+    Ok(())
+}
+
+/// How an ask or a start failed whose program, `asked`, couldn't be
+/// run, for `why`. Nothing was asked of any door, so it is no door's
+/// refusal. A program that isn't there, or that the asker may not
+/// run, stands for as long as that shell is the one asking, and is
+/// told as its refusal. Any other want passes, as a fork that fails
+/// on a loaded machine does: told as the shell's standing state, it
+/// sent a head behind main to rebase and a rider to another shell,
+/// where asking again would have ended it. That is a silence.
+fn unrun(asked: &str, why: &io::Error) -> Failed {
+    let said = format!("{asked} couldn't be run: {why}");
+    match why.kind() {
+        io::ErrorKind::NotFound | io::ErrorKind::PermissionDenied => Failed::Refused(said),
+        _ => Failed::Silent(said),
+    }
 }
 
 /// Whether what ended so was stopped by `timeout` at its bound.

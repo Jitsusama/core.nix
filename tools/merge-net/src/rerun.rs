@@ -353,7 +353,10 @@ fn offer_with(asked: &Asked, manager: &Manager) -> Option<String> {
             eprintln!("merge-net: {why}");
             None
         }
-        Err(Failed::Silent(said)) => Some(unheard(&unit, &said)),
+        // `begun` says a unit of its own still stopping as the
+        // refusal it gets. Were it ever given as itself, the asker
+        // starts no run beside it, as under a silence.
+        Err(Failed::Silent(said) | Failed::Stopping(said)) => Some(unheard(&unit, &said)),
     }
 }
 
@@ -363,9 +366,10 @@ fn offer_with(asked: &Asked, manager: &Manager) -> Option<String> {
 /// taken, so the asker starts none beside it and asks again.
 fn unheard(unit: &str, said: &str) -> String {
     format!(
-        "the user's manager gave no answer, so whether merge-net's own run of changed-checks \
-         goes in this tree, as {unit}, isn't known ({said}): start no run here and change \
-         nothing in this tree; ask merge-net ready again"
+        "{}, so whether merge-net's own run of changed-checks goes in this tree, as {unit}, \
+         isn't known ({said}): start no run here and change nothing in this tree; ask \
+         merge-net ready again",
+        crate::train::manager::UNHEARD
     )
 }
 
@@ -989,6 +993,53 @@ mod tests {
             (said, stand_ins.heard().len()),
             (None, 0),
             "an asker no door answers wasn't left to run the change itself"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    // A shell that finds `systemctl` and may not run it is such a
+    // shell under the bound each ask runs in, where `timeout` ends 126
+    // at every ask: read as a silence, the asker was told to start no
+    // run and ask again, with nothing that ends it. It is left the
+    // change to run. A bound that ended so over a program merge-net
+    // can start met a want that passes, and its asker asks again.
+    #[test]
+    fn an_asker_that_may_not_run_systemctl_under_its_bound_runs_the_change_itself() {
+        let root = state("may-not-run");
+        let asked = Asked {
+            root: &root,
+            folder: Path::new("/trees/a-tree"),
+            commit: "c1",
+            gates: &[],
+            head: "c1",
+            clean: true,
+        };
+        let found = format!("{}-systemctl", root.display());
+        std::fs::write(&found, "").unwrap();
+        let may_not = Manager {
+            within: &["timeout", "-k", "1", "3"],
+            stops_within: &[],
+            systemctl: &[&found],
+            systemd_run: &[&found],
+            user: Some("1001".to_owned()),
+            named: nothing,
+        };
+        let said = offer_with(&asked, &may_not);
+        std::fs::remove_file(&found).unwrap();
+        assert_eq!(
+            said, None,
+            "an asker that may not run systemctl wasn't left to run the change itself"
+        );
+        let stand_ins = StandIns::new("rerun-no-memory", "plain");
+        let script = "echo 'timeout: Cannot allocate memory' >&2; exit 126";
+        let bound = ["/bin/sh", "-c", script, "timeout"];
+        let said = stand_ins.within(&bound, nothing, |manager| offer_with(&asked, manager));
+        let its_words = "ended 126, its program never run: timeout: Cannot allocate memory)";
+        assert!(
+            told_to_ask_again(said.as_deref())
+                && said.as_deref().is_some_and(|said| said.contains(its_words)),
+            "an asker whose bound ran nothing for a want that passes wasn't told to ask \
+             again, and why: {said:?}"
         );
         let _ = std::fs::remove_dir_all(&root);
     }

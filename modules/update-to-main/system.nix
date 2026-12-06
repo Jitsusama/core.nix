@@ -263,7 +263,8 @@ in
               default = false;
               description = ''
                 Whether it refuses nothing, and only a switch the follower
-                asked for waits on it once built, for an hour at most, such
+                asked for waits on it once built, for an hour at most, or
+                the longest followerWaitsAtMost when that's longer, such
                 as someone at the machine: that's no reason to refuse an ask
                 they made themselves, nor to build nothing ahead.
               '';
@@ -276,7 +277,8 @@ in
                 How many seconds at most a switch the follower asked for
                 waits on it, after which it holds the switch no longer,
                 though what else the follower waits on still does. With
-                none, it waits the whole hour. A switch a person asked for
+                none, it waits the whole hour, or as long as the longest
+                another check sets. A switch a person asked for
                 waits on it as long, when every ask waits on it.
               '';
             };

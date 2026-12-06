@@ -13,24 +13,14 @@ use std::fs;
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use daemon_client::{Client, Daemon};
 use serde_json::{Value, json};
 
-struct Running {
-    child: Child,
-    verdicts: PathBuf,
-}
-
-impl Drop for Running {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
-}
+mod common;
+use common::{Running, command, state, to_dos, until, written};
 
 /// Starts the daemon over `dir`, whose `root/proc/stat` says the boot,
 /// asking no user manager for a session's environment.
@@ -48,25 +38,6 @@ fn start_with(dir: &Path, systemctl: &Path) -> Running {
     }
 }
 
-/// The daemon over `dir`, whose `root/proc/stat` says the boot.
-fn command(dir: &Path, systemctl: &Path) -> Command {
-    let root = dir.join("root");
-    fs::create_dir_all(root.join("proc")).unwrap();
-    fs::write(root.join("proc/stat"), "cpu 1\nbtime 1794200000\n").unwrap();
-    fs::create_dir_all(dir.join("waiting")).unwrap();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_to-do"));
-    command
-        .arg(dir.join("waiting"))
-        .arg(dir.join("verdicts.json"))
-        .arg(dir.join("signins"))
-        .arg(dir.join("core.git"))
-        .args(["--follower", "none", "--root"])
-        .arg(&root)
-        .arg("--systemctl")
-        .arg(systemctl);
-    command
-}
-
 /// The daemon over `dir`, serving its socket, with the harness's looks
 /// and the shell's word of Joel's beside it.
 fn served(dir: PathBuf) -> Daemon {
@@ -82,14 +53,6 @@ fn served(dir: PathBuf) -> Daemon {
         .arg("--words")
         .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/words.json"));
     Daemon::start(&mut command, socket, dir)
-}
-
-/// Writes a file whole, under another name, then renames it, as the
-/// harness and the shell write theirs.
-fn written(path: &Path, text: &str) {
-    let writing = path.with_extension("writing");
-    fs::write(&writing, text).unwrap();
-    fs::rename(writing, path).unwrap();
 }
 
 /// What a watch holds once `wanted` holds of it, taking in each line the
@@ -127,22 +90,6 @@ fn take(held: &mut BTreeMap<String, Value>, said: &Value) {
     }
 }
 
-/// Writes `quest`'s file of `items`, each owned by a session outside
-/// every sandbox, as `mesh_wait` says one, unless it names its own owner.
-fn to_dos(dir: &Path, quest: &str, items: &str) {
-    let mut items: Vec<Value> = serde_json::from_str(&format!("[{items}]")).unwrap();
-    for item in &mut items {
-        if item.get("owner").is_none() {
-            item["owner"] = json!({"sandbox": "none"});
-        }
-    }
-    let file = dir.join("waiting").join(format!("{quest}.json"));
-    written(
-        &file,
-        &json!({"v": 2, "quest": quest, "items": items}).to_string(),
-    );
-}
-
 /// The shell on PATH, which runs a stand-in's script.
 fn shell() -> PathBuf {
     std::env::split_paths(&std::env::var_os("PATH").unwrap())
@@ -161,25 +108,6 @@ fn runnable(path: &Path, text: &str) {
         .open(path)
         .unwrap();
     file.write_all(text.as_bytes()).unwrap();
-}
-
-/// The verdicts once `wanted` holds of them, within five seconds.
-fn until(running: &Running, wanted: impl Fn(&Value) -> bool) -> Value {
-    let deadline = Instant::now() + Duration::from_secs(5);
-    loop {
-        let read = fs::read_to_string(&running.verdicts)
-            .ok()
-            .and_then(|text| serde_json::from_str::<Value>(&text).ok());
-        if let Some(read) = read.as_ref().filter(|r| wanted(r)) {
-            return read.clone();
-        }
-        assert!(Instant::now() < deadline, "never so: {read:?}");
-        thread::sleep(Duration::from_millis(50));
-    }
-}
-
-fn state<'a>(verdicts: &'a Value, key: &str) -> Option<&'a str> {
-    verdicts["items"][key]["state"].as_str()
 }
 
 #[test]

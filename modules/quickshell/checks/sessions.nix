@@ -40,7 +40,8 @@ let
   };
   # A case of a monitor coming and going, run under Quickshell as `name` with
   # niri stood in, beside Sessions.qml, the stand-ins above and the screens
-  # both such cases give niri (modules/quickshell/tests/screens-cases.js).
+  # and walks such cases share (modules/quickshell/tests/screens-cases.js).
+  # A walk looks for each session's folder with sh, as on Joel's desktop.
   screensCase =
     name: case:
     # Kept in Nix because each line copies a file Nix gives it beside the
@@ -63,6 +64,7 @@ let
       cp ${reopenStandIns.quiet} Quiet.qml
       cp ${away} Away.qml
       cp ${reopenStandIns.notices} Notices.qml
+      export PATH=${lib.makeBinPath [ pkgs.bash ]}:$PATH
       export XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
       mkdir -m 700 $XDG_RUNTIME_DIR $XDG_RUNTIME_DIR/mycelium
       export FONTCONFIG_FILE=${noFonts}
@@ -544,9 +546,14 @@ in
   a-screen-niri-is-late-to-name-takes-its-workspaces-back = screensCase "a-screen-niri-is-late-to-name-takes-its-workspaces-back" ../tests/sessions-screen-comes-home.qml;
 
   # The sessions reopened while the monitor was gone go back to it, each move
-  # waited for while niri hasn't carried it out, and the focus a move took given
-  # back to the window Joel began in
+  # waited for while niri hasn't carried it out
   # (modules/quickshell/tests/sessions-reopen-waits-for-niri.qml), with niri
   # stood in.
-  a-reopened-session-waits-for-niri-and-gives-back-the-focus = screensCase "a-reopened-session-waits-for-niri-and-gives-back-the-focus" ../tests/sessions-reopen-waits-for-niri.qml;
+  a-reopened-session-waits-for-niri-to-move-it = screensCase "a-reopened-session-waits-for-niri-to-move-it" ../tests/sessions-reopen-waits-for-niri.qml;
+
+  # While such a move is waited for, the focus the walk took is given back to
+  # the window Joel is in, and only the focus it took
+  # (modules/quickshell/tests/sessions-reopen-gives-back.qml), with niri stood
+  # in.
+  a-reopen-gives-back-only-the-focus-it-took = screensCase "a-reopen-gives-back-only-the-focus-it-took" ../tests/sessions-reopen-gives-back.qml;
 }

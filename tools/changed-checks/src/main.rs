@@ -442,11 +442,18 @@ fn compare(
     }
     let _gating = gating::held(&gating::lock());
     eprintln!("comparing {system}'s checks at {short} with the working tree");
+    // A working tree git calls clean is its commit, whose derivations never
+    // change, so they're kept by it as a base's are, and a run again on the
+    // same commit, or one whose commit is a base kept already, evaluates
+    // nothing.
+    let commit = clean_commit()?;
+    let compared = commit.as_deref();
+    let tree = &Working::of(flake, root, compared);
     // What each check read at the newest head of main recorded, the base or
     // one it came after, spares evaluating at the base and in the tree each
     // check neither change reaches (`alone.rs`).
     let recorded = alone::recorded(root, base, system);
-    alone::note(root, base, recorded.as_ref(), noted);
+    alone::note(root, (base, compared), recorded.as_ref(), noted);
     let began = std::time::Instant::now();
     let before = by_tree::kept(root, base, system, || {
         match alone::past(root, base, system, recorded.as_ref(), noted) {
@@ -455,21 +462,10 @@ fn compare(
         }
     })?;
     noted.phase("base", began.elapsed());
-    // A working tree git calls clean is its commit, whose derivations never
-    // change, so they're kept by it as a base's are, and a run again on the
-    // same commit, or one whose commit is a base kept already, evaluates
-    // nothing.
-    let commit = clean_commit()?;
-    // The tree as the run compares it, for what is built once more.
-    let at = commit.as_deref();
-    let passed = passed_at(at);
+    let passed = passed_at(compared);
     let unbuilt = |comparison: &checks::Comparison| {
-        unpassed(
-            &comparison.to_build(options.vm),
-            &passed,
-            commit.as_deref(),
-            options.build,
-        )
+        let moved = comparison.to_build(options.vm);
+        unpassed(&moved, &passed, compared, options.build)
     };
     // A run that builds no VM test, as the gate before a merge, builds what
     // the ordinary checks moved while it evaluates the VM tests, rather than
@@ -487,8 +483,7 @@ fn compare(
         // first VM test, while gates beside them evaluated 100 to 600.
         let mut evaluate = || -> Result<Derivations, String> {
             let mut evaluation = Run::evaluating("tree");
-            let (mut after, vm) =
-                ordinarily(flake, root, system, recorded.as_ref(), &mut evaluation)?;
+            let (mut after, vm) = ordinarily(tree, system, recorded.as_ref(), &mut evaluation)?;
             if beside {
                 let moved = checks::compare(&before, &after);
                 let targets = if moved.broken.is_empty() {
@@ -498,11 +493,12 @@ fn compare(
                 };
                 building = Some((!targets.is_empty()).then(|| {
                     let derivations = after.clone();
-                    scope.spawn(move || built(flake, at, system, held, &targets, &derivations))
+                    scope
+                        .spawn(move || built(flake, compared, system, held, &targets, &derivations))
                 }));
             }
-            let (judged, at) = ((&before, recorded.as_ref()), (base, system));
-            after.extend(vm_tests(flake, root, at, judged, vm, &mut evaluation)?);
+            let (judged, of) = ((&before, recorded.as_ref()), (base, system));
+            after.extend(vm_tests(tree, of, judged, vm, &mut evaluation)?);
             noted.evaluated(evaluation);
             Ok(after)
         };
@@ -535,7 +531,7 @@ fn compare(
                 None
             } else {
                 say_vm_tests(&targets);
-                Some(built(flake, at, system, held, &targets, &after)?)
+                Some(built(flake, compared, system, held, &targets, &after)?)
             }
         }
         None => None,
@@ -555,23 +551,72 @@ fn compare(
     })
 }
 
+/// The working side of a comparison: the tree at `root`, the commit it
+/// was when the run began, where git called it clean, and the flake Nix
+/// evaluates it as.
+///
+/// A tree that is its commit is evaluated at that commit, as the base
+/// is at its own. The commit was read once and the tree then evaluated
+/// as it stood, a chunk at a time over minutes: a file saved or a
+/// commit made meanwhile gave later chunks another tree's derivations,
+/// which were kept by the commit, built beside flake words of the
+/// commit and sent to a lent builder under its name. Read at the
+/// commit, what is evaluated, what each flake word builds, what is
+/// kept and what a builder is sent all name one tree, whatever the
+/// checkout does while the run goes, and what the change reaches is
+/// asked of git to that commit too. A tree with changes no commit
+/// holds can only be read as it stands.
+struct Working<'a> {
+    root: &'a str,
+    commit: Option<&'a str>,
+    flake: String,
+}
+
+impl<'a> Working<'a> {
+    /// The tree at `root`, which `flake` names as it stands, at `commit`.
+    fn of(flake: &str, root: &'a str, commit: Option<&'a str>) -> Self {
+        let flake = commit.map_or_else(
+            || flake.to_owned(),
+            |commit| {
+                let short = commit.get(..12).unwrap_or(commit);
+                eprintln!(
+                    "changed-checks: the working tree is its commit, {short}, and is read at \
+                     it: what is saved or committed in the checkout while this run goes is no \
+                     part of it"
+                );
+                format!("{flake}?rev={commit}")
+            },
+        );
+        Self {
+            root,
+            commit,
+            flake,
+        }
+    }
+}
+
 /// Evaluate the tree's ordinary checks, giving the base's derivation to
 /// each its change reaches nothing of (`alone.rs`), and give them with the
 /// tree's VM tests by name.
 fn ordinarily(
-    flake: &str,
-    root: &str,
+    tree: &Working,
     system: &str,
     recorded: Option<&(String, Derivations)>,
     evaluation: &mut runs::Evaluation,
 ) -> Result<(Derivations, Vec<String>), String> {
+    let (flake, root) = (tree.flake.as_str(), tree.root);
     let named = names(flake, system)?;
     let (vm, ordinary): (Vec<String>, Vec<String>) = named
         .iter()
         .cloned()
         .partition(|name| checks::is_vm_test(name));
-    let (unreached, ordinary) =
-        alone::unreached(root, recorded, system, (ordinary, "other checks"));
+    let (unreached, ordinary) = alone::unreached(
+        root,
+        recorded,
+        tree.commit,
+        system,
+        (ordinary, "other checks"),
+    );
     let mut after = if ordinary.is_empty() {
         Derivations::new()
     } else {
@@ -587,17 +632,17 @@ fn ordinarily(
 /// of, as they read together (`reads.rs`) or as it read alone
 /// (`alone.rs`), the base's or the recorded head's, and the rest evaluated.
 fn vm_tests(
-    flake: &str,
-    root: &str,
+    tree: &Working,
     (base, system): (&str, &str),
     judged: (&Derivations, Option<&(String, Derivations)>),
     vm: Vec<String>,
     evaluation: &mut runs::Evaluation,
 ) -> Result<Derivations, String> {
-    if let Some(unread) = unread(root, base, system, judged, &vm) {
+    let (flake, root) = (tree.flake.as_str(), tree.root);
+    if let Some(unread) = unread(tree, base, system, judged, &vm) {
         return Ok(unread);
     }
-    let (mut after, left) = alone::unreached(root, judged.1, system, (vm, "VM tests"));
+    let (mut after, left) = alone::unreached(root, judged.1, tree.commit, system, (vm, "VM tests"));
     if !left.is_empty() {
         let mut tree = evaluated(flake, system, &left, evaluation)?;
         let asked: std::collections::BTreeSet<&String> = left.iter().collect();
@@ -610,15 +655,16 @@ fn vm_tests(
 /// The VM tests' derivations, `vm`, when the change reaches nothing they
 /// read at the base, or else at the head of main recorded before it.
 fn unread(
-    root: &str,
+    tree: &Working,
     base: &str,
     system: &str,
     (before, recorded): (&Derivations, Option<&(String, Derivations)>),
     vm: &[String],
 ) -> Option<Derivations> {
-    reads::unread(root, base, system, before, vm).or_else(|| {
+    let (root, to) = (tree.root, tree.commit);
+    reads::unread(root, (base, to), system, before, vm).or_else(|| {
         let (head, known) = recorded.filter(|(head, _)| head != base)?;
-        reads::unread(root, head, system, known, vm)
+        reads::unread(root, (head, to), system, known, vm)
     })
 }
 

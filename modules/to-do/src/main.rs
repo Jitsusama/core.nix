@@ -5,7 +5,17 @@
 //! the checks and hears the signals, and writes what it found to
 //! `mission/verdicts.json`, which it alone writes: the harness settles a
 //! to-do found done and marks one found ready, and For You, through the
-//! mycelium node, says each as it stands.
+//! mycelium node, says each as it stands. That file sits in a folder
+//! anything running as the account may write, a command inside the
+//! harness's sandbox too, and a file replaced whole can't be closed to
+//! one. So it keeps its verdicts in a folder of its own as well (OWN),
+//! which a sandbox can be given read-only, writes there first, and
+//! reads what was done from there alone as it starts, never from the
+//! file anything may write. While what goes by that folder's name is a
+//! link, it writes nothing there and takes nothing as done, and goes on
+//! judging, answering the shell and writing the file its readers read.
+//! Each of the two is written when it doesn't hold what was found, and
+//! one that couldn't be is said by itself and tried at the next tick.
 //!
 //! It holds what it found for the shell too, over a socket in the shell's
 //! daemon interface (daemon-serve, Joel's word answered by acts.rs),
@@ -15,10 +25,12 @@
 //! shell watching three folders; and each look done with as For You's
 //! History lists it, a row ready to draw (history.rs).
 //!
-//! Usage: `to-do WAITING VERDICTS SIGNINS CORE [--root DIR] [--follower
-//! UNIT] [--git GIT] [--journalctl JOURNALCTL] [--systemctl SYSTEMCTL]
-//! [--socket SOCKET [--looks LOOKS] [--settled SETTLED] [--words
-//! WORDS]]`. SOCKET is where it answers, none served without it; LOOKS
+//! Usage: `to-do WAITING VERDICTS SIGNINS CORE [--own OWN] [--root DIR]
+//! [--follower UNIT] [--git GIT] [--journalctl JOURNALCTL] [--systemctl
+//! SYSTEMCTL] [--socket SOCKET [--looks LOOKS] [--settled SETTLED]
+//! [--words WORDS]]`. OWN is a folder it alone writes, its verdicts kept
+//! there as `verdicts.json` beside VERDICTS, none kept without it.
+//! SOCKET is where it answers, none served without it; LOOKS
 //! the harness's folder of looks, each of which it writes as Joel opens
 //! or clears it; SETTLED the file of Joel's word, which it writes as he
 //! says it; WORDS the launcher's words.json, each to-do
@@ -114,6 +126,8 @@ enum Woken {
 struct Paths {
     waiting: PathBuf,
     verdicts: PathBuf,
+    /// The folder it alone writes, where its verdicts are kept first.
+    own: Option<PathBuf>,
     signins: PathBuf,
     root: PathBuf,
     /// The harness's looks and the shell's settled.json, for the shell.
@@ -147,7 +161,11 @@ struct Daemon {
     fetching: bool,
     /// What was last found of each to-do, a done one kept as it was.
     found: BTreeMap<String, Verdict>,
+    /// What the file beside the to-dos last took, and what its own folder
+    /// did: each is written when it doesn't hold what is found, so a
+    /// fault at one never has the other written again.
     written: Option<String>,
+    kept: Option<String>,
     /// What says the user manager's environment at each check, if anything.
     systemctl: Option<PathBuf>,
     /// Where each check's run is told as it ends.
@@ -294,9 +312,19 @@ impl Daemon {
             | WatchMask::MOVED_FROM
             | WatchMask::ATTRIB
             | WatchMask::MASK_ADD;
+        // Its own folder, by whatever name the path reaches it, is never
+        // watched: what the daemon writes there would wake it to write.
+        let own = self
+            .paths
+            .own
+            .as_deref()
+            .and_then(|own| own.canonicalize().ok());
         let mut at = path.parent();
         while let Some(folder) = at {
             if folder.is_dir() {
+                if own.is_some() && folder.canonicalize().ok() == own {
+                    return None;
+                }
                 if !self.folders.contains_key(folder)
                     && let Ok(watch) = self.watches.add(folder, mask)
                     && !self.fixed.contains(&watch)
@@ -459,11 +487,28 @@ impl Daemon {
                 .is_some_and(|(key, _)| todos.iter().any(|t| t.key == key))
         });
         let text = verdicts::file(&found);
+        // Its own folder first, then the file every reader reads,
+        // whatever came of the first. One that couldn't be written is
+        // tried again at the next tick, whatever that finds.
+        if let Some(own) = self.paths.own.as_deref()
+            && self.kept.as_deref() != Some(text.as_str())
+        {
+            self.kept = match verdicts::write_own(own, &text) {
+                Ok(()) => Some(text.clone()),
+                Err(error) => {
+                    eprintln!("<3>the verdicts couldn't be written: {error}");
+                    None
+                }
+            };
+        }
         if self.written.as_deref() != Some(text.as_str()) {
-            match verdicts::write_whole(&self.paths.verdicts, &text) {
-                Ok(()) => self.written = Some(text),
-                Err(error) => eprintln!("<3>the verdicts couldn't be written: {error}"),
-            }
+            self.written = match verdicts::write_beside(&self.paths.verdicts, &text) {
+                Ok(()) => Some(text),
+                Err(error) => {
+                    eprintln!("<3>the verdicts couldn't be written: {error}");
+                    None
+                }
+            };
         }
         self.found = found;
         self.todos = todos;
@@ -672,10 +717,19 @@ fn run(
     if let Some(unit) = follower {
         follow_journal(tools.journalctl, unit, tell.clone());
     }
-    // What was found done before a restart stays done.
-    let found = fs::read_to_string(&paths.verdicts)
-        .map(|text| verdicts::done_in(&text))
-        .unwrap_or_default();
+    // What was found done before a restart stays done, but for a done
+    // from before its to-do was raised: that is of an earlier to-do of
+    // its name, as a folder left behind for a while holds. Judged here
+    // alone, so a done found in this run is never turned away. The
+    // harness always says when a to-do was raised; one that doesn't
+    // say keeps its done.
+    let mut found = verdicts::done_before(paths.own.as_deref(), &paths.verdicts);
+    for todo in todo::in_folder(&paths.waiting) {
+        let before = |raised| found.get(&todo.key).is_some_and(|v| v.at < raised);
+        if todo.raised.is_some_and(before) {
+            found.remove(&todo.key);
+        }
+    }
     let mut daemon = Daemon {
         paths,
         core: sources::Core {
@@ -694,6 +748,7 @@ fn run(
         fetching: false,
         found,
         written: None,
+        kept: None,
         systemctl: tools.systemctl,
         tell,
         todos: Vec::new(),
@@ -797,6 +852,10 @@ fn help() -> Help {
             "and the rest, as its unit runs it",
         )
         .option(
+            "--own OWN",
+            "a folder it alone writes, its verdicts kept there too",
+        )
+        .option(
             "--root DIR",
             "where the machine's files are read, / by default",
         )
@@ -837,6 +896,7 @@ fn serve(args: &[String]) -> Result<(), Failure> {
     let mut positional = Vec::new();
     let mut root = PathBuf::from("/");
     let mut socket = None;
+    let mut own = None;
     let mut looks = None;
     let mut settled = None;
     let mut words = None;
@@ -861,6 +921,7 @@ fn serve(args: &[String]) -> Result<(), Failure> {
                 follower = rest.next().filter(|u| *u != "none").cloned();
             }
             "--socket" => socket = rest.next().map(PathBuf::from),
+            "--own" => own = rest.next().map(PathBuf::from),
             "--looks" => looks = rest.next().map(PathBuf::from),
             "--settled" => settled = rest.next().map(PathBuf::from),
             "--words" => words = rest.next().map(PathBuf::from),
@@ -877,6 +938,7 @@ fn serve(args: &[String]) -> Result<(), Failure> {
     let paths = Paths {
         waiting: waiting.clone(),
         verdicts: verdicts.clone(),
+        own,
         signins: signins.clone(),
         root,
         // What only the shell is told of is read only where it's served.

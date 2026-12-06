@@ -54,6 +54,7 @@ let
           sparesSlices
           handsOver
           waitsWhile
+          away
           ;
       }
     )}"
@@ -138,6 +139,62 @@ in
         during one.
       '';
     };
+    away = lib.mkOption {
+      type = lib.types.nullOr (
+        lib.types.submodule {
+          options = {
+            mark = lib.mkOption {
+              type = lib.types.strMatching "[A-Za-z0-9._-]+";
+              example = "quickshell-away";
+              description = ''
+                The file in each account's runtime folder that says whether
+                anything was typed or moved lately, read only as a file and
+                not a link.
+              '';
+            };
+            says = lib.mkOption {
+              type = lib.types.strMatching "[A-Za-z0-9._-]+";
+              example = "away";
+              description = ''
+                The word the mark says once nothing is typed or moved, of
+                the characters the mark is read by.
+              '';
+            };
+            seconds = lib.mkOption {
+              type = lib.types.ints.between 1 999999999;
+              example = 600;
+              description = ''
+                How long the mark must have said it, by the time it was
+                written: the shell's says away ten minutes after the last
+                key, so 600 goes twenty minutes after it.
+              '';
+            };
+          };
+        }
+      );
+      default = null;
+      description = ''
+        A mark that lets a switch naming a unit it spares go with someone at
+        the machine, once the account of each unlocked session on the
+        screens has one saying its word for its seconds, with no swayidle
+        mark beside it, and none of waitsWhile's commands waits. The
+        shell's own idle (../quickshell/Away.qml) holds through a screen
+        kept awake, which logind's lock doesn't, so a person asleep with it
+        on is no longer read as there. Read only with enable set.
+      '';
+    };
+    waitsAtMost = lib.mkOption {
+      type = lib.types.ints.positive;
+      default = 45 * 60;
+      example = 3 * 60 * 60;
+      description = ''
+        Seconds a switch the follower asked for waits at most while someone
+        is at the machine, after which it goes once nothing else refuses it;
+        past the hour, the whole wait runs as long. A machine whose away
+        lets a spared switch go may wait longer for the rest. Read only
+        with enable set.
+      '';
+    };
   };
 
   config = {
@@ -193,12 +250,14 @@ in
       # shell writes in its quickshell-launcher file, and for no call. A
       # machine with no mark and no graphical session never waits. With
       # switchesWhileHere, a switch that restarts nothing the person sees
-      # doesn't wait for them at all.
+      # doesn't wait for them at all, one that does goes after away's
+      # seconds with no key or pointer when away is set, and the 45
+      # minutes are its waitsAtMost.
       {
         command = if whileHere.enable then readsWhatItRestarts else [ "${someoneIsHere}" ];
         why = "someone is at the machine";
         followerWaits = true;
-        followerWaitsAtMost = 45 * 60;
+        followerWaitsAtMost = if whileHere.enable then whileHere.waitsAtMost else 45 * 60;
         saysWhy = whileHere.enable;
       }
       # No ask waits on the launcher: a switch leaves the shell running, and

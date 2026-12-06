@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::io;
+use std::io::{self, Write};
 use std::path::Path;
 
 use serde_json::{Map, Value, json};
@@ -157,14 +157,129 @@ pub fn file(verdicts: &BTreeMap<String, Verdict>) -> String {
     json!({ "v": 1, "items": items }).to_string()
 }
 
-/// Writes `text` to `path` through a rename, so no reader sees half.
-pub fn write_whole(path: &Path, text: &str) -> io::Result<()> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
+/// The name the verdicts go by in the folder the daemon alone writes.
+const KEPT: &str = "verdicts.json";
+
+/// Makes `own`, the folder the daemon alone writes, and holds it to a
+/// folder that is no link, since a link leads where whatever made it
+/// may write. It is held so before each read and each write, since
+/// what goes by its name may change while the daemon runs.
+///
+/// # Errors
+///
+/// When it couldn't be made, or is a link.
+pub fn make_own(own: &Path) -> io::Result<()> {
+    fs::create_dir_all(own).map_err(|error| naming(own, &error))?;
+    let found = fs::symlink_metadata(own).map_err(|error| naming(own, &error))?;
+    if found.is_dir() {
+        return Ok(());
     }
-    let writing = path.with_extension("json.writing");
-    fs::write(&writing, text)?;
-    fs::rename(&writing, path)
+    Err(io::Error::new(
+        io::ErrorKind::InvalidInput,
+        format!(
+            "{}: a link, where a folder of its own is kept",
+            own.display()
+        ),
+    ))
+}
+
+/// What was found done before this start. With a folder of its own
+/// named, that folder alone says, and only by a file that is no link:
+/// the file beside the to-dos is never read, since anything running as
+/// the account may write it, so at the first start that names the
+/// folder nothing was done and each to-do is judged again. A folder
+/// that is a link, or couldn't be made, says nothing was done. With
+/// none named, the file beside the to-dos says.
+pub fn done_before(own: Option<&Path>, beside: &Path) -> BTreeMap<String, Verdict> {
+    let Some(own) = own else {
+        // Never written yet, as before the first to-do was judged: none done.
+        let text = fs::read_to_string(beside).unwrap_or_default();
+        return done_in(&text);
+    };
+    if let Err(error) = make_own(own) {
+        eprintln!("<3>{error}, so nothing is taken as done");
+        return BTreeMap::new();
+    }
+    let kept = own.join(KEPT);
+    match fs::symlink_metadata(&kept) {
+        Ok(found) if found.is_file() => {}
+        // Never kept there yet, as at the first start that names it.
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return BTreeMap::new(),
+        Ok(_) => {
+            eprintln!(
+                "<4>{}: no file of its own, so nothing is taken as done",
+                kept.display()
+            );
+            return BTreeMap::new();
+        }
+        Err(error) => {
+            eprintln!(
+                "<4>{}: {error}, so nothing is taken as done",
+                kept.display()
+            );
+            return BTreeMap::new();
+        }
+    }
+    match fs::read_to_string(&kept) {
+        Ok(text) => done_in(&text),
+        Err(error) => {
+            eprintln!(
+                "<4>{}: {error}, so nothing is taken as done",
+                kept.display()
+            );
+            BTreeMap::new()
+        }
+    }
+}
+
+/// Writes `text` in `own`, the folder the daemon alone writes, held
+/// to a folder that is no link at each write.
+///
+/// # Errors
+///
+/// When it couldn't be written, or its own folder is a link.
+pub fn write_own(own: &Path, text: &str) -> io::Result<()> {
+    make_own(own)?;
+    write_whole(&own.join(KEPT), text)
+}
+
+/// Writes `text` to `beside`, the file beside the to-dos that every
+/// reader knew first, making the folder that holds it.
+///
+/// # Errors
+///
+/// When it or its folder couldn't be written.
+pub fn write_beside(beside: &Path, text: &str) -> io::Result<()> {
+    if let Some(holder) = beside.parent() {
+        fs::create_dir_all(holder).map_err(|error| naming(holder, &error))?;
+    }
+    write_whole(beside, text)
+}
+
+/// Writes `text` to `path`, in a folder already there, through a file
+/// made anew and a rename, so no reader sees half and nothing left
+/// under the name it writes by, a link among it, is written through.
+/// A failure names the file, since the daemon writes two.
+fn write_whole(path: &Path, text: &str) -> io::Result<()> {
+    let written = || {
+        let writing = path.with_extension("json.writing");
+        match fs::remove_file(&writing) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&writing)?;
+        file.write_all(text.as_bytes())?;
+        fs::rename(&writing, path)
+    };
+    written().map_err(|error| naming(path, &error))
+}
+
+/// `error`, saying which path it was about.
+fn naming(path: &Path, error: &io::Error) -> io::Error {
+    io::Error::new(error.kind(), format!("{}: {error}", path.display()))
 }
 
 #[cfg(test)]
@@ -239,5 +354,147 @@ mod tests {
         assert_eq!(kept.keys().collect::<Vec<_>>(), ["Q:a"]);
         assert_eq!(kept["Q:a"], verdicts["Q:a"]);
         assert_eq!(done_in("not json"), BTreeMap::new());
+    }
+
+    /// A file of verdicts that says `key` done.
+    fn says_done(key: &str) -> String {
+        let mut verdicts = BTreeMap::new();
+        verdicts.insert(
+            key.to_owned(),
+            Verdict {
+                state: State::Done,
+                at: 1_794_200_000,
+                how: json!({"by": "check"}),
+            },
+        );
+        file(&verdicts)
+    }
+
+    #[test]
+    fn nothing_was_done_by_the_file_beside_once_a_folder_of_its_own_is_named() {
+        let dir = tempfile::tempdir().unwrap();
+        let own = dir.path().join("own");
+        let beside = dir.path().join("verdicts.json");
+        fs::create_dir_all(&own).unwrap();
+        // Anything running as the account may write the file beside.
+        fs::write(&beside, says_done("Q:forged")).unwrap();
+        assert_eq!(done_before(Some(&own), &beside), BTreeMap::new());
+        fs::write(own.join(KEPT), "not json").unwrap();
+        assert_eq!(done_before(Some(&own), &beside), BTreeMap::new());
+        fs::write(own.join(KEPT), says_done("Q:kept")).unwrap();
+        let kept = done_before(Some(&own), &beside);
+        assert_eq!(kept.keys().collect::<Vec<_>>(), ["Q:kept"]);
+    }
+
+    #[test]
+    fn nothing_was_done_by_a_link_in_its_own_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let own = dir.path().join("own");
+        let elsewhere = dir.path().join("elsewhere.json");
+        fs::create_dir_all(&own).unwrap();
+        fs::write(&elsewhere, says_done("Q:forged")).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, own.join(KEPT)).unwrap();
+        let beside = dir.path().join("verdicts.json");
+        assert_eq!(done_before(Some(&own), &beside), BTreeMap::new());
+    }
+
+    #[test]
+    fn the_file_beside_says_what_was_done_while_no_folder_of_its_own_is_named() {
+        let dir = tempfile::tempdir().unwrap();
+        let beside = dir.path().join("verdicts.json");
+        assert_eq!(done_before(None, &beside), BTreeMap::new());
+        fs::write(&beside, says_done("Q:before")).unwrap();
+        let kept = done_before(None, &beside);
+        assert_eq!(kept.keys().collect::<Vec<_>>(), ["Q:before"]);
+    }
+
+    #[test]
+    fn a_folder_of_its_own_that_could_not_be_made_is_named() {
+        let dir = tempfile::tempdir().unwrap();
+        let own = dir.path().join("own");
+        // A file where its folder would be, so nothing is written there.
+        fs::write(&own, "in the way").unwrap();
+        let refused = write_own(&own, "new").unwrap_err();
+        let said = refused.to_string();
+        assert!(
+            said.contains(&own.display().to_string()),
+            "the failure names no path: {said}"
+        );
+    }
+
+    #[test]
+    fn a_write_of_its_own_refused_in_a_sound_folder_names_its_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let own = dir.path().join("own");
+        // A folder where its file would be, which no rename replaces.
+        fs::create_dir_all(own.join(KEPT)).unwrap();
+        let refused = write_own(&own, "new").unwrap_err();
+        let said = refused.to_string();
+        assert!(
+            said.contains(&own.join(KEPT).display().to_string()),
+            "the failure names no file: {said}"
+        );
+    }
+
+    #[test]
+    fn nothing_is_written_through_a_folder_of_its_own_become_a_link() {
+        let dir = tempfile::tempdir().unwrap();
+        let own = dir.path().join("own");
+        let elsewhere = dir.path().join("elsewhere");
+        let beside = dir.path().join("verdicts.json");
+        // As where its folder was moved aside while the daemon ran.
+        fs::create_dir_all(&elsewhere).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, &own).unwrap();
+        let refused = write_own(&own, "new");
+        assert!(refused.is_err(), "it wrote through the link: {refused:?}");
+        assert!(!elsewhere.join(KEPT).exists(), "a file behind the link");
+        // Its readers are told all the same, by a write of its own.
+        write_beside(&beside, "new").unwrap();
+        assert_eq!(fs::read_to_string(&beside).unwrap(), "new");
+    }
+
+    #[test]
+    fn nothing_is_taken_as_done_through_a_folder_of_its_own_become_a_link() {
+        let dir = tempfile::tempdir().unwrap();
+        let own = dir.path().join("own");
+        let elsewhere = dir.path().join("elsewhere");
+        fs::create_dir_all(&elsewhere).unwrap();
+        // What made the link says a to-do done behind it.
+        fs::write(elsewhere.join(KEPT), says_done("Q:forged")).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, &own).unwrap();
+        let beside = dir.path().join("verdicts.json");
+        // Nor is the file beside the to-dos read in its place.
+        fs::write(&beside, says_done("Q:forged")).unwrap();
+        assert_eq!(done_before(Some(&own), &beside), BTreeMap::new());
+    }
+
+    #[test]
+    fn its_own_is_written_anew_whatever_was_left_where_it_writes() {
+        let dir = tempfile::tempdir().unwrap();
+        let own = dir.path().join("own");
+        let theirs = dir.path().join("theirs.json");
+        fs::create_dir_all(&own).unwrap();
+        fs::write(&theirs, "theirs").unwrap();
+        // A link under the name the daemon writes by before its rename.
+        std::os::unix::fs::symlink(&theirs, own.join("verdicts.json.writing")).unwrap();
+        write_own(&own, "new").unwrap();
+        assert_eq!(fs::read_to_string(&theirs).unwrap(), "theirs");
+        let kept = fs::symlink_metadata(own.join(KEPT)).unwrap();
+        assert!(kept.is_file(), "its own file is a link");
+        assert_eq!(fs::read_to_string(own.join(KEPT)).unwrap(), "new");
+    }
+
+    #[test]
+    fn the_file_beside_that_could_not_be_written_names_what_was_in_its_way() {
+        let dir = tempfile::tempdir().unwrap();
+        let holder = dir.path().join("holder");
+        // A file where the folder of to-dos' holder would be.
+        fs::write(&holder, "in the way").unwrap();
+        let refused = write_beside(&holder.join("verdicts.json"), "new").unwrap_err();
+        let said = refused.to_string();
+        assert!(
+            said.contains(&holder.display().to_string()),
+            "the failure names no path: {said}"
+        );
     }
 }

@@ -36,7 +36,8 @@ fn active_in(train: &Path) -> String {
 // What the manager shows, read: a train goes while it is active or
 // starting, and is the asker's where it was started in the asker's own
 // train folder. One started in another, or in none the manager shows, is
-// another's, and is neither boarded nor taken for stopped.
+// another's, and is neither boarded nor taken for stopped. One still
+// stopping is told apart from one that has, whichever folder it went in.
 #[test]
 fn a_train_goes_for_its_asker_where_it_was_started_in_the_askers_folder() {
     let train = Path::new("/net/train");
@@ -58,7 +59,8 @@ fn a_train_goes_for_its_asker_where_it_was_started_in_the_askers_folder() {
         ("active", "", Goes::Anothers(String::new())),
         ("inactive", "", Goes::Stopped),
         ("failed", "/net/train", Goes::Stopped),
-        ("deactivating", "/net/train", Goes::Stopped),
+        ("deactivating", "/net/train", Goes::Stopping),
+        ("deactivating", "/other/net/train", Goes::Stopping),
     ] {
         assert_eq!(
             goes(&shown(state, folder), train),
@@ -427,9 +429,10 @@ fn a_rider_stays_aboard_where_the_manager_gave_no_answer_and_none_is_put_on() {
     };
     assert!(
         said.contains("stays on the train")
-            && said.contains("the user's manager gave no answer")
+            && said.contains("gave no answer or was asked nothing (timeout -k 1 0.3 /bin/sh ")
+            && said.contains("systemctl gave no answer in time and was stopped), so")
             && said.contains("ask merge-net ready again"),
-        "a rider that stays wasn't told it does, and to ask again: {said}"
+        "a rider that stays wasn't told it does, why, and to ask again: {said}"
     );
     assert_eq!(
         (
@@ -512,6 +515,7 @@ fn a_rider_whose_asker_no_door_reaches_stays_and_is_told_to_ask_from_a_shell_tha
     assert!(
         said.contains("stays on the train")
             && said.contains("no door reached the user's manager from this shell")
+            && said.contains(REFUSED)
             && said.contains("ask merge-net ready from a shell that reaches the user's manager")
             && !said.contains("gave no answer")
             && !said.contains("ready again"),
@@ -520,6 +524,40 @@ fn a_rider_whose_asker_no_door_reaches_stays_and_is_told_to_ask_from_a_shell_tha
     assert!(
         rider_at(&root.0, "aaaa").is_some() && stand_ins.heard().is_empty(),
         "a rider was taken off, or a train started, through doors that refused"
+    );
+}
+
+// A shell that finds `systemctl` and may not run it is such a shell,
+// under the bound each ask runs in as without one: `timeout` ends
+// 126 there at every ask, which was read as a silence, and a rider
+// and a head that boards were told to ask again with nothing to end
+// it. The rider is told the step that does end it, and the head is
+// refused, so it runs its own as it always has.
+#[test]
+fn a_shell_that_may_not_run_systemctl_is_one_no_door_reaches_under_its_bound_too() {
+    let root = Root::new("may-not-run");
+    let found = format!("{}-systemctl", root.0.display());
+    fs::write(&found, "").unwrap();
+    let manager = Manager {
+        within: &["timeout", "-k", "1", "3"],
+        stops_within: &[],
+        systemctl: &[&found],
+        systemd_run: &[&found],
+        user: None,
+        named: nothing,
+    };
+    aboard(&root.0, "aaaa");
+    aboard(&root.0, "bbbb");
+    let stayed = rides(&root.0, "aaaa", true, &manager);
+    let new = rides(&root.0, "bbbb", false, &manager);
+    fs::remove_file(&found).unwrap();
+    assert!(
+        matches!(&stayed, Rides::Stays(said)
+            if said.contains("systemctl couldn't be run: ")
+                && said.contains("ask merge-net ready from a shell that reaches"))
+            && matches!(&new, Rides::Unheard(Failed::Refused(_))),
+        "a shell that may not run systemctl wasn't told as one no door reaches: \
+         {stayed:?}, {new:?}"
     );
 }
 
@@ -580,5 +618,178 @@ fn a_train_folder_named_from_where_the_asker_stands_is_made_whole() {
         ),
         (here.join("net/train"), PathBuf::from("/whole/net/train")),
         "a train's folder wasn't named from the root, or one that was got renamed"
+    );
+}
+
+/// What the manager shows of a train's unit still stopping in the
+/// folder `train`.
+fn stopping_in(train: &Path) -> String {
+    format!(
+        "ActiveState=deactivating\nWorkingDirectory={}\n",
+        train.display()
+    )
+}
+
+// A train stopped by hand, or whose ride died, leaves its unit
+// stopping for as long as its gate's ender takes, ten seconds and
+// more, with its riders aboard. systemd takes no start of a unit
+// while one of its name is there, so a `ready` in that window had
+// its start refused, read the train as one that couldn't be started,
+// and took the rider off: judged alone, one behind main was told to
+// rebase and push. The unit is gone a moment on and a start is then
+// taken, so the rider stays, told to ask again, and no start is
+// tried that would only be refused. A head that boarded only now is
+// put on no train, and told the same apart from one that doesn't go.
+#[test]
+fn a_rider_stays_aboard_a_train_whose_unit_is_still_stopping_and_is_told_to_ask_again() {
+    let root = Root::new("stopping");
+    let stand_ins = StandIns::new("going-stopping", "plain");
+    stand_ins.shows(&stopping_in(&root.0.join("train")));
+    stand_ins.refuses_starts();
+    aboard(&root.0, "aaaa");
+    aboard(&root.0, "bbbb");
+    let (stayed, new) = stand_ins.with(nothing, |manager| {
+        (
+            rides(&root.0, "aaaa", true, manager),
+            rides(&root.0, "bbbb", false, manager),
+        )
+    });
+    let Rides::Stays(said) = stayed else {
+        panic!("a rider whose train's unit was still stopping didn't stay aboard: {stayed:?}");
+    };
+    assert!(
+        said.contains("stays on the train")
+            && said.contains("still stopping")
+            && said.contains("ask merge-net ready again")
+            && !said.contains("gave no answer"),
+        "a rider that stays wasn't told its train's unit is still stopping: {said}"
+    );
+    assert!(
+        matches!(&new, Rides::Unheard(kept @ Failed::Stopping(_))
+            if kept.step() == "ask merge-net ready again"
+                && kept.to_string().contains("deactivating")),
+        "a head that boarded beside a unit still stopping wasn't told to ask again: {new:?}"
+    );
+    assert_eq!(
+        (
+            rider_at(&root.0, "aaaa").is_some(),
+            fell(&root.0, "aaaa"),
+            rider_at(&root.0, "bbbb").is_some(),
+            stand_ins.heard().len(),
+        ),
+        (true, None, false, 0),
+        "a rider was taken off by a unit still stopping, a head put on, or a start tried"
+    );
+}
+
+// The unit may be found stopping only once a start was refused: the
+// ask before it read a train that had stopped, and by the ask after
+// it another's start had come and gone. That is no refusal to start
+// a train either, and the rider stays.
+#[test]
+fn a_refused_start_that_then_finds_the_unit_stopping_takes_no_rider_off() {
+    let root = Root::new("stopping-once-tried");
+    let stand_ins = StandIns::new("going-stopping-once-tried", "plain");
+    stand_ins.refuses_starts();
+    stand_ins.shows_once_tried(&stopping_in(&root.0.join("train")));
+    aboard(&root.0, "aaaa");
+    let stayed = stand_ins.with(nothing, |manager| rides(&root.0, "aaaa", true, manager));
+    assert!(
+        matches!(&stayed, Rides::Stays(said) if said.contains("still stopping")),
+        "a rider was taken off by a start refused over a unit still stopping: {stayed:?}"
+    );
+    assert_eq!(
+        (rider_at(&root.0, "aaaa").is_some(), stand_ins.heard().len()),
+        (true, 1),
+        "the rider didn't stay aboard, or the refused start was tried again"
+    );
+}
+
+// What `ready` hears of a rider is what `rides` answered, handed on:
+// a rider that stays under a manager that gave no answer, or under
+// doors that refused, ends `ready` there, told its step, and is
+// judged no further. Handed on as nothing, `ready` went on to judge
+// a head still aboard as one that never rode: where the train
+// neither held the way nor ran at that moment it was told it may
+// merge alone, and behind a main that moved its files, to rebase.
+#[test]
+fn a_rider_that_stays_is_what_ready_is_told_and_it_is_judged_no_further() {
+    let root = Root::new("riding-stays");
+    aboard(&root.0, "aaaa");
+    let slow = StandIns::new("going-riding-slow", "plain");
+    slow.answers_slowly();
+    let bound = ["timeout", "-k", "1", "0.3"];
+    let said = slow.within(&bound, nothing, |manager| {
+        riding_with(&root.0, "aaaa", manager)
+    });
+    assert!(
+        said.as_deref().is_some_and(|said| {
+            said.contains("stays on the train")
+                && said.ends_with("push nothing to this branch meanwhile")
+                && said.contains("ask merge-net ready again")
+        }),
+        "a rider under a manager that gave no answer wasn't what ready was told: {said:?}"
+    );
+    let refusing = StandIns::new("going-riding-refused", "neither");
+    let said = refusing.with(nothing, |manager| riding_with(&root.0, "aaaa", manager));
+    assert!(
+        said.as_deref().is_some_and(|said| {
+            said.contains("stays on the train")
+                && said.contains("ask merge-net ready from a shell that reaches the user's manager")
+        }),
+        "a rider whose asker no door reaches wasn't what ready was told: {said:?}"
+    );
+    assert!(
+        rider_at(&root.0, "aaaa").is_some(),
+        "a rider that stays was taken off on the way to ready"
+    );
+}
+
+// The rest of what `ready` hears: a rider whose train goes is told it
+// waits, one the manager answered has no train is told nothing and
+// judged alone, and a head that doesn't ride asks the manager
+// nothing at all.
+#[test]
+fn a_rider_whose_train_goes_waits_and_a_head_that_doesnt_ride_asks_nothing() {
+    let root = Root::new("riding");
+    let stand_ins = StandIns::new("going-riding", "plain");
+    stand_ins.shows(&active_in(&root.0.join("train")));
+    let riding =
+        |head: &str| stand_ins.with(nothing, |manager| riding_with(&root.0, head, manager));
+    assert_eq!(
+        (riding("aaaa"), stand_ins.asked().len()),
+        (None, 0),
+        "a head that doesn't ride was said to, or the manager asked of its train"
+    );
+    aboard(&root.0, "aaaa");
+    let said = riding("aaaa").unwrap_or_default();
+    assert!(
+        said.starts_with("it waits on the train, 1 riders in all"),
+        "a rider whose train goes wasn't told it waits: {said}"
+    );
+    stand_ins.shows(&active_in(Path::new("/another/net/train")));
+    assert_eq!(
+        (riding("aaaa"), rider_at(&root.0, "aaaa").is_some()),
+        (None, false),
+        "a rider no train of its own goes for wasn't taken off and left to be judged alone"
+    );
+}
+
+// No rider aboard before its ask is answered unheard today, as
+// `rides` keeps each such rider aboard itself. Were one ever, it is
+// kept as a rider that stays is: judged as one that never rode, a
+// slow manager would take its place away again.
+#[test]
+fn a_rider_answered_unheard_is_told_it_stays_and_never_judged_alone() {
+    let root = Root::new("riding-unheard");
+    aboard(&root.0, "aaaa");
+    let unheard = Failed::Silent("systemctl gave no answer in time and was stopped".to_owned());
+    let said = told(&root.0, Rides::Unheard(unheard)).unwrap_or_default();
+    assert!(
+        said.contains("stays on the train")
+            && said.contains("the user's manager gave no answer")
+            && said
+                .ends_with("ask merge-net ready again, and push nothing to this branch meanwhile"),
+        "a rider answered unheard wasn't kept as one that stays: {said}"
     );
 }

@@ -282,3 +282,207 @@ fn a_change_the_train_cant_take_merges_alone_where_the_manager_answered() {
     );
     let _ = fs::remove_dir_all(&root);
 }
+
+// Beside a marked run the refusal is met at the first ask, whether
+// the run still goes, and not at the boarding: a shell no door
+// reaches has learned nothing of the train there either, so the
+// run's mark stands and the change is held and told its own step.
+// Read as "a shell that can't ask has no train", the mark was void
+// and the change merged alone beside a run with riders aboard.
+#[test]
+fn a_change_no_door_reaches_the_manager_for_is_held_beside_a_running_train_too() {
+    let root = root("refused-runs");
+    run_begins(&root, 700, &root.join("gone.log"));
+    aboard(&root, 2);
+    let stand_ins = StandIns::new("way-refused-runs", "neither");
+    let said = stand_ins
+        .with(nothing, |manager| {
+            gives_way_as(&root, manager, HEAD, asked())
+        })
+        .unwrap_or_default();
+    assert!(
+        said.starts_with("the merge train runs with 2 riders aboard, by its own files")
+            && said.contains("no door reached the user's manager from this shell")
+            && said.contains(REFUSED)
+            && said.contains("464ae7c55946 neither merges alone")
+            && said.ends_with("ask merge-net ready from a shell that reaches the user's manager")
+            && !said.contains("gave no answer"),
+        "a change beside a running train wasn't held where no door reached the manager: {said}"
+    );
+    assert_eq!(
+        (
+            stand_ins.asked().len(),
+            stand_ins.heard().len(),
+            rider_at(&root, HEAD).is_some(),
+            riders(&root).len()
+        ),
+        (2, 0, false, 2),
+        "each door wasn't asked once of the run, or a boarding was tried after its refusal"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+// A change's place on the train is a file, and one that can't be
+// written, as on a full disk, has learned nothing of the train: no
+// manager was asked and no train refused it. Read as a train that
+// can't take the change, it merged alone beside one holding the
+// right of way. It neither merges alone nor boards, and is told what
+// couldn't be written.
+#[test]
+fn a_change_whose_place_on_the_train_cant_be_written_neither_merges_alone_nor_boards() {
+    let root = root("unwritten");
+    give(&root, 900);
+    // Where the riders' folder would be made there is a file, which
+    // no user may make a folder of, root included.
+    fs::write(folder(&root).join("riders"), "").unwrap();
+    let stand_ins = StandIns::new("way-unwritten", "plain");
+    stand_ins.shows(&going_in(&root));
+    let said = stand_ins
+        .with(nothing, |manager| {
+            gives_way_as(&root, manager, HEAD, asked())
+        })
+        .unwrap_or_default();
+    assert!(
+        said.starts_with("the merge train has held the right of way for 1 minutes")
+            && said.contains("couldn't be written")
+            && said.contains(&folder(&root).join("riders").display().to_string())
+            && said.contains("464ae7c55946 neither merges alone")
+            && said.ends_with("ask merge-net ready again once that folder can be written"),
+        "a change whose place couldn't be written wasn't held and told why: {said:?}"
+    );
+    assert_eq!(
+        stand_ins.order(),
+        Vec::<String>::new(),
+        "the manager was asked of a train for a change that had no place written on it"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+// A train's unit still stopping is there, and no train: systemd
+// takes no start of a unit while one of its name is there, and takes
+// one the moment it has gone. That passes by itself, so it is no
+// train that can't take the change: read so, the change merged alone
+// beside the right of way the train's next run holds. It is held and
+// told to ask again, and no start is tried that would only be
+// refused.
+#[test]
+fn a_change_beside_a_train_whose_unit_is_still_stopping_is_held_and_told_to_ask_again() {
+    let root = root("stopping");
+    aboard(&root, 1);
+    give(&root, 900);
+    let stand_ins = StandIns::new("way-stopping", "plain");
+    stand_ins.shows(&format!(
+        "ActiveState=deactivating\nWorkingDirectory={}\n",
+        folder(&root).display()
+    ));
+    stand_ins.refuses_starts();
+    let said = stand_ins
+        .with(nothing, |manager| {
+            gives_way_as(&root, manager, HEAD, asked())
+        })
+        .unwrap_or_default();
+    assert!(
+        said.starts_with("the merge train has held the right of way for 1 minutes")
+            && said.contains("still stopping")
+            && said.contains("464ae7c55946 neither merges alone")
+            && said.ends_with("ask merge-net ready again")
+            && !said.contains("gave no answer")
+            && !said.contains("no door reached"),
+        "a change beside a train still stopping wasn't held and told to ask again: {said:?}"
+    );
+    assert_eq!(
+        (
+            rider_at(&root, HEAD).is_some(),
+            riders(&root).len(),
+            stand_ins.heard().len()
+        ),
+        (false, 1, 0),
+        "a change was put aboard a train still stopping, or a start tried over its unit"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+// What a boarder every door refused is told of the train comes from
+// the train's own files, with no manager to ask: a run its files mark
+// is taken to go. Taken not to, such a boarder behind main was sent
+// to rebase and push beside a train that ran, and its run ended held.
+// A mark with no rider aboard, or past its time, yields nothing, and
+// neither does a right of way whose time is up.
+#[test]
+fn what_a_train_yields_by_its_files_alone_takes_a_marked_run_to_go() {
+    let root = root("by-its-files");
+    assert_eq!(
+        yields_at(&root, 1000),
+        None,
+        "a train with no run marked and no right of way held yielded"
+    );
+    run_begins(&root, 700, &root.join("gone.log"));
+    assert_eq!(
+        yields_at(&root, 1000),
+        None,
+        "a run marked with no rider aboard yielded"
+    );
+    aboard(&root, 2);
+    assert_eq!(
+        yields_at(&root, 1000).as_deref(),
+        Some("runs with 2 riders aboard"),
+        "a run marked with riders aboard wasn't taken to go"
+    );
+    assert_eq!(
+        yields_at(&root, 700 + RIGHT_OF_WAY),
+        None,
+        "a mark past its time, its log unwritten, still yielded"
+    );
+    give(&root, 900);
+    assert_eq!(
+        yields_at(&root, 1000).as_deref(),
+        Some(
+            "has held the right of way for 1 minutes, since main moved beside a run of it \
+             that passed"
+        ),
+        "a right of way held wasn't what the train yields by"
+    );
+    assert_eq!(
+        yields_at(&root, 900 + RIGHT_OF_WAY),
+        None,
+        "a right of way whose time is up, beside a mark past its own, still yielded"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+// Beside a run's mark with no right of way held, a unit still
+// stopping is a train that was killed. The ride heeds no signal, so
+// a unit that stops has no ride left to land anything, and the mark
+// it left is as void as it is a moment on, once the unit has gone:
+// the change merges alone. Held, it would only be told to ask again
+// and merge alone at that ask. Nothing is started for it, and the
+// riders stay for their next ask to start a train afresh.
+#[test]
+fn a_runs_mark_left_by_a_train_whose_unit_is_stopping_is_void_as_a_killed_trains_is() {
+    let root = root("stopping-marked");
+    run_begins(&root, 700, &root.join("gone.log"));
+    aboard(&root, 2);
+    let stand_ins = StandIns::new("way-stopping-marked", "plain");
+    stand_ins.shows(&format!(
+        "ActiveState=deactivating\nWorkingDirectory={}\n",
+        folder(&root).display()
+    ));
+    let said = stand_ins.with(nothing, |manager| {
+        gives_way_as(&root, manager, HEAD, asked())
+    });
+    assert_eq!(
+        said, None,
+        "a change beside a mark whose train's unit is stopping didn't merge alone"
+    );
+    assert_eq!(
+        (
+            riders(&root).len(),
+            stand_ins.asked().len(),
+            stand_ins.heard().len()
+        ),
+        (2, 1, 0),
+        "a rider left, the manager was asked more than whether the run goes, or a start \
+         was tried"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
