@@ -264,9 +264,14 @@ fn carry_each(plan: &pause::Plan, state: &Path, host: &str) {
     let mut told = Told::default();
     let mut unlisted = Vec::new();
     let mut unkept = String::new();
+    // A wait read as now goes back on disk before the first look, which
+    // may run its lots for minutes, so a restart within it takes the wait
+    // up where it stood rather than beginning it again.
+    keep_waits(&mut carrier, state, &mut unkept);
     loop {
         let mut runs = pause::System { limit: CARRY_STEP };
         let at = now_ms();
+        told.read_as_now(at);
         let (gives, listing) = carrier.carry(plan, state, host, at, &mut runs);
         if listing != unlisted {
             for why in &listing {
@@ -285,19 +290,25 @@ fn carry_each(plan: &pause::Plan, state: &Path, host: &str) {
                 eprintln!("{}", carried_line(&one, wait));
             }
         }
-        let keeping = match carrier.keep(state) {
-            Ok(()) => String::new(),
-            Err(error) => error.to_string(),
-        };
-        if keeping != unkept && !keeping.is_empty() {
-            eprintln!(
-                "<4>couldn't keep how long each machine waits, so a restart takes up the \
-                 waits last kept rather than these: {keeping}"
-            );
-        }
-        unkept = keeping;
+        keep_waits(&mut carrier, state, &mut unkept);
         std::thread::sleep(CARRY_EVERY);
     }
+}
+
+/// Keeps how long each machine waits under `state`, journalling why it
+/// couldn't when that differs from `unkept`, the last reason told.
+fn keep_waits(carrier: &mut pause::carry::Carrier, state: &Path, unkept: &mut String) {
+    let keeping = match carrier.keep(state) {
+        Ok(()) => String::new(),
+        Err(error) => error.to_string(),
+    };
+    if keeping != *unkept && !keeping.is_empty() {
+        eprintln!(
+            "<4>couldn't keep how long each machine waits, so a restart takes up the waits \
+             last kept, or none, rather than these: {keeping}"
+        );
+    }
+    *unkept = keeping;
 }
 
 /// How long a failure that lasts goes untold once told, in milliseconds:
@@ -328,25 +339,37 @@ struct Telling {
 }
 
 impl Told {
+    /// Reads each line told later than `at`, as before the clock was
+    /// stepped back, as told at `at`, as the carrier reads its failures.
+    /// It runs at every look, whether or not anything fails in it, and at
+    /// each telling too, so a failure tried only hourly is told again an
+    /// hour from the step, not an hour from its next try. A clock that
+    /// comes forward again then shortens each such hour by the step, so
+    /// each line the step outlasts is told once more at its next try.
+    fn read_as_now(&mut self, at: u64) {
+        for telling in self.last.values_mut() {
+            for (_, when) in &mut telling.said {
+                *when = (*when).min(at);
+            }
+        }
+    }
+
     /// Whether `one`, tried at `at`, is journalled: each give that worked,
     /// and a failure when what failed has changed, or when its line, as
     /// [`pause::one_line`] makes it, wasn't told within the hour and fewer
     /// than [`TELLS_AN_HOUR`] were. A give that worked starts its machine
     /// and stop afresh, and what was told an hour ago is forgotten, so a
     /// stop gone or a machine no longer listed holds nothing for long. A
-    /// line told later than `at`, as before the clock was stepped back, is
-    /// read as told at `at`, as the carrier reads its failures, so the step
-    /// keeps no failure untold past the hour from now.
+    /// line told ahead of the clock is read as told at the look after, by
+    /// [`Told::read_as_now`], which it runs itself as well.
     fn tells(&mut self, one: &pause::carry::Carried, at: u64) -> bool {
+        self.read_as_now(at);
         let key = (one.machine.clone(), one.name.clone());
         let Some(why) = &one.failed else {
             self.last.remove(&key);
             return true;
         };
         self.last.retain(|_, telling| {
-            for (_, when) in &mut telling.said {
-                *when = (*when).min(at);
-            }
             telling
                 .said
                 .retain(|(_, when)| at < when.saturating_add(TELL_AGAIN_MS));
@@ -1026,21 +1049,38 @@ mod tests {
 
     #[test]
     fn a_failure_told_while_the_clock_ran_ahead_is_told_again_an_hour_from_now() {
-        let mut told = Told::default();
         let nowhere = one(pause::carry::Gift::Stop, Some("nowhere (exit status: 255)"));
+
+        // A telling alone reads the line as now, should the look's own
+        // reading ever be lost.
+        let mut told = Told::default();
         assert!(
             told.tells(&nowhere, 3 * TELL_AGAIN_MS),
             "a failure is told while the clock reads three hours ahead"
         );
-        let after: Vec<bool> = [5_000, 5_000 + TELL_AGAIN_MS - 1, 5_000 + TELL_AGAIN_MS]
-            .into_iter()
-            .map(|at| told.tells(&nowhere, at))
-            .collect();
-        assert_eq!(
-            after,
-            [false, false, true],
-            "once the clock is stepped back it is read as told at the look after, so it is \
-             told again an hour from then, not three hours on"
+        assert!(
+            !told.tells(&nowhere, 5_000),
+            "it isn't told again in the first try after the step"
+        );
+        assert!(
+            told.tells(&nowhere, 5_000 + TELL_AGAIN_MS),
+            "a try after the step reads it as told then, so it is told again an hour on, \
+             not three hours on"
+        );
+
+        // A look alone, with no try between, reads it as now too, so a
+        // resume backed off to the hour is told at its next try.
+        let mut told = Told::default();
+        told.tells(&nowhere, 3 * TELL_AGAIN_MS);
+        told.read_as_now(5_000);
+        assert!(
+            !told.tells(&nowhere, 5_000 + TELL_AGAIN_MS - 1),
+            "it isn't told again within the hour from the look after the step"
+        );
+        assert!(
+            told.tells(&nowhere, 5_000 + TELL_AGAIN_MS),
+            "the look after the step reads it as told then, so it is told again an hour \
+             from the look, not an hour from its next try"
         );
     }
 
