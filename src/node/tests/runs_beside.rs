@@ -613,10 +613,10 @@ async fn a_room_besides_run_begins_in_a_scratch_open_as_the_quests_scratch_is_sh
 // one folder of the two may be a session's making. What this account
 // made is opened as the scratch is shared the next time it is told,
 // so a quest whose scratch stood before is no worse off than one with
-// none; what is open already is left as it is. It is kept exactly as
-// its scratch is, so one this account made open to every account,
-// as a folder made with no mode asked is, is shut to those outside
-// the group. And each folder is kept as the one above it, whatever
+// none, unless its `tmp` holds something; what is open already is left
+// as it is. It is kept exactly as its scratch is, so a quest's folder
+// this account made open to every account, as a folder made with no
+// mode asked is, is shut to those outside the group. And each folder is kept as the one above it, whatever
 // the scratch: a quest's folder a session shares with a group is one
 // a launcher's account must enter the `tmp` of.
 #[test]
@@ -660,10 +660,13 @@ fn a_scratch_the_node_made_for_itself_alone_is_opened_as_its_root_is_shared() {
     alone.create(&tmp).expect("another of this account's own");
     keep(&scratch.join(QUEST), 0o2770);
     keep(&tmp, 0o700);
-    fs::write(tmp.join("kept"), "for this account").expect("it holds something");
+    // A name begun with a dot holds it too, as what this account is
+    // midway through writing is named.
+    let held = tmp.join(".kept.taking-1");
+    fs::write(&held, "for this account").expect("it holds something");
     assert_eq!(temporary_of(&scratch, QUEST), Ok(tmp.clone()));
     assert_eq!(open_to(&tmp), 0o700, "one holding something is left closed");
-    fs::remove_file(tmp.join("kept")).expect("it is emptied");
+    fs::remove_file(&held).expect("it is emptied");
     assert_eq!(temporary_of(&scratch, QUEST), Ok(tmp.clone()));
     assert_eq!(open_to(&tmp), 0o2770, "and opened once it holds nothing");
 }

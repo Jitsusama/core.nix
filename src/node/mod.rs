@@ -811,7 +811,7 @@ fn shared_with(folder: &impl std::os::fd::AsFd) -> Option<u32> {
 
 /// Keeps `folder`, found in one shared with `group`, as that one is
 /// kept ([`SHARED`], set whole, so one kept wider is narrowed to it
-/// and it is open to no other account ever): only where this account
+/// and it is open to no other account): only where this account
 /// owns it and it is that group's, as one made there is, whenever it
 /// was made. A folder another account owns, or of another group, is
 /// left as it is, as is any where this account isn't of the group
