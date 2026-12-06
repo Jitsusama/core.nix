@@ -16,8 +16,12 @@ use crate::source::tests::marks_of;
 fn an_end_stuck_past_its_kill_holds_health_only_its_bound() {
     // As a follower stuck on a stalled disk outlives its kill when health
     // ends by a fault, so health still exits and says why. On a thread of
-    // its own, so an end that holds for good fails here.
-    let within = Duration::from_millis(100);
+    // its own, so an end that holds for good fails here. Its bound is half
+    // a second past the one health's own end waits by, so an end held by
+    // that bound in place of its own returns too soon: a loaded builder
+    // only ever makes it later, where a bound under health's own, read
+    // against it on the wall, failed once at 5 s on a builder at load 41.
+    let within = WRITES_WITHIN + Duration::from_millis(500);
     let (ended, waited) = mpsc::channel();
     thread::spawn(move || {
         let since = Instant::now();
@@ -36,18 +40,14 @@ fn an_end_stuck_past_its_kill_holds_health_only_its_bound() {
     assert!(
         took.as_ref()
             .is_ok_and(|(returned, took)| !returned && *took >= within),
-        "an end that never returns held health {took:?}, its bound {within:?}"
+        "an end that never returns held health {took:?}, not its bound {within:?} \
+         or longer; health's own is {WRITES_WITHIN:?}"
     );
-    // Short of the bound health's own end waits by, so an end held by that
-    // bound in place of its own fails here.
-    assert!(
-        took.as_ref().is_ok_and(|(_, took)| *took < WRITES_WITHIN),
-        "an end bound by {within:?} held health {took:?}, as long as health's own {WRITES_WITHIN:?}"
-    );
+    let said = format!("{within:?} on");
     crate::source::tests::assert_marked(
         "a follower left running",
         // Its own bound names its line among the others' heard.
-        &["ending them hadn't returned", "100ms on"],
+        &["ending them hadn't returned", &said],
         1,
         crate::source::ERROR,
     );
