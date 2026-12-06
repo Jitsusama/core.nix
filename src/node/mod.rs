@@ -27257,6 +27257,50 @@ esac
         }
     }
 
+    // Two councils on 5 December 2026 each found the rule a room holds
+    // a sibling room's arrival to written against the start a carry
+    // builds, where what crosses the link is that start as the leaving
+    // node sends it on: under a name of its own, saying it may cost,
+    // marked the person's, in the fence its session is taken to have
+    // run in. So the start is taken here off the leaving node's own
+    // link, a session's and the quest's own trees'.
+    #[tokio::test]
+    async fn a_carrys_arrival_as_its_node_sends_it_on_is_one_a_sibling_room_takes() {
+        const QUEST: &str = "QEST-20261115-HARBOR";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let mut tern = PlayedTern::linked_to(&Memory::default(), &socket).await;
+        for session in ["s1", QUEST] {
+            let one = crate::carry::Done {
+                session: session.to_owned(),
+                started_before: None,
+            };
+            let arriving = crate::carry::arriving(QUEST, "skiff", "tern", &one, None);
+            // Tern never answers it, so the ask is left as the test ends.
+            let asking = tokio::spawn(ask(socket.clone(), Request::Start(arriving)));
+            let sent = async {
+                loop {
+                    let line = tern.lines.next_line().await.expect("skiff is read");
+                    let line = line.expect("skiff asks before its link ends");
+                    if let Ok(link::Frame::Start { start, .. }) = serde_json::from_str(&line) {
+                        break start;
+                    }
+                }
+            };
+            let start = tokio::time::timeout(PATIENCE, sent)
+                .await
+                .expect("skiff asks tern in time");
+            asking.abort();
+            let taken = crate::carry::sibling_arrival(&start, "skiff", "tern")
+                .map(|asked| (asked.arrives.session.to_owned(), asked.ordered.is_some()));
+            assert_eq!(taken, Ok((session.to_owned(), false)), "{start:?}");
+            assert!(
+                start.may_cost && start.carries == (session != QUEST),
+                "the person's start says it may cost, and a session's bears his mark: {start:?}"
+            );
+        }
+    }
+
     /// Each line `file` keeps of the carries a node asked.
     fn asked_lines(file: &Path) -> Vec<Value> {
         let kept = fs::read_to_string(file).expect("its lines are kept by when the carry answers");
