@@ -6941,12 +6941,14 @@ impl<S: Store> End<S> {
             }
             _ => return Ok(()),
         }
-        let made = self.made_by_other();
+        // Only its maker's ways wait, so who else made this machine
+        // is read for none of them.
+        let maker = ways::Maker::kept(self.made_by_other(), None);
         let Some(mut passing) = self.ways.take() else {
             return Ok(());
         };
         let (passing, says) = tokio::task::spawn_blocking(move || {
-            passing.hear(Vec::new(), ways::now(), made);
+            passing.hear(Vec::new(), ways::now(), &maker);
             let says = passing.say(ways::now());
             (passing, says)
         })
@@ -6960,7 +6962,9 @@ impl<S: Store> End<S> {
     }
 
     /// Keeps the ways the other end said, each by the rules a way is
-    /// kept by ([`ways::Passing::hear`]), where ways cross this link;
+    /// kept by ([`ways::Passing::hear`]), none under the name of the
+    /// machine that made this one but from that machine
+    /// ([`ways::Maker`]), where ways cross this link;
     /// else they are let go, which the log is told once. Where that
     /// waits on what this machine declares, so do they, for the next
     /// look ([`Self::say_ways`]), which the log is told as the first
@@ -6985,11 +6989,17 @@ impl<S: Store> End<S> {
             }
         }
         let made = self.made_by_other();
+        let places = (self.exchange.as_ref())
+            .filter(|_| !made)
+            .map(|exchange| exchange.places().clone());
         let Some(mut passing) = self.ways.take() else {
             return Ok(());
         };
         let passing = tokio::task::spawn_blocking(move || {
-            passing.hear(said, ways::now(), made);
+            // Which machine made this one is read as each frame is
+            // heard: an end may have said so since the last.
+            let maker = ways::Maker::kept(made, places.as_ref());
+            passing.hear(said, ways::now(), &maker);
             passing
         })
         .await

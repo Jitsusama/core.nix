@@ -833,6 +833,20 @@ impl Places {
         }
     }
 
+    /// Which machine is kept as the one that made this one
+    /// ([`Self::made_by`]), and none where no end has said it did.
+    ///
+    /// # Errors
+    ///
+    /// When the record of it can't be read.
+    pub fn maker(&self) -> io::Result<Option<String>> {
+        match fs::read_to_string(self.state.join(MADE_BY)) {
+            Ok(maker) => Ok(Some(maker.trim().to_owned())),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
     /// Which machine is kept as the one that made this, where it is
     /// another than `other`; none where it is `other`, which is kept
     /// as it where none was yet: the first end that said its way in
@@ -853,11 +867,7 @@ impl Places {
             return Err(io::Error::new(io::ErrorKind::InvalidInput, unfit));
         }
         let kept = self.state.join(MADE_BY);
-        let read = || match fs::read_to_string(&kept) {
-            Ok(maker) => Ok(Some(maker.trim().to_owned())),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-            Err(error) => Err(error),
-        };
+        let read = || self.maker();
         let another = |maker: String| (maker != other).then_some(maker);
         if let Some(maker) = read()? {
             return Ok(another(maker));
