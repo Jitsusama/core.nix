@@ -13062,6 +13062,58 @@ mod tests {
         );
     }
 
+    // What went before a file that can't be deleted went all the same,
+    // so it is said all the same: the line is what traces a loss.
+    #[test]
+    fn a_deletion_taken_is_said_though_a_later_file_of_the_holds_fails() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("attachments/map.md", "kept\n");
+        skiff.write("attachments/sub/deep.md", "kept\n");
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        // Nothing leaves a folder kestrel may not write, and its file
+        // is named after the other, so it is come to after it.
+        let sub = kestrel.places.quests.join(QUEST).join("attachments/sub");
+        fs::set_permissions(&sub, fs::Permissions::from_mode(0o555)).expect("locked");
+        if fs::create_dir(sub.join(".probe")).is_ok() {
+            fs::set_permissions(&sub, fs::Permissions::from_mode(0o755)).expect("unlocked");
+            eprintln!("skipped: a folder locked 0o555 is writable here, as it is to root");
+            return;
+        }
+        let before = crate::lines::said().len();
+        for name in ["map.md", "sub/deep.md"] {
+            let file = skiff.places.quests.join(QUEST).join("attachments");
+            fs::remove_file(file.join(name)).expect("removed");
+        }
+        talk(&mut near, &mut far);
+        fs::set_permissions(&sub, fs::Permissions::from_mode(0o755)).expect("unlocked");
+
+        assert_eq!(
+            (
+                kestrel.read("attachments/map.md"),
+                kestrel.read("attachments/sub/deep.md").is_some(),
+            ),
+            (None, true),
+            "one went, and the one that couldn't be deleted stays"
+        );
+        let said = crate::lines::said();
+        let of_it = |line: &&String| line.contains("at the word of");
+        let lines: Vec<&String> = said[before..].iter().filter(of_it).collect();
+        let expected = format!(
+            "deleted 1 file of {QUEST} here at the word of skiff, which holds each deleted"
+        );
+        // By hand: said only where the whole Holds was taken, this fails.
+        assert_eq!(
+            lines,
+            [&expected],
+            "the one that went is said, though the Holds it was named in failed after it"
+        );
+    }
+
     #[test]
     fn only_the_scratch_folders_named_cross_and_the_far_ends_own_moves_aside() {
         let skiff = Machine::new("skiff");
