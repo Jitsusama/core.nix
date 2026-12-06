@@ -16,7 +16,7 @@ use super::falling::Hour;
 use super::lines::{figure, shown_lines};
 use super::measures::asked::{self, Seen};
 use super::measures::{Class, FINDINGS, FIRST_WORK, HELD, Measure, UNRUN, UNSEEN, drag, worst};
-use super::owing::by_owner;
+use super::owing::{by_owner, of_changes};
 use super::stuck::{Out, THREE_DAYS};
 use crate::write_whole;
 
@@ -258,6 +258,8 @@ fn to_whom(m: &Measure) -> &str {
     } else if !by_owner(m).is_empty() {
         if m.class == Class::Cells {
             "each cell's owner"
+        } else if of_changes(m) {
+            "each change's owner"
         } else {
             "each file's owner"
         }
@@ -1137,6 +1139,19 @@ mod tests {
         assert!(
             card.contains("to each file's owner."),
             "a clean drag whose files have owners named one owner: {card}"
+        );
+        // A median of the merges names changes, not files.
+        let mut slow = measure(
+            "clean:core.nix:edit-to-merge",
+            Class::Clean,
+            12.0,
+            Some(10.0),
+        );
+        slow.behind = vec!["aaaaaaaaaaaa A change: 14 min · PN2VZC".to_owned()];
+        let (card, _) = compose("03:10", &[slow], &Kept::default(), &none());
+        assert!(
+            card.contains("to each change's owner."),
+            "a drag of the merges' median was said to go to a file's owner: {card}"
         );
     }
 
