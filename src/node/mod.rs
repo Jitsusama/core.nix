@@ -27172,6 +27172,67 @@ esac
         })
     }
 
+    // KP0L6A's ruling 96d6fd4c, and our council 000079: a link reads
+    // which end dialled it from what its node hands it to start with,
+    // and no test held what a node hands a link it dials itself. The
+    // far end of such a dial has no way in here, yet its word that its
+    // way in releases this machine was taken: the first to say it was
+    // kept as the machine that made this one.
+    #[tokio::test]
+    async fn the_far_end_of_a_nodes_own_dial_made_nobody_by_its_hello() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let sharing = sharing_harbor(&dir.path().join("places"));
+        let made_by = sharing.state.join("made-by");
+        let (dialled, mut dials) = mpsc::unbounded_channel();
+        let given = given_beside(&socket, None, Some(sharing));
+        let bound = bind(&socket).expect("the socket binds");
+        let skiff = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let found = Listed(vec![Played(dialled)]);
+        let before = crate::lines::said().len();
+        let stopped = std::future::pending();
+        let _node = tokio::spawn(run(Memory::default(), skiff, found, given, bound, stopped));
+        let far = tokio::time::timeout(PATIENCE, dials.recv())
+            .await
+            .expect("skiff dials tern")
+            .expect("its pipe");
+        let (reading, mut writing) = tokio::io::split(far);
+        let mut opening = tern_opens_asking(true);
+        if let Some(link::Frame::Hello(hello)) = opening.first_mut() {
+            hello.releases = true;
+        }
+        says(&mut writing, &opening).await;
+        // Its steer, said last, is answered once all before is heard.
+        let mut lines = BufReader::new(reading).lines();
+        let answered = tokio::time::timeout(PATIENCE, async {
+            while let Ok(Some(line)) = lines.next_line().await {
+                let frame = serde_json::from_str::<link::Frame>(&line).expect("a frame");
+                if matches!(frame, link::Frame::Started { ask: 7, .. }) {
+                    return true;
+                }
+            }
+            false
+        })
+        .await;
+        assert_eq!(answered, Ok(true), "skiff answers the steer");
+        let said = crate::lines::said();
+        let said: Vec<&String> = said[before..]
+            .iter()
+            .filter(|line| line.contains("says its way in releases this machine"))
+            .collect();
+        assert!(
+            said.len() == 1 && said[0].starts_with("tern says"),
+            "the log says once that tern's word wasn't taken: {said:?}"
+        );
+        assert!(
+            !made_by.exists(),
+            "so tern, which skiff's node dialled, isn't kept as the machine that made skiff"
+        );
+    }
+
     // The worker socket says only that sessions of another account speak
     // through the node, as a lasting machine's fenced ones may; it never
     // said the machine works for another. And a room that dials the
@@ -44377,6 +44438,7 @@ exec sleep 30 >/dev/null 2>&1
                     kept_lively: None,
                     pi_fences_itself: false,
                     takes_carries: false,
+                    kept: crate::declared::Kept::No,
                     reach: Vec::new(),
                     probes: BTreeMap::new(),
                     outlives: Vec::new(),
@@ -50867,6 +50929,7 @@ esac
                     kept_lively: None,
                     pi_fences_itself: false,
                     takes_carries: false,
+                    kept: crate::declared::Kept::No,
                     reach: Vec::new(),
                     probes: BTreeMap::new(),
                     outlives: Vec::new(),

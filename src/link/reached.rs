@@ -27,6 +27,13 @@ use crate::store::folders::safe;
 /// removed.
 const JUDGED_AGAIN: Duration = Duration::from_secs(60);
 
+/// How long ago the folder of ways must have changed for it to be
+/// taken as read: a file's time is told apart no finer than the clock
+/// that stamps it ticks, so one changed this very moment may change
+/// again within the same tick, and is read at the next look too, as
+/// where the ways are said ([`ways::Passing::say`]).
+const SETTLES_IN: Duration = Duration::from_secs(2);
+
 /// The machine that said it is `name` over this node's dial of a line
 /// of its SSH file, where the ways this process's node keeps spoke
 /// against its being the machine that line reaches ([`kept_in`]). No
@@ -37,8 +44,13 @@ pub(super) struct Unheld {
     name: String,
     /// The address dialled, where the dial has one.
     reached: Option<String>,
+    /// What the ways kept last said against it, as the log was told.
+    why: String,
     /// When the folder of ways had last changed, as it was last judged.
     changed: Option<SystemTime>,
+    /// Whether that was within [`SETTLES_IN`] of its judging, so it
+    /// is judged at the next look whatever the folder's time says.
+    unsettled: bool,
     /// When it was last judged.
     judged: tokio::time::Instant,
 }
@@ -53,7 +65,9 @@ impl Unheld {
         let mut unheld = Self {
             name: name.to_owned(),
             reached: reached.map(str::to_owned),
+            why: String::new(),
             changed: None,
+            unsettled: false,
             judged: tokio::time::Instant::now(),
         };
         let Err(otherwise) = unheld.judged(true).await? else {
@@ -64,24 +78,39 @@ impl Unheld {
             "{name}, which a line of the SSH file reached at {at}, is taken as no sibling \
              proven: {otherwise}"
         );
+        unheld.why = otherwise;
         Some(unheld)
     }
 
     /// Whether the ways kept now leave it the machine it said, read
     /// again only where their folder changed since it was last judged
-    /// or [`JUDGED_AGAIN`] went by: said in the log where they do.
+    /// or had changed that very moment, or [`JUDGED_AGAIN`] went by.
+    /// The log is told where they do, and where what they say against
+    /// it is no longer what it was last told.
     pub(super) async fn holds_now(&mut self) -> bool {
-        let due = self.judged.elapsed() >= JUDGED_AGAIN;
-        let Some(Ok(())) = self.judged(due).await else {
-            return false;
-        };
+        let due = self.unsettled || self.judged.elapsed() >= JUDGED_AGAIN;
+        let judged = self.judged(due).await;
         let at = self.reached.as_deref().unwrap_or("no address");
-        said!(
-            "{}, which a line of the SSH file reached at {at}, is taken as that machine from \
-             now: the ways kept speak against it no longer",
-            self.name
-        );
-        true
+        match judged {
+            Some(Ok(())) => {
+                said!(
+                    "{}, which a line of the SSH file reached at {at}, is taken as that \
+                     machine from now: the ways kept speak against it no longer",
+                    self.name
+                );
+                true
+            }
+            Some(Err(otherwise)) if otherwise != self.why => {
+                said!(
+                    "{}, which a line of the SSH file reached at {at}, is still taken as no \
+                     sibling proven: {otherwise}",
+                    self.name
+                );
+                self.why = otherwise;
+                false
+            }
+            _ => false,
+        }
     }
 
     /// Whether the ways kept leave it the machine it said, or what
@@ -115,6 +144,8 @@ impl Unheld {
         };
         if judged.is_some() {
             self.changed = changed;
+            self.unsettled = changed
+                .is_some_and(|changed| (changed.elapsed()).is_ok_and(|since| since < SETTLES_IN));
             self.judged = tokio::time::Instant::now();
         }
         judged

@@ -31,7 +31,7 @@
 //! [`ROOM_MEMORY`] of theirs. The emptiest is the one holding the
 //! fewest sessions, then with the fewest cores taken, then first by
 //! name, among those that may be drained ([`kept`]), and only it is
-//! tried. Otherwise they stay as they are.
+//! tried. Otherwise, or with every one kept, they stay as they are.
 //!
 //! Never a guess: while any machine weighed doesn't say its figures
 //! now, it is named with what it lacks ([`Lacks`]), and the reading
@@ -60,6 +60,10 @@ pub struct Pack {
     /// Their names, in order: what a watch holds of the verdict, it
     /// holds of these.
     pub weighed: Vec<String>,
+    /// Those of them kept by their own word, in order: never the one
+    /// to go.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub kept: Vec<String>,
     /// How many of them have room by the reading's own lines.
     pub roomy: usize,
     /// The cores kept free between them, none where one of them shows
@@ -122,9 +126,10 @@ const LAST_SECONDS: i64 = 600;
 type Said = (Verdict, Vec<String>, Option<String>);
 
 /// What each of the last [`WINDOW`] readings said of the pack, with
-/// when it was read: none where it said no verdict.
+/// when it was read and which machines it kept: none said where it
+/// said no verdict, which tells what it kept no less.
 #[derive(Debug, Default)]
-pub struct Verdicts(VecDeque<(jiff::Timestamp, Option<Said>)>);
+pub struct Verdicts(VecDeque<(jiff::Timestamp, Option<Said>, Vec<String>)>);
 
 impl Verdicts {
     /// Takes in what a reading's `pack` says, read `at`, answering what
@@ -135,9 +140,10 @@ impl Verdicts {
     /// go first. So a verdict is held with at most two of its ten
     /// minutes unread, and never on what was said of other machines,
     /// as before one was made or let go. One fewer isn't held while
-    /// any of them said one more, and one more is held whatever they
-    /// said: the two are opposite, and a machine drained in error is
-    /// the dearer. A reading that says no verdict, as one with a
+    /// any of them said one more or kept the machine it names, said
+    /// a verdict or not, and one more is held whatever they said: the
+    /// two are opposite, and a machine drained in error is the
+    /// dearer. A reading that says no verdict, as one with a
     /// machine unsaid or with no machine that costs money, counts for
     /// none, so nothing is held on a guess. The times are the
     /// follower's clock's, so one read at no time it says, or before
@@ -161,22 +167,25 @@ impl Verdicts {
             let goes = goes.filter(|_| verdict == Verdict::OneFewer);
             Some((verdict, pack.weighed.clone(), goes))
         });
-        if self.0.back().is_some_and(|(last, _)| at < *last) {
+        let kept = pack.map(|pack| pack.kept.clone()).unwrap_or_default();
+        if self.0.back().is_some_and(|(last, ..)| at < *last) {
             self.0.clear();
         }
-        self.0.push_back((at, said.clone()));
+        self.0.push_back((at, said.clone(), kept));
         self.0
-            .retain(|(then, _)| at.duration_since(*then).as_secs() < LAST_SECONDS);
+            .retain(|(then, ..)| at.duration_since(*then).as_secs() < LAST_SECONDS);
         while self.0.len() > WINDOW {
             self.0.pop_front();
         }
-        let last = || self.0.iter().map(|(_, one)| one.as_ref());
+        let last = || self.0.iter().map(|(_, one, _)| one.as_ref());
         let readings = said
             .as_ref()
             .map_or(0, |said| last().filter(|one| *one == Some(said)).count());
         let wanted_more = last().any(|one| matches!(one, Some((Verdict::OneMore, ..))));
-        let held = said.filter(|(verdict, ..)| {
-            readings >= HELD_FROM && !(*verdict == Verdict::OneFewer && wanted_more)
+        let kept_then = |goes: &String| self.0.iter().any(|(.., kept)| kept.contains(goes));
+        let held = said.filter(|(verdict, _, goes)| {
+            let spared = wanted_more || goes.as_ref().is_some_and(kept_then);
+            readings >= HELD_FROM && !(*verdict == Verdict::OneFewer && spared)
         });
         let (verdict, machine) =
             held.map_or((None, None), |(verdict, _, goes)| (Some(verdict), goes));
@@ -310,9 +319,13 @@ pub(super) fn read(
     let largest = shown.and_then(|cores| cores.into_iter().max());
     let mut names: Vec<String> = counted.iter().map(|one| one.name.clone()).collect();
     names.sort();
+    let stays = counted.iter().filter(|one| kept(one));
+    let mut staying: Vec<String> = stays.map(|one| one.name.clone()).collect();
+    staying.sort();
     let mut pack = Pack {
         machines: counted.len(),
         weighed: names,
+        kept: staying,
         roomy: counted.iter().filter(|one| roomy(one)).count(),
         overhead_cores: largest,
         ..Pack::default()
@@ -338,7 +351,7 @@ pub(super) fn read(
     let cores = u32::try_from(sum(|one| u64::from(one.cores))).unwrap_or(u32::MAX);
     let taken: f64 = weighed.iter().map(|one| one.taken).sum();
     let (memory, used) = (sum(|one| one.memory), sum(|one| one.used));
-    let emptiest = emptiest(&weighed);
+    let emptiest = emptiest(&weighed, &pack.kept);
     let fits = |gone: &Weighed| {
         let rest = || weighed.iter().filter(|one| !std::ptr::eq(*one, gone));
         let kept_free = rest().map(|one| one.cores).max().unwrap_or(0);
@@ -367,11 +380,16 @@ pub(super) fn read(
     Some(pack)
 }
 
-/// Whether `machine` is kept: never software's to drain or stop. None
-/// is today; a machine's entry in what the realm declares will say so,
-/// and this is the one place that reads it.
-fn kept(_machine: &Machine) -> bool {
-    false
+/// Whether `machine` is kept: never software's to drain or stop, by
+/// what it declares ([`crate::declared::Declared::kept`]). This is the
+/// one place that reads it: a kept machine is weighed as any other and
+/// never the one to go. Its own word alone keeps it: a machine that
+/// runs within it isn't weighed, and that one's word, which lapses
+/// with its node and which any machine could say of another, keeps no
+/// host.
+fn kept(machine: &Machine) -> bool {
+    let declared = machine.declared.as_ref();
+    declared.is_some_and(|said| said.kept == crate::declared::Kept::Yes)
 }
 
 /// The cores work on `machine` may use, as placement counts them: those
@@ -440,14 +458,14 @@ fn weigh<'a>(
 }
 
 /// The one of `weighed` that would go first, where there are two or
-/// more and any may be drained.
-fn emptiest<'a, 'b>(weighed: &'b [Weighed<'a>]) -> Option<&'b Weighed<'a>> {
+/// more and any may be drained, as none named in `kept` may.
+fn emptiest<'a, 'b>(weighed: &'b [Weighed<'a>], kept: &[String]) -> Option<&'b Weighed<'a>> {
     if weighed.len() < 2 {
         return None;
     }
     weighed
         .iter()
-        .filter(|one| !kept(one.machine))
+        .filter(|one| !kept.contains(&one.machine.name))
         .min_by(|one, other| {
             one.sessions
                 .cmp(&other.sessions)
@@ -468,6 +486,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use crate::balance::{HELD_FROM, Reading, WINDOW, Watch, follow, read};
+    use crate::declared::Kept;
     use crate::facts::{self, Machine, Readiness, Sources};
     use crate::record::Session;
     use crate::room::{Cores, InHand, Pressure, Room, Takes};
@@ -915,6 +934,235 @@ mod tests {
         line["pack"] = json!("packed");
         let kept: Reading = serde_json::from_value(line).expect("the line still reads");
         assert_eq!(kept.pack, None, "as does a part in another shape");
+    }
+
+    // Nothing could say a machine must stay, so the emptiest was the
+    // one to go whatever it was: the machine a realm's builds are
+    // signed on as soon as any other.
+    #[test]
+    fn a_machine_declared_kept_is_never_the_one_to_go() {
+        let keeping = |kept: &[&str]| {
+            let mut machines = packing_without("skiff");
+            for machine in &mut machines {
+                let declared = machine.declared.as_mut().expect("what it declares");
+                if kept.contains(&machine.name.as_str()) {
+                    declared.kept = Kept::Yes;
+                }
+            }
+            let pack = pack(&machines);
+            (pack["emptiest"]["machine"].clone(), pack["verdict"].clone())
+        };
+        assert_eq!(
+            keeping(&[]),
+            (json!("skiff"), json!("one_fewer")),
+            "with none kept the emptiest is the one to go"
+        );
+        assert_eq!(
+            keeping(&["skiff"]),
+            (json!("osprey"), json!("one_fewer")),
+            "a kept machine is passed over for the emptiest of the rest"
+        );
+        assert_eq!(
+            keeping(&["osprey", "skiff", "tern"]),
+            (Value::Null, json!("as_is")),
+            "with all of them kept none may go, so they stay as they are"
+        );
+        // Kept, it is still weighed: its work and its room count.
+        let mut machines = packing_without("skiff");
+        machines[1].declared.as_mut().expect("declared").kept = Kept::Yes;
+        let (kept, free) = (pack(&machines), pack(&packing_without("skiff")));
+        assert_eq!(
+            (
+                kept["machines"].clone(),
+                kept["cores"].clone(),
+                kept["weighed"].clone()
+            ),
+            (
+                free["machines"].clone(),
+                free["cores"].clone(),
+                free["weighed"].clone()
+            ),
+            "and a kept machine is weighed as any other"
+        );
+    }
+
+    /// `machines` with each of `kept` declaring itself kept.
+    fn keeping<const N: usize>(mut machines: [Machine; N], kept: &[&str]) -> [Machine; N] {
+        for machine in &mut machines {
+            if kept.contains(&machine.name.as_str()) {
+                machine.declared.as_mut().expect("declared").kept = Kept::Yes;
+            }
+        }
+        machines
+    }
+
+    // Every machine tried was the same size, so the verdict read the
+    // same whichever went: one worked out for the kept machine passed
+    // over, beside the name of another, would have gone unseen.
+    #[test]
+    fn the_verdict_is_of_the_machine_named_once_a_kept_one_is_passed_over() {
+        let named = |machines: &[Machine]| {
+            let pack = pack(machines);
+            (pack["emptiest"]["machine"].clone(), pack["verdict"].clone())
+        };
+        // The rest carry their work without skiff, the smallest, and
+        // not without osprey, the largest.
+        let uneven = || {
+            [
+                sized(machine("osprey", 12, 0.0, 100, 3), 384, 100),
+                sized(machine("skiff", 0, 0.0, 10, 1), 48, 10),
+                machine("tern", 30, 0.5, 120, 5),
+            ]
+        };
+        assert_eq!(
+            named(&uneven()),
+            (json!("skiff"), json!("one_fewer")),
+            "with none kept the smallest goes and the rest carry its work"
+        );
+        assert_eq!(
+            named(&keeping(uneven(), &["skiff"])),
+            (json!("osprey"), json!("as_is")),
+            "with it kept the next is named, and the rest can't carry on without that one"
+        );
+        assert_eq!(
+            named(&keeping(packing_without("skiff"), &["osprey", "skiff"])),
+            (json!("tern"), json!("one_fewer")),
+            "one machine alone unkept is the one named, though it holds the most"
+        );
+        let two = [
+            machine("osprey", 0, 0.0, 100, 3),
+            machine("skiff", 0, 0.0, 40, 1),
+        ];
+        assert_eq!(
+            named(&keeping(two, &["skiff"])),
+            (json!("osprey"), json!("one_fewer")),
+            "of two with one kept the other may go, the kept one carrying on alone"
+        );
+    }
+
+    // A host was kept by the word of any record that said it ran
+    // within it: a word that lapsed with its guest's node, and one any
+    // machine could say of another. A host is kept by its own word.
+    #[test]
+    fn a_kept_machine_is_weighed_and_said_and_a_guests_word_keeps_no_host() {
+        // Kept with work on it, its work and its room still count.
+        let free = pack(&packing_without("skiff"));
+        let mut kept = pack(&keeping(packing_without("skiff"), &["tern", "osprey"]));
+        assert_eq!(
+            kept["kept"],
+            json!(["osprey", "tern"]),
+            "the reading names those kept, in order"
+        );
+        assert_eq!(
+            free.get("kept"),
+            None,
+            "and says nothing of it with none kept"
+        );
+        kept.as_object_mut().expect("a pack").remove("kept");
+        assert_eq!(kept, free, "kept machines are weighed as any other");
+
+        let mut unsaid = keeping(packing_without("skiff"), &["tern"]);
+        unsaid[0].room = None;
+        let unsaid = pack(&unsaid);
+        assert_eq!(
+            (unsaid["kept"].clone(), unsaid["verdict"].clone()),
+            (json!(["tern"]), Value::Null),
+            "those kept are named though a machine unsaid leaves no verdict"
+        );
+
+        let mut guest = machine("wren", 0, 0.0, 10, 0);
+        let declared = guest.declared.as_mut().expect("declared");
+        declared.kept = Kept::Yes;
+        declared.within = Some(crate::declared::Within {
+            machine: "osprey".to_owned(),
+            file: "/run/host/declared.json".into(),
+        });
+        let [osprey, skiff, tern] = packing_without("osprey");
+        let hosting = pack(&[osprey, skiff, tern, guest]);
+        assert_eq!(
+            (
+                hosting["machines"].clone(),
+                hosting.get("kept"),
+                hosting["emptiest"]["machine"].clone()
+            ),
+            (json!(3), None, json!("osprey")),
+            "a machine within another isn't weighed and its word keeps no host"
+        );
+    }
+
+    // A machine named the one to go in eight readings, kept for two
+    // and named again was held at once: the two it was kept in were
+    // the two a held verdict may miss.
+    #[test]
+    fn one_fewer_isnt_held_of_a_machine_any_of_the_last_readings_kept() {
+        let skiff_goes = packing_without("skiff");
+        let skiff_kept = keeping(packing_without("skiff"), &["skiff"]);
+        let mut followed = Followed::default();
+        assert_eq!(
+            followed.held_after(HELD_FROM, &skiff_goes),
+            goes("skiff", HELD_FROM),
+            "held of the machine named in eight"
+        );
+        followed.held_after(2, &skiff_kept);
+        assert_eq!(
+            followed.held(&skiff_goes),
+            unheld(WINDOW - 2),
+            "named again in eight of ten, it isn't held while two of them kept it"
+        );
+        assert_eq!(
+            followed.held_after(WINDOW - 2, &skiff_goes),
+            unheld(WINDOW - 1),
+            "nor while one of them did"
+        );
+        assert_eq!(
+            followed.held(&skiff_goes),
+            goes("skiff", WINDOW),
+            "and is once none of the last ten kept it"
+        );
+    }
+
+    // The watch spares the machine a reading kept and no other: a
+    // realm whose signing machine is kept in every reading still
+    // holds one fewer of the emptiest of the rest.
+    #[test]
+    fn one_fewer_is_held_of_another_machine_while_one_is_kept() {
+        let skiff_kept = keeping(packing_without("skiff"), &["skiff"]);
+        assert_eq!(
+            Followed::default().held_after(HELD_FROM, &skiff_kept),
+            goes("osprey", HELD_FROM),
+            "held of the emptiest of the rest, which no reading kept"
+        );
+    }
+
+    // What a reading kept was held inside what it said, so one that
+    // said no verdict forgot it, and one more said of the same
+    // machines was unheld each time any of them changed its word.
+    #[test]
+    fn what_a_reading_kept_is_held_apart_from_the_verdict_it_said() {
+        let skiff_goes = packing_without("skiff");
+        let mut unsaid = keeping(packing_without("skiff"), &["skiff"]);
+        unsaid[0].room = None;
+        let mut followed = Followed::default();
+        followed.held_after(HELD_FROM, &skiff_goes);
+        assert_eq!(
+            followed.held_after(2, &unsaid),
+            unheld(0),
+            "a reading with a machine unsaid says no verdict"
+        );
+        assert_eq!(
+            followed.held(&skiff_goes),
+            unheld(HELD_FROM),
+            "and still tells that it kept the machine, so one fewer isn't held of it"
+        );
+
+        let more = wanting_more("skiff");
+        let mut followed = Followed::default();
+        followed.held_after(HELD_FROM, &more);
+        assert_eq!(
+            followed.held(&keeping(wanting_more("skiff"), &["osprey"])),
+            json!({"verdict": "one_more", "readings": HELD_FROM + 1}),
+            "one more is held on, whichever of them is kept or no longer is"
+        );
     }
 
     #[test]
