@@ -7278,8 +7278,18 @@ impl<S: Store> End<S> {
     /// line of its SSH file, and the node takes either as an agent's
     /// start where no person works.
     fn answer(&self, ask: u64, mut start: Start) {
-        let sibling = self.hears_a_proven_sibling();
         start.carries &= self.proven;
+        self.hand_on(ask, start);
+    }
+
+    /// Hands `start` to this machine's node as it stands, its mark as
+    /// the person's carry with it ([`Self::answer`]). Beyond a link
+    /// its key proved, only a sibling room's arrival of a carry its
+    /// maker told of goes so ([`Self::answer_arrival`]): the word
+    /// that lets it is the machine's that made this one, not the
+    /// room's, whichever pinned key proved the room.
+    fn hand_on(&self, ask: u64, start: Start) {
+        let sibling = self.hears_a_proven_sibling();
         let answering = self.answering.clone();
         let Some(node) = self.node.clone() else {
             let refused = Err(format!("{} starts nothing over this link", self.here));
@@ -7328,9 +7338,12 @@ impl<S: Store> End<S> {
     }
 
     /// Answers the arrival of a carried session a sibling room asks
-    /// ([`Self::asks_an_arrival`]): handed to this machine's node as
-    /// any start the other end asks is ([`Self::answer`]), where the
-    /// link's key proved that room, the start is a carry's arrival
+    /// ([`Self::asks_an_arrival`]): handed to this machine's node
+    /// whole, its mark as the person's carry with it
+    /// ([`Self::hand_on`]), whatever gates this end answers, where a
+    /// pinned key proved that room, the key its link came in by or
+    /// this node's dial of a line of its SSH file
+    /// ([`Self::hears_a_proven_sibling`]), the start is a carry's arrival
     /// from it and nothing more ([`crate::carry::sibling_arrival`]),
     /// and the end that made this machine told of that carry within
     /// the hour ([`crate::carry::told_by_its_maker`]): only what the
@@ -7352,7 +7365,7 @@ impl<S: Store> End<S> {
     /// goes to the room that asked.
     fn answer_arrival(&self, ask: u64, start: Start) {
         let (room, here) = (&self.other, &self.here);
-        let let_by = if self.proven {
+        let let_by = if self.hears_a_proven_sibling() {
             crate::carry::sibling_arrival(&start, room, here).and_then(|asked| {
                 // Read only for a proven room's whole arrival, so one
                 // refused sooner costs no read of what was told.
@@ -7383,12 +7396,15 @@ impl<S: Store> End<S> {
                 ))
             })
         } else {
-            Err(format!("this link's key didn't prove it is {room}"))
+            Err(format!(
+                "nothing proved it is {room}, neither the key this link came in by nor this \
+                 node's dial of a line of its SSH file"
+            ))
         };
         match let_by {
             Ok(arrival) => {
                 said!("carry: let {room}, a sibling room, ask {arrival}");
-                self.answer(ask, start);
+                self.hand_on(ask, start);
             }
             Err(why) => {
                 said!("carry: refused an arrival {room}, a sibling room, asked: {why}");
@@ -33699,6 +33715,32 @@ mod tests {
         (proven, worker): (bool, bool),
         starts: Vec<Start>,
     ) -> (Vec<Reply>, Vec<crate::wire::Request>, bool) {
+        let by = if proven { Proof::Key } else { Proof::None };
+        arrivals_asked_proven(made_by, rooms, told, (by, worker), starts).await
+    }
+
+    /// What proves to skiff that the end asking it an arrival is tern.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum Proof {
+        /// The key tern's link came in by, pinned to its name.
+        Key,
+        /// Skiff's own dial of a line of its SSH file, which reached it.
+        Line,
+        /// As `Line`, skiff's end answering the gates of a worker
+        /// named wren, as an end its node dialled may.
+        GatedLine,
+        /// Neither.
+        None,
+    }
+
+    /// As [`arrivals_asked_made`], tern proven to skiff as `by` says.
+    async fn arrivals_asked_proven(
+        made_by: MadeBy<'_>,
+        rooms: bool,
+        told: &[(&str, Value)],
+        (by, worker): (Proof, bool),
+        starts: Vec<Start>,
+    ) -> (Vec<Reply>, Vec<crate::wire::Request>, bool) {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let kept = dir.path().join("room");
         std::fs::create_dir_all(&kept).expect("its folder");
@@ -33713,7 +33755,16 @@ mod tests {
                 .put_told_carries(teller, &carries)
                 .expect("the carries are kept");
         }
-        let (starting, shares) = (steering(&kept), places_in(&kept));
+        let gates = (by == Proof::GatedLine).then(|| {
+            let listed = kept.join("answers-for");
+            std::fs::write(&listed, "wren\n").expect("the list written");
+            Arc::new(Gates::new(PathBuf::from("/bin/sh"), listed).expect("the gates"))
+        });
+        let starting = Starting {
+            gates,
+            ..steering(&kept)
+        };
+        let shares = places_in(&kept);
         match made_by {
             MadeBy::Kept(maker) => {
                 std::fs::create_dir_all(&shares.state).expect("its state");
@@ -33733,8 +33784,13 @@ mod tests {
                 worker,
                 ..connection(reading, writing)
             };
+            let end = if matches!(by, Proof::Line | Proof::GatedLine) {
+                dialled_by_a_line(end)
+            } else {
+                end
+            };
             let (shares, starting) = ((!unshared).then_some(shares), Some(starting));
-            if proven {
+            if by == Proof::Key {
                 let keyed = Proven {
                     by: member("skiff"),
                     far: "tern".to_owned(),
@@ -33767,6 +33823,86 @@ mod tests {
         let handed = std::iter::from_fn(|| handed.try_recv().ok()).collect();
         let marked = marks.takes_carry("tern", CARRIED).expect("its mark");
         (answers.into_values().collect(), handed, marked)
+    }
+
+    // KP0L6A's e736e820, 5 December 2026: a key proves only the room
+    // that dialled, so of two rooms one could ask the other an arrival
+    // and the other could ask it none. The room that dialled now takes
+    // its own dial of a line of its SSH file for proof, as it does for
+    // any other start of a sibling's (#1140).
+    #[tokio::test]
+    async fn a_sibling_rooms_arrival_is_let_over_a_line_this_room_dialled() {
+        let told = [("kestrel", told_to_skiff(jiff::SignedDuration::from_mins(5)))];
+        let asked = || vec![arrival("tern", "skiff", "s1")];
+        let made = MadeBy::Kept("kestrel");
+        let (answers, handed, marked) =
+            arrivals_asked_proven(made, true, &told, (Proof::Line, false), asked()).await;
+        assert!(
+            matches!(answers.as_slice(), [Ok(Response::Started(_))]),
+            "the room tern's line reached is let ask it: {answers:?}"
+        );
+        let [
+            crate::wire::Request::Relayed {
+                from,
+                start,
+                proven,
+            },
+        ] = handed.as_slice()
+        else {
+            panic!("skiff's node is asked the one start: {handed:?}");
+        };
+        assert_eq!(from, "tern", "as relayed from the room that asked");
+        assert!(*proven, "by a machine a pinned key proved");
+        assert!(
+            start.carries,
+            "marked the person's carry still: the word that lets it is its maker's"
+        );
+        assert!(marked, "with its handover marked");
+        // Nothing proved the end: no key it came in by, no line dialled.
+        let (answers, handed, marked) =
+            arrivals_asked_proven(made, true, &told, (Proof::None, false), asked()).await;
+        let unproven = "skiff starts no arrival for tern: nothing proved it is tern, neither \
+                        the key this link came in by nor this node's dial of a line of its \
+                        SSH file";
+        assert_eq!(answers, vec![Err(unproven.to_owned())]);
+        assert!(
+            handed.is_empty() && !marked,
+            "and nothing starts: {handed:?}"
+        );
+    }
+
+    // The council of 6 December 2026 (-000017): over a dialled line
+    // only the let was held, so a line that skipped the maker's word
+    // would have passed; and an end that answers gates, which only a
+    // dialled one does, had never met an arrival it could let.
+    #[tokio::test]
+    async fn an_arrival_over_a_dialled_line_goes_by_its_makers_word_whatever_gates_answer() {
+        let told = [("kestrel", told_to_skiff(jiff::SignedDuration::from_mins(5)))];
+        let asked = || vec![arrival("tern", "skiff", "s1")];
+        let made = MadeBy::Kept("kestrel");
+        // No carry was told: the line proves the room and lets nothing.
+        let (answers, handed, marked) =
+            arrivals_asked_proven(made, true, &[], (Proof::Line, false), asked()).await;
+        let untold = "skiff starts no arrival for tern: nothing read here says the end that \
+                      made skiff told of a carry of QEST-20261124-SKIFF1 from tern to it";
+        assert_eq!(answers, vec![Err(untold.to_owned())]);
+        assert!(handed.is_empty() && !marked, "nothing starts: {handed:?}");
+        // An end that answers gates answers a sibling's other starts
+        // by them alone; an arrival is weighed as an arrival there too.
+        let (answers, handed, marked) =
+            arrivals_asked_proven(made, true, &told, (Proof::GatedLine, false), asked()).await;
+        assert!(
+            matches!(answers.as_slice(), [Ok(Response::Started(_))]),
+            "an end that answers gates lets a told arrival: {answers:?}"
+        );
+        let [crate::wire::Request::Relayed { start, proven, .. }] = handed.as_slice() else {
+            panic!("skiff's node is asked the one start: {handed:?}");
+        };
+        assert!(
+            *proven && start.carries,
+            "whole, as from an end no gates answer"
+        );
+        assert!(marked, "with its handover marked");
     }
 
     // KP0L6A's a74e5f48, 5 December 2026: a room refused a sibling room
@@ -33944,7 +34080,8 @@ mod tests {
             (
                 vec![("kestrel", told_to_skiff(mins(5)))],
                 false,
-                "this link's key didn't prove it is tern",
+                "nothing proved it is tern, neither the key this link came in by nor this \
+                 node's dial of a line of its SSH file",
             ),
         ] {
             let asked = vec![arrival("tern", "skiff", "s1")];
