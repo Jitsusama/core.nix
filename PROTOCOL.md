@@ -1408,11 +1408,19 @@ The lines are:
     number, and `opened` when this link opened, in milliseconds of
     the answering machine's wall clock. A link's numbers start over
     as it opens again, so `opened` tells one link's asks from the
-    next's, unless that clock was set back between the two; and an
+    next's, unless that clock was set back between the two or both
+    opened within one millisecond; and an
     end that asks is to count its asks upward over one link, so of
     two asks of one room and source the later is the one whose link
     opened later, or over one link the one numbered higher,
-    whichever reaches the node first. It is answered by `Started`,
+    whichever reaches the node first. Both read nought where left
+    out, as an end built before them leaves them, and then tell
+    nothing apart. So a node is to order by them only the asks it
+    holds at once, and to keep neither word past the ask that said
+    it: a mark kept longer would, once a clock was set back, leave
+    a room told nothing of a source until that clock passed it.
+    `opened` is the node's own machine's clock, so a node may refuse
+    one ahead of it. It is answered by `Started`,
     its reply
     `{"RoomSensed": {"lines", "count", "shut"}}` as that node said
     it: at most 1,024 lines, the count to ask after next, and at

@@ -3655,7 +3655,9 @@ struct End<S: Store> {
     /// than [`TOLD_A_MINUTE`] are written so.
     told_by_id: VecDeque<(i64, String)>,
     /// When this link opened, in milliseconds of the wall clock, which
-    /// tells a worker's word said since from one its catch-up brings.
+    /// tells a worker's word said since from one its catch-up brings,
+    /// and this machine's node one link's asks of what a room senses
+    /// from the next's ([`Self::senses_here`]).
     opened: i64,
     /// Each session the other end wasn't told of as a stub and the log
     /// was told why, so it is said once for as long as the link stands;

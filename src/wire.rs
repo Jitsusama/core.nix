@@ -376,7 +376,12 @@ pub enum Request {
     /// as a link's end. `ask` and `opened` tell a later ask of one
     /// room and source from an earlier one, whichever reaches the
     /// node first: the later came over the link that opened later,
-    /// or over one link bears the greater number.
+    /// or over one link bears the greater number. That holds of the
+    /// asks a node holds at once and no further, so a node is to
+    /// keep neither word past the ask that said it: a clock set back
+    /// makes a later link read as the earlier, and two links that
+    /// opened within a millisecond, as an end built before the
+    /// words, say nothing that tells their asks apart.
     RoomSenses {
         /// The room, as its link's way in names it.
         room: String,
@@ -396,8 +401,10 @@ pub enum Request {
         /// the wall clock of the machine whose node is asked: a
         /// link's numbers start over as it opens again, so this
         /// tells one link's asks from the next's, unless that clock
-        /// was set back between the two. Nought from an end built
-        /// before the word.
+        /// was set back between the two or both opened within a
+        /// millisecond. It is the asked node's own machine's clock,
+        /// so one ahead of that clock is no link's. Nought from an
+        /// end built before the word.
         #[serde(default)]
         opened: i64,
     },
