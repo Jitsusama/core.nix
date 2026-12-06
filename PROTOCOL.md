@@ -14295,9 +14295,9 @@ one is asked for:
   SSH started there is believed no more than it, nor is any asker but
   the node's own process on a machine whose kernel proves no link's
   end, as a Mac. They decide nothing: who is answered, and what, is
-  the same with them and without, and said as JSON of a shape a node
-  doesn't read they are taken as absent, never as an ask it can't
-  read. A node older than the field ignores it, and an end older than
+  the same with them and without, and said once, as JSON of a shape
+  a node doesn't read, they are taken as absent, never as an ask it
+  can't read. A node older than the field ignores it, and an end older than
   it says none.
 
 The shapes of a token, few, and each told in one walk of the text
