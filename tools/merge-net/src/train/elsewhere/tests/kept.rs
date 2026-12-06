@@ -105,3 +105,79 @@ fn a_name_is_kept_where_its_push_may_have_been_taken_and_let_go_where_it_wasnt()
         }
     }
 }
+
+// A remote where the train's git may not write, after someone took
+// a kept ref away by hand, as the log's own command does: the push
+// is refused, the listing lacks the kept name, so one more push is
+// sent without it, and that is refused too. The train then cuts
+// nothing, and keeps no name, as neither push was stopped: kept, a
+// name that never went up would send two pushes a try from then
+// on, where a plain refusal sends one.
+#[test]
+fn a_second_push_the_remote_refuses_cuts_nothing_and_keeps_no_name() {
+    let (remote, state, main) = room("elsewhere-refused-twice");
+    let asked = RefCell::new(Vec::new());
+    let takes = asking(&state, &asked, |_| false);
+    let gone = put_up(&state, &takes, &main, 100).unwrap();
+    git_in(&remote, &["update-ref", "-d", &gone]).unwrap();
+    let refuses = asking_as(&state, &asked, |arguments| arguments[0] == "push", DENIED);
+    for (try_, pushes) in [("first", 2), ("second", 1)] {
+        asked.borrow_mut().clear();
+        let cut = cut_on_main(&state, &refuses, &[]);
+        let asks = asked.borrow();
+        let count = |word: &str| asks.iter().filter(|ask| ask.starts_with(word)).count();
+        let said = |why: &str| why.contains(DENIED) && why.contains("can never cut");
+        assert!(
+            matches!(&cut, Ok(OnMain::Unsaid(why)) if said(why))
+                && (count("checkout"), count("push"), count("ls-remote")) == (0, pushes, 1),
+            "on its {try_} try, a train whose pushes the remote refused, a kept name gone, \
+             cut a candidate, or didn't say the refusal, or didn't ask {pushes} pushes and \
+             one listing: {cut:?}, {asks:?}"
+        );
+        assert!(
+            names_kept(&state).is_empty() && names_up(&remote).is_empty(),
+            "after its {try_} try a name is kept, or a ref is up, where every push was \
+             refused: kept {:?}, up {:?}",
+            names_kept(&state),
+            names_up(&remote)
+        );
+    }
+    for folder in [&remote, &state] {
+        fs::remove_dir_all(folder).unwrap();
+    }
+}
+
+// Where the first push was stopped at its bound, its name may yet
+// go up, whatever the second push came to: it stays kept.
+#[test]
+fn a_stopped_push_keeps_its_name_though_the_one_after_it_is_refused() {
+    let (remote, state, main) = room("elsewhere-stopped-then-refused");
+    let asked = RefCell::new(Vec::new());
+    let takes = asking(&state, &asked, |_| false);
+    let gone = put_up(&state, &takes, &main, 100).unwrap();
+    git_in(&remote, &["update-ref", "-d", &gone]).unwrap();
+    let (pushes, checkout) = (Cell::new(0), checkout_in(&state));
+    let git = |arguments: &[&str]| {
+        if arguments[0] != "push" {
+            return git_in(&checkout, arguments);
+        }
+        pushes.set(pushes.get() + 1);
+        let why = if pushes.get() == 1 { STOPPED } else { DENIED };
+        Err(format!("git push: {why}"))
+    };
+    let put = put_up(&state, &git, &main, 200);
+    let whens: Vec<_> = names_kept(&state)
+        .iter()
+        .filter_map(|name| began(name))
+        .collect();
+    assert!(
+        matches!(&put, Err(why) if why.contains(DENIED)) && pushes.get() == 2 && whens == [200],
+        "a push stopped at its bound, the one after it refused, didn't give the refusal, or \
+         wasn't two pushes, or its name isn't the one kept: {put:?}, {} pushes, kept the \
+         runs begun at {whens:?}",
+        pushes.get()
+    );
+    for folder in [&remote, &state] {
+        fs::remove_dir_all(folder).unwrap();
+    }
+}
