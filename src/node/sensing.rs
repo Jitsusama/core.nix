@@ -1328,6 +1328,119 @@ mod tests {
         );
     }
 
+    /// Why the one sense `said` isn't taken of a cell judged by `fence`,
+    /// where the table opens two repositories to every cell, the refs of
+    /// one to a cell not strictly fenced and a depot's repository to a
+    /// cell in no fence.
+    fn refusal(said: &str, fence: Fence) -> String {
+        let rows = json!({
+            "open": [TERN, "changes/git.example/jsama/kestrel"],
+            "fenced": ["refs/git.example/jsama/tern"],
+            "unfenced": ["changes/depot/jsama/skiff"],
+        });
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("senses.json");
+        fs::write(&file, rows.to_string()).expect("written");
+        fs::set_permissions(folder.path(), fs::Permissions::from_mode(0o700))
+            .expect("its folder shut");
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).expect("it shut");
+        let (open, why) = Open::read(Some(&file), &declarers());
+        assert_eq!(why, None, "the table is taken");
+        let session = cell("AAAAAA", "skiff", "idle", &[said]);
+        let judged = taken_by(sense::asked(&session.presence), "AAAAAA", &open, fence);
+        assert!(judged.taken.is_empty(), "{said} isn't taken");
+        let [refused] = &judged.refused[..] else {
+            panic!("{said} is refused once: {:?}", judged.refused);
+        };
+        refused.why.clone()
+    }
+
+    #[test]
+    fn a_refusal_names_the_fence_only_where_the_fence_is_what_refuses() {
+        for (said, fence, why, what) in [
+            (
+                "changes/depot/jsama/skiff/7",
+                Fence::Told(Kind::Fence),
+                "to a cell that runs fenced",
+                "a unit a row opens to a looser cell is shut by the fence, which is named",
+            ),
+            (
+                "refs/git.example/jsama/tern/main",
+                Fence::Told(Kind::Strict),
+                "to a cell that runs strictly fenced",
+                "as it is to a strictly fenced cell",
+            ),
+            (
+                "refs/git.example/jsama/tern/main",
+                Fence::Untold(UNSEEN),
+                "to a cell whose fence can't be told: what was kept of the fences seen here \
+                 can't be read",
+                "and to one whose fence can't be told, with why",
+            ),
+            (
+                "changes/depot.example/jsama/skiff/7",
+                Fence::Told(Kind::None),
+                "to any cell: the nearest unit open to this one is changes/depot/jsama/skiff",
+                "a unit no row holds is shut by its spelling, so no fence is named",
+            ),
+            (
+                "changes/git.example/jsama/Tern/12",
+                Fence::Untold(UNSHOWN),
+                "to any cell: the nearest unit open to this one is changes/git.example/jsama/tern",
+                "nor is one that can't be told",
+            ),
+        ] {
+            assert_eq!(
+                refusal(said, fence),
+                format!("{said} isn't open on this machine {why}"),
+                "{what}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_refusal_of_a_unit_no_row_holds_names_the_nearest_row_open_to_its_cell() {
+        let nearest = |said: &str, fence: Kind| {
+            let why = refusal(said, Fence::Told(fence));
+            let opening = format!("{said} isn't open on this machine to any cell");
+            why.strip_prefix(&opening[..])
+                .unwrap_or_else(|| panic!("{said} is shut to every cell: {why}"))
+                .to_owned()
+        };
+        assert_eq!(
+            nearest("changes/depot.example/jsama/skiff/7", Kind::None),
+            ": the nearest unit open to this one is changes/depot/jsama/skiff",
+            "the row that agrees with it in the most places, so a misspelt host shows its mend"
+        );
+        assert_eq!(
+            nearest("changes/depot.example/jsama/skiff/7", Kind::Fence),
+            ": the nearest unit open to this one is changes/git.example/jsama/tern",
+            "never a row its cell's fence shuts, which would say what is open to another"
+        );
+        assert_eq!(
+            nearest("changes/git.example/jsama/kestral/3", Kind::Strict),
+            ": the nearest unit open to this one is changes/git.example/jsama/kestrel",
+            "among rows agreeing in as many places, the one whose first part to differ opens \
+             most alike, whatever the table's order"
+        );
+        assert_eq!(
+            nearest("changes/git.example/jsama", Kind::Strict),
+            ": the nearest unit open to this one is changes/git.example/jsama/tern",
+            "and among those alike in that too, the first the table names: a unit above a \
+             row is shown the row"
+        );
+        assert_eq!(
+            nearest("refs/git.example/jsama/skiff/main", Kind::Strict),
+            ", and no unit of refs is open to this one",
+            "where no row of its source is open to its cell, that is said, of that cell alone"
+        );
+        assert_eq!(
+            nearest("tides/harbour/3", Kind::None),
+            ", and no unit of tides is open to this one",
+            "as it is of a source the table names nowhere"
+        );
+    }
+
     #[test]
     fn the_cover_of_what_cells_sense_holds_each_unit_once_naming_no_cell() {
         let sensing = Sensing::at(None);
