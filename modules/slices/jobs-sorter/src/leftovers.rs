@@ -55,13 +55,17 @@
 //! memory.reclaim, which goes on to mapped pages when it falls short, sent
 //! after it. What a child kept is its inactive cache as it reads then,
 //! pages aged since being what it kept, and its unmapped file pages no
-//! more than just after its ask, so pages unmapped since, never asked, are
-//! asked through the parent. Once it's removed or made anew, or can't be
-//! read, it's what it read after its ask alone, since a removed cgroup's
-//! pages stay counted in its parent until reclaim, which scrapes a removed
-//! cgroup first, takes them: the parent may then be asked for less than it
-//! could give until the child's entry lapses, and its line, when it's
-//! asked, says how much less; one left too little for it is unsaid.
+//! more than just after its ask, so pages unmapped since, never asked, may
+//! be asked through the parent where the rest of it holds inactive pages
+//! enough. Once it's removed or made anew, or can't be read, it's what it
+//! read after its ask alone, or what it held before when that couldn't be
+//! read either, which is all it can have kept. A removed cgroup's pages
+//! stay counted in its parent until reclaim, which scrapes a removed
+//! cgroup first, takes them, so the parent may then be asked for less than
+//! it could give until the child's entry lapses; its line, when it's
+//! asked, says how much less, and one left too little for it is unsaid. A
+//! child whose ask the kernel refused takes nothing off, none of its pages
+//! having been tried.
 //! The children are read before the parent, so reclaim taking from them
 //! between the reads makes the parent's ask smaller, never larger, which
 //! no case shows, the stand-ins changing only between looks. Held back
@@ -302,13 +306,21 @@ fn walk(slice: &Path) -> Vec<Seen> {
 }
 
 /// When a cgroup was asked, whether it was or was only held off as if,
-/// its directory's inode, and what it held that may be asked for just
-/// after, when that could be read.
+/// or refused, its directory's inode, and what it held that may be asked
+/// for just after, or before when that couldn't be read.
 struct Asked {
     at: Instant,
     given: bool,
     inode: u64,
-    kept: Option<Cold>,
+    kept: Cold,
+}
+
+/// What a cgroup is to be asked for, how much fewer that is for what's
+/// under it, and what it holds that may be asked for.
+struct Unasked {
+    ask: u64,
+    fewer: u64,
+    held: Cold,
 }
 
 /// How long one cgroup has stayed ended with nothing run in it.
@@ -447,11 +459,11 @@ impl Giver {
     /// figures count what its children kept, and those were asked for
     /// already. What one kept is what it reads now, its unmapped no more
     /// than just after its ask, or what it read then alone once it's gone,
-    /// made anew or unreadable. One held off unasked, or that couldn't be
-    /// read after its ask and can't now, takes nothing off. Those under it
-    /// are read first, so what reclaim takes from them between the reads
-    /// makes the ask smaller, not larger.
-    fn unasked(&self, cgroup: &Path) -> Result<Option<(u64, u64)>, String> {
+    /// made anew or unreadable. One held off unasked, or whose ask was
+    /// refused, takes nothing off. Those under it are read first, so what
+    /// reclaim takes from them between the reads makes the ask smaller,
+    /// not larger.
+    fn unasked(&self, cgroup: &Path) -> Result<Option<Unasked>, String> {
         let given = |under: &Path| self.asked.get(under).is_some_and(|asked| asked.given);
         let kept = self
             .asked
@@ -466,13 +478,12 @@ impl Giver {
                         .take_while(|above| *above != cgroup)
                         .any(&given)
             })
-            .filter_map(|(under, asked)| {
+            .map(|(under, asked)| {
                 let same = fs::metadata(under).is_ok_and(|meta| meta.ino() == asked.inode);
-                let now = if same { cold(under) } else { Ok(None) };
-                match (now, asked.kept) {
-                    (Ok(Some(now)), Some(then)) => Some(now.of(then)),
-                    (Ok(Some(now)), None) => Some(now),
-                    (Ok(None) | Err(_), then) => then,
+                if let Some(Ok(Some(now))) = same.then(|| cold(under)) {
+                    now.of(asked.kept)
+                } else {
+                    asked.kept
                 }
             })
             .fold(Cold::default(), Cold::and);
@@ -480,7 +491,11 @@ impl Giver {
             return Ok(None);
         };
         let ask = held.less(kept).ask();
-        Ok(Some((ask, held.ask().saturating_sub(ask))))
+        Ok(Some(Unasked {
+            ask,
+            fewer: held.ask().saturating_sub(ask),
+            held,
+        }))
     }
 
     /// Looks once at `now`, and asks each cgroup idle for [`IDLE_FOR`] for
@@ -501,7 +516,7 @@ impl Giver {
         let mut due = Vec::new();
         for cgroup in self.due(now) {
             match self.unasked(&cgroup) {
-                Ok(Some((held, _))) if held > WORTH => due.push((cgroup, held)),
+                Ok(Some(unasked)) if unasked.ask > WORTH => due.push((cgroup, unasked.ask)),
                 // Too little to be worth a walk, or nothing of its own.
                 Ok(_) => {}
                 // Read again before it's asked, which says why.
@@ -551,8 +566,8 @@ impl Giver {
         let read = self.unasked(cgroup).and_then(|unasked| {
             figure(&cgroup.join("memory.current")).map(|before| (unasked, before))
         });
-        let (inactive, fewer, before) = match read {
-            Ok((Some((inactive, fewer)), before)) if inactive > WORTH => (inactive, fewer, before),
+        let (unasked, before) = match read {
+            Ok((Some(unasked), before)) if unasked.ask > WORTH => (unasked, before),
             Ok(_) => return true,
             Err(why) => {
                 // Held off as if asked, so this is said once in AGAIN.
@@ -562,7 +577,7 @@ impl Giver {
                         at: now,
                         given: false,
                         inode,
-                        kept: None,
+                        kept: Cold::default(),
                     },
                 );
                 said.push(format!(
@@ -571,27 +586,21 @@ impl Giver {
                 return true;
             }
         };
+        let inactive = unasked.ask;
         let asked = (self.ask)(cgroup, inactive);
+        // A refused ask tried none of its pages, so it takes nothing off
+        // what's above it, and one that can't be read after kept no more
+        // than it held before.
         self.asked.insert(
             cgroup.to_path_buf(),
             Asked {
                 at: now,
-                given: true,
+                given: !matches!(&asked, Err(error) if error.kind() != io::ErrorKind::WouldBlock),
                 inode,
-                kept: cold(cgroup).ok().flatten(),
+                kept: cold(cgroup).ok().flatten().unwrap_or(unasked.held),
             },
         );
-        // A parent's line says how much its ask was cut for what those
-        // under it kept, as last read, so its figures read against theirs,
-        // and a cut for pages reclaim has taken since shows.
-        let name = if fewer >= MIB {
-            format!(
-                "{name} ({} MiB fewer asked for what those under it were last seen to keep)",
-                fewer / MIB
-            )
-        } else {
-            name
-        };
+        let name = cut(name, inactive, unasked.fewer);
         let Ok(after) = figure(&cgroup.join("memory.current")) else {
             said.push(format!(
                 "{name} went as it was asked for its {} MiB of inactive cache.",
@@ -624,6 +633,21 @@ impl Giver {
         });
         true
     }
+}
+
+/// `name`, saying beside it what it was asked for and how much fewer that
+/// was for what those under it kept, as last read, when that's any, so a
+/// parent's figures read against theirs, and a cut for pages reclaim has
+/// taken since shows.
+fn cut(name: String, ask: u64, fewer: u64) -> String {
+    if fewer < MIB {
+        return name;
+    }
+    format!(
+        "{name} (asked {} MiB, {} MiB fewer for what those under it were last seen to keep)",
+        ask / MIB,
+        fewer / MIB
+    )
 }
 
 /// Gives back ended work's cache under `slice` for as long as the program
@@ -764,16 +788,27 @@ mod tests {
         (began, giver.step(began + WORKING_ENDS + IDLE_FOR))
     }
 
+    /// The line a tier's give-back of `given` MiB says, asked for `ask`
+    /// MiB, `fewer` less than it holds, keeping `kept` MiB, with the slice
+    /// at 11 GiB of 12.
+    fn tier_gave(given: u64, ask: u64, fewer: u64, kept: u64) -> String {
+        format!(
+            "Gave back {given} MiB of cache ended work left in \"jobs-work-tier.slice\" (asked \
+             {ask} MiB, {fewer} MiB fewer for what those under it were last seen to keep), \
+             keeping {kept} MiB, with the slice at 11264 MiB of its 12288 MiB ceiling."
+        )
+    }
+
     /// Holds that a [`tier`], under a jobs slice of its own named `name`,
     /// whose ended quest keeps 1 GiB inactive and 2 GiB of file pages of
-    /// what it's asked for, which the tier still counts, and is then
-    /// changed by `change` (handed it and the test's folder), is asked for
-    /// `ask`, `fewer` MiB less than it holds, keeping 3 GiB, and says so;
-    /// `why` is what went wrong if not. Its folder, the giver and its asks,
-    /// and when it began.
+    /// what it's asked for, which the tier still counts, then rewritten by
+    /// `at_ask` as the ask ends, and is later changed by `change` (handed
+    /// it and the test's folder), is asked for `ask`, `fewer` MiB less than
+    /// it holds, keeping 3 GiB, and says so; `why` is what went wrong if
+    /// not. Its folder, the giver and its asks, and when it began.
     fn the_tier_is_asked(
         name: &str,
-        garbled: bool,
+        at_ask: fn(&Path),
         change: impl FnOnce(&Path, &Path),
         ask: u64,
         fewer: u64,
@@ -786,9 +821,7 @@ mod tests {
             if asked_of == e.as_path() {
                 cgroup(&e, 2 * GIB, GIB, 30, false);
                 cgroup(&t, 6 * GIB, 4 * GIB, 100, false);
-                if garbled {
-                    fs::write(e.join("memory.stat"), "garbled\n")?;
-                }
+                at_ask(&e);
             } else if asked_of == t.as_path() {
                 cgroup(&t, 3 * GIB, GIB, 100, false);
             }
@@ -813,11 +846,7 @@ mod tests {
         );
         assert_eq!(
             said,
-            vec![format!(
-                "Gave back 3072 MiB of cache ended work left in \"jobs-work-tier.slice\" \
-                 ({fewer} MiB fewer asked for what those under it were last seen to keep), \
-                 keeping 3072 MiB, with the slice at 11264 MiB of its 12288 MiB ceiling."
-            )],
+            vec![tier_gave(3072, ask / MIB, fewer, 3072)],
             "the tier's line doesn't say how much fewer it was asked for"
         );
         (own, giver, asked, began)
@@ -991,7 +1020,7 @@ mod tests {
     fn a_parent_coming_due_is_asked_at_once_for_what_the_cgroups_under_it_asked_did_not_keep() {
         let (_own, mut giver, asked, began) = the_tier_is_asked(
             "parent-kept",
-            false,
+            |_| {},
             |_, _| {},
             3 * GIB,
             1024,
@@ -1060,7 +1089,7 @@ mod tests {
     fn what_a_cgroup_removed_since_its_ask_kept_is_taken_off_its_parent() {
         the_tier_is_asked(
             "removed-kept",
-            false,
+            |_| {},
             |ended, _| fs::remove_dir_all(ended).expect("the quest can be removed"),
             3 * GIB,
             1024,
@@ -1074,7 +1103,7 @@ mod tests {
         // take its inode.
         the_tier_is_asked(
             "anew-kept",
-            false,
+            |_| {},
             |ended, folder| {
                 fs::rename(ended, folder.join("old-quest")).expect("the quest can be moved");
                 cgroup(ended, 0, 0, 30, false);
@@ -1087,11 +1116,17 @@ mod tests {
 
     #[test]
     fn a_cgroup_under_one_reclaimed_since_its_ask_takes_off_what_it_holds_now() {
+        // Reclaim takes 1.5 GiB of the quest's file pages, half a GiB of
+        // them inactive, and as much from its tier.
         the_tier_is_asked(
             "reclaimed-kept",
-            false,
-            |ended, _| stat(ended, GIB / 2, 0, GIB / 2),
-            7 * GIB / 2,
+            |_| {},
+            |ended, _| {
+                stat(ended, GIB / 2, 0, GIB / 2);
+                let tier = ended.parent().expect("the quest sits in its tier");
+                stat(tier, 9 * GIB / 2, 0, 7 * GIB / 2);
+            },
+            3 * GIB,
             512,
             "the tier was asked less for pages reclaim took from its quest since",
         );
@@ -1102,7 +1137,7 @@ mod tests {
         // The quest's active gigabyte turns inactive, and its tier's with it.
         the_tier_is_asked(
             "aged-kept",
-            false,
+            |_| {},
             |ended, _| {
                 stat(ended, 2 * GIB, 0, 2 * GIB);
                 let tier = ended.parent().expect("the quest sits in its tier");
@@ -1115,10 +1150,29 @@ mod tests {
     }
 
     #[test]
+    fn pages_unmapped_since_its_ask_in_a_cgroup_under_one_are_asked_through_it() {
+        // Work elsewhere maps 1.5 GiB of the quest's pages at its ask, and
+        // lets them go before the tier comes due, whose own unmapped pages
+        // are the fewer.
+        the_tier_is_asked(
+            "unmapped-kept",
+            |quest| stat(quest, 2 * GIB, 3 * GIB / 2, GIB),
+            |ended, _| {
+                stat(ended, 2 * GIB, 0, GIB);
+                let tier = ended.parent().expect("the quest sits in its tier");
+                stat(tier, 6 * GIB, 3 * GIB, 4 * GIB);
+            },
+            5 * GIB / 2,
+            512,
+            "pages unmapped since the quest's ask, never asked, weren't asked through its tier",
+        );
+    }
+
+    #[test]
     fn a_cgroup_under_one_unread_after_its_ask_takes_off_what_it_reads_now() {
         the_tier_is_asked(
             "unread-after-kept",
-            true,
+            |quest| fs::write(quest.join("memory.stat"), "garbled\n").expect("it's garbled"),
             |ended, _| stat(ended, 2 * GIB, 0, GIB),
             3 * GIB,
             1024,
@@ -1130,7 +1184,7 @@ mod tests {
     fn a_cgroup_under_one_unreadable_since_its_ask_takes_off_what_it_kept() {
         the_tier_is_asked(
             "unreadable-kept",
-            false,
+            |_| {},
             |ended, _| {
                 fs::write(ended.join("memory.stat"), "garbled\n").expect("its stat is written");
             },
@@ -1141,7 +1195,7 @@ mod tests {
     }
 
     #[test]
-    fn a_parent_holding_no_more_than_its_asked_child_kept_is_passed_over_unsaid() {
+    fn a_parent_holding_no_more_than_its_asked_child_kept_waits_unsaid_until_its_entry_lapses() {
         let (_own, jobs) = jobs("child-above");
         let [tier, ended, working] = tier(&jobs);
         // Read apart, the quest says it kept a little more than its tier
@@ -1263,7 +1317,7 @@ mod tests {
             }
             Ok(())
         });
-        tier_comes_due(&mut giver, &tier, |_| {});
+        let (_, said) = tier_comes_due(&mut giver, &tier, |_| {});
         assert_eq!(
             asks(&asked),
             vec![
@@ -1272,18 +1326,26 @@ mod tests {
             ],
             "the tier's ask wasn't the fewer of its inactive and unmapped, each less the quest's"
         );
+        // The cut is the tier's ask's, 1 GiB, not the fewer of what the
+        // quest kept, half a GiB.
+        assert_eq!(
+            said,
+            vec![tier_gave(0, 3072, 1024, 9 * 1024)],
+            "the tier's line didn't say the cut in its own ask"
+        );
     }
 
     #[test]
-    fn an_asked_cgroup_that_cant_be_read_takes_nothing_off_its_parent() {
+    fn a_cgroup_never_read_after_its_ask_takes_off_what_it_held_before() {
         let (_own, jobs) = jobs("unread-under");
         let [tier, ended, _] = tier(&jobs);
-        // The quest keeps 1 GiB, and its stat can't be read after.
+        // The quest's stat can't be read after its ask, nor later, so all
+        // it can have kept is the 4 GiB inactive, 5 unmapped, it held.
         let (t, e) = (tier.clone(), ended.clone());
         let (mut giver, asked) = giver(&jobs, move |asked_of, _| {
             if asked_of == e.as_path() {
                 fs::write(e.join("memory.stat"), "garbled\n").expect("its stat can be written");
-                cgroup(&t, 5 * GIB, 4 * GIB, 100, false);
+                cgroup(&t, 7 * GIB, 6 * GIB, 100, false);
             }
             Ok(())
         });
@@ -1292,9 +1354,31 @@ mod tests {
             asks(&asked),
             vec![
                 ("jobs-work-tier-ended.slice".to_owned(), 4 * GIB),
-                ("jobs-work-tier.slice".to_owned(), 4 * GIB)
+                ("jobs-work-tier.slice".to_owned(), 2 * GIB)
             ],
-            "an asked quest that can't be read took something off its tier's ask"
+            "a quest never read after its ask didn't take what it held before off its tier"
+        );
+    }
+
+    #[test]
+    fn a_cgroup_whose_ask_is_refused_takes_nothing_off_its_parent() {
+        let (_own, jobs) = jobs("refused-under");
+        let [tier, ended, _] = tier(&jobs);
+        let refused = ended.clone();
+        let (mut giver, asked) = giver(&jobs, move |asked_of, _| {
+            if asked_of == refused.as_path() {
+                return Err(io::Error::from_raw_os_error(13));
+            }
+            Ok(())
+        });
+        tier_comes_due(&mut giver, &tier, |_| {});
+        assert_eq!(
+            asks(&asked),
+            vec![
+                ("jobs-work-tier-ended.slice".to_owned(), 4 * GIB),
+                ("jobs-work-tier.slice".to_owned(), 7 * GIB)
+            ],
+            "a quest whose ask was refused took what it held off its tier's ask"
         );
     }
 
