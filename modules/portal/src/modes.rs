@@ -7,7 +7,13 @@
 //!
 //! Normal has no cursor yet, so it has only the keys Vim scrolls a window
 //! by, and the rest say they aren't here rather than doing half of what
-//! Vim's do.
+//! Vim's do. Space is his leader there: it waits for the verb's letter
+//! for as long as he likes, with each verb said by name while it waits,
+//! and `f` opens the finder, whose keys are the ones his own finder
+//! takes.
+//!
+//! Long because each mode's keys are tested here beside them, a press
+//! at a time.
 
 use std::time::{Duration, Instant};
 
@@ -28,6 +34,17 @@ pub enum Mode {
     Normal,
     /// The keys type a command of the portal's.
     Command(String),
+    /// The keys type into the finder, and move its choice.
+    Find(String),
+}
+
+/// How the finder's choice moves.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    /// To the first found, as it does when what's typed changes.
+    First,
+    /// By rows, on where it's more than none.
+    By(i32),
 }
 
 /// How far the cell's screen moves through what scrolled off its top.
@@ -55,7 +72,14 @@ pub enum Does {
     Scroll(Move),
     /// The window closes; the cell runs on.
     Leave,
+    /// The finder's choice moves, over what's now typed.
+    Choose(Step),
+    /// The cell the finder's choice rests on is opened.
+    Open,
 }
+
+/// The leader's verbs, each by its letter and its name.
+const VERBS: [&str; 2] = ["f find", "w close"];
 
 /// The commands the command line knows, each with what it does.
 const COMMANDS: [(&str, &str); 2] = [("q", "closes"), ("quit", "closes")];
@@ -110,7 +134,23 @@ impl Modes {
             _ if key.kind == KeyEventKind::Release => Vec::new(),
             Mode::Normal => self.normal(key, now),
             Mode::Command(_) => self.command(key),
+            Mode::Find(_) => self.find(key),
         }
+    }
+
+    /// Gives the keys back to the cell, by a key where one did it, whose
+    /// repeats and release the cell then never hears.
+    pub fn give_back(&mut self, by: Option<KeyCode>) {
+        self.mode = Mode::Cell;
+        self.gave = by;
+        self.note = None;
+    }
+
+    /// Stands on the cell with a note to say, as a finder that couldn't
+    /// open does.
+    pub fn stand(&mut self, note: &[&str]) {
+        self.mode = Mode::Normal;
+        self.note = Some(parts(note));
     }
 
     fn typing(&mut self, event: &Event, key: &KeyEvent, cell: TermMode) -> Vec<Does> {
@@ -159,13 +199,33 @@ impl Modes {
         let first = self
             .pair
             .take()
-            .filter(|(_, pressed)| now.duration_since(*pressed) <= PAIR)
+            // The leader waits as long as he likes, as it does once his
+            // editor has shown its verbs.
+            .filter(|(first, pressed)| *first == ' ' || now.duration_since(*pressed) <= PAIR)
             .map(|(first, _)| first);
         let control = key.modifiers == KeyModifiers::CONTROL;
         let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
         match (first, key.code) {
+            (Some(' '), KeyCode::Esc) => vec![],
+            (Some(' '), KeyCode::Char('f')) if plain => {
+                self.mode = Mode::Find(String::new());
+                vec![Does::Choose(Step::First)]
+            }
+            (Some(' '), KeyCode::Char('w')) | (Some('Z'), KeyCode::Char('Z')) if plain => {
+                vec![Does::Leave]
+            }
+            (Some(' '), code) => {
+                let not_here = format!("Space {} not here", named(code, control, plain));
+                let said: Vec<&str> = [not_here.as_str()].into_iter().chain(VERBS).collect();
+                self.note = Some(parts(&said));
+                vec![]
+            }
+            (_, KeyCode::Char(' ')) if plain => {
+                self.pair = Some((' ', now));
+                self.note = Some(parts(&VERBS));
+                vec![]
+            }
             (Some('g'), KeyCode::Char('g')) if plain => vec![Does::Scroll(Move::Top)],
-            (Some('Z'), KeyCode::Char('Z')) if plain => vec![Does::Leave],
             (_, KeyCode::Char(pair @ ('g' | 'Z'))) if plain => {
                 self.pair = Some((pair, now));
                 vec![]
@@ -198,12 +258,7 @@ impl Modes {
                 vec![]
             }
             (_, code) => {
-                let named = match code {
-                    KeyCode::Char(letter) if control => format!("Ctrl+{letter}"),
-                    KeyCode::Char(letter) if plain => letter.to_string(),
-                    _ => "that key".to_owned(),
-                };
-                let not_here = format!("{named} not here");
+                let not_here = format!("{} not here", named(code, control, plain));
                 self.note = Some(parts(&[&not_here, "i types", ":q closes"]));
                 vec![]
             }
@@ -219,10 +274,7 @@ impl Modes {
             KeyCode::Esc => self.mode = Mode::Normal,
             KeyCode::Char('c') if control => self.mode = Mode::Normal,
             KeyCode::Char('u') if control => typed.clear(),
-            KeyCode::Char('w') if control => {
-                let kept = typed.trim_end().rfind(' ').map_or(0, |space| space + 1);
-                typed.truncate(kept);
-            }
+            KeyCode::Char('w') if control => word_back(typed),
             code if code == KeyCode::Backspace || (control && code == KeyCode::Char('h')) => {
                 // Backspace on an empty line gives normal, as Vim's does.
                 if typed.pop().is_none() {
@@ -251,6 +303,60 @@ impl Modes {
             _ => None,
         };
         vec![]
+    }
+}
+
+impl Modes {
+    /// A key in the finder: it types into what's sought, moves the
+    /// choice, opens the cell chosen, or cancels back to normal.
+    fn find(&mut self, key: &KeyEvent) -> Vec<Does> {
+        let Mode::Find(typed) = &mut self.mode else {
+            return vec![];
+        };
+        let control = key.modifiers == KeyModifiers::CONTROL;
+        let typing = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
+        match key.code {
+            KeyCode::Esc => self.mode = Mode::Normal,
+            KeyCode::Char('c') if control => self.mode = Mode::Normal,
+            KeyCode::Enter => return vec![Does::Open],
+            KeyCode::Down => return vec![Does::Choose(Step::By(1))],
+            KeyCode::Up => return vec![Does::Choose(Step::By(-1))],
+            KeyCode::Char('n' | 'j') if control => return vec![Does::Choose(Step::By(1))],
+            KeyCode::Char('p' | 'k') if control => return vec![Does::Choose(Step::By(-1))],
+            KeyCode::Char('u') if control => {
+                typed.clear();
+                return vec![Does::Choose(Step::First)];
+            }
+            KeyCode::Char('w') if control => {
+                word_back(typed);
+                return vec![Does::Choose(Step::First)];
+            }
+            code if code == KeyCode::Backspace || (control && code == KeyCode::Char('h')) => {
+                typed.pop();
+                return vec![Does::Choose(Step::First)];
+            }
+            KeyCode::Char(letter) if typing => {
+                typed.push(letter);
+                return vec![Does::Choose(Step::First)];
+            }
+            _ => {}
+        }
+        vec![]
+    }
+}
+
+/// Takes the last word off what's typed, as Ctrl+W does in his shell.
+fn word_back(typed: &mut String) {
+    let kept = typed.trim_end().rfind(' ').map_or(0, |space| space + 1);
+    typed.truncate(kept);
+}
+
+/// A key by the name a note says it in.
+fn named(code: KeyCode, control: bool, plain: bool) -> String {
+    match code {
+        KeyCode::Char(letter) if control => format!("Ctrl+{letter}"),
+        KeyCode::Char(letter) if plain => letter.to_string(),
+        _ => "that key".to_owned(),
     }
 }
 
@@ -447,6 +553,114 @@ mod tests {
                 "{back:?} held was typed into the cell, or pressed anew wasn't"
             );
         }
+    }
+
+    #[test]
+    fn the_leader_waits_for_its_verb_and_says_each_by_name() {
+        let mut modes = normal();
+        let now = Instant::now();
+        assert_eq!(modes.take(&letter(' '), pi(), now), []);
+        assert_eq!(modes.note, Some(parts(&["f find", "w close"])));
+        // Long past a pair's wait, the leader still takes its verb.
+        let later = now + Duration::from_secs(60);
+        assert_eq!(
+            modes.take(&letter('f'), pi(), later),
+            [Does::Choose(Step::First)]
+        );
+        assert_eq!(modes.mode, Mode::Find(String::new()));
+        assert_eq!(
+            modes.note, None,
+            "the verbs are still said under the finder"
+        );
+    }
+
+    #[test]
+    fn the_leader_s_w_closes_and_a_key_that_is_no_verb_says_so_and_does_nothing() {
+        let mut modes = normal();
+        assert_eq!(
+            pressed(&mut modes, &[letter(' '), letter('w')]),
+            [Does::Leave]
+        );
+        let mut modes = normal();
+        // Space g is no verb, and is no start of gg either.
+        assert_eq!(
+            pressed(&mut modes, &[letter(' '), letter('g'), letter('g')]),
+            []
+        );
+        let mut modes = normal();
+        assert_eq!(pressed(&mut modes, &[letter(' '), letter('x')]), []);
+        assert_eq!(
+            modes.note,
+            Some(parts(&["Space x not here", "f find", "w close"]))
+        );
+        let mut modes = normal();
+        assert_eq!(
+            pressed(
+                &mut modes,
+                &[letter(' '), key(KeyCode::Esc, NONE), letter('f')]
+            ),
+            [],
+            "Escape didn't cancel the leader"
+        );
+        assert_eq!(modes.mode, Mode::Normal);
+    }
+
+    #[test]
+    fn the_finder_s_keys_type_what_s_sought_move_the_choice_open_it_and_cancel() {
+        let mut modes = normal();
+        pressed(&mut modes, &[letter(' '), letter('f')]);
+        let typed = pressed(&mut modes, &[letter('g'), letter('a'), letter('T')]);
+        assert_eq!(typed, vec![Does::Choose(Step::First); 3]);
+        assert_eq!(modes.mode, Mode::Find("gaT".to_owned()));
+        let moved = pressed(
+            &mut modes,
+            &[
+                key(KeyCode::Down, NONE),
+                key(KeyCode::Char('n'), CONTROL),
+                key(KeyCode::Char('j'), CONTROL),
+                key(KeyCode::Up, NONE),
+                key(KeyCode::Char('p'), CONTROL),
+                key(KeyCode::Char('k'), CONTROL),
+            ],
+        );
+        let (on, back) = (Does::Choose(Step::By(1)), Does::Choose(Step::By(-1)));
+        assert_eq!(
+            moved,
+            [on.clone(), on.clone(), on, back.clone(), back.clone(), back]
+        );
+        assert_eq!(modes.mode, Mode::Find("gaT".to_owned()), "a move typed");
+        pressed(&mut modes, &[key(KeyCode::Backspace, NONE)]);
+        assert_eq!(modes.mode, Mode::Find("ga".to_owned()));
+        pressed(&mut modes, &[letter(' '), letter('x'), letter('y')]);
+        pressed(&mut modes, &[key(KeyCode::Char('w'), CONTROL)]);
+        assert_eq!(modes.mode, Mode::Find("ga ".to_owned()));
+        pressed(&mut modes, &[key(KeyCode::Char('u'), CONTROL)]);
+        assert_eq!(modes.mode, Mode::Find(String::new()));
+        // Backspace on nothing stays in the finder, as his own does.
+        pressed(&mut modes, &[key(KeyCode::Backspace, NONE)]);
+        assert_eq!(modes.mode, Mode::Find(String::new()));
+        assert_eq!(
+            pressed(&mut modes, &[key(KeyCode::Enter, NONE)]),
+            [Does::Open]
+        );
+        assert_eq!(
+            pressed(&mut modes, &[key(KeyCode::Esc, NONE)]),
+            [],
+            "Escape did more than cancel"
+        );
+        assert_eq!(modes.mode, Mode::Normal);
+    }
+
+    #[test]
+    fn keys_given_back_by_the_finder_s_return_never_say_its_release_to_the_cell() {
+        let mut modes = normal();
+        modes.give_back(Some(KeyCode::Enter));
+        let now = Instant::now();
+        let sent: Vec<Does> = [released(KeyCode::Enter, NONE), letter('x')]
+            .iter()
+            .flat_map(|key| modes.take(key, pi(), now))
+            .collect();
+        assert_eq!(sent, [Does::Send(b"x".to_vec())]);
     }
 
     #[test]

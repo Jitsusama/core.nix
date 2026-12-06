@@ -17,8 +17,9 @@ use std::path::PathBuf;
 use std::process::{Command, ExitCode};
 use std::sync::mpsc;
 
-use portal::cells::{self, Asks};
+use portal::cells;
 use portal::node::{self, Named};
+use portal::reach::Reach;
 use portal::theme::Theme;
 use portal::window::{self, Ended, Opens, Told};
 use terminal_kit::failure::shell_word;
@@ -169,18 +170,15 @@ fn open(context: &Context) -> Result<(), Failure> {
         let _ = watch.send(Told::Node(heard));
     })?;
     let cell = cells::found(&held, &asked.cell)?;
-    let session = node::session(&node, &cell.session)?;
-    let asks = Asks {
-        realm: node.realm.as_deref(),
-        socket: socket.as_deref(),
-    };
-    let words = cells::joining(&session, asks, &cell)?;
+    let reach = Reach { node, socket };
+    let words = reach.words(&cell)?;
     let address = cell.address.clone();
     let opens = Opens {
         cell,
         words,
         held,
         theme: Theme::read(ink::theme(&context.environment).as_ref(), &context.out),
+        reach,
     };
     let ended = window::run(opens, &tell, &told).map_err(|why| {
         Failure::new(

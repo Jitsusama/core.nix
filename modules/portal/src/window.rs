@@ -4,6 +4,8 @@
 //! screen (it drew, it asked its terminal something, it went) and the
 //! node (a cell moved), and after each it draws the whole window again as
 //! one frame, of which only the squares that changed reach the terminal.
+//! The finder floats over the cell and opens another in its place
+//! (`finding`), which is the only way what the window shows changes.
 //!
 //! Long because the window's tests sit with the loop they drive, each
 //! joining a shell on a pseudo-terminal of its own.
@@ -43,7 +45,12 @@ use crate::keys;
 use crate::line::{self, Says};
 use crate::modes::{Does, Mode, Modes, Move};
 use crate::node::Heard;
+use crate::reach::{self, Answered, Asked, Reach};
 use crate::theme::Theme;
+
+mod finding;
+
+use finding::Finding;
 use terminal_kit::layout::one_line;
 
 /// The least time between two frames, so a cell pouring out lines is
@@ -59,8 +66,12 @@ const SAID: usize = 3;
 /// One thing the window hears.
 pub enum Told {
     Terminal(Event),
-    Cell(Said),
+    /// Something a cell's screen said, with which of the window's joins
+    /// it was of.
+    Cell(u64, Said),
     Node(Heard),
+    /// The node's answer about one cell.
+    Reach(Answered),
     /// A signal asked the window to close.
     Stop,
     /// The window's terminal can no longer be read.
@@ -77,6 +88,9 @@ pub struct Opens {
     /// The node's cells, as the watch first said them.
     pub held: Held,
     pub theme: Theme,
+    /// The node the cells are read from, asked again for each cell the
+    /// finder looks at or opens.
+    pub reach: Reach,
 }
 
 /// How a window ended.
@@ -117,6 +131,14 @@ pub struct Window<Out: Write> {
     asked: KeyboardEnhancementFlags,
     /// The code the join's program ended with.
     went: Option<i32>,
+    /// Which join this is of the window's, counted from its first, so
+    /// what a join left behind says is told from what this one does.
+    join: u64,
+    /// Where a join's screen says what it says.
+    tell: Sender<Told>,
+    /// Where the node is asked about a cell.
+    asks: Sender<Asked>,
+    finding: Finding,
 }
 
 /// The room the cell has in a window: all of it but the portal's line.
@@ -142,10 +164,15 @@ impl<Out: Write> Window<Out> {
         square: (u16, u16),
         tell: Sender<Told>,
     ) -> io::Result<Self> {
+        let says = tell.clone();
         let joined = Joined::start(&opens.words, room(columns, rows, square), move |said| {
             // A window that has closed hears nothing more.
-            let _ = tell.send(Told::Cell(said));
+            let _ = says.send(Told::Cell(0, said));
         })?;
+        let answers = tell.clone();
+        let asks = reach::asking(opens.reach, move |answered| {
+            let _ = answers.send(Told::Reach(answered));
+        });
         Ok(Self {
             out,
             theme: opens.theme,
@@ -159,6 +186,10 @@ impl<Out: Write> Window<Out> {
             last: None,
             asked: keys::asked_of_terminal(alacritty_terminal::term::TermMode::empty()),
             went: None,
+            join: 0,
+            tell,
+            asks,
+            finding: Finding::default(),
         })
     }
 
@@ -179,6 +210,7 @@ impl<Out: Write> Window<Out> {
                 // so each square's dots are asked again.
                 self.joined.resize(room(columns, rows, square()));
                 self.last = None;
+                self.floats();
             }
             Told::Terminal(event) => {
                 for does in self.modes.take(&event, self.joined.mode(), Instant::now()) {
@@ -186,10 +218,15 @@ impl<Out: Write> Window<Out> {
                         Does::Send(bytes) => self.joined.write(bytes),
                         Does::Scroll(by) => self.joined.scroll(self.scroll(by)),
                         Does::Leave => return Ok(Some(Ended::Left)),
+                        Does::Choose(step) => self.choose(step),
+                        Does::Open => self.open_chosen(),
                     }
                 }
             }
-            Told::Cell(said) => return self.said(said),
+            Told::Cell(join, said) if join == self.join => return self.said(said),
+            // A join the window left says nothing it still hears.
+            Told::Cell(..) => {}
+            Told::Reach(answered) => self.answered(answered),
             Told::Node(Heard::Answer(answer)) => {
                 self.held.took(&answer);
                 self.answering = true;
@@ -199,6 +236,7 @@ impl<Out: Write> Window<Out> {
                     // it last said, and is counted among no others.
                     None => self.cell.standing = Standing::Unsaid,
                 }
+                self.found_again();
             }
             Told::Node(Heard::Silent) => self.answering = false,
         }
@@ -304,7 +342,9 @@ impl<Out: Write> Window<Out> {
             return frame;
         }
         let mode = match &self.modes.mode {
-            Mode::Cell => line::Mode::Cell,
+            // The line names no mode under the finder, whose own prompt
+            // says where the keys go.
+            Mode::Cell | Mode::Find(_) => line::Mode::Cell,
             Mode::Normal => line::Mode::Normal,
             Mode::Command(typed) => line::Mode::Command(typed),
         };
@@ -327,6 +367,7 @@ impl<Out: Write> Window<Out> {
                 shape: Shape::Bar,
                 blinks: false,
             }),
+            Mode::Find(_) => self.float(&mut frame),
         };
         frame
     }
@@ -543,8 +584,11 @@ mod tests {
     use serde_json::json;
     use test_pace::Timed;
 
+    use terminal_kit::{Exit, Failure};
+
     use super::*;
     use crate::cells::Standing;
+    use crate::node::Node;
 
     /// How long an idle host may take over a shell's first words.
     const PATIENCE: Duration = Duration::from_secs(10);
@@ -565,16 +609,39 @@ mod tests {
         held
     }
 
+    /// A node that is nowhere, for a window whose test asks it nothing.
+    fn nowhere() -> Reach {
+        Reach {
+            node: Node {
+                socket: "/nowhere/node.sock".into(),
+                realm: None,
+            },
+            socket: None,
+        }
+    }
+
     fn opened(script: &str) -> Opened {
+        opened_in(script, (60, 8))
+    }
+
+    fn opened_in(script: &str, size: (u16, u16)) -> Opened {
         let held = held("moving");
         let (tell, told) = mpsc::channel();
         let opens = Opens {
             cell: cells::at(&held, "GATE01").expect("it's held"),
             words: ["sh".to_owned(), "-c".to_owned(), script.to_owned()].to_vec(),
             held,
-            theme: Theme::of(&[], &[("separator", "\u{b7}"), ("waitsOnJoel", "W")]),
+            theme: Theme::of(
+                &[],
+                &[
+                    ("separator", "\u{b7}"),
+                    ("waitsOnJoel", "W"),
+                    ("cursor", ">"),
+                ],
+            ),
+            reach: nowhere(),
         };
-        let window = Window::open(Vec::new(), opens, (60, 8), (0, 0), tell).expect("a shell joins");
+        let window = Window::open(Vec::new(), opens, size, (0, 0), tell).expect("a shell joins");
         Opened { window, told }
     }
 
@@ -585,7 +652,7 @@ mod tests {
             let started = Timed::start();
             loop {
                 let frame = self.window.frame();
-                let rows: Vec<String> = (0..8).map(|row| frame.row_text(row)).collect();
+                let rows: Vec<String> = (0..frame.rows).map(|row| frame.row_text(row)).collect();
                 if rows.iter().any(|row| row.contains(wanted)) {
                     return (rows, None);
                 }
@@ -606,6 +673,190 @@ mod tests {
             let key = Event::Key(KeyEvent::new(code, modifiers));
             self.window.hear(Told::Terminal(key)).expect("it hears")
         }
+
+        /// Types letters, each a key of its own.
+        fn type_in(&mut self, letters: &str) {
+            for letter in letters.chars() {
+                self.press(KeyCode::Char(letter), KeyModifiers::NONE);
+            }
+        }
+
+        /// The window's rows as they read now.
+        fn rows(&self) -> Vec<String> {
+            let frame = self.window.frame();
+            (0..frame.rows).map(|row| frame.row_text(row)).collect()
+        }
+
+        /// Stops the typing and floats the finder by the leader.
+        fn finds(&mut self) {
+            self.press(KeyCode::Esc, KeyModifiers::SHIFT);
+            self.type_in(" f");
+        }
+    }
+
+    #[test]
+    fn the_leader_s_f_floats_the_finder_over_the_cell_and_escape_takes_it_away() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened.press(KeyCode::Char(' '), KeyModifiers::NONE);
+        assert!(
+            opened.rows()[13].ends_with("f find \u{b7} w close"),
+            "the leader's verbs aren't said by name: {:?}",
+            opened.rows()[13]
+        );
+        opened.press(KeyCode::Char('f'), KeyModifiers::NONE);
+        let rows = opened.rows();
+        assert_eq!(rows[0], "ready", "the cell doesn't show over the float");
+        let titled = |row: &str, count: &str| {
+            let row = row.trim();
+            row.starts_with("Cells  ") && row.ends_with(count)
+        };
+        assert!(titled(&rows[2], "  2 of 2"), "{:?}", rows[2]);
+        assert_eq!(rows[3].trim(), ">");
+        let listed = |row: &str, name: &str, address: &str| {
+            let row = row.trim();
+            row.starts_with(name) && row.ends_with(address)
+        };
+        assert!(
+            listed(&rows[5], "W The Mirror Builds  ", "  MIRROR")
+                && listed(&rows[6], "Gate on a Room  ", "  GATE01"),
+            "what needs Joel isn't listed first: {rows:#?}"
+        );
+        assert_eq!(rows[12], "", "no row of the cell shows over the line");
+        assert_eq!(
+            rows[13], " Gate on a Room \u{b7} moving                      W 1 needs you",
+            "the line names a mode under the finder, or moved"
+        );
+        assert_eq!(
+            opened
+                .window
+                .frame()
+                .caret
+                .map(|caret| (caret.column, caret.row)),
+            Some((10, 3)),
+            "the caret isn't in the prompt"
+        );
+        opened.type_in("gate");
+        let rows = opened.rows();
+        assert!(titled(&rows[2], "  1 of 2"), "{:?}", rows[2]);
+        assert_eq!(rows[3].trim(), "> gate");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        let rows = opened.rows();
+        assert_eq!(rows[2], "", "Escape left the float up");
+        assert!(
+            rows[13].starts_with(" NOR "),
+            "Escape didn't go back to normal"
+        );
+    }
+
+    #[test]
+    fn return_on_the_cell_already_here_gives_its_keys_back() {
+        let mut opened = opened_in(
+            "echo ready; read -r word; echo got $word; sleep 30",
+            (60, 14),
+        );
+        opened.until("ready");
+        opened.finds();
+        opened.type_in("gate");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        opened.type_in("x");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        let (rows, _) = opened.until("got x");
+        assert!(!rows[13].starts_with(" NOR "), "the keys aren't the cell's");
+    }
+
+    #[test]
+    fn the_cell_chosen_is_joined_in_this_one_s_place_and_the_join_left_is_heard_no_more() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        opened.finds();
+        opened.type_in("mirror");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert!(
+            opened.rows()[13].ends_with("opening The Mirror Builds"),
+            "{:?}",
+            opened.rows()[13]
+        );
+        // No node is there to ask, which the window hears first; then
+        // the node's answer, as the thread that asks one would say it.
+        opened.until("the node isn't answering");
+        let mirror = cells::at(&opened.window.held, "MIRROR").expect("it's held");
+        let words = ["sh", "-c", "echo the mirror; sleep 30"].map(str::to_owned);
+        let joined = Answered::Words(Box::new(mirror), Ok(words.to_vec()));
+        opened.window.hear(Told::Reach(joined)).expect("it hears");
+        let (rows, ended) = opened.until("the mirror");
+        assert_eq!(ended, None, "the join left ended the window as it hung up");
+        assert_eq!(rows[0], "the mirror");
+        assert_eq!(
+            rows[13], " W The Mirror Builds \u{b7} needs you",
+            "the line doesn't name the cell now shown"
+        );
+        // What the join left says of its own end is nothing to the
+        // window now.
+        let left = opened
+            .window
+            .hear(Told::Cell(0, Said::Exit))
+            .expect("it hears");
+        assert_eq!(left, None, "a join the window left ended it");
+    }
+
+    #[test]
+    fn a_cell_with_nothing_to_join_is_said_on_the_line_and_the_window_stays() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        opened.finds();
+        opened.type_in("mirror");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        opened.until("the node isn't answering");
+        let mirror = cells::at(&opened.window.held, "MIRROR").expect("it's held");
+        let refused = Failure::new(Exit::NotFound, "MIRROR has nothing to join");
+        let answered = Answered::Words(Box::new(mirror), Err(refused));
+        opened.window.hear(Told::Reach(answered)).expect("it hears");
+        let rows = opened.rows();
+        assert_eq!(rows[0], "ready", "the window left its cell");
+        assert!(
+            rows[13].starts_with(" NOR ") && rows[13].ends_with("MIRROR has nothing to join"),
+            "{:?}",
+            rows[13]
+        );
+    }
+
+    #[test]
+    fn the_choice_s_session_is_shown_under_the_list_once_the_node_says_it() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 24));
+        opened.until("ready");
+        opened.finds();
+        let seen = json!({"presence": {"strip": {"now": {"text": "Polishing the glass"}}}});
+        let answered = Answered::Seen("MIRROR".to_owned(), Some(seen));
+        opened.window.hear(Told::Reach(answered)).expect("it hears");
+        let rows = opened.rows();
+        assert!(
+            rows.iter()
+                .any(|row| row.trim() == "now       Polishing the glass"),
+            "the chosen cell's line isn't shown: {rows:#?}"
+        );
+        // The choice moves on, and the cell it left is shown no more.
+        opened.press(KeyCode::Down, KeyModifiers::NONE);
+        let rows = opened.rows();
+        assert!(
+            !rows.iter().any(|row| row.contains("Polishing the glass")),
+            "one cell's line is shown beside another: {rows:#?}"
+        );
+    }
+
+    #[test]
+    fn a_window_too_small_to_float_a_finder_says_so_and_stays_in_normal() {
+        let mut opened = opened("echo ready; sleep 30");
+        opened.until("ready");
+        opened.finds();
+        let rows = opened.rows();
+        assert!(
+            rows[7].starts_with(" NOR ")
+                && rows[7].ends_with("no room to find in a window this small"),
+            "{:?}",
+            rows[7]
+        );
     }
 
     #[test]
@@ -698,6 +949,7 @@ mod tests {
             words: ["sh".to_owned(), "-c".to_owned(), "sleep 30".to_owned()].to_vec(),
             held,
             theme: Theme::of(&[], &[]),
+            reach: nowhere(),
         };
         let window = Window::open(Vec::new(), opens, (60, 1), (0, 0), tell).expect("a shell joins");
         assert_eq!(window.joined.size().rows, 1, "the cell was given no row");

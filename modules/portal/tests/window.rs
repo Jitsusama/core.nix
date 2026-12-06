@@ -325,6 +325,52 @@ fn a_session_held_here_with_no_words_is_joined_through_the_node_it_was_read_from
 }
 
 #[test]
+fn the_finder_opens_another_cell_in_the_window_and_closing_gives_the_terminal_back() {
+    let running = opened(json!([
+        {"key": "session:id-GATE01", "held": "h1", "here": true,
+            "attach": ["sh", "-c", "echo ready; sleep 300"]},
+        {"key": "session:id-MIRROR", "held": "h2", "here": true,
+            "attach": ["sh", "-c", "echo the mirror; sleep 300"],
+            "presence": {"strip": {"now": {"text": "Polishing the glass"}}}},
+    ]));
+    running.until("the cell", |rows| rows[0] == "ready");
+    running.press(KeyCode::Esc, KeyModifiers::SHIFT);
+    running.until("normal mode named", |rows| rows[23].starts_with(" NOR "));
+    running.type_in(" f");
+    running.until("the finder over the cell", |rows| {
+        rows.iter()
+            .any(|row| row.trim_start().starts_with("Cells "))
+    });
+    running.type_in("mirror");
+    // The node is asked for the session of the cell the choice rests
+    // on, and what it says is shown under the list.
+    let rows = running.until("the chosen cell's own line", |rows| {
+        rows.iter()
+            .any(|row| row.trim() == "now       Polishing the glass")
+    });
+    assert_eq!(rows[0], "ready", "the cell doesn't show over the float");
+    assert!(
+        !rows[23].starts_with(" NOR ") && rows[23].contains("Gate on a Room \u{b7} moving"),
+        "the line names a mode under the finder: {:?}",
+        rows[23]
+    );
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    running.until("the cell chosen, in the window", |rows| {
+        rows[0] == "the mirror" && rows[23].contains("The Mirror Builds")
+    });
+    running.press(KeyCode::Esc, KeyModifiers::SHIFT);
+    running.until("normal mode named", |rows| rows[23].starts_with(" NOR "));
+    running.type_in(":q");
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!(running.ended(), Some(0), "closing it isn't a failure");
+    assert_eq!(
+        running.kept(),
+        [""; 0],
+        "closing it after another cell was opened kept some of the terminal"
+    );
+}
+
+#[test]
 fn a_signal_ends_it_as_interrupted_with_the_terminal_given_back() {
     // The join's parent is the portal, so the cell here is what sends
     // the portal the signal.

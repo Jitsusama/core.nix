@@ -92,6 +92,13 @@ pub fn at(held: &Held, address: &str) -> Option<Cell> {
     held.get(&format!("cell:{address}")).and_then(cell)
 }
 
+/// Every session's cell the node holds.
+pub fn sessions(held: &Held) -> Vec<Cell> {
+    held.records()
+        .filter_map(|(_, record)| cell(record))
+        .collect()
+}
+
 /// How many cells need Joel, and how many are stuck, anywhere.
 pub fn wanting(held: &Held) -> (usize, usize) {
     let standing = |wanted: &str| {
