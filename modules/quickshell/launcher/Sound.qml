@@ -612,7 +612,7 @@ Provider {
     // a device's key too, but holds devices, not parts, and says where it's
     // from.
     readonly property var watched: {
-        const steps = launcher && launcher.open ? launcher.held ?? [] : [];
+        const steps = launcher && launcherOpen ? launcher.held ?? [] : [];
         const last = steps.length > 0 ? steps[steps.length - 1].row : null;
         if (!last || last.from)
             return null;
@@ -1295,7 +1295,7 @@ Provider {
     // Whether Choose by Ear's step is held, so leaving it, by Escape or by
     // closing the launcher, discards the trial (ByEar.leaving).
     readonly property bool choosing: {
-        const steps = launcher && launcher.open ? launcher.held ?? [] : [];
+        const steps = launcher && launcherOpen ? launcher.held ?? [] : [];
         return steps.some(step => String(step?.row?.key ?? "").endsWith(":by-ear"));
     }
     onChoosingChanged: {

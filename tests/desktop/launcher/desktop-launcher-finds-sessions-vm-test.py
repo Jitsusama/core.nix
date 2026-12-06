@@ -1684,16 +1684,16 @@ def test_agents_reopens_each_session_where_it_sat_though_joel_opens_a_terminal(
             f"{sessions_kitty.format('CONT')}; rm -f $XDG_RUNTIME_DIR/pi-stays;"
             " pkill -f 'sleep 60[0]'; true"
         )
-        # The kitty started here, outside the shell's slice, is ended, so
-        # no later session opens in it, and waited on until it's gone:
-        # still leaving on a loaded builder, it took the next subtest's
-        # session, opened its window and went with it, in 10 of the net's
-        # 32 runs (2026-12-06). Its unit starts another five seconds on,
-        # so pidwait waits on the ones it finds leaving, each by its own
-        # pid, which never comes back, and no time is judged.
-        desktop.as_account(f"{sessions_kitty.format('TERM')}; pidwait -f '{SESSIONS_KITTY}'; true")
         kept(desktop, "~/.local/state/pi/restore.json", {"v": 1, "boot": boot, "sessions": []})
         desktop.as_account("rm -rf ~/first ~/second ~/third")
+        # The sessions' kitty held still here is started afresh, so no later
+        # session opens in it, and by its unit, which answers only once the
+        # old one is gone and the new one started: ended by a signal and
+        # left, it was still leaving on a loaded builder as the next
+        # subtest asked for its session, took it, opened its window and
+        # went with it, in 10 of the net's 32 runs (2026-12-06). Last here,
+        # so a restart that fails skips no tidying.
+        desktop.as_account("systemctl --user restart sessions-kitty")
 
 
 def test_a_session_opens_in_the_agents_slice(desktop: Desktop) -> None:

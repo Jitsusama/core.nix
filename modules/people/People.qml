@@ -124,7 +124,7 @@ Provider {
     // rest hears nothing of those he looked at.
     readonly property var within: {
         const launcher = provider.launcher;
-        const steps = launcher?.open ? launcher.held ?? [] : [];
+        const steps = launcher && provider.launcherOpen ? launcher.held ?? [] : [];
         // Walked by hand, since what the launcher holds is a list QML
         // lends, which has no flatMap.
         const keys = [];

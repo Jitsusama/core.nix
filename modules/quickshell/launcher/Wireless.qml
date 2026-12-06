@@ -110,7 +110,7 @@ Provider {
             return false;
         if (terminalLooks)
             return true;
-        if (!launcher.open)
+        if (!provider.launcherOpen)
             return false;
         const held = launcher.held ?? [];
         if (held.length > 0)
@@ -426,13 +426,14 @@ Provider {
         if (!launcher)
             return "";
         const network = row => row?.key === `wifi:${row?.network}`;
-        const step = launcher.open ? launcher.held.find(step => network(step.row)) : undefined;
+        const open = provider.launcherOpen;
+        const step = open ? launcher.held.find(step => network(step.row)) : undefined;
         const walked = step?.row ?? (launcher.terminalSees?.walked ?? []).find(network);
         if (walked)
             return walked.network;
         // A row elsewhere drawing that row's drawer as its own, as Now's
         // Wi-Fi does (Now.qml's borrows), looks at it too.
-        const selected = launcher.open ? launcher.selected : null;
+        const selected = open ? launcher.selected : null;
         // Wi-Fi's own row reads the network joined, for placePlate.
         if (selected?.key === `collection:${settings.name}` && Wifi.joined)
             return Wifi.joined.network;
@@ -445,7 +446,7 @@ Provider {
     // The network whose row is selected, joined or not, so its parts are
     // ready by the time it's stepped into.
     readonly property string selected: {
-        const at = provider.launcher?.open ? provider.launcher.selected : null;
+        const at = provider.launcherOpen ? provider.launcher?.selected : null;
         return at?.key === `wifi:${at?.network}` ? at.network : "";
     }
 
@@ -474,7 +475,7 @@ Provider {
     // ask. With the launcher open, its own looks keep the list, and a
     // terminal asks for none.
     stillReading: looking !== "" && ready.inside(keyOf(looking)).length === 0
-        || terminalLooks && !(launcher?.open ?? false) && on && Wifi.described
+        || terminalLooks && !launcherOpen && on && Wifi.described
             && Wifi.nearby.length === 0 && (lookedFrom === -1 || lookedFrom === Wifi.looks)
 
     function search(typed) {

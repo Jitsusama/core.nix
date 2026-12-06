@@ -79,8 +79,8 @@ Scope {
     function feltOpening(work) {
         return provider.felt(provider.launcher?.open ? "opening" : "shutting", work);
     }
-    // Whether the launcher is open, as its `open` says, written in a turn
-    // of this source's own as that changes, so what a source binds to it
+    // Whether the launcher is open, as its `open` says, with what a source
+    // binds to it timed as that changes, so the work those bindings do
     // (its rows drawn, its daemon watched, its clock run) is felt as
     // "<its name> opening" rather than left in the launcher's. Over a day
     // of Joel's openings "opening" held 1112 ms of 61 longest stalls,
@@ -88,20 +88,40 @@ Scope {
     // with nothing saying whose (2026-12-05); a lab's whole turn took
     // 3.8 ms, so only his journal can say. A binding reads this rather
     // than the launcher's `open`; a handler still reads the launcher's,
-    // which has changed before any source hears of it.
-    property bool launcherOpen: false
-    // What the launcher's `open` says, read by a binding and nothing
-    // else: Qt tells an object's change to what's bound to it before any
-    // handler of it, so this turns where a source's own bindings on the
-    // launcher's open did, before any source's handler of it runs, and
-    // each finds what's bound to it turned as it did (a Connections here
-    // was told after the source's own; a function connected, last of
-    // all). Its handler writes `launcherOpen` inside the span, where a
-    // binding couldn't: what it wrote would be heard after it returned.
-    readonly property bool launcherSaidOpen: provider.launcher?.open === true
-    onLauncherSaidOpenChanged: provider.feltOpening(() => {
-        provider.launcherOpen = provider.launcherSaidOpen;
-    })
+    // which has changed before any source hears of it. The few that are
+    // true with no launcher at all (Queue's rows, Spend's listing, Windows'
+    // waiting) keep the launcher's own.
+    //
+    // It's a binding, so it turns where a source's own bindings on the
+    // launcher's open did: Qt was seen to tell a change to bindings in the
+    // order they were first read as the source was made, and this is first
+    // read by the first of the source's that reads it, so it keeps that
+    // one's place before or after `wanted`. Written by a handler instead,
+    // from a property here, an object of its own or a Connections, it
+    // turned after `wanted` in every source that reads `wanted`, and a
+    // source's rows were wanted before its `drawn` had turned. The span
+    // begins as the binding is worked out, which is why it stamps the
+    // time: nothing else runs as the launcher's open reaches a source
+    // and before what's bound here. So it must read nothing that changes
+    // but the launcher's open; a second thing read would work it out
+    // again and move the span's start. It ends in a function connected
+    // to its change, which Qt tells after everything bound to it has run,
+    // and nothing else may write it. The launcher's
+    // own handler runs before any source, as it always did, so through it
+    // a binding that reads this beside something the handler moves still
+    // says the old state where it said the new.
+    readonly property var launcherTurn: ({ from: 0 })
+    readonly property bool launcherOpen: {
+        launcherTurn.from = KeyTimes.now();
+        return provider.launcher?.open === true;
+    }
+    function launcherTurned() {
+        if (provider.launcher?.spansHeard === true) {
+            const what = provider.launcherOpen ? "opening" : "shutting";
+            provider.launcher.feltSpan(`${provider.settings.name} ${what}`, launcherTurn.from);
+        }
+    }
+    Component.onCompleted: launcherOpenChanged.connect(provider.launcherTurned)
     // Work run and felt as "<its name> <what>", giving what it gives and
     // throwing what it throws. A launcher that feels nothing, as a test's
     // stand-in, just has it run.

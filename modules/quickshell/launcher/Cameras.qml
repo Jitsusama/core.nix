@@ -327,7 +327,7 @@ Provider {
     // the launcher told when what they say has changed, so a light coming
     // on or the sensor waking shows without a key.
     readonly property string heldCamera: {
-        const steps = launcher && launcher.open ? launcher.held ?? [] : [];
+        const steps = launcher && launcherOpen ? launcher.held ?? [] : [];
         const key = steps.length > 0 ? steps[0].row.key ?? "" : "";
         return key.startsWith("camera:") ? key.slice("camera:".length) : "";
     }

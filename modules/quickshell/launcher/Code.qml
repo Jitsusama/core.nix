@@ -64,7 +64,7 @@ Provider {
     // with the launcher shut.
     readonly property string filesAhead: {
         const launcher = provider.launcher;
-        if (!(launcher?.open ?? false))
+        if (!(launcher && provider.launcherOpen))
             return "";
         const served = (launcher.held ?? []).map(step => step.row?.servedKey ?? "")
             .filter(key => key.startsWith("row:code:"));
