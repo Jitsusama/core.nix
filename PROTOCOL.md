@@ -9608,15 +9608,17 @@ itself, never the newest the machine holds. The watch ends at
 its next event once the session's presence has, or when the client
 says anything more.
 
-A connection may open with `{"Sprout": {"words", "folder"?}}`, a
+A connection may open with
+`{"Sprout": {"words", "folder"?, "on"?, "zone"?}}`, a
 lane sprouted below the hold the kernel shows the connection's
 process below here, as `mycelium sprout` asks where no socket is
 named with `--socket`, the node's own isn't there and
 `MYCELIUM_WORKER_SOCKET` is told; a sprout that names a socket asks
 that one alone. It carries
-the words, joined by spaces and at most 8 KiB, and at most a folder;
-any other field refuses it, so it names no machine, fence, model,
-variable or setting. It is refused where the process runs in no
+the words, joined by spaces and at most 8 KiB, and at most a folder,
+or a room beside this one with a zone, as below; any other field
+refuses it, so it names no machine but such a room, and no fence,
+model, variable or setting. It is refused where the process runs in no
 hold here or in more than one, where the node lists no session or
 more than one in that hold, or where the folder, named from the
 hold's tree or whole and every link followed, isn't that tree or a
@@ -9644,6 +9646,30 @@ folder isn't that, or can't be read, or a sprout can't be kept, the
 log says so once, with why, and the book alone names a sprout's
 parent until it can. A sprout on a connection holding a presence is
 refused.
+
+Where it names `on`, the lane begins on a room beside this one
+instead, as `mycelium sprout --on ROOM --in ZONE` asks there: a
+machine a link here reaches now, whose record declares it a worker,
+and neither this machine nor the one kept as having made it. Any
+other name is refused with the names it could be, and every name is
+where the record of which machine made this one can't be read. Such a
+sprout names no `folder`, since the asking hold's tree isn't on that
+room and a folder named there could be another session's, and it
+names a `zone`, a path of plain parts within the checkout, as a
+`"Start"` carries one; a `zone` with no `on` is refused. The node
+asks that room, through the link reaching it, for the start it would
+make here: a bare `pi` told the words as a peer's, strict, that may
+not cost and carries nothing, with the `zone` and no folder, and
+`made_by` the asking session's address. It is counted and booked
+here toward that session as an agent's start placed on another
+machine is, its line naming the hold it was asked from as
+`sprouted_from`. The room asked judges the start for itself, as one
+a room beside it asks ([A Link](#a-link)), cuts a tree of its own
+for the zone and begins it there, or refuses it in a line, as where
+it declares no way to cut one. Nothing of it is kept in
+`starts.sprouted` and no sweep here ends it: that room knows nothing
+of this one's holds, so it ends by itself or by the person, never
+because the hold it was asked from is gone.
 
 Once a hold a sprout came from is gone here, the node ends the hold
 sprouted from it, and each sprouted from that in turn, as what is
