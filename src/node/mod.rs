@@ -427,7 +427,8 @@ async fn take_clients<S: Store>(
     // A build on trial is timed from here, as the read before may take
     // minutes on a busy node ([`crate::take::started::prove`]).
     shared.builds.taking.notify_one();
-    // A build this run of the node proves is passed on from here.
+    // A build this node is told it proved is passed on from here;
+    // no proof tells it of one ([`crate::take::passed::proved`]).
     tokio::spawn(pass_on(shared.clone()));
     loop {
         let failed = tokio::select! {
@@ -457,12 +458,13 @@ async fn take_clients<S: Store>(
     }
 }
 
-/// Passes the build this node's own health proved on to the rooms
-/// beside this machine, once its trial ends: each is asked to take it
-/// as a person's take asks it ([`Shared::asks_take`]), and which rooms,
-/// in what turn, how often each and for how long is
-/// [`crate::take::passed`]'s to say. A node that started on no build
-/// on trial is told of none, and waits here for as long as it runs.
+/// Passes the build this node is told its own health proved on to
+/// the rooms beside this machine: each is asked to take it as a
+/// person's take asks it ([`Shared::asks_take`]), and which rooms, in
+/// what turn, how often each and for how long is
+/// [`crate::take::passed`]'s to say. A node told of none waits here
+/// for as long as it runs, as each does now: a trial's end tells a
+/// node nothing ([`crate::take::passed::proved`]).
 /// Nothing ends it as the node is asked to stop: it passes on until
 /// the node is down.
 async fn pass_on<S: Store>(shared: Shared<S>) {
@@ -35097,8 +35099,10 @@ exec sleep 30 >/dev/null 2>&1
     }
 
     /// Tells the node that takes builds with `builds` that its own
-    /// health proved `take`, as a node that started on a build it took
-    /// is told once that build's trial ends.
+    /// health proved `take`. It is told by this test's own hand: a
+    /// trial's end tells a node nothing
+    /// ([`crate::take::passed::proved`]), so what these tests hold is
+    /// what a node told of a proof does, and no node is told one.
     fn proved(builds: &crate::take::Given, take: &crate::take::Take) {
         builds.proved.tell(take.clone());
     }
