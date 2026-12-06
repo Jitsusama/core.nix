@@ -11,7 +11,9 @@
 //! one. So it keeps its verdicts in a folder of its own as well (OWN),
 //! which a sandbox can be given read-only, writes there first, and
 //! reads what was done from there alone as it starts, never from the
-//! file anything may write.
+//! file anything may write. While what goes by that folder's name is a
+//! link, it writes no verdicts anywhere and takes nothing as done, and
+//! goes on judging and answering the shell.
 //!
 //! It holds what it found for the shell too, over a socket in the shell's
 //! daemon interface (daemon-serve, Joel's word answered by acts.rs),
@@ -425,12 +427,7 @@ impl Daemon {
         self.run_due(&todos, at);
         let mut found = BTreeMap::new();
         for todo in todos.iter().filter(|t| t.judged()) {
-            // A done from before the to-do was raised is of an earlier
-            // to-do of its name, as a folder left behind for a while holds.
-            let kept = self.found.get(&todo.key).filter(|v| {
-                v.state == State::Done && todo.raised.is_none_or(|raised| v.at >= raised)
-            });
-            if let Some(kept) = kept {
+            if let Some(kept) = self.found.get(&todo.key).filter(|v| v.state == State::Done) {
                 found.insert(todo.key.clone(), kept.clone());
                 continue;
             }
@@ -659,9 +656,6 @@ fn run(
 ) -> io::Result<()> {
     fs::create_dir_all(&paths.waiting)?;
     fs::create_dir_all(&paths.signins)?;
-    if let Some(own) = &paths.own {
-        verdicts::make_own(own)?;
-    }
     let inotify = Inotify::init()?;
     let mut watches = inotify.watches();
     let mask = WatchMask::CLOSE_WRITE
@@ -695,8 +689,19 @@ fn run(
     if let Some(unit) = follower {
         follow_journal(tools.journalctl, unit, tell.clone());
     }
-    // What was found done before a restart stays done.
-    let found = verdicts::done_before(paths.own.as_deref(), &paths.verdicts);
+    // What was found done before a restart stays done, but for a done
+    // from before its to-do was raised: that is of an earlier to-do of
+    // its name, as a folder left behind for a while holds. Judged here
+    // alone, so a done found in this run is never turned away. The
+    // harness always says when a to-do was raised; one that doesn't
+    // say keeps its done.
+    let mut found = verdicts::done_before(paths.own.as_deref(), &paths.verdicts);
+    for todo in todo::in_folder(&paths.waiting) {
+        let before = |raised| found.get(&todo.key).is_some_and(|v| v.at < raised);
+        if todo.raised.is_some_and(before) {
+            found.remove(&todo.key);
+        }
+    }
     let mut daemon = Daemon {
         paths,
         core: sources::Core {

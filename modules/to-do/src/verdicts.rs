@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::io;
+use std::io::{self, Write};
 use std::path::Path;
 
 use serde_json::{Map, Value, json};
@@ -162,7 +162,8 @@ const KEPT: &str = "verdicts.json";
 
 /// Makes `own`, the folder the daemon alone writes, and holds it to a
 /// folder that is no link, since a link leads where whatever made it
-/// may write.
+/// may write. It is held so before each read and each write, since
+/// what goes by its name may change while the daemon runs.
 ///
 /// # Errors
 ///
@@ -186,14 +187,19 @@ pub fn make_own(own: &Path) -> io::Result<()> {
 /// named, that folder alone says, and only by a file that is no link:
 /// the file beside the to-dos is never read, since anything running as
 /// the account may write it, so at the first start that names the
-/// folder nothing was done and each to-do is judged again. With none
-/// named, the file beside the to-dos says.
+/// folder nothing was done and each to-do is judged again. A folder
+/// that is a link, or couldn't be made, says nothing was done. With
+/// none named, the file beside the to-dos says.
 pub fn done_before(own: Option<&Path>, beside: &Path) -> BTreeMap<String, Verdict> {
     let Some(own) = own else {
         // Never written yet, as before the first to-do was judged: none done.
         let text = fs::read_to_string(beside).unwrap_or_default();
         return done_in(&text);
     };
+    if let Err(error) = make_own(own) {
+        eprintln!("<3>{error}, so nothing is taken as done");
+        return BTreeMap::new();
+    }
     let kept = own.join(KEPT);
     match fs::symlink_metadata(&kept) {
         Ok(found) if found.is_file() => {}
@@ -228,27 +234,40 @@ pub fn done_before(own: Option<&Path>, beside: &Path) -> BTreeMap<String, Verdic
 
 /// Writes `text` in `own`, the folder the daemon alone writes, where
 /// one is named, and then to `beside`, the file its readers knew first.
+/// Its own folder is held to a folder that is no link at each write.
 ///
 /// # Errors
 ///
-/// When either couldn't be written; the file beside the to-dos is left
-/// as it was where the daemon's own couldn't be.
+/// When either couldn't be written, or its own folder is a link; the
+/// file beside the to-dos is left as it was where the daemon's own
+/// couldn't be.
 pub fn write_both(own: Option<&Path>, beside: &Path, text: &str) -> io::Result<()> {
     if let Some(own) = own {
+        make_own(own)?;
         write_whole(&own.join(KEPT), text)?;
+    }
+    if let Some(holder) = beside.parent() {
+        fs::create_dir_all(holder).map_err(|error| naming(holder, &error))?;
     }
     write_whole(beside, text)
 }
 
-/// Writes `text` to `path` through a rename, so no reader sees half.
+/// Writes `text` to `path`, in a folder already there, through a file
+/// made anew and a rename, so no reader sees half and nothing left
+/// under the name it writes by, a link among it, is written through.
 /// A failure names the file, since the daemon writes two.
 fn write_whole(path: &Path, text: &str) -> io::Result<()> {
     let written = || {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent)?;
-        }
         let writing = path.with_extension("json.writing");
-        fs::write(&writing, text)?;
+        match fs::remove_file(&writing) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&writing)?;
+        file.write_all(text.as_bytes())?;
         fs::rename(&writing, path)
     };
     written().map_err(|error| naming(path, &error))

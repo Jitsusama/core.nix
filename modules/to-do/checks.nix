@@ -41,7 +41,8 @@ onLinux {
   # a file that can't be read is left as it is; and its verdicts are kept
   # in a folder of its own as well as beside the to-dos, what was done
   # read at a start from that folder alone, a done from before its to-do
-  # was raised judged again, and a folder that is a link stops the start.
+  # was raised judged again, and nothing written through a folder that
+  # is a link, which is kept again once it is a folder.
   to-do-clears-each-to-do-by-itself = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in the to-do daemon, its tests included.
   to-do-passes-clippy = passesClippy "to-do-passes-clippy" (pkgs.callPackage ./package.nix { });
