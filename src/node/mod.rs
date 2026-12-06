@@ -32389,6 +32389,187 @@ esac
         );
     }
 
+    // A cell started in the morning still runs when its node has taken
+    // its book's bound of starts since: skiff still says who started
+    // it and what it is called, since the book holds its start past
+    // the bound and whoever reads a cell's starter or name reads it
+    // there.
+    #[tokio::test]
+    async fn a_start_relayed_to_tern_is_named_past_the_books_bound_of_starts_since() {
+        let now = jiff::Timestamp::now().as_millisecond();
+        // Two hours old, so it counts toward no hour's number and was
+        // the first the book let go for room.
+        let asked = json!({
+            "at": now - 2 * 3_600_000, "by": {"Agent": "fence"},
+            "started_by": "OAR001", "machine": "tern", "held": "5e551011",
+            "title": "Draws the lane",
+        });
+        // As many of the person's since as the book holds at its bound.
+        let mut lines = asked.to_string();
+        for one in 0..2048 {
+            let held = format!("h-{one}");
+            let since = json!({"at": now, "by": "Person", "machine": "skiff", "held": held});
+            lines.push('\n');
+            lines.push_str(&since.to_string());
+        }
+        let listed =
+            skiff_lists_what_it_relayed_to_tern(Some(&json!(lines)), |one| one.held.is_some())
+                .await;
+        assert_eq!(listed.started_by.as_deref(), Some("OAR001"), "{listed:?}");
+        assert_eq!(
+            listed.title.as_deref(),
+            Some("Draws the lane"),
+            "{listed:?}"
+        );
+    }
+
+    /// Tells `starts` that nothing lived at `at`, as a node that judged
+    /// its sessions then would have: the one place a test says it, so
+    /// it stands on the code from before the book was told.
+    fn judged_at(starts: &starts::Starts, at: i64) {
+        _ = (starts, at);
+    }
+
+    /// Holds `id` on skiff with no session in it, as a holder whose
+    /// program has yet to say it is there keeps it, answering the held
+    /// folder, which is under `dir`.
+    fn held_alone(dir: &Path, id: &str) -> PathBuf {
+        let held = dir.join("skiff.held");
+        fs::create_dir(&held).expect("the held folder is made");
+        let keeps = hold::Held {
+            id: id.to_owned(),
+            command: vec!["pi".to_owned()],
+            folder: dir.to_owned(),
+            holder: std::process::id(),
+            pid: 4243,
+            parked: false,
+            since: "2026-10-29T06:00:00Z".to_owned(),
+            windows: Vec::new(),
+        };
+        let record = serde_json::to_vec(&keeps).expect("a record");
+        fs::write(held.join(format!("{id}.json")), record).expect("the record is written");
+        fs::write(held.join(format!("{id}.sock")), "").expect("its socket stands");
+        held
+    }
+
+    // A node tells its book which holds live each time it judges its
+    // sessions, from both places it knows them by: what this machine
+    // holds, session or none, and the hold each session names,
+    // wherever it runs. The start of either stays past the book's
+    // bound, days old as it is, and one of a hold nothing holds goes,
+    // once the node has been up an hour.
+    #[tokio::test]
+    async fn a_node_judging_its_sessions_tells_its_book_which_holds_live() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = jiff::Timestamp::now();
+        let at = now.as_millisecond();
+        // One skiff holds with no session in it, one a session on tern
+        // names, one nothing holds, one a session out of reach on
+        // kestrel names, and one a session parked on tern does.
+        let olds = [
+            ("skiff", "7e571235"),
+            ("tern", "5e551011"),
+            ("skiff", "0dd0dd00"),
+            ("kestrel", "5e552022"),
+            ("tern", "5e553033"),
+        ];
+        let two_days_ago = |(machine, held): &(&str, &str)| {
+            json!({
+                "at": at - 48 * 3_600_000, "by": {"Agent": "fence"},
+                "started_by": "OAR001", "machine": machine, "held": held,
+            })
+            .to_string()
+        };
+        // As many of the person's since as the book holds at its bound.
+        let mut lines: Vec<String> = olds.iter().map(two_days_ago).collect();
+        for one in 0..2048 {
+            let held = format!("h-{one}");
+            let since = json!({"at": at, "by": "Person", "machine": "skiff", "held": held});
+            lines.push(since.to_string());
+        }
+        fs::write(dir.path().join("starts.jsonl"), lines.join("\n") + "\n").expect("a book");
+        let processes = Processes::Folder("/nowhere/proc".into()).unattended();
+        let store = Memory::default();
+        let names = |session: &str, machine: &str, held: &str, state: &str| {
+            let mut there = json!({"session": session, "addresses": [session.to_uppercase()],
+                                   "groups": [], "state": state, "at": now.to_string()});
+            there[mesh::HELD_AS] = json!(held);
+            store.start_elsewhere(session, machine, there);
+        };
+        names("0e51", "tern", "5e551011", "idle");
+        names("0e52", "kestrel", "5e552022", "idle");
+        store.miss_unreachable("0e52", "kestrel", at - 3_600_000, None);
+        names("0e53", "tern", "5e553033", "parked");
+        let mut skiff = holding_skiff(dir.path(), store, None, processes);
+        skiff.held = held_alone(dir.path(), "7e571235");
+        let starter = |skiff: &Shared<Memory>, (machine, held): (&str, &str)| {
+            let starters = skiff.starts.starters();
+            starters.of(machine, held).map(str::to_owned)
+        };
+        for hold in olds {
+            let read = starter(&skiff, hold);
+            assert_eq!(read.as_deref(), Some("OAR001"), "{hold:?}, read back");
+        }
+        // The node has been up two hours, so nothing waits on its links.
+        judged_at(&skiff.starts, at - 2 * 3_600_000);
+        skiff.read_sessions();
+        assert_eq!(
+            starter(&skiff, olds[0]).as_deref(),
+            Some("OAR001"),
+            "the hold this machine holds lives, though no session is in it"
+        );
+        assert_eq!(
+            starter(&skiff, olds[1]).as_deref(),
+            Some("OAR001"),
+            "as does the hold a session on tern names"
+        );
+        assert_eq!(
+            starter(&skiff, olds[2]),
+            None,
+            "and the node says no more of the one nothing holds"
+        );
+        for hold in [olds[3], olds[4]] {
+            let read = starter(&skiff, hold);
+            let why = "a session out of reach, or ended, names its hold still";
+            assert_eq!(read.as_deref(), Some("OAR001"), "{hold:?}: {why}");
+        }
+    }
+
+    // A book read back with more starts past its bound than it may
+    // hold lets the oldest go once the node has been up an hour, and
+    // the node's log says how many, in the words PROTOCOL.md gives.
+    #[tokio::test]
+    async fn a_node_says_how_many_starts_its_book_let_go_for_being_too_many() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let at = jiff::Timestamp::now().as_millisecond();
+        // The most the book may hold past its bound and one, and its
+        // bound of newer ones: each the person's, within the day.
+        let most = 8 * 2048;
+        let mut lines = String::new();
+        for one in 0..=most + 2048 {
+            let held = format!("h-{one}");
+            let since = json!({"at": at - 3_600_000 + i64::from(one), "by": "Person",
+                               "machine": "skiff", "held": held});
+            lines.push_str(&since.to_string());
+            lines.push('\n');
+        }
+        fs::write(dir.path().join("starts.jsonl"), lines).expect("a book");
+        let processes = Processes::Folder("/nowhere/proc".into()).unattended();
+        let skiff = holding_skiff(dir.path(), Memory::default(), None, processes);
+        // The node has been up two hours, so nothing waits on its links.
+        judged_at(&skiff.starts, at - 2 * 3_600_000);
+        skiff.read_sessions();
+        let opening = "the book of starts held more starts past its bound than it may";
+        let said = crate::lines::said();
+        let line = said.iter().find(|line| line.starts_with(opening));
+        let line = line.expect("the node says its book let starts go");
+        let let_go = format!("let go of {}, ", most / 8 + 1);
+        assert!(
+            line.contains(&let_go),
+            "to an eighth under the most: {line}"
+        );
+    }
+
     #[tokio::test]
     async fn a_session_an_older_far_end_names_nothing_of_is_still_shown() {
         let listed = skiff_lists_what_it_relayed_to_tern(None, |_| true).await;

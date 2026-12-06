@@ -208,6 +208,46 @@ async fn a_sprout_ends_with_its_parent_though_the_book_let_its_line_go() {
     node.await.expect("the node's task").expect("the node ends");
 }
 
+// A living sprout's line is held past the book's bound, so the book
+// alone still names the hold it came from: with nothing kept beside
+// the book, a sprout the node started 2,048 starts ago ends with its
+// parent.
+#[tokio::test]
+async fn a_sprout_whose_line_is_past_the_books_bound_ends_with_its_parent() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let (held, child) = sprouted_and_stopped(dir.path(), &socket, &store).await;
+    let book = socket.with_file_name("starts.jsonl");
+    let at = jiff::Timestamp::now().as_millisecond() + 2 * 3_600_000;
+    let started = json!({
+        "at": at, "by": {"Agent": "strict"}, "started_by": "7WRKR1",
+        "machine": "skiff", "held": "0dd0dd00",
+    });
+    let mut lines = fs::read_to_string(&book).expect("the node's book");
+    lines.push_str(&format!("{started}\n").repeat(2048));
+    fs::write(&book, lines).expect("the book is written");
+    let kept = keeps_of(&socket);
+    let _ = fs::remove_dir_all(&kept);
+    assert!(!kept.exists(), "nothing is kept beside the book");
+    let booked = crate::node::starts::Starts::at(book).sprouted("skiff");
+    assert_eq!(
+        booked.get(&child).map(String::as_str),
+        Some("5e551011"),
+        "the book names the sprout's parent past its bound"
+    );
+    fs::remove_file(held.join("5e551011.json")).expect("its parent goes");
+
+    let (_again, stop, node) = again_with(&store, &socket, &held);
+    gone_from(&held, &child).await;
+    assert!(
+        held.join("b0b0d1ce.json").exists(),
+        "a hold beside it stands"
+    );
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
 #[tokio::test]
 async fn a_sprout_from_before_its_parent_was_kept_ends_with_it_too() {
     let dir = tempfile::tempdir().expect("a temporary folder");

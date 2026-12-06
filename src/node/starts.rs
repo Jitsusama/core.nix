@@ -28,6 +28,8 @@ use crate::forage;
 use crate::record::{Session, State};
 use crate::wire::By;
 
+mod lives;
+
 /// The program whose sessions a start may bring back.
 const PI: &str = "pi";
 
