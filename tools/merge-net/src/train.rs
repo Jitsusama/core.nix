@@ -96,6 +96,7 @@ macro_rules! say {
 
 mod apart;
 mod beside;
+mod elsewhere;
 mod excused;
 mod flaky;
 mod gated;
@@ -656,6 +657,12 @@ fn way(root: &Path, ended: &Ended) {
     if let Some(said) = right_of_way::follow(root, ended, crate::state::now()) {
         say!("merge-net: {said}");
     }
+    // The run's ref on the remote follows the same way out.
+    let checkout = checkout_in(root);
+    let git = |arguments: &[&str]| run_git(&checkout, arguments);
+    if let Some(said) = elsewhere::follow(root, ended, &git) {
+        say!("merge-net: {said}");
+    }
 }
 
 /// How many times a passed candidate is cut again on a main that moved
@@ -814,6 +821,7 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
     let mut waits = pulls::Waits::new();
     let ask = |rider: &Rider| pulls::asked_of(&slug, rider);
     let mut flakes = flaky::Flakes::default();
+    let mut unsaid = Unsaid::by(&crate::state::now, &std::thread::sleep);
     loop {
         if falls_again(&root) {
             say!("merge-net: a fall left no trace, so the train starts no run until one is kept");
@@ -846,10 +854,9 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
             }
             continue;
         }
-        let (base, done) = cut_on_main(&root, &git, &turn.takes)?;
-        if done.merged.is_empty() {
+        let Some((base, done)) = cut_for_a_run(&root, &git, &turn, &mut unsaid)? else {
             continue;
-        }
+        };
         let candidate = git(&["rev-parse", "HEAD"])?;
         let log = folder(&root).join(format!("{candidate}.log"));
         let began = crate::state::now();
@@ -966,18 +973,94 @@ fn this_run(
     }
 }
 
+/// Since when the train couldn't say on the remote that it runs, by
+/// the clock `now`, and how it waits before it tries again: both
+/// given, so a case steps the one and counts the other.
+struct Unsaid<'a> {
+    since: Option<u64>,
+    now: &'a dyn Fn() -> u64,
+    pause: &'a dyn Fn(Duration),
+}
+
+impl<'a> Unsaid<'a> {
+    /// A train that has said each run so far.
+    fn by(now: &'a dyn Fn() -> u64, pause: &'a dyn Fn(Duration)) -> Self {
+        let since = None;
+        Self { since, now, pause }
+    }
+}
+
+/// As `cut_on_main` for `turn`, where the cut gives the train under
+/// `root` a run: None where it merged no rider, and where the train
+/// couldn't say on the remote that it runs. It then pauses and tries
+/// again, until that has lasted as long as candidates may go untaken
+/// (`UNTAKEN_FOR`): a remote that refuses the ref for good would
+/// otherwise keep its riders aboard for good, each told to push
+/// nothing. Then the riders the turn could cut fall with the reason,
+/// which tells each asker, and the right of way is given back, as
+/// after any run that ends with nothing landed. The wait is counted
+/// afresh after that, and after each cut.
+fn cut_for_a_run(
+    root: &Path,
+    git: &dyn Fn(&[&str]) -> Result<String, String>,
+    turn: &Turn,
+    unsaid: &mut Unsaid,
+) -> Result<Option<(String, Cut)>, String> {
+    let why = match cut_on_main(root, git, &turn.takes)? {
+        OnMain::Cut(base, done) => {
+            unsaid.since = None;
+            return Ok(Some((base, done)).filter(|(_, done)| !done.merged.is_empty()));
+        }
+        OnMain::Unsaid(why) => why,
+    };
+    let now = (unsaid.now)();
+    if now.saturating_sub(*unsaid.since.get_or_insert(now)) < UNTAKEN_FOR {
+        say!(
+            "merge-net: the train cuts nothing, as it couldn't say on the remote that it \
+             runs ({why}); it tries again after a pause"
+        );
+        (unsaid.pause)(UNTAKEN_PAUSE);
+        return Ok(None);
+    }
+    let why = format!(
+        "the train couldn't say on the remote that it runs for {} minutes, the last time as \
+         {why}, and it cuts no candidate another checkout can't hear of",
+        UNTAKEN_FOR / 60
+    );
+    say!("merge-net: {why}, so its riders fall and it gives back the right of way");
+    for rider in &turn.known {
+        let _ = fall(root, &rider.head, &why, Fell::of(&turn.known));
+    }
+    way(root, &Ended::Otherwise);
+    unsaid.since = None;
+    Ok(None)
+}
+
+/// What cutting on main gave: main's head and the cut, or why the
+/// train cut nothing, as it couldn't say on the remote that it runs.
+#[derive(Debug)]
+enum OnMain {
+    Cut(String, Cut),
+    Unsaid(String),
+}
+
 /// Fetch main and cut a candidate of `mergings` on it, through `git`,
-/// those that conflict falling: main's head and the cut.
+/// those that conflict falling. The run is said on the remote first,
+/// for every other room (`elsewhere`), and a train that can't say so
+/// cuts nothing.
 fn cut_on_main(
     root: &Path,
     git: &dyn Fn(&[&str]) -> Result<String, String>,
     mergings: &[Merging],
-) -> Result<(String, Cut), String> {
+) -> Result<OnMain, String> {
     git(&["fetch", "--quiet", "origin", "main"])?;
     let base = git(&["rev-parse", "refs/remotes/origin/main"])?;
+    if let Err(why) = elsewhere::put_up(root, git, &base, crate::state::now()) {
+        return Ok(OnMain::Unsaid(why));
+    }
     let done = cut(git, &base, mergings)?;
     fall_conflicting(root, git, mergings, &done.conflicted, &base);
-    Ok((base, done))
+    Ok(OnMain::Cut(base, done))
 }
 
 /// After the candidate `candidate` of `run`'s merged riders, its words in
@@ -1419,15 +1502,17 @@ fn slug_of(url: &str) -> String {
 
 /// The bound a fetch is run under, as a call to GitHub is: git gives
 /// one none, and a link that stalls would hold the train, between its
-/// own merges where it fetches to judge what moved main.
+/// own merges where it fetches to judge what moved main. A push and a
+/// listing of the remote's refs reach the same link, so each is run
+/// under it too.
 const FETCH_WITHIN: [&str; 4] = ["timeout", "-k", "5", "120"];
 
-/// The bound git is run under for `arguments`: a fetch's, and none
-/// for a word that reaches no remote, or for a clone, which may take
-/// as long as the repository is large.
+/// The bound git is run under for `arguments`: a fetch's, for each
+/// word that reaches the remote, and none for one that reaches none,
+/// or for a clone, which may take as long as the repository is large.
 fn within(arguments: &[&str]) -> &'static [&'static str] {
     match arguments.first() {
-        Some(&"fetch") => &FETCH_WITHIN,
+        Some(&("fetch" | "push" | "ls-remote")) => &FETCH_WITHIN,
         _ => &[],
     }
 }

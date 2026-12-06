@@ -28,15 +28,18 @@
 //! day it's named in, sets the priority of a journal line it opens, reads
 //! as two machines, or none, in a list of them, or takes another's name by
 //! a dash, dot or underscore opening it. This machine's own record is
-//! known by its name as written alone, as the node writes it, so no peer
-//! whose name merely holds to the same is passed over for it; such a peer
-//! is under no name, since it can't be named apart from this machine.
+//! known by its name as written alone, as the node writes it: its host
+//! name up to the first dot. So no peer whose name merely holds to the
+//! same is passed over for it; such a peer is under no name, since it
+//! can't be named apart from this machine, and so is a second record in
+//! one node's answer written as this machine's, since a node lists its
+//! own machine once.
 //!
-//! A record under no name still counts when it says a call is on, heard
-//! as [`NAMELESS`], since no switch may cut a call for want of a name to
-//! say it under. One that is untold, unseen or undated is counted, by
-//! record, there being no name to count machines by. Neither takes a
-//! named machine's place. At most [`MACHINES_AT_MOST`] machines are kept,
+//! A record under no name still counts when it says a call is on, since
+//! no switch may cut a call for want of a name to say it under. One that
+//! is untold, unseen or undated is counted, by record, there being no
+//! name to count machines by, so one machine in two realms counts twice.
+//! Neither takes a named machine's place. At most [`MACHINES_AT_MOST`] machines are kept,
 //! so no answer names as many as it likes; a call past them still counts,
 //! and a machine past them on no call is passed over unremarked.
 //!
@@ -63,10 +66,11 @@ pub const FRESH: i64 = 180;
 /// under the strongest thing any of its records says.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Heard {
-    /// Machines whose fresh record says a call is on, opening with
-    /// [`NAMELESS`] when a record under no name says so, which is no
-    /// machine.
+    /// Machines whose fresh record says a call is on.
     pub calls: Vec<String>,
+    /// Whether a fresh record under no name says a call is on: a call, but
+    /// of no machine that can be named.
+    pub nameless_call: bool,
     /// Machines whose fresh record says no call is on: heard well, so
     /// whatever went unheard of them has mended.
     pub no_call: Vec<String>,
@@ -97,10 +101,11 @@ pub struct Heard {
 #[must_use]
 pub fn hear(runtimes: &std::path::Path) -> Heard {
     let asked = crate::nodes::answers(runtimes);
-    // mycelium writes a machine's name as its kernel hostname, which is
-    // what judge knows this machine's own record by.
-    let here = std::fs::read_to_string("/proc/sys/kernel/hostname")
-        .map(|name| name.trim().to_owned())
+    // mycelium names a machine by its kernel hostname, read as lossily as
+    // the node reads it, so one not in UTF-8 is still known; one that
+    // can't be read is none, which knows no record as this machine's.
+    let here = std::fs::read("/proc/sys/kernel/hostname")
+        .map(|name| String::from_utf8_lossy(&name).trim().to_owned())
         .unwrap_or_default();
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -132,16 +137,15 @@ const NAMED_IN: usize = 64;
 /// handful, so more says something lists what isn't theirs.
 pub const MACHINES_AT_MOST: usize = 64;
 
-/// What a call under a name holding to none is heard as: parentheses are
-/// no host name's letters, so no machine's name is it.
-pub const NAMELESS: &str = "(nameless)";
-
 /// What the nodes' answers to a `Machines` request say of every machine
-/// but `here`, `now` in seconds since the epoch. An answer that isn't a
-/// node's list of machines says nothing; the caller counts a node that
-/// couldn't answer.
+/// but the one whose host name is `here`, `now` in seconds since the
+/// epoch. An answer that isn't a node's list of machines says nothing;
+/// the caller counts a node that couldn't answer.
 pub fn judge(answers: &[Value], here: &str, now: i64) -> Heard {
-    let held_here = host_name(here);
+    // A node goes by its host name up to the first dot, unless it was
+    // named otherwise, which core never does.
+    let own = here.split_once('.').map_or(here, |(short, _)| short);
+    let held_here = host_name(own);
     let mut machines: BTreeMap<String, Said> = BTreeMap::new();
     // Each machine past the most named, by its strongest record, so one
     // seen in several realms counts once, and not at all when any says it's
@@ -152,20 +156,28 @@ pub fn judge(answers: &[Value], here: &str, now: i64) -> Heard {
     let records = answers
         .iter()
         .filter_map(|answer| answer["Ok"]["Machines"].as_array())
-        .flatten();
-    for record in records {
-        let written = record["name"].as_str().unwrap_or_default();
-        // Its own record, by its name as written: an empty one is no
-        // match, as when this machine's own name can't be read.
-        if !written.is_empty() && written == here {
-            continue;
-        }
+        .flat_map(|records| {
+            // Its own record, by its name as written, the first in each
+            // answer: an empty one is no match, as when this machine's own
+            // name can't be read.
+            let mut passed = false;
+            records.iter().filter_map(move |record| {
+                let written = record["name"].as_str().unwrap_or_default();
+                if !passed && !written.is_empty() && written == own {
+                    passed = true;
+                    return None;
+                }
+                Some((record, written))
+            })
+        });
+    for (record, written) in records {
         let Some(said) = said(record, now) else {
             continue;
         };
         // Read before its name is refused, so a call under none still
-        // holds a switch back. One holding to this machine's name, written
-        // otherwise, is a peer that can't be named apart from it.
+        // holds a switch back. One holding to this machine's name, a second
+        // written as it included, is a peer that can't be named apart from
+        // it.
         let name = host_name(written);
         if name.is_empty() || name == held_here {
             match said {
@@ -191,10 +203,7 @@ pub fn judge(answers: &[Value], here: &str, now: i64) -> Heard {
         .filter(|(name, said)| **said != Said::NoCall && !machines.contains_key(*name))
         .count();
     let mut heard = Heard {
-        calls: a_nameless_call
-            .then(|| NAMELESS.to_owned())
-            .into_iter()
-            .collect(),
+        nameless_call: a_nameless_call,
         unnamed,
         nameless,
         ..Heard::default()

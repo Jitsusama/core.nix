@@ -17,6 +17,7 @@ import Quickshell
 import qs
 import "Found.js" as Found
 import "ReadyRows.js" as Ready
+import "SearchStands.js" as SearchStands
 import "ActForms.js" as Forms
 import "Moved.js" as Moved
 import "Presented.js" as Presented
@@ -622,29 +623,11 @@ Scope {
         }
     }
 
-    // How the search stands, for a check that fails waiting on it to say why: what's asked,
-    // the words of the answer held, how many keys it held and how many the daemon said it
-    // found, what waits for the daemon to come back or was asked again as it did, the same of
-    // what's typed inside a row, and the link's finds unanswered.
+    // How the search stands, for a check that fails waiting on it to say why: its turns, then
+    // its link's counters, each as SearchStands.js says them, which the launcher's showing
+    // report and call say apart.
     function searchState() {
-        return {
-            asking,
-            reasked,
-            lostTwice,
-            foundWords: found.words,
-            keysHeld: found.keys.length,
-            foundAll: found.found,
-            lost: lost?.words ?? null,
-            typedAsking,
-            typedReasked,
-            typedLost: typedLost === null ? null : `${typedLost.within}\n${typedLost.words}`,
-            ended: searchesEnded,
-            searchless,
-            asked: link?.asked ?? null,
-            awaiting: Object.keys(link?.awaited ?? {}),
-            wire: !!link?.wire,
-            heard: link?.linesHeard ?? null
-        };
+        return Object.assign(SearchStands.turns(ready), SearchStands.link(ready));
     }
 
     // The search over, as the launcher closing ends it, so what it found

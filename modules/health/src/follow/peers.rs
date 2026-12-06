@@ -50,13 +50,17 @@ pub(super) const MACHINES_UNNAMED: &str =
     "the nodes here list more machines than a person's realms hold, so the rest go unnamed";
 
 /// The thing the records under no host name are counted under, as one,
-/// since nothing tells their machines apart; like [`UNNAMED`], no
-/// machine's name can mend it.
+/// whatever they say, since nothing tells their machines apart: one saying
+/// a call is on holds every switch, and the switch keeps none of
+/// a-call-is-on's words beside its answer (update-to-main's busy.rs), so
+/// the day is where it's said. Like [`UNNAMED`], no machine's name can
+/// mend it.
 pub(super) const NAMELESS: &str = "the records under no name";
 
 /// What the day calls those records.
-pub(super) const RECORDS_NAMELESS: &str =
-    "records under no host name say nothing of a call, so a call on their machines goes unseen";
+pub(super) const RECORDS_NAMELESS: &str = "records under no host name are listed, so a call \
+     on their machines may go unseen, or hold a switch with no machine named; a-call-is-on says \
+     what they hold";
 
 impl Follower {
     /// Ask the mycelium nodes under `runtimes` whose calls go unheard.
@@ -146,14 +150,13 @@ pub(super) struct Stretch {
 /// machine a fresh record says is on a call or on none, whatever another
 /// realm's record says, since the strongest wins; and the nodes, once
 /// every node here answered. The machines past the most named never mend
-/// by going unsaid, since a node restarting lists few or none, and a call
-/// under no name is no machine, so it mends nothing.
+/// by going unsaid, since a node restarting lists few or none, nor do the
+/// records under no name, which no machine is.
 pub(super) fn mended(heard: &Heard) -> Vec<String> {
     let mut mended: Vec<String> = heard
         .calls
         .iter()
         .chain(&heard.no_call)
-        .filter(|machine| *machine != calls::elsewhere::NAMELESS)
         .map(|machine| calls_on(machine))
         .collect();
     if heard.answered > 0 && heard.unanswered.is_empty() {
@@ -165,7 +168,8 @@ pub(super) fn mended(heard: &Heard) -> Vec<String> {
 /// Whose calls `heard` says go unheard, each a thing and what's said of
 /// it: each machine under `calls on` and its name, apart from any service
 /// of the same name, the nodes here as one, the machines past the most
-/// named as one, and the records under no name as one.
+/// named as one, and the records under no name as one, a call among them
+/// or not.
 pub(super) fn unheard(heard: &Heard) -> Vec<(String, &'static str)> {
     let mut unheard: Vec<(String, &str)> = heard
         .unseen
@@ -190,7 +194,7 @@ pub(super) fn unheard(heard: &Heard) -> Vec<(String, &'static str)> {
     if heard.unnamed > 0 {
         unheard.push((UNNAMED.to_owned(), MACHINES_UNNAMED));
     }
-    if heard.nameless > 0 {
+    if heard.nameless > 0 || heard.nameless_call {
         unheard.push((NAMELESS.to_owned(), RECORDS_NAMELESS));
     }
     unheard
