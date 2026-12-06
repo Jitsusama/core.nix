@@ -16384,6 +16384,45 @@ mod tests {
         );
     }
 
+    // KP0L6A's ruling (89403ccb) on K205V7's read of home's journal
+    // (a2f39eea), 6 December 2026: home kept a room's line 2 min 37 s
+    // after its stamp, a quarter of a second after its link to the
+    // reader's room ended, and the next link reached back a minute
+    // before that room was last heard, by each line's stamp. So home
+    // never sent the line, the room's Have never named it, and the
+    // sender was told that no link had sent a line its reader held.
+    // A link reaches back as far as a far end's line is noted.
+    #[tokio::test]
+    async fn a_line_kept_late_while_no_link_stood_is_within_the_next_links_reach() {
+        let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
+        let marker = recent(0, "16V6F4", 1);
+        said(&skiff, &marker, "@CIJMZQ");
+        heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
+        drop((far_writing, lines));
+        let _ = skiff_end.await;
+
+        // Kept once that link ended, as one that came by another
+        // machine minutes after it was said.
+        let late = recent(180_000, "16V6F4", 2);
+        said(&skiff, &late, "@CIJMZQ");
+        let (_again, far_reading, mut far_writing) = skiff_over(skiff.clone(), |c| c, None);
+        let opening = [
+            Frame::Hello(realm("kestrel").hello()),
+            Frame::Have {
+                messages: Vec::new(),
+                living: Some(Vec::new()),
+            },
+        ];
+        says(&mut far_writing, &opening).await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let heard = heard_until(&mut lines, |frame| message_of(frame, &late)).await;
+        let listed = |frame: &Frame| matches!(frame, Frame::Have { messages, .. } if messages.contains(&late));
+        assert!(
+            heard.iter().any(listed),
+            "and this end's Have names it, so a far end that held it is sent it no more: {heard:?}"
+        );
+    }
+
     #[tokio::test]
     async fn a_message_held_back_leaves_the_mark_at_the_last_word_heard() {
         // Proves a message held back for good, its peer living on another
