@@ -4007,6 +4007,12 @@ onLinux {
           # `threads` with one of its parts said otherwise.
           with' = part: { threads = threads // part; };
           levels = count: lib.genList (_: "id") count;
+          # `count` names, each of its own letter after `stem`.
+          lettered =
+            stem: count:
+            lib.genList (at: "${stem}${lib.elemAt (lib.stringToCharacters "abcdefghijklmnopq") at}") count;
+          letters = count: lib.concatStrings (lib.genList (_: "a") count);
+          fieldsOf = names: lib.genAttrs names (_: "count");
         in
         given (words services.mycelium) == holding machine (opened // { sources = { inherit threads; }; })
         && given (words services.mycelium-other) == given (words services.mycelium)
@@ -4016,19 +4022,40 @@ onLinux {
         && given (words (saying { sources = { inherit threads; }; }).systemd.user.services.mycelium) == null
         && !refused { inherit threads; } [ ]
         && !refused (with' { units = [ (levels 8) ]; }) [ ]
+        # Each limit's upper edge is taken: eight shapes, sixteen words in
+        # a level and in a field, a word of 32 characters, sixteen fields,
+        # a field named in sixteen letters and sixteen sources.
+        && lib.all (part: !refused (with' part) [ ]) [
+          { units = lib.genList (at: levels (at + 1)) 8; }
+          { units = [ [ (lettered "room" 16) ] ]; }
+          { units = [ [ [ "r${letters 31}" ] ] ]; }
+          { fields.state = lettered "state" 16; }
+          { fields.state = [ "s${letters 31}" ]; }
+          { fields = fieldsOf (lettered "field" 16); }
+          { fields = fieldsOf [ (letters 16) ]; }
+        ]
+        && !refused (lib.genAttrs (lettered "source" 16) (_: threads)) [ ]
         # A name the node keeps for itself, one of other than lowercase
         # letters, and one past 16 of them.
         && refused { changes = threads; } [ "changes ${name}" ]
         && refused { Threads = threads; } [ "Threads ${name}" ]
         && refused { abcdefghijklmnopq = threads; } [ "abcdefghijklmnopq ${name}" ]
-        # No shape, a shape of no level, a ninth level, a kind no level
-        # is of, a word of capitals and a word said twice.
+        && refused { sensed = threads; } [ "sensed ${name}" ]
+        && refused { mycelium = threads; } [ "mycelium ${name}" ]
+        # No shape, a ninth shape, a shape of no level, a ninth level, a
+        # kind no level is of, a word of capitals, one opening with a
+        # digit, one of 33 characters, seventeen words and a word said
+        # twice.
         && lib.all (units: refused (with' { inherit units; }) [ "threads ${shape}" ]) [
           [ ]
+          (lib.genList (at: levels (at + 1)) 8 ++ [ [ [ "rooms" ] ] ])
           [ [ ] ]
           [ (levels 9) ]
           [ [ "count" ] ]
           [ [ [ "Harbour" ] ] ]
+          [ [ [ "7rooms" ] ] ]
+          [ [ [ "r${letters 32}" ] ] ]
+          [ [ (lettered "room" 17) ] ]
           [
             [
               [
@@ -4038,13 +4065,21 @@ onLinux {
             ]
           ]
         ]
-        # No field, the field a sense's own word is, a kind the node has
-        # none of, and a field of no word.
+        # No field, a seventeenth, the field a sense's own word is, one
+        # named in capitals or in seventeen letters, a kind the node has
+        # none of, and a field of no word, of seventeen, of a word of 33
+        # characters or of one opening with a digit.
         && lib.all (fields: refused (with' { inherit fields; }) [ "threads ${field}" ]) [
           { }
+          (fieldsOf (lettered "field" 17))
           { on = "count"; }
+          { Latest = "count"; }
+          { ${letters 17} = "count"; }
           { latest = "text"; }
           { state = [ ]; }
+          { state = lettered "state" 17; }
+          { state = [ "s${letters 32}" ]; }
+          { state = [ "7open" ]; }
         ]
         # Each fault is named, not only the first.
         &&
@@ -4060,9 +4095,7 @@ onLinux {
               "node ${name}"
             ]
         # A seventeenth source.
-        && refused (lib.genAttrs (lib.genList (
-          at: "source${lib.elemAt (lib.stringToCharacters "abcdefghijklmnopq") at}"
-        ) 17) (_: threads)) [ "more than 16 sources" ]
+        && refused (lib.genAttrs (lettered "source" 17) (_: threads)) [ "more than 16 sources" ]
       );
 
   # What reads each host's changes is the machine's to say, in a shape the
