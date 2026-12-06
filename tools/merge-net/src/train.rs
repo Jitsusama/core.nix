@@ -817,6 +817,7 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
     let mut waits = pulls::Waits::new();
     let ask = |rider: &Rider| pulls::asked_of(&slug, rider);
     let mut flakes = flaky::Flakes::default();
+    let mut unsaid = Unsaid::by(&crate::state::now, &std::thread::sleep);
     loop {
         if falls_again(&root) {
             say!("merge-net: a fall left no trace, so the train starts no run until one is kept");
@@ -849,7 +850,7 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
             }
             continue;
         }
-        let Some((base, done)) = cut_for_a_run(&root, &git, &turn.takes)? else {
+        let Some((base, done)) = cut_for_a_run(&root, &git, &turn, &mut unsaid)? else {
             continue;
         };
         let candidate = git(&["rev-parse", "HEAD"])?;
@@ -968,42 +969,72 @@ fn this_run(
     }
 }
 
-/// As `cut_on_main`, where the cut gives the train a run: None where
-/// it merged no rider, and where the train cut nothing, after the
-/// pause it tries again at.
+/// Since when the train couldn't say on the remote that it runs, by
+/// the clock `now`, and how it waits before it tries again: both
+/// given, so a case steps the one and counts the other.
+struct Unsaid<'a> {
+    since: Option<u64>,
+    now: &'a dyn Fn() -> u64,
+    pause: &'a dyn Fn(Duration),
+}
+
+impl<'a> Unsaid<'a> {
+    /// A train that has said each run so far.
+    fn by(now: &'a dyn Fn() -> u64, pause: &'a dyn Fn(Duration)) -> Self {
+        let since = None;
+        Self { since, now, pause }
+    }
+}
+
+/// A stand-in for the red: as `cut_on_main` for `turn`, where the cut
+/// gives the train a run, and a train that couldn't say it runs
+/// pauses and tries again however long that has lasted.
 fn cut_for_a_run(
     root: &Path,
     git: &dyn Fn(&[&str]) -> Result<String, String>,
-    mergings: &[Merging],
+    turn: &Turn,
+    unsaid: &mut Unsaid,
 ) -> Result<Option<(String, Cut)>, String> {
-    let cut = cut_on_main(root, git, mergings)?;
-    if cut.is_none() {
-        std::thread::sleep(UNTAKEN_PAUSE);
-    }
-    Ok(cut.filter(|(_, done)| !done.merged.is_empty()))
+    let why = match cut_on_main(root, git, &turn.takes)? {
+        OnMain::Cut(base, done) => {
+            return Ok(Some((base, done)).filter(|(_, done)| !done.merged.is_empty()));
+        }
+        OnMain::Unsaid(why) => why,
+    };
+    unsaid.since.get_or_insert((unsaid.now)());
+    say!(
+        "merge-net: the train cuts nothing, as it couldn't say on the remote that it runs \
+         ({why}); it tries again after a pause"
+    );
+    (unsaid.pause)(UNTAKEN_PAUSE);
+    Ok(None)
+}
+
+/// What cutting on main gave: main's head and the cut, or why the
+/// train cut nothing, as it couldn't say on the remote that it runs.
+#[derive(Debug)]
+enum OnMain {
+    Cut(String, Cut),
+    Unsaid(String),
 }
 
 /// Fetch main and cut a candidate of `mergings` on it, through `git`,
-/// those that conflict falling: main's head and the cut. The run is
-/// said on the remote first, for every other room (`elsewhere`), and
-/// a train that can't say so cuts nothing, which is None.
+/// those that conflict falling. The run is said on the remote first,
+/// for every other room (`elsewhere`), and a train that can't say so
+/// cuts nothing.
 fn cut_on_main(
     root: &Path,
     git: &dyn Fn(&[&str]) -> Result<String, String>,
     mergings: &[Merging],
-) -> Result<Option<(String, Cut)>, String> {
+) -> Result<OnMain, String> {
     git(&["fetch", "--quiet", "origin", "main"])?;
     let base = git(&["rev-parse", "refs/remotes/origin/main"])?;
     if let Err(why) = elsewhere::put_up(root, git, &base, crate::state::now()) {
-        say!(
-            "merge-net: the train cuts nothing, as it couldn't say on the remote that it \
-             runs ({why}); it tries again after a pause"
-        );
-        return Ok(None);
+        return Ok(OnMain::Unsaid(why));
     }
     let done = cut(git, &base, mergings)?;
     fall_conflicting(root, git, mergings, &done.conflicted, &base);
-    Ok(Some((base, done)))
+    Ok(OnMain::Cut(base, done))
 }
 
 /// After the candidate `candidate` of `run`'s merged riders, its words in

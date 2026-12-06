@@ -2,12 +2,16 @@
 //! remote of its own: a repository on this disk the train's checkout
 //! was cloned from.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
-use super::super::tests::{based, git_in, root};
-use super::super::{FETCH_WITHIN, begin, checkout_in, cut_on_main, folder, way, within};
+use super::super::tests::{aboard, based, change, git_in, merging, root};
+use super::super::{
+    FETCH_WITHIN, OnMain, Turn, UNTAKEN_FOR, UNTAKEN_PAUSE, Unsaid, begin, checkout_in,
+    cut_for_a_run, cut_on_main, fell, folder, rider_at, way, within,
+};
 use super::*;
 
 /// A stand-in remote holding main, the state folder of a train whose
@@ -64,6 +68,45 @@ fn asking<'a>(
     }
 }
 
+/// Whether `arguments` push the removal of a ref `remote` lacks,
+/// which a remote may refuse, as git's own only warns.
+fn lacked(remote: &Path, arguments: &[&str]) -> bool {
+    let takes = arguments.iter().filter_map(|word| word.strip_prefix(':'));
+    let up = names_up(remote);
+    takes
+        .into_iter()
+        .any(|name| !up.iter().any(|held| held == name))
+}
+
+/// As `room`, with two riders aboard its train: one whose change
+/// its checkout holds, and one no turn knows of.
+fn riders_room(name: &str) -> (PathBuf, PathBuf, [String; 2]) {
+    let (remote, state, main) = room(name);
+    let head = change(&remote, &main, "rider", "the rider's\n");
+    git_in(&remote, &["branch", "rider", &head]).unwrap();
+    git_in(
+        &checkout_in(&state),
+        &["fetch", "--quiet", "origin", "rider"],
+    )
+    .unwrap();
+    let riders = [head, "f".repeat(40)];
+    for rider in &riders {
+        aboard(&state, rider);
+    }
+    (remote, state, riders)
+}
+
+/// A turn that knows and takes the riders at `heads`.
+fn turn_of(heads: &[&str]) -> Turn {
+    let known: Vec<_> = heads.iter().map(|head| merging(head, 1)).collect();
+    let (takes, ahead) = (known.clone(), None);
+    Turn {
+        known,
+        takes,
+        ahead,
+    }
+}
+
 /// Whether `arguments` reach the remote to write or list its refs.
 fn reaches(arguments: &[&str]) -> bool {
     matches!(arguments[0], "push" | "ls-remote")
@@ -84,7 +127,7 @@ fn a_runs_ref_is_up_on_the_remote_before_its_candidate_is_cut() {
     let cut = cut_on_main(&state, &git, &[]);
     let up = refs_up(&remote);
     assert!(
-        matches!(&cut, Ok(Some((base, _))) if base == &main)
+        matches!(&cut, Ok(OnMain::Cut(base, _)) if base == &main)
             && matches!(&up[..], [(name, at)] if began(name).is_some() && at == &main),
         "a candidate was cut on main with no ref of its run up on the remote, naming the \
          main it was cut from: {cut:?}, {up:?}"
@@ -112,7 +155,7 @@ fn a_runs_ref_is_up_on_the_remote_before_its_candidate_is_cut() {
     let cut = cut_on_main(&state, &git, &[]);
     let said = asked.borrow().clone();
     assert!(
-        matches!(cut, Ok(None)) && !said.iter().any(|ask| ask.starts_with("checkout")),
+        matches!(cut, Ok(OnMain::Unsaid(_))) && !said.iter().any(|ask| ask.starts_with("checkout")),
         "a train that couldn't put its run's ref up cut a candidate all the same: {cut:?}, \
          {said:?}"
     );
@@ -227,15 +270,9 @@ fn a_kept_name_already_gone_refuses_no_push_and_asks_for_none_that_names_nothing
     for refuses in [false, true] {
         let (remote, state, main) = room(&format!("elsewhere-gone-{refuses}"));
         let asked = RefCell::new(Vec::new());
-        // A remote that refuses a push taking away a ref it lacks.
-        let lacked = |arguments: &[&str]| {
-            let takes = arguments.iter().filter_map(|word| word.strip_prefix(':'));
-            let up = names_up(&remote);
-            takes
-                .into_iter()
-                .any(|name| !up.iter().any(|held| held == name))
-        };
-        let git = asking(&state, &asked, |arguments| refuses && lacked(arguments));
+        let git = asking(&state, &asked, |arguments| {
+            refuses && lacked(&remote, arguments)
+        });
         let first = put_up(&state, &git, &main, 100).unwrap_or_default();
         let second = put_up(&state, &git, &main, 200).unwrap_or_default();
         fs::write(
@@ -372,6 +409,197 @@ fn only_a_name_a_train_gives_is_read_as_a_runs_ref() {
         asked.borrow()
     );
     for folder in [remote, state] {
+        fs::remove_dir_all(folder).unwrap();
+    }
+}
+
+/// When the cases of a train that can't say it runs begin.
+const NOW: u64 = 1_700_000_000;
+
+// A remote that refuses the ref for good, as one where the train's
+// git has no leave to write, or one that holds a ref the new name
+// can't stand under, had the train try each minute without end. Its
+// riders stayed aboard, each told at boarding to push nothing until
+// it lands, with no word but the train's log, and a right of way it
+// held stayed held. The train's other waits are bounded: candidates
+// no builder takes, and a GitHub that can't be asked. So this one
+// is: after as long, the riders the turn could cut fall with the
+// reason, which tells each asker, and the right of way is given
+// back. A rider the turn knew nothing of stays, as after a candidate
+// nobody took. Until then the train pauses between tries, or it
+// would ask the remote as fast as it refuses.
+#[test]
+fn a_train_that_cant_say_it_runs_pauses_and_lets_its_riders_fall_once_that_lasts() {
+    let (remote, state, [head, unknown]) = riders_room("elsewhere-unsaid");
+    way(&state, &Ended::Moved);
+    let way_held = || right_of_way::holds(&state, crate::state::now()).is_some();
+    let (clock, asked) = (Cell::new(NOW), RefCell::default());
+    let pauses = RefCell::new(Vec::<Duration>::new());
+    let (now, pause) = (|| clock.get(), |long| pauses.borrow_mut().push(long));
+    let mut unsaid = Unsaid::by(&now, &pause);
+    let refuses = asking(&state, &asked, |arguments| arguments[0] == "push");
+    let aboard_now = || [&head, &unknown].map(|rider| rider_at(&state, rider).is_some());
+    for (after, paused) in [(0, 1), (UNTAKEN_FOR - 1, 2)] {
+        clock.set(NOW + after);
+        let cut = cut_for_a_run(&state, &refuses, &turn_of(&[&head]), &mut unsaid);
+        assert!(
+            matches!(cut, Ok(None))
+                && *pauses.borrow() == vec![UNTAKEN_PAUSE; paused]
+                && aboard_now() == [true, true]
+                && way_held(),
+            "a train that couldn't say it runs, {after} s after the first time, didn't pause \
+             once and try again with its riders aboard and its right of way held: {cut:?}, \
+             pauses {:?}, aboard {:?}",
+            pauses.borrow(),
+            aboard_now()
+        );
+    }
+    clock.set(NOW + UNTAKEN_FOR);
+    let cut = cut_for_a_run(&state, &refuses, &turn_of(&[&head]), &mut unsaid);
+    let why = fell(&state, &head).unwrap_or_default();
+    assert!(
+        matches!(cut, Ok(None))
+            && why.contains("30 minutes")
+            && why.contains("gave no answer in time")
+            && aboard_now() == [false, true]
+            && !way_held(),
+        "a train that couldn't say it runs for as long as its other waits last didn't let \
+         the riders it could cut fall with the reason, the rest staying, and give back the \
+         right of way: {cut:?}, fell as {why:?}, aboard {:?}, held {}",
+        aboard_now(),
+        way_held()
+    );
+    assert_eq!(
+        pauses.borrow().len(),
+        2,
+        "a train paused after its riders fell"
+    );
+    // The wait is counted afresh after a fall.
+    aboard(&state, &head);
+    clock.set(NOW + UNTAKEN_FOR + 1);
+    let again = cut_for_a_run(&state, &refuses, &turn_of(&[&head]), &mut unsaid);
+    assert!(
+        matches!(again, Ok(None)) && pauses.borrow().len() == 3 && aboard_now() == [true, true],
+        "a train whose riders fell didn't count its wait afresh for the next: {again:?}, \
+         pauses {:?}, aboard {:?}",
+        pauses.borrow(),
+        aboard_now()
+    );
+    for folder in [&remote, &state] {
+        fs::remove_dir_all(folder).unwrap();
+    }
+}
+
+// A cut that the train could say counts no wait: one refusal an
+// hour is no half hour of them, so the wait is counted afresh after
+// each cut. And a cut that merges no rider gives the train no run
+// and no pause, as before the run was said on the remote.
+#[test]
+fn a_cut_the_train_could_say_gives_it_a_run_and_ends_its_wait() {
+    let (remote, state, [head, _]) = riders_room("elsewhere-said");
+    let main = git_in(&remote, &["rev-parse", "main"]).unwrap();
+    let (clock, asked) = (Cell::new(NOW), RefCell::default());
+    let pauses = RefCell::new(Vec::<Duration>::new());
+    let (now, pause) = (
+        || clock.get(),
+        |long: Duration| pauses.borrow_mut().push(long),
+    );
+    let mut unsaid = Unsaid::by(&now, &pause);
+    let refuses = asking(&state, &asked, |arguments| arguments[0] == "push");
+    let takes = asking(&state, &asked, |_| false);
+    let first = cut_for_a_run(&state, &refuses, &turn_of(&[&head]), &mut unsaid);
+    clock.set(NOW + 1);
+    let cut = cut_for_a_run(&state, &takes, &turn_of(&[&head]), &mut unsaid);
+    assert!(
+        matches!(first, Ok(None))
+            && matches!(&cut, Ok(Some((base, done))) if base == &main && done.merged == [head.clone()])
+            && pauses.borrow().len() == 1,
+        "a train that could say it runs didn't cut its rider on main, or paused: {first:?}, \
+         {cut:?}, pauses {:?}",
+        pauses.borrow()
+    );
+    clock.set(NOW + UNTAKEN_FOR);
+    let later = cut_for_a_run(&state, &refuses, &turn_of(&[&head]), &mut unsaid);
+    let none = cut_for_a_run(&state, &takes, &turn_of(&[]), &mut unsaid);
+    assert!(
+        matches!(later, Ok(None))
+            && matches!(none, Ok(None))
+            && pauses.borrow().len() == 2
+            && rider_at(&state, &head).is_some(),
+        "a wait wasn't counted afresh after a cut, so a rider fell at the first failure \
+         after it, or a cut that merged no rider gave the train a run or a pause: \
+         {later:?}, {none:?}, pauses {:?}",
+        pauses.borrow()
+    );
+    for folder in [&remote, &state] {
+        fs::remove_dir_all(folder).unwrap();
+    }
+}
+
+// The plain refusal: the remote lists its refs and takes no push,
+// and no kept name is gone, as where the train's git has no leave
+// to write there. Nothing is cut, the push's own words are the
+// reason, and the name that never went up isn't kept, or each try
+// would add one. Asked once each: a second push would be refused
+// the same.
+#[test]
+fn a_push_the_remote_refuses_while_it_lists_its_refs_cuts_nothing_and_keeps_no_name() {
+    let (remote, state, main) = room("elsewhere-refused");
+    let asked = RefCell::new(Vec::new());
+    let takes = asking(&state, &asked, |_| false);
+    let before = put_up(&state, &takes, &main, 100).unwrap();
+    asked.borrow_mut().clear();
+    let refuses = asking(&state, &asked, |arguments| arguments[0] == "push");
+    let cut = cut_on_main(&state, &refuses, &[]);
+    let asks = asked.borrow();
+    let count = |word: &str| asks.iter().filter(|ask| ask.starts_with(word)).count();
+    assert!(
+        matches!(&cut, Ok(OnMain::Unsaid(why)) if why.contains("git push: gave no answer in time"))
+            && count("checkout") == 0
+            && (count("push"), count("ls-remote")) == (1, 1),
+        "a train whose push the remote refused, its listing answering, cut a candidate, or \
+         didn't give the push's words, or asked more than one push and one listing: \
+         {cut:?}, {asks:?}"
+    );
+    assert!(
+        kept(&state) == [before.clone()] && names_up(&remote) == [before],
+        "a refused push changed what was kept or what is up: kept {:?}, up {:?}",
+        kept(&state),
+        names_up(&remote)
+    );
+    for folder in [&remote, &state] {
+        fs::remove_dir_all(folder).unwrap();
+    }
+}
+
+// The names kept are often one that is up and one that never went
+// up, as after a put whose push and listing both failed. A remote
+// that refuses the removal of a ref it lacks refuses that whole
+// push, so what is up is read and the one still there is taken
+// away alone. Forgetting both then would leave a ref up that no
+// file names and no ride takes back.
+#[test]
+fn a_take_back_with_one_name_gone_still_takes_back_the_one_that_is_up() {
+    let (remote, state, main) = room("elsewhere-one-gone");
+    let asked = RefCell::new(Vec::new());
+    let git = asking(&state, &asked, |arguments| lacked(&remote, arguments));
+    let up = put_up(&state, &git, &main, 100).unwrap();
+    let never = format!("{RUNS}200-0000beef");
+    fs::write(folder(&state).join("runs-up"), format!("{up}\n{never}\n")).unwrap();
+    assert_eq!(
+        (kept(&state).len(), names_up(&remote).len()),
+        (2, 1),
+        "the case's premise"
+    );
+    let said = follow(&state, &Ended::Otherwise, &git);
+    assert!(
+        said.is_none() && names_up(&remote).is_empty() && kept(&state).is_empty(),
+        "with one kept name gone and one up, a take-back left a ref up or a name kept: \
+         {said:?}, up {:?}, kept {:?}",
+        names_up(&remote),
+        kept(&state)
+    );
+    for folder in [&remote, &state] {
         fs::remove_dir_all(folder).unwrap();
     }
 }
