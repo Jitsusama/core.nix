@@ -7,6 +7,8 @@ use serde_json::json;
 use super::*;
 use crate::tests::git_in;
 
+mod hash;
+
 const A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const B: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 /// The head of every pull request the tests merge, which B, its merge,
