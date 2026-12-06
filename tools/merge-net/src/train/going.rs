@@ -42,11 +42,24 @@ fn goes(shown: &str, train: &Path) -> Goes {
             .lines()
             .find_map(|line| line.trim().strip_prefix(name)?.strip_prefix('='))
     };
-    let _ = train;
-    match field("ActiveState") {
-        Some("active" | "activating") => Goes::Ours,
-        _ => Goes::Stopped,
+    if !matches!(field("ActiveState"), Some("active" | "activating")) {
+        return Goes::Stopped;
     }
+    let started_in = field("WorkingDirectory").unwrap_or_default();
+    if same(Path::new(started_in), train) {
+        Goes::Ours
+    } else {
+        Goes::Anothers(started_in.to_owned())
+    }
+}
+
+/// Whether `one` and `other` name the same folder: as written, or once
+/// each is followed through its links, as a state folder named by a
+/// link and by what it leads to is one folder.
+fn same(one: &Path, other: &Path) -> bool {
+    one == other
+        || fs::canonicalize(one)
+            .is_ok_and(|one| fs::canonicalize(other).is_ok_and(|other| one == other))
 }
 
 /// The folder `named`, whole: from the root, as systemd names a unit's

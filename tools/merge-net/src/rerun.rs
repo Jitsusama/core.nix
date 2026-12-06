@@ -290,6 +290,14 @@ pub fn offer(folder: &Path, commit: &str, gates: &[crate::turn::Gate]) -> Option
         log: &log,
     };
     if !begun(&manager, door, &done, &run) {
+        // The asker is told only to run the change itself, so why no
+        // run was started for it is said beside that.
+        if let Err(refused) = &reached {
+            eprintln!(
+                "merge-net: the user's manager answered through no door, so no run again is \
+                 started here: {refused}"
+            );
+        }
         return None;
     }
     said(&done, commit, &log)
