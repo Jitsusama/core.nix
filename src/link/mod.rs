@@ -33438,21 +33438,23 @@ mod tests {
         let mut answered = started_for(&mut sensing.lines, &[2]).await;
         let dropped = "senses: tern asked what skiff senses though the two never both said \
                        they carry that, which is dropped";
-        let said = crate::lines::said();
-        assert!(
-            said[before..].iter().any(|line| line.contains(dropped)),
-            "the log says it was dropped"
-        );
         assert!(
             sensing.asks.try_recv().is_err(),
             "skiff's node is asked nothing"
         );
-        says(&mut sensing.far, &[Frame::Update { ask: 3 }]).await;
+        let again = [
+            senses_asked(4, "threads", &[SENSED]),
+            Frame::Update { ask: 3 },
+        ];
+        says(&mut sensing.far, &again).await;
         answered.extend(started_for(&mut sensing.lines, &[3]).await);
         assert!(
-            !answered.contains_key(&1),
+            !answered.contains_key(&1) && !answered.contains_key(&4),
             "and tern is sent no answer it couldn't have asked for: {answered:?}"
         );
+        let said = crate::lines::said();
+        let lines = said[before..].iter().filter(|line| line.contains(dropped));
+        assert_eq!(lines.count(), 1, "the log says it was dropped, once a link");
     }
 
     #[tokio::test]

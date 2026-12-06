@@ -521,6 +521,21 @@ mod tests {
     }
 
     #[test]
+    fn an_older_hello_answers_no_senses() {
+        // Proves a hello from a build before a room's senses were asked
+        // over a link, which names no `senses`, reads as answering
+        // none, so none is asked of an end that would skip the ask.
+        let mut older =
+            serde_json::to_value(realm("work", "kestrel").hello()).expect("a hello is written");
+        let said = older
+            .as_object_mut()
+            .and_then(|fields| fields.remove("senses"));
+        assert_eq!(said, Some(serde_json::Value::Bool(true)));
+        let older: Hello = serde_json::from_value(older).expect("an older hello is read");
+        assert!(!older.senses, "{older:?}");
+    }
+
+    #[test]
     fn an_older_hello_answers_no_quest() {
         // Proves a hello from a build before quests were asked over a
         // link, which names no `hyphae`, reads as answering none, so
