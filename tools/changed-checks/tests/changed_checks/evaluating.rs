@@ -372,8 +372,12 @@ fn a_check_told_it_passed_at_this_commit_isnt_built_again() {
     stand_in.checks("working", WORKING);
     fs::write(stand_in.path("clean"), "").expect("written");
     let arguments = ["--system", "x86_64-linux", "--here"];
+    // The tree is its commit here, so the flake's word names it.
     let repo = stand_in.path("repo");
-    let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
+    let flake = format!(
+        "git+file://{}?rev=fedcba9876543210fedc#checks.x86_64-linux",
+        repo.display()
+    );
 
     let ran = stand_in.run_told(
         &arguments,
@@ -402,16 +406,18 @@ fn a_check_told_it_passed_at_this_commit_isnt_built_again() {
     assert_eq!(stand_in.built(), "", "with each passed, nothing is built");
 
     // Passes at another commit, or told a tree with changes, say nothing
-    // of this one.
+    // of this one. A tree with changes is built as it stands, by a
+    // word that names no commit.
+    let as_it_stands = format!("git+file://{}#checks.x86_64-linux", repo.display());
     for (label, told) in [
         ("another commit", "0123456789abcdef0123 a new"),
         ("changes", ""),
     ] {
-        let told = if told.is_empty() {
+        let (told, flake) = if told.is_empty() {
             fs::remove_file(stand_in.path("clean")).expect("removed");
-            "fedcba9876543210fedc a new"
+            ("fedcba9876543210fedc a new", &as_it_stands)
         } else {
-            told
+            (told, &flake)
         };
         let ran = stand_in.run_told(&arguments, &[("CHANGED_CHECKS_PASSED", told)]);
         assert!(ran.status.success(), "{label}: {}", text(&ran.stderr));

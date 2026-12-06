@@ -266,7 +266,7 @@ impl Kept<'_> {
             }
             match there(name) {
                 Some(derivation) => format!("{derivation}^*"),
-                None => format!("{flake}#checks.{system}.{name}"),
+                None => from_the_flake(flake, self.commit, system, name),
             }
         };
         targets.iter().map(word).collect()
@@ -287,6 +287,21 @@ const NO_FILE: &str = "built from the flake, as no file is where their derivatio
 /// nobody asked of.
 fn is_a_file(path: &str) -> bool {
     fs::symlink_metadata(path).is_ok_and(|found| found.is_file())
+}
+
+/// The word that builds the check `name` of `flake` for `system` from
+/// the flake: at `commit`, where the tree was that commit when the run
+/// compared it. A flake's word reads the tree as it stands when Nix
+/// evaluates it, and a check built alone, or once more, is evaluated
+/// minutes to an hour after the comparison: pinned, what is built is
+/// what was compared, and every flake word of one build names one
+/// tree. A tree with changes no commit holds can only be built as it
+/// stands.
+fn from_the_flake(flake: &str, commit: Option<&str>, system: &str, name: &str) -> String {
+    match commit {
+        Some(commit) => format!("{flake}?rev={commit}#checks.{system}.{name}"),
+        None => format!("{flake}#checks.{system}.{name}"),
+    }
 }
 
 /// The line saying `what` of `checks`, `NAMED_AT_MOST` of them named
@@ -322,7 +337,8 @@ fn unasked(count: usize, why: &str) -> String {
 fn build(flake: &str, system: &str, targets: &[&str], kept: &Kept) -> Result<Sent, String> {
     if there::lent(&offload_dir()) {
         let journal = state().join("nix-offload/there.jsonl");
-        match published().and_then(|fetched| there::build(&fetched, system, targets, &journal)) {
+        let published = published(kept.commit);
+        match published.and_then(|fetched| there::build(&fetched, system, targets, &journal)) {
             Ok(sent) => return Ok(sent),
             Err(why) => eprintln!("changed-checks: building here, since {why}"),
         }
@@ -643,17 +659,41 @@ fn standing_door() -> PathBuf {
     )
 }
 
-/// The flake a builder can fetch the working tree from by itself: its
-/// commit, from origin, when the tree is that commit and origin has it.
+/// The flake a builder can fetch what the run compared from by itself:
+/// `compared`, the commit the tree was when the run compared it, from
+/// origin, while the tree is still that commit and origin has it.
 /// Otherwise why not, since then only this machine has what's built.
-pub fn published() -> Result<String, String> {
-    let Some(commit) = clean_commit()? else {
-        return Err("the working tree differs from its commit".to_owned());
+///
+/// The tree is read again at each build, and a check built alone is
+/// built minutes to an hour after the comparison: a checkout that moved
+/// meanwhile sent the builder a commit the run never compared, under
+/// the names the comparison chose. So the commit sent is the run's own
+/// and never the tree's of the moment, and a tree that has left it, or
+/// that had changes when compared, is built here.
+pub fn published(compared: Option<&str>) -> Result<String, String> {
+    let Some(commit) = compared else {
+        return Err(
+            "the working tree differed from its commit when this run compared it".to_owned(),
+        );
     };
-    let short = commit.get(..12).unwrap_or(&commit);
+    let short = commit.get(..12).unwrap_or(commit);
+    match clean_commit()? {
+        Some(now) if now == commit => {}
+        Some(now) => {
+            return Err(format!(
+                "the working tree is at {} now, not at {short}, the commit this run compared",
+                now.get(..12).unwrap_or(&now)
+            ));
+        }
+        None => {
+            return Err(format!(
+                "the working tree has changed since this run compared it at {short}"
+            ));
+        }
+    }
     let on = run(
         "git",
-        &["branch", "-r", "--contains", &commit, "--list", "origin/*"],
+        &["branch", "-r", "--contains", commit, "--list", "origin/*"],
     )?;
     if on.is_empty() {
         return Err(format!(
@@ -661,7 +701,7 @@ pub fn published() -> Result<String, String> {
         ));
     }
     let url = run("git", &["remote", "get-url", "origin"])?;
-    Ok(there::fetched(&url, &commit))
+    Ok(there::fetched(&url, commit))
 }
 
 /// Which checks, by name, `CHANGED_CHECKS_PASSED` says passed at `commit`,
