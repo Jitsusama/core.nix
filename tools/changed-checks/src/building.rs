@@ -1,10 +1,10 @@
 //! Building the checks a run named: which still need building, and
 //! building them on the lent builder while one stands, or here.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use crate::checks::Derivations;
@@ -175,30 +175,74 @@ pub fn build(
     // Each check is built from the derivation just evaluated, so no
     // evaluator runs beside the builds: one holds its whole heap until its
     // last build ends, 1.4 to 4 GiB through a VM test. A derivation the
-    // store has collected since is built from the flake, as before.
-    let (built, failed) =
-        quarantine::heard(
-            Command::new("nix")
-                .args(["build", "--no-link", "--max-silent-time", SILENT_LONGEST])
-                .args(["--keep-going", "-L"])
-                .args(PURE)
-                .args(standing())
-                .args(targets.iter().map(
-                    |name| match after.get(*name).and_then(Option::as_deref) {
-                        Some(derivation) if Path::new(derivation).exists() => {
-                            format!("{derivation}^*")
-                        }
-                        _ => format!("{flake}#checks.{system}.{name}"),
-                    },
-                )),
-        )
-        .map_err(|error| format!("running nix: {error}"))?;
+    // store doesn't hold, collected since or never registered, is built
+    // from the flake, as before.
+    let held = held(targets, after);
+    let (built, failed) = quarantine::heard(
+        Command::new("nix")
+            .args(["build", "--no-link", "--max-silent-time", SILENT_LONGEST])
+            .args(["--keep-going", "-L"])
+            .args(PURE)
+            .args(standing())
+            .args(targets.iter().map(|name| match held.get(name) {
+                Some(derivation) => format!("{derivation}^*"),
+                None => format!("{flake}#checks.{system}.{name}"),
+            })),
+    )
+    .map_err(|error| format!("running nix: {error}"))?;
     Ok(Sent {
         passed: built.success(),
         there: false,
         bytes: None,
         failed,
     })
+}
+
+/// Those of `targets` whose derivation in `after` the store holds, each
+/// with it. On 6 December a gate ended red with no build failed: Nix was
+/// asked to build a derivation by its path, said it didn't know how to
+/// build that path, built the other 151 of 152, and ended "failed to
+/// obtain derivation of" it. A file in the store's folder isn't a path
+/// the store holds, so the store is asked, of the files that are there:
+/// of all together, and of each alone only once it doesn't hold them all,
+/// which is said of each it doesn't. A store that can't be asked holds
+/// none, since a build from the flake always can be asked for.
+fn held<'a>(targets: &[&'a str], after: &'a Derivations) -> BTreeMap<&'a str, &'a str> {
+    let there: Vec<(&str, &str)> = targets
+        .iter()
+        .filter_map(|name| Some((*name, after.get(*name)?.as_deref()?)))
+        .filter(|(_, derivation)| Path::new(derivation).exists())
+        .collect();
+    let all: Vec<&str> = there.iter().map(|(_, derivation)| *derivation).collect();
+    if all.is_empty() || valid(&all) {
+        return there.into_iter().collect();
+    }
+    there
+        .into_iter()
+        .filter(|(name, derivation)| {
+            let held = valid(&[derivation]);
+            if !held {
+                eprintln!(
+                    "changed-checks: {name}'s derivation {derivation} is a file the store \
+                     doesn't say it holds, so {name} is built from the flake"
+                );
+            }
+            held
+        })
+        .collect()
+}
+
+/// Whether the store says it holds every one of `paths` as valid. What it
+/// says of one it doesn't begins "error:", as a failed build's last line
+/// does, so it isn't passed on to a log read for those.
+fn valid(paths: &[&str]) -> bool {
+    Command::new("nix-store")
+        .arg("--check-validity")
+        .args(paths)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|ended| ended.success())
 }
 
 /// What a build here asks for: the standing builders, where the machine
