@@ -5,6 +5,15 @@
 //! A copy moves into mycelium's own folder where it can, and beside itself
 //! where that folder is on another filesystem ([`aside`]). What moves it is
 //! a [`Mover`], so a test can fail a move as a machine's filesystems would.
+//!
+//! A file that goes at another machine's word, deleted or cut to nothing,
+//! is kept there too ([`aside_file`], [`copy_aside`]), and what is kept so
+//! of a quest is held to a size ([`held_to`]).
+//!
+//! A file that goes at another machine's word moves there too, or is
+//! copied there where the folder is on another filesystem
+//! ([`aside_file`]), and what is kept so of a quest is held to a size,
+//! the oldest going first ([`held_to`]).
 
 use std::fs;
 use std::io;
@@ -60,15 +69,140 @@ pub fn aside(
     Ok(beside_itself)
 }
 
+/// Where a file that goes at another machine's word is kept rather
+/// than lost.
+pub struct Keeping<'a> {
+    /// The folder it is kept under, by its place and its path there.
+    pub under: &'a Path,
+    /// Mycelium's folder of what was moved aside, which `under` is in.
+    pub root: &'a Path,
+    /// What moves it there.
+    pub mover: &'a dyn Mover,
+}
+
+/// What a write took from this machine.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Went {
+    /// Nothing: no file was here to go, or what was written holds bytes,
+    /// as a change does.
+    Nothing,
+    /// The file, deleted, and whether it is kept.
+    Deleted {
+        /// Whether it was moved aside rather than removed.
+        kept: bool,
+    },
+    /// What the file held, cut to nothing, and whether it is kept.
+    Cut {
+        /// Whether what it held was copied aside before the empty one
+        /// was written.
+        kept: bool,
+    },
+}
+
+/// How many files that went at another machine's word are kept of one
+/// quest ([`held_to`]).
+pub const KEPT_FILES: usize = 8_192;
+
+/// How many bytes of files that went at another machine's word are kept
+/// of one quest ([`held_to`]).
+pub const KEPT_BYTES: u64 = 1 << 30;
+
+/// Moves `file` to `kept`, under `root`, by `mover`. Where that fails
+/// for crossing filesystems the file is copied to `kept` and removed
+/// instead: left beside itself, as a folder is ([`aside`]), each file
+/// would stay in the quest's own folder, where nothing holds what is
+/// kept to a size. Any failure is answered as it is, with `file` where
+/// it was, nothing at `kept` and the folders this made for it taken
+/// away again.
+pub fn aside_file(file: &Path, kept: &Path, root: &Path, mover: &dyn Mover) -> io::Result<()> {
+    let made = made_for(kept.parent().unwrap_or(kept), root)?;
+    let went = match mover.rename(file, kept) {
+        Err(error) if error.kind() == io::ErrorKind::CrossesDevices => fs::copy(file, kept)
+            .and_then(|_| fs::remove_file(file))
+            .inspect_err(|_| {
+                let _ = fs::remove_file(kept);
+            }),
+        went => went,
+    };
+    if went.is_err() {
+        take_away(&made);
+    }
+    went
+}
+
+/// Copies `file` to `kept`, under `root`, leaving it where it is: for
+/// a file about to be written over, which stays whole should that
+/// write fail. Any failure is answered as it is, with nothing at
+/// `kept` and the folders this made for it taken away again.
+pub fn copy_aside(file: &Path, kept: &Path, root: &Path) -> io::Result<()> {
+    let made = made_for(kept.parent().unwrap_or(kept), root)?;
+    let copied = fs::copy(file, kept).map(|_| ()).inspect_err(|_| {
+        let _ = fs::remove_file(kept);
+    });
+    if copied.is_err() {
+        take_away(&made);
+    }
+    copied
+}
+
 /// Holds what is kept of one quest's files that went at another
-/// machine's word to a size. A stub: nothing is taken away yet.
+/// machine's word to `files` files and `bytes` bytes. Each folder of
+/// `quest` is named by the stamp of when its files went, and the
+/// oldest are taken away, whole, until the rest is within both; never
+/// `newest`, the one just made, so what went last is kept whatever its
+/// size. Answers each stamp taken away with how many files it held.
 pub fn held_to(
     quest: &Path,
     newest: &str,
     (files, bytes): (usize, u64),
 ) -> io::Result<Vec<(String, usize)>> {
-    let _ = (quest, newest, files, bytes);
-    Ok(Vec::new())
+    let mut stamps = Vec::new();
+    for entry in fs::read_dir(quest)? {
+        let entry = entry?;
+        let (held, size) = holds(&entry.path())?;
+        stamps.push((entry.file_name().to_string_lossy().into_owned(), held, size));
+    }
+    stamps.sort();
+    let mut all = stamps.iter().map(|(_, held, _)| held).sum::<usize>();
+    let mut sized = (stamps.iter()).fold(0_u64, |sized, (_, _, size)| sized.saturating_add(*size));
+    let mut taken = Vec::new();
+    for (stamp, held, size) in stamps {
+        if all <= files && sized <= bytes {
+            break;
+        }
+        if stamp == newest {
+            continue;
+        }
+        let at = quest.join(&stamp);
+        if at.is_dir() {
+            fs::remove_dir_all(at)?;
+        } else {
+            fs::remove_file(at)?;
+        }
+        all -= held;
+        sized = sized.saturating_sub(size);
+        taken.push((stamp, held));
+    }
+    Ok(taken)
+}
+
+/// How many files `at` holds, at any depth, and their bytes: itself
+/// where it is no folder. A link is counted as the link it is.
+fn holds(at: &Path) -> io::Result<(usize, u64)> {
+    let (mut files, mut bytes) = (0, 0_u64);
+    let mut left = vec![at.to_owned()];
+    while let Some(at) = left.pop() {
+        let found = fs::symlink_metadata(&at)?;
+        if found.is_dir() {
+            for entry in fs::read_dir(&at)? {
+                left.push(entry?.path());
+            }
+        } else {
+            files += 1;
+            bytes = bytes.saturating_add(found.len());
+        }
+    }
+    Ok((files, bytes))
 }
 
 /// Makes `folder` and each folder above it that is missing, answering those

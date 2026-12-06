@@ -8257,10 +8257,21 @@ impl<S: Store> End<S> {
         if self.homed.apart() {
             return Ok(());
         }
+        if self.exchange.is_none() {
+            return Ok(());
+        }
+        // Read before each act, so a session that ended is believed no
+        // longer; unread, the other end is taken to hold none, and what
+        // goes at its word is kept.
+        let living = match self.reading().await {
+            Ok(reading) => living_through(&reading.presences, &self.other),
+            Err(_) => BTreeSet::new(),
+        };
         let Some(mut exchange) = self.exchange.take() else {
             return Ok(());
         };
         let mut acting = tokio::task::spawn_blocking(move || {
+            exchange.living_there(living);
             let says = act(&mut exchange);
             (exchange, says)
         });
@@ -9248,12 +9259,23 @@ fn woken_here(presence: &store::Presence) -> bool {
         )
 }
 
-/// The quests `other`'s machine holds a living session of. A stub:
-/// none yet.
-#[cfg(test)]
+/// The quests `other`'s machine holds a living session of, as this
+/// node knows by that machine alone: each quest a session that stands
+/// ([`stands`]) and is held under `other` names. The store holds a
+/// session under one machine, the one whose word of it is nearest: its
+/// own, or a node's stub of one living through another of that node's
+/// links, which the session's own machine's word takes the place of
+/// ([`store::Store::put_presence`]). So a session of this machine's,
+/// or one another link here speaks for, is never held under `other`,
+/// however often `other` says it back, and counts for nothing here.
+/// A file of any other quest that goes at `other`'s word is kept
+/// ([`Exchange::living_there`]).
 fn living_through(presences: &[store::Presence], other: &str) -> BTreeSet<String> {
-    let _ = (presences, other);
-    BTreeSet::new()
+    presences
+        .iter()
+        .filter(|presence| presence.elsewhere.as_deref() == Some(other) && stands(presence))
+        .filter_map(|presence| presence.body["quest"].as_str().map(str::to_owned))
+        .collect()
 }
 
 /// Whether `presence` is a stub another node told of a session as

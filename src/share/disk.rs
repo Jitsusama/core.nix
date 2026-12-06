@@ -22,6 +22,7 @@ use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
+use super::aside::{Keeping, Went, aside_file, copy_aside};
 use super::ledger::{Seen, seen};
 use super::pieces::{PIECE, piece_of};
 use super::settle::theirs_beside;
@@ -200,6 +201,30 @@ impl Quest {
         body: Option<&[u8]>,
         mode: Option<u32>,
     ) -> io::Result<Option<Seen>> {
+        let (written, _) = self.write_over(shared, body, mode, None)?;
+        Ok(written)
+    }
+
+    /// Writes as [`Self::write`] does, answering too what the write took
+    /// from this machine: a file deleted, or one that held bytes cut to
+    /// nothing, which loses just what a deletion does. One told as a
+    /// single byte is a change, as any other content is. What went is
+    /// read under the quest's lock, as the file goes, so it is what the
+    /// write itself did and not what a look before it found.
+    ///
+    /// With `keeping`, a file that would go so is kept first, under
+    /// the same lock, at its place and path under the folder named: one
+    /// deleted is moved there ([`aside_file`]), and one cut to nothing
+    /// copied ([`copy_aside`]), so it stays whole should the write
+    /// fail. Where it can't be kept, nothing is written and the file
+    /// stays.
+    pub fn write_over(
+        &self,
+        shared: &Shared,
+        body: Option<&[u8]>,
+        mode: Option<u32>,
+        keeping: Option<&Keeping<'_>>,
+    ) -> io::Result<(Option<Seen>, Went)> {
         let Some(path) = self.unlinked(shared)? else {
             return Err(io::Error::other(format!(
                 "{} is reached through a link here, so nothing is written there",
@@ -213,12 +238,49 @@ impl Quest {
             }
             Place::Scratch => None,
         };
+        let held = fs::symlink_metadata(&path)
+            .ok()
+            .filter(fs::Metadata::is_file);
+        let goes = match (&held, body) {
+            (Some(_), None) => true,
+            (Some(held), Some(body)) => body.is_empty() && held.len() > 0,
+            (None, _) => false,
+        };
+        let kept = match keeping.filter(|_| goes) {
+            Some(keeping) => {
+                let place = match shared.place {
+                    Place::Record => "record",
+                    Place::Scratch => "scratch",
+                };
+                let kept = keeping.under.join(place).join(&shared.path);
+                if body.is_some() {
+                    copy_aside(&path, &kept, keeping.root)?;
+                } else {
+                    aside_file(&path, &kept, keeping.root, keeping.mover)?;
+                }
+                true
+            }
+            None => false,
+        };
         match body {
-            Some(body) if translates(shared) => staged_write(&path, &local(body, &self.home), mode),
-            Some(body) => staged_write(&path, body, mode),
+            Some(body) => {
+                let went = if goes {
+                    Went::Cut { kept }
+                } else {
+                    Went::Nothing
+                };
+                let written = if translates(shared) {
+                    staged_write(&path, &local(body, &self.home), mode)?
+                } else {
+                    staged_write(&path, body, mode)?
+                };
+                Ok((written, went))
+            }
+            None if kept => Ok((None, Went::Deleted { kept })),
             None => match fs::remove_file(&path) {
-                Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-                _ => Ok(None),
+                Ok(()) => Ok((None, Went::Deleted { kept })),
+                Err(error) if error.kind() == io::ErrorKind::NotFound => Ok((None, Went::Nothing)),
+                Err(error) => Err(error),
             },
         }
     }

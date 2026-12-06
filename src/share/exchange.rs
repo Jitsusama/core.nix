@@ -22,7 +22,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde::{Deserialize, Serialize};
 
-use super::aside::{Filesystem, Mover, aside};
+use super::aside::{Filesystem, KEPT_BYTES, KEPT_FILES, Keeping, Mover, Went, aside, held_to};
 use super::clones::{Clone, Cloning};
 use super::disk::{BESIDE_AT_MOST, Put};
 use super::ended::{Processes, Removal, Users, take_away_keeping_aside};
@@ -1918,6 +1918,9 @@ pub struct Exchange {
     /// The files sent as deleted that went here since the last look,
     /// said at the next, or as this talk ends ([`SentDeleted`]).
     deleted_whole: SentDeleted,
+    /// The quests the other end's machine holds a living session of, as
+    /// the link last said ([`Self::living_there`]): none until it does.
+    living_there: BTreeSet<String>,
     /// What this end asks for of quests refused before and taken up since,
     /// said with the next look that stands or the next Shares heard, so a
     /// look that fails loses none of it: their Holds is heard only once.
@@ -2482,6 +2485,7 @@ impl Exchange {
             unnamed: Unnamed::default(),
             refused_holds: BTreeMap::new(),
             deleted_whole,
+            living_there: BTreeSet::new(),
             above_again: true,
             named: BTreeSet::new(),
             worker: false,
@@ -2521,9 +2525,29 @@ impl Exchange {
     }
 
     /// Says which quests the other end's machine holds a living session
-    /// of. A stub: nothing is done with them yet.
+    /// of, as this machine knows by that machine alone. A file of any
+    /// other quest that goes here at that machine's word is kept
+    /// ([`Self::keeps`]): no session there deleted it, so what took it
+    /// away was no work on the quest, as a disk guard's sweep isn't.
+    /// Until it is said, the machine is taken to hold none.
     pub fn living_there(&mut self, quests: BTreeSet<String>) {
-        drop(quests);
+        self.living_there = quests;
+    }
+
+    /// Whether file `key` of quest `id`, going here at the other end's
+    /// word, deleted or cut to nothing, is moved aside rather than lost:
+    /// where that end's machine holds no living session of the quest
+    /// ([`Self::living_there`]). A machine the other end made keeps
+    /// none, as it holds what that end gave it and is taken away whole;
+    /// nor is a carry's handover kept, which is spent once it landed,
+    /// and a worker beside this one sends nothing else
+    /// ([`Self::for_sibling`]).
+    fn keeps(&self, id: &str, key: &str) -> bool {
+        let handover = key
+            .strip_prefix("scratch/")
+            .and_then(|key| key.strip_prefix(HANDOVER))
+            .is_some_and(|key| key.starts_with('/'));
+        !self.made_by_the_other() && !handover && !self.living_there.contains(id)
     }
 
     /// Withholds from the other end every quest shared only for those under
@@ -7063,14 +7087,14 @@ impl Exchange {
                     // from a record waiting to move aside, which isn't the
                     // shared one, nothing is deleted.
                     if !(held.ledger.aside && shared.place == Place::Record) {
-                        // Counted by the disk: the ledger still holds
-                        // each file of a scratch folder taken away
-                        // whole, and no word takes those away.
-                        let here = matches!(quest.seen_of(&shared), Ok(Some(_)));
-                        quest.write(&shared, None, None)?;
-                        if here {
-                            took.deleted.count(&key);
-                        }
+                        // Counted by the disk, as the removal answers:
+                        // the ledger still holds each file of a scratch
+                        // folder taken away whole, and no word takes
+                        // those away.
+                        let root = self.places.state.join("before-share");
+                        let keeps = (self.keeps(id, &key), root.as_path(), self.mover.as_ref());
+                        let of = ((id, key.as_str()), (quest, &shared));
+                        write_counted(of, (None, None), keeps, &mut took.deleted)?;
                     }
                     let entry = Entry {
                         hash: None,
@@ -7984,10 +8008,12 @@ impl Exchange {
     }
 
     /// Writes what was sent whole of file `key` of quest `id`, as
-    /// [`Quest::write`] does. One sent as deleted that is here goes at
-    /// the other end's word, so it is counted, by the disk as a Holds'
-    /// are ([`Self::held_each`]), to say at the next look or as this
-    /// talk ends ([`SentDeleted`]).
+    /// [`Quest::write_over`] does. One sent as deleted that is here, or
+    /// sent empty where it holds bytes here, goes at the other end's
+    /// word, so it is counted, by the disk as a Holds' are
+    /// ([`Self::held_each`]), to say at the next look or as this talk
+    /// ends ([`SentDeleted`]), and kept where it is to be
+    /// ([`Self::keeps`]).
     fn write_whole(
         &mut self,
         (id, key): (&str, &str),
@@ -7995,12 +8021,10 @@ impl Exchange {
         body: Option<&[u8]>,
         mode: Option<u32>,
     ) -> io::Result<Option<super::ledger::Seen>> {
-        let goes = body.is_none() && matches!(quest.seen_of(shared), Ok(Some(_)));
-        let written = quest.write(shared, body, mode)?;
-        if goes {
-            self.deleted_whole.count(id, key);
-        }
-        Ok(written)
+        let root = self.places.state.join("before-share");
+        let keeps = (self.keeps(id, key), root.as_path(), self.mover.as_ref());
+        let deleted = self.deleted_whole.of(id);
+        write_counted(((id, key), (quest, shared)), (body, mode), keeps, deleted)
     }
 
     /// Takes a whole file as [`Self::take_file`] does, asking for nothing.
@@ -8894,20 +8918,44 @@ struct Took {
 const DELETED_UNDER: usize = 8;
 
 /// Files of one quest that were on this machine and went because the
-/// other end said it holds them deleted.
+/// other end said it holds them deleted, or empty.
 #[derive(Default)]
 struct Deleted {
     /// How many went.
     files: usize,
+    /// How many of them were cut to nothing rather than deleted.
+    cut: usize,
+    /// How many of them are kept, moved aside.
+    kept: usize,
     /// The folders they went from: the record or the scratch, and
     /// the folder of it a file was in or under, where it was in one.
     under: BTreeSet<String>,
+    /// Where those kept are moved to, once one may be.
+    aside: Option<PathBuf>,
 }
 
 impl Deleted {
-    /// Counts file `key` as gone.
-    fn count(&mut self, key: &str) {
+    /// Where a file of quest `id` that goes now is kept, under `root`,
+    /// mycelium's folder of what was moved aside: a folder of the quest's
+    /// named by the stamp of the first that may be, so the files of one
+    /// line are together and a later loss takes no earlier one's place.
+    fn kept_under(&mut self, root: &Path, id: &str) -> &Path {
+        self.aside.get_or_insert_with(|| {
+            let stamp = jiff::Timestamp::now().strftime("%Y%m%dT%H%M%SZ");
+            root.join("deleted").join(id).join(stamp.to_string())
+        })
+    }
+
+    /// Counts what a write of file `key` took from this machine.
+    fn went(&mut self, key: &str, went: Went) {
+        let (cut, kept) = match went {
+            Went::Nothing => return,
+            Went::Deleted { kept } => (false, kept),
+            Went::Cut { kept } => (true, kept),
+        };
         self.files += 1;
+        self.cut += usize::from(cut);
+        self.kept += usize::from(kept);
         let mut names = key.split('/');
         let folder = match (names.next(), names.next(), names.next()) {
             (Some(place), Some(folder), Some(_)) => format!("{place}/{folder}"),
@@ -8918,11 +8966,13 @@ impl Deleted {
 
     /// Says in the log what of quest `id`'s files, each one that was
     /// here, went because `other`, the other end's machine, said it
-    /// holds them deleted, and nothing where none did: one line for
-    /// them all, so files lost to another machine's word can be
-    /// traced to the machine, the moment and the folders without a
+    /// holds them deleted, or empty, and nothing where none did: one
+    /// line for them all, so files lost to another machine's word can
+    /// be traced to the machine, the moment and the folders without a
     /// line a file. The folders are that end's words, so each is
     /// quoted, and [`DELETED_UNDER`] are named and the rest counted.
+    /// It says where those kept are, and then holds what is kept of
+    /// the quest to its size ([`Self::hold_kept`]).
     fn say(&self, id: &str, other: &str) {
         if self.files == 0 {
             return;
@@ -8935,13 +8985,73 @@ impl Deleted {
             0 => String::new(),
             more => format!(" and {more} more"),
         };
+        let cut = match self.cut {
+            0 => String::new(),
+            cut => format!(" ({cut} cut to nothing)"),
+        };
+        let kept = match (&self.aside, self.kept) {
+            (Some(aside), kept @ 1..) => format!(
+                "; {kept} {} kept under {}, as {other} holds no living session of the quest",
+                if kept == 1 { "is" } else { "are" },
+                aside.display()
+            ),
+            _ => String::new(),
+        };
         said!(
-            "deleted {} {files} of {id} here, under {}{more}, at the word of {other}, which \
-             holds each deleted",
+            "deleted {} {files} of {id} here{cut}, under {}{more}, at the word of {other}, \
+             which holds each deleted{kept}",
             self.files,
             named.join(", "),
         );
+        self.hold_kept(id);
     }
+
+    /// Holds what is kept of quest `id`'s files that went at another
+    /// machine's word to [`KEPT_FILES`] and [`KEPT_BYTES`], the oldest
+    /// going first and never those just kept ([`held_to`]), saying
+    /// each lot taken away. Done as a lot is kept, so nothing sweeps.
+    fn hold_kept(&self, id: &str) {
+        let Some(aside) = self.aside.as_deref().filter(|_| self.kept > 0) else {
+            return;
+        };
+        let (Some(quest), Some(newest)) = (aside.parent(), aside.file_name()) else {
+            return;
+        };
+        match held_to(quest, &newest.to_string_lossy(), (KEPT_FILES, KEPT_BYTES)) {
+            Ok(taken) => {
+                for (stamp, files) in taken {
+                    said!(
+                        "took away the {files} files of {id} kept since {stamp} under {}, the \
+                         oldest, as a quest's are held to {KEPT_FILES} files and {KEPT_BYTES} \
+                         bytes",
+                        quest.display()
+                    );
+                }
+            }
+            Err(error) => said!(
+                "what is kept of {id} under {} isn't held to its size: {error}",
+                quest.display()
+            ),
+        }
+    }
+}
+
+/// Writes what crossed of file `key` of quest `id` as
+/// [`Quest::write_over`] does, counting into `deleted` what the write
+/// took from this machine, and keeping it where `keeps` says: moved
+/// aside under `root`, mycelium's folder of what was, by `mover`.
+fn write_counted(
+    ((id, key), (quest, shared)): ((&str, &str), (&Quest, &Shared)),
+    (body, mode): (Option<&[u8]>, Option<u32>),
+    (keeps, root, mover): (bool, &Path, &dyn Mover),
+    deleted: &mut Deleted,
+) -> io::Result<Option<super::ledger::Seen>> {
+    let may_go = body.is_none_or(<[u8]>::is_empty);
+    let under = (keeps && may_go).then(|| deleted.kept_under(root, id).to_owned());
+    let keeping = under.as_deref().map(|under| Keeping { under, root, mover });
+    let (written, went) = quest.write_over(shared, body, mode, keeping.as_ref())?;
+    deleted.went(key, went);
+    Ok(written)
 }
 
 /// The files sent as deleted that went here since they were last said,
@@ -8966,9 +9076,9 @@ impl SentDeleted {
         }
     }
 
-    /// Counts file `key` of quest `id` as gone.
-    fn count(&mut self, id: &str, key: &str) {
-        self.quests.entry(id.to_owned()).or_default().count(key);
+    /// What went of quest `id` since this was last said, to count into.
+    fn of(&mut self, id: &str) -> &mut Deleted {
+        self.quests.entry(id.to_owned()).or_default()
     }
 
     /// Says what went since this was last said, once.
