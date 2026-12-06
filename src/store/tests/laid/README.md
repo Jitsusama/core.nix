@@ -1,0 +1,33 @@
+# The Laid Messages' Tests, Past the First
+
+The tests of `../laid.rs` that its file has no room for, each a module
+of it that shares its helpers:
+
+- `bounds.rs`: what bounds a file another account laid, past whom it
+  speaks as. Its stamp is one a tidy reads, within the week; it is no
+  larger than a line may be; it invites only to its session's own
+  quest; and its sender is a name no session elsewhere has. One that
+  can't be opened is refused, and one that can't be copied or judged is
+  left for the next ask. The copies go hourly as messages are put or
+  taken. And a copy kept already is left as it stands.
+- `modes.rs`: what a file's mode says of who wrote its words, and what
+  becomes of what a build from before left. A file of the account's
+  that another may write in place is none of its own, a message or a
+  presence; what a folder held before its first start closed is taken
+  as it stood then, and at no later start, nor is a file that stood
+  then as no message or presence, nor anything where the start can't
+  be marked; words a file holds already are not new when they are
+  put; and a copy is read while it stands once the folder is the
+  account's alone.
+- `edges.rs`: the edges with no test before. A copy kept where nothing
+  renames without replacing, one another process kept first, each
+  bound of a stamp to the millisecond, what a cause refused within the
+  hour said an hour on, a copy that can't be read this once, a copy
+  under a name no tidy reads the stamp of, a copy that goes by a
+  message standing once the folder is the account's alone, a copy cut
+  short as it was written, and a put whose day's folder can't be
+  opened.
+- `reach.rs`: what a laid file may say. Nothing that steers the
+  machine, goes to the whole of it, withdraws another's or is a node's
+  alone to write, and no more or longer targets than a worker's
+  session may name; and what a worker's session may say is taken.

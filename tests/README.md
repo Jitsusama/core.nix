@@ -100,6 +100,9 @@ reader.
 - `murmurs.rs`: ten thousand cells' murmurs read within 30 MB, in time
   that grows with the cells, and read again after one more in a small
   share of it, the memory counted as `networks.rs` counts it
+- `masked.rs`: a message and a presence the node writes where other
+  accounts may write, each its account's alone to write in place under
+  no mask at all, alone in its process since a mask is a process's
 - `named.rs`: a node given `--machine` recording the name, before its
   realm and only in a realm it joins, and a command with none going by
   it rather than the system's
