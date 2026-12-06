@@ -3157,6 +3157,149 @@ mod tests {
         );
     }
 
+    /// Places sharing HARBOR's quest, which a worker, plover, began,
+    /// and osprey, a room lent for agents.
+    fn harbour_a_worker_began(dir: &Path) -> (super::Places, crate::facts::Machine) {
+        use crate::facts;
+        let harbour = "QEST-20261115-HARBOR";
+        let places = super::Places {
+            quests: dir.join("quests"),
+            scratch: dir.join("scratch"),
+            home: dir.join("home"),
+            state: dir.join("state"),
+        };
+        let room = facts::Machine {
+            worker: true,
+            held_for: facts::HeldFor::Agents,
+            ..facts::measure("osprey", &facts::Sources::nowhere())
+        };
+        fs::create_dir_all(places.record(harbour)).expect("its record");
+        places.offer(harbour, &[]).expect("shared from here");
+        let plover = places.state.join("begun").join("plover");
+        fs::create_dir_all(&plover).expect("what a worker began");
+        fs::write(plover.join(harbour), "").expect("its mark");
+        (places, room)
+    }
+
+    // A row #1195 left: the mark a carry made of a room as beginning
+    // a quest too stood for good, though the carry landed nowhere and
+    // its seat was taken back, or its seat was never given. So a
+    // room no session ever went to counted the quest among those it
+    // began, and a later gift of it by hand answered it no gate.
+    #[test]
+    fn a_carry_asked_that_lands_nowhere_takes_back_the_begun_mark_it_made() {
+        use super::{Owed, seat_after, seat_for_asked};
+        let dir = tempfile::tempdir().expect("places");
+        let (places, room) = harbour_a_worker_began(dir.path());
+        let harbour = "QEST-20261115-HARBOR";
+        let asked = || seat_for_asked(&places, (harbour, "tern"), &room);
+        let after = |owed: Owed| seat_after(&places, (harbour, "tern"), "osprey", owed);
+        let stands = || {
+            let seated = places.given_a_seat("osprey", harbour);
+            (seated, places.began("osprey", harbour))
+        };
+
+        // By hand: with the mark the carry made kept for good, this
+        // leg fails.
+        assert_eq!(asked(), Ok(true));
+        assert_eq!(stands(), (true, true), "seated as one that began it too");
+        let said = after(Owed::Nowhere);
+        assert_eq!(
+            stands(),
+            (false, false),
+            "no session started there, so the mark this carry made goes with the \
+             seat it takes back: {said}"
+        );
+
+        // By hand: with the mark taken whatever the carry came to,
+        // this leg fails.
+        assert_eq!(asked(), Ok(true));
+        let said = after(Owed::Landed);
+        assert_eq!(
+            stands(),
+            (true, true),
+            "a session may have started there, so both stand: {said}"
+        );
+
+        // By hand: with whatever mark stands read as this carry's,
+        // this leg fails.
+        places.take_back("osprey", harbour).expect("taken back");
+        assert_eq!(asked(), Ok(true));
+        let said = after(Owed::Nowhere);
+        assert_eq!(
+            stands(),
+            (false, true),
+            "a mark that stood before this carry asked isn't its to take: {said}"
+        );
+
+        // By hand: with the marks an ask made left where its seat
+        // couldn't be given, this leg fails.
+        let begun = places.state.join("begun").join("osprey").join(harbour);
+        fs::remove_file(&begun).expect("as if it never began it");
+        let given = places.state.join("given");
+        fs::remove_dir_all(&given).expect("the gifts taken away");
+        fs::write(&given, "").expect("a file where the gifts go");
+        let refused = asked();
+        let asking = places.state.join("asking").join("osprey").join(harbour);
+        assert!(
+            refused.is_err() && !begun.exists() && !asking.exists(),
+            "a seat that can't be marked refuses the carry, and leaves no mark of \
+             one asked or of a room beginning the quest: {refused:?}"
+        );
+    }
+
+    // A row #1195 left: nothing held the seat's mark between the
+    // refusal's look at it and the taking, so a gift a person made in
+    // that moment went with the carry's seat. The marks in `given`
+    // are written and taken under one lock now, which each of these
+    // must have to go on.
+    #[test]
+    fn a_carry_asked_takes_back_its_seat_only_holding_the_gifts_as_a_persons_word_does() {
+        use super::{Owed, seat_after, seat_for_asked};
+        let dir = tempfile::tempdir().expect("places");
+        let (places, room) = harbour_a_worker_began(dir.path());
+        let harbour = "QEST-20261115-HARBOR";
+        let gave = seat_for_asked(&places, (harbour, "tern"), &room);
+        assert_eq!(gave, Ok(true), "the carry's seat is given");
+        let lock = places.state.join("given.lock");
+        let held = fs::OpenOptions::new().create(true).append(true).open(&lock);
+        drop(held.expect("the lock is there"));
+        let mode = |mode| {
+            fs::set_permissions(&lock, fs::Permissions::from_mode(mode)).expect("its mode set");
+        };
+        mode(0o000);
+        if fs::File::open(&lock).is_ok() {
+            mode(0o644);
+            eprintln!("skipped: a file locked 0o000 is opened here, as it is by root");
+            return;
+        }
+        let said = seat_after(&places, (harbour, "tern"), "osprey", Owed::Nowhere);
+        let by_hand = [
+            places.give_a_seat("osprey", harbour),
+            places.give_to_write("osprey", harbour),
+            places.give("osprey", harbour),
+            places.give_attachments("osprey", harbour),
+            places.take_back("osprey", harbour),
+        ];
+        mode(0o644);
+        // By hand: with the seat taken on a look nothing holds, this
+        // leg fails.
+        assert!(
+            places.seated_for_a_carry("osprey", harbour)
+                && said.contains("couldn't be taken back")
+                && said.contains("`mycelium unshare QEST-20261115-HARBOR --from osprey`"),
+            "the look and the taking are made holding the gifts, so where they can't \
+             be held the seat is left, and the person is told: {said}"
+        );
+        // By hand: with a person's word writing a mark unheld, this
+        // leg fails.
+        assert!(
+            by_hand.iter().all(Result::is_err),
+            "each word of a person's that writes or takes a mark holds them too, so \
+             none comes between that look and the taking: {by_hand:?}"
+        );
+    }
+
     // Council 000002 of 6 December: a ledger's file alone read as a
     // quest shared here, so one a person stopped, or one kept only as
     // the quest above another, was seated though no worker's link is

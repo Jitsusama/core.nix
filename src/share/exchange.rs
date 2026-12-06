@@ -18343,6 +18343,81 @@ mod tests {
         );
     }
 
+    // HBZALA's row 512150c5, left by the change that seats a room for
+    // a carry: such a machine may ask by name any file of a scratch
+    // folder the quest shares, and the look for one naming a secret
+    // was made once, as the seat was given, and of the handover alone.
+    #[test]
+    fn a_machine_seated_for_a_carry_is_sent_no_file_naming_a_secret_it_asks_by_name() {
+        const PLAN: &str = "scratch/notes/plan.md";
+        const LOGIN: &str = "scratch/notes/auth.json";
+        const LISTED: &str = "scratch/notes/credentials/list.md";
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        let scratch = skiff.places.scratch.join(QUEST);
+        put(&scratch, "notes/plan.md", "a plan\n");
+        put(&scratch, "notes/auth.json", "a login\n");
+        put(&scratch, "notes/credentials/list.md", "a list\n");
+        skiff.places.name_scratch(QUEST, "notes").expect("named");
+        skiff
+            .places
+            .seat_for_a_carry("tern", QUEST)
+            .expect("seated for a carry");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let named = |near: &mut Exchange, key: &str| {
+            near.hear(asks_by_name(key)).expect("heard");
+            holds_said(near).contains(key)
+        };
+        assert!(
+            named(&mut near, PLAN),
+            "a file of a shared scratch folder it asks by name is said to it"
+        );
+        // By hand: with the look for a secret made only as the seat
+        // is given, this leg fails.
+        assert!(
+            !named(&mut near, LOGIN),
+            "one whose name says it holds a secret is not, whenever it was written"
+        );
+        // By hand: with the file's own name alone judged, this leg
+        // fails.
+        assert!(
+            !named(&mut near, LISTED),
+            "nor one in a folder whose name says so, as a carry's look judges it"
+        );
+        let said = crate::lines::said();
+        let refused = |line: &&String| line.contains("names a secret") && line.contains("tern");
+        assert_eq!(
+            said.iter().filter(refused).count(),
+            2,
+            "and the log says each refused, and why: {said:?}"
+        );
+
+        // By hand: with a seat a person gave judged as the carry's
+        // own, this leg fails.
+        skiff.places.give_a_seat("tern", QUEST).expect("by hand");
+        assert!(
+            named(&mut near, LOGIN),
+            "a seat a person gave is sent what they shared, as it was before"
+        );
+
+        // Unpinned by the change that made the mark: a machine seated
+        // as one that began the quest too writes its record home and
+        // is answered no gate. By hand: with such a seat answered its
+        // gates, this leg fails.
+        let osprey = Machine::new("osprey");
+        skiff.places.begun_beside("osprey", QUEST).expect("marked");
+        skiff
+            .places
+            .seat_for_a_carry("osprey", QUEST)
+            .expect("seated");
+        let beside = skiff.exchange(&osprey).for_worker();
+        assert!(
+            beside.writes(QUEST) && !beside.gives(QUEST) && near.gives(QUEST),
+            "what it writes of the record is taken, and no gate it asks is answered"
+        );
+    }
+
     // Our council on the third cut, 5 December: a clone crosses as its
     // remote, so no look reads its files and no size rule counts them,
     // yet a file in one was within a shared folder, so a worker's ask

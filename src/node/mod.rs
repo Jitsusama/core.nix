@@ -29746,8 +29746,13 @@ esac
         /// Stops skiff's node, its link to tern and its client ending
         /// with it.
         async fn stopped(self) {
-            let (stop, node) = self._node;
-            drop((stop, self.client, self.writing, self.lines));
+            let Self {
+                _node: (stop, node),
+                client,
+                writing,
+                lines,
+            } = self;
+            drop((stop, client, writing, lines));
             let stopped = node.await.expect("the node runs to its end");
             assert!(stopped.is_ok(), "the node stops cleanly: {stopped:?}");
         }
