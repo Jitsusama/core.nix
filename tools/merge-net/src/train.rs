@@ -1404,10 +1404,6 @@ fn after_landing(root: &Path, landing: Landing, run: &Run, splitting: &mut Split
         Landing::Unclosed(why) => {
             say!("merge-net: the train {why}");
             falls(&format!("the train {why}"));
-            // A stand-in for the red: the train keeps the right of
-            // way after a run it couldn't close.
-            *splitting = Splitting::default();
-            return;
         }
     }
     way(root, &Ended::Otherwise);
