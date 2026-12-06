@@ -1315,8 +1315,13 @@ The lines are:
    or the word says none, as an end from before this does: so a
    word that the line was held back, still on its way as the line
    goes, counts as from before that time though it is taken after
-   it. The end writes `.apart` so for three minutes too where a
-   bound made it drop such a word. Nothing is read from what an end
+   it. A node from before this counts each word from when it took
+   it, whatever the end says, and a wall clock that steps back
+   between a word and its mark leaves the word counting until the
+   one that the line was sent is taken: under either, that
+   ordering is open still. The end writes `.apart` so for three
+   minutes too where a bound made it drop such a word. Nothing is
+   read from what an end
    didn't say: a line it named in no word is told of to nobody
    while that end said anything since two minutes before the line
    was sent, as under `.apart`, and a word that comes once a line

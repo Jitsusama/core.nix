@@ -441,7 +441,7 @@ mod tests {
     // failed. A link judges what it holds back at each presence
     // that moves, so the same lines would go to the node over and
     // over; one said as held back is said so again only after half
-    // the time the node counts its word for.
+    // a minute, a quarter of the time the node counts its word for.
     #[tokio::test]
     async fn a_line_said_as_held_back_is_not_said_so_again_at_once() {
         let dir = tempfile::tempdir().expect("a temporary folder");
