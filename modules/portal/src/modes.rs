@@ -208,13 +208,13 @@ impl Modes {
     /// release, after which it's held no more but is still the key
     /// that asked. The other is that key, or any Return, read in the
     /// half second after the node's answer, which Joel can't have
-    /// seen. A key counts under any modifier, as Return chooses a cell
+    /// seen. Return counts under any modifier, as it chooses a cell
     /// under each; any other key pressed ends both.
     pub fn still_held(&mut self, event: &Event, now: Instant) -> bool {
         let Event::Key(key) = event else {
             return false;
         };
-        let again = self.asked.is_some_and(|(asked, ..)| asked == key.code);
+        let again = self.asker(key);
         if key.kind == KeyEventKind::Release {
             if let Some((_, _, pressed)) = self.asked.as_mut().filter(|_| again) {
                 *pressed = Pressed::LetGo;
@@ -247,12 +247,25 @@ impl Modes {
         let Event::Key(key) = event else {
             return false;
         };
-        let asked = self.asked.is_some_and(|(asked, ..)| asked == key.code);
-        let again = key.kind != KeyEventKind::Release && (asked || key.code == KeyCode::Enter);
-        if again {
+        let pressed = key.kind != KeyEventKind::Release;
+        let enter = key.code == KeyCode::Enter;
+        // Return pressed while a letter's cell opens leaves the letter
+        // the key that asked, so it pressed after still asks nothing;
+        // with no key held as the one that asked, Return is.
+        if pressed && (self.asker(key) || (enter && self.asked.is_none())) {
             self.asked = Some((key.code, now, Pressed::Once));
         }
-        again
+        pressed && (enter || self.asker(key))
+    }
+
+    /// Whether a key is the one that asked: Return under any modifier,
+    /// as it chooses a cell under each, and a letter only as the leader
+    /// takes it, since under Ctrl it's another key with work of its
+    /// own.
+    fn asker(&self, key: &KeyEvent) -> bool {
+        let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
+        self.asked
+            .is_some_and(|(asked, ..)| asked == key.code && (plain || asked == KeyCode::Enter))
     }
 
     /// Notes when the node said how the cell asked for is joined, or
@@ -776,19 +789,49 @@ mod tests {
                 modes.asked_again(&letter(verb), late),
                 "{verb} again asked anew"
             );
-            // And read just after the node's answer it's nobody's, as
-            // Return is there, whichever key asked.
-            modes.answered(late);
-            let soon = late + Duration::from_millis(300);
+            // Return pressed as it opens asks nothing new either, and
+            // leaves the letter the key that asked.
+            let enter = key(KeyCode::Enter, NONE);
+            assert!(modes.asked_again(&enter, late), "Return asked anew");
+            assert!(
+                modes.asked_again(&letter(verb), late),
+                "{verb} after Return was no longer the key that asked"
+            );
+            // Read just after the node's answer, long after it was last
+            // pressed, it's nobody's, as Return is there.
+            let answered = late + Duration::from_secs(5);
+            modes.answered(answered);
+            let soon = answered + Duration::from_millis(300);
             assert!(
                 modes.still_held(&letter(verb), soon),
                 "{verb} was typed unseen"
             );
             // Long after, it's a key pressed anew.
-            let after = late + Duration::from_secs(2);
+            let after = answered + Duration::from_secs(2);
             assert!(
                 !modes.still_held(&letter(verb), after),
                 "{verb} long after was held"
+            );
+        }
+    }
+
+    #[test]
+    fn the_letter_that_asked_is_another_key_under_ctrl_and_does_its_own_work() {
+        // Space b, then Ctrl+B at once and held: Normal's screen back.
+        let now = Instant::now();
+        let (mut modes, _) = led('b', now);
+        let back = key(KeyCode::Char('b'), CONTROL);
+        let mut at = now;
+        for wait in [100, 200, 25] {
+            at += Duration::from_millis(wait);
+            assert!(!modes.still_held(&back, at), "Ctrl+B was taken for b held");
+            assert!(
+                !modes.asked_again(&back, at),
+                "Ctrl+B was taken for b again"
+            );
+            assert_eq!(
+                modes.take(&back, pi(), at),
+                [Does::Scroll(Move::Screen { back: true })]
             );
         }
     }

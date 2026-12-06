@@ -152,9 +152,11 @@ pub struct Window<Out: Write> {
     /// The cell this window showed before the one it shows now: where
     /// back goes, as an editor's alternate buffer.
     before: Option<Cell>,
-    /// The cell asked for last, where it couldn't be opened: next goes
-    /// on from it, so one cell that can't be opened hides none after.
-    refused: Option<Cell>,
+    /// The address of the cell next asked for last, until anything else
+    /// is done: next goes on from it, so a cell that can't be opened
+    /// hides none after it, and one long left is no place to go on
+    /// from.
+    passed: Option<String>,
 }
 
 /// The room the cell has in a window: all of it but the portal's line.
@@ -209,7 +211,7 @@ impl<Out: Write> Window<Out> {
             opening: None,
             gives: false,
             before: None,
-            refused: None,
+            passed: None,
         })
     }
 
@@ -237,6 +239,11 @@ impl<Out: Write> Window<Out> {
             Told::Terminal(event, at) => {
                 self.moved_on(&event);
                 for does in self.modes.take(&event, self.joined.mode(), at) {
+                    // Next goes on from where it last went only while
+                    // nothing else is done between.
+                    if does != Does::Next {
+                        self.passed = None;
+                    }
                     match does {
                         Does::Send(bytes) => self.joined.write(bytes),
                         Does::Scroll(by) => self.joined.scroll(self.scroll(by)),
@@ -1140,6 +1147,14 @@ mod tests {
         let asked = Instant::now();
         opened.type_in(" n");
         assert_eq!(opened.asked(), ["join MIRROR"]);
+        let let_go = KeyEvent::new_with_kind(
+            KeyCode::Char('n'),
+            KeyModifiers::NONE,
+            crossterm::event::KeyEventKind::Release,
+        );
+        let soon = asked + Duration::from_millis(80);
+        let heard = Told::Terminal(Event::Key(let_go), soon);
+        opened.window.hear(heard).expect("it hears");
         let again = asked + Duration::from_secs(2);
         opened.pressed_at(KeyCode::Char('n'), again);
         assert_eq!(opened.asked(), [""; 0], "n again asked anew");
@@ -1242,8 +1257,14 @@ mod tests {
         opened.leads('n');
         assert_eq!(opened.asked(), ["join NEARBY"]);
         opened.hears_refused("NEARBY");
+        // Once anything else is done, a scroll here, next is counted
+        // from the cell shown again, and asks for the lanes once more.
+        opened.press(KeyCode::Char('e'), KeyModifiers::CONTROL);
+        opened.type_in(" n");
+        assert_eq!(opened.asked(), ["join NEARBY"]);
+        opened.hears_refused("NEARBY");
+        // Pressed again with nothing between, it goes on to the mirror.
         goes(&mut opened, "MIRROR");
-        // And opened, the next is counted from the cell shown again.
         goes(&mut opened, "GATE01");
     }
 

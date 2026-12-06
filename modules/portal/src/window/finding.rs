@@ -197,9 +197,10 @@ impl<Out: Write> Window<Out> {
     /// Opens the next cell that needs Joel: the first after this one's
     /// place in the order the finder lists them, round to the first
     /// again, so the key pressed over and over visits each, whether or
-    /// not the cell left still needs him. A cell that couldn't be
-    /// opened is gone on from, so it hides none after it. Where no
-    /// other cell needs him it says so. The keys stay the window's, so
+    /// not the cell left still needs him. Pressed again with nothing
+    /// done between, it goes on from the cell it last asked for, so
+    /// one that couldn't be opened hides none after it. Where no other
+    /// cell needs him it says so. The keys stay the window's, so
     /// nothing typed reaches a cell before it's read.
     pub(super) fn next(&mut self) {
         let all = cells::sessions(&self.held);
@@ -209,17 +210,19 @@ impl<Out: Write> Window<Out> {
             .filter(|cell| cell.standing == Standing::NeedsYou)
             .filter(|cell| cell.address != self.cell.address)
             .collect();
-        // The cell as the node names it now, which is how it's listed.
-        let shown = cells::at(&self.held, &self.cell.address);
-        let from = self
-            .refused
-            .as_ref()
-            .or(shown.as_ref())
-            .unwrap_or(&self.cell);
-        let place = finder::place(from);
+        // From the cell next last asked for, as the node names it now,
+        // while nothing else has been done since; else the cell shown.
+        let passed = self.passed.as_deref();
+        let from = passed
+            .and_then(|address| cells::at(&self.held, address))
+            .unwrap_or_else(|| self.cell.clone());
+        let place = finder::place(&from);
         let after = needing.iter().find(|cell| finder::place(cell) > place);
         match after.or(needing.first()).copied().cloned() {
-            Some(cell) => self.ask_to_open(cell, false),
+            Some(cell) => {
+                self.passed = Some(cell.address.clone());
+                self.ask_to_open(cell, false);
+            }
             None => self.modes.stand(&["no other cell needs you"]),
         }
     }
@@ -281,7 +284,6 @@ impl<Out: Write> Window<Out> {
                         .flatten()
                         .collect();
                         self.modes.stand(&parts);
-                        self.refused = Some(*cell);
                     }
                 }
             }
@@ -313,7 +315,6 @@ impl<Out: Write> Window<Out> {
                 self.join = join;
                 self.joined = joined;
                 self.before = Some(std::mem::replace(&mut self.cell, cell));
-                self.refused = None;
                 self.went = None;
                 self.last = None;
                 if self.gives {
@@ -328,7 +329,6 @@ impl<Out: Write> Window<Out> {
                 // In two parts, so a narrow line still says the first.
                 let failed = format!("{} couldn't be joined", cut(&cell.name, NAMED));
                 self.modes.stand(&[&failed, &why.to_string()]);
-                self.refused = Some(cell);
             }
         }
         Ok(())
