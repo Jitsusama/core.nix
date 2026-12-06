@@ -613,11 +613,14 @@ in
         minutes, with the command not run meanwhile. Its environment's
         UPDATE_TO_MAIN_LOOK says `ask` when the follower asks at once for
         what it names, and `ahead` while the spacing after a switch holds
-        the ask: ahead it may have the system built and signed elsewhere
-        and print nothing, bringing it in only at the ask, so a system a
-        newer one overtakes is never copied; that counts the heads as
-        looked at ahead, said once, and the command isn't run again at
-        them until the ask. Only `ahead` may hold a copy back: none, or
+        the ask: ahead, once it has the system built and signed elsewhere,
+        it may print `held` rather than its path, bringing it in only at
+        the ask, so a system a newer one overtakes is never copied; that
+        counts the heads as had ahead, said once, and the command isn't
+        run again at them until the ask. Printing nothing still says none
+        is built yet, so it's run again at the next look, ahead or at the
+        ask; `held` at the ask names nothing, and nothing is asked. Only
+        `ahead` may hold a copy back: none, or
         any other word, is the ask, since a follower from before this sets
         none and a command run by hand hears none. None to have the
         follower's asks built as any other.

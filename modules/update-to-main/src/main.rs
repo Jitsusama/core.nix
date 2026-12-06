@@ -45,7 +45,7 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use terminal_kit::{Exit, Failure, Help};
 use update_to_main::config::Config;
-use update_to_main::follow::{self, Follower, Look, NamedNone};
+use update_to_main::follow::{self, Answer, Follower, Look};
 use update_to_main::follows::Followed;
 use update_to_main::line::Line;
 use update_to_main::{ask, serve, session};
@@ -358,7 +358,7 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
                     Some(look @ Look::Ask) => {
                         match built_elsewhere.asking(&config, &heads, follower.runs_heads(), look) {
                             Looked::Asks(at, asking) => Some((at, asking)),
-                            Looked::Ahead | Looked::Nothing => None,
+                            Looked::Held | Looked::Nothing => None,
                         }
                     }
                     Some(look @ Look::Ahead) => {
@@ -476,12 +476,10 @@ impl Elsewhere {
                     );
                 }
             }
-            Looked::Ahead => {
-                follower.looked_ahead(heads);
-                println!(
-                    "{}",
-                    update_to_main::stamped(&follow::looked_ahead_at(heads))
-                );
+            Looked::Held => {
+                if follower.held_ahead(heads) {
+                    println!("{}", update_to_main::stamped(&follow::held_ahead_at(heads)));
+                }
             }
             Looked::Nothing => {}
         }
@@ -496,8 +494,8 @@ impl Elsewhere {
     /// heads the machine runs, or its last ask behind them is held back.
     /// While a system refused at these heads is held back the command
     /// isn't run, so its door isn't asked again either. The command is
-    /// told `look`, and what its naming nothing comes to is the look's
-    /// (`Look::named_none`).
+    /// told `look`, and what it said is judged by the look
+    /// (`Look::answer`).
     fn asking(
         &mut self,
         config: &Config,
@@ -513,8 +511,9 @@ impl Elsewhere {
         } else if !heads.contains_key(follow::MAIN) {
             follow::no_main()
         } else {
-            match follow::built_elsewhere(said, heads, follow::BUILT_ELSEWHERE_WITHIN, look) {
-                Ok(Some(path)) => match follow::built_at(heads, Path::new(&path), runs) {
+            let said = follow::built_elsewhere(said, heads, follow::BUILT_ELSEWHERE_WITHIN, look);
+            match look.answer(said) {
+                Answer::Named(path) => match follow::built_at(heads, Path::new(&path), runs) {
                     Ok(built) => {
                         let held = if built == *heads {
                             None
@@ -532,14 +531,11 @@ impl Elsewhere {
                     }
                     Err(why) => why,
                 },
-                Ok(None) => match look.named_none() {
-                    NamedNone::Unbuilt(why) => why.to_owned(),
-                    NamedNone::LookedAhead => {
-                        self.unbuilt = None;
-                        return Looked::Ahead;
-                    }
-                },
-                Err(why) => why,
+                Answer::Held => {
+                    self.unbuilt = None;
+                    return Looked::Held;
+                }
+                Answer::Unbuilt(why) => why,
             }
         };
         if self.unbuilt.as_ref() != Some(&why) {
@@ -557,9 +553,8 @@ impl Elsewhere {
 enum Looked {
     /// What to ask, at the heads it asks at.
     Asks(Followed, Asking),
-    /// Ahead, the command named nothing, and brings its system in at the
-    /// ask.
-    Ahead,
+    /// Ahead, the command holds its system back for the ask.
+    Held,
     /// Nothing to ask, for a why said once until it changes.
     Nothing,
 }

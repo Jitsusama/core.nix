@@ -412,8 +412,9 @@ impl Follower {
     /// elsewhere restarts nothing here, so only the ask waits. It's had
     /// once at each heads, only at heads the machine doesn't run, and not
     /// after a refusal for a load, a call or a battery, which a copy into
-    /// the store would add to. A command that names nothing ahead, as it
-    /// may (`Look::Ahead`), counts them as had too (`looked_ahead`).
+    /// the store would add to. A command that holds its system back for
+    /// the ask (`HELD`) counts them as had too (`held_ahead`); one that
+    /// names nothing is run again at each look, as none is built yet.
     pub fn should_build_ahead(
         &mut self,
         heads: &Followed,
@@ -446,12 +447,15 @@ impl Follower {
         (elsewhere && self.should_build_ahead(heads, ended, now, every)).then_some(Look::Ahead)
     }
 
-    /// Counts these heads as looked at ahead where the command named
-    /// nothing ahead, as it may, so it isn't run again at each look until
-    /// the ask: it has had the system built elsewhere, and brings it in
-    /// then.
-    pub fn looked_ahead(&mut self, heads: &Followed) {
+    /// Counts these heads as had ahead where the command held its system
+    /// back for the ask (`Answer::Held`), so it isn't run again at them
+    /// until the ask, and says whether to say so: once at each heads.
+    pub fn held_ahead(&mut self, heads: &Followed) -> bool {
+        if self.built_ahead.as_ref() == Some(heads) {
+            return false;
+        }
         self.built_ahead = Some(heads.clone());
+        true
     }
 
     /// Counts a system built elsewhere at `at` as had ahead at a look at
@@ -814,6 +818,7 @@ pub fn built_elsewhere(
     }
     match stdout.lines().map(str::trim).rfind(|line| !line.is_empty()) {
         None => Ok(None),
+        Some(HELD) => Ok(Some(HELD.to_owned())),
         Some(path) if crate::elsewhere::is_store_path(path) => Ok(Some(path.to_owned())),
         Some(other) => Err(format!("{program} named {other:?}, not a store path")),
     }
@@ -825,15 +830,24 @@ pub fn built_elsewhere(
 /// follower from before this sets none.
 pub const LOOK: &str = "UPDATE_TO_MAIN_LOOK";
 
-/// What a look comes to where the command named no system.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NamedNone {
-    /// At the ask: nothing is asked, for this why, said once until it
-    /// changes.
-    Unbuilt(&'static str),
-    /// Ahead: the command has the system built elsewhere and brings it
-    /// in at the ask, so the heads count as looked at ahead, said once.
-    LookedAhead,
+/// What a command for a system built elsewhere prints, looking ahead,
+/// where it has the system built and signed elsewhere and holds the copy
+/// back for the ask. Printing nothing still says none is built yet, as
+/// it did before the word, so a command that never prints this is run
+/// again at each look ahead, as before; one that does isn't run again
+/// at those heads until the ask. `built_elsewhere` passes it through as
+/// said, and `Look::answer` judges it.
+pub const HELD: &str = "held";
+
+/// What the follower makes of a command's answer at a look.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Answer {
+    /// It named this system.
+    Named(String),
+    /// Looking ahead, it holds its system back for the ask (`HELD`).
+    Held,
+    /// Nothing is asked, for this why, said once until it changes.
+    Unbuilt(String),
 }
 
 /// Which look runs a command for a system built elsewhere, told it as
@@ -860,21 +874,30 @@ impl Look {
         }
     }
 
-    /// What this look comes to where the command named no system.
-    pub fn named_none(self) -> NamedNone {
-        match self {
-            Look::Ask => NamedNone::Unbuilt("no system is built elsewhere at these heads yet"),
-            Look::Ahead => NamedNone::LookedAhead,
+    /// What this look makes of what the command said
+    /// (`built_elsewhere`). `HELD` is an answer only ahead: at the ask
+    /// it names no system, so nothing is asked.
+    pub fn answer(self, said: Result<Option<String>, String>) -> Answer {
+        match said {
+            Ok(Some(word)) if word == HELD => match self {
+                Look::Ahead => Answer::Held,
+                Look::Ask => Answer::Unbuilt(format!("the command said {HELD} at the ask")),
+            },
+            Ok(Some(path)) => Answer::Named(path),
+            Ok(None) => {
+                Answer::Unbuilt("no system is built elsewhere at these heads yet".to_owned())
+            }
+            Err(why) => Answer::Unbuilt(why),
         }
     }
 }
 
-/// Says the follower looked ahead at `heads` and the command brought
-/// nothing in, as it may until the ask.
-pub fn looked_ahead_at(heads: &Followed) -> String {
+/// Says the command held a system built elsewhere at `heads` back for
+/// the ask, looking ahead.
+pub fn held_ahead_at(heads: &Followed) -> String {
     let at = asking_at(heads, None);
     let at = at.strip_prefix("asking at ").unwrap_or(&at);
-    format!("looked ahead at {at}; the command brings nothing in until the ask")
+    format!("held ahead at {at}; the command brings it in at the ask")
 }
 
 /// The most of each stream a command for a system built elsewhere says
@@ -1962,21 +1985,49 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_command_naming_nothing_is_said_at_the_ask_and_looked_at_once_ahead() {
+    fn a_command_holding_its_system_back_says_held_and_naming_nothing_is_unbuilt() {
+        let heads = Followed::from([(MAIN.to_owned(), COMMIT.to_owned())]);
+        let system = format!("/nix/store/{}-nixos-system-here", "n".repeat(32));
+        let unbuilt = Answer::Unbuilt("no system is built elsewhere at these heads yet".to_owned());
+        // As a door that holds its copy back for the ask says so.
+        let door = format!("[ \"$UPDATE_TO_MAIN_LOOK\" = ahead ] && echo {HELD} || echo {system}");
+        let heard = |script: &str, look: Look| {
+            look.answer(built_elsewhere(&built_by(script), &heads, WITHIN, look))
+        };
         assert_eq!(
-            Look::Ask.named_none(),
-            NamedNone::Unbuilt("no system is built elsewhere at these heads yet"),
-            "a command naming nothing at the ask wasn't said as unbuilt"
+            heard(&door, Look::Ahead),
+            Answer::Held,
+            "a command holding its system back ahead wasn't heard as held"
         );
         assert_eq!(
-            Look::Ahead.named_none(),
-            NamedNone::LookedAhead,
-            "a command naming nothing ahead wasn't counted as looked at ahead"
+            heard(&door, Look::Ask),
+            Answer::Named(system.clone()),
+            "a command holding its system back didn't name it at the ask"
+        );
+        // As a command from before the word, or one with none built yet.
+        for look in [Look::Ahead, Look::Ask] {
+            assert_eq!(
+                heard("true", look),
+                unbuilt,
+                "a command naming nothing wasn't unbuilt at {look:?}"
+            );
+        }
+        assert_eq!(
+            heard(&format!("echo {HELD}"), Look::Ask),
+            Answer::Unbuilt(format!("the command said {HELD} at the ask")),
+            "a command saying held at the ask was taken as more than unbuilt"
+        );
+        assert!(
+            matches!(
+                heard("exit 3", Look::Ahead),
+                Answer::Unbuilt(why) if why.contains("exit status: 3")
+            ),
+            "a command that failed ahead wasn't unbuilt for its failure"
         );
         assert_eq!(
-            looked_ahead_at(&at("a")),
-            "looked ahead at core@a; the command brings nothing in until the ask",
-            "a look ahead that brought nothing in didn't say its heads"
+            held_ahead_at(&at("a")),
+            "held ahead at core@a; the command brings it in at the ask",
+            "a system held ahead didn't say its heads"
         );
     }
 
@@ -1984,11 +2035,13 @@ pub(crate) mod tests {
     fn the_ask_is_its_own_look_and_the_spacing_after_a_switch_looks_ahead_once() {
         let mut f = Follower::default();
         let t = Instant::now();
-        assert_eq!(
-            f.look(&at("a"), "", t, EVERY, true),
-            Some(Look::Ask),
-            "heads it would ask at weren't looked at as the ask"
-        );
+        for elsewhere in [true, false] {
+            assert_eq!(
+                f.look(&at("a"), "", t, EVERY, elsewhere),
+                Some(Look::Ask),
+                "heads it would ask at weren't looked at as the ask, elsewhere {elsewhere}"
+            );
+        }
         f.saw_switch(t);
         let soon = t + LOOK_EVERY;
         assert_eq!(
@@ -2001,11 +2054,24 @@ pub(crate) mod tests {
             Some(Look::Ahead),
             "the spacing after a switch didn't look ahead"
         );
-        f.looked_ahead(&at("a"));
+        // A command naming nothing ahead had none built: it's run again.
+        assert_eq!(
+            f.look(&at("a"), "", soon + LOOK_EVERY, EVERY, true),
+            Some(Look::Ahead),
+            "heads whose command named nothing ahead weren't looked at again"
+        );
+        assert!(
+            f.held_ahead(&at("a")),
+            "a system first held ahead wasn't said"
+        );
+        assert!(
+            !f.held_ahead(&at("a")),
+            "a system held ahead was said twice"
+        );
         assert_eq!(
             f.look(&at("a"), "", soon + LOOK_EVERY, EVERY, true),
             None,
-            "heads looked at ahead, the command naming nothing, were looked at again"
+            "heads whose system was held ahead were looked at again"
         );
         assert_eq!(
             f.look(&at("b"), "", soon + LOOK_EVERY, EVERY, true),
