@@ -18815,6 +18815,61 @@ mod tests {
         );
     }
 
+    // Council 000013 of 6 December: the session that asks by name is
+    // told nothing of a refusal, and the one line the log says of it
+    // named no way to have the file sent.
+    #[test]
+    fn a_name_refused_for_naming_a_secret_says_the_word_that_gives_the_seat() {
+        const LOGIN: &str = "scratch/notes/auth.json";
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        let scratch = skiff.places.scratch.join(QUEST);
+        put(&scratch, "notes/auth.json", "a login\n");
+        skiff.places.name_scratch(QUEST, "notes").expect("named");
+        skiff
+            .places
+            .seat_for_a_carry("tern", QUEST)
+            .expect("seated for a carry");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let before = crate::lines::said().len();
+        near.hear(asks_by_name(LOGIN)).expect("heard");
+        let said = crate::lines::said();
+        let word = format!("`mycelium share {QUEST} --to tern --seat`");
+        let refused = |line: &&String| line.contains("names a secret") && line.contains(&word);
+        assert_eq!(
+            said.iter().skip(before).filter(refused).count(),
+            1,
+            "the refusal says the word a person gives the seat with: {said:?}"
+        );
+    }
+
+    // Council 000013 of 6 December: the seat's mark was made empty
+    // and then written, and an empty one reads as a gift to read, so
+    // a node stopped between the two left a gift nobody made, which
+    // its next start took for a person's.
+    #[test]
+    fn a_carrys_seat_that_cant_be_written_whole_is_marked_not_at_all() {
+        let skiff = Machine::new("skiff");
+        shared(&skiff, QUEST, "# Given\n");
+        let aside = skiff.places.state.join("given.new");
+        fs::create_dir_all(&aside).expect("a folder where the mark is written aside");
+        let seated = skiff.places.seat_for_a_carry("tern", QUEST);
+        assert!(
+            seated.is_err() && !skiff.places.given("tern", QUEST),
+            "a mark that can't be written aside whole is made nowhere: {seated:?}"
+        );
+        fs::remove_dir(&aside).expect("taken away");
+        skiff
+            .places
+            .seat_for_a_carry("tern", QUEST)
+            .expect("seated for a carry");
+        assert!(
+            skiff.places.seated_for_a_carry("tern", QUEST) && !aside.exists(),
+            "one written whole is moved into place, and nothing is left aside"
+        );
+    }
+
     // Our council on the third cut, 5 December: a clone crosses as its
     // remote, so no look reads its files and no size rule counts them,
     // yet a file in one was within a shared folder, so a worker's ask

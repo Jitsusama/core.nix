@@ -3354,6 +3354,28 @@ mod tests {
         );
     }
 
+    // Council 000013 of 6 December: the folder a machine's marks lay
+    // in was taken away once empty, holding nothing that another
+    // carry's ask to that machine holds, so an ask that had just made
+    // the folder found it gone as it wrote its mark and was refused.
+    #[test]
+    fn the_folders_a_carrys_marks_lay_in_stay_once_they_are_empty() {
+        use super::{Owed, seat_for_asked, settled};
+        let dir = tempfile::tempdir().expect("places");
+        let (places, room) = harbour_a_worker_began(dir.path());
+        let harbour = "QEST-20261115-HARBOR";
+        assert_eq!(seat_for_asked(&places, (harbour, "tern"), &room), Ok(true));
+        let said = settled(&places, (harbour, "tern"), "osprey", (Owed::Nowhere, true));
+        let asking = places.state.join("asking").join("osprey");
+        let begun = places.state.join("begun").join("osprey");
+        let marked = (asking.join(harbour).exists(), begun.join(harbour).exists());
+        assert_eq!(
+            (marked, asking.is_dir(), begun.is_dir()),
+            ((false, false), true, true),
+            "both marks go and both folders stay, for the next ask to write in: {said:?}"
+        );
+    }
+
     // A row #1195 left: nothing held the seat's mark between the
     // refusal's look at it and the taking, so a gift a person made in
     // that moment went with the carry's seat. The marks in `given`
