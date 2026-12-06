@@ -1,6 +1,6 @@
 //! The GitHub receptor over refreshes made up here: whose review counts,
 //! which owners are the realm's, and that nothing a change says reaches
-//! mycelium.
+//! mycelium but who wrote it, and that only as a person's login.
 
 use std::collections::BTreeMap;
 
@@ -196,7 +196,7 @@ fn a_repository_its_asker_cant_see_is_left_out_and_silences_no_other() {
         .map(|word| word.into_string().expect("words"))
         .collect();
     assert!(
-        said.contains(&"kestrel-co/tool#12".to_owned()),
+        said.contains(&"kestrel-co/tool#12@osprey".to_owned()),
         "it silenced the review asked in a repository that was read: {said:?}"
     );
     let refused = "github:kestrel-co/other: not readable here: GitHub refused the query";
@@ -305,7 +305,7 @@ fn mycelium_is_given_fixed_words_and_counts_never_what_a_change_says() {
 }
 
 #[test]
-fn only_the_realms_changes_asking_the_login_are_named_by_number_alone() {
+fn only_the_realms_changes_asking_the_login_are_named_by_number_and_author() {
     let planted = "Fix the sign-in";
     let seen = seen(
         &[
@@ -359,9 +359,9 @@ fn only_the_realms_changes_asking_the_login_are_named_by_number_alone() {
     );
     assert_eq!(
         asked(&seen, &Owners::of(DECLARED, "work"), &login()),
-        ["Kestrel-Co/tool#12", "Kestrel-Co/tool#9"],
+        ["Kestrel-Co/tool#12@osprey", "Kestrel-Co/tool#9@osprey"],
         "a change was named twice, not as GitHub spells it, or not the realm's, asking the \
-         login or numbered"
+         login or numbered, or without who wrote it"
     );
     let said: Vec<String> = receptor("/nix/store/x-mycelium/bin/mycelium")
         .arguments(&seen, NOW, 4242)
@@ -378,18 +378,92 @@ fn only_the_realms_changes_asking_the_login_are_named_by_number_alone() {
             "--owner",
             "Kestrel-Co",
             "--item",
-            "Kestrel-Co/tool#12",
+            "Kestrel-Co/tool#12@osprey",
             "--item",
-            "Kestrel-Co/tool#9",
+            "Kestrel-Co/tool#9@osprey",
         ],
         "the changes weren't named after the realm's owners, as GitHub spells them"
     );
-    for word in [planted, "osprey", "else", "jsama"] {
+    for word in [planted, "osprey/", "else", "jsama"] {
         assert!(
             !said.iter().any(|said| said.contains(word)),
             "{word} reached mycelium: {said:?}"
         );
     }
+}
+
+/// `change`, written by whom GitHub says as `author`.
+fn written_by(author: Option<&str>, change: Change) -> Change {
+    Change {
+        author: author.map(str::to_owned),
+        ..change
+    }
+}
+
+#[test]
+fn who_wrote_a_change_follows_it_only_where_it_is_a_persons_login() {
+    let longest = "a".repeat(39);
+    let authors = [
+        (Some("osprey-dev7"), Some("osprey-dev7")),
+        (Some("Osprey"), Some("Osprey")),
+        (Some(longest.as_str()), Some(longest.as_str())),
+        (None, None),
+        (Some(""), None),
+        (Some("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), None),
+        (Some("dependabot[bot]"), None),
+        (Some("osprey_kestrel"), None),
+        (Some("-osprey"), None),
+        (Some("osprey-"), None),
+        (Some("os--prey"), None),
+        (Some("os prey"), None),
+        (Some("osprey\n"), None),
+        (Some("os@prey"), None),
+        (Some("os#prey"), None),
+        (Some("os/prey"), None),
+        (Some("os.prey"), None),
+        (Some("\u{f6}sprey"), None),
+    ];
+    for (number, (author, said)) in (1..).zip(authors) {
+        let change = numbered(
+            "kestrel-co/tool",
+            number,
+            written_by(author, change("asking", NOW - 60, &["jsama"])),
+        );
+        let seen = seen(&[("github:kestrel-co/tool", vec![change])], &[]);
+        let named = said.map_or_else(
+            || format!("kestrel-co/tool#{number}"),
+            |login| format!("kestrel-co/tool#{number}@{login}"),
+        );
+        assert_eq!(
+            asked(&seen, &Owners::of(DECLARED, "work"), &login()),
+            [named],
+            "{author:?} is said after its change only as a person's login, and the change \
+             is named either way"
+        );
+    }
+}
+
+#[test]
+fn a_change_two_clones_read_is_named_once_by_its_newest_copys_author() {
+    let copy = |author, updated_at| {
+        numbered(
+            "kestrel-co/tool",
+            12,
+            written_by(Some(author), change("asking", updated_at, &["jsama"])),
+        )
+    };
+    let seen = seen(
+        &[
+            ("github:kestrel-co/tool", vec![copy("heron", NOW - 120)]),
+            ("github:Kestrel-Co/tool", vec![copy("osprey", NOW - 60)]),
+        ],
+        &[],
+    );
+    assert_eq!(
+        asked(&seen, &Owners::of(DECLARED, "work"), &login()),
+        ["kestrel-co/tool#12@osprey"],
+        "one change was said twice, which mycelium refuses, or by its older copy"
+    );
 }
 
 #[test]
@@ -423,7 +497,7 @@ fn a_read_that_failed_names_no_changes_so_mycelium_keeps_those_it_had() {
     );
     let elsewhere = said("github:osprey/other: not readable here");
     assert!(
-        elsewhere.contains(&"kestrel-co/tool#12".to_owned()),
+        elsewhere.contains(&"kestrel-co/tool#12@osprey".to_owned()),
         "another realm's unread repository stopped this realm's naming: {elsewhere:?}"
     );
     // The owner is declared Kestrel-Co, but GitHub spells it kestrel-co,
@@ -517,7 +591,10 @@ fn a_change_mycelium_would_refuse_is_left_out_and_no_more_are_named_than_it_keep
             asked.first().map(String::as_str),
             asked.last().map(String::as_str)
         ),
-        (Some("kestrel-co/tool#1"), Some("kestrel-co/tool#200")),
+        (
+            Some("kestrel-co/tool#1@osprey"),
+            Some("kestrel-co/tool#200@osprey")
+        ),
         "the newest weren't the ones named"
     );
 }
