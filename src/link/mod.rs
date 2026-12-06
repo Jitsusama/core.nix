@@ -39549,10 +39549,16 @@ mod tests {
         let aimed = own_to(&skiff, 0, &sixteen);
         let spelt = own_to(&skiff, 1, &["#peer/wren09"]);
         let many = own_to(&skiff, 2, &["@MANY01"]);
-        let (_end, mut lines, _writing) =
+        let (_end, mut lines, mut writing) =
             skiff_linking(&skiff, (&dir.path().join("room"), true), HOME).await;
+        says(&mut writing, &[reached_by("home-1", &["HOME01"])]).await;
+        until(&skiff, |store| {
+            store.presences().iter().any(|one| one.session == "home-1")
+        })
+        .await;
+        let homes = own_to(&skiff, 3, &["@HOME01", "@WREN09"]);
         let all = |heard: &[Frame]| {
-            [&aimed, &spelt, &many]
+            [&aimed, &spelt, &many, &homes]
                 .iter()
                 .all(|id| times(heard, id) > 0)
         };
@@ -39564,6 +39570,11 @@ mod tests {
             }
         }
         let wren = json!(["wren"]);
+        assert_eq!(
+            path_said(&heard, &homes),
+            wren,
+            "a session of the far end's own names nothing"
+        );
         assert_eq!(path_said(&heard, &aimed), wren, "of a word sent to sixteen");
         assert_eq!(
             path_said(&heard, &spelt),
