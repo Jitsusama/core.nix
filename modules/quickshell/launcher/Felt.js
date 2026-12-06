@@ -22,21 +22,41 @@
 // Before it's usable the record goes on counting whatever he does, as it
 // always did, and the watch keeps beside it what was the opening's own:
 // `before`, the earliest it could have been usable as its last tick of
-// its own found it, which is when its thread was last late; `acted`,
-// when he first acted, from which the thread's work may be his; and
-// `picked`, when he ran a row with the launcher still up. Each is -1
-// until known. His key is heard only once the thread is free to hear it,
-// so the opening's own time runs to `clocks.heard`, where a tick says
-// when his key or the closing was heard, and to the tick before
-// otherwise: a close pressed while the thread still hung is so timed as
-// late as the hang, where the tick that found the launcher shut read as
-// a quick pick's (CGFUHT, 2026-12-06).
+// its own found it, which is when its thread was last late; `heard`,
+// when what he first did was heard (`heard` below); `acted`, from when
+// the thread's work may be his, as the tick after took it; and
+// `picked`, when Return was heard on a row that wasn't held still, with
+// the launcher up, whether the row then ran, asked or stepped in. Each
+// is -1 until known. His key is heard only once the thread is free to
+// hear it, so the opening's own time runs to `heard`, and to the tick
+// before where a tick only says he acted: a close pressed while the
+// thread still hung is so timed as late as the hang, where the tick
+// that found the launcher shut read as a quick pick's (CGFUHT,
+// 2026-12-06). Only the first is kept, since his own key's work holds
+// the thread as the opening's would, and a second key heard after it
+// would count that work the opening's.
 .pragma library
 .import "Pacing.js" as Pacing
 
 function begun(now, clocks = {}) {
     return { first: Pacing.feltBegun(now, clocks), late: null, from: now, done: false,
-        before: -1, acted: -1, picked: -1 };
+        before: -1, heard: -1, acted: -1, picked: -1 };
+}
+
+// When what Joel did is heard, of the two the launcher can read: `input`,
+// the key, button or wheel the shell last heard, where that's since the
+// watch began, and `otherwise` where it isn't, as the moment the card
+// fell to a closing no key of the shell's made, or -1 for neither.
+function heardAt(felt, input, otherwise) {
+    return input > felt.from ? input : otherwise;
+}
+
+// The watch with what Joel did heard, the first kept, and none before
+// the watch began or once it's done.
+function heard(felt, input, otherwise = -1) {
+    const at = heardAt(felt, input, otherwise);
+    return felt.done || felt.heard >= 0 || at < felt.from ? felt
+        : Object.assign({}, felt, { heard: at });
 }
 
 // What was the opening's own of a tick that left it not yet usable
@@ -45,10 +65,10 @@ function own(felt, first, pace, clocks) {
     if (felt.acted >= 0) {
         return { before: felt.before, acted: felt.acted };
     }
-    if (clocks.acted !== true) {
+    if (felt.heard < 0 && clocks.acted !== true) {
         return { before: first.calm, acted: -1 };
     }
-    const at = Math.max(clocks.heard ?? -1, felt.first.last);
+    const at = Math.max(felt.heard, felt.first.last);
     return { before: Pacing.feltTicked(felt.first, at, pace).calm, acted: at };
 }
 
@@ -59,10 +79,10 @@ function ticked(felt, now, pace, clocks = {}) {
     const first = Pacing.feltTicked(felt.first, now, pace, clocks);
     if (first.usable < 0) {
         return Object.assign({ first, late: null, from: felt.from, done: false,
-            picked: felt.picked }, own(felt, first, pace, clocks));
+            heard: felt.heard, picked: felt.picked }, own(felt, first, pace, clocks));
     }
-    const kept = { from: felt.from, before: felt.before, acted: felt.acted,
-        picked: felt.picked };
+    const kept = { from: felt.from, before: felt.before, heard: felt.heard,
+        acted: felt.acted, picked: felt.picked };
     if (clocks.acted === true) {
         return Object.assign({ first, late: felt.late, done: true }, kept);
     }
@@ -81,12 +101,14 @@ function ticked(felt, now, pace, clocks = {}) {
     return Object.assign({ first, late, done }, kept);
 }
 
-// The watch with a row run at `at` while the launcher was up and the
-// opening not yet usable: the first such is kept, and one run once it's
-// usable or done is no part of it.
-function picked(felt, at) {
-    return felt.done || felt.first.usable >= 0 || felt.picked >= 0 ? felt
-        : Object.assign({}, felt, { picked: at });
+// The watch with Return taken on a row while the launcher was up, heard
+// as `heard` says, at `now` where no key of the shell's made it: it's
+// what he did, and his pick where the opening isn't yet usable, the
+// first such kept. One taken once it's usable or done is no part of it.
+function picked(felt, input, now) {
+    const noted = heard(felt, input, now);
+    return noted.done || noted.first.usable >= 0 || noted.picked >= 0 ? noted
+        : Object.assign({}, noted, { picked: heardAt(noted, input, now) });
 }
 
 // The record to say: the first's, with the longest stall of the whole
@@ -112,8 +134,10 @@ function told(felt) {
 // and the thread's words, each opening with a `;` of its own.
 //
 // modules/call-under-load/src/launcher.rs reads these words for the
-// hour's figures, up to each `;`: a word moved here moves its reader in
-// the same change, and tests/pacing.qml holds every form.
+// hour's figures, and takes `, closed first` only at the line's end or
+// before a `;`, which is why what the watch knows follows one: a word
+// moved before that `;` moves its reader in the same change, and
+// tests/pacing.qml holds every form.
 function said(felt, how) {
     const ticks = told(felt);
     const since = at => Math.round(at - how.from);

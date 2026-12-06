@@ -1718,8 +1718,8 @@ ShellRoot {
             && now.noticesOf("desktop").length === 2,
             JSON.stringify([now.all === rowsHeld, now.noticesOf("desktop")]));
         // That holds only while a row reads no more of a held notice than
-        // heldSaid says of it: its id, when it came and who sent it. Each
-        // field of one says here when it's read. It comes while the rows
+        // heldSaid says of it: its id, when it came and who sent it. Every
+        // field asked of one, held or not, is said here. It comes while the rows
         // aren't wanted, so all that reads the history itself has run
         // before they're made, and the rows made once wanted again, their
         // Desktop row stepped into and its drawer drawn, read those three
@@ -1728,13 +1728,11 @@ ShellRoot {
         const fieldsRead = [];
         const fields = { id: 43, at: Date.now(), app: "Firefox", entry: "", summary: "Told",
             body: "", urgency: "normal", read: false, missed: false, held: false };
-        const telling = {};
-        for (const field of Object.keys(fields)) {
-            Object.defineProperty(telling, field, { enumerable: true, get: () => {
+        const telling = new Proxy(fields, { get: (held, field) => {
+                if (typeof field === "string")
                     fieldsRead.push(field);
-                    return fields[field];
-                } });
-        }
+                return held[field];
+            } });
         theLauncher.wanting = false;
         Notices.history = [telling];
         fieldsRead.length = 0;

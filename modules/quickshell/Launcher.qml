@@ -9130,10 +9130,10 @@ Scope {
             return;
         }
         traces.began("act", { key: choice.key ?? "", depth: held.length });
-        // Run while its opening is still watched, it's his pick from when
+        // Taken while its opening is still watched, it's his pick from when
         // its key was heard, which the opening's line says (Felt.picked).
         if (feltTicking.running)
-            feltWatch = Felt.picked(feltWatch, feltHeard(KeyTimes.now()));
+            feltWatch = Felt.picked(feltWatch, KeyTimes.lastInputHeard(), KeyTimes.now());
         // A command puts its start in the field, to be finished there.
         if (choice.start !== undefined) {
             fill(choice.start);
@@ -12151,6 +12151,10 @@ Scope {
         // slow to draw spent its time on (Joel, 2026-11-10: the launcher
         // takes forever to load).
         let lapped = KeyTimes.now();
+        // A closing no key of the shell's made is heard here, before its
+        // own work, which is no part of an opening still watched.
+        if (!open)
+            feltHeard(lapped);
         const parts = { before: open && openAsked >= 0 ? lapped - openAsked : 0 };
         if (open)
             leaveOpeningRoom();
@@ -12840,8 +12844,8 @@ Scope {
     onCardUpChanged: {
         if (cardUp)
             primeEnd("cut short by an opening");
-        else if (feltTicking.running)
-            feltShut = KeyTimes.now();
+        else
+            feltHeard(KeyTimes.now());
     }
 
     // Priming ends after three seconds even with no frame swapped, as when
@@ -14876,7 +14880,6 @@ Scope {
         const listening = spansHeard;
         if (feltTicking.running)
             feltSaid(true);
-        feltShut = -1;
         feltWatch = Felt.begun(KeyTimes.now(),
             Object.assign(feltClocks(), { asked: openAskedHeap }));
         feltTicks = feltWatch.first;
@@ -14953,15 +14956,21 @@ Scope {
     function threadNow() {
         return { ran: KeyTimes.ran(), waited: KeyTimes.waited(), faulted: KeyTimes.faulted() };
     }
-    // When the launcher was shut while an opening was watched, or -1.
-    property real feltShut: -1
-    // When Joel's key since the watch began was heard, or the closing
-    // where no key of his made it, or `otherwise`.
+    // What Joel does while an opening is watched, noted as it's heard: his
+    // key, button or wheel as the shell hears it, before its own work
+    // runs, and at `otherwise` a closing no key of the shell's made
+    // (Felt.heard, which keeps the first).
     function feltHeard(otherwise) {
-        const key = KeyTimes.lastInputHeard();
-        if (key > feltWatch.from)
-            return key;
-        return feltShut >= 0 ? feltShut : otherwise;
+        if (feltTicking.running)
+            feltWatch = Felt.heard(feltWatch, KeyTimes.lastInputHeard(), otherwise);
+    }
+    Connections {
+        target: KeyTimes
+        enabled: feltTicking.running
+
+        function onInputArriving() {
+            root.feltHeard(-1);
+        }
     }
     function feltTicked() {
         const now = KeyTimes.now();
@@ -14970,7 +14979,7 @@ Scope {
         // usable keeps apart from the opening's own (Felt.ticked).
         const acted = !cardUp || KeyTimes.lastInputHeard() > feltWatch.from;
         feltWatch = Felt.ticked(feltWatch, now, feltPace,
-            Object.assign(feltClocks(), { acted, heard: feltHeard(-1) }));
+            Object.assign(feltClocks(), { acted }));
         feltTicks = Felt.told(feltWatch);
         if (feltWatch.done || !cardUp || now - feltFrom > feltGiveUp)
             feltSaid(false);

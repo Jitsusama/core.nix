@@ -26,9 +26,11 @@
   comparing, a part inside a part of a line's coming off its own parent alone, listed as the
   shell notes them, until a key or a closing once it's usable, which ends the watch uncounted,
   or two seconds on a thread that never calms; and one not yet usable keeps what was its own
-  apart from what Joel did: when its thread was last late, to when his key or the closing was
-  heard, so a close heard as a stall ends leaves the stall the opening's, and his pick's own
-  work is his; its line says each form word for word, usable or not, shut first, not usable
-  before, picked and asked again, as the hour's reader takes them, and the launcher's source
-  hands the watch each and writes the line in those words
+  apart from what Joel did: when its thread was last late, to when what he first did was
+  heard, his key as it arrives or the closing where no key made it, so a close heard as a
+  stall ends leaves the stall the opening's, a key heard after his first's own work moves
+  nothing, and his pick's own work is his; its line says each form word for word, usable or
+  not, shut first, not usable before, picked and asked again, as the hour's reader takes them,
+  and the launcher's source is held, statement by statement, to hand the watch each as it's
+  heard and to write the line in those words
 ''

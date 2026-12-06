@@ -90,11 +90,13 @@ QtObject {
         // source's own in the order they came.
         check(failures, "what's no notice is held by no source",
             Lately.held([null, "a notice", 7, first]).desktop.map(one => one.id), [7]);
-        const mixed = Lately.held([notice("A", { id: 1 }), notice("B", { id: 2, app: "Slack" }),
-            notice("C", { id: 3 }), notice("D", { id: 4, entry: "slack" })]);
+        // Neither by id nor by when: the order they were listed in.
+        const mixed = Lately.held([notice("A", { id: 3, at: 50 }),
+            notice("B", { id: 4, app: "Slack", at: 10 }), notice("C", { id: 1, at: 90 }),
+            notice("D", { id: 2, entry: "slack", at: 70 }), notice("E", { id: 5, at: 20 })]);
         check(failures, "each source's notices are held in the order they came",
             [mixed.desktop.map(one => one.id), mixed.slack.map(one => one.id)],
-            [[1, 3], [2, 4]]);
+            [[3, 1, 5], [4, 2]]);
 
         const opened = 5000;
         const readSince = notice("Read just now", { read: true, readAt: 6000 });
