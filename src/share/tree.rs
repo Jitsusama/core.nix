@@ -58,6 +58,19 @@ pub struct Content {
     pub len: u64,
 }
 
+/// What a walk of a quest meets ([`Quest::each_met`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Met {
+    /// A file this machine carries.
+    File(Shared),
+    /// A folder this machine may not list, as one made for another
+    /// account alone, under which a file it carries could lie: by its
+    /// path, which is empty for the record's own folder. What it holds
+    /// can't be told, so none of it is there to read and none of it is
+    /// gone.
+    Shut(Shared),
+}
+
 /// Where one machine keeps a quest.
 #[derive(Debug, Clone)]
 pub struct Quest {
@@ -173,8 +186,20 @@ impl Quest {
     }
 
     /// Calls `each` with every file of this quest this machine carries; a
-    /// folder that isn't here yet holds none.
+    /// folder that isn't here yet holds none, and one this machine may
+    /// not list is passed over ([`Self::each_met`] tells of it).
     pub fn each_file(&self, each: &mut impl FnMut(Shared) -> io::Result<()>) -> io::Result<()> {
+        self.each_met(&mut |met| match met {
+            Met::File(shared) => each(shared),
+            Met::Shut(_) => Ok(()),
+        })
+    }
+
+    /// Calls `each` with every file of this quest this machine carries,
+    /// and with every folder it may not list that could hold one; a
+    /// folder that isn't here yet holds none. One such folder costs the
+    /// walk only what lies under it: the rest is walked as ever.
+    pub fn each_met(&self, each: &mut impl FnMut(Met) -> io::Result<()>) -> io::Result<()> {
         let folders = self.scratch.iter().flat_map(|root| {
             self.folders
                 .iter()
@@ -182,17 +207,45 @@ impl Quest {
         });
         let record = (Place::Record, &self.record, self.record.clone());
         for (place, root, folder) in std::iter::once(record).chain(folders) {
-            walk(root, &folder, &mut |found| {
-                if let Found::File(path) = found {
+            walk(root, &folder, &mut |found| match found {
+                Found::File(path) => {
                     let shared = Shared { place, path };
                     if self.carries(&shared) {
-                        each(shared)?;
+                        each(Met::File(shared))?;
                     }
+                    Ok(())
                 }
-                Ok(())
+                Found::Unlisted(path) => {
+                    let shared = Shared { place, path };
+                    if self.could_carry_under(&shared) {
+                        each(Met::Shut(shared))?;
+                    }
+                    Ok(())
+                }
+                Found::Clone(_) => Ok(()),
             })?;
         }
         Ok(())
+    }
+
+    /// Whether a file this machine carries could lie under `folder`, a
+    /// folder a walk reached: the record's own folder, a folder of its
+    /// documents, its attachments or anything within them, and a scratch
+    /// folder it shares or anything within it. A walk never reaches a
+    /// hidden folder or build output, so neither is asked of here.
+    fn could_carry_under(&self, folder: &Shared) -> bool {
+        let names: Vec<&str> = folder.path.split('/').collect();
+        match (folder.place, names.as_slice()) {
+            (Place::Record, _) if self.record_waits => false,
+            (Place::Record, [""]) => true,
+            (Place::Record, _) if self.readme_alone => false,
+            (Place::Record, [name]) => *name == ATTACHMENTS || DOCUMENT_FOLDERS.contains(name),
+            (Place::Record, [first, ..]) => *first == ATTACHMENTS,
+            (Place::Scratch, [first, ..]) => {
+                self.scratch.is_some() && self.folders.contains(*first)
+            }
+            (_, []) => false,
+        }
     }
 
     /// Whether a file of this quest's that isn't there may be taken as
@@ -334,7 +387,8 @@ pub fn content(bytes: &[u8]) -> Content {
 /// Each plain file under `folder`, by its path from `root`, leaving out
 /// links, hidden folders and build output, so none of those is ever looked
 /// through, and each folder holding a git clone, which is told of but not
-/// looked through either.
+/// looked through either. A folder this machine may not list is told of
+/// and passed over, so it costs the walk only what lies under it.
 fn walk(
     root: &Path,
     folder: &Path,
@@ -343,6 +397,12 @@ fn walk(
     let entries = match fs::read_dir(folder) {
         Ok(entries) => entries,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
+            return match relative(root, folder) {
+                Some(within) => each(Found::Unlisted(within)),
+                None => Ok(()),
+            };
+        }
         Err(error) => return Err(error),
     };
     if folder != root && folder.join(".git").exists() {
@@ -374,6 +434,8 @@ enum Found {
     File(String),
     /// A folder holding a git clone, which isn't walked.
     Clone(String),
+    /// A folder this machine may not list, which is empty for the root.
+    Unlisted(String),
 }
 
 fn relative(root: &Path, path: &Path) -> Option<String> {

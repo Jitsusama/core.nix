@@ -1182,7 +1182,21 @@ The lines are:
     it is told it leaves. Work is a session living
     there or a program held there, such as a build; a start this end
     answered counts as some having run, however soon it ended. The
-    sender first says all it holds of the quests it shares. The other
+    sender first says all it holds of the quests it shares, and
+    doesn't send this while it holds something of them it can't say:
+    a path its look passed over because its node may not read it
+    (A Shared Quest, below), which may be a file no other machine
+    holds, or all its last look would have said, where that failed.
+    The end told it had handed over would let the machine go with
+    that. It says why in its log, naming the end not told and each
+    quest and path, once for as long as the same stands; the lines
+    of a machine dialled through a provider's program are said in
+    the dialling node's own log, as `link to PLACE:`, so whoever
+    would let the machine go reads why it isn't. The word is sent at
+    a later minute's Machine, once each path can be read or is taken
+    away. No word lets such a machine go unsaid: with neither, it is
+    let go as the node that made it lets any go at its `until`, and
+    what it alone held goes with it. The other
     end takes its word only where what it last heard the machine
     declare is such a leaving, saying in its log the leaving it took
     the word on; otherwise it says in its log, the first time and each
@@ -3654,8 +3668,30 @@ Once a second, each end looks at its shared quests and says what changed,
 as `Share` frames. A look walks a quest's record, or a named scratch
 folder, only when a watch heard it change, when it is first looked at or
 newly named, or when it can't be watched; a watch that fails or
-overflows has every record and folder walked. A change found while
-hearing the other end is said at the next look:
+overflows has every record and folder walked.
+
+A look passes over a file it may not read and a folder it may not
+list, as one a session made for its own account alone is to a node
+that runs as another, and shares the rest of that quest, and every
+other quest, as before. What the ledger last held of such a file
+stands, and so does every file under such a folder: none is said
+deleted, since whether it is there can't be told. A file never held
+is not entered, and not shared until it can be read; one whose size
+and time stand as the ledger holds them isn't read, so it isn't
+passed over. The log names the quest and each path, up to eight and
+then a count, once for as long as the same ones are passed over, and
+says once when all of them can be read again. Nothing is heard of a
+path's bits changing, so the quest is walked whole again two seconds
+after a look first passes over one, and then twice as long after each
+such walk that finds the same ones, to once a minute; a look that
+heard a change moves none of that. Each link keeps this of its own,
+so each link sharing the quest names it in the log. A machine about
+to leave doesn't say `HandedOver` while any path is passed over
+(A Link, above). A look that fails for another cause, as one that
+can't read its ledgers, still fails whole for that link, at each
+look, and says so.
+
+A change found while hearing the other end is said at the next look:
 
 - `{"Shares": {"quests", "scratch", "clones", "ended", "above",
   "given"}}`: every quest it shares, the other machines given each

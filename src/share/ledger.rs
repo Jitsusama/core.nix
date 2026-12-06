@@ -31,7 +31,7 @@ use serde::{Deserialize, Serialize};
 
 use super::clones::Clone;
 use super::settle::State;
-use super::tree::{Quest, Shared};
+use super::tree::{Met, Quest, Shared};
 use super::version::Version;
 
 /// One file as this machine last saw it.
@@ -240,10 +240,18 @@ pub struct Scan {
     pub changed: Vec<String>,
     /// Whether the ledger holds something new of any file, to be kept.
     pub is_new: bool,
-    /// Stands in, for the tests alone, until the scan tells of what it
-    /// passed over.
-    #[cfg(test)]
+    /// The key of each path passed over, since this machine may not
+    /// read it: a file whose content had to be read and couldn't be, and
+    /// a folder that couldn't be listed, as itself and not as its files
+    /// (the record's own folder is `record/`). What the ledger held of
+    /// each, and of every file under such a folder, stands as it was.
     pub unread: Vec<String>,
+}
+
+/// Whether file `key` lies under the folder `folder` is the key of.
+fn lies_under(key: &str, folder: &str) -> bool {
+    key.strip_prefix(folder)
+        .is_some_and(|rest| folder.ends_with('/') || rest.starts_with('/'))
 }
 
 impl Ledger {
@@ -251,23 +259,49 @@ impl Ledger {
     /// adding one to `machine`'s count for each whose content changed,
     /// came or went. Only a file `quest` carries is found gone, so a quest
     /// walking some of its folders finds nothing gone from the rest.
+    ///
+    /// A file or folder this machine may not read, as one a seat made
+    /// for itself alone, is passed over and told of ([`Scan::unread`]):
+    /// it costs the scan only itself. What was last held of such a file
+    /// stands, one never held is not entered, and no file under a folder
+    /// that couldn't be listed is found gone, since whether it is there
+    /// can't be told.
     pub fn scan(&mut self, quest: &Quest, machine: &str) -> io::Result<Scan> {
         let mut scan = Scan::default();
         let mut present = HashSet::new();
-        quest.each_file(&mut |shared| {
+        let mut shut = Vec::new();
+        quest.each_met(&mut |met| {
+            let shared = match met {
+                Met::File(shared) => shared,
+                Met::Shut(folder) => {
+                    shut.push(key_of(&folder));
+                    return Ok(());
+                }
+            };
             let key = key_of(&shared);
             present.insert(key.clone());
-            if let Some(now) = quest.seen_of(&shared)? {
-                let sight = self.saw(quest, &shared, &key, now, machine)?;
-                scan.is_new |= sight.is_new();
-                if sight == Sight::Changed {
-                    scan.changed.push(key);
+            let sight = quest.seen_of(&shared).and_then(|seen| {
+                seen.map(|now| self.saw(quest, &shared, &key, now, machine))
+                    .transpose()
+            });
+            match sight {
+                Ok(Some(sight)) => {
+                    scan.is_new |= sight.is_new();
+                    if sight == Sight::Changed {
+                        scan.changed.push(key);
+                    }
                 }
+                Ok(None) => {}
+                Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
+                    scan.unread.push(key);
+                }
+                Err(error) => return Err(error),
             }
             Ok(())
         })?;
         for (key, entry) in &mut self.files {
             if !present.contains(key)
+                && !shut.iter().any(|folder| lies_under(key, folder))
                 && shared_of(key)
                     .is_some_and(|shared| quest.carries(&shared) && quest.may_be_removed(&shared))
                 && gone(entry, machine)
@@ -276,6 +310,7 @@ impl Ledger {
                 scan.is_new = true;
             }
         }
+        scan.unread.extend(shut);
         Ok(scan)
     }
 
@@ -323,7 +358,10 @@ impl Ledger {
 
     /// Enters file `key`, seen on disk as `now`, hashing it only if it may
     /// have changed. A size and time that stand are entered beside its
-    /// hash, so a file read once isn't read again until they change.
+    /// hash, so a file read once isn't read again until they change. It
+    /// is read before it is entered, so one that can't be read leaves
+    /// what was held of it as it was, and one never held unentered: an
+    /// entry with no hash is a file deleted.
     fn saw(
         &mut self,
         quest: &Quest,
@@ -332,16 +370,17 @@ impl Ledger {
         now: Seen,
         machine: &str,
     ) -> io::Result<Sight> {
+        let held = self.files.get(key);
+        if held.is_some_and(|entry| entry.seen == Some(now) && entry.hash.is_some()) {
+            return Ok(Sight::Same);
+        }
+        let read_at = clock();
+        let hash = quest.content_of(shared)?.hash;
         let forgotten = &mut self.forgotten;
         let entry = self.files.entry(key.to_owned()).or_insert_with(|| Entry {
             version: forgotten.remove(key).unwrap_or_default(),
             ..Entry::default()
         });
-        if entry.seen == Some(now) && entry.hash.is_some() {
-            return Ok(Sight::Same);
-        }
-        let read_at = clock();
-        let hash = quest.content_of(shared)?.hash;
         let changed = entry.hash.as_deref() != Some(hash.as_str());
         if changed {
             entry.hash = Some(hash);

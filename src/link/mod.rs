@@ -8891,7 +8891,8 @@ impl<S: Store> End<S> {
 
     /// Tells an end that can release this machine that it has handed over
     /// (`handover::handed_over`), once it has, saying first all it holds
-    /// of the quests it shares.
+    /// of the quests it shares, and not while it holds something of
+    /// them it can't say ([`Exchange::keeps_unsaid`]).
     async fn hand_over(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
@@ -8939,6 +8940,16 @@ impl<S: Store> End<S> {
             return Ok(());
         }
         self.share(Exchange::look, writing).await?;
+        // A path this machine may not read, as a file a seat made for
+        // itself alone, is something it holds and hasn't said, and so is
+        // all a failed look would have said: the end told it had handed
+        // over would let the machine go with it. The word waits for a
+        // later keep, and the exchange says why in this machine's log,
+        // which the end that made it reads as its link's own lines
+        // (`dial::Program`).
+        if self.exchange.as_mut().is_some_and(Exchange::keeps_unsaid) {
+            return Ok(());
+        }
         // Said only once every share before it has gone: while some still
         // wait on the pace, a later keep says it.
         if !self.outbox.is_empty() {
