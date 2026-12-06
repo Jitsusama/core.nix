@@ -50428,7 +50428,7 @@ esac
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let store = Memory::default();
-        let (_stop, _node, _client) = harbour_on_a_room(&store, &socket, true).await;
+        let (_stop, _node, _client) = harbour_on_a_room(&store, &socket, (true, true)).await;
         // Kite, as a room beside this one declares itself: paid for,
         // its node saying a person works there, as every room's does.
         person_reaches(&store, "kite", |one| {
@@ -50448,13 +50448,32 @@ esac
         a_mark_is_believed_of_a_bare_carry_a_links_end_says(&socket).await;
         let kept = socket.with_file_name("carries.jsonl");
         assert!(!kept.exists(), "and none of them kept a carry");
+        let (told, untold) = (
+            "is told as the person's: this machine's end of a link says its key proved",
+            "on the word of this machine's end of a link, wasn't told",
+        );
+        assert!(
+            !said_of("", told) && !said_of("", untold),
+            "nor did the log say a link's word was taken for any"
+        );
         asks_as_a_links_end(&socket);
+        // The look a carry home makes before it tells: its arrival on
+        // the machine that made this one is taken of a link's end.
+        let home = takes_carried(&socket, "s-harbour", "tern").await;
+        assert!(
+            matches!(&home, Ok(Response::Placement(Placement::Placed { .. }))),
+            "the look before the tell is taken of home: {home:?}"
+        );
         // The carry that tells it found its session here, so the word
         // tells no session of another machine.
         let away = steered(&socket, "PELICN", carried_to("tern"), true).await;
         assert!(
             matches!(&away, Err(why) if why.contains("PELICN runs on kite now, not on skiff")),
             "a session elsewhere is told nothing on that word: {away:?}"
+        );
+        assert!(
+            said_of("PELICN", untold) && !said_of("", told),
+            "and the log says whose word was taken, and that it wasn't told"
         );
         let proven = steered(&socket, "HARBOR", carried_to("tern"), true).await;
         assert!(
@@ -50470,18 +50489,38 @@ esac
             (&json!("person"), &json!("s-harbour"), &json!("tern")),
             "kept as the person's, so the trees it leaves are let go: {line}"
         );
+        assert!(
+            said_of("HARBOR", told) && !said_of("HARBOR", untold),
+            "and the log says this node took a link's word for the person"
+        );
         a_mark_is_believed_only_where_sessions_run_apart(dir.path()).await;
         a_mark_changes_nothing_where_a_person_works(dir.path()).await;
     }
 
+    /// Whether a line this thread's node said holds `address` and
+    /// `words`.
+    fn said_of(address: &str, words: &str) -> bool {
+        (crate::lines::said().iter()).any(|line| line.contains(address) && line.contains(words))
+    }
+
+    /// Where the room whose node listens at `socket` keeps the record
+    /// of the machine that made it.
+    fn record_of_its_making(socket: &Path) -> PathBuf {
+        socket
+            .with_file_name("places")
+            .join("state")
+            .join("made-by")
+    }
+
     /// Skiff as a room, HARBOR and the others on it: no person works
-    /// there, it keeps the record of the machine that made it in
-    /// `places/state` beside `socket`, and its sessions run as an
-    /// account of their own where `apart`, as its node's where not.
+    /// there where `unattended`, it keeps the record of the machine
+    /// that made it in `places/state` beside `socket`, and its sessions
+    /// run as an account of their own where `apart`, as its node's
+    /// where not.
     async fn harbour_on_a_room(
         store: &Memory,
         socket: &Path,
-        apart: bool,
+        (apart, unattended): (bool, bool),
     ) -> (
         tokio::sync::oneshot::Sender<()>,
         tokio::task::JoinHandle<io::Result<()>>,
@@ -50491,7 +50530,9 @@ esac
         DirBuilderExt::mode(&mut fs::DirBuilder::new(), 0o700)
             .create(folder)
             .expect("its folder");
-        fs::write(socket.with_file_name("unattended"), "").expect("no person works here");
+        if unattended {
+            fs::write(socket.with_file_name("unattended"), "").expect("no person works here");
+        }
         let places = sharing_harbor(&folder.join("places"));
         fs::create_dir_all(&places.state).expect("made");
         let mut given = given_beside(socket, None, Some(places));
@@ -50535,10 +50576,7 @@ esac
     /// and the machine named is believed only once it says one does.
     /// It leaves skiff made by tern, where a person works.
     async fn a_mark_is_believed_of_a_carry_home_alone(socket: &Path, store: &Memory) {
-        let made_by = socket
-            .with_file_name("places")
-            .join("state")
-            .join("made-by");
+        let made_by = record_of_its_making(socket);
         let bound = "believed only of a carry bound for the machine that made this one";
         let told = |to: &'static str| steered(socket, "HARBOR", carried_to(to), true);
         fs::write(&made_by, "\n").expect("a record that names none");
@@ -50594,12 +50632,21 @@ esac
             "a mark inside what is said is none: {within:?}"
         );
         // Only a carry, and nothing beside where it goes: the person's
-        // words stay the person's own login's to say.
-        let words = told(json!({"from": "person", "text": "go on"}), true).await;
-        assert!(
-            refused_the_person(&words, ""),
-            "a mark carries no words of the person's: {words:?}"
-        );
+        // words stay the person's own login's to say. A mark on what
+        // is no carry is read by nobody, so its refusal is silent of
+        // it, as bare as a carry or not.
+        for other in [
+            json!({"from": "person", "text": "go on"}),
+            json!({"act": "park", "to": "tern", "from": "person"}),
+            json!({"to": "tern", "from": "person"}),
+        ] {
+            let words = told(other.clone(), true).await;
+            assert!(
+                refused_the_person(&words, "")
+                    && !matches!(&words, Err(why) if why.contains("it came")),
+                "a mark carries nothing of the person's but a carry, {other}: {words:?}"
+            );
+        }
         let mut laden = carried_to("tern");
         laden["text"] = json!("go on");
         let laden = told(laden, true).await;
@@ -50631,12 +50678,8 @@ esac
     async fn a_mark_is_believed_only_where_sessions_run_apart(folder: &Path) {
         let socket = folder.join("shared").join("work.sock");
         let store = Memory::default();
-        let (_stop, _node, _client) = harbour_on_a_room(&store, &socket, false).await;
-        let made_by = socket
-            .with_file_name("places")
-            .join("state")
-            .join("made-by");
-        fs::write(&made_by, "tern\n").expect("made by tern");
+        let (_stop, _node, _client) = harbour_on_a_room(&store, &socket, (false, true)).await;
+        fs::write(record_of_its_making(&socket), "tern\n").expect("made by tern");
         let mut tern = fenced("tern", &["remote"]);
         tern.attended = facts::Attended::ByAPerson;
         store.put_machine(&tern).expect("what it said is kept");
@@ -50652,12 +50695,16 @@ esac
     /// login, marked or not, so the mark changes nothing there: a carry
     /// of a session on another machine is answered as an unmarked one
     /// is, sent on towards that machine, never held to the sessions of
-    /// this machine alone.
+    /// this machine alone. Every other clause a mark is held to is met
+    /// here, so only that a person works here keeps it unread.
     async fn a_mark_changes_nothing_where_a_person_works(folder: &Path) {
         let socket = folder.join("attended").join("work.sock");
         let store = Memory::default();
-        let (_stop, _node, _client) =
-            harbour_claiming(&store, &socket, &orchestrations(), &[], ("fence", UNFENCED)).await;
+        let (_stop, _node, _client) = harbour_on_a_room(&store, &socket, (true, false)).await;
+        fs::write(record_of_its_making(&socket), "kite\n").expect("made by kite");
+        person_reaches(&store, "kite", |one| {
+            one.attended = facts::Attended::ByAPerson;
+        });
         store.start_elsewhere("s-pelican", "kite", listening("s-pelican", &["PELICN"]));
         listed(socket.clone(), "s-pelican").await;
         asks_as_a_links_end(&socket);
