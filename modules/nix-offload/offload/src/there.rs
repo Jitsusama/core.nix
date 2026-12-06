@@ -7968,6 +7968,21 @@ mod tests {
             .count()
     }
 
+    /// What `look` gives once it gives `settled`, looked at every 50 ms
+    /// for up to 10 s, or what it gave last. A run another test spawns
+    /// while a turn is held forks with the turn's file open, and holds
+    /// its lock until it execs, so a turn just let go may read as held
+    /// for a moment on a busy builder.
+    fn once_let_go<T: PartialEq>(settled: &T, look: impl Fn() -> T) -> T {
+        let began = std::time::Instant::now();
+        let mut seen = look();
+        while seen != *settled && began.elapsed() < Duration::from_secs(10) {
+            std::thread::sleep(Duration::from_millis(50));
+            seen = look();
+        }
+        seen
+    }
+
     #[test]
     fn a_copy_slower_than_its_share_gives_its_turn_back_and_goes_on() {
         let folder = tempfile::tempdir().expect("a folder");
@@ -7998,7 +8013,7 @@ mod tests {
             "a copy that went on past its turn didn't end as it would have"
         );
         assert_eq!(
-            given_held(folder.path()),
+            once_let_go(&0, || given_held(folder.path())),
             0,
             "a copy that ended still holds its given turn"
         );
@@ -8101,11 +8116,13 @@ mod tests {
             holding(turn, about);
         }
         drop(held.remove(1));
-        let named = holders(folder.path(), "uplink", &every_turn());
         let pid = std::process::id();
+        let still_held = format!("pid {pid}, copying up to b1; pid {pid}, copying up to b3");
+        let named = once_let_go(&still_held, || {
+            holders(folder.path(), "uplink", &every_turn())
+        });
         assert_eq!(
-            named,
-            format!("pid {pid}, copying up to b1; pid {pid}, copying up to b3"),
+            named, still_held,
             "the turns' holders weren't named as held"
         );
     }
@@ -8160,12 +8177,9 @@ mod tests {
         )
         .expect("a link");
         // As above: a turn let go may still read as held for a moment.
-        let began = std::time::Instant::now();
-        let mut named = holders(folder.path(), "uplink", &every_turn());
-        while named != "none of them named" && began.elapsed() < Duration::from_secs(5) {
-            std::thread::sleep(Duration::from_millis(50));
-            named = holders(folder.path(), "uplink", &every_turn());
-        }
+        let named = once_let_go(&"none of them named".to_owned(), || {
+            holders(folder.path(), "uplink", &every_turn())
+        });
         assert_eq!(
             named, "none of them named",
             "a turn only looked at, or a link to one held elsewhere, was named"
