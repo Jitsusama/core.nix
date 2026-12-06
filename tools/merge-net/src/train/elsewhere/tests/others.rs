@@ -125,19 +125,27 @@ fn of_two_trains_that_say_they_run_at_once_the_lesser_name_runs() {
 // train, least of all that none runs: the train cuts
 // nothing, as a change that would merge alone is held by an unheard
 // manager. Where the listing fails after its own push, its ref
-// comes back down, since it says a run that isn't cut.
+// comes back down, since it says a run that isn't cut. What git
+// said of the listing reaches the log as its words of a push do: no
+// character among them steers a terminal.
 #[test]
 fn a_train_that_cant_read_the_runs_said_cuts_nothing_and_leaves_no_ref_up() {
     for fails_at in [1, 2] {
         let (remote, state, main) = cloned(&format!("elsewhere-unlisted-{fails_at}"));
         let (asked, listed) = (RefCell::new(Vec::new()), Cell::new(0));
-        let git = asking(&state, &asked, |arguments| {
+        let fails = |arguments: &[&str]| {
             if arguments[0] == "ls-remote" {
                 listed.set(listed.get() + 1);
             }
             arguments[0] == "ls-remote" && listed.get() == fails_at
-        });
+        };
+        let git = asking_as(&state, &asked, fails, "fatal: no route\u{1b}[2K\nthere");
         let put = say(&state, &git, &main, NOW);
+        assert!(
+            matches!(&put, Err(why) if why.contains("no route") && !why.contains('\u{1b}')),
+            "what git said of a listing that failed was lost, or said on with a character \
+             that steers a terminal: {put:?}"
+        );
         let asks = asked.borrow();
         let pushed = asks.iter().filter(|ask| ask.contains(&main)).count();
         assert!(
