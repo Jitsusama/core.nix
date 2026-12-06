@@ -532,4 +532,74 @@ mod tests {
             "what only tern lacked is forgotten"
         );
     }
+
+    // HBZALA's row R-ledger-keeps-let-go-workers: a worker let go for
+    // good stayed in each ledger's record of what it held of this
+    // machine's copies and of the bytes it wrote, so a machine that
+    // took its name later had its writes judged by what another had
+    // built on, and counted against what another had written.
+    #[test]
+    fn a_worker_let_go_for_good_leaves_nothing_it_held_or_wrote() {
+        const QUEST: &str = "QEST-20261013-AAAAAA";
+        let gone = BTreeSet::from(["tern".to_owned()]);
+        let held = |ledger: &mut Ledger, worker: &str| {
+            let held = ledger.held_by.entry(worker.to_owned()).or_default();
+            held.insert(KEY.to_owned(), "a hash".to_owned());
+        };
+        let wrote = |ledger: &mut Ledger, worker: &str| {
+            let wrote = ledger.written.entry(worker.to_owned()).or_default();
+            wrote.insert("plans/PLAN-20261115-AAAAAA.md".to_owned(), 7);
+        };
+
+        // By hand: with either kept of a worker let go, this leg fails.
+        let mut ledger = Ledger::default();
+        for worker in ["tern", "wren"] {
+            ledger.read_by(worker, BTreeMap::new());
+            held(&mut ledger, worker);
+            wrote(&mut ledger, worker);
+        }
+        assert!(ledger.let_go(&gone), "tern, named, is let go");
+        let named = |named: Vec<&String>| named.into_iter().cloned().collect::<Vec<_>>();
+        assert_eq!(
+            (
+                named(ledger.held_by.keys().collect()),
+                named(ledger.written.keys().collect())
+            ),
+            (vec!["wren".to_owned()], vec!["wren".to_owned()]),
+            "nothing tern held or wrote is kept, and wren's is"
+        );
+
+        // By hand: with a worker named in one of them alone passed
+        // over, these legs fail.
+        let (mut built, mut written) = (Ledger::default(), Ledger::default());
+        held(&mut built, "tern");
+        wrote(&mut written, "tern");
+        assert!(
+            built.let_go(&gone) && built.held_by.is_empty(),
+            "a ledger naming it only by what it held lets it go"
+        );
+        assert!(
+            written.let_go(&gone) && written.written.is_empty(),
+            "as does one naming it only by what it wrote"
+        );
+
+        // By hand: with a ledger looked at for those sharing or
+        // reading alone, this leg fails.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let ledgers = Ledgers::in_state(dir.path());
+        let mut kept = ledgers.hold(QUEST).expect("held");
+        wrote(&mut kept.ledger, "tern");
+        kept.keep().expect("kept");
+        drop(kept);
+        let let_go = ledgers.let_go(&gone).expect("the quests are listed");
+        assert_eq!(
+            let_go.quests,
+            [QUEST],
+            "a ledger on disk naming it so is found"
+        );
+        assert!(
+            ledgers.read(QUEST).expect("read").written.is_empty(),
+            "and is kept without it"
+        );
+    }
 }
