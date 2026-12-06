@@ -7,7 +7,7 @@ use super::*;
 
 // A file among the train's riders that doesn't read as one closes
 // its run to every change beside it, and nothing takes such a file
-// away: a boarding that a full disk stopped leaves one for good.
+// away but the boarding whose failed write left it.
 // Said nowhere, every change apart then waited each run out, told
 // only that the train runs, which is the wait merging beside was
 // written to end, back with no word why. So the change is told
