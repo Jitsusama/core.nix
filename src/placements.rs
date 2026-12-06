@@ -226,6 +226,7 @@ mod tests {
                     unheard: false,
                     saturated: false,
                     kept_lively: false,
+                    cordoned: false,
                     preferred: 0,
                     headroom: 2.25,
                     chance: 1.0,
