@@ -2160,10 +2160,19 @@ The lines are:
     link the other machine dialled among them, which runs in a
     process of its own; the log says the first such ask of each
     process a run, naming it, for sixteen processes at most. And it
-    answers only for a machine a link reaches through it as the ask
-    comes, by the name that link took: `room` is the ask's own
-    word, so one naming any other machine is refused, with no name
-    back, and nothing is kept for it. It tells a room only of a unit
+    answers only for a machine a link it keeps in its own process
+    reaches as the ask comes, by the name that link took, whoever
+    carries the node's asks of that machine meanwhile: `room` is
+    the ask's own word, and a link another process carries to the
+    node is one any client of the socket may say, which makes no
+    machine a room and unmakes none. So an ask naming any other
+    machine is refused, with no name back, and nothing is kept for
+    it. A link another process carries still takes the node's own
+    asks of its machine while it stands, and as it hangs up leaves
+    them unreached until a link next takes them: another that a
+    process carries, or one the node keeps that opens then, which
+    nothing here brings about while the kept link stands. The node
+    tells a room only of a unit
     its table opens to every cell, however fenced, and names each
     other unit asked in `shut`, each once. A line is `{"unit",
     "fields", "ends"}` of `changes` and `{"unit", "fields"}` of a
@@ -6395,7 +6404,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds"}}`, the folders the node was started with |
 | `{"Hypha": {"quest", "document"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](#hyphae)) |
-| `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened"}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first; answered only to the node's own process and for a machine a link reaches through it, at once as yet |
+| `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened"}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first; answered only to the node's own process and for a machine a link it keeps in that process reaches, at once as yet |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Steer": {"address", "steer", "proven"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with"}}`, where it was put, who ordered a carry, whether the node carries it on, and whether with those it named |
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
@@ -11597,6 +11606,58 @@ no folder and no carry, and answers as it does, one line:
 judges again whether it lends this worker a builder for that quest.
 The node's log says who asked, in which hold, for which quest and
 lend. A lend on a connection holding a presence is refused.
+
+A connection may open with `{"Run": {"on", "command"}}`, a command run
+on a room beside this one. `mycelium run` asks it where no socket is
+named with `--socket`, the node's own isn't there,
+`MYCELIUM_WORKER_SOCKET` is told for the realm asked, and the run
+needs one machine by name and nothing else, would rather and
+tolerates nothing, may not wait, says no time it lasts and names no
+folder: `mycelium run --need machine=ROOM -- COMMAND`. Any other run
+asks the node's own socket as ever. Any other
+field refuses the ask, so it names no folder, quest, fence or need. It
+is refused, in one line, with nothing placed or counted and no machine
+asked, where the command is empty, or longer than 8 KiB with its words
+joined by spaces; where the process runs in no hold here or in more
+than one or can't be told from one that took its number; where the
+hold is none this node itself says it started looser than strict, as a
+sprout beside is judged, which no hold is on a node whose sessions run
+as its own account, and such a hold is told nothing of the machines
+beside this one; where this machine keeps none as having made it, so
+is no room; where the node lists no session or more than one in that
+hold; where that session's presence names no quest, or what is no
+quest's id; where `on` names this machine, the machine kept as having
+made it, or any other that is no room beside this one as a sprout may
+name one, above; or where that hold has four runs going on rooms
+beside this one, the most a hold has at once, which the refusal names.
+A run counts toward the four until it ends or its asker lets go, and
+nothing bounds how often a hold asks one. Otherwise the node asks
+itself the run, as `"Run"` on its own socket asks one: needing that
+machine and nothing else, in no folder, for the quest that session's
+presence names, as an agent in the agent fence. So it is placed,
+counted and kept in the record of runs as any run is, its `"sessions"`
+that session alone, and handed to the link reaching that room, and
+nothing runs on this machine or on the one that made it. The quest is
+the session's own word, as a lend's is, never the ask's nor pi's
+record of the session, and what binds is the room asked: its link's
+end runs it, strictly fenced, only where the machine that made that
+room said the asking room was given the quest, and refuses it
+otherwise in its own words, as a `Failed` after this node said it
+runs. So the bound is a room's: a seat on one room runs, strictly
+fenced on a room beside it, under any quest its own room was given
+that its presence names. It answers as the node's own socket answers a
+run: `{"Ok": {"Running": {"machine"}}}`, then each `Ran` a line, the
+last ending it, or `{"Err": "why"}`, one line. An asker that hangs up,
+or says anything more, stops the run. The node's log says who asked,
+in which hold, of which room and for which quest, in a line of its own
+beside the line the record of runs keeps, which holds the command as
+any run's does. A run on a connection holding a presence is refused.
+`mycelium run` asked so prints what the run writes and ends with its
+code, or 255, saying why, where the node answered that it took none,
+the room ran none, or the node hung up once it said the run began; of
+a node from before it took a run there, it says to restart it. Where
+the worker socket can't be reached, or hangs up with no answer, it
+fails as it does where no node's socket answers.
 
 ### A Worker's Gate
 
