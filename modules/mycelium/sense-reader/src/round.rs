@@ -21,7 +21,8 @@
 //! Last, where it was told what keeps its rounds coming, the reader says
 //! to every realm how it stands as the source's receptor (stand.rs): a
 //! realm whose node can't be told is said so, and the round is no
-//! shorter for it.
+//! shorter for it. A host that isn't due stands as its last read left
+//! it, so one that read none keeps the reader failing until it is read.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Display;
@@ -30,17 +31,14 @@ use std::io::Write;
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::hosts::{Host, Told};
 use crate::line::{Line, Read};
 use crate::marks::{self, Marks};
-use crate::run::{Ran, run};
+use crate::run::{Ran, ended_well, run, said_on};
 use crate::stand::{self, Kept, State, Unsaid};
-use crate::unit::Unit;
-
-/// The most of what mycelium said that is said on, in bytes.
-const MOST_SAID_ON: usize = 200;
+use crate::unit::{self, Unit};
 
 /// How long each step of a round may take.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,6 +96,9 @@ pub struct Outcome {
     pub read: Vec<String>,
     /// The hosts whose every program read none.
     pub unread: Vec<String>,
+    /// The hosts not due this round whose last read read none: said
+    /// the round they were tried, so they leave this one no shorter.
+    pub still_unread: Vec<String>,
     /// The realms whose nodes didn't take all that was found for them.
     pub untaken: Vec<String>,
     /// The realms that weren't told how the reader stands, which leaves
@@ -134,6 +135,7 @@ impl Notes<'_> {
 impl Round<'_> {
     /// Makes the round, saying what it met on the way to `notes`.
     pub fn make(&self, notes: &mut dyn Write) -> Outcome {
+        let started = Instant::now();
         let mut notes = Notes(notes);
         let mut outcome = Outcome::default();
         let mut wants: BTreeMap<&str, Vec<Unit>> = BTreeMap::new();
@@ -180,43 +182,75 @@ impl Round<'_> {
             }
         }
         if let Some(kept) = self.kept {
-            self.stand(kept, &wants, &mut outcome, &mut notes);
+            // The round's own length is part of how far apart its
+            // sayings come, so it is taken as late as it can be.
+            let every = stand::said_every(kept.every, started.elapsed());
+            self.stand(every, kept.keeper, &wants, &mut outcome, &mut notes);
         }
         outcome
     }
 
+    /// Says the reader `off` to every realm, by `keeper`, as one that
+    /// makes no more rounds: the realms whose nodes weren't told, each
+    /// noted. Nothing is asked or read.
+    pub fn leave(&self, kept: Kept, notes: &mut dyn Write) -> Vec<String> {
+        let mut notes = Notes(notes);
+        let (every, keeper) = (kept.every.max(1).to_string(), kept.keeper.to_string());
+        let mut untold = Vec::new();
+        for realm in self.realms {
+            let state = State::Off.word();
+            if let Err(why) = self.say(realm, state, &every, &keeper) {
+                notes.say(format_args!(
+                    "the {realm} realm's node wasn't told the reader is off: {why}"
+                ));
+                untold.push(realm.clone());
+            }
+        }
+        untold
+    }
+
+    /// Tells `realm`'s node the reader's `state`, that its sayings come
+    /// `every` seconds and what keeps them, or why it wasn't told.
+    fn say(&self, realm: &str, state: &str, every: &str, keeper: &str) -> Result<(), String> {
+        let words = ["--state", state, "--every", every, "--pid", keeper];
+        let ran = self.mycelium(realm, "say", &words, Vec::new(), self.patience.saying)?;
+        if ended_well(&ran) {
+            Ok(())
+        } else {
+            Err(said_on(&ran))
+        }
+    }
+
     /// Says to every realm how the reader stands as the source's
-    /// receptor after this round, a refusal noted only where it is news.
+    /// receptor after this round, its sayings `every` seconds apart and
+    /// kept by `keeper`, a refusal noted only where it is news.
     fn stand(
         &self,
-        kept: Kept,
+        every: u64,
+        keeper: u32,
         wants: &BTreeMap<&str, Vec<Unit>>,
         outcome: &mut Outcome,
         notes: &mut Notes,
     ) {
         let file = stand::file(self.state);
-        let mut unsaid = Unsaid::read(&file);
+        let mut unsaid = Unsaid::read(&file).unwrap_or_else(|why| {
+            notes.say(format_args!(
+                "{} couldn't be read, so a refusal already said is said again: {why}",
+                file.display()
+            ));
+            Unsaid::default()
+        });
         let before = unsaid.clone();
-        let (every, keeper) = (kept.every.max(1).to_string(), kept.keeper.to_string());
+        let (every, keeper) = (every.to_string(), keeper.to_string());
         for realm in self.realms {
             let state = Self::state(realm, wants, outcome).word();
-            let words = ["--state", state, "--every", &every, "--pid", &keeper];
-            let told = self
-                .mycelium(realm, "say", &words, Vec::new(), self.patience.saying)
-                .and_then(|ran| {
-                    if ended_well(&ran) {
-                        Ok(())
-                    } else {
-                        Err(said_on(&ran))
-                    }
-                });
-            match told {
+            match self.say(realm, state, &every, &keeper) {
                 Ok(()) => unsaid.told(realm),
                 Err(why) => {
-                    if unsaid.refused(realm, &why) {
+                    if unsaid.refused(realm, &why, self.now) {
                         notes.say(format_args!(
                             "the {realm} realm's node wasn't told how the reader stands, and \
-                             this is said once: {why}"
+                             this is said once a day: {why}"
                         ));
                     }
                     outcome.unsaid.push(realm.clone());
@@ -233,10 +267,9 @@ impl Round<'_> {
 
     /// How `realm`'s part of the round went, by what ends a round short:
     /// failing where its node didn't answer or take what was found, or
-    /// something it wants is of a host that was read none of; quiet
-    /// where it wants nothing. A host not due this round counts as
-    /// read, its last failure having been said the round it was tried,
-    /// and so does one nothing reads, which the switch warns of.
+    /// something it wants is of a host that was read none of, this
+    /// round or the last it was tried; quiet where it wants nothing. A
+    /// host nothing reads counts as read, which the switch warns of.
     fn state(realm: &str, wants: &BTreeMap<&str, Vec<Unit>>, outcome: &Outcome) -> State {
         let Some(wanted) = wants.get(realm) else {
             return State::Failing;
@@ -244,7 +277,12 @@ impl Round<'_> {
         if wanted.is_empty() {
             return State::Quiet;
         }
-        let unread = |host: &str| outcome.unread.iter().any(|unread| unread == host);
+        let unread = |host: &str| {
+            [&outcome.unread, &outcome.still_unread]
+                .into_iter()
+                .flatten()
+                .any(|unread| unread == host)
+        };
         let short = outcome.untaken.iter().any(|untaken| untaken == realm)
             || wanted.iter().any(|unit| unread(unit.host()));
         if short {
@@ -290,10 +328,14 @@ impl Round<'_> {
                 continue;
             };
             if !marks.due(name, host.every, self.now) {
+                if marks.read_none(name) {
+                    outcome.still_unread.push(name.to_owned());
+                }
                 continue;
             }
-            marks.mark(name, self.now);
-            match self.read_host(name, host, &units, notes) {
+            let read = self.read_host(name, host, &units, notes);
+            marks.mark(name, self.now, read.is_some());
+            match read {
                 Some(read) => {
                     outcome.read.push(name.to_owned());
                     found.extend(read);
@@ -315,14 +357,7 @@ impl Round<'_> {
         if !ended_well(&ran) {
             return Err(said_on(&ran));
         }
-        String::from_utf8_lossy(&ran.said)
-            .lines()
-            .map(|line| {
-                Unit::parse(line)
-                    .filter(|unit| unit.source() == self.source)
-                    .ok_or_else(|| format!("it named what is no unit of {}", self.source))
-            })
-            .collect()
+        unit::wanted(&ran.said, self.source)
     }
 
     /// mycelium run for `realm`'s node to do `act` over the source,
@@ -457,39 +492,4 @@ fn take(said: &[u8], wanted: &[Unit], read: &mut Read, program: &dyn Display, no
             "{unasked} lines of {program} named units nobody asked"
         ));
     }
-}
-
-/// Whether a run of mycelium did all it was asked.
-fn ended_well(ran: &Ran) -> bool {
-    ran.code == Some(0) && !ran.stopped
-}
-
-/// How a run of mycelium that fell short ended, and what it said, as one
-/// plain line: its count of what it took, where it gave one, and its
-/// reason, each cut short.
-fn said_on(ran: &Ran) -> String {
-    let ended = match ran.code {
-        _ if ran.stopped => "it was stopped at its time".to_owned(),
-        Some(code) => format!("it ended {code}"),
-        None => "a signal ended it".to_owned(),
-    };
-    [&ran.said, &ran.erred]
-        .into_iter()
-        .filter_map(|said| first_line(said))
-        .fold(ended, |all, line| format!("{all}: {line}"))
-}
-
-/// The first line of `said` that holds anything, without its control
-/// characters and cut short.
-fn first_line(said: &[u8]) -> Option<String> {
-    let text = String::from_utf8_lossy(said);
-    let line = text.lines().map(str::trim).find(|line| !line.is_empty())?;
-    let plain: String = line.chars().filter(|each| !each.is_control()).collect();
-    let cut = plain
-        .char_indices()
-        .map(|(at, each)| at + each.len_utf8())
-        .take_while(|&end| end <= MOST_SAID_ON)
-        .last()
-        .unwrap_or_default();
-    Some(plain[..cut].to_owned())
 }

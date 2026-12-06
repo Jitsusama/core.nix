@@ -9,6 +9,8 @@
 # they found, and then says to each how it stands as the source's
 # receptor (sense-reader/src/stand.rs), so the reader is a cell on
 # mycelium's networks whose record says how many units are wanted of it.
+# A unit beside the rounds' says it off once they end for good, as a
+# machine stops opening changes or the account's units stop.
 # GitHub's program is built in (changes-github/src/lib.rs), wherever the
 # machine has the broker it asks GitHub through.
 {
@@ -56,6 +58,23 @@ let
   # and a program a minute and a few seconds to be stopped
   # (sense-reader/src/round.rs and run.rs).
   longest = 30 + 75 * lib.length realms + 65 * lib.length programs;
+  # The nodes the reader speaks to, and how often its rounds are made,
+  # which it is said the source's receptor by. A round says the wait
+  # with its own length added (sense-reader/src/stand.rs), since the
+  # timer counts from a round's end and a node marks a receptor failing
+  # once it is three such times late.
+  spoken = [
+    "--mycelium"
+    (lib.getExe package)
+  ]
+  ++ lib.concatMap (realm: [
+    "--realm"
+    realm
+  ]) realms
+  ++ [
+    "--every"
+    (toString changes.every)
+  ];
   # A host is a part of the units it holds, `changes/HOST/...`, which
   # mycelium takes as 1 to 100 letters, digits, `.`, `_` and `-`, not only
   # dots and not opening with `-`; the name a machine gives one is lowercase.
@@ -170,20 +189,8 @@ in
             "changes"
             "--hosts"
             "${told}"
-            "--mycelium"
-            (lib.getExe package)
           ]
-          ++ lib.concatMap (realm: [
-            "--realm"
-            realm
-          ]) realms
-          # How often its rounds are made, which it says itself the
-          # source's receptor by: a node marks one failing once it is
-          # three rounds late.
-          ++ [
-            "--every"
-            (toString changes.every)
-          ]
+          ++ spoken
         );
         # When each host was last read, and a folder a host for its
         # programs' own marks, for the account alone.
@@ -199,6 +206,31 @@ in
         # nothing of the account is hidden from them.
         Slice = "background.slice";
       };
+    };
+    # The rounds are said by the account's manager, which outlives them,
+    # so a reader taken away would read as failing until the login ends.
+    # This stands while the reader does and, stopped as a switch takes
+    # the reader away or the account's units stop, says it off to each
+    # node by a process of its own, which a node reads as gone at once.
+    services.sense-reader-changes-stands = {
+      Unit.Description = "Says the changes reader off once its rounds end for good";
+      Service = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart = "${pkgs.coreutils}/bin/true";
+        ExecStop = lib.escapeShellArgs (
+          [
+            (lib.getExe reader)
+            "changes"
+            "--off"
+          ]
+          ++ spoken
+        );
+        # A node has 30 s to take how the reader stands.
+        TimeoutStopSec = "${toString (30 + 30 * lib.length realms)}s";
+        Slice = "background.slice";
+      };
+      Install.WantedBy = [ "default.target" ];
     };
     timers.sense-reader-changes = {
       Unit.Description = "Reads the changes this machine's cells sense every ${toString changes.every} s";

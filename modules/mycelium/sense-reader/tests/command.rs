@@ -215,6 +215,51 @@ fn told_nothing_of_its_rounds_it_says_nothing_of_itself() {
 }
 
 #[test]
+fn leaving_it_says_itself_off_by_a_process_of_its_own_and_reads_nothing() {
+    let machine = Machine::new(0, 0);
+    let mut command = Command::new(env!("CARGO_BIN_EXE_sense-reader"));
+    command
+        .args(["changes", "--off", "--every", "90", "--realm", "home"])
+        .arg("--mycelium")
+        .arg(machine.at("mycelium"));
+    let ran = command.spawn().expect("the command starts");
+    let leaving = ran.id();
+    let ended = ran.wait_with_output().expect("the command ends");
+    assert_eq!(ended.status.code(), Some(0), "leaving fails nothing");
+    assert_eq!(
+        fs::read_to_string(machine.at("mycelium.said")).expect("the reader said itself"),
+        format!("--realm home receptors say changes --state off --every 90 --pid {leaving}\n"),
+        "said off by its own process, which is gone once it has spoken"
+    );
+    assert!(
+        !machine.at("keyed.given").exists() && !machine.at("open.given").exists(),
+        "no host's program is run by a reader that is leaving"
+    );
+    // Named again, the last program named is the one run.
+    let (code, said) = ends(command.args(["--mycelium", "/nowhere"]));
+    assert_eq!(
+        code,
+        Some(0),
+        "a node that can't be told fails nothing: {said}"
+    );
+    assert!(
+        said.contains("the home realm's node wasn't told the reader is off"),
+        "and is noted: {said}"
+    );
+    let mut bare = Command::new(env!("CARGO_BIN_EXE_sense-reader"));
+    bare.args([
+        "changes",
+        "--off",
+        "--realm",
+        "home",
+        "--mycelium",
+        "/nowhere",
+    ]);
+    let (code, said) = ends(&mut bare);
+    assert_eq!(code, Some(64), "with no seconds to be said by: {said}");
+}
+
+#[test]
 fn a_count_of_seconds_that_is_none_ends_it_as_misused() {
     let machine = Machine::new(0, 0);
     for every in ["0", "-5", "often"] {

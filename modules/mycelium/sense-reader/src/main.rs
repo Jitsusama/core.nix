@@ -2,7 +2,8 @@
 //! that sense it (the library says how).
 //!
 //! Usage: `sense-reader SOURCE --hosts FILE --mycelium PROGRAM --realm
-//! REALM [--every SECONDS]`
+//! REALM [--every SECONDS]`, or `sense-reader SOURCE --off --mycelium
+//! PROGRAM --realm REALM --every SECONDS` to say that no round follows.
 //!
 //! Its unit starts it on a timer (../readers.nix), with the folder it
 //! keeps its marks in as `STATE_DIRECTORY` and the credentials systemd
@@ -13,6 +14,7 @@
 //! It takes the shape every command of ours does (docs/commands.md),
 //! through the terminal kit.
 
+use std::collections::BTreeMap;
 use std::env;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -50,6 +52,10 @@ fn help() -> Help {
         "--every SECONDS",
         "how often its rounds are made, which it then says itself the source's receptor by",
     )
+    .option(
+        "--off",
+        "make no round: say to each realm that the reader is off, as it is taken away",
+    )
     .example(
         "sense-reader changes --hosts hosts.json --mycelium /bin/mycelium --realm home",
         "one round for the home realm's cells",
@@ -69,13 +75,16 @@ fn help() -> Help {
 }
 
 /// What the line asks: the source, the hosts' file, mycelium, the
-/// realms, and how often its rounds are made, where it was told.
+/// realms, how often its rounds are made, where it was told, and
+/// whether it is leaving.
 struct Asked {
     source: String,
-    hosts: PathBuf,
+    /// None only of a reader that is leaving, which reads no host.
+    hosts: Option<PathBuf>,
     mycelium: PathBuf,
     realms: Vec<String>,
     every: Option<u64>,
+    off: bool,
 }
 
 /// A usage failure saying `what` was wrong with the line.
@@ -85,13 +94,17 @@ fn wrongly(what: impl Into<String>) -> Failure {
 
 fn asked(args: &[String]) -> Result<Asked, Failure> {
     let (mut source, mut hosts, mut mycelium, mut realms) = (None, None, None, Vec::new());
-    let mut every = None;
+    let (mut every, mut off) = (None, false);
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         if !arg.starts_with('-') {
             if source.replace(arg.clone()).is_some() {
                 return Err(wrongly("sense-reader reads one source a round"));
             }
+            continue;
+        }
+        if arg == "--off" {
+            off = true;
             continue;
         }
         if !FLAGS.contains(&arg.as_str()) {
@@ -121,13 +134,45 @@ fn asked(args: &[String]) -> Result<Asked, Failure> {
     if realms.is_empty() {
         return Err(wrongly("sense-reader needs a --realm to ask"));
     }
+    if off && every.is_none() {
+        return Err(wrongly("--off needs --every, which a receptor is said by"));
+    }
     Ok(Asked {
         source,
-        hosts: hosts.ok_or_else(|| wrongly("sense-reader needs --hosts"))?,
+        hosts,
         mycelium,
         realms,
         every,
+        off,
     })
+}
+
+/// Says the reader off to every realm, by this process, which is gone
+/// the moment it has spoken, so a node reads it off whatever it took.
+/// A node that wasn't told is noted and fails nothing: the reader is
+/// leaving either way, and its unit's stop is no place to fail.
+fn leave(asked: &Asked, every: u64) {
+    let told = Told {
+        hosts: BTreeMap::new(),
+    };
+    Round {
+        source: &asked.source,
+        mycelium: &asked.mycelium,
+        realms: &asked.realms,
+        told: &told,
+        state: Path::new("/"),
+        credentials: None,
+        now: 0,
+        patience: Patience::default(),
+        kept: None,
+    }
+    .leave(
+        Kept {
+            every,
+            keeper: std::process::id(),
+        },
+        &mut io::stderr().lock(),
+    );
 }
 
 /// The folder a variable of the unit's names, the first where systemd
@@ -138,6 +183,10 @@ fn folder(variable: &str) -> Option<PathBuf> {
 }
 
 fn round(asked: &Asked) -> Result<(), Failure> {
+    let hosts = asked
+        .hosts
+        .as_ref()
+        .ok_or_else(|| wrongly("sense-reader needs --hosts"))?;
     let state = folder("STATE_DIRECTORY").ok_or_else(|| {
         Failure::new(
             Exit::Config,
@@ -145,9 +194,9 @@ fn round(asked: &Asked) -> Result<(), Failure> {
         )
         .because("STATE_DIRECTORY isn't set, which its unit sets")
     })?;
-    let told = Told::read(&asked.hosts).map_err(|why| {
+    let told = Told::read(hosts).map_err(|why| {
         Failure::new(Exit::Config, "it wasn't told what reads each host")
-            .because(format!("{}: {why}", asked.hosts.display()))
+            .because(format!("{}: {why}", hosts.display()))
     })?;
     let credentials = folder("CREDENTIALS_DIRECTORY");
     let now = SystemTime::now()
@@ -185,6 +234,13 @@ fn round(asked: &Asked) -> Result<(), Failure> {
 
 fn main() -> ExitCode {
     terminal_kit::main(&help(), env!("CARGO_PKG_VERSION"), |context| {
-        round(&asked(&context.args)?)
+        let asked = asked(&context.args)?;
+        match asked.every {
+            Some(every) if asked.off => {
+                leave(&asked, every);
+                Ok(())
+            }
+            _ => round(&asked),
+        }
     })
 }

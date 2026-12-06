@@ -691,7 +691,38 @@ fn a_host_not_due_or_that_nothing_reads_leaves_the_reader_reading() {
     machine.round(&["home"], 1030);
 
     let reading = "--realm home receptors say changes --state reading --every 60 --pid 7";
-    assert_eq!(sayings(&machine), [reading, reading]);
+    assert_eq!(
+        sayings(&machine),
+        [reading, reading],
+        "a host read well, then not due, and one nothing reads"
+    );
+}
+
+#[test]
+fn a_host_that_read_none_keeps_the_reader_failing_until_it_is_read_again() {
+    let mut machine = Machine::new();
+    machine.kept = Some(Kept {
+        every: 60,
+        keeper: 7,
+    });
+    machine.wants("home", &[TERN]);
+    let git = machine.program("git", &[], 69);
+    machine.reads("git.example", vec![git], None);
+
+    machine.round(&["home"], 1000);
+    let (outcome, _) = machine.round(&["home"], 1030);
+    assert_eq!(outcome.short(), None, "a host not due ends no round short");
+    fs::write(machine.at("git.ends"), "0").expect("the program reads again");
+    machine.round(&["home"], 1060);
+
+    let says = |state: &str| {
+        format!("--realm home receptors say changes --state {state} --every 60 --pid 7")
+    };
+    assert_eq!(
+        sayings(&machine),
+        [says("failing"), says("failing"), says("reading")],
+        "read none of, then not due and still unread, then read"
+    );
 }
 
 #[test]
@@ -703,9 +734,9 @@ fn a_reader_told_nothing_of_its_rounds_says_nothing_of_itself() {
 
     let (outcome, notes) = machine.round(&["home"], 1000);
 
-    assert_eq!(sayings(&machine), names(&[]));
-    assert_eq!(outcome.unsaid, names(&[]));
-    assert_eq!(notes, "");
+    assert_eq!(sayings(&machine), names(&[]), "mycelium was told nothing");
+    assert_eq!(outcome.unsaid, names(&[]), "so no realm went untold");
+    assert_eq!(notes, "", "and nothing was noted of it");
 }
 
 #[test]
@@ -722,12 +753,12 @@ fn a_node_that_won_t_be_told_is_said_once_and_the_round_is_no_shorter() {
     let deaf = machine.at("deaf-home");
     fs::write(&deaf, "changes is no source a receptor is of\n").expect("home's node is deaf");
     let said = "sense-reader: the home realm's node wasn't told how the reader stands, and this \
-                is said once: it ended 2: changes is no source a receptor is of\n";
+                is said once a day: it ended 2: changes is no source a receptor is of\n";
 
     let (outcome, notes) = machine.round(&["home", "work"], 1000);
-    assert_eq!(outcome.unsaid, names(&["home"]));
+    assert_eq!(outcome.unsaid, names(&["home"]), "home's node refused");
     assert_eq!(outcome.short(), None, "the round read all it was asked to");
-    assert_eq!(notes, said);
+    assert_eq!(notes, said, "its refusal is said");
     assert_eq!(
         sayings(&machine).len(),
         2,
@@ -743,13 +774,17 @@ fn a_node_that_won_t_be_told_is_said_once_and_the_round_is_no_shorter() {
     assert_eq!(
         notes,
         "sense-reader: the home realm's node wasn't told how the reader stands, and this is \
-         said once: it ended 2: no node answers\n",
+         said once a day: it ended 2: no node answers\n",
         "another reason is news"
     );
 
     fs::remove_file(&deaf).expect("home's node hears again");
     let (outcome, notes) = machine.round(&["home", "work"], 4000);
-    assert_eq!((outcome.unsaid, notes), (names(&[]), String::new()));
+    assert_eq!(
+        (outcome.unsaid, notes),
+        (names(&[]), String::new()),
+        "a node that hears is told, with nothing to note"
+    );
     assert!(
         !machine.at("state/unsaid.json").exists(),
         "a node told leaves no refusal kept"
@@ -758,4 +793,6 @@ fn a_node_that_won_t_be_told_is_said_once_and_the_round_is_no_shorter() {
     fs::write(&deaf, "changes is no source a receptor is of\n").expect("home's node is deaf");
     let (_, notes) = machine.round(&["home", "work"], 5000);
     assert_eq!(notes, said, "and its next refusal is news again");
+    let (_, notes) = machine.round(&["home", "work"], 5000 + 86_400);
+    assert_eq!(notes, said, "as it is a day on, for as long as it lasts");
 }

@@ -4174,10 +4174,13 @@ onLinux {
   # loaded by name, never written anywhere, and GitHub's own program comes
   # first for github.com wherever the machine has the broker it asks
   # through. The timer counts from a round's end, so a host due every
-  # round is never a moment early for one.
+  # round is never a moment early for one. A unit beside the rounds'
+  # stands while the reader does and, stopped, says the reader off to
+  # every realm's node in the rounds' own words, so a reader taken away
+  # isn't read as failing for as long as the login lasts.
   mycelium-changes-reader-makes-its-rounds =
     holds "mycelium-changes-reader-makes-its-rounds"
-      "A Linux machine opening a change to its cells' senses has no reader on a timer begun a minute after its units start and counted from its last round's end, the reader isn't told its hosts from the store or doesn't ask every realm's node, runs in a slice agents run in, doesn't load a host's credential by name, GitHub's program isn't first for github.com on a machine with the broker or is named on a Mac, a machine opening no change, one with no node, or a Mac, has a reader, or the switch doesn't warn of exactly the hosts it opens that no program reads."
+      "A Linux machine opening a change to its cells' senses has no reader on a timer begun a minute after its units start and counted from its last round's end, the reader isn't told its hosts from the store or doesn't ask every realm's node, runs in a slice agents run in, doesn't load a host's credential by name, no unit started with the account's says the reader off to every realm's node as it stops, GitHub's program isn't first for github.com on a machine with the broker or is named on a Mac, a machine opening no change, one with no node, or a Mac, has a reader, or the switch doesn't warn of exactly the hosts it opens that no program reads."
       (
         let
           forge = "/run/current-system/sw/bin/forge-changes";
@@ -4201,6 +4204,19 @@ onLinux {
           home = account machine;
           inherit (home.systemd.user) services timers;
           service = services.sense-reader-changes.Service;
+          stands = services.sense-reader-changes-stands;
+          # Whom the reader speaks to and how often its rounds are made,
+          # the same for a round and for saying it off.
+          spoken = [
+            "--mycelium"
+            (lib.getExe (lockedFor machine.pkgs.stdenv.hostPlatform.system))
+            "--realm"
+            "home"
+            "--realm"
+            "other"
+            "--every"
+            "120"
+          ];
           built = path: lib.getExe (machine.pkgs.callPackage path { });
           github = built ./changes-github/package.nix;
           hosts = home.jitsusama.mycelium.readers.changes.hosts;
@@ -4230,7 +4246,10 @@ onLinux {
           );
           unread = settings: (linux settings).systemd.user;
           hasReader =
-            user: user.services ? sense-reader-changes || (user.timers or { }) ? sense-reader-changes;
+            user:
+            user.services ? sense-reader-changes
+            || user.services ? sense-reader-changes-stands
+            || (user.timers or { }) ? sense-reader-changes;
           # What the switch says of the hosts an account opens and nothing
           # reads.
           warnedOf = account: lib.filter (lib.hasInfix "which no program reads") account.warnings;
@@ -4242,15 +4261,23 @@ onLinux {
             "changes"
             "--hosts"
             "${told}"
-            "--mycelium"
-            (lib.getExe (lockedFor machine.pkgs.stdenv.hostPlatform.system))
-            "--realm"
-            "home"
-            "--realm"
-            "other"
-            "--every"
-            "120"
           ]
+          ++ spoken
+        # Stopped as a switch takes the reader away or the account's units
+        # stop, it says the reader off to both realms' nodes, each given
+        # 30 s to take it.
+        &&
+          lib.splitString " " (toString stands.Service.ExecStop) == [
+            (built ./sense-reader/package.nix)
+            "changes"
+            "--off"
+          ]
+          ++ spoken
+        && stands.Service.Type == "oneshot"
+        && stands.Service.RemainAfterExit
+        && stands.Service.TimeoutStopSec == "90s"
+        && stands.Service.Slice == "background.slice"
+        && stands.Install.WantedBy == [ "default.target" ]
         &&
           hosts."github.com".programs == [
             github
@@ -5610,10 +5637,16 @@ onLinux {
   # between the realm and the source are written here as round.rs writes
   # them, and sense-reader's own rounds hold round.rs to the same ones
   # (its tests/round.rs), so one that changes there is changed here.
-  # What the reader says of itself (`receptors say`, its stand.rs) isn't
-  # held here: a mycelium from before a receptor could be of `changes`
-  # refuses those words, which leaves a round no shorter, so the reader
-  # may be ahead of the locked mycelium in them.
+  # What the reader says of itself (`receptors say`, its stand.rs) is
+  # held in its form and not yet in its source: a mycelium from before a
+  # receptor could be of `changes` refuses that source, which leaves a
+  # round no shorter, so the reader may be ahead of the locked mycelium
+  # in it. The form, with no count where every daemon says three, is run
+  # for a source every mycelium locked here knows, each way a reader may
+  # stand: mycelium writes a receptor's file itself, asking no node, so
+  # a saying it takes ends 0 with the file holding that state and no
+  # count, and one it doesn't ends as a usage error. Once the lock takes
+  # `changes` as a receptor's source, the reader's own is said here.
   mycelium-takes-the-changes-reader-s-words =
     let
       mycelium = lib.getExe (lockedFor pkgs.stdenv.hostPlatform.system);
@@ -5642,22 +5675,69 @@ onLinux {
             "wants"
             "found"
           ]
+        + lib.concatMapStrings (state: ''
+          say ${state} ${
+            lib.escapeShellArgs [
+              "--realm"
+              realm
+              "receptors"
+              "say"
+              "slack"
+              "--state"
+              state
+              "--every"
+              "60"
+              "--pid"
+              "1"
+            ]
+          }
+        '') standings
       ) realms;
+      # How a reader may say it stands (sense-reader/src/stand.rs).
+      standings = [
+        "reading"
+        "quiet"
+        "failing"
+        "off"
+      ];
     in
     assert lib.assertMsg (realms != [ ]) "the changes reader names no realm: ${sensingReader}";
     # Kept in Nix because the locked mycelium and the reader's words come
     # from this evaluation, and a script of its own would only be handed
     # them back as words.
     pkgs.runCommandLocal "mycelium-takes-the-changes-reader-s-words" { } ''
-      # One of the reader's asks, in a home, state and runtime folder of its
-      # own, where no node listens.
-      ask() {
+      # mycelium on the reader's words, in a home, state and runtime folder
+      # of its own, where no node listens.
+      run() {
         rm -rf home state runtime
         mkdir -p home state runtime
         ended=0
         HOME="$PWD/home" XDG_STATE_HOME="$PWD/state" XDG_RUNTIME_DIR="$PWD/runtime" \
           timeout -k 10 60 ${mycelium} "$@" < /dev/null > said 2> told \
           || ended=$?
+      }
+      # How the reader stands, said as the state $1: taken, it is in the
+      # receptor's file with every count at none.
+      say() {
+        state=$1
+        shift
+        run "$@"
+        if [ "$ended" != 0 ]; then
+          echo "mycelium ended $ended on how the reader says it stands:" "$@"
+          cat told
+          exit 1
+        fi
+        file=state/mycelium/receptors/slack.json
+        grep -q "\"state\":\"$state\"" "$file" \
+          && grep -q '"counts":{"hour":0,"today":0,"addressed":0}' "$file" || {
+          echo "mycelium took the reader's standing and didn't keep it as said, with no count:" "$@"
+          cat said told "$file"
+          exit 1
+        }
+      }
+      # One of the reader's asks of a node.
+      ask() {
+        run "$@"
         case $ended in
           1)
             grep -q 'no node answers' told || {
