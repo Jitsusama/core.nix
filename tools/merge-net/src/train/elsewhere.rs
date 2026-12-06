@@ -202,16 +202,26 @@ fn yields(root: &Path, git: Git, (began, other): (u64, &str), now: u64) -> Strin
     }
 }
 
+/// What saying a run came to, where the remote answered.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Said {
+    /// The run's ref is up, by this name.
+    Up(String),
+    /// Another train says a run, so this one cuts nothing: why.
+    Yields(String),
+}
+
 /// Say on the remote, through `git`, that the train under `root`
 /// runs from `now` on the main at `base`, where no other train says
-/// it does: the name of the ref it put up (`put_up`). The runs said
-/// are read before the push and again after it, where another's of
-/// a lesser name runs in this one's place.
+/// it does (`put_up`). The runs said are read before the push and
+/// again after it, where another's of a lesser name runs in this
+/// one's place.
 ///
 /// # Errors
 ///
-/// Why the train cuts nothing, for its log: its ref isn't up.
-pub(super) fn say(root: &Path, git: Git, base: &str, now: u64) -> Result<String, String> {
+/// Why the train couldn't say so, for its log: its ref isn't up,
+/// and nothing tells whether another train runs.
+pub(super) fn say(root: &Path, git: Git, base: &str, now: u64) -> Result<Said, String> {
     let read = || {
         up(git).map_err(|why| {
             let why = one_line(&why);
@@ -220,7 +230,7 @@ pub(super) fn say(root: &Path, git: Git, base: &str, now: u64) -> Result<String,
     };
     let said = read()?;
     if let Some(other) = others(&said, &kept(root)?, now).into_iter().min() {
-        return Err(yields(root, git, other, now));
+        return Ok(Said::Yields(yields(root, git, other, now)));
     }
     let name = put_up(root, git, base, now)?;
     // A listing that fails after the push leaves a ref that says a
@@ -230,10 +240,10 @@ pub(super) fn say(root: &Path, git: Git, base: &str, now: u64) -> Result<String,
     let lesser = others(&said, &kept(root)?, now)
         .into_iter()
         .filter(|other| *other < ours);
-    match lesser.min() {
-        Some(other) => Err(yields(root, git, other, now)),
-        None => Ok(name),
-    }
+    Ok(match lesser.min() {
+        Some(other) => Said::Yields(yields(root, git, other, now)),
+        None => Said::Up(name),
+    })
 }
 
 /// Put up through `git` the ref of the run the train under `root`

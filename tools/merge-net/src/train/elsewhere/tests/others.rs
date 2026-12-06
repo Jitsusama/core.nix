@@ -33,13 +33,19 @@ fn a_train_cuts_nothing_while_another_checkouts_train_says_it_runs() {
         let (up, asks) = (names_up(&remote), asked.borrow().clone());
         if !holds {
             assert!(
-                put.is_ok() && up.len() == 2 && up.contains(&other) && !up.contains(&own),
+                matches!(put, Ok(Said::Up(_)))
+                    && up.len() == 2
+                    && up.contains(&other)
+                    && !up.contains(&own),
                 "a train was held by {other}, which says no run now, or took that ref away: \
                  {put:?}, up {up:?}"
             );
             continue;
         }
-        let why = put.clone().err().unwrap_or_default();
+        let why = match &put {
+            Ok(Said::Yields(why)) => why.clone(),
+            _ => String::new(),
+        };
         assert!(
             why.contains(&other) && up == [other.clone()] && names_kept(&state).is_empty(),
             "a train didn't hold for {other}, the run another checkout's train says, or held \
@@ -85,8 +91,9 @@ fn of_two_trains_that_say_they_run_at_once_the_lesser_name_runs() {
         });
         let put = say(&state, &git, &main, NOW);
         let up = names_up(&remote);
-        let ran = put.is_ok() && up.len() == 2 && put.as_ref().ok() == names_kept(&state).first();
-        let held = matches!(&put, Err(why) if why.contains(&other))
+        let ran = up.len() == 2
+            && matches!(&put, Ok(Said::Up(name)) if names_kept(&state) == [name.as_str()]);
+        let held = matches!(&put, Ok(Said::Yields(why)) if why.contains(&other))
             && up == [other.clone()]
             && names_kept(&state).is_empty();
         assert!(
@@ -137,5 +144,55 @@ fn a_train_that_cant_read_the_runs_said_cuts_nothing_and_leaves_no_ref_up() {
         for folder in [&remote, &state] {
             fs::remove_dir_all(folder).unwrap();
         }
+    }
+}
+
+// A train that yields to another's run didn't fail to say its own:
+// the remote answered, and what holds it is a run. Read as a
+// failure, a run elsewhere that outlasted the wait for a remote
+// that takes no ref fell every rider here, as though the remote
+// were down. So a yield pauses and reads again for as long as the
+// other ref says a run, and that wait starts afresh after it: the
+// remote answered, so what was counted before it is no outage.
+#[test]
+fn a_train_that_yields_to_anothers_run_keeps_its_riders_however_long_that_lasts() {
+    let (remote, state, [head, _]) = cloned_with_riders("elsewhere-yields-long");
+    let main = git_in(&remote, &["rev-parse", "main"]).unwrap();
+    let other = format!("{RUNS}{NOW}-0000beef");
+    let (clock, pauses, asked) = (Cell::new(NOW), Cell::new(0), RefCell::new(Vec::new()));
+    let (now, pause) = (|| clock.get(), |_: Duration| pauses.set(pauses.get() + 1));
+    let mut unsaid = Unsaid::by(&now, &pause);
+    let refuses = asking_as(&state, &asked, |arguments| arguments[0] == "push", DENIED);
+    let (turn, mut splitting) = (turn_of(&[&head]), Splitting::default());
+    // A push the remote refuses, then another's run for longer than
+    // the wait, then a push refused again once that run is over.
+    let tries = [
+        (0, false),
+        (600, true),
+        (600 + UNTAKEN_FOR, true),
+        (1200 + UNTAKEN_FOR, false),
+    ];
+    for (after, runs) in tries {
+        clock.set(NOW + after);
+        let word: &[&str] = if runs { &[&main] } else { &["-d"] };
+        let _ = git_in(&remote, &[&["update-ref", &other], word].concat());
+        let cut = cut_for_a_run(&state, &refuses, &turn, &mut unsaid, &mut splitting);
+        assert!(
+            matches!(cut, Ok(None)) && rider_at(&state, &head).is_some(),
+            "{after} s after its first try, another train's run {}, a train that had cut \
+             nothing let its rider fall, or cut: {cut:?}, fell as {:?}",
+            if runs { "said" } else { "not said" },
+            fell(&state, &head)
+        );
+    }
+    assert!(
+        pauses.get() == tries.len() && names_up(&remote).is_empty(),
+        "a train that cut nothing didn't pause once a try, or left a ref up: {} pauses, up \
+         {:?}",
+        pauses.get(),
+        names_up(&remote)
+    );
+    for folder in [&remote, &state] {
+        fs::remove_dir_all(folder).unwrap();
     }
 }

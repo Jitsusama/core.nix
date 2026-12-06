@@ -1121,8 +1121,11 @@ fn cut_on_main(
 ) -> Result<OnMain, String> {
     git(&["fetch", "--quiet", "origin", "main"])?;
     let base = git(&["rev-parse", "refs/remotes/origin/main"])?;
-    if let Err(why) = elsewhere::say(root, git, &base, now) {
-        return Ok(OnMain::Unsaid(why));
+    match elsewhere::say(root, git, &base, now) {
+        Ok(elsewhere::Said::Up(_)) => {}
+        // A stand-in for the red: a train that yields to another's
+        // run is read as one that couldn't say its own.
+        Ok(elsewhere::Said::Yields(why)) | Err(why) => return Ok(OnMain::Unsaid(why)),
     }
     let done = cut(git, &base, mergings)?;
     fall_conflicting(root, git, mergings, &done.conflicted, &base);
