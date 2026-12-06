@@ -218,12 +218,18 @@ one that can't tell says is kept either way.
 
 On NixOS a switch the follower asked for waits, once built, while someone
 is at the machine, for 45 minutes at most, since a switch may restart what
-they're typing into. With `switchesWhileHere`, it reads what the switch
+they're typing into. Someone is there from a key or touch until the
+shell's lock takes the screens, five minutes on, not only for the two
+minutes swayidle's mark stays up, since someone reading with their hands
+off is still there. With `switchesWhileHere`, it reads what the switch
 would stop or restart first: the system's half by the new system's own
 `switch-to-configuration dry-activate`, each account's by sd-switch's dry
 run between its home-manager generations. It waits only while that names
 a unit in `spares`, by a glob of its name, or in `sparesSlices`, or one of
-`waitsWhile`'s commands says so. A list it can't read whole waits, as one
+`waitsWhile`'s commands says so. A unit the dry run keeps that then takes
+its new files by its own hand-over, as the shell does once the launcher is
+idle, is named in `handsOver` and read as restarted; the shell's is named
+by default. A list it can't read whole waits, as one
 naming them would: a tool that fails or runs out of time, words from
 either tool it doesn't know, an account it can't find. A list is kept a
 minute and read again after, since what a switch restarts depends on what

@@ -246,10 +246,17 @@ in
         and only its replies settle them.
         The key `review` names the owner of Friday's `cadence review`,
         which since 29 November is kept in its folder and sent to no one.
+        The key `nones` names the one session living on this machine that a
+        `None:` note for a finding is sent to, which `cadence hour` says in
+        each finding's ask: the hour counts a `None` from this machine's
+        own messages, and a note to one address comes here only where its
+        recipient lives here.
         The same lines, `prefix=ADDRESS`, are written to
         ~/.config/cadence/owners.txt for the pi sessions that route needs by
         them, and the tick's flags and the file are both split at the first
-        `=`, so a prefix holds no `=` and neither holds a newline.
+        `=`, so a prefix holds no `=` and neither holds a newline or a return.
+        Neither holds a `%`, a `$` or a backslash either, each of which
+        systemd reads as its own in a unit's command.
         A prefix opening `hour:` names who `cadence hour` asks of a measure
         it asks one owner of (a figure of his apps, a queue, a count), in
         place of the owner its writer names: the longest whose rest opens
@@ -482,18 +489,22 @@ in
     # A newline would split one owner into lines the flags never had, and an
     # `=` in a prefix would move where the tick and a reader split it. In
     # each unit's ExecStart, which no shell reads, systemd reads a `%` as a
-    # specifier and may take a `$` for a variable, and a bare `hour:` would
-    # name every measure of the hour's.
+    # specifier, may take a `$` for a variable and unescapes a backslash,
+    # and a bare `hour:` would name every measure of the hour's. A return
+    # ends a line for a reader of owners.txt that a newline ends. The
+    # order's names are refused the same marks by their type.
     assertions = lib.mapAttrsToList (prefix: address: {
       assertion =
         prefix != "hour:"
         && !(lib.hasInfix "=" prefix)
         && lib.all (mark: !(lib.hasInfix mark "${prefix}${address}")) [
           "\n"
+          "\r"
+          "\\"
           "%"
           "$"
         ];
-      message = "jitsusama.cadence.owners: `${prefix}` is a bare `hour:` or holds an `=`, or it or its address holds a newline, a `%` or a `$`.";
+      message = "jitsusama.cadence.owners: `${prefix}` is a bare `hour:` or holds an `=`, or it or its address holds a newline, a return, a backslash, a `%` or a `$`.";
     }) cfg.owners;
 
     systemd.user.services.cadence = {

@@ -16,7 +16,7 @@
 //! too, a few a round, so its read mark can be said by the name Slack's
 //! own notices give it (`seen`). It only ever reads.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::hash::BuildHasher;
 
 use serde::Serialize;
@@ -169,6 +169,10 @@ pub struct Counts {
     /// one never read, so one Slack no longer lists is told from one he
     /// hasn't opened.
     pub read: BTreeMap<String, String>,
+    /// The ids of those of them Slack lists as direct messages, one
+    /// person's or a group's, which is the only way a group's is told
+    /// from a channel: both may be lettered alike.
+    pub direct: BTreeSet<String>,
 }
 
 /// What's unread in an answer of `client.counts`: direct messages first,
@@ -226,6 +230,11 @@ pub fn counted(said: &Value) -> Result<Counts, Refused> {
         unread: wanting,
         recent: lately(said),
         read: marks(said),
+        direct: listed(said, "ims")
+            .chain(listed(said, "mpims"))
+            .filter_map(|each| each.get("id").and_then(Value::as_str))
+            .map(str::to_owned)
+            .collect(),
     })
 }
 
@@ -594,6 +603,17 @@ mod tests {
                 ("D2", "1730600000.000100"),
                 ("G1", "")
             ]
+        );
+    }
+
+    #[test]
+    fn the_direct_messages_are_those_slack_lists_as_one_persons_or_a_groups() {
+        let counts = counted(&counts()).unwrap();
+        let direct: Vec<&str> = counts.direct.iter().map(String::as_str).collect();
+        assert_eq!(
+            direct,
+            ["D1", "D2", "G1"],
+            "by the list each is in, never by its id's letters"
         );
     }
 

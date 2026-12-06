@@ -123,8 +123,9 @@ in
   };
 
   # A followed switch waits while this marks someone touched a key or the
-  # pointer in the last two minutes (../update-to-main/nixos.nix), since a
-  # switch restarts the shell under their hands, and what moves Joel's
+  # pointer in the last two minutes, and after until the lock has the
+  # screens (../update-to-main/someone-is-here.sh), since a switch
+  # restarts the shell under their hands, and what moves Joel's
   # sessions waits for it to stay away. Only a key or a touch makes the
   # mark: the start used to touch it as well, so every switch read as Joel
   # at the machine for two minutes, stopping what waited for him to be
