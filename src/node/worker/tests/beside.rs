@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use tokio::sync::{mpsc, oneshot};
 
 use super::super::hyphae::far;
-use super::far::{LATER, PLAN, asking, dialled, handed, hanging, heard, record_of, said};
+use super::far::{LATER, PLAN, asking, dialled, handed, hanging, heard, read_of, record_of, said};
 use crate::link::starts::Asks;
 use crate::share::exchange::Places;
 use crate::wire::{Hypha, Reply, Response};
@@ -45,7 +45,7 @@ const NINE: [&str; 9] = [
 
 /// Where a room in `dir` keeps what it shares, osprey kept as the
 /// machine that made it.
-fn shares_in(dir: &std::path::Path) -> Places {
+pub(super) fn shares_in(dir: &std::path::Path) -> Places {
     let state = dir.join("state");
     fs::create_dir_all(&state).expect("the shares' state");
     fs::write(state.join("made-by"), "osprey").expect("who made the room");
@@ -59,14 +59,14 @@ fn shares_in(dir: &std::path::Path) -> Places {
 
 /// Keeps, as the machine that made the room said it, that `sibling`
 /// was given `quest` too.
-fn maker_said_given(places: &Places, sibling: &str, quest: &str) {
+pub(super) fn maker_said_given(places: &Places, sibling: &str, quest: &str) {
     let mark = places.state.join("siblings").join(sibling).join(quest);
     fs::create_dir_all(&mark).expect("the mark's folder");
     fs::write(mark.join("given"), "").expect("the mark");
 }
 
 /// A link `machine` dialled that carries a quest's ask.
-fn carry(machine: &str) -> Value {
+pub(super) fn carry(machine: &str) -> Value {
     json!({"Carry": {"machine": machine, "reopens": true, "hyphae": true}})
 }
 
@@ -136,7 +136,7 @@ async fn a_quest_is_asked_of_the_room_beside_that_the_makers_record_says_was_giv
     said(&mut terns, &json!({"ask": 0, "reply": answer})).await;
     assert_eq!(
         read.await.expect("the reader's run"),
-        answer,
+        read_of("tern", &answer),
         "the session reads the record as tern answered it"
     );
 
@@ -177,7 +177,8 @@ async fn a_quest_is_asked_of_the_room_beside_that_the_makers_record_says_was_giv
     let asked = handed(&mut tern, &mut read).await;
     assert_eq!(asked["ask"], json!(1), "tern heard of no other: {asked}");
     said(&mut terns, &json!({"ask": 1, "reply": answer})).await;
-    assert_eq!(read.await.expect("the reader's run"), answer);
+    let read = read.await.expect("the reader's run");
+    assert_eq!(read, read_of("tern", &answer));
     let log = crate::lines::said();
     let line = format!("{BY} read tern's record of {BOTH}");
     assert!(log.contains(&line), "the log says {line:?}: {log:?}");
@@ -553,7 +554,7 @@ async fn a_document_is_read_from_a_room_beside_as_its_record_is() {
     said(&mut terns, &json!({"ask": 0, "reply": answer})).await;
     assert_eq!(
         read.await.expect("the reader's run"),
-        answer,
+        read_of("tern", &answer),
         "and read as tern said it"
     );
     let log = crate::lines::said();
