@@ -361,6 +361,26 @@ mod tests {
     }
 
     #[test]
+    fn a_chord_with_no_byte_of_its_own_is_left_to_the_encoder() {
+        // Shift makes these another symbol, which never had a byte, and
+        // a key held with Super is no chord a shell was ever sent.
+        for (pressed, modifiers, chord) in [
+            ('[', CONTROL | SHIFT, "Ctrl+{"),
+            ('\\', CONTROL | SHIFT, "Ctrl+|"),
+            ('8', CONTROL | SHIFT, "Ctrl+*"),
+            ('1', CONTROL, "Ctrl+1"),
+            ('a', CONTROL | KeyModifiers::SUPER, "Super+Ctrl+A"),
+            ('a', SHIFT, "Shift+A"),
+        ] {
+            assert_eq!(
+                controlled(&KeyEvent::new(KeyCode::Char(pressed), modifiers)),
+                None,
+                "{chord} was given a byte"
+            );
+        }
+    }
+
+    #[test]
     fn a_shifted_chord_keeps_its_shift_as_the_window_s_terminal_reports_it() {
         // What the reader here makes of kitty's Ctrl+Shift+P while the
         // terminal isn't asked for a key's other spellings.

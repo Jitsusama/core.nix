@@ -15,6 +15,7 @@ use std::sync::Arc;
 use alacritty_terminal::event::{Event, EventListener, WindowSize};
 use alacritty_terminal::event_loop::{EventLoop, EventLoopSender, Msg};
 use alacritty_terminal::grid::{Dimensions, Scroll};
+use alacritty_terminal::index::{Column, Line};
 use alacritty_terminal::sync::FairMutex;
 use alacritty_terminal::term::cell::{Cell, Flags};
 use alacritty_terminal::term::color::Colors;
@@ -166,6 +167,46 @@ impl Joined {
     /// A colour the cell set for itself by its place in the palette.
     pub fn colour(&self, index: usize) -> Option<Rgb> {
         self.screen.lock().colors()[index]
+    }
+
+    /// The lines on the cell's screen at its newest, wherever it is
+    /// scrolled to, each as it was written: a line the screen wrapped is
+    /// read as one, by the screen's own mark of a wrap, for as many as
+    /// `most` of its rows, so no line read here is without an end.
+    pub fn lines(&self, most: usize) -> Vec<String> {
+        let screen = self.screen.lock();
+        let grid = screen.grid();
+        let spacer = Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER;
+        let mut lines: Vec<String> = Vec::new();
+        // How many rows the last line holds, while the row before this
+        // one wrapped into it.
+        let mut wrapped: Option<usize> = None;
+        for row in 0..grid.screen_lines() {
+            let Ok(line) = i32::try_from(row) else { break };
+            let squares = &grid[Line(line)];
+            let mut text = String::new();
+            let mut wraps = false;
+            for column in 0..grid.columns() {
+                let square = &squares[Column(column)];
+                wraps = square.flags.contains(Flags::WRAPLINE);
+                if !square.flags.intersects(spacer) {
+                    text.push(square.c);
+                    text.extend(square.zerowidth().into_iter().flatten());
+                }
+            }
+            let rows = match (wrapped, lines.last_mut()) {
+                (Some(rows), Some(last)) if rows < most => {
+                    last.push_str(&text);
+                    rows + 1
+                }
+                _ => {
+                    lines.push(text);
+                    1
+                }
+            };
+            wrapped = wraps.then_some(rows);
+        }
+        lines
     }
 
     /// Draws the cell's screen on the frame's first rows, and says where

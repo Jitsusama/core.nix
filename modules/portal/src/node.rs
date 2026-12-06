@@ -82,9 +82,14 @@ impl Named {
         if !plain {
             return Err(unnamed("a realm's name is letters, figures, - and _"));
         }
-        let runtime = self
-            .runtime
-            .ok_or_else(|| unnamed("nothing says where the runtime folder is"))?;
+        let runtime = self.runtime.ok_or_else(|| {
+            Failure::new(Exit::Config, "nothing says where the runtime folder is")
+                .because(
+                    "the node's socket is under it, and neither AGENTS_RUNTIME_DIR nor \
+                     XDG_RUNTIME_DIR names a folder",
+                )
+                .try_this("portal --socket PATH CELL")
+        })?;
         Ok(Node {
             socket: runtime.join("mycelium").join(format!("{realm}.sock")),
             realm: Some(realm),
@@ -237,6 +242,21 @@ mod tests {
         let node = named(None, Some("work")).node().expect("a realm names it");
         assert_eq!(node.socket, Path::new("/run/user/1000/mycelium/work.sock"));
         assert_eq!(node.realm.as_deref(), Some("work"));
+    }
+
+    #[test]
+    fn no_runtime_folder_is_said_by_the_names_that_would_name_one() {
+        let named = Named {
+            realm: Some("work".to_owned()),
+            ..Named::default()
+        };
+        let failure = named.node().expect_err("no folder holds its socket");
+        assert_eq!(failure.code(), Exit::Config.code());
+        let said = failure.json(false).to_string();
+        assert!(
+            said.contains("XDG_RUNTIME_DIR") && said.contains("portal --socket PATH CELL"),
+            "the failure sends him to name a realm he has named: {said}"
+        );
     }
 
     #[test]
