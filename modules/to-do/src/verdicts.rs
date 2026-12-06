@@ -270,4 +270,85 @@ mod tests {
         assert_eq!(kept["Q:a"], verdicts["Q:a"]);
         assert_eq!(done_in("not json"), BTreeMap::new());
     }
+
+    /// A file of verdicts that says `key` done.
+    fn says_done(key: &str) -> String {
+        let mut verdicts = BTreeMap::new();
+        verdicts.insert(
+            key.to_owned(),
+            Verdict {
+                state: State::Done,
+                at: 1_794_200_000,
+                how: json!({"by": "check"}),
+            },
+        );
+        file(&verdicts)
+    }
+
+    #[test]
+    fn nothing_was_done_by_the_file_beside_once_a_folder_of_its_own_is_named() {
+        let dir = tempfile::tempdir().unwrap();
+        let own = dir.path().join("own");
+        let beside = dir.path().join("verdicts.json");
+        fs::create_dir_all(&own).unwrap();
+        // Anything running as the account may write the file beside.
+        fs::write(&beside, says_done("Q:forged")).unwrap();
+        assert_eq!(done_before(Some(&own), &beside), BTreeMap::new());
+        fs::write(own.join(KEPT), "not json").unwrap();
+        assert_eq!(done_before(Some(&own), &beside), BTreeMap::new());
+        fs::write(own.join(KEPT), says_done("Q:kept")).unwrap();
+        let kept = done_before(Some(&own), &beside);
+        assert_eq!(kept.keys().collect::<Vec<_>>(), ["Q:kept"]);
+    }
+
+    #[test]
+    fn nothing_was_done_by_a_link_in_its_own_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let own = dir.path().join("own");
+        let elsewhere = dir.path().join("elsewhere.json");
+        fs::create_dir_all(&own).unwrap();
+        fs::write(&elsewhere, says_done("Q:forged")).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, own.join(KEPT)).unwrap();
+        let beside = dir.path().join("verdicts.json");
+        assert_eq!(done_before(Some(&own), &beside), BTreeMap::new());
+    }
+
+    #[test]
+    fn the_file_beside_says_what_was_done_while_no_folder_of_its_own_is_named() {
+        let dir = tempfile::tempdir().unwrap();
+        let beside = dir.path().join("verdicts.json");
+        assert_eq!(done_before(None, &beside), BTreeMap::new());
+        fs::write(&beside, says_done("Q:before")).unwrap();
+        let kept = done_before(None, &beside);
+        assert_eq!(kept.keys().collect::<Vec<_>>(), ["Q:before"]);
+    }
+
+    #[test]
+    fn the_file_beside_is_left_as_it_was_where_its_own_could_not_be_written() {
+        let dir = tempfile::tempdir().unwrap();
+        let own = dir.path().join("own");
+        let beside = dir.path().join("verdicts.json");
+        // A file where its folder would be, so nothing is written there.
+        fs::write(&own, "in the way").unwrap();
+        fs::write(&beside, "as it was").unwrap();
+        let refused = write_both(Some(&own), &beside, "new").unwrap_err();
+        assert_eq!(fs::read_to_string(&beside).unwrap(), "as it was");
+        let said = refused.to_string();
+        assert!(
+            said.contains(&own.join(KEPT).display().to_string()),
+            "the failure names no file: {said}"
+        );
+    }
+
+    #[test]
+    fn its_own_is_written_though_the_file_beside_could_not_be() {
+        let dir = tempfile::tempdir().unwrap();
+        let own = dir.path().join("own");
+        let holder = dir.path().join("holder");
+        // A file where the folder of to-dos' holder would be.
+        fs::write(&holder, "in the way").unwrap();
+        let refused = write_both(Some(&own), &holder.join("verdicts.json"), "new");
+        assert!(refused.is_err(), "the file beside was written: {refused:?}");
+        assert_eq!(fs::read_to_string(own.join(KEPT)).unwrap(), "new");
+    }
 }
