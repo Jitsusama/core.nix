@@ -242,40 +242,53 @@ function controlCharacter(c) {
 // format marks, the unassigned specials, and the whole of plane 14: the
 // tags, the later selectors and the rest, unassigned, which can carry
 // any bytes after one letter for a model to read), and a half of a pair
-// left alone are escaped too, each unit of a character as its own. Pairs
-// are matched unit by unit, as Qt's engine reads even a u-marked class,
-// so a pair drawn as a letter stays whole. A selector that picks an
+// left alone are escaped too, each unit of a character as its own. A
+// character past the first plane is judged whole, as charactersOf pairs
+// it, never by a class of units: Qt's engine reads even a u-marked class
+// by unit, where the standard reads it by code point, and this reads the
+// same in either, so a pair drawn as a letter stays whole. The classes
+// hold only characters of the first plane, and a half left alone, which
+// both read alike. A selector that picks an
 // emoji's or a letter's form stays whole after the one it changes, but
 // one opening the words or following another is escaped, as a run of
 // them could carry bytes behind one letter too; lookalike letters stay
 // whole, being letters.
-// biome-ignore lint/style/useUnicodeRegex: pairs are matched by unit, as Qt's engine reads them.
-const UNSEEN = /[\u007f-\u009f\u00ad\u061c\u115f\u1160\u17b4\u17b5\u180e\u3164\uffa0]/g;
+const UNSEEN = /[\u007f-\u009f\u00ad\u061c\u115f\u1160\u17b4\u17b5\u180e\u3164\uffa0]/gu;
 // Those that combine with the one before, kept out of a class, where
 // they'd read as joined to the mark beside them.
 const UNSEEN_MARK = /\u034f|\u180b|\u180c|\u180d|\u180f/gu;
-// biome-ignore lint/style/useUnicodeRegex: pairs are matched by unit, as Qt's engine reads them.
-const UNSEEN_FORMAT = /[\u200b-\u200f\u2028-\u202e\u2060-\u206f]/g;
-// biome-ignore lint/style/useUnicodeRegex: pairs are matched by unit, as Qt's engine reads them.
-const UNSEEN_OR_PAIRED = /[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff\ufeff\ufff0-\ufffb]/g;
-const UNSEEN_PAIR =
-    // biome-ignore lint/style/useUnicodeRegex: pairs matched by unit, as Qt's engine reads them.
-    /^(?:[\udb40-\udb7f][\udc00-\udfff]|\ud834[\udd73-\udd7a]|\ud82f[\udca0-\udca3])$/;
-// biome-ignore lint/style/useUnicodeRegex: pairs are matched by unit, as Qt's engine reads them.
-const SELECTORS = /[\ufe00-\ufe0f]+/g;
+const UNSEEN_FORMAT = /[\u200b-\u200f\u2028-\u202e\u2060-\u206f]/gu;
+// A unit of its own: a half of a pair left alone, the byte order mark
+// and the unassigned specials.
+const UNSEEN_UNIT = /^[\ud800-\udfff\ufeff\ufff0-\ufffb]$/u;
+// Past the first plane, from and to: the whole of plane 14, the musical
+// format marks and the shorthand format marks. A pair is compared as
+// text, unit by unit, which orders pairs as their code points.
+const UNSEEN_PAST_THE_FIRST_PLANE = [
+    ["\udb40\udc00", "\udb7f\udfff"],
+    ["\ud834\udd73", "\ud834\udd7a"],
+    ["\ud82f\udca0", "\ud82f\udca3"],
+];
+function unseenCharacter(character) {
+    if (character.length === 1) {
+        return UNSEEN_UNIT.test(character);
+    }
+    return UNSEEN_PAST_THE_FIRST_PLANE.some(([from, to]) => character >= from && character <= to);
+}
+const SELECTORS = /[\ufe00-\ufe0f]+/gu;
 // The opening quote JSON puts before the words.
 const OPENING = 1;
 function quoted(words) {
-    return JSON.stringify(words)
+    const json = JSON.stringify(words)
         .replace(SELECTORS, (run, at) =>
             at === OPENING ? unitsEscaped(run) : run[0] + unitsEscaped(run.slice(1)),
         )
         .replace(UNSEEN, unitsEscaped)
         .replace(UNSEEN_MARK, unitsEscaped)
-        .replace(UNSEEN_FORMAT, unitsEscaped)
-        .replace(UNSEEN_OR_PAIRED, mark =>
-            mark.length === 2 && !UNSEEN_PAIR.test(mark) ? mark : unitsEscaped(mark),
-        );
+        .replace(UNSEEN_FORMAT, unitsEscaped);
+    return charactersOf(json)
+        .map(character => (unseenCharacter(character) ? unitsEscaped(character) : character))
+        .join("");
 }
 // A unit as JSON escapes it: four hexadecimal digits.
 const HEX = 16;
