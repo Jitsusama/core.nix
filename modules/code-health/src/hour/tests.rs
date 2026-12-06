@@ -386,6 +386,116 @@ fn with_no_counts_the_day_before_no_owner_is_given_entries() {
     );
 }
 
+/// A change a merges' measure names, placed by `files`, its own figure
+/// `own`.
+fn change(entry: &str, own: f64, files: &[&str]) -> Named {
+    Named {
+        entry: entry.to_owned(),
+        own: Some(own),
+        files: files.iter().map(|file| (*file).to_owned()).collect(),
+    }
+}
+
+/// A change goes to whoever holds most of the files that place it, the
+/// measure's owner where two hold as many or no folder holds them, and
+/// only when it is itself past the measure's target; a shared file to
+/// its folder's owner though it gained nothing. The worst says the same,
+/// and with no owner to name an entry is left out.
+#[test]
+fn a_merges_entry_goes_to_whoever_holds_most_of_what_places_it() {
+    let (net, shell) = ("modules/net/a.rs", "modules/shell/a.qml");
+    let wide = vec![
+        change(
+            "aaa Shell: 8 of 9 files",
+            8.0,
+            &[shell, "modules/shell/b.qml", net],
+        ),
+        change("bbb Even: 6 of 6 files", 6.0, &[shell, net]),
+        change(
+            "ccc Loose: 5 of 5 files",
+            5.0,
+            &["flake.nix", net, "lib.nix"],
+        ),
+        change(
+            "ddd Net: 5 of 7 files",
+            5.0,
+            &[net, "modules/net/b.rs", "x.rs"],
+        ),
+        change("eee Narrow: 4 of 4 files", 4.0, &[net]),
+    ];
+    let shared = vec![Named {
+        entry: format!("{net}: 7 of 9 changes"),
+        own: None,
+        files: vec![net.to_owned()],
+    }];
+    let entries =
+        |named: &[Named]| -> Vec<String> { named.iter().map(|one| one.entry.clone()).collect() };
+    let named = BTreeMap::from([
+        (
+            "core".to_owned(),
+            BTreeMap::from([
+                ("files-per-change", entries(&wide)),
+                ("shared-files", entries(&shared)),
+            ]),
+        ),
+        (
+            "lone".to_owned(),
+            BTreeMap::from([("shared-files", entries(&shared))]),
+        ),
+    ]);
+    let by_files = BTreeMap::from([
+        (
+            "core".to_owned(),
+            BTreeMap::from([("files-per-change", wide), ("shared-files", shared.clone())]),
+        ),
+        (
+            "lone".to_owned(),
+            BTreeMap::from([("shared-files", shared)]),
+        ),
+    ]);
+    let read = figures(&[
+        ("core", "files-per-change", 5.0),
+        ("core", "shared-files", 1.0),
+        ("lone", "shared-files", 1.0),
+    ]);
+    let mut core = judged(
+        &[("files-per-change", 4.0), ("shared-files", 0.0)],
+        Some("me"),
+    );
+    core.folders = BTreeMap::from([
+        ("modules/net".to_owned(), "net".to_owned()),
+        ("modules/shell".to_owned(), "shell".to_owned()),
+    ]);
+    let judged = BTreeMap::from([("core".to_owned(), core)]);
+    // The day before held the shared file, so nothing of it gained,
+    // and no change, so each gained under a name no folder holds.
+    let earlier = json!({"core": {"files-per-change": {}, "shared-files": {net: 1}}});
+    let mut hour = hour("now", &read, &named, &judged, None, Some(&earlier), &[]);
+    placed(&mut hour, &by_files, &judged);
+    assert_eq!(
+        measure(&hour, "core", "files-per-change")["by_owner"],
+        json!({
+            "shell": ["aaa Shell: 8 of 9 files"],
+            "me": ["bbb Even: 6 of 6 files", "ccc Loose: 5 of 5 files"],
+            "net": ["ddd Net: 5 of 7 files"],
+        }),
+        "a change past the target wasn't given to whoever holds most of its files, or one \
+         within it was said"
+    );
+    let to_net = json!({"net": [format!("{net}: 7 of 9 changes")]});
+    assert_eq!(
+        (
+            &measure(&hour, "core", "shared-files")["by_owner"],
+            &hour["worst"]["measure"],
+            &hour["worst"]["by_owner"],
+            &measure(&hour, "lone", "shared-files")["by_owner"],
+        ),
+        (&to_net, &json!("shared-files"), &to_net, &json!({})),
+        "a shared file that gained nothing wasn't its folder's owner's, the worst didn't \
+         say so too, or one with no owner to name was given to somebody"
+    );
+}
+
 #[test]
 fn a_figure_held_two_days_running_is_the_lowest_held() {
     let days = |each: &[Option<f64>]| {

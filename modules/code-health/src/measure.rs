@@ -64,11 +64,14 @@ const CODE: &[&str] = &[
 /// each measure that couldn't be read this time, with why: a measure
 /// with nothing to count is in none of the three, so a reader of the
 /// hour can tell one that found nothing from one that couldn't look.
+/// A measure of the merges also keeps what places each entry it names
+/// with an owner (see `merges::Named`).
 #[derive(Debug, Default, PartialEq)]
 pub struct Health {
     pub figures: BTreeMap<&'static str, f64>,
     pub named: BTreeMap<&'static str, Vec<String>>,
     pub unread: BTreeMap<&'static str, String>,
+    pub placed: BTreeMap<&'static str, Vec<crate::merges::Named>>,
 }
 
 impl Health {

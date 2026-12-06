@@ -320,6 +320,7 @@ fn run(context: &Context) -> Result<(), Failure> {
     let mut named = BTreeMap::new();
     let mut left_out = BTreeMap::new();
     let mut unread = BTreeMap::new();
+    let mut placed = BTreeMap::new();
     let mut theirs = BTreeMap::new();
     for (name, repo) in &repos {
         match git::files_in(&repo.checkout, &repo.reference, &repo.under) {
@@ -342,6 +343,7 @@ fn run(context: &Context) -> Result<(), Failure> {
                 }
                 figures.insert(name.clone(), health.figures);
                 named.insert(name.clone(), health.named);
+                placed.insert(name.clone(), health.placed);
                 // Each why on one line, as a warning's is, since a tool's
                 // own words run to several.
                 let whys = health.unread.into_iter();
@@ -380,6 +382,7 @@ fn run(context: &Context) -> Result<(), Failure> {
         &days,
     );
     hour::unread(&mut hour, &unread, &judged);
+    hour::placed(&mut hour, &placed, &judged);
     write_whole(&into, "hour.json", &hour).map_err(|what| Failure::new(Exit::Failed, what))?;
     let day = Day {
         date: &date,

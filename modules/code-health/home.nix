@@ -248,6 +248,11 @@ in
           }"
         ];
         Slice = "background.slice";
+        # No git it asks is timed, and a oneshot waits for ever by itself,
+        # so one that hung held back every later hour unsaid. The longest
+        # of two days' runs on the main machine took 66 s (6 December), so
+        # twenty minutes ends only a hang, in time for the next hour's.
+        TimeoutStartSec = "20min";
       };
     };
     systemd.user.timers.code-health = {

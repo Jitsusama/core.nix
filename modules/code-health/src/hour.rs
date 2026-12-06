@@ -6,11 +6,14 @@
 //! `hour.json`, rewritten whole each hour, so it always says this hour and
 //! the last. A measure a read left out is in it too, with why and no
 //! figure (see `unread`), so its reader can tell it from one that had
-//! nothing to count, which isn't.
+//! nothing to count, which isn't. What a measure of the merges names
+//! goes by owner as `placed` says, not by what gained.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
+
+use crate::merges::Named;
 
 /// How many of a measure's files the hour names; the day's named file
 /// holds the rest.
@@ -169,6 +172,101 @@ pub fn unread(
     }
 }
 
+/// Says whose each entry of a merges' measure is, in its `by_owner`,
+/// from what places it (see `merges::Named`), in place of what `hour`
+/// gave it by the files that gained. A change is named by its merge and
+/// title, which no folder holds, so each went to the measure's owner,
+/// who was asked of changes to other owners' folders: on 6 December
+/// cadence asked its keeper of three, 39 of one's files the launcher's.
+/// And a file shared day after day gained nothing, so its owner was
+/// never named.
+///
+/// An entry with a figure of its own is said only when that is past
+/// the measure's target, as the changes behind a median past it are;
+/// one with none, a shared file, always. It is whose folders hold most
+/// of the files that place it, each file its deepest folder's of the
+/// repository's `folders`, else the measure's owner; the measure's
+/// owner too where two hold as many. Each owner is given at most
+/// `FILES`, in the measure's order, and the hour's worst says the same.
+pub fn placed(
+    hour: &mut Value,
+    placed: &BTreeMap<String, BTreeMap<&'static str, Vec<Named>>>,
+    judged: &BTreeMap<String, Judged>,
+) {
+    let unjudged = Judged::default();
+    let worst = (
+        hour["worst"]["repo"].clone(),
+        hour["worst"]["measure"].clone(),
+    );
+    let mut worst_says = None;
+    for each in hour["measures"].as_array_mut().into_iter().flatten() {
+        let (Some(repo), Some(measure)) = (each["repo"].as_str(), each["measure"].as_str()) else {
+            continue;
+        };
+        let Some(named) = placed.get(repo).and_then(|placed| placed.get(measure)) else {
+            continue;
+        };
+        let judged = judged.get(repo).unwrap_or(&unjudged);
+        let owner = judged.owners.get(measure).or(judged.owner.as_ref());
+        let target = each["target"].as_f64();
+        let mut whose: BTreeMap<&String, Vec<&String>> = BTreeMap::new();
+        for one in named {
+            let behind = one
+                .own
+                .is_none_or(|own| target.is_some_and(|target| own > target));
+            let Some(holder) = holder(&one.files, &judged.folders, owner).filter(|_| behind) else {
+                continue;
+            };
+            let theirs = whose.entry(holder).or_default();
+            if theirs.len() < FILES {
+                theirs.push(&one.entry);
+            }
+        }
+        let whose = json!(whose);
+        if each["repo"] == worst.0 && each["measure"] == worst.1 {
+            worst_says = Some(whose.clone());
+        }
+        each["by_owner"] = whose;
+    }
+    if let Some(whose) = worst_says {
+        hour["worst"]["by_owner"] = whose;
+    }
+}
+
+/// Who holds most of `files`, each its deepest folder's owner of
+/// `folders`, else `owner`: `owner` where two hold as many, or the
+/// first of them where there is none, and nobody where no file has
+/// either.
+fn holder<'a>(
+    files: &[String],
+    folders: &'a BTreeMap<String, String>,
+    owner: Option<&'a String>,
+) -> Option<&'a String> {
+    let mut held: BTreeMap<&String, usize> = BTreeMap::new();
+    for file in files {
+        if let Some(whose) = deepest(folders, file).or(owner) {
+            *held.entry(whose).or_default() += 1;
+        }
+    }
+    let most = held.values().copied().max()?;
+    let mut leading = held.into_iter().filter(|(_, count)| *count == most);
+    let first = leading.next().map(|(whose, _)| whose);
+    if leading.next().is_some() {
+        owner.or(first)
+    } else {
+        first
+    }
+}
+
+/// The owner of the deepest folder of `folders` that holds `file`.
+fn deepest<'a>(folders: &'a BTreeMap<String, String>, file: &str) -> Option<&'a String> {
+    folders
+        .iter()
+        .filter(|(folder, _)| holds(folder, file))
+        .max_by_key(|(folder, _)| folder.len())
+        .map(|(_, whose)| whose)
+}
+
 /// The lowest figure `days` held for a measure two records in a row, the
 /// higher of each two, so one odd read doesn't lower it; of the records
 /// from `since` on, when its target was set that day.
@@ -227,12 +325,7 @@ fn by_owner<'a>(
         if !gained.contains(file) {
             continue;
         }
-        let within = |folder: &&String| holds(folder, file);
-        let deepest = folders
-            .iter()
-            .filter(|(folder, _)| within(folder))
-            .max_by_key(|(folder, _)| folder.len());
-        if let Some(whose) = deepest.map(|(_, whose)| whose).or(owner) {
+        if let Some(whose) = deepest(folders, file).or(owner) {
             each.entry(whose.clone()).or_default().push(entry);
         }
     }

@@ -67,10 +67,12 @@ pub fn put(
         }
         format!("merges left out: {error}")
     })?;
-    let mut keep = |measure: &'static str, found: Option<(f64, Vec<String>)>| {
+    let mut keep = |measure: &'static str, found: Option<(f64, Vec<Named>)>| {
         if let Some((figure, named)) = found {
+            let entries = named.iter().map(|one| one.entry.clone()).collect();
             health.figures.insert(measure, figure);
-            health.named.insert(measure, named);
+            health.named.insert(measure, entries);
+            health.placed.insert(measure, named);
         }
     };
     keep(EDIT_TO_MERGE, edit_to_merge(&merged));
@@ -107,6 +109,20 @@ pub struct Merged {
     pub files: Vec<String>,
 }
 
+/// An entry a measure of the merges names, with what says whose it is:
+/// its own figure, which the hour holds to the measure's target, and the
+/// files that place it. A change's are its files of behaviour, or all
+/// it touched where none is; a shared file's is its own path, and it
+/// has no figure of its own, each being one of its measure's count. A
+/// change is named by its merge and title, which no folder holds, so
+/// without these every one went to the measure's owner.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Named {
+    pub entry: String,
+    pub own: Option<f64>,
+    pub files: Vec<String>,
+}
+
 /// The fewest merges a day is read as, so one merge on a quiet day is a
 /// tenth of its figure rather than all of it.
 pub const FEWEST_READ: usize = 10;
@@ -124,7 +140,7 @@ const FEWEST: usize = 5;
 
 /// How many files the day's changes shared, and each with how many of
 /// them touched it, most first; none when nothing merged.
-pub fn shared_files(merged: &[Merged]) -> Option<(f64, Vec<String>)> {
+pub fn shared_files(merged: &[Merged]) -> Option<(f64, Vec<Named>)> {
     if merged.is_empty() {
         return None;
     }
@@ -139,9 +155,13 @@ pub fn shared_files(merged: &[Merged]) -> Option<(f64, Vec<String>)> {
         .filter(|(_, times)| *times >= FEWEST && times * SHARE >= merged.len())
         .collect();
     shared.sort_by_key(|(_, times)| std::cmp::Reverse(*times));
-    let named: Vec<String> = shared
+    let named: Vec<Named> = shared
         .iter()
-        .map(|(file, times)| format!("{file}: {times} of {} changes", merged.len()))
+        .map(|(file, times)| Named {
+            entry: format!("{file}: {times} of {} changes", merged.len()),
+            own: None,
+            files: vec![(*file).to_owned()],
+        })
         .collect();
     let count = u32::try_from(shared.len()).unwrap_or(u32::MAX);
     Some((f64::from(count), named))
@@ -152,17 +172,22 @@ pub fn shared_files(merged: &[Merged]) -> Option<(f64, Vec<String>)> {
 /// test or a note read as behaviour asks its owner a question, where
 /// behaviour read as either hides the drift this is kept for.
 ///
-/// Its tests don't: a file under a folder named `tests` or
-/// `__tests__`, Go's `x_test.go`, which the language builds for tests
-/// alone, and `x.test.ts` or `x.spec.ts`, with any of `SCRIPTS` for
-/// its `ts`. So too, where the file is a program's (see `PROGRAMS`),
-/// one under a folder named `test` and one named `tests` or `test`
-/// before its dot: `test` alone also names an environment, so
-/// `environments/test/main.tf` and `test.tfvars` are behaviour, as an
-/// interface's `openapi.spec.yaml` is. Nor do its notes, a `.md`
-/// whose whole name before that is `README`, in any case, or one of
-/// `NOTES` in capitals, as a repository writes its own documents, or a
-/// lock a tool wrote (`.lock`).
+/// Its tests don't: a file under a folder named `tests`, `__tests__`
+/// or `__snapshots__`, where a test kept beside its code has its
+/// snapshot written, Go's `x_test.go`, which the language builds for
+/// tests alone, and `x.test.ts` or `x.spec.ts`, with any of `SCRIPTS`
+/// for its `ts`. So too a program's file (see `PROGRAMS`) named `tests`
+/// before its dot. `test` alone, as a folder or a name, is no such
+/// mark: it also names an environment and a command, and the folder
+/// is one or the other for every file in it, so its script or its
+/// `test.rs` would be behaviour read as a test (G9XNTT, 6 December);
+/// an interface's `openapi.spec.yaml` is behaviour likewise. Nor do
+/// its notes, a `.md` whose whole name before that is `README`, in any
+/// case, or one of `NOTES` in capitals, as a repository writes its own
+/// documents. A `README.md` is set aside though code-health's own
+/// measures and an agent's digest read one: it is prose about the
+/// work far more often than what a program is run by. Nor does a lock
+/// a tool wrote: any `.lock`, and one of `LOCKS` by its whole name.
 ///
 /// Everything else is behaviour. A name that only mentions tests is:
 /// code-health's own `terraform_tests.rs` measures them, and nothing in
@@ -175,10 +200,14 @@ pub fn shared_files(merged: &[Merged]) -> Option<(f64, Vec<String>)> {
 /// `TODO.prompt.md` and `security.instructions.md`. What that
 /// costs is known: core's `x_tests.rs` and `x-test.sh` are counted, as
 /// are a check's wiring in `checks.nix`, what it proves, kept in a
-/// `.nix` file, its notes under `docs`, and a note about the work
-/// that a repository names in small letters (`changelog.md`); a file
-/// a program ships from under `tests` isn't, nor the rules core hands
-/// other repositories from there, nor a `README.md` a measure reads.
+/// `.nix` file, its notes under `docs`, a note about the work that a
+/// repository names in small letters (`changelog.md`), and the tests
+/// of a repository that keeps them under a folder named `test`, with
+/// their fixtures; a file a program ships from under `tests` isn't,
+/// nor the rules core hands other repositories from there, nor a
+/// `README.md` a measure reads. A file a change moved is two, the path
+/// it left and the one it took (see `git::merged`), so a change that
+/// only moves five reads ten wide.
 /// A file that keeps its tests beside its
 /// code is behaviour whichever of the two a change touched: what was
 /// changed inside a file isn't read.
@@ -192,27 +221,39 @@ pub fn behaves(path: &str) -> bool {
     let program = PROGRAMS.contains(&extension);
     let script = SCRIPTS.contains(&extension);
     let marked = dotted.rev().nth(1);
-    let tests = folders.any(|folder| match folder {
-        "tests" | "__tests__" => true,
-        "test" => program,
-        _ => false,
-    }) || (program && matches!(stem, "tests" | "test"))
+    let tests = folders.any(|folder| matches!(folder, "tests" | "__tests__" | "__snapshots__"))
+        || (program && stem == "tests")
         || name.ends_with("_test.go")
         || (script && matches!(marked, Some("test" | "spec")));
     // The three bytes of its `.md`, in whatever case, end its name.
     let whole = name.get(..name.len().saturating_sub(3)).unwrap_or(name);
     let note = extension == "md" && (whole.eq_ignore_ascii_case(README) || NOTES.contains(&whole));
-    !tests && !note && extension != "lock"
+    let lock = extension == "lock" || LOCKS.contains(&name);
+    !tests && !note && !lock
 }
+
+/// The locks a tool writes under a name that doesn't end in `.lock`,
+/// each by its whole name: a bump that moved one alone was read as a
+/// change of behaviour one file wide, so a day of them read as a
+/// design grown narrow.
+const LOCKS: [&str; 4] = [
+    ".terraform.lock.hcl",
+    "package-lock.json",
+    "pnpm-lock.yaml",
+    "go.sum",
+];
 
 /// The extensions a `.test.` or `.spec.` before them marks a test by.
 const SCRIPTS: [&str; 6] = ["ts", "tsx", "js", "jsx", "mjs", "cjs"];
 
-/// The extensions of a program's own files, which a folder or a file
-/// named `test` holds tests in: under any other, `test` may name an
-/// environment.
-const PROGRAMS: [&str; 15] = [
-    "rs", "go", "py", "rb", "sh", "java", "kt", "c", "h", "ts", "tsx", "js", "jsx", "mjs", "cjs",
+/// The extensions of a program's own files, which one named `tests`
+/// before its dot holds tests in: under any other, as `tests.toml`,
+/// the name says what the file is about. They are those `measure`
+/// reads as code, with `java`, `kt` and `jsx`, less `tf`, `nix` and
+/// `qml`, where a file named `tests` is as likely settings as tests.
+const PROGRAMS: [&str; 19] = [
+    "rs", "go", "py", "rb", "sh", "bash", "lua", "java", "kt", "c", "cc", "cpp", "h", "ts", "tsx",
+    "js", "jsx", "mjs", "cjs",
 ];
 
 /// A folder's own note, before `.md`, which is written in any case.
@@ -264,7 +305,7 @@ pub fn files_per_change(
     merged: &[Merged],
     since: i64,
     week: impl FnOnce() -> Result<Vec<Merged>, String>,
-) -> Result<Option<(f64, Vec<String>)>, String> {
+) -> Result<Option<(f64, Vec<Named>)>, String> {
     let behaving = |change: &&Merged| reach(change) > 0;
     let day: Vec<&Merged> = merged
         .iter()
@@ -290,7 +331,7 @@ pub fn files_per_change(
 
 /// The day's median minutes from first edit to merge, and each change
 /// with its minutes, slowest first; none when nothing merged.
-pub fn edit_to_merge(merged: &[Merged]) -> Option<(f64, Vec<String>)> {
+pub fn edit_to_merge(merged: &[Merged]) -> Option<(f64, Vec<Named>)> {
     let all: Vec<&Merged> = merged.iter().collect();
     ranked(
         &all,
@@ -301,12 +342,13 @@ pub fn edit_to_merge(merged: &[Merged]) -> Option<(f64, Vec<String>)> {
 
 /// The median of what `measure` gives each of `merged`, and each change
 /// with its own as `said` says it, most first; none when there are
-/// none, as when nothing merged.
+/// none, as when nothing merged. Each is placed by its files of
+/// behaviour, or by all it touched where it has none.
 fn ranked(
     merged: &[&Merged],
     measure: impl Fn(&Merged) -> f64,
     said: impl Fn(&Merged, f64) -> String,
-) -> Option<(f64, Vec<String>)> {
+) -> Option<(f64, Vec<Named>)> {
     let mut each: Vec<(f64, &Merged)> = merged
         .iter()
         .map(|change| (measure(change), *change))
@@ -322,7 +364,17 @@ fn ranked(
         .iter()
         .map(|(figure, change)| {
             let short = change.merge.get(..12).unwrap_or(&change.merge);
-            format!("{short} {}: {}", change.title, said(change, *figure))
+            let behaving = || change.files.iter().filter(|file| behaves(file));
+            let files: Vec<String> = if behaving().next().is_some() {
+                behaving().cloned().collect()
+            } else {
+                change.files.clone()
+            };
+            Named {
+                entry: format!("{short} {}: {}", change.title, said(change, *figure)),
+                own: Some(*figure),
+                files,
+            }
         })
         .collect();
     Some((median, named))
