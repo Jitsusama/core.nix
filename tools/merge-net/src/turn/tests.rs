@@ -49,10 +49,10 @@ fn a_change_to_a_crate_reading_an_earlier_gates_crate_waits_behind_it() {
     // change to a crate reading the kit merged during its run, sharing
     // no file with it, so nothing held that change back.
     let crates = Crates::of(
-        "c:modules/terminal-kit/Cargo.toml:1:[package]\n\
-         c:modules/cadence/Cargo.toml:1:[package]\n\
-         c:modules/cadence/Cargo.toml:14:terminal-kit = { path = \"../terminal-kit\" }\n\
-         c:modules/sun/Cargo.toml:1:[package]\n",
+        "c:modules/terminal-kit/Cargo.toml\x001\x00[package]\n\
+         c:modules/cadence/Cargo.toml\x001\x00[package]\n\
+         c:modules/cadence/Cargo.toml\x0014\x00terminal-kit = { path = \"../terminal-kit\" }\n\
+         c:modules/sun/Cargo.toml\x001\x00[package]\n",
     );
     let theirs = owned(&["modules/terminal-kit/src/lib.rs"]);
     let ours = owned(&["modules/cadence/src/hour.rs", "modules/sun/src/main.rs"]);
