@@ -142,6 +142,14 @@ pub enum Request {
         address: String,
         /// What is said, as the launcher writes it.
         steer: serde_json::Value,
+        /// Whether the end of a link says it for the person, as the
+        /// tell of a carry that end runs: the link's key proved the
+        /// other end the machine that made this one, and that
+        /// machine's node said it checked the person asked. A link's
+        /// end alone says it, and it is to be believed of no other
+        /// asker.
+        #[serde(skip)]
+        proven: bool,
     },
     /// End the session held as `held` for good, on the machine holding
     /// it: here, or through the link reaching that machine. Only the
@@ -589,6 +597,11 @@ pub struct Taking {
     /// would free it. Only words: the start itself is held to that line.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ordered: bool,
+    /// Whether the end of a link asks it for the person, of a carry
+    /// that end runs, as [`Request::Steer`]'s `proven` says of its
+    /// tell.
+    #[serde(skip)]
+    pub proven: bool,
 }
 
 /// New work to start a session on: the session's first words come from
@@ -1259,6 +1272,53 @@ mod tests {
             serde_json::from_str::<Run>(&written).expect("it reads back"),
             proven
         );
+    }
+
+    // KP0L6A's 45a01eb2, 6 December 2026: a carry the machine that
+    // made a room asks of it for the person was refused by the room's
+    // node, where no person works, before any session was told, since
+    // nothing said what the link's end had proved of who asked.
+    #[test]
+    fn a_steer_and_a_carrys_takes_say_a_link_proved_them_only_where_one_did() {
+        let steer = |proven| Request::Steer {
+            address: "@20KSI7".to_owned(),
+            steer: serde_json::json!({"act": "carry", "from": "person"}),
+            proven,
+        };
+        let takes = |proven| {
+            Request::Takes(Taking {
+                starts: Vec::new(),
+                ordered: false,
+                proven,
+            })
+        };
+        for (kind, said) in [
+            ("Steer", &steer as &dyn Fn(bool) -> Request),
+            ("Takes", &takes),
+        ] {
+            let unproven = serde_json::to_value(said(false)).expect("it writes");
+            assert_eq!(
+                unproven[kind].get("proven"),
+                None,
+                "{kind}: one no link proved leaves it out, as nodes before it wrote one"
+            );
+            assert_eq!(
+                serde_json::from_value::<Request>(unproven).expect("it reads back"),
+                said(false),
+                "{kind}: and one that leaves it out reads as proven by no link"
+            );
+            let proven = serde_json::to_value(said(true)).expect("it writes");
+            assert_eq!(
+                proven[kind]["proven"],
+                serde_json::json!(true),
+                "{kind}: one a link's end proved says so"
+            );
+            assert_eq!(
+                serde_json::from_value::<Request>(proven).expect("it reads back"),
+                said(true),
+                "{kind}: and reads back as said"
+            );
+        }
     }
 
     #[test]
