@@ -1472,6 +1472,7 @@ async fn run_paced(
             .as_ref()
             .is_some_and(|starting| starting.relays)
             .then(HashSet::new),
+        linked: stubs::Linked::default(),
         stubs_lapse: None,
         untold: HashSet::new(),
         light: HashSet::new(),
@@ -3323,6 +3324,8 @@ struct End<S: Store> {
     /// none where this end's node is another's worker, so tells no link
     /// of the sessions living through its others ([`stubs`]).
     unstubbed: Option<HashSet<String>>,
+    /// The machines each end links itself, as it said with its machine.
+    linked: stubs::Linked,
     /// When the first stub the other end holds of a session no link
     /// carries now stops standing ([`stubs::Told::lapses`]), if it
     /// holds any: the look after it sends presence anew, which ends it
@@ -3875,7 +3878,13 @@ impl<S: Store> End<S> {
                 store::NOTED_WITHIN / 60_000
             );
         }
-        let living = self.living().await?.into_keys().collect();
+        let (reading, living, ()) = self.read_living(|_| ()).await?;
+        // Read before this end's machine is first said, so that says
+        // them, and they are said again only as they move.
+        if self.unstubbed.is_none() {
+            self.linked.here = stubs::linked(&reading.presences, &self.other);
+        }
+        let living = living.into_keys().collect();
         let (living, left) = shortest_that_fit(living, LIVING_LARGEST);
         // Of ids counted as long the first were the ones named, so
         // the first left is the earliest of the shortest left: from
@@ -7481,10 +7490,17 @@ impl<S: Store> End<S> {
     ) -> io::Result<()> {
         let (few, waited) = (self.homed.tells_few(), self.waits_on_a_word());
         let few = (few, self.most_between_workers());
-        self.keep_machine(said);
+        let relinked = self.keep_machine(said);
         self.keep_few()?;
         self.follow_awaited();
-        self.retell(few, waited, writing).await
+        self.retell(few, waited, writing).await?;
+        // The stubs told it are chosen anew at once: one of a machine
+        // it links now ends there, and one of a machine it links no
+        // longer is told, rather than at the next change in presence.
+        if relinked && self.unstubbed.is_some() {
+            return self.send_presence(writing).await;
+        }
+        Ok(())
     }
 
     /// Follows the talks the other end asked to while what it asks was
@@ -7510,15 +7526,28 @@ impl<S: Store> End<S> {
     /// this link carries it, whatever it claims. A worker is withheld the
     /// quests above those shared with it, and so is a machine that declares
     /// nothing of itself, as a node does for a while as it restarts, even
-    /// while what it last declared stands in for nothing.
-    fn keep_machine(&mut self, mut said: Machine) {
+    /// while what it last declared stands in for nothing. Answers
+    /// whether the machines it says it links itself moved, as kept
+    /// ([`stubs::links_heard`]).
+    fn keep_machine(&mut self, mut said: Machine) -> bool {
         if said.name != self.other {
             self.kept(
                 &said.name,
                 Err(refusal(format!("{} spoke for another machine", self.other))),
             );
-            return;
+            return false;
         }
+        let dropped = stubs::links_heard(&mut said.links);
+        if dropped > 0 && !std::mem::replace(&mut self.linked.dropped, true) {
+            said!(
+                "{} says it links {dropped} machines that aren't kept: {} are, each by a                  machine's name",
+                self.other,
+                stubs::MOST
+            );
+        }
+        let links: BTreeSet<String> = said.links.iter().cloned().collect();
+        let relinked = links != self.linked.there;
+        self.linked.there = links;
         said.state = Readiness::Ready;
         // Stopped is said by this node's way in to it, never by the
         // machine, and a link up says it isn't.
@@ -7556,6 +7585,7 @@ impl<S: Store> End<S> {
             .as_ref()
             .and_then(|declared| declared.leaves_at);
         self.kept(&said.name, self.store.put_machine(&said));
+        relinked
     }
 
     /// Whether this end carries no quest with the other as it hears
@@ -7686,7 +7716,42 @@ impl<S: Store> End<S> {
             .declared
             .as_ref()
             .and_then(|declared| declared.leaves_at);
-        send(writing, &Frame::Machine(Box::new(machine))).await
+        machine.links.clone_from(&self.linked.here);
+        let said = Frame::Machine(Box::new(machine));
+        send(writing, &said).await?;
+        // Kept only by an end that says which machines it links, to
+        // say again as they move ([`Self::relink`]).
+        if let (Frame::Machine(machine), None) = (said, &self.unstubbed) {
+            self.linked.said = Some(machine);
+        }
+        Ok(())
+    }
+
+    /// Says this end's machine again, as last said, where the machines
+    /// that tell it their sessions themselves moved in `reading`
+    /// ([`stubs::linked`]): the next minute's keep would say it, and
+    /// until then a node that tells stubs told this one of a machine
+    /// it links, or none of one it links no longer. An end whose node
+    /// tells stubs itself says none, and one that has yet to say its
+    /// machine says them with it.
+    async fn relink(
+        &mut self,
+        reading: &Reading,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        if self.unstubbed.is_some() {
+            return Ok(());
+        }
+        let links = stubs::linked(&reading.presences, &self.other);
+        if links == self.linked.here {
+            return Ok(());
+        }
+        self.linked.here = links;
+        let Some(machine) = self.linked.said.as_mut() else {
+            return Ok(());
+        };
+        machine.links.clone_from(&self.linked.here);
+        send(writing, &Frame::Machine(machine.clone())).await
     }
 
     /// Offers the other end whatever it still lacks, then says again that
@@ -8242,6 +8307,7 @@ impl<S: Store> End<S> {
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         let (reading, mut living, carried) = self.read_living(Store::carried_leases).await?;
+        self.relink(&reading, writing).await?;
         let interest = self
             .worker
             .then(|| interest::Interest::of(&reading, &self.other));
@@ -8533,10 +8599,14 @@ impl<S: Store> End<S> {
         if self.unstubbed.is_none() {
             return HashSet::new();
         }
+        let there = stubs::There {
+            name: &self.other,
+            worker: self.worker,
+            links: &self.linked.there,
+        };
         let told = stubs::told_of(
             reading,
-            &self.other,
-            self.worker,
+            there,
             |machine| self.store.is_worker(machine),
             |session| self.sent.contains_key(session),
             |machine| self.store.admitted_at(machine),
