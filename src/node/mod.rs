@@ -21388,6 +21388,16 @@ mod tests {
         ItsMaker,
         /// Nothing says which machine made this one.
         NoMaker,
+        /// What says which machine made this one can't be read.
+        MakerUnread,
+        /// Kestrel is kept as this one's maker on its own first word,
+        /// which a room beside may say before the maker does.
+        MakerSaidFirst,
+        /// Wren has yet to say what it declares, though another
+        /// machine kept here, gull, declares itself a worker.
+        Undeclared,
+        /// No link over this way has said yet that it reaches wren.
+        Unnamed,
         /// This machine declares itself no worker.
         LastingHere,
         /// Wren said it declares itself no worker.
@@ -21454,8 +21464,13 @@ mod tests {
         fs::write(dir.join("wren").join("declared.json"), written)
             .expect("what wren declares is written");
         let mut kept = fenced("wren", &[]);
-        kept.declared = Some(said);
+        kept.declared = (wren != Wren::Undeclared).then_some(said);
         near.put_machine(&kept).expect("wren is kept");
+        if wren == Wren::Undeclared {
+            let mut gull = fenced("gull", &[]);
+            gull.declared = Some(declares(true));
+            near.put_machine(&gull).expect("gull is kept");
+        }
         near.mark_worker("wren", wren == Wren::ItsWorker);
         let shares = Places {
             quests: dir.join("quests"),
@@ -21467,12 +21482,18 @@ mod tests {
             fs::create_dir_all(folder).expect("the room's folders are made");
         }
         let maker = match wren {
-            Wren::NoMaker => None,
+            Wren::NoMaker | Wren::MakerUnread => None,
             Wren::ItsMaker => Some("wren"),
             _ => Some("kestrel"),
         };
         if let Some(maker) = maker {
             fs::write(shares.state.join("made-by"), maker).expect("its maker is kept");
+        }
+        if wren == Wren::MakerUnread {
+            fs::create_dir(shares.state.join("made-by")).expect("a folder stands for it");
+        }
+        if wren == Wren::MakerSaidFirst {
+            fs::write(shares.state.join("said-made-by"), "kestrel").expect("its mark is kept");
         }
         let mut own = fenced(here, &[]);
         own.declared = Some(declares(wren != Wren::LastingHere));
@@ -21490,7 +21511,12 @@ mod tests {
             machine: here.to_owned(),
         };
         let keeping = tokio::spawn(keep_linked(
-            Arc::new(WayToWren::over(dir, &far, ("the way", true), &dialled)),
+            Arc::new(WayToWren::over(
+                dir,
+                &far,
+                ("the way", wren != Wren::Unnamed),
+                &dialled,
+            )),
             near.clone(),
             membership,
             (Some(shares), starting, Refusals::default()),
@@ -21516,8 +21542,10 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         // Wrentit sorts after wren, whose own dial of it stands.
         let mut room = room_beside(dir.path(), "wrentit", Wren::Beside);
+        // Not a whole minute's count, so looks a minute apart would
+        // come too late for what follows.
         assert_eq!(
-            room.dialled_within(Duration::from_secs(600)).await,
+            room.dialled_within(Duration::from_millis(600_500)).await,
             0,
             "wren's own dial carries it here, so wren isn't dialled"
         );
@@ -21563,8 +21591,12 @@ mod tests {
             Wren::ItsWorker,
             Wren::ItsMaker,
             Wren::NoMaker,
+            Wren::MakerUnread,
+            Wren::MakerSaidFirst,
             Wren::LastingHere,
             Wren::Lasting,
+            Wren::Undeclared,
+            Wren::Unnamed,
         ] {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let mut room = room_beside(dir.path(), "wrentit", wren);
@@ -21574,6 +21606,29 @@ mod tests {
                 "{wren:?}: wren is dialled at once, though its claim here is held"
             );
         }
+    }
+
+    // A claim that can't be looked at rests nothing, at the first look
+    // or at a later one: the dial's own link says what failed, as ever.
+    #[tokio::test(start_paused = true)]
+    async fn a_claim_that_cant_be_looked_at_rests_nothing_and_ends_a_rest() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut room = room_beside(dir.path(), "wrentit", Wren::Beside);
+        assert_eq!(room.dialled_within(Duration::from_secs(60)).await, 0);
+        room.near.fail_claims(true);
+        assert_eq!(
+            room.dialled_within(Duration::from_millis(1500)).await,
+            1,
+            "a look that fails ends the rest within a second"
+        );
+        drop(room);
+        let mut room = room_beside(dir.path(), "wrentit", Wren::Beside);
+        room.near.fail_claims(true);
+        assert_eq!(
+            room.dialled_within(Duration::from_millis(500)).await,
+            1,
+            "and a first look that fails rests nothing"
+        );
     }
 
     // The swap the rest leaves: the dial a room made while the other's
@@ -21590,9 +21645,12 @@ mod tests {
             0,
             "taken over by wren's own dial, this room rests on it and dials no more"
         );
-        assert!(
-            !room.near.claimed_here().is_empty() && room.theirs.is_some(),
-            "wren's dial carries it"
+        // It rests and hasn't stopped: wren's dial drops once more.
+        room.theirs = None;
+        assert_eq!(
+            room.dialled_within(Duration::from_millis(1500)).await,
+            1,
+            "and dials within a second of wren's link dropping again"
         );
     }
 
