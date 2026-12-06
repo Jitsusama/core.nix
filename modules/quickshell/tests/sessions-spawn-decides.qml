@@ -123,11 +123,26 @@ ShellRoot {
         }
         Expect.expect("the sessions' kitty's pid is known, so its windows are judged by it",
             Sessions.sessionsKittyPid === "4242", Sessions.sessionsKittyPid);
+        // An id whose own toString is no function is left out, never asked
+        // for its text, so it can't throw and lose the hand-over.
+        const shaped = Sessions.handedOver('[{"id":{"toString":0},"cwd":"/tmp"}]');
+        Expect.expect("an id shaped to throw as text is only left out",
+            shaped === "refused: no session with an id and a folder", shaped);
+        // A name from outside that isn't a viewer's whole is let be, so
+        // its words are never said and nothing is kept for it.
+        const caused = JSON.stringify(Sessions.causedAsks);
+        Sessions.untaken("pi-hosted.x\nsessions: forged", String(Date.now()), "refused");
+        Sessions.untaken("pi-hosted.a.b", String(Date.now()), "refused");
+        Expect.expect("a give-up for a name no viewer carries is let be",
+            JSON.stringify(Sessions.causedAsks) === caused, JSON.stringify(Sessions.causedAsks));
         root.handedAt = Date.now();
+        // Handed among the others, one shaped to throw and one with a yes
+        // or no for an id are left out, and the rest are all taken.
         const taken = Sessions.handedOver(JSON.stringify({ sessions: [one("s-saved", false),
+            { id: JSON.parse('{"toString":0}'), cwd: "/tmp" }, { id: true, cwd: "/tmp" },
             one("s-hosted", true), one("s-stayed", true), one("s-broken", true),
             one("s-slow", true), one("s-hosted", true)] }));
-        Expect.expect("all of them are taken", taken === "taken", taken);
+        Expect.expect("the rest are all taken", taken === "taken 6 of 8", taken);
         // Marked as its decider is asked, the second of the hosted one is
         // left alone, so it's never begun twice, in a host or a window; its
         // decider's asks are counted once all of them have answered.
@@ -205,6 +220,17 @@ ShellRoot {
         Sessions.reopen({ id: "s-flagged", cwd: root.folder, model: "-e" }, () => {});
         Sessions.reopen({ id: "s-shelled", cwd: root.folder, model: "m; touch x" }, () => {});
         Sessions.reopen({ id: "s-after", cwd: root.folder }, () => {});
+        // A resume of an id that's no text goes on as its JSON, so nothing
+        // after asks its own toString.
+        let resumeThrew = null;
+        try {
+            Sessions.resume(JSON.parse('{"toString":0}'), "QEST-X", root.folder, () => {});
+        } catch (error) {
+            resumeThrew = error.message;
+        }
+        Expect.expect("a resume of an id that's no text is taken as its JSON",
+            resumeThrew === null && Sessions.beginning.includes('{"toString":0}'),
+            `${resumeThrew} ${JSON.stringify(Sessions.beginning)}`);
         Expect.expect("begun moments ago, a row's Reopen and a resume are said left alone",
             JSON.stringify(root.leftBegun.slice(2))
                 === '["s-saved reopened","s-saved resumed"]',

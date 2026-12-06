@@ -291,8 +291,8 @@ Singleton {
     // every session unheld, which is said as it's read rather than silently.
     onRealmChanged: {
         if (realm !== "" && !holds)
-            console.log(`sessions: the realm file says "${realm}", which names no realm, `
-                + "so sessions start unheld");
+            console.log(`sessions: the realm file says ${Viewers.wordsSaid(realm, wordsShown)}, `
+                + "which names no realm, so sessions start unheld");
     }
     // One run unheld isn't told its window's app id, which every program
     // it starts would inherit, as a session it spawns would, and say as
@@ -336,12 +336,14 @@ Singleton {
     // may be named anything; an orchestrator's id comes from its quest's
     // record as written. Any other names no session of pi's, so it goes
     // as one with no session file does: started afresh in its folder, or
-    // for `kept`, told as gone.
+    // for `kept`, told as gone; one that's no text goes on as its JSON, so
+    // nothing after asks its own toString.
     function resume(id, quest, folder, gone, kept) {
         if (!Reopening.plainId(id)) {
             console.info(`sessions: ${Viewers.wordsSaid(id, wordsShown)} is no `
                 + "plain word, so it's resumed as one with no session file");
-            resumed({ id: id, quest: quest, folder: folder, gone: gone, kept: kept ?? null }, "");
+            resumed({ id: Viewers.asText(id), quest: quest,
+                folder: folder, gone: gone, kept: kept ?? null }, "");
             return;
         }
         resuming = resuming.concat([{ id: id, quest: quest, folder: folder, gone: gone,
@@ -470,7 +472,7 @@ Singleton {
     // How much of a folder, or a decider's last words, a journal line shows:
     // more, since those are what a reader goes to look in or acts on, and a
     // tree's folder passes 80 as a matter of course.
-    readonly property int wholeShown: 512
+    readonly property int folderShown: 512
     // Whether `id` may be said in a shell's words, as reopened and
     // reopenedHeld say it, whoever asks: a Recent row's comes as its
     // presence wrote it, with no rule held to it. One that may not is
@@ -579,8 +581,8 @@ Singleton {
             return "begun";
         }
         if (may === "waits") {
-            console.info(`sessions: ${id} asked for again as its folder is looked for, `
-                + "so it waits for that look");
+            console.info(`sessions: ${Viewers.idSaid(id, wordsShown)} asked for again as its `
+                + "folder is looked for, so it waits for that look");
             lookFor([], again);
             return "waits";
         }
@@ -591,8 +593,8 @@ Singleton {
         root.beginning = root.beginning.filter(one => one !== id);
     }
     function leftAlone(id, done) {
-        console.info(`sessions: ${id} not ${done}, since it was begun moments ago `
-            + "and hasn't said it runs");
+        console.info(`sessions: ${Viewers.idSaid(id, wordsShown)} not ${done}, `
+            + "since it was begun moments ago and hasn't said it runs");
         root.leftBegun(id, done);
     }
 
@@ -758,7 +760,8 @@ Singleton {
         }
         const said = Viewers.rowSaid(lost.id, reopenRows[lost.id]);
         if (named === "") {
-            console.info(`sessions: ${lost.id} not viewed, since no app id could carry its id`);
+            console.info(`sessions: ${Viewers.idSaid(lost.id, wordsShown)} not viewed, since `
+                + "no app id could carry its id");
             unhosted(said, "unnamed");
             return;
         }
@@ -815,7 +818,8 @@ Singleton {
     // both windows once it catches up.
     function heldBack(id, named, said) {
         if (stillHeld(named)) {
-            console.info(`sessions: ${id} not asked for again, since the kitty that didn't `
+            console.info(`sessions: ${Viewers.idSaid(id, wordsShown)} not asked for again, `
+                + "since the kitty that didn't "
                 + "answer for it may yet draw it");
             goingTo = { app: named, at: Date.now(), from: Niri.focused };
             stillSaid = Object.assign({}, stillSaid,
@@ -825,7 +829,8 @@ Singleton {
         }
         if (!viewerComing(named))
             return false;
-        console.info(`sessions: ${id} not viewed again, since its viewer is asked for already`);
+        console.info(`sessions: ${Viewers.idSaid(id, wordsShown)} not viewed again, since its `
+            + "viewer is asked for already");
         goingTo = { app: named, at: Date.now(), from: Niri.focused };
         pressedFor = Object.assign({}, pressedFor, { [named]: said });
         unhosted(said, said?.startedInHost ? "startedOpening" : "opening");
@@ -1165,6 +1170,7 @@ Singleton {
                 root.openedForWalk(reopening, entry.id);
             reopening.behind.push({ entry, waiting });
             root.besideKept(entry.id, waiting.kept);
+            root.landingLeft(reopening);
             reopening.waiting = null;
             reopenPatience.stop();
             reopenSoon();
@@ -1199,6 +1205,7 @@ Singleton {
             return;
         }
         root.besideKept(entry.id, waiting.kept);
+        root.landingLeft(reopening);
         reopening.waiting = null;
         reopenPatience.stop();
         reopenSoon();
@@ -1530,11 +1537,19 @@ Singleton {
             const now = id => String(id) === String(Niri.current);
             const asked = (going?.focusing ?? []).findIndex(now);
             const alone = root.focusingAlone.findIndex(now);
+            // An ask of the window the keys are in moves nothing, so niri
+            // tells nothing for it: those straight after the one carried
+            // out are spent with it.
+            const aloneLeft = alone < 0 ? []
+                : root.pastRepeats(root.focusingAlone.slice(alone + 1));
             if (going) {
                 // One asked with no walk running was asked before any of
-                // the walk's, so carrying it out passes none of them.
-                going.focusing = asked >= 0 ? going.focusing.slice(asked + 1)
-                    : alone >= 0 ? going.focusing : [];
+                // the walk's, so carrying it out passes none of them, even
+                // where the walk asked the same window since: niri carries
+                // the first ask out first.
+                going.focusing = alone >= 0
+                    ? aloneLeft.length === 0 ? root.pastRepeats(going.focusing) : going.focusing
+                    : asked >= 0 ? root.pastRepeats(going.focusing.slice(asked + 1)) : [];
                 going.unlisted = null;
                 // Back where he began, by his move or a give-back niri
                 // carried out, every focus asked before is spent: only
@@ -1544,7 +1559,7 @@ Singleton {
                         .filter(id => going.focusing.some(one => String(one) === String(id)));
             }
             if (root.focusingAlone.length > 0)
-                root.focusingAlone = alone < 0 ? [] : root.focusingAlone.slice(alone + 1);
+                root.focusingAlone = aloneLeft;
             // The walk's end focused a window: once niri carries it out,
             // the keys are left there (reopenDone).
             const once = root.leftWhenFocused;
@@ -1570,6 +1585,14 @@ Singleton {
             // may still be his, as it was before there were landings.
             if ((ended || asked >= 0 || alone >= 0) && going)
                 root.askCarriedOut(going);
+            // A focus in neither list, nor the last walk's end, ends them,
+            // and with them what a landing waits on before its own asks: a
+            // landing told while they were to come is said, as it's over.
+            else if (going?.waiting?.landsOn) {
+                going.waiting.landsOn.before = [];
+                if (going.waiting.landsOn.told === true)
+                    root.landingTold(going, going.waiting.landsOn.how, true);
+            }
             if (asked >= 0 || alone >= 0)
                 return;
             // The walk's own focus of a place, as niri tells it, is none of
@@ -1593,9 +1616,10 @@ Singleton {
         // keys do.
         function onRevisionChanged() {
             const going = root.reopening;
+            if (!going || (going.waiting?.landsOn ?? null) === null)
+                return;
             const keys = Niri.focused ?? Niri.workspace()?.active_window_id ?? null;
-            if (going && keys === null
-                && root.walksLanding(going) === "last")
+            if (keys === null && root.walksLanding(going) === "last")
                 root.landingTold(going, "niri told its empty workspace", true);
         }
     }
@@ -1612,9 +1636,8 @@ Singleton {
         const now = id => String(id) === String(Niri.current);
         const before = (on.before ?? []).findIndex(now);
         if (before >= 0) {
-            on.before = on.before.slice(before + 1);
+            on.before = root.pastRepeats(on.before.slice(before + 1));
             on.told = root.landingAt(on) === "last";
-            on.said = on.said === true && on.told;
         } else if (on.told !== true && root.landingAt(on) === "last") {
             on.told = true;
         }
@@ -1625,16 +1648,45 @@ Singleton {
     // landing that took his move from one spent before the walk's own.
     // Told by niri carrying out its own asks, or one after them, every ask
     // before them is `spent` too, so none of them carried out later can
-    // open it again.
+    // open it again. Told while asks before it are still to come, it may
+    // open again as they move the keys, so it's said only once none are,
+    // and the cases hear it (placeFocused).
+    // Until then it keeps how it was told, to say as those asks end.
+    signal placeFocused(string id, string how)
     function landingTold(going, how, spent) {
         const on = going.waiting.landsOn;
         on.told = true;
+        on.how = how;
         if (spent)
             on.before = [];
-        if (on.said === true)
+        if (on.said === true || on.before.length > 0)
             return;
         on.said = true;
-        console.info(`sessions: ${going.waiting.id}'s place focused, ${how}`);
+        root.landingSaid(going.waiting.id, how);
+    }
+    // A landing told but not yet said as its wait ends, said now, as an
+    // ask before it niri never told (its window closed on the way) would
+    // otherwise leave it unsaid; the line says it was said late.
+    function landingLeft(going) {
+        const on = going?.waiting?.landsOn ?? null;
+        if (on === null || on.told !== true || on.said === true)
+            return;
+        on.said = true;
+        root.landingSaid(going.waiting.id, `${on.how}, said as its wait ended`);
+    }
+    // The one saying of how session `id`'s landing ended, from here or as
+    // reopenNext asks it, so the cases hear the line the journal gets.
+    function landingSaid(id, how) {
+        console.info(`sessions: ${Viewers.idSaid(id, root.wordsShown)}'s place focused, ${how}`);
+        root.placeFocused(String(id), how);
+    }
+    // A list of asks past those of the window the keys are in, which
+    // niri carries out by moving nothing and telling nothing.
+    function pastRepeats(asks) {
+        if (!Array.isArray(asks))
+            return asks;
+        const first = asks.findIndex(id => String(id) !== String(Niri.current));
+        return first < 0 ? [] : asks.slice(first);
     }
     // Where Joel goes while a walk can't take it from its joins and its
     // settling, as one kept idle, one begun in the window the last left the
@@ -1696,7 +1748,8 @@ Singleton {
         const window = Niri.current === null ? null : Niri.windows[Niri.current] ?? null;
         const space = Niri.current === null ? Niri.workspace()
             : window !== null ? Niri.workspace(window.workspace_id) : null;
-        if (!space || space.output !== on.output || space.idx !== root.landingIdx(on))
+        if (!space || !(on.outputs ?? [on.output]).includes(space.output)
+            || space.idx !== root.landingIdx(on, space.output))
             return null;
         if (window === null)
             return "last";
@@ -1714,9 +1767,9 @@ Singleton {
     // empty one niri keeps there. Read from the workspaces as niri tells
     // the focus, not as it was asked, since a screen just gone may still be
     // moving its workspaces onto this one then.
-    function landingIdx(on) {
+    function landingIdx(on, output) {
         const listed = Object.values(Niri.workspaces)
-            .filter(one => one.output === on.output && Number.isInteger(one.idx))
+            .filter(one => one.output === (output ?? on.output) && Number.isInteger(one.idx))
             .map(one => one.idx);
         return listed.length === 0 ? null : Math.min(on.workspace, Math.max(...listed));
     }
@@ -1728,18 +1781,38 @@ Singleton {
     // (askCarriedOut): those asked with no walk running first, then the
     // walk's, a window asked twice kept twice. The last walk's end is
     // asked into one of those lists (reopenDone), so it's added only where
-    // neither holds it. Null with no screen in use known.
+    // neither holds it. niri focuses the number on the screen the keys are
+    // on as it comes to the landing's asks: the one in use, or one of
+    // those asks', where niri lists that window, since niri carries out
+    // the last it can and finds nothing to do for one closed since or one
+    // whose window has the keys, so it may land on any of them. Those are
+    // left out of the asks it waits on, as niri tells nothing for them: one
+    // niri no longer lists, and one at the head for the window the keys are
+    // in (pastRepeats), so one told as asked behind them is said at once.
+    // A null ask, an empty workspace's (comeHome), is kept, as niri carries
+    // it out by taking the keys nowhere.
+    // Null with no screen in use known.
     function landsOnFor(workspace, going) {
         const output = Niri.workspace()?.output ?? null;
         if (output === null)
             return null;
         const asked = root.focusingAlone.concat(going?.focusing ?? []);
         const end = root.leftWhenFocused?.to ?? null;
-        const before = end === null || asked.some(id => String(id) === String(end)) ? asked
-            : asked.concat([end]);
-        const on = { output, workspace, before, told: false };
+        const before = root.pastRepeats((end === null
+            || asked.some(id => String(id) === String(end)) ? asked : asked.concat([end]))
+            .filter(id => id === null || Niri.windows[id] !== undefined));
+        const outputs = [output];
+        for (const id of before) {
+            const window = id === null ? undefined : Niri.windows[id];
+            const there = window === undefined ? null
+                : Niri.workspace(window.workspace_id)?.output ?? null;
+            if (there !== null && !outputs.includes(there))
+                outputs.push(there);
+        }
+        const on = { output, outputs, workspace, before, told: false };
         on.told = root.landingAt(on) === "last";
-        on.said = on.told;
+        on.how = "the keys there already";
+        on.said = on.told && before.length === 0;
         return on;
     }
     // A session Joel asked for by itself, opened in time or late, is where
@@ -2472,21 +2545,18 @@ Singleton {
             : Array.isArray(read?.sessions) ? read.sessions : null;
         if (listed === null)
             return "refused: not a list of sessions";
+        // An id is taken as text without its own toString (handedId), so
+        // one shaped to throw there is only left out.
         const whole = one => one !== null && typeof one === "object"
-            && Reopening.plainId(String(one.id ?? ""))
+            && Reopening.plainId(Viewers.handedId(one.id))
             && typeof one.cwd === "string" && one.cwd.startsWith("/");
         // Those left out are said in one line, with what the first gave
         // for what it fell short in, since the answer only counts them.
         const left = listed.filter(one => !whole(one));
-        if (left.length > 0) {
-            const plain = Reopening.plainId(String(left[0]?.id ?? ""));
-            const gave = (plain ? left[0]?.cwd : left[0]?.id) ?? null;
-            console.info(`sessions: ${left.length} of ${listed.length} handed over are left out, `
-                + `the first as its ${plain ? "folder is no whole path" : "id is no plain word"}: `
-                + (gave === null ? "none" : Viewers.wordsSaid(gave, wholeShown)));
-        }
+        if (left.length > 0)
+            console.info(Viewers.leftOutSaid(left, listed.length, folderShown));
         const given = listed.filter(whole)
-            .map(one => ({ id: String(one.id), cwd: one.cwd, fresh: one.fresh === true,
+            .map(one => ({ id: Viewers.handedId(one.id), cwd: one.cwd, fresh: one.fresh === true,
                 quest: typeof one.quest === "string" ? one.quest : "",
                 from: typeof one.from === "string" ? one.from : "",
                 // Who orchestrates it and its title, as its record will say
@@ -2512,7 +2582,7 @@ Singleton {
         console.info(`sessions: reopening ${given.length} handed over`);
         // The folder quoted, so a line break in it can't forge a line.
         const gone = (one, cwd) => console.info(`sessions: ${one.id} not reopened, `
-            + `since its folder, ${Viewers.wordsSaid(cwd, wholeShown)}, is gone`);
+            + `since its folder, ${Viewers.wordsSaid(cwd, folderShown)}, is gone`);
         const now = given.filter(one => !one.fresh);
         if (now.length > 0)
             reopenAll(now, gone);
@@ -2611,8 +2681,7 @@ Singleton {
                     // Its host runs it, so a window here would begin a
                     // second pi on its quest; with no viewer it can name
                     // and attach, it's said started, not viewed.
-                    console.info(`sessions: started ${quest} in pi's host ${host ?? "unnamed"}, `
-                        + `as ${id ?? "no id"}, but it can't be viewed by that host and id`);
+                    console.info(Viewers.unviewedSaid(quest, host, id, root.folderShown));
                     Report.say(`started a session ${orchestrates ? "orchestrating" : "on"} ${quest}`
                         + " in pi's host");
                     // Said by which held, its host's name or its id.
@@ -2622,14 +2691,15 @@ Singleton {
                 if (started) {
                     const listed = root.viewStarted(host, id, viewer, title || quest, folder,
                         footed);
-                    console.info(`sessions: started ${quest} in pi's host ${host}, as ${id}`
+                    console.info(`sessions: started ${Viewers.idSaid(quest, wordsShown)} in pi's `
+                        + `host ${host}, as ${id}`
                         + (listed ? ", its viewer already open" : ""));
                     Report.say(`started a session ${orchestrates ? "orchestrating" : "on"} ${quest}`
                         + " in pi's host");
                     return;
                 }
                 if (last.startsWith("quest-workflow.startHost ")) {
-                    console.info(`sessions: ${quest} starts in a window, since ${last}`);
+                    console.info(Viewers.windowStartSaid(quest, last, root.folderShown));
                     Report.say(last);
                 }
                 root.startWindow(quest, folder, orchestrates);
@@ -2689,18 +2759,14 @@ Singleton {
                     return;
                 settled = true;
                 if (way === "hosted") {
-                    console.info(`sessions: ${one.id} started in pi's host, `
-                        + Viewers.wordsSaid(last, root.wholeShown));
+                    console.info(Viewers.decidedSaid(one.id, way, last, root.folderShown));
                     Report.say(`started session ${one.id} in the background`);
                     return;
                 }
                 // Kept out with no reason after its word of opening says none.
                 const why = last.startsWith("opening ") ? "" : last;
                 const stayed = way === "stayed" ? { stayed: why } : {};
-                console.info(`sessions: ${one.id} opens in a window, since its decider `
-                    + (way === "stayed"
-                        ? `kept it out of a host: ${Viewers.wordsSaid(why, root.wholeShown)}`
-                        : way === "late" ? "said nothing in time" : "failed"));
+                console.info(Viewers.decidedSaid(one.id, way, why, root.folderShown));
                 // Its mark stays as its decider gives it back, so a second
                 // hand-over before the walk begins it leaves it alone, and
                 // only the walk is let past it (Reopening.handingBack).
@@ -2782,7 +2848,8 @@ Singleton {
             return;
         }
         if (found.as === "running") {
-            console.info(`sessions: ${next.one.id} not reopened, since it runs here`);
+            console.info(`sessions: ${Viewers.idSaid(next.one.id, wordsShown)} not reopened, `
+                + "since it runs here");
             // The mark its give-back handed the walk goes with it, as the
             // walk began nothing under it (Reopening.passedBy).
             root.begunAt = Reopening.passedBy(turnHeld, next.one.id);
@@ -2797,14 +2864,16 @@ Singleton {
         // One a row's Reopen or a resume is beginning, its folder being
         // looked for, is left to it.
         if (root.beginning.includes(next.one.id)) {
-            console.info(`sessions: ${next.one.id} not reopened, since it's being reopened `
-                + "already");
+            console.info(`sessions: ${Viewers.idSaid(next.one.id, wordsShown)} not reopened, `
+                + "since it's being reopened already");
             reopenNext();
             return;
         }
         if (found.as === "stale")
-            console.info(`sessions: ${next.one.id}'s hosted presence is stale, since `
-                + `${found.session.presence.owner.host} doesn't list it, so it's reopened`);
+            console.info(`sessions: ${Viewers.idSaid(next.one.id, wordsShown)}'s hosted `
+                + "presence is stale, since "
+                + `${Viewers.idSaid(found.session.presence.owner.host, wordsShown)} doesn't `
+                + "list it, so it's reopened");
         reopening.begun.push(next.one.id);
         reopening.looking = next;
         lookFor([next.one.cwd], there => {
@@ -2819,7 +2888,8 @@ Singleton {
             if (next.back?.window === false && root.holds) {
                 const waits = next.told === root.carryOn
                     && !root.carryOnNow(next.one, next.kept);
-                console.info(`sessions: reopening ${next.one.id} without a window, `
+                console.info(`sessions: reopening ${Viewers.idSaid(next.one.id, wordsShown)} `
+                    + "without a window, "
                     + "since the boot kept none for it");
                 root.reopenedHeld(next.one, next.one.cwd, waits ? "" : next.told);
                 if (waits)
@@ -2849,7 +2919,8 @@ Singleton {
             // never moved back to a place kept elsewhere.
             const homed = into?.withKin === true;
             const focuses = !quiet && !homed && into === null;
-            console.info(`sessions: reopening ${next.one.id}, kept at ${root.keptSaid(at)}, `
+            console.info(`sessions: reopening ${Viewers.idSaid(next.one.id, wordsShown)}, `
+                + `kept at ${root.keptSaid(at)}, `
                 + (home !== "" ? `home ${home}, ` : "")
                 + (into !== null
                     ? `asked on ${root.spaceSaid(into.workspace)} column ${into.column ?? "last"}`
@@ -2864,9 +2935,10 @@ Singleton {
             let landsOn = null;
             if (focuses && next.at) {
                 landsOn = root.landsOnFor(next.at.workspace, reopening);
-                if (landsOn?.told === true)
-                    console.info(`sessions: ${next.one.id}'s place focused, `
-                        + "the keys there already");
+                // Said here only with no ask before it to come, else as
+                // the last of those ends (landingTold).
+                if (landsOn?.said === true)
+                    root.landingSaid(next.one.id, landsOn.how);
                 Niri.act({ FocusWorkspace: { reference: { Index: next.at.workspace } } });
                 Niri.act({ FocusColumnLast: {} });
             } else if (focuses && reopening.back !== null && Niri.windows[reopening.back]) {
@@ -3088,10 +3160,10 @@ Singleton {
                 return;
             }
             const id = Places.freshId(Date.now(), Math.random);
-            console.info(`sessions: ${next.one.id}'s folder, `
-                + `${Viewers.wordsSaid(next.one.cwd, wholeShown)}, is gone, so `
+            console.info(`sessions: ${Viewers.idSaid(next.one.id, wordsShown)}'s folder, `
+                + `${Viewers.wordsSaid(next.one.cwd, folderShown)}, is gone, so `
                 + `${Viewers.wordsSaid(quest, wordsShown)} starts afresh in `
-                + `${Viewers.wordsSaid(start, wholeShown)}, as ${id}`);
+                + `${Viewers.wordsSaid(start, folderShown)}, as ${id}`);
             reopening.queue = [Object.assign({}, next, { one: Places.afresh(next.one, start, id) })]
                 .concat(reopening.queue);
             reopenNext();
@@ -3408,6 +3480,8 @@ Singleton {
     // and placed if it comes later (reopenedWindow). One whose window opened
     // but couldn't be placed yet, as while its screen is away, is left to
     // the check once the last is placed.
+    // Read by its case, that a wait given up on says its landing.
+    readonly property alias patienceTimer: reopenPatience
     Timer {
         id: reopenPatience
         interval: 30000
@@ -3421,8 +3495,10 @@ Singleton {
             else if (waiting && waiting.at !== null)
                 root.reopening.placed.push({ id: waiting.opened, at: waiting.at,
                     away: waiting.away });
-            if (root.reopening)
+            if (root.reopening) {
+                root.landingLeft(root.reopening);
                 root.reopening.waiting = null;
+            }
             root.reopenNext();
         }
     }
@@ -3972,15 +4048,16 @@ Singleton {
     // A give-up heard with its cause and then again without, as the
     // script's fallback sends when qs loses the shell's answer to the
     // first (ipc-replies-whole.patch), is taken once: the second would end
-    // a refusal the first kept.
+    // a refusal the first kept. One naming no viewer as viewerNamed names
+    // them is no ask of the shell's, so it's let be, its words unsaid.
     function untaken(named, asked, cause) {
         const given = cause === undefined ? "" : String(cause);
-        if (!String(named).startsWith("pi-hosted.") || !/^\d+$/.test(String(asked)))
+        if (!Viewers.aViewersName(named) || !/^\d+$/.test(String(asked)))
             return;
         const why = ["", "none", "refused", "unanswered"].includes(given) ? given : "";
         if (why !== given)
             console.info(`sessions: ${named}'s give-up gave a cause it doesn't know, `
-                + `${JSON.stringify(given.slice(0, 40))}, so it's taken as untaken`);
+                + `${Viewers.wordsSaid(given, wordsShown)}, so it's taken as untaken`);
         if (given === "" && causedAsks[named]?.asked === String(asked)) {
             console.info(`sessions: ${named}'s give-up heard again without its cause, `
                 + "taken once");
@@ -4062,6 +4139,7 @@ Singleton {
             return;
         console.info(`sessions: ${waiting.id}'s viewer waited on no more, as ${why}`);
         reopening.begun = reopening.begun.filter(id => id !== waiting.id);
+        root.landingLeft(reopening);
         reopening.waiting = null;
         reopenPatience.stop();
         reopenSoon();
@@ -4447,11 +4525,9 @@ Singleton {
     function viewerOf(presence) {
         return viewerNamed(presence?.hosted ? String(presence.session ?? "") : "");
     }
-    // The app id of the viewer of session `id`, or "" for an id no app id
-    // could carry, or one beginning with a dash, which mycelium's
-    // `--session` could take for a flag.
+    // The app id of the viewer of session `id` (Viewers.viewerNamed).
     function viewerNamed(id) {
-        return /^[A-Za-z0-9][A-Za-z0-9-]*$/.test(id) ? `pi-hosted.${id}` : "";
+        return Viewers.viewerNamed(id);
     }
 
     // Attaches what is held as `id` in a new window of the sessions' kitty,
@@ -4724,9 +4800,10 @@ Singleton {
         unreachedSaid = unreached;
         if (left.length > 0)
             console.info("sessions: left off what waits on Joel, out of his reach: "
-                + left.join(" "));
+                + left.map(address => Viewers.idSaid(address, wordsShown)).join(" "));
         if (back.length > 0)
-            console.info(`sessions: no longer left off what waits on Joel: ${back.join(" ")}`);
+            console.info("sessions: no longer left off what waits on Joel: "
+                + back.map(address => Viewers.idSaid(address, wordsShown)).join(" "));
     }
     // Those that ring, the oldest want first, as `wanting` lists them, of those he can act on.
     readonly property var stopped: running.concat(parked)
@@ -4750,8 +4827,10 @@ Singleton {
             // Never while notices are held, and Arrivals holds its card.
             if (Options.sounds.wants !== "" && !Quiet.on) {
                 Niri.spawn([Options.sounds.player, "--volume=0.5", Options.sounds.wants]);
-                console.info(`sessions: rang the want bell for ${session.address} `
-                    + `(${session.presence?.wants?.kind ?? "a want"})`);
+                const kind = session.presence?.wants?.kind;
+                console.info("sessions: rang the want bell for "
+                    + `${Viewers.idSaid(session.address, wordsShown)} `
+                    + `(${(kind ?? null) === null ? "a want" : Viewers.idSaid(kind, wordsShown)})`);
             }
         }
     }
