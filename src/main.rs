@@ -159,7 +159,11 @@ enum Action {
         #[command(flatten)]
         here: Here,
         /// The machine whose key this is.
-        #[arg(long, required_unless_present = "acts", conflicts_with = "acts")]
+        #[arg(
+            long,
+            required_unless_present_any = ["acts", "runs"],
+            conflicts_with_all = ["acts", "runs"]
+        )]
         from: Option<String>,
         /// Lists each kind of act a key so pinned reaches here, a line
         /// each: the asks it may make, the kinds of frame its link may
@@ -167,6 +171,12 @@ enum Action {
         /// what each carries.
         #[arg(long)]
         acts: bool,
+        /// Prints the build this program runs as, its path whole, and
+        /// does nothing else: what a link's far end asks of the
+        /// `mycelium` its search path names, before it ends for
+        /// another build installed in its place.
+        #[arg(long, conflicts_with = "acts")]
+        runs: bool,
     },
     /// Shares a quest with every machine this one links with.
     ///
@@ -3552,6 +3562,18 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         writeln!(io::stdout().lock(), "{}", mycelium::ssh::acts().join("\n"))?;
         return Ok(ExitCode::SUCCESS);
     }
+    // Nor is the build this runs as any realm's: a far end asks it of
+    // the program its search path names, with what a login sets and
+    // nothing else of its environment.
+    if matches!(action, Action::Ssh { runs: true, .. }) {
+        let program = install::running()
+            .ok_or_else(|| io::Error::other("this program can't say which build it runs as"))?;
+        // Its bytes as they are, since a path need be no text.
+        let mut out = io::stdout().lock();
+        out.write_all(std::os::unix::ffi::OsStrExt::as_bytes(program.as_os_str()))?;
+        out.write_all(b"\n")?;
+        return Ok(ExitCode::SUCCESS);
+    }
     // A link key's pinned line is no asker's words: its dialler passes the
     // code on, so a realm it gets wrong fails rather than being asked
     // wrongly, as a host its client asks for does.
@@ -3637,7 +3659,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             ..
         } => return run_asked(here, realm, socket, from),
         Action::Ssh { from: None, .. } => {
-            unreachable!("clap asks --from unless --acts, which is answered before the realm")
+            unreachable!("clap asks --from unless --acts or --runs, each answered before the realm")
         }
         Action::Share(sharing) => share(sharing, realm, &socket),
         Action::Unshare(unsharing) => unshare(unsharing, realm),
@@ -3728,7 +3750,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Sprout(asked) => sprout(&socket, worker.as_deref(), asked),
         Action::Fork(asked) => fork(&socket, asked),
         Action::Places { output } => places(&socket, &output),
-        Action::Run(asked) => return run_there(&socket, asked),
+        Action::Run(asked) => return run_there(&socket, roomed, asked),
         Action::Lend {
             act: LendAct::Serve { listen, budget },
         } => lend_serve(&listen, socket, budget),
@@ -5728,9 +5750,15 @@ fn worker_socket_past_own(node: &Path, worker: Option<std::ffi::OsString>) -> Op
 
 /// Whether `action` is one that asks the worker socket this process
 /// was told, where it asks one: a read of the realm or of what cells
-/// sense, a machine's cells, or a sprout below its own hold.
+/// sense, a machine's cells, a sprout below its own hold, or a run on
+/// a room beside its own.
 fn asks_worker(action: &Action) -> bool {
-    read_roomed(action) || matches!(action, Action::Cells(_) | Action::Sprout(_))
+    let begins = match action {
+        Action::Sprout(_) => true,
+        Action::Run(asked) => seats_room(asked).is_some(),
+        _ => false,
+    };
+    read_roomed(action) || begins || matches!(action, Action::Cells(_))
 }
 
 /// Whether `action` is one asked of a worker socket where the process
@@ -6985,8 +7013,17 @@ fn run_where_taken(
 
 /// Asks the node to run `command` where placement says `work` should go,
 /// writing what it writes as it comes, and ends as it ended, or as
-/// [`run_where_taken`] says where a machine turned it away.
-fn run_there(socket: &Path, asked: Running) -> io::Result<ExitCode> {
+/// [`run_where_taken`] says where a machine turned it away. A room's
+/// session can't open the node's own socket, so a run that is a
+/// seat's ([`seats_room`]) asks the worker socket its node told it
+/// for the realm it is held in, `below` ([`run_below`]); any other
+/// asks the node's own as ever.
+fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<ExitCode> {
+    if let Some(worker) = below
+        && let Some(room) = seats_room(&asked)
+    {
+        return run_below(worker, &room, &asked.command);
+    }
     let folder = said_within_home(asked.folder)?;
     let command = asked.command;
     let ask = |work: &Work| {
@@ -7028,42 +7065,108 @@ fn run_once(socket: &Path, run: &Run) -> io::Result<Went> {
         Ok(other) => return Err(io::Error::other(format!("the node answered {other:?}"))),
         Err(why) => return Ok(Went::Refused(why)),
     };
-    let ended = |code| {
-        Ok(Went::Ended {
-            machine: machine.clone(),
-            code,
-        })
-    };
+    loop {
+        if let Some(code) = run_said(client.next_ran()?)? {
+            return Ok(Went::Ended { machine, code });
+        }
+    }
+}
+
+/// The room `asked` names where it is a run a room's seat asks of the
+/// room beside its own: one that needs that machine and nothing else,
+/// would rather and tolerates nothing, may not wait, says no time it
+/// lasts and names no folder, which is all a node takes of a run on
+/// its worker socket.
+fn seats_room(asked: &Running) -> Option<String> {
+    let work = &asked.work;
+    let plain = work.prefers.is_empty()
+        && work.tolerates.is_empty()
+        && !work.may_wait
+        && work.lasts.is_none()
+        && asked.folder.is_none();
+    match work.needs.as_slice() {
+        [Need::Machine(room)] if plain => Some(room.clone()),
+        _ => None,
+    }
+}
+
+/// Asks the worker socket at `worker` to run `command` on `room`, as
+/// a room's session does of the room beside its own: the node names
+/// the quest itself, as it lists the session that asks. It writes
+/// what the run writes as it comes and ends as it ended, or with
+/// [`DIDNT_RUN`], saying why, where the node asked that room nothing,
+/// the room ran nothing, or the node hung up before the run ended.
+fn run_below(worker: &Path, room: &str, command: &[String]) -> io::Result<ExitCode> {
+    use std::io::BufRead as _;
+    let ask = serde_json::json!({"Run": {"on": room, "command": command}});
+    let mut stream = std::os::unix::net::UnixStream::connect(worker).map_err(|error| {
+        let why = format!("no node answers at {}: {error}", worker.display());
+        io::Error::new(error.kind(), why)
+    })?;
+    let mut line = ask.to_string();
+    line.push('\n');
+    stream.write_all(line.as_bytes())?;
+    let mut said = io::BufReader::new(&stream).lines();
+    let unread = |error: serde_json::Error| io::Error::new(io::ErrorKind::InvalidData, error);
+    let first = (said.next().transpose()?)
+        .ok_or_else(|| io::Error::other("the node hung up with no answer"))?;
+    match serde_json::from_str::<Reply>(&first).map_err(unread)? {
+        Ok(Response::Running { .. }) => {}
+        Ok(other) => return Err(io::Error::other(format!("the node answered {other:?}"))),
+        Err(why) if why.starts_with(NO_SUCH_ASK) => {
+            tell!(
+                "mycelium: the node here was started before it took a run through its \
+                 worker socket: restart it on this build ({why})"
+            );
+            return Ok(ExitCode::from(DIDNT_RUN));
+        }
+        Err(why) => {
+            tell!("mycelium: {why}");
+            return Ok(ExitCode::from(DIDNT_RUN));
+        }
+    }
+    loop {
+        let ran = (said.next().transpose()?)
+            .map(|line| serde_json::from_str::<Ran>(&line).map_err(unread))
+            .transpose()?;
+        if let Some(code) = run_said(ran)? {
+            return Ok(ExitCode::from(code));
+        }
+    }
+}
+
+/// Writes what a run said next, `ran`, as this command's own, and
+/// answers the code it ended with once it has: its own, or
+/// [`DIDNT_RUN`] where it failed, said with why, or where the node
+/// hung up before it ended, nothing being `ran`.
+fn run_said(ran: Option<Ran>) -> io::Result<Option<u8>> {
     let piece = |said: &str| {
         mycelium::run::bytes(said)
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
     };
-    loop {
-        match client.next_ran()? {
-            Some(Ran::Out(said)) => {
-                let mut out = io::stdout().lock();
-                out.write_all(&piece(&said)?)?;
-                out.flush()?;
-            }
-            // What the run says on its stderr nobody may read any more, as
-            // a caller's `2>/dev/full` or a gone pipe leaves it; the run goes
-            // on regardless, so its own exit code still reaches the caller.
-            Some(Ran::Err(said)) => {
-                let _ = io::stderr().lock().write_all(&piece(&said)?);
-            }
-            Some(Ran::Exited(code)) => {
-                return ended(u8::try_from(code).unwrap_or(DIDNT_RUN));
-            }
-            Some(Ran::Failed(why)) => {
-                tell!("mycelium: {why}");
-                return ended(DIDNT_RUN);
-            }
-            None => {
-                tell!("mycelium: the node hung up before the run ended");
-                return ended(DIDNT_RUN);
-            }
+    match ran {
+        Some(Ran::Out(said)) => {
+            let mut out = io::stdout().lock();
+            out.write_all(&piece(&said)?)?;
+            out.flush()?;
+        }
+        // What the run says on its stderr nobody may read any more, as
+        // a caller's `2>/dev/full` or a gone pipe leaves it; the run goes
+        // on regardless, so its own exit code still reaches the caller.
+        Some(Ran::Err(said)) => {
+            let _ = io::stderr().lock().write_all(&piece(&said)?);
+        }
+        Some(Ran::Exited(code)) => return Ok(Some(u8::try_from(code).unwrap_or(DIDNT_RUN))),
+        Some(Ran::Failed(why)) => {
+            tell!("mycelium: {why}");
+            return Ok(Some(DIDNT_RUN));
+        }
+        None => {
+            tell!("mycelium: the node hung up before the run ended");
+            return Ok(Some(DIDNT_RUN));
         }
     }
+    Ok(None)
 }
 
 /// Holds `command`, started in `folder` or this one, and joins it from

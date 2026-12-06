@@ -6,16 +6,14 @@
 //! kept, so a worker says to a peer by address or to a group of the
 //! mesh's, never the machine's, a whole kind named alone or the
 //! receptors' network, hears the groups its presence lists and what
-//! the machine's says, and steers nothing.
-//! Its starts are a lane sprouted below the hold it runs
-//! in ([`sprout`]) and a builder borrowed of the machine that made it
-//! ([`lend`]), each asked by the session the kernel's word names, and it
-//! reads its own machine's cells ([`cells`]), or, from a hold the node
-//! started looser than strict on a room, the realm ([`reads`]). A
-//! node started to say so says what its cells want of outside sources
-//! as well ([`wanted`]), as a room's reader asks it, takes what that
-//! reader found and says a lane what its own cell was told
-//! ([`sensed`]).
+//! the machine's says, and steers nothing. It sprouts a lane below its
+//! hold ([`sprout`]), borrows a builder of the machine that made it
+//! ([`lend`]) and runs a command on a room beside it ([`run`]), each for
+//! the session the kernel's word names, and reads its machine's cells
+//! ([`cells`]), or, from a hold the node started looser than strict on a
+//! room, the realm ([`reads`]). A node started to say so says a room's
+//! reader what its cells want of outside sources ([`wanted`]), takes what
+//! it found and says a lane what its cell was told ([`sensed`]).
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -96,6 +94,8 @@ enum Asked {
     Sprout(sprout::Sprouting),
     /// An end of a lane its cell sprouted beside ([`sprout::EndStarted`]).
     EndStarted(sprout::EndStarted),
+    /// A run on a room beside this one ([`run::Running`]).
+    Run(run::Running),
     /// A builder borrowed of the machine this one borrows from, for the
     /// quest the asking process's session says it works on, on a
     /// connection of its own: the kernel names its hold, its presence.
@@ -236,10 +236,11 @@ struct Held {
     /// read ([`Holdings::watch_left`]).
     watches_left: watch::Left,
     /// When it last said a presence stands as its connection closes,
-    /// and one that stood is let go as another session presents, each
-    /// at its own pace ([`stands`]).
+    /// one that stood is let go as another presents, and one kept for
+    /// a parked hold isn't taken up, each at its own pace ([`stands`]).
     stood_said: watch::Left,
     presented_said: watch::Left,
+    refused_said: watch::Left,
 }
 
 /// A connection holding a presence, from the process the kernel names.
@@ -448,6 +449,7 @@ pub(super) async fn serve<S: Store>(
             let _ = write(&mut writing, &reply).await;
         }
         Ok(Asked::EndStarted(asked)) => sprout::ended(&shared, client, &asked, writing).await,
+        Ok(Asked::Run(asked)) => run::run(&shared, client, asked, lines, writing).await,
         Ok(Asked::Cells(named)) => {
             let reply = cells::here(&shared, client, &named);
             let _ = write(&mut writing, &reply).await;
@@ -534,10 +536,13 @@ impl<S: Store> Present<'_, S> {
                     Ok(
                         Asked::Sprout(_)
                         | Asked::EndStarted(_)
+                        | Asked::Run(_)
                         | Asked::Lend(_)
                         | Asked::AgainOwn(_)
                         | Asked::UnnameOwn {},
-                    ) => Err("a sprout, its end, a lend or naming opens a connection".to_owned()),
+                    ) => Err(
+                        "a sprout, its end, a lend, a run or naming opens a connection".to_owned(),
+                    ),
                     Err(_) if reads::First::of(&line).is_some() => {
                         Err("a watch or a read is asked on a connection of its own".to_owned())
                     }
@@ -576,7 +581,7 @@ impl<S: Store> Present<'_, S> {
             .presences()
             .into_iter()
             .filter(|other| other.elsewhere.is_some() || !ours(&other.session))
-            .filter(|other| other.lives || parked(&other.body))
+            .filter(|other| other.lives || stands::holds_parked(other, &holding.session))
             .find_map(|other| {
                 let name = names(&other.session, &other.body)
                     .into_iter()
@@ -620,8 +625,8 @@ impl<S: Store> Present<'_, S> {
             ] {
                 fields.remove(kept);
             }
-            if let Some(wake) = wake {
-                fields.insert("wake".to_owned(), Value::String(wake));
+            if let Some(wake) = &wake {
+                fields.insert("wake".to_owned(), Value::String(wake.clone()));
             }
         }
         if body.get("groups").is_some() {
@@ -645,6 +650,7 @@ impl<S: Store> Present<'_, S> {
                 // the account may not write gives, ends nothing.
                 self.unlease(&session);
                 self.holdings.restore(self.id, None);
+                stands::unmark(wake.as_deref(), &session);
                 said!("a worker's hold of {session} ended: {error}");
             } else {
                 // Any other refusal says nothing of whose the session
@@ -654,6 +660,9 @@ impl<S: Store> Present<'_, S> {
             }
             return Err(format!("the presence of {session} isn't kept: {error}"));
         }
+        // Woken and kept as its program says it, it is none kept for a
+        // park: a mark spent before this left a park no node took up.
+        stands::unmark(wake.as_deref(), &session);
         if let Some(was) = was.filter(|was| was.session != session) {
             self.unlease(&was.session);
             if let Err(error) = self.shared.store.remove_own_presence(&was.session) {
@@ -751,12 +760,6 @@ fn names(session: &str, body: &Value) -> Vec<String> {
     names
 }
 
-/// Whether a presence says its session is parked, to be started again
-/// for what is sent it.
-fn parked(body: &Value) -> bool {
-    body.get("state").and_then(Value::as_str) == Some("parked")
-}
-
 // Declared where their code stood, apart from the modules below, which
 // main changes as this does.
 mod holding;
@@ -780,6 +783,7 @@ mod leases;
 mod lend;
 mod own;
 mod reads;
+mod run;
 mod sensed;
 mod socket;
 mod sprout;
@@ -792,4 +796,4 @@ pub use socket::Worker;
 pub(super) use socket::{Listening, accept, bind};
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

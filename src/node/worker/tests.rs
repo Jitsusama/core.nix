@@ -23,7 +23,7 @@ mod lend;
 mod omni;
 mod own;
 mod park;
-mod reads;
+pub(in crate::node) mod reads;
 mod said;
 mod sensed;
 mod stands;
@@ -47,7 +47,7 @@ fn said_starting(start: &str) -> Vec<String> {
     said
 }
 
-pub(super) fn presence(session: &str, address: &str) -> Value {
+pub(in crate::node) fn presence(session: &str, address: &str) -> Value {
     json!({
         "session": session,
         "addresses": [address],
@@ -256,7 +256,7 @@ fn worker_beside(dir: &Path, uid: u32) -> Given {
 }
 
 /// A client of the worker socket, once the node has bound it.
-pub(super) struct Client {
+pub(in crate::node) struct Client {
     lines: BufReader<UnixStream>,
     writing: UnixStream,
 }
@@ -281,7 +281,7 @@ impl Client {
         }
     }
 
-    pub(super) fn ask(&mut self, asked: &Value) -> Value {
+    pub(in crate::node) fn ask(&mut self, asked: &Value) -> Value {
         self.say(asked);
         self.next()
     }
@@ -310,7 +310,7 @@ impl Client {
         matches!(self.lines.read_line(&mut line), Ok(0))
     }
 
-    pub(super) fn next(&mut self) -> Value {
+    pub(in crate::node) fn next(&mut self) -> Value {
         let mut line = String::new();
         self.lines.read_line(&mut line).expect("the node answers");
         serde_json::from_str(&line).expect("a line of JSON")
@@ -551,7 +551,7 @@ fn a_watch_from_a_marker_hears_what_came_after_it() {
 /// `4242`, and `b0b0d1ce`, the program `4343`, and whose stand-in for
 /// `/proc` says this process runs below `program`, if any, and when
 /// it started, as a kernel says of every process that runs.
-pub(super) fn worker_within(dir: &Path, program: Option<u32>) -> Given {
+pub(in crate::node) fn worker_within(dir: &Path, program: Option<u32>) -> Given {
     let held = dir.join("held");
     fs::create_dir(&held).expect("the held folder is made");
     for (id, pid) in [("5e551011", P4242), ("b0b0d1ce", P4343)] {

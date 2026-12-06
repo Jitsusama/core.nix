@@ -1892,7 +1892,10 @@ The lines are:
     way in releases, each known by the link alone, and its node was
     started with `--lend`; otherwise it refuses 403, saying why. Its
     lender names the borrowing machine by the link's other end, never
-    by what the lend says. It answers
+    by what the lend says. A room takes it as well from a room beside
+    it that a pinned key or a line of its SSH file proved, and lends
+    it of what it was handed alone (A Room Lends a Room Beside It).
+    It answers
     `{"Lent": {"ask", "lent"}}` a line for each `Lent`, the last its
     `"Done"` or `"Refused"`, at most four ahead of `{"Taken": {"ask"}}`,
     which the asking end sends as its asker takes each, as for a run.
@@ -2220,10 +2223,19 @@ The lines are:
     link the other machine dialled among them, which runs in a
     process of its own; the log says the first such ask of each
     process a run, naming it, for sixteen processes at most. And it
-    answers only for a machine a link reaches through it as the ask
-    comes, by the name that link took: `room` is the ask's own
-    word, so one naming any other machine is refused, with no name
-    back, and nothing is kept for it. It tells a room only of a unit
+    answers only for a machine a link it keeps in its own process
+    reaches as the ask comes, by the name that link took, whoever
+    carries the node's asks of that machine meanwhile: `room` is
+    the ask's own word, and a link another process carries to the
+    node is one any client of the socket may say, which makes no
+    machine a room and unmakes none. So an ask naming any other
+    machine is refused, with no name back, and nothing is kept for
+    it. A link another process carries still takes the node's own
+    asks of its machine while it stands, and as it hangs up leaves
+    them unreached until a link next takes them: another that a
+    process carries, or one the node keeps that opens then, which
+    nothing here brings about while the kept link stands. The node
+    tells a room only of a unit
     its table opens to every cell, however fenced, and names each
     other unit asked in `shut`, each once. A line is `{"unit",
     "fields", "ends"}` of `changes` and `{"unit", "fields"}` of a
@@ -3235,7 +3247,25 @@ Three seams shape a link:
   Either way, the far `mycelium link` looks each minute at
   the `mycelium` its search path names, and once that is another build
   than the one it runs, as after its machine's configuration changes,
-  it ends, so its dialler starts the new one. A
+  it ends, so its dialler starts the new one. What a search path
+  names may be a program that starts another build, as a room's
+  starts the one its node took once that take has proved itself: read
+  alone, such a path names another build than any end there runs, and
+  each end would end a minute in, each time it was dialled. So before
+  it ends, the end asks that program which build an end started now
+  would run as, `mycelium ssh --runs`, which prints the path of the
+  build it is and does nothing else, and it stands for as long as the
+  answer is the build it runs. It asks at each look where its path
+  names another build, and at none where it names its own, giving the
+  program its search path, home, user, login name and shell and
+  nothing else of its environment, and ten seconds at most, reading
+  no more of its answer than a path is long. Where the program says
+  another build, or says nothing, as a build from before the word
+  does, the end ends as it did before the word, its log saying where
+  it wasn't told. An end whose search path names its own build's
+  folder first, however that build came to be started, sees none
+  installed after it and asks nothing, as before the word: what a
+  machine starts its ends with is what lets them follow a take. A
   refused link isn't dialled again until its record in the node's
   `refused/` folder is removed, which the node's log names, so no
   retry of ours shows the other machine a failed login. A node given
@@ -6129,7 +6159,28 @@ so placement lets it take the work. Rooms and workers alike are ranked
 as placement ranks machines: by how each stands, and of those heard, one
 kept lively after one that isn't; then one not `cordoned`, which is
 being emptied, then the most headroom, then by name. That order is among
-the machines one step weighs, and the steps keep theirs. Any machine
+the machines one step weighs, and the steps keep theirs: the best of
+the person's ground in the cloud, a room or a machine of theirs there,
+takes a session before any of their other machines while it is heard,
+not saturated and within its limits, kept lively or not. Where it is
+unheard, saturated or over, the one of their other machines placement
+chooses goes before it only where that one stands better, heard and
+within its limits before over, over before saturated and saturated
+before unheard, whatever else either says, and the reason says how
+the cloud ground stands. A cordon alone reaches across the steps
+besides, and only so far: where that best cloud ground is heard, not
+saturated,
+within its limits and `cordoned`, those of the person's other
+machines that carry no taint they would rather not take work for,
+`cordoned` among them, are placed for the session first, and the one
+placement chooses of them goes before the cloud ground where it is
+heard, not saturated, within its limits and not kept lively, and
+the reason says the cloud ground was passed over as it is cordoned,
+so being emptied. Where none stands so, the cordoned ground still
+takes the session: a cordon sends none to a machine kept lively, on
+its battery or standing worse. Only the best
+cloud ground is asked of, so one kept lively that a cordoned one
+ranks before isn't weighed against theirs. Any machine
 that takes a session while `cordoned`, one of the person's own too, is
 said to take it though it is being emptied, unless it is unheard,
 saturated or over, which is said in its place. A worker takes no strict
@@ -6456,7 +6507,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds"}}`, the folders the node was started with |
 | `{"Hypha": {"quest", "document"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](#hyphae)) |
-| `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened"}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first; answered only to the node's own process and for a machine a link reaches through it, at once as yet |
+| `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened"}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first; answered only to the node's own process and for a machine a link it keeps in that process reaches, at once as yet |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Steer": {"address", "steer", "proven"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with"}}`, where it was put, who ordered a carry, whether the node carries it on, and whether with those it named |
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
@@ -6470,6 +6521,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"EndOrphan": {"held", "from", "orphaned"}}` | as `EndStart`, for the orchestrator `orphaned` names of a starter that has ended, barred by what this node sees of the hold (A Held Session) |
 | `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven", "made"}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
 | `{"Lend": {"budget", "method", "path", "headers", "body"}}` | a `Lent` a line, no reply first (Borrowing a Lend) |
+| `{"LendBeside": {"from", "lend"}}` | a `Lent` a line, no reply first, lent of what this machine was handed to `from`, a room beside it a link proved, asked by that link's end alone (A Room Lends a Room Beside It) |
 | `{"Hands": {"from", "hands"}}` | `"Handed"`, from a link the node keeps to the machine this one borrows from, asked by the node's own process alone, taking its lend as this machine's own (Borrowing a Lend) |
 | `{"Messages": {"groups", "limit"}}` | `{"Messages": [message]}`, oldest first |
 | `{"Send": {"from", "groups", "intent", "text", "re", "proposes"?}}` | `{"Sent": message}`, carrying `"proposes": true` where it was kept as a proposal; `proposes` with a missing or empty `re`, or with another realm's `realm`, is refused |
@@ -8385,13 +8437,20 @@ after all. Only
 the reading node's placements bend: it never gives the taint to its
 own machine, so it cordons none where the file names that, and a
 start asked of the cordoned machine's own node still lands there. A
-carry easing sessions off a machine picks where they go by its own
-ranking, where the taint weighs as any `prefer_not` does and isn't
-ordered ahead of headroom. A
+carry easing sessions off a machine ranks where they go as placement
+does, one `cordoned` after each standing as well that isn't, and
+passes cordoned cloud ground over for one of the person's other
+machines, as easing's own words have it. A
 cordon is advice to placement and no guard: it holds nothing against
 a machine that misreports its kit, reach or room, and whoever may
 write the file as the node's user may turn new work from any one
-machine while others fit. A node older than the flag refuses to start
+machine while others fit, as a machine saying `cordoned` of itself
+turns it from itself. Where the machine so cordoned is the best of
+the person's ground in the cloud, either also turns a session eased
+off a hot machine onto one of the person's other machines, one heard,
+not saturated, within its limits, not kept lively and carrying no
+taint it would rather not take work for. A node older than the flag
+refuses to start
 with it.
 
 The node holds its own makes to a budget it reads from a plain JSON
@@ -10224,7 +10283,7 @@ can't be read cut every machine off, saying why in the lender's log,
 until `--all` writes them anew. Each lend that reaches a lender,
 refused or not, is written to the node's log as one line,
 `mycelium-lend:`, a space and JSON of its `time`, `lender`, `vm`,
-`service`, `budget`, `model`, `upstream` host, `request_bytes`,
+`hand_of`, `service`, `budget`, `model`, `upstream` host, `request_bytes`,
 `response_bytes`, `status`, `asked`, the times it was asked whole of
 its upstream, `duration_ms` and `outcome`, and never its
 body, headers or key. `upstream` is null where the lend was refused
@@ -10274,6 +10333,60 @@ had sent; it is charged as any answer cut short is. A second stop
 meanwhile cuts them at once. Either way the stop waits as long as 5 s
 more for each cut lend to write its line. A node with no lend in
 flight stops at once.
+
+#### A Room Lends a Room Beside It
+
+A machine handed its lend, as a room is, lends of that hand to a room
+beside it too, so a room the machine that made them both never
+reached, and so handed nothing, can still ask its models. It takes a
+`"Lend"` frame (frame 19) from an end it hears as a machine beside
+it, neither its worker by its way in nor a machine it made, whose
+name something proved: its link came in by a key pinned to it, or
+this machine dialled it by a line of its SSH file, as for a quest
+read between two rooms. Any other such end is refused 403 as before.
+
+It lends that room only what it was handed: no lend file's budget,
+and nothing borrowed on from the machine it borrows from itself, so a
+loan is never lent on. Every refusal its hand says stands, and the
+room asks the next.
+
+An end that holds the hand, as one this machine's node dialled does
+where the node lends by no file, answers by it. Any other, as one
+the other room dialled, which SSH runs apart from the node, asks its
+node on the socket: `{"LendBeside": {"from", "lend"}}`, `from` the
+room its link proved and `lend` as a `"Lend"` request says it,
+answered a `Lent` a line with no reply first. The node takes it only
+from a link's end: a process the kernel names, which no session
+claims, with no mark of a fence or an agent's unit, not barred from
+gaining privileges, not started by its account's service manager
+outside the node's own unit, and whose id wasn't taken again since
+it connected. Any other asker is refused 403, `MACHINE lends a room
+beside it only what the end of that room's link asks, and this asker
+isn't a link's end, since CAUSE`, and the node's log says the same
+with the room it named. Where the node can't be asked, or answers
+what is no lend's, as one built before this does, the end refuses
+502, saying which.
+
+Each such lend is counted in the lending machine's own day, against
+the `requests_a_day` and `usd_a_day` it was handed, and again under
+the borrowing room's name, which has no limits of its own, so the
+day's counts say who used the hand. A room beside it is refused 429
+where one more request, or what this one may cost at its most, would
+take the lending machine's day, its own lends and every room's, past
+one part in two of either, so the other part stays whole for its own
+sessions: `MACHINE lends ROOM, a room beside it, no more for now: N
+of its M requests a day are made, and one more would pass the one
+part in 2 it lends the rooms beside it`, or the like of the dollars
+spent or held. For now, since what a day holds falls as its lends
+settle; the log says so the first time a day it refuses each room,
+and no more that day. Only model calls are lent so: a forge's budget
+is refused 403. A room holding nothing handed it now refuses 403 in
+its own name. `mycelium lend cut ROOM` on the lending machine cuts a
+room beside it off, refused 403 as any machine cut off is, and what
+it is being answered ends short within a second, as any cut's. The
+lend's
+`mycelium-lend:` line names the borrowing room as its `vm` and the
+lending machine as `hand_of`, which is null for every other lend.
 
 #### Tokens Fed Beside a Lend
 
@@ -10550,9 +10663,79 @@ they did until it says its own; another session presenting there ends
 them, whether or not its own presence is then taken; and the hold's
 end or its park, which the node looks for as what it holds changes
 and each minute, lets them go, though a look that can't read what is
-held ends nothing. No timer does. A process below
+held ends nothing. No timer does. A park lets go only what says
+nothing of it: where the session's last presence said `state:
+"parked"` and no `ended`, the node keeps that presence while the hold
+stays parked, so the session reads as parked here, there to be woken,
+rather than as ended. Its leases go, since nothing of it runs. Where
+the node's reading of the presences holds none of the session and
+didn't read every file there was, it says nothing of the session's
+last word: the presence stands as it is, its leases with it, for the
+next look to judge. The
+program the hold wakes, presenting that session, takes the presence
+over as it stands; another session presenting there, the hold's end,
+or an end asked of it, whose mark names no program while it is
+parked, lets it go. The node writes which session it keeps so beside
+the hold, as `<id>.kept` in its own folder of holds: a plain file of
+its own account's alone, so written through no link and waited on in
+no pipe's place. One that names the session already, read as a plain
+file and through no link, is left; whatever else stood there is taken
+away first, never written through, and the mark made anew. Where that
+can't be taken away, as a folder that holds something, or the mark
+can't be made after, the presence is not kept, going as its hold
+parks, and the log says why. It
+takes the mark away once the presence the woken program says is kept,
+or that program's hold of the session ends, or the presence is let
+go: a node started after it
+says each presence so marked again as its own, where it still says
+parked, names that hold's wake and was written in this boot, and
+holds it the same way. It does
+so by the mark alone: a park that names the hold's wake with no mark
+beside the hold is none the node kept, and no node takes it up, as
+one a node that ended before marking it left. The program its hold
+wakes is that session still: a park of the very session it presents,
+written in this boot, its writer ended, is judged by the store's
+rule of when a park gives way to a presence said from below the hold
+it names, below, and is refused in that rule's words otherwise,
+where a park of another session or machine holds its names as
+before. Nothing but that program's presence, or the machine starting
+again, lets such a park go. A machine started again has lost its
+holds and their marks with its runtime folder, and kept the
+presences: a park written in an earlier boot has no hold left to
+wake it, so it is no park. It holds no name against another session,
+and whichever worker presents its session next, below any hold or
+none, is that session, as with one that ended. Where a mark outlived
+the machine's start, as where the folder of holds is no runtime
+folder, the node takes that mark away and says no such park again.
+A node of a build before this one refuses a park whose owner runs
+no more while its file stands, to its own session and to every
+session that lists its address, whatever boot wrote it and whether
+a mark names it. So before a room is rolled back to one, its node
+is stopped and each such park is removed by what its own file says,
+not by the marks, which a restart loses and a held program of the
+node's account could have laid: each plain file of the presence
+folder, through no link, that names no `machine`, says `state`
+`parked` and a `wake` in the folder of holds, and names an `owner`
+that is of another boot than this one, or whose process, by its
+number and when it began, is the stopped node's or has ended, as
+below. A file that names a `machine` is another machine's session
+and one that names no `owner` is no node's park: both are left. The
+step is a room's, where a fence passes a session no wake to name, so
+every park that names one there is a node's. On a machine that also
+holds a program that writes its own presence, that program's park
+reads the same and an older build wakes it as it always did, so
+there only the parks the `.kept` files name are removed so, before
+the marks are. The `.kept` files are removed after, since an
+older build leaves them for the next that reads them.
+While the node that kept one is still ending, the mark waits for the
+next look or presence, as does one whose presence a reading may have
+left unread; where the store refuses the presence for good as
+another's, or it says no park for that hold, or a reading of every
+presence file there was holds none of it, the mark is taken away. A
+process below
 another hold, or below none, neither ends what stands nor may be that
-session, and a watch of a session that only stands is refused. One
+session while its park is this boot's, and a watch of a session that
+only stands is refused. One
 that closes while another connection from its hold still holds a
 session is let go, since a program a session starts by hand is none
 its hold starts again; the node can't tell which of the two is the
@@ -10573,7 +10756,11 @@ doesn't tell when a process began, as on a Mac, the number is taken
 at its word. The node's log says that a presence stands, and that
 one which stood is let go as another session presents, each once a
 minute at most, whatever the sessions, and counts the rest; one let
-go as its hold ends or parks is said each time.
+go as its hold ends or parks is said each time, as is one kept for a
+parked hold, once as it is kept and once as a node takes it up. One a
+node can't take up yet is said once a minute at most, with the clause
+it was refused by; one whose mark is taken away is said once, and so
+is what stood in a mark's place as it is taken away for the mark.
 Until the node lets it go the session is read as it wrote it, whatever file
 stands over the presence, and is no other machine's to take, whether
 a file of it reads or not. Only the node's own process knows what it
@@ -10585,10 +10772,12 @@ they stand. A parked one of this machine's gives way all the same,
 where the node holds no presence of the session and the process
 that wrote the park has ended, to a presence said from below the
 hold it names as its `wake`, and the node's log says so. That is
-the rule its store keeps, and no ask reaches it yet: a first
-presence of a session a parked one answers to is refused before
-the store is asked (below), until a node keeps the presence of a
-hold that parked. An empty `wake` is none, and wakes are compared
+the rule its store keeps, and a worker's first presence of that very
+session reaches it: the park of the session it presents, written
+here by a process that lives no more, is no bar to it before the
+store is asked (below), so this rule alone says whether one of this
+boot gives way; one of an earlier boot stands as no park, and gives
+way to any. An empty `wake` is none, and wakes are compared
 as written. The writer
 has ended once the machine says no process has its number, or that
 the one that has it began at another time; one that has exited and
@@ -10617,7 +10806,9 @@ numbers it, which is none the node sees. Read in between, the session
 was ended, and told so to the realm. It
 refuses a session, or any address,
 that a session living or parked here or elsewhere answers to, and a
-session another connection holds. Later lines on it are another
+session another connection holds; the park of the very session it
+presents, of this machine's and of no living process, is the store's
+to judge, as above. Later lines on it are another
 `Presence`, when it changes, or `{"Send": {"message": {...}}}`, the
 message as the harness writes its file, each answered in turn, or
 `{"End": {"held"}}`, an end of the hold the session runs in. The
@@ -11584,6 +11775,58 @@ no folder and no carry, and answers as it does, one line:
 judges again whether it lends this worker a builder for that quest.
 The node's log says who asked, in which hold, for which quest and
 lend. A lend on a connection holding a presence is refused.
+
+A connection may open with `{"Run": {"on", "command"}}`, a command run
+on a room beside this one. `mycelium run` asks it where no socket is
+named with `--socket`, the node's own isn't there,
+`MYCELIUM_WORKER_SOCKET` is told for the realm asked, and the run
+needs one machine by name and nothing else, would rather and
+tolerates nothing, may not wait, says no time it lasts and names no
+folder: `mycelium run --need machine=ROOM -- COMMAND`. Any other run
+asks the node's own socket as ever. Any other
+field refuses the ask, so it names no folder, quest, fence or need. It
+is refused, in one line, with nothing placed or counted and no machine
+asked, where the command is empty, or longer than 8 KiB with its words
+joined by spaces; where the process runs in no hold here or in more
+than one or can't be told from one that took its number; where the
+hold is none this node itself says it started looser than strict, as a
+sprout beside is judged, which no hold is on a node whose sessions run
+as its own account, and such a hold is told nothing of the machines
+beside this one; where this machine keeps none as having made it, so
+is no room; where the node lists no session or more than one in that
+hold; where that session's presence names no quest, or what is no
+quest's id; where `on` names this machine, the machine kept as having
+made it, or any other that is no room beside this one as a sprout may
+name one, above; or where that hold has four runs going on rooms
+beside this one, the most a hold has at once, which the refusal names.
+A run counts toward the four until it ends or its asker lets go, and
+nothing bounds how often a hold asks one. Otherwise the node asks
+itself the run, as `"Run"` on its own socket asks one: needing that
+machine and nothing else, in no folder, for the quest that session's
+presence names, as an agent in the agent fence. So it is placed,
+counted and kept in the record of runs as any run is, its `"sessions"`
+that session alone, and handed to the link reaching that room, and
+nothing runs on this machine or on the one that made it. The quest is
+the session's own word, as a lend's is, never the ask's nor pi's
+record of the session, and what binds is the room asked: its link's
+end runs it, strictly fenced, only where the machine that made that
+room said the asking room was given the quest, and refuses it
+otherwise in its own words, as a `Failed` after this node said it
+runs. So the bound is a room's: a seat on one room runs, strictly
+fenced on a room beside it, under any quest its own room was given
+that its presence names. It answers as the node's own socket answers a
+run: `{"Ok": {"Running": {"machine"}}}`, then each `Ran` a line, the
+last ending it, or `{"Err": "why"}`, one line. An asker that hangs up,
+or says anything more, stops the run. The node's log says who asked,
+in which hold, of which room and for which quest, in a line of its own
+beside the line the record of runs keeps, which holds the command as
+any run's does. A run on a connection holding a presence is refused.
+`mycelium run` asked so prints what the run writes and ends with its
+code, or 255, saying why, where the node answered that it took none,
+the room ran none, or the node hung up once it said the run began; of
+a node from before it took a run there, it says to restart it. Where
+the worker socket can't be reached, or hangs up with no answer, it
+fails as it does where no node's socket answers.
 
 ### A Worker's Gate
 

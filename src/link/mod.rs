@@ -1590,6 +1590,7 @@ async fn run_paced(
         whole: Whole::default(),
         paths: Paths::default(),
         lender: lends_to(starting.as_ref(), worker || releases),
+        hand: hand_of(starting.as_ref()),
         hyphae: hyphae::Answering::new(),
         sensing: Sensing::new(
             membership.hello().senses && other.senses,
@@ -2501,8 +2502,9 @@ async fn asked_of(
     match &starting.asking {
         Some(Asking::Kept(asks, there)) => {
             let (asked, reaching) = asks.reach(machine, there.clone());
+            let kept = asks.keep(machine);
             let handing = hands::to_node(starting.node.clone(), machine, handed);
-            (Some(asked), Some(Box::new((reaching, handing))))
+            (Some(asked), Some(Box::new((reaching, kept, handing))))
         }
         Some(Asking::Dialled) => {
             let (asked, carrying, taken) =
@@ -2626,10 +2628,23 @@ fn handing_through<'a>(lending: &'a Lending, said: &Hello) -> Option<&'a Arc<Len
     }
 }
 
+/// What this machine was handed to lend itself, where the node that
+/// keeps this end holds it and lends by no file: lent to none but a
+/// room beside this one ([`End::lend_beside`]).
+fn hand_of(starting: Option<&Starting>) -> Option<Arc<Lender>> {
+    starting
+        .and_then(|starting| starting.lender.clone())
+        .filter(|lender| lender.lends_a_hand())
+}
+
 /// What this machine lends the other end, as `starting` says; none where
-/// the link carries no starts, so every lend it asks is refused.
+/// the link carries no starts, so every lend it asks is refused. What it
+/// was handed to lend itself is no such lend ([`hand_of`]).
 fn lends_to(starting: Option<&Starting>, borrows: bool) -> Lending {
-    match starting.and_then(|starting| starting.lender.clone()) {
+    let lender = starting
+        .and_then(|starting| starting.lender.clone())
+        .filter(|lender| !lender.lends_a_hand());
+    match lender {
         _ if !borrows => Lending::NotToIt,
         Some(lender) => Lending::By(lender),
         None => Lending::Nothing,
@@ -3601,6 +3616,9 @@ struct End<S: Store> {
     /// ([`Connection::releases`]), which a provider's program reaches and
     /// this machine pays for, though its node made it for the person.
     lender: Lending,
+    /// What this machine was handed to lend itself, held where its node
+    /// keeps this end, for a room beside it ([`Self::lend_beside`]).
+    hand: Option<Arc<Lender>>,
     /// The quests the other end asks of this machine's node, as many as
     /// are answered at once and what the log said of them.
     hyphae: hyphae::Answering,
@@ -6081,10 +6099,13 @@ impl<S: Store> End<S> {
     /// when the other end is a worker of this machine or a machine its
     /// node made, such as one made for the person, and this machine lends.
     /// The lender knows the machine by this link's other end, and holds it
-    /// to the same budgets as a worker.
+    /// to the same budgets as a worker. A room beside this one that
+    /// something proved is lent what this machine was handed instead
+    /// ([`Self::lend_beside`]).
     fn lend_here(&mut self, ask: u64, lend: Lend) {
         let lender = match &self.lender {
             Lending::By(lender) => Ok(lender.clone()),
+            _ if self.hears_a_proven_sibling() => return self.lend_beside(ask, lend),
             Lending::Nothing => Err(format!("{} lends nothing", self.here)),
             Lending::NotToIt => Err(format!(
                 "{} lends only to its workers and the machines it made, and {} is neither",
@@ -6101,6 +6122,39 @@ impl<S: Store> End<S> {
                 return;
             }
         };
+        let answers = lender::answer(&lender, &self.other, lend);
+        self.hand_answers(ask, answers);
+    }
+
+    /// Lends the other end, a room beside this one that a pinned key or
+    /// a line of this node's SSH file proved
+    /// ([`Self::hears_a_proven_sibling`]), what this machine was handed
+    /// to lend itself, and nothing else: no lend file's, and nothing
+    /// borrowed on from the machine this one borrows from, so a loan is
+    /// never lent on. An end its node keeps holds that hand and answers
+    /// by it; one the other machine dialled, which SSH started apart
+    /// from the node, asks its node for it ([`lent_by_node`]). Either
+    /// way the lender counts it in this machine's day and under the
+    /// other's name, and says every refusal, so the other machine asks
+    /// the next room.
+    fn lend_beside(&mut self, ask: u64, lend: Lend) {
+        let answers = match (&self.hand, self.node.clone()) {
+            (Some(hand), _) => lender::answer_beside(hand, &self.here, &self.other, lend),
+            (None, Some(node)) => lent_by_node(node, (self.here.clone(), self.other.clone()), lend),
+            (None, None) => {
+                let why = format!("{} lends nothing over this link", self.here);
+                said!("{} asked {} to lend, refused: {why}", self.other, self.here);
+                let refused = Lent::Refused { status: 403, why };
+                let _ = self.runs.saying.send(RunSaid::Lent(ask, refused, None));
+                return;
+            }
+        };
+        self.hand_answers(ask, answers);
+    }
+
+    /// Sends the other end what a lender `answers` its lend `ask`, until
+    /// it ends or the other end lets it go.
+    fn hand_answers(&mut self, ask: u64, answers: mpsc::Receiver<Lent>) {
         let window = Arc::new(tokio::sync::Semaphore::new(BACKLOG));
         let (stop, stopped) = oneshot::channel();
         self.runs.lending.insert(
@@ -6110,7 +6164,6 @@ impl<S: Store> End<S> {
                 _stop: stop,
             },
         );
-        let answers = lender::answer(&lender, &self.other, lend);
         tokio::spawn(hand_lent(
             ask,
             answers,
@@ -11560,6 +11613,52 @@ impl Piece for Lent {
     fn dropped(_: &str) -> Option<Self> {
         None
     }
+}
+
+/// What this machine's node at `node` answers a lend that `from`, a
+/// room beside `here` whose link this end is, asks of what `here` was
+/// handed: each line as it comes. The node takes it only from a link's
+/// end, and its lender says what it refuses. Letting the answers go
+/// hangs up on the node, which lets the lend go. A node that can't be
+/// asked, or that answers what is no lend's, as one built before such a
+/// lend does, is said as a refusal naming `here`.
+fn lent_by_node(node: PathBuf, (here, from): (String, String), lend: Lend) -> mpsc::Receiver<Lent> {
+    let (sending, answers) = mpsc::channel(BACKLOG);
+    tokio::spawn(async move {
+        let unasked = |error: io::Error| format!("{here}'s node didn't answer: {error}");
+        let asked = async {
+            let stream = tokio::net::UnixStream::connect(&node).await;
+            let (reading, mut writing) = stream.map_err(unasked)?.into_split();
+            let asking = crate::wire::Request::LendBeside { from, lend };
+            let mut line = serde_json::to_string(&asking).map_err(|error| error.to_string())?;
+            line.push('\n');
+            writing.write_all(line.as_bytes()).await.map_err(unasked)?;
+            let mut lines = BufReader::new(reading).lines();
+            loop {
+                let said = lines.next_line().await.map_err(unasked)?;
+                let said = said.ok_or_else(|| format!("{here}'s node ended its answer early"))?;
+                let piece = serde_json::from_str::<Lent>(&said).map_err(|_| {
+                    format!(
+                        "{here}'s node answered what is no lend's, as one built before a \
+                         room lent a room beside it does"
+                    )
+                })?;
+                let ends = piece.ends();
+                if sending.send(piece).await.is_err() || ends {
+                    return Ok::<(), String>(());
+                }
+            }
+        };
+        let unsaid = tokio::select! {
+            asked = asked => asked.err(),
+            // The other end let it go: hanging up on the node ends it.
+            () = sending.closed() => None,
+        };
+        if let Some(why) = unsaid {
+            let _ = sending.send(Lent::Refused { status: 502, why }).await;
+        }
+    });
+    answers
 }
 
 /// Sends the other end each piece this machine's lender `answers` for its
@@ -35130,6 +35229,216 @@ mod tests {
             [cut.as_str(), r#""say \"hi\"\nrun: let wren""#],
             "120 letters at most, a quote and a line's end written escaped"
         );
+    }
+
+    /// What skiff, a room, first answers a lend tern asks of it over a
+    /// link, and each line skiff's node was asked meanwhile. Skiff's end
+    /// judges tern by `membership` over a connection as `shaped` makes
+    /// it and holds `hand`, as an end skiff's node keeps holds what
+    /// skiff was handed. Its node answers a lend asked for a room
+    /// beside it that tern has had enough, and all else that it starts
+    /// nothing.
+    async fn a_lend_asked_of_a_room(
+        membership: impl Membership + 'static,
+        shaped: impl FnOnce(Connection) -> Connection + Send + 'static,
+        hand: Option<Arc<Lender>>,
+    ) -> (Lent, Vec<Value>) {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().to_owned();
+        std::fs::write(
+            kept.join("declared.json"),
+            serde_json::to_vec(&declares(true)).expect("a declaration"),
+        )
+        .expect("what skiff declares is written");
+        let starting = Starting {
+            lender: hand,
+            ..steering(&kept)
+        };
+        let listener = tokio::net::UnixListener::bind(&starting.node).expect("the node listens");
+        let (asked, mut heard) = mpsc::unbounded_channel();
+        let _node = tokio::spawn(async move {
+            while let Ok((stream, _)) = listener.accept().await {
+                let (reading, mut writing) = stream.into_split();
+                let Ok(Some(line)) = BufReader::new(reading).lines().next_line().await else {
+                    continue;
+                };
+                let line: Value = serde_json::from_str(&line).expect("the node is asked JSON");
+                let said = if line.get("LendBeside").is_some() {
+                    json!({"Refused": {"status": 429, "why": "tern has had enough"}})
+                } else {
+                    json!({"Err": "it starts nothing"})
+                };
+                let _ = asked.send(line);
+                let mut said = serde_json::to_vec(&said).expect("an answer");
+                said.push(b'\n');
+                writing.write_all(&said).await.expect("the node answers");
+            }
+        });
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let shares = places_in(&kept);
+        let skiff_end = tokio::spawn(async move {
+            let end = shaped(connection(reading, writing));
+            run(
+                Memory::default(),
+                &membership,
+                end,
+                Some(shares),
+                Some(starting),
+            )
+            .await
+            .map(|_| ())
+        });
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        let mut lines = BufReader::new(far_reading).lines();
+        let lend = Lend {
+            budget: None,
+            method: "POST".to_owned(),
+            path: "/v1/messages".to_owned(),
+            headers: Vec::new(),
+            body: String::new(),
+        };
+        let mut frames = tern_opening(Some(declares(true)));
+        frames.push(Frame::Lend { ask: 7, lend });
+        says(&mut far_writing, &frames).await;
+        let answered = async {
+            loop {
+                let line = lines.next_line().await.expect("the pipe reads");
+                let line = line.expect("skiff answers");
+                if let Frame::Lent { ask: 7, lent } =
+                    serde_json::from_str::<Frame>(&line).expect("a frame")
+                {
+                    return lent;
+                }
+            }
+        };
+        let first = tokio::time::timeout(PATIENCE, answered)
+            .await
+            .expect("skiff answers the lend in time");
+        skiff_end.abort();
+        // The lend is answered only once the node answered it, where it
+        // was asked, so what the node was asked is all heard by now.
+        let mut lines = Vec::new();
+        while let Ok(line) = heard.try_recv() {
+            lines.push(line);
+        }
+        (first, lines)
+    }
+
+    // KP0L6A's piece (212f234d, ruled 425f46f7): a room home never
+    // reached, and so handed nothing, borrowed of nobody, since a room
+    // lent only to its workers and the machines it made. It lends a
+    // room beside it that something proved what it was handed, by the
+    // hand its end holds or by its node, and still nothing else.
+    #[tokio::test]
+    async fn a_room_lends_a_proven_room_beside_it_of_its_hand_and_no_other_of_it() {
+        let proven = || Proven {
+            by: member("skiff"),
+            far: "tern".to_owned(),
+        };
+        let lends_beside = |heard: &[Value]| {
+            heard
+                .iter()
+                .filter_map(|asked| asked.get("LendBeside"))
+                .map(|asked| asked["from"].clone())
+                .collect::<Vec<_>>()
+        };
+        let refusal = |lent: &Lent| match lent {
+            Lent::Refused { status, why } => (*status, why.clone()),
+            other => panic!("the lend is refused here, not {other:?}"),
+        };
+        let none = Vec::<Value>::new();
+
+        // An end the room beside dialled, which a key proved: SSH runs
+        // it apart from the node, so it asks the node, naming the room.
+        let (lent, heard) = a_lend_asked_of_a_room(proven(), |end| end, None).await;
+        assert_eq!(
+            refusal(&lent),
+            (429, "tern has had enough".to_owned()),
+            "what skiff's node answers the lend is what tern hears"
+        );
+        assert_eq!(
+            lends_beside(&heard),
+            [json!("tern")],
+            "asked of the node once, for the room its link proved"
+        );
+
+        // An end whose node lends by a lend file holds no hand: that
+        // file's budgets are its workers', so it asks its node as well.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let by_a_file = Some(Arc::new(handing_tern(dir.path())));
+        let (lent, heard) = a_lend_asked_of_a_room(proven(), |end| end, by_a_file).await;
+        assert_eq!(
+            refusal(&lent),
+            (429, "tern has had enough".to_owned()),
+            "a lend file lends a room beside it nothing, so its node answers"
+        );
+        assert_eq!(
+            lends_beside(&heard),
+            [json!("tern")],
+            "asked of the node, not of the lend file's lender"
+        );
+
+        // An end skiff's node dialled over a line of its SSH file holds
+        // what skiff was handed, and answers by it, as skiff's own lend
+        // and within skiff's limits, which here cap no spend.
+        let hand = || Some(skiffs_hand(dir.path()));
+        let (lent, heard) =
+            a_lend_asked_of_a_room(member("skiff"), dialled_by_a_line, hand()).await;
+        assert_eq!(
+            refusal(&lent),
+            (
+                403,
+                "this machine's lend caps no spend of skiff's, so it lends it no model".to_owned()
+            ),
+            "the hand its end holds answers, by what skiff was handed"
+        );
+        assert_eq!(lends_beside(&heard), none, "and no node is asked");
+
+        // A room nothing proved is lent nothing, by neither.
+        let (lent, heard) = a_lend_asked_of_a_room(member("skiff"), |end| end, hand()).await;
+        let (status, why) = refusal(&lent);
+        assert_eq!(status, 403, "a room no key or line proved: {why}");
+        assert!(
+            why.contains("lends only to its workers and the machines it made"),
+            "as it was refused before: {why}"
+        );
+        assert_eq!(lends_beside(&heard), none, "and no node is asked");
+
+        // A hand is its machine's own: a worker by its way in, which a
+        // lend file's lender would lend, borrows nothing of it.
+        let borrowed = |end| Connection {
+            worker: true,
+            ..end
+        };
+        let (lent, heard) = a_lend_asked_of_a_room(proven(), borrowed, hand()).await;
+        assert_eq!(
+            refusal(&lent),
+            (403, "skiff lends nothing".to_owned()),
+            "a worker is lent by a lend file alone, and skiff has none"
+        );
+        assert_eq!(lends_beside(&heard), none, "and no node is asked");
+    }
+
+    /// What skiff was handed to lend itself, three requests a day with
+    /// no cap on what they spend, kept in `dir`, as the end of a link
+    /// its node dialled holds it.
+    fn skiffs_hand(dir: &std::path::Path) -> Arc<Lender> {
+        let own = dir.join("own");
+        let hand = Lender::handed_in(own.join("handed"), own, Some(dir.to_owned()));
+        hand.hand(Hands {
+            lend: json!({
+                "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": 3}],
+                "budgets": {"room": {
+                    "upstream": "relay/room.sock", "host": "models.example",
+                    "paths": ["/v1/messages"], "auth_header": "authorization",
+                }},
+            }),
+            key: crate::lend::Key("Bearer handed-key".to_owned()),
+            feeds: Vec::new(),
+        })
+        .expect("skiff takes what it was handed");
+        Arc::new(hand)
     }
 
     /// A connection as this node's dial of a line of its SSH file makes

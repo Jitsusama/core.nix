@@ -9274,7 +9274,9 @@ impl<S: Store> Shared<S> {
             Request::Hypha { .. } => Err("a quest's document is answered by `hypha`".to_owned()),
             Request::Keeps {} => self.keeps().map(|keeps| Response::Keeps(Box::new(keeps))),
             Request::Run(_) => Err("a run is answered by `run`".to_owned()),
-            Request::Lend(_) => Err("a lend is answered by `lend`".to_owned()),
+            Request::Lend(_) | Request::LendBeside { .. } => {
+                Err("a lend is answered by `lend`".to_owned())
+            }
             Request::Hands { from, hands } => self.take_hands_asked(&from, hands),
             Request::Offers => Err("offers are answered by `offers`".to_owned()),
             Request::Steer { .. } => Err("a steer is answered by `steer`".to_owned()),
@@ -9339,6 +9341,20 @@ impl<S: Store> Shared<S> {
             );
         }
         self.take_hands(from, hands)
+    }
+
+    /// Tells what this machine was handed to lend itself how the
+    /// machine it borrows from is seen, by whether one of this node's
+    /// links reaches it, before anything is lent of it: the first
+    /// telling stands ([`crate::lend::lender::Lender::sees`]). A node
+    /// borrowing from none tells it nothing.
+    fn sees_its_lender(&self) {
+        let Some(lender) = self.lends_from.clone() else {
+            return;
+        };
+        let (asks, from) = (self.asks.clone(), lender.clone());
+        self.handed
+            .sees(&lender, move || asks.there(&from).is_some());
     }
 
     /// Whether the client carrying a link's asks may hand this machine a
@@ -9433,6 +9449,9 @@ impl<S: Store> Shared<S> {
     /// socket, its held sessions and steer inboxes, and the way to ask its
     /// machine's node to start one there.
     fn starting<D: Dial + 'static>(&self, dial: &Arc<D>, node: &Path) -> Starting {
+        // A link may lend a room beside this one what this machine was
+        // handed before any session here borrows of it.
+        self.sees_its_lender();
         Starting {
             node: node.to_owned(),
             held: self.held.clone(),
@@ -9450,7 +9469,9 @@ impl<S: Store> Shared<S> {
                 let node = self.clone();
                 Arc::new(move || node.measure())
             }),
-            lender: self.lender.clone(),
+            // What it was handed to lend itself, where it lends by no
+            // file: the link lends that to none but a room beside it.
+            lender: (self.lender.clone()).or_else(|| Some(Arc::clone(&self.handed))),
             gates: self.gates.clone(),
             relays: self.relays == Relays::Stubs,
         }
@@ -16553,6 +16574,53 @@ impl<S: Store> Shared<S> {
         (judged, true)
     }
 
+    /// The session a run `asked` here and taken as `by` is told, and its
+    /// quest, kept in `asked` and in its record `started`
+    /// ([`Self::quest`]): an agent's, where one is `sought`, as the kernel
+    /// and pi's records prove it of the client that asks. Where the node
+    /// itself asks, vouching who does, as for a run its worker socket
+    /// took ([`worker`]), no client is there to prove a session of: the
+    /// session is the one vouched for, kept in the record as the one
+    /// that asks, and the quest the one this node said as it asked,
+    /// which it read of its own listing of that session.
+    async fn session_told(
+        &self,
+        asked: &mut Run,
+        by: By,
+        sought: bool,
+        started: &mut serde_json::Value,
+    ) -> Option<String> {
+        if let Some(vouched) = &self.vouched {
+            if let Some(quest) = &asked.quest {
+                started["quest"] = serde_json::json!(quest);
+            }
+            if let Some(session) = &vouched.charged {
+                started["sessions"] = serde_json::json!([session]);
+            }
+            return vouched.charged.clone();
+        }
+        let session = match by {
+            By::Agent(_) if asked.from.is_none() && sought => self
+                .session_alone()
+                .await
+                .inspect_err(|why| {
+                    if self.untold.first(why) {
+                        // A reason may hold what a record says, so
+                        // it is escaped, as the spawner's is.
+                        said!(
+                            "a run asked here is told no session: {}",
+                            why.escape_debug()
+                        );
+                    }
+                    started["untold"] = serde_json::Value::from(why.as_str());
+                })
+                .ok(),
+            _ => None,
+        };
+        self.quest(asked, session.clone(), started).await;
+        session
+    }
+
     /// Runs `asked` on the machine placement chooses, answering where, and
     /// what it says as it goes, or why it doesn't run: this machine runs
     /// it as its own, another through the link reaching it. An agent
@@ -16646,26 +16714,11 @@ impl<S: Store> Shared<S> {
         // quest its node said, which counts only where it is shared with
         // that machine. The person's run sent to a room elsewhere as an
         // agent's was asked by no session, so none is sought for it.
+        // A run this node asks itself, vouching the session that asks,
+        // is told that session and keeps the quest the node said
+        // ([`Self::session_told`]).
         let sought = recast.is_none() || machine == self.machine;
-        let session = match by {
-            By::Agent(_) if asked.from.is_none() && sought => self
-                .session_alone()
-                .await
-                .inspect_err(|why| {
-                    if self.untold.first(why) {
-                        // A reason may hold what a record says, so
-                        // it is escaped, as the spawner's is.
-                        said!(
-                            "a run asked here is told no session: {}",
-                            why.escape_debug()
-                        );
-                    }
-                    started["untold"] = serde_json::Value::from(why.as_str());
-                })
-                .ok(),
-            _ => None,
-        };
-        self.quest(&mut asked, session.clone(), &mut started).await;
+        let session = (self.session_told(&mut asked, by, sought, &mut started)).await;
         let said = if machine == self.machine {
             let home =
                 std::env::home_dir().ok_or_else(|| format!("{machine} has no home to run in"))?;
@@ -17590,6 +17643,10 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             hand_on_lend(&shared, lend, lines, writing).await;
             return;
         }
+        if let Ok(Request::LendBeside { from, lend }) = request {
+            lend_beside(&shared, (from, lend), lines, writing).await;
+            return;
+        }
         if let Ok(Request::Watch { groups, recent }) = request {
             keep_watching(&shared, groups.as_ref(), recent, lines, writing).await;
             return;
@@ -18365,10 +18422,7 @@ async fn hand_on_lend<S: Store>(
         let _ = write(&mut writing, &refused(403, why.to_owned())).await;
         return;
     };
-    let (asks, from) = (shared.asks.clone(), lender.clone());
-    shared
-        .handed
-        .sees(&lender, move || asks.there(&from).is_some());
+    shared.sees_its_lender();
     if shared.handed.lends() {
         let answers =
             crate::lend::lender::answer_handed(&shared.handed, &shared.machine, lend.clone());
@@ -18415,6 +18469,51 @@ async fn hand_on_lend<S: Store>(
             _ = lines.next_line() => return,
         }
     }
+}
+
+/// Lends `from`, a room beside this machine, a lend of what this
+/// machine was handed to lend itself, as the end of the link `from`
+/// dialled asks for it, and writes what its lender answers a line each
+/// until it ends. Only a link's end may ask it: that end's word is all
+/// that says `from` is a room a key or a line proved, so an asker that
+/// speaks for no link is refused 403, the log saying which bar held. It
+/// is lent from that hand alone and never borrowed on from the machine
+/// this one borrows from, and every refusal its lender says stands, so
+/// `from` asks the next room. A client that hangs up lets the lend go.
+async fn lend_beside<S: Store>(
+    shared: &Shared<S>,
+    (from, lend): (String, Lend),
+    mut lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
+    mut writing: tokio::net::unix::OwnedWriteHalf,
+) {
+    let here = &shared.machine;
+    let no_end = match shared.judged().await {
+        Ok((_, claims)) => link_end::no_links_end_because(
+            shared.client,
+            shared.client_started,
+            &claims,
+            &shared.processes,
+        ),
+        Err(why) => Some(why),
+    };
+    if let Some(cause) = no_end {
+        // Quoted, since its asker names it.
+        said!(
+            "mycelium: a lend of what {here} was handed, asked for {from:?} as a room beside \
+             it, is refused: its asker isn't a link's end, since {cause}"
+        );
+        let why = format!(
+            "{here} lends a room beside it only what the end of that room's link asks, and \
+             this asker isn't a link's end, since {cause}"
+        );
+        // A client that hung up hears nothing.
+        let _ = write(&mut writing, &Lent::Refused { status: 403, why }).await;
+        return;
+    }
+    shared.sees_its_lender();
+    let answers = crate::lend::lender::answer_beside(&shared.handed, here, &from, lend);
+    // One that ends with nothing said is told by the link's end.
+    let _ = lent_here(answers, &mut lines, &mut writing).await;
 }
 
 /// How soon a lend that went unsaid for `why` is asked again, and what pi
@@ -18681,8 +18780,12 @@ mod tests {
     // Kept apart for the same reason: a machine that keeps which one
     // made it.
     mod makers;
+    // And a room's hand lent a room beside it.
+    mod lends_beside;
     // And a line that reached nobody.
     mod nowhere;
+    // And a run a room's seat asks to its end on the room beside.
+    mod seated;
 
     /// How long the test waits on the node before failing. Each wait ends
     /// the moment what it waits for happens, so this only bounds a hang:
@@ -48729,13 +48832,14 @@ exec sleep 30 >/dev/null 2>&1
     /// Links skiff's node, keeping what it hears in `store`, to the machine
     /// `facts` names, whose node is a stand-in in `dir` answering the starts
     /// relayed to it with `answers` in turn ([`stand_in_node`]), once
-    /// skiff's node may ask it and knows what it is.
-    async fn linked_to_one_answering(
+    /// skiff's node may ask it and knows what it is. What this answers
+    /// is the far end's running, which stopped ends the link.
+    pub(super) async fn linked_to_one_answering(
         (skiff, store): (&Shared<Memory>, &Memory),
         dir: &Path,
         facts: facts::Machine,
         answers: Vec<Reply>,
-    ) {
+    ) -> tokio::task::JoinHandle<()> {
         let name = facts.name.clone();
         let far_node = dir.join(format!("{name}.sock"));
         stand_in_node(&far_node, facts, answers);
@@ -48775,7 +48879,7 @@ exec sleep 30 >/dev/null 2>&1
             let _ = link::run(near_store, &here, piped(near), None, Some(near_end)).await;
         });
         let machine = name.clone();
-        tokio::spawn(async move {
+        let far_running = tokio::spawn(async move {
             let realm = Realm {
                 name: "work".to_owned(),
                 machine,
@@ -48791,6 +48895,7 @@ exec sleep 30 >/dev/null 2>&1
         })
         .await
         .expect("skiff's node reaches it and knows what it is");
+        far_running
     }
 
     // Row 5 (9R6RA6, 3 December): a start placed on a room that hasn't
@@ -52711,7 +52816,7 @@ esac
 
     /// `name`, reaching basin, over its room where `over` says, its room
     /// said just now, or long ago where `now` doesn't say.
-    fn reaching_basin(name: &str, over: bool, now: bool) -> facts::Machine {
+    pub(super) fn reaching_basin(name: &str, over: bool, now: bool) -> facts::Machine {
         use crate::placement::tests::{machine, pressed};
         let mut one = pressed(machine(name, "linux", 60, &["basin"]), 20.0);
         let room = one.room.as_mut().expect("a room");
@@ -53486,7 +53591,7 @@ esac
     /// Skiff's node in the work realm, sharing as `sharing` says, judging
     /// its askers by `processes`, and holding what it starts with a
     /// stand-in holder in `dir`.
-    fn holding_skiff(
+    pub(super) fn holding_skiff(
         dir: &Path,
         store: Memory,
         sharing: Option<Places>,
