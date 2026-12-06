@@ -11,9 +11,12 @@
 
 use std::env;
 use std::ffi::{OsStr, OsString};
+use std::fmt;
 use std::fs;
 use std::future::Future;
+use std::io;
 use std::os::unix::ffi::OsStrExt as _;
+use std::os::unix::process::ExitStatusExt as _;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
@@ -40,6 +43,48 @@ pub const RUNS: [&str; 2] = ["ssh", "--runs"];
 /// What of its environment a far end gives the search path's
 /// `mycelium` as it asks ([`said_among`]): what a login over SSH sets.
 const LOGIN_SETS: [&str; 5] = ["PATH", "HOME", "USER", "LOGNAME", "SHELL"];
+
+/// Why the search path's `mycelium` named no build when it was asked
+/// which it runs as ([`said_among`]), as an end's log says it.
+#[derive(Debug, PartialEq, Eq)]
+enum Unsaid {
+    /// No search path is set, so there is none to ask.
+    NoSearchPath,
+    /// It couldn't be started, for what the system said of it.
+    NotStarted(String),
+    /// It was still running when the time it was given ended: one
+    /// that said a path and stayed is as late as one that said nothing.
+    Late(Duration),
+    /// It wrote more than [`MOST_SAID`].
+    Long,
+    /// Its answer couldn't be read, or its end couldn't be waited for,
+    /// for what the system said of it.
+    Unread(String),
+    /// It ended in failure, with this code, as a build from before the
+    /// word does: one that ends a wrong ask as the shared table has
+    /// it ends 64.
+    Failed(i32),
+    /// A signal ended it, this one where the system says which.
+    Killed(Option<i32>),
+    /// What it wrote is no one whole path ([`told`]).
+    NoPath,
+}
+
+impl fmt::Display for Unsaid {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NoSearchPath => f.write_str("no search path is set to find it by"),
+            Self::NotStarted(why) => write!(f, "it couldn't be started: {why}"),
+            Self::Late(within) => write!(f, "it was still running after {within:?}"),
+            Self::Long => f.write_str("it wrote more than a path is long"),
+            Self::Unread(why) => write!(f, "its answer couldn't be read: {why}"),
+            Self::Failed(code) => write!(f, "it ended in failure, with {code}"),
+            Self::Killed(Some(signal)) => write!(f, "signal {signal} ended it"),
+            Self::Killed(None) => f.write_str("a signal ended it"),
+            Self::NoPath => f.write_str("what it wrote is no one whole path"),
+        }
+    }
+}
 
 /// The `mycelium` that the search path `path` names first, with every
 /// link on the way resolved, as a shell starting `mycelium` would run it.
@@ -79,13 +124,13 @@ pub fn told(answer: &[u8]) -> Option<PathBuf> {
 /// The build the search path's `mycelium` says it runs as
 /// ([`said_among`]), asked from this process's environment and given
 /// [`SAID_WITHIN`] to say it.
-async fn said() -> Option<PathBuf> {
+async fn said() -> Result<PathBuf, Unsaid> {
     said_among(env::vars_os(), SAID_WITHIN).await
 }
 
-/// The build the search path's `mycelium` says it runs as, or none
-/// where it doesn't say `within` that long, ends in failure or no
-/// search path is set, as a build from before the word says none. What
+/// The build the search path's `mycelium` says it runs as, or why it
+/// named none: it doesn't say `within` that long, ends in failure, as
+/// a build from before the word does, or no search path is set. What
 /// a search path names may be a program that starts another, as a
 /// room's is, which starts the build its node took once that take has
 /// proved itself: only that program knows which, so it is asked rather
@@ -98,12 +143,24 @@ async fn said() -> Option<PathBuf> {
 async fn said_among(
     environment: impl IntoIterator<Item = (OsString, OsString)>,
     within: Duration,
-) -> Option<PathBuf> {
+) -> Result<PathBuf, Unsaid> {
+    // Each way it named none reads as one, as before the log said why.
+    let heard = heard_among(environment, within).await;
+    heard.map_err(|_| Unsaid::NoPath)
+}
+
+/// What [`said_among`] hears, each way of naming none told apart.
+async fn heard_among(
+    environment: impl IntoIterator<Item = (OsString, OsString)>,
+    within: Duration,
+) -> Result<PathBuf, Unsaid> {
     let login: Vec<_> = environment
         .into_iter()
         .filter(|(name, _)| LOGIN_SETS.iter().any(|set| name == set))
         .collect();
-    login.iter().find(|(name, _)| name == "PATH")?;
+    if !login.iter().any(|(name, _)| name == "PATH") {
+        return Err(Unsaid::NoSearchPath);
+    }
     let mut asked = tokio::process::Command::new("mycelium");
     asked
         .args(RUNS)
@@ -114,19 +171,38 @@ async fn said_among(
         .stderr(Stdio::null())
         .kill_on_drop(true);
     // Dropped with what it is moved into, which ends it.
-    let mut asking = asked.spawn().ok()?;
-    let saying = asking.stdout.take()?;
+    let mut asking = asked
+        .spawn()
+        .map_err(|error| Unsaid::NotStarted(error.to_string()))?;
+    let unread = |error: io::Error| Unsaid::Unread(error.to_string());
+    let saying = asking
+        .stdout
+        .take()
+        .ok_or_else(|| unread(io::ErrorKind::BrokenPipe.into()))?;
     let heard = async move {
-        let most = u64::try_from(MOST_SAID).ok()?.saturating_add(1);
+        // A bound that fits no count reads nothing, rather than all.
+        let most = u64::try_from(MOST_SAID).map_err(|_| Unsaid::Long)?;
         let mut answer = Vec::new();
-        saying.take(most).read_to_end(&mut answer).await.ok()?;
+        let mut saying = saying.take(most.saturating_add(1));
+        let read = saying.read_to_end(&mut answer).await;
+        read.map_err(unread)?;
         if answer.len() > MOST_SAID {
-            return None;
+            return Err(Unsaid::Long);
         }
-        asking.wait().await.ok()?.success().then_some(answer)
+        let ended = asking.wait().await;
+        let ended = ended.map_err(unread)?;
+        if ended.success() {
+            Ok(answer)
+        } else {
+            Err(ended
+                .code()
+                .map_or_else(|| Unsaid::Killed(ended.signal()), Unsaid::Failed))
+        }
     };
-    let answer = tokio::time::timeout(within, heard).await.ok()??;
-    told(&answer)
+    let answer = tokio::time::timeout(within, heard)
+        .await
+        .map_err(|_| Unsaid::Late(within))??;
+    told(&answer).ok_or(Unsaid::NoPath)
 }
 
 /// Waits until a build other than `running` is installed, and says
@@ -142,7 +218,7 @@ async fn said_among(
 /// long as it says this end's own build. One that says another names
 /// the build installed; one that says nothing, as a build from before
 /// the word, leaves the path's reading to stand, and the end ends for
-/// what the path names, the log saying it wasn't told.
+/// what the path names, the log saying it wasn't told and why.
 pub async fn replaced(running: Option<PathBuf>) -> PathBuf {
     let Some(running) = running else {
         return std::future::pending().await;
@@ -158,7 +234,7 @@ async fn replaced_as<N, S, F>(running: &Path, mut named: N, mut says: S) -> Path
 where
     N: FnMut() -> Option<PathBuf>,
     S: FnMut() -> F,
-    F: Future<Output = Option<PathBuf>>,
+    F: Future<Output = Result<PathBuf, Unsaid>>,
 {
     let mut looking =
         tokio::time::interval_at(tokio::time::Instant::now() + LOOK_EVERY, LOOK_EVERY);
@@ -171,9 +247,9 @@ where
             continue;
         };
         match says().await {
-            Some(said) if said == running => {}
-            Some(said) => return said,
-            None => {
+            Ok(said) if said == running => {}
+            Ok(said) => return said,
+            Err(_) => {
                 said!(
                     "mycelium: the search path names {}, another build than this end \
                      runs, and its program didn't say which an end started now would run \
@@ -270,7 +346,7 @@ mod tests {
         let mut asked = 0;
         let says = || {
             asked += 1;
-            std::future::ready(Some(if asked < 3 {
+            std::future::ready(Ok(if asked < 3 {
                 taken.clone()
             } else {
                 next.clone()
@@ -287,18 +363,57 @@ mod tests {
         let stands = replaced_as(
             &taken,
             || Some(image()),
-            || std::future::ready(Some(taken.clone())),
+            || std::future::ready(Ok(taken.clone())),
         );
         let stands = tokio::time::timeout(LOOK_EVERY * 30, stands).await;
         assert!(stands.is_err(), "it ended for {stands:?}");
 
+        // One long in saying holds the looks behind it, and they
+        // aren't made up for one after another: each look after it is
+        // a whole look on, so no two programs are started at once.
+        let mut asks = Vec::new();
+        let says = || {
+            asks.push(tokio::time::Instant::now());
+            let (long, said) = match asks.len() {
+                1 => (LOOK_EVERY * 5 / 2, taken.clone()),
+                2 => (Duration::ZERO, taken.clone()),
+                _ => (Duration::ZERO, next.clone()),
+            };
+            async move {
+                tokio::time::sleep(long).await;
+                Ok(said)
+            }
+        };
+        let ended = replaced_as(&taken, || Some(image()), says);
+        let newer = tokio::time::timeout(LOOK_EVERY * 30, ended).await;
+        assert_eq!(newer.ok(), Some(next.clone()), "the build it says at last");
+        assert_eq!(
+            (asks[1] - asks[0], asks[2] - asks[1]),
+            (LOOK_EVERY * 5 / 2, LOOK_EVERY),
+            "asked again as the long answer came, then a whole look on"
+        );
+
         // One that says nothing, as a build from before the word,
-        // leaves the path's reading to stand.
+        // leaves the path's reading to stand, and the log says why it
+        // wasn't told.
+        assert_eq!(crate::lines::said(), [""; 0], "nothing said until now");
         let started = tokio::time::Instant::now();
-        let ended = replaced_as(&taken, || Some(image()), || std::future::ready(None));
+        let says = || std::future::ready(Err(Unsaid::Late(SAID_WITHIN)));
+        let ended = replaced_as(&taken, || Some(image()), says);
         let newer = tokio::time::timeout(LOOK_EVERY * 30, ended).await;
         assert_eq!(newer.ok(), Some(image()), "the build its path names");
         assert_eq!(started.elapsed(), LOOK_EVERY, "at its first look");
+        assert_eq!(
+            crate::lines::said(),
+            [
+                "mycelium: the search path names /store/image/bin/mycelium, another \
+              build than this end runs, and its program didn't say which an end \
+              started now would run as (it was still running after 10s), so it \
+              is taken \
+              as installed"
+            ],
+            "said once, with why"
+        );
     }
 
     // Where the path names the build an end runs, nothing is installed
@@ -325,7 +440,7 @@ mod tests {
         let mut asked = 0;
         let says = || {
             asked += 1;
-            std::future::ready(Some(if asked < 2 {
+            std::future::ready(Ok(if asked < 2 {
                 taken.clone()
             } else {
                 trial.clone()
@@ -387,50 +502,145 @@ mod tests {
     #[tokio::test]
     async fn the_paths_program_is_asked_as_a_login_starts_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
+        // What this test's own process carries that no login sets, as
+        // a far end carries what its dialler's command gave it.
+        let carried = env::vars_os()
+            .filter_map(|(name, _)| name.into_string().ok())
+            .find(|name| {
+                let plain = |byte: u8| byte.is_ascii_uppercase() || byte == b'_';
+                name.starts_with("CARGO_") && name.bytes().all(plain)
+            })
+            .expect("cargo sets its own where it runs a test");
+        // Nothing to read and nowhere to write its trouble, held
+        // where a shell can tell: Linux names what each is open on.
+        // Run where this process's own are open on nothing already,
+        // as in a build's sandbox, it holds neither.
+        let on_nothing = if cfg!(target_os = "linux") {
+            "[ /proc/self/fd/0 -ef /dev/null ] && [ /proc/self/fd/2 -ef /dev/null ]"
+        } else {
+            ":"
+        };
         // It answers the word alone, and only where it was given the
-        // home a login sets and not the mark this end carries.
+        // home a login sets, not the mark this end was given nor
+        // anything this process carries.
         let asked_from = program(
             dir.path(),
-            "[ \"$*\" = \"ssh --runs\" ] && [ \"${HOME-}\" = /home/far ] \
-             && [ -z \"${MYCELIUM_AS_TAKEN_FOLLOWED-}\" ] && echo /store/taken/bin/mycelium",
+            &format!(
+                "[ \"$*\" = \"ssh --runs\" ] && [ \"${{HOME-}}\" = /home/far ] \
+                 && [ -z \"${{MYCELIUM_AS_TAKEN_FOLLOWED-}}\" ] && [ -z \"${{{carried}+set}}\" ] \
+                 && {on_nothing} && echo /store/taken/bin/mycelium"
+            ),
         );
         assert_eq!(
             said_among(asked_from.clone(), HEARD_WITHIN).await,
-            Some(PathBuf::from("/store/taken/bin/mycelium")),
+            Ok(PathBuf::from("/store/taken/bin/mycelium")),
             "asked the word with what a login sets and nothing else"
         );
         let no_path = asked_from.into_iter().filter(|(name, _)| name != "PATH");
         assert_eq!(
             said_among(no_path, HEARD_WITHIN).await,
-            None,
+            Err(Unsaid::NoSearchPath),
             "no search path, none to ask"
         );
 
-        let old = tempfile::tempdir().expect("a temporary folder");
-        let asked_from = program(old.path(), "echo unexpected argument >&2; exit 2");
+        // As much as a path is long is heard whole.
+        let most = tempfile::tempdir().expect("a temporary folder");
+        let asked_from = program(most.path(), "printf '/%08190d\\n' 0");
+        let longest = said_among(asked_from, HEARD_WITHIN).await;
         assert_eq!(
-            said_among(asked_from, HEARD_WITHIN).await,
-            None,
-            "a build from before the word"
+            longest.map(|path| path.as_os_str().len() + 1),
+            Ok(MOST_SAID),
+            "with its line's end, as much as is read"
         );
 
-        let failed = tempfile::tempdir().expect("a temporary folder");
-        let asked_from = program(failed.path(), "echo /store/taken/bin/mycelium; exit 1");
+        // One that never stops writing is read no further than that,
+        // however long it is given.
+        let endless = tempfile::tempdir().expect("a temporary folder");
+        let asked_from = program(endless.path(), "while :; do printf aaaaaaaa; done");
+        let read = said_among(asked_from, Duration::from_secs(60 * 60));
         assert_eq!(
-            said_among(asked_from, HEARD_WITHIN).await,
-            None,
-            "one that said a path and failed"
+            tokio::time::timeout(HEARD_WITHIN, read).await.ok(),
+            Some(Err(Unsaid::Long)),
+            "given up on at the most a path is long, not when its time ends"
+        );
+    }
+
+    // The end's log says which way its program named no build, so each
+    // is told from the others, in the words the log carries.
+
+    #[tokio::test]
+    async fn each_way_the_paths_program_names_no_build_is_told_from_the_others() {
+        let none = tempfile::tempdir().expect("a temporary folder");
+        let names_none = [(OsString::from("PATH"), none.path().into())];
+        let unstarted = said_among(names_none, HEARD_WITHIN).await;
+        let unstarted = unstarted.expect_err("a search path that names none");
+        let missing = fs::metadata(none.path().join("mycelium")).expect_err("none there");
+        assert_eq!(
+            (&unstarted, unstarted.to_string()),
+            (
+                &Unsaid::NotStarted(missing.to_string()),
+                format!("it couldn't be started: {missing}")
+            ),
+            "with what the system said of it, whole"
         );
 
-        let long = tempfile::tempdir().expect("a temporary folder");
-        let asked_from = program(
-            long.path(),
-            "printf /; i=0; while [ $i -lt 9000 ]; do printf a; i=$((i+1)); done; echo",
+        for (script, unsaid, words) in [
+            (
+                // As a build from before the word ends a wrong ask.
+                "echo unexpected argument >&2; exit 64",
+                Unsaid::Failed(64),
+                "it ended in failure, with 64",
+            ),
+            (
+                "echo /store/taken/bin/mycelium; exit 1",
+                Unsaid::Failed(1),
+                "it ended in failure, with 1",
+            ),
+            ("kill -9 $$", Unsaid::Killed(Some(9)), "signal 9 ended it"),
+            (
+                "echo bin/mycelium",
+                Unsaid::NoPath,
+                "what it wrote is no one whole path",
+            ),
+            (
+                "printf '/%08191d\\n' 0",
+                Unsaid::Long,
+                "it wrote more than a path is long",
+            ),
+        ] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let asked_from = program(dir.path(), script);
+            let said = said_among(asked_from, HEARD_WITHIN).await;
+            let said = said.map_err(|unsaid| (unsaid.to_string(), unsaid));
+            assert_eq!(said, Err((words.to_owned(), unsaid)), "{script}");
+        }
+
+        // One that said its path, closed what it writes to and stayed
+        // is given up on as one that said nothing: the wait for its
+        // end is within its time too.
+        let stays = tempfile::tempdir().expect("a temporary folder");
+        let said_and_stays = "echo /store/taken/bin/mycelium; exec >&-; while :; do :; done";
+        let within = Duration::from_millis(250);
+        let stayed = said_among(program(stays.path(), said_and_stays), within);
+        assert_eq!(
+            tokio::time::timeout(HEARD_WITHIN, stayed).await.ok(),
+            Some(Err(Unsaid::Late(within))),
+            "one that said and stayed is as late as one that said nothing"
         );
         assert_eq!(
-            said_among(asked_from, HEARD_WITHIN).await,
-            None,
-            "one that wrote more than a path is long"
+            [
+                Unsaid::Late(Duration::from_secs(10)).to_string(),
+                Unsaid::Killed(None).to_string(),
+                Unsaid::NoSearchPath.to_string(),
+                Unsaid::Unread("broken pipe".to_owned()).to_string(),
+            ],
+            [
+                "it was still running after 10s",
+                "a signal ended it",
+                "no search path is set to find it by",
+                "its answer couldn't be read: broken pipe",
+            ],
+            "the words of those no program here is driven to"
         );
     }
 
@@ -455,25 +665,36 @@ mod tests {
 
         assert_eq!(
             said_among(asked_from.clone(), HEARD_WITHIN).await,
-            Some(PathBuf::from("/store/taken/bin/mycelium")),
+            Ok(PathBuf::from("/store/taken/bin/mycelium")),
             "one that says in time is heard"
         );
 
         fs::write(&held, "").expect("a hold");
-        let within = Duration::from_millis(500);
-        assert_eq!(
-            said_among(asked_from, within).await,
-            None,
-            "given up on, and no answer heard"
-        );
-        // One given up on before it began left no number of its own:
-        // then the file holds none, or the number of the one before
-        // it, which is gone already.
-        let number = fs::read_to_string(&began).ok();
-        let number = number.and_then(|number| number.trim().parse().ok());
-        let program = number.and_then(rustix::process::Pid::from_raw);
+        // One given up on before it began leaves no number of its own
+        // to look for, so it is asked again, given twice as long, until
+        // the one given up on had begun.
+        let mut within = Duration::from_millis(250);
+        let number = loop {
+            fs::remove_file(&began).expect("the number of the one before");
+            fs::write(&began, "").expect("no number yet");
+            // Given up on by this ask, not by the test: one that
+            // waited on would hold the test for good.
+            let given_up = said_among(asked_from.clone(), within);
+            assert_eq!(
+                tokio::time::timeout(HEARD_WITHIN, given_up).await.ok(),
+                Some(Err(Unsaid::Late(within))),
+                "given up on, and no answer heard"
+            );
+            let number = fs::read_to_string(&began).expect("its number, or none yet");
+            if let Ok(number) = number.trim().parse() {
+                break number;
+            }
+            within *= 2;
+            assert!(within < HEARD_WITHIN, "it never began");
+        };
+        let program = rustix::process::Pid::from_raw(number).expect("a process's number");
         let gone = async {
-            while program.is_some_and(|it| rustix::process::test_kill_process(it).is_ok()) {
+            while rustix::process::test_kill_process(program).is_ok() {
                 tokio::time::sleep(Duration::from_millis(10)).await;
             }
         };
