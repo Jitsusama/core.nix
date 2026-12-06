@@ -4390,6 +4390,45 @@ file can't be read, nothing is settled. The carry's record then holds
 and is shown for a day after it settled as well as a day after it was
 kept, on every machine its `Carries` reach.
 
+On a machine where no person works, a carry's line also keeps
+`held`, the id of the hold its session runs in here (A Held
+Session). Such a session marks that hold parked as it leaves, with
+`mycelium holds self park`, so its holder keeps it though the
+program ended, and this machine holds the session until the other
+does. At each look the node lets go, as `holds <id> end` does, each
+hold named by a session's newest carry from here that stands parked
+once the machine it went `to` holds that session, and says so in
+its log. That machine holds it once two things are so: the session
+wrote its done file here since the carry was ordered; and the one
+presence this node keeps of the session stands on that machine,
+whose node says a holder there keeps it, which its link writes into
+the presence it carries as `heldAs`. A presence alone is its
+session's word, so it lets no hold go, and one on any other machine,
+or back on this one, is all the node sees of the session, so neither
+does it. One refused or back keeps its hold, as does a hold another
+session stands in here, running or parked. Where carries of two
+sessions name one hold, the newest judges it alone, so a session
+carried on from it later and held nowhere yet keeps it. So does one
+whose program runs: the look passes it over, and the end reads the
+hold again as it starts and keeps one whose record no longer says
+parked, or
+beside which a wake stands, saying so; while that wake stands each
+look says both lines again. Only a wake not yet taken keeps a hold:
+its holder takes one within a second, its record says parked until
+the program it starts has had its turn, and a key or a steer wakes
+one with no file. One woken so, or after that read, is ended all
+the same, as its session is held elsewhere: a holder told to end
+before its program started starts none, and a program just started
+goes as its holder ends it or as its terminal goes. A hold being let go
+is not ended a second time, and one that couldn't be ended is said
+once and left to `mycelium holds <id> end`, until the node starts
+again. A carry whose line names no hold lets none go: the person's
+own carry keeps none, so a hold parked for one stands until it is
+ended by hand. A room that sees its sibling's sessions only as the
+stubs a home node relays reads no holder of theirs, so it keeps such
+a hold too. A session that marks nothing ends its hold as it leaves,
+as before.
+
 A carry the person's own login asks, with `mycelium carry` or the
 one-act `carry` ask, is kept in `carries.jsonl` too, as each `carry`
 steer reaches a session here, and only where the asker was the
