@@ -461,3 +461,82 @@ fn a_sprout_below_names_a_room_beside_and_its_zone_to_the_worker_socket() {
     );
     assert_eq!(asks().len(), 3, "and the worker socket is asked no more");
 }
+
+/// What `mycelium sprout` with `named` then its words said and whether
+/// it ran well, asked from `cwd` by a worker's session told the worker
+/// socket `worker` and reaching no node's own.
+fn worker_sprouts(home: &Path, cwd: &Path, worker: &Path, named: &[&str]) -> (bool, String) {
+    let ran = Command::new(env!("CARGO_BIN_EXE_mycelium"))
+        .args(["--realm", "work", "sprout"])
+        .args(named)
+        .args(["make", "tea"])
+        .current_dir(cwd)
+        .env("HOME", home)
+        .env("XDG_RUNTIME_DIR", home.join("r"))
+        .env("XDG_STATE_HOME", home.join("s"))
+        .env("MYCELIUM_WORKER_SOCKET", worker)
+        .env("MYCELIUM_REALM", "work")
+        .env_remove("AGENTS_RUNTIME_DIR")
+        .output()
+        .expect("mycelium runs");
+    let said = String::from_utf8_lossy(&ran.stderr).into_owned();
+    (ran.status.success(), said)
+}
+
+// Council, 6 December 2026 (F23, F49 on #1165): a seat that heard no
+// answer to a sprout on a room beside asked again, and the second ask
+// began a second lane. So it goes under a name, the one `--once`
+// says or a fresh one of this command's own, and where it fails the
+// name is said, so asking again under it joins the lane that began.
+#[test]
+fn a_sprout_beside_goes_under_a_name_said_where_it_fails() {
+    let (home, rows) = checkout_on_tern();
+    let worker = home.path().join("worker.sock");
+    let refusing = || always(serde_json::json!({"Err": "asked of the worker socket"}));
+    let asked = node_answering(&worker, vec![refusing(), refusing(), refusing()]);
+    let beside = ["--on", "wren", "--in", "areas/rows"];
+    let named = [&beside[..], &["--once", "01J-mine"]].concat();
+    let (ran, said) = worker_sprouts(home.path(), &rows, &worker, &named);
+    assert!(
+        !ran && said.contains("asked of the worker socket") && said.contains("--once 01J-mine"),
+        "the node's refusal, and the name to ask again under: {said}"
+    );
+    let (_, first) = worker_sprouts(home.path(), &rows, &worker, &beside);
+    let (_, second) = worker_sprouts(home.path(), &rows, &worker, &beside);
+    let asks: Vec<serde_json::Value> = asked
+        .lock()
+        .expect("the asks kept")
+        .iter()
+        .map(|line| serde_json::from_str(line).expect("an ask is JSON"))
+        .collect();
+    let names: Vec<&str> = asks
+        .iter()
+        .map(|ask| ask["Sprout"]["once"].as_str().expect("a name"))
+        .collect();
+    let [mine, one, another] = names.as_slice() else {
+        panic!("three asks, each under a name: {asks:?}");
+    };
+    assert_eq!(*mine, "01J-mine", "the name it was given");
+    assert!(
+        one != another
+            && [one, another]
+                .iter()
+                .all(|name| (1..=64).contains(&name.len())),
+        "a fresh name each ask where none is given, one a start takes: {names:?}"
+    );
+    assert!(
+        first.contains(&format!("--once {one}")) && second.contains(&format!("--once {another}")),
+        "each said where its ask failed: {first} {second}"
+    );
+    // A lane below its own hold begins here at once, under no name.
+    let (ran, said) = worker_sprouts(home.path(), &rows, &worker, &["--once", "01J-mine"]);
+    assert!(
+        !ran && said.contains("--on"),
+        "a name with no room beside is refused here: {said}"
+    );
+    assert_eq!(
+        asked.lock().expect("the asks kept").len(),
+        3,
+        "and asks nothing"
+    );
+}

@@ -572,3 +572,96 @@ async fn a_sprout_beside_is_refused_what_it_may_not_name_and_asks_nothing() {
     }
     assert!(!given.exists(), "nothing was started on skiff");
 }
+
+// Council, 6 December 2026 (F23, F49; KP0L6A a5cfb495): a sprout
+// beside said no name of its own for its start, so a seat that heard
+// no answer in time and asked again began a second lane on the room,
+// counted twice. It says its asker's own name, as a `"Start"` does,
+// and an ask again under it is answered the lane that began.
+#[tokio::test]
+async fn a_sprout_beside_asked_again_under_its_name_begins_one_lane() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    let tern = room.asks.starting_as("tern", "7e7e7e7e");
+    let asked =
+        || json!({"words": ["hello"], "on": "tern", "zone": "areas/rows", "once": "01J-mine"});
+    let first = sprouts(&room, asked()).await.expect("it sprouts on tern");
+    let again = sprouts(&room, asked())
+        .await
+        .expect("asked again, it is answered");
+    assert_eq!(
+        (first.machine.as_str(), first.held.as_str()),
+        ("tern", "7e7e7e7e"),
+        "where tern says it began"
+    );
+    assert_eq!(
+        (&again.machine, &again.held, &again.folder),
+        (&first.machine, &first.held, &first.folder),
+        "the same lane both times"
+    );
+    let starts = tern.lock().expect("what tern was asked").clone();
+    let [start] = starts.as_slice() else {
+        panic!("tern is asked one start: {starts:?}");
+    };
+    assert!(
+        start.once.as_deref().is_some_and(|name| name != "01J-mine"),
+        "under a name of this node's making, which tern takes for no other asker's: {start:?}"
+    );
+    assert!(!given.exists(), "nothing was started on skiff");
+}
+
+// A name is its asker's own: the same one from another cell is
+// another lane, as it is of any start.
+#[tokio::test]
+async fn a_sprout_beside_under_a_name_another_cell_said_begins_its_own_lane() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let tern = room.asks.starting_as("tern", "7e7e7e7e");
+    let asked =
+        || json!({"words": ["hello"], "on": "tern", "zone": "areas/rows", "once": "01J-mine"});
+    sprouts(&room, asked()).await.expect("4UHC5Q's sprouts");
+    // Another cell answers in that hold now.
+    let mut other = presence("01a1", "OTHER1");
+    other["owner"] = json!({"pid": 4242});
+    room.store.start_here("01a1", other, true);
+    room.read_sessions();
+    sprouts(&room, asked()).await.expect("OTHER1's sprouts");
+    let starts = tern.lock().expect("what tern was asked").clone();
+    let [first, second] = starts.as_slice() else {
+        panic!("tern is asked two starts: {starts:?}");
+    };
+    assert_eq!(
+        (first.made_by.clone(), second.made_by.clone()),
+        (
+            Some(Maker::Cell("4UHC5Q".to_owned())),
+            Some(Maker::Cell("OTHER1".to_owned()))
+        ),
+        "one for each cell"
+    );
+    assert_ne!(first.once, second.once, "each under a name of its own");
+}
+
+// A name out of a start's own bounds, or one for a lane that begins
+// here, is refused at this node and no machine is asked.
+#[tokio::test]
+async fn a_sprout_beside_under_no_name_a_start_takes_asks_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    let tern = room.asks.starting_as("tern", "7e7e7e7e");
+    for (name, why) in [
+        (String::new(), "a name of no bytes"),
+        ("n".repeat(65), "a name past 64 bytes"),
+    ] {
+        let asked = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows", "once": name});
+        let refused = sprouts(&room, asked).await.expect_err(why);
+        assert!(refused.contains("1 to 64 bytes"), "{why}: {refused}");
+    }
+    let here = json!({"words": ["hello"], "once": "01J-mine"});
+    let refused = sprouts(&room, here).await.expect_err("a name, here");
+    assert!(refused.contains("only on a room beside"), "{refused}");
+    assert!(
+        tern.lock().expect("what tern was asked").is_empty(),
+        "tern is asked nothing"
+    );
+    assert!(!given.exists(), "nothing was started on skiff");
+}
