@@ -30541,7 +30541,6 @@ esac
         let hand = || json!({"Agent": "fence"});
         let a_cell = || Some(json!({"cell": "7WRKR1"}));
         let the_person = || Some(json!("person"));
-        let mut listed = None;
         for (book, named) in [
             (vec![line(0, hand(), a_cell())], a_cell()),
             (vec![line(0, json!("Person"), the_person())], the_person()),
@@ -30560,15 +30559,7 @@ esac
                 named.as_ref(),
                 "after {book:?}: {record}"
             );
-            listed = Some(record);
         }
-        // A later build may say a maker in a shape this one can't read,
-        // which costs a reader of its record that word and not the record.
-        let mut later = listed.expect("the last of them was listed");
-        later["made_by"] = json!({"crew": ["7WRKR1"]});
-        let read: Session = serde_json::from_value(later).expect("the record still reads");
-        let said = serde_json::to_value(&read).expect("a record is said");
-        assert_eq!(said.get("made_by"), None, "{said}");
     }
 
     #[tokio::test]
@@ -30584,6 +30575,7 @@ esac
             "at": jiff::Timestamp::now().as_millisecond(), "by": {"Agent": "fence"},
             "started_by": "OAR001", "machine": "kestrel", "held": "5e551011",
             "relayed_from": "skiff", "title": "Draws the lane",
+            "made_by": {"cell": "7WRKR1"},
         });
         fs::write(
             socket.with_file_name("starts.jsonl"),
@@ -30599,6 +30591,12 @@ esac
             listed.title.as_deref(),
             Some("Draws the lane"),
             "{listed:?}"
+        );
+        let record = serde_json::to_value(&listed).expect("a record is said");
+        assert_eq!(
+            record.get("made_by"),
+            Some(&json!({"cell": "7WRKR1"})),
+            "and who its start said asked for it: {record}"
         );
     }
 
@@ -30729,9 +30727,12 @@ esac
         }
         let far_store = Memory::default();
         let held = hold_a_session(dir.path(), &far_store);
+        // Its presence names a maker of its own, which no record takes: a
+        // session doesn't say who asked for it, the book does.
         let presence = json!({
             "session": "0e50", "addresses": ["SAK9FZ"], "title": "pi - lane",
             "at": "2026-10-29T06:00:00Z", "owner": {"pid": 4242},
+            "made_by": {"cell": "0WN001"},
         });
         far_store.start_here("0e50", presence, true);
         std::os::unix::fs::symlink(&held, held_of(&far_socket)).expect("the holds are linked");
@@ -30781,17 +30782,22 @@ esac
                 .create(dir.path().join(machine))
                 .expect("the node's folder");
         }
-        // Kestrel's book says OAR001 asked for the hold SAK9FZ runs in.
+        // Kestrel's book says OAR001 asked for the hold SAK9FZ runs in,
+        // and that 7WRKR1 was said to have asked for its cell, which
+        // skiff's never says.
         let near = skiffs.unwrap_or("OAR001");
         let books = [(&far_socket, Some("OAR001")), (&near_socket, skiffs)];
         for (socket, by) in books
             .iter()
             .filter_map(|(socket, by)| Some((*socket, (*by)?)))
         {
-            let started = json!({
+            let mut started = json!({
                 "at": jiff::Timestamp::now().as_millisecond(), "by": {"Agent": "fence"},
                 "started_by": by, "machine": "kestrel", "held": "5e551011",
             });
+            if socket == &far_socket {
+                started["made_by"] = json!({"cell": "7WRKR1"});
+            }
             fs::write(
                 socket.with_file_name("starts.jsonl"),
                 format!("{started}\n"),
@@ -30837,6 +30843,18 @@ esac
             carried.started_by.as_deref(),
             Some(near),
             "the session carried says the starter skiff's own book holds, else kestrel's"
+        );
+        // Who asked for its cell is said by the node whose book names
+        // them alone: no link carries the word, so skiff names none.
+        let own = listed_as(far_socket.clone(), "0e50", |one| one.started_by.is_some()).await;
+        let said = |one: &Session| {
+            let record = serde_json::to_value(one).expect("a record is said");
+            record.get("made_by").cloned()
+        };
+        assert_eq!(
+            (said(&own), said(&carried)),
+            (Some(json!({"cell": "7WRKR1"})), None),
+            "kestrel's record names who its book says asked, and skiff's none"
         );
 
         for (socket, by) in [(&far_socket, "OAR001"), (&near_socket, near)] {

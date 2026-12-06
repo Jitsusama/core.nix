@@ -1153,6 +1153,7 @@ mod tests {
             body: json!({
                 "session": "01a1", "addresses": ["4UHC5Q", "7DD51C6F"], "groups": ["#quest/4uhc5q"],
                 "busy": true, "state": "busy", "at": "2026-10-26T20:31:17.392Z",
+                "made_by": {"cell": "0WN001"},
             })
             .into(),
             elsewhere: elsewhere.map(str::to_owned),
@@ -1163,6 +1164,12 @@ mod tests {
         assert_eq!(
             (here.address.as_str(), here.machine.as_str(), here.state),
             ("4UHC5Q", "skiff", State::Busy)
+        );
+        let record = serde_json::to_value(&here).expect("a record is said");
+        assert_eq!(
+            record.get("made_by"),
+            None,
+            "a presence naming who asked for its cell is its own word, which no record takes"
         );
         let there = session(&presence(true, Some("kestrel")), "skiff").expect("a presence reads");
         assert_eq!(there.machine, "kestrel");

@@ -342,3 +342,58 @@ pub enum State {
     /// link comes back.
     Unreachable,
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::Session;
+
+    // A record is read as a socket's client reads it, from its text: a
+    // word read out of a value already held proves less, as a value keeps
+    // the last of a key said twice.
+    #[test]
+    fn a_records_maker_reads_from_its_text_as_said_and_one_unreadable_as_none() {
+        let record = |maker: &str| {
+            format!(
+                r#"{{"id":"019a0000-0000-7000-8000-000000000000","address":"REEF01",
+                    "machine":"kestrel","groups":[],"state":"busy",{maker}
+                    "at":"2026-11-15T15:50:00Z"}}"#
+            )
+        };
+        let said = |maker: &str| {
+            let read: Session = serde_json::from_str(&record(&format!(r#""made_by":{maker},"#)))
+                .unwrap_or_else(|why| panic!("a record saying {maker} reads: {why}"));
+            let said = serde_json::to_value(&read).expect("a record is said");
+            said.get("made_by").cloned()
+        };
+        assert_eq!(
+            said(r#"{"cell":"7WRKR1"}"#),
+            Some(json!({"cell": "7WRKR1"}))
+        );
+        assert_eq!(said(r#""person""#), Some(json!("person")));
+        for unreadable in [
+            r#"{"crew":["7WRKR1"]}"#,
+            r#"{"cell":"not an address"}"#,
+            r#"{"cell":"7WRKR1","crew":1}"#,
+            r#"{"cell":"7WRKR1","cell":"7WRKR2"}"#,
+            r#""people""#,
+            r#"["7WRKR1"]"#,
+            "7",
+            "null",
+        ] {
+            assert_eq!(
+                said(unreadable),
+                None,
+                "{unreadable} costs a reader the word and not the record"
+            );
+        }
+        // Said twice, it is no record, as any word a record knows is
+        // that is said twice.
+        let twice = record(r#""made_by":"person","made_by":"person","#);
+        assert!(
+            serde_json::from_str::<Session>(&twice).is_err(),
+            "a record saying it twice doesn't read"
+        );
+    }
+}
