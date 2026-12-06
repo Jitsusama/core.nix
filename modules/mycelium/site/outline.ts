@@ -40,6 +40,10 @@ export const worstFirst = (a: Cell, b: Cell): number =>
 export const kidsOf = (reading: Reading, key: string): readonly string[] => {
   const id = key.slice(2);
   if (key[0] === "m") {
+    // Standing aside a machine places nothing, so it holds nothing here.
+    if (reading.aside) {
+      return [];
+    }
     return [...reading.hubs.values()]
       .filter((top) => !top.within && top.machine === id)
       .sort(byName)
@@ -69,8 +73,8 @@ export const hasKids = (reading: Reading, key: string): boolean => {
 
 /**
  * What a thing hangs from: a cell its network, a branch the network it is a
- * branch of, a network its machine while machines are shown; nothing for
- * the rest, or for what the reading no longer holds.
+ * branch of, a network its machine while machines are shown and place it;
+ * nothing for the rest, or for what the reading no longer holds.
  */
 export const upOf = (reading: Reading, key: string, machinesShown: boolean): string | null => {
   const id = key.slice(2);
@@ -82,7 +86,7 @@ export const upOf = (reading: Reading, key: string, machinesShown: boolean): str
     if (h.within) {
       return `h:${h.within}`;
     }
-    return h.machine && machinesShown ? `m:${h.machine}` : null;
+    return h.machine && machinesShown && !reading.aside ? `m:${h.machine}` : null;
   }
   if (key[0] === "c") {
     const s = reading.byAddress.get(id);
@@ -94,22 +98,27 @@ export const upOf = (reading: Reading, key: string, machinesShown: boolean): str
 
 /**
  * The tree's top: the machines and then the builders while they're shown,
- * else every network that is no branch.
+ * else every network that is no branch. Where the machines stand aside
+ * the networks are always the top, the machines and builders after them
+ * while shown.
  */
 export const rootsOf = (
   reading: {
     readonly hubs: ReadonlyMap<string, Network>;
     readonly machines: readonly Machine[];
     readonly builders?: readonly Builder[] | undefined;
+    readonly aside?: boolean | undefined;
   },
   machinesShown: boolean,
-): readonly string[] =>
-  machinesShown && reading.machines.length > 0
-    ? [...reading.machines.map((x) => `m:${x.name}`), ...buildersShown(reading, machinesShown)]
-    : [
-        ...[...reading.hubs.values()].filter((h) => !h.within).map((h) => `h:${h.key}`),
-        ...buildersShown(reading, machinesShown),
-      ];
+): readonly string[] => {
+  const machines = machinesShown ? reading.machines.map((x) => `m:${x.name}`) : [];
+  const tops = [...reading.hubs.values()].filter((h) => !h.within).map((h) => `h:${h.key}`);
+  const builders = buildersShown(reading, machinesShown);
+  if (reading.aside) {
+    return [...tops, ...machines, ...builders];
+  }
+  return machines.length > 0 ? [...machines, ...builders] : [...tops, ...builders];
+};
 
 /** The builders' keys while the machines are shown, which the map draws then whatever else. */
 const buildersShown = (

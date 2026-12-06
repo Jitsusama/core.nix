@@ -79,6 +79,7 @@ mod sandbox;
 mod scratch;
 #[cfg(target_os = "linux")]
 mod serve;
+mod shared_scratch;
 mod sizes;
 mod snapshots;
 mod socket;

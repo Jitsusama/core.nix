@@ -11,11 +11,15 @@
 # couldn't, are said to the journal once. switch-to-configuration,
 # sd-switch, runuser, systemctl, systemd-cat and id are stand-ins saying
 # what they were asked, and refusing what a real one would do harm with.
+# Someone is at it while swayidle's mark is up, or the shell's lock says
+# anything but locked (someone-is-here.sh, the script it's given). A unit
+# the dry run keeps that hands itself over counts as one restarted.
 #
-#   while-here-test.sh WHILE-HERE
+#   while-here-test.sh WHILE-HERE SOMEONE-IS-HERE
 set -euo pipefail
 
 script=$1
+here=$2
 work=${PWD}/while-here
 mkdir -p "${work}/bin" "${work}/run/1000" "${work}/run/1001" "${work}/cache"
 asked=${work}/asked
@@ -23,7 +27,8 @@ journal=${work}/journal
 : > "${asked}"
 : > "${journal}"
 
-sed -e "1s|.*|#!${BASH}|" -e "s|@path@|${work}/bin|g" "${script}" > "${work}/while-here"
+sed -e "1s|.*|#!${BASH}|" -e "s|@path@|${work}/bin|g" -e "s|@here@|${BASH} ${here}|g" \
+  "${script}" > "${work}/while-here"
 chmod +x "${work}/while-here"
 
 # sd-switch says what the account's half of the test says, fails when it's
@@ -64,6 +69,19 @@ cat > "${work}/bin/id" << EOF
 #!${BASH}
 case "\$2" in someone) echo 1000 ;; some-one) echo 1001 ;; *) exit 1 ;; esac
 EOF
+# loginctl lists the test's sessions file, a line a session as "ID CLASS
+# TYPE REMOTE LOCKED", and says each one's four properties as logind
+# does, failing when it's told to.
+cat > "${work}/bin/loginctl" << EOF
+#!${BASH}
+[ ! -e ${work}/loginctl-fails ] || { echo 'Failed to connect to bus' >&2; exit 1; }
+case "\$1" in
+  list-sessions) awk '{ print \$1, 1000, "someone", "seat0", 1, \$2, "tty1", "no", "-" }' ${work}/sessions ;;
+  show-session) awk -v id="\$2" '\$1 == id { print "Class=" \$2; print "Type=" \$3; print "Remote=" \$4; print "LockedHint=" \$5 }' ${work}/sessions ;;
+  *) echo "loginctl: asked \$*" >&2; exit 3 ;;
+esac
+EOF
+: > "${work}/sessions"
 chmod +x "${work}/bin/"*
 : > "${work}/slices"
 : > "${work}/user-said"
@@ -101,6 +119,7 @@ settings=${work}/settings.json
 plain() {
   cat > "${settings}" << EOF
 {"spares": ["niri.service", "waybar*"], "sparesSlices": ["app.slice"],
+ "handsOver": ["waybar*", "chat.service"],
  "waitsWhile": [{"command": ["${BASH}", "-c", "true\nexit \$(cat ${work}/check)"], "why": "apps are pressed"}]}
 EOF
 }
@@ -138,6 +157,50 @@ run
 if grep -q switch-to-configuration "${asked}"; then
   fail "nobody at the machine, it read the switch anyway"
 fi
+
+# No mark, and every graphical session on the screens locked, or none but
+# an account's manager, a login over the network and a text console:
+# nobody there. A local graphical session not locked, among locked ones
+# or not, is someone there, two minutes idle or not, so it reads what the
+# switch restarts.
+sessions=${work}/sessions
+printf '1 manager unspecified no no\n2 user wayland no yes\n3 user wayland yes no\n4 user tty no no\n' > "${sessions}"
+run
+[[ ${answer} == 1 ]] || fail "the screens locked and no mark, it ended ${answer}, not 1: ${said}"
+if grep -q switch-to-configuration "${asked}"; then
+  fail "the screens locked and no mark, it read the switch anyway"
+fi
+printf '2 user wayland no no\n' > "${sessions}"
+run
+[[ ${answer} == 0 && ${said} == *"niri.service"* ]] \
+  || fail "the screens unlocked and no mark, it took nobody there: ${said}"
+printf '2 user wayland no yes\n5 user x11 no no\n' > "${sessions}"
+run
+[[ ${answer} == 0 && ${said} == *"niri.service"* ]] \
+  || fail "one session locked and another not, it took nobody there: ${said}"
+# A mark beside a locked session is someone typing at the lock.
+printf '2 user wayland no yes\n' > "${sessions}"
+touch "${work}/run/1001/someone-at-the-machine"
+run
+[[ ${answer} == 0 && ${said} == *"niri.service"* ]] \
+  || fail "a mark beside a locked session, it took nobody there: ${said}"
+rm "${work}/run/1001/someone-at-the-machine"
+# logind it can't ask, and a test for someone there that can't tell, wait.
+touch "${work}/loginctl-fails"
+run
+[[ ${answer} == 0 && ${said} == *"couldn't tell whether someone is at the machine: it ended 2"* ]] \
+  || fail "with logind it couldn't ask, it didn't wait for can't tell: ${said}"
+rm "${work}/loginctl-fails"
+sed -e "1s|.*|#!${BASH}|" -e "s|@path@|${work}/bin|g" -e "s|@here@|${BASH} -c 'exit 3'|g" \
+  "${script}" > "${work}/while-here-unsure"
+answer=0
+said=$(UPDATE_TO_MAIN_SYSTEM=${work}/new-${count} UPDATE_TO_MAIN_RUNTIME=${work}/run \
+  UPDATE_TO_MAIN_CURRENT=${work}/current UPDATE_TO_MAIN_CACHE=${work}/cache \
+  UPDATE_TO_MAIN_STORE=${store} "${BASH}" "${work}/while-here-unsure" "${settings}" 2>&1) || answer=$?
+[[ ${answer} == 0 && ${said} == *"couldn't tell whether someone is at the machine: it ended 3"* ]] \
+  || fail "a test for someone there that ended 3 didn't wait: ${said}"
+: > "${sessions}"
+: > "${asked}"
 
 touch "${work}/run/1000/someone-at-the-machine" "${work}/run/1000/bus"
 
@@ -194,6 +257,19 @@ printf 'Stopping units: google.service, waybar-top.service\n' > "${work}/user-sa
 run
 [[ ${answer} == 0 ]] || fail "a switch stopping waybar-top.service went with someone here"
 
+# A kept unit that hands itself over is read as one restarted, so one it
+# spares waits, and one it doesn't goes; one kept that doesn't hand
+# itself over is no restart, spared or not.
+printf 'Keeping old units: mycelium.service, waybar-top.service\n' > "${work}/user-said"
+run
+[[ ${answer} == 0 && ${said} == *"waybar-top.service"* ]] \
+  || fail "a switch keeping waybar-top.service, which hands itself over, went: ${said}"
+printf 'Keeping old units: niri.service, chat.service\n' > "${work}/user-said"
+run
+[[ ${answer} == 1 ]] || fail "a switch keeping niri.service, which doesn't hand itself over, waited: ${said}"
+grep -q "would stop or restart only polkit.service,chat.service, none it spares" "${journal}" \
+  || fail "the journal didn't count chat.service, which hands itself over, as restarted: $(< "${journal}")"
+
 # By its slice, and by a slice under one it spares, of the account's
 # manager and not the system's.
 printf 'Restarting units: chat.service\n' > "${work}/user-said"
@@ -220,7 +296,7 @@ rm "${work}/systemctl-fails"
 
 # A glob's other characters are themselves.
 cat > "${settings}" << EOF
-{"spares": ["a.b"], "sparesSlices": [], "waitsWhile": []}
+{"spares": ["a.b"], "sparesSlices": [], "handsOver": [], "waitsWhile": []}
 EOF
 printf 'would restart the following units: axb\n' > "${work}/system-said"
 run
@@ -229,6 +305,9 @@ run
 echo '{}' > "${settings}"
 run
 [[ ${answer} == 0 && ${said} == *"its settings don't hold"* ]] || fail "settings with no spares let it go: ${said}"
+echo '{"spares": [], "sparesSlices": [], "waitsWhile": []}' > "${settings}"
+run
+[[ ${answer} == 0 && ${said} == *"its settings don't hold"* ]] || fail "settings with no handsOver let it go: ${said}"
 plain
 
 # A list it can't read whole waits, either half, and why is kept a minute
