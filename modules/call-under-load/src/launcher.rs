@@ -458,8 +458,7 @@ mod tests {
         opens.extend(opened(&[1010.0, 1030.0, 1050.0], 40.0));
         let whole = Read {
             opens,
-            usable: Vec::new(),
-            unread: None,
+            ..Read::default()
         };
         let kept = written(&whole, 1000, 1100);
         assert_eq!(kept["worse"], json!(true), "{kept}");
