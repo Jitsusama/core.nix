@@ -10627,12 +10627,13 @@ the presences its link tells say, busy or idle and in the hold the
 room began: within two minutes of the room's answer and three more
 for its cut, so in seconds where that room's tree is warm and in
 minutes where it is cold. A lane no session of which is present by
-then is ended on its room for the cell that asked it, as
-`EndStarted` below ends one, and the asker is refused in a line
-saying where it started, how long was waited, and that it was
-ended there, or why that room didn't end it and that
-`mycelium holds <id> end` asks again. An ask again under its name
-waits so again. Nothing of it is
+then is ended by nothing: this node sees that room's sessions only
+as its link tells them, so one it can't see may live. The asker is
+refused in one line saying where it started and as which hold,
+that no session of it was present within 300 seconds, that it may
+yet be, that asking again under its name waits again, and that
+`mycelium holds <id> end` ends it, as `EndStarted` below does.
+Nothing of it is
 kept in
 `starts.sprouted` and no sweep here ends it: that room knows nothing
 of this one's holds, so it ends by itself, by the person or by the
@@ -10647,19 +10648,24 @@ and `--tree` is refused by the command, which then asks nothing.
 The asker is the session the node lists in the hold the kernel
 shows the connection's process below, judged as a sprout's is. The
 node ends it only where its own book of starts says the newest
-start held as `held` landed on another machine and names that
-session's address its starter, as it books a sprout beside: no
-hold on this machine, none the person started and none another
-cell did. It asks that machine, through the link reaching it, to
+start held as `held` landed on another machine, names that
+session's address its starter and names that hold the one it was
+sprouted from, as it books a sprout beside: no hold on this
+machine, none the person started, none another cell did and none
+sprouted from another hold, since an address is what a session
+says of itself and the hold is the kernel's word. A cell reopened
+in a new hold ends its earlier lanes by its orchestrator's route
+or the person. It asks that machine, through the link reaching it, to
 end the hold for that cell as the start's starter (`End`, frame
 18), and that machine's node ends it only where its own book let
 the start go ahead as relayed from this one. It answers
 `{"Ok": {"Ended": {"machine", "held", "ending"}}}` as that machine
 answered, `ending` being `gently` or `killed`, or `{"Err": "why"}`,
 one line. Every hold that is no such start is refused in the same
-words, naming the hold as asked and the asker's address, so an
-asker learns nothing of another cell's starts, and the node's log
-says who asked, in which hold, and what came of it. An `EndStarted`
+words, naming the hold as asked, the asker's address and its hold,
+so an asker learns nothing of another cell's starts. Of an asker
+whose hold and session it could tell, the node's log says who
+asked, in which hold, and what came of it. An `EndStarted`
 on a connection holding a presence is refused.
 
 Once a hold a sprout came from is gone here, the node ends the hold
@@ -13208,7 +13214,8 @@ where something proved the sibling (see what a worker is asked,
 above). A room's session reaches no node's own socket, so there
 `mycelium holds <id> end` asks the worker socket
 `{"EndStarted": {"held"}}` (The Worker Socket), which ends only the
-lane that session's cell sprouted on a room beside its own.
+lane that session's cell sprouted on a room beside its own, from
+the hold it sprouted it from.
 
 Once the cell the book names as a hold's starter has ended, no
 session on any machine standing at any address it goes by, nor as a

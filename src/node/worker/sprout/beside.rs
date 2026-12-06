@@ -5,7 +5,8 @@
 //! than strict ([`said_looser`]) are judged from what this node holds
 //! itself, never from what the ask says. A lane begun beside is
 //! answered once a session of it is present there ([`present`]), and
-//! ended there for the cell that sprouted it ([`ended`]).
+//! ended there for the cell that sprouted it, from the hold it
+//! sprouted it from ([`ended`]). The wait ends nothing.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -407,15 +408,20 @@ pub(in crate::node::worker) async fn ended<S: Store>(
 /// Ends the lane held as `held` on a room beside this one, for the
 /// cell of the hold the process `client` runs in, while it is still
 /// the one that connected ([`own::asker_hold`]): only where this
-/// node's own book says that start landed on another machine and
-/// names that cell its starter, as it does a sprout beside
-/// ([`super::sprout`]), so a session ends no hold here, none the
-/// person started and none another cell did, whatever it names. The
-/// end goes through the link reaching that room for the cell as the
-/// start's starter ([`Asker::Starter`]), and that room's node ends it
-/// only where its own book let the start go ahead as relayed from
-/// this machine. One refusal answers every hold that is no such
-/// start, so an asker learns nothing of another cell's.
+/// node's own book says that start landed on another machine, names
+/// that cell its starter and that hold the one it was sprouted from,
+/// as it does a sprout beside ([`super::sprout`]), so a session ends
+/// no hold here, none the person started and none another cell did,
+/// whatever it names. A cell's address is what the one session in a
+/// hold says of itself, and the hold is the kernel's word, so the
+/// address alone, said from another hold once its cell ended, ends
+/// nothing; a cell reopened in a new hold ends its earlier lanes by
+/// its orchestrator's route or the person. The end goes through the
+/// link reaching that room for the cell as the start's starter
+/// ([`Asker::Starter`]), and that room's node ends it only where its
+/// own book let the start go ahead as relayed from this machine. One
+/// refusal answers every hold that is no such start, so an asker
+/// learns nothing of another cell's.
 async fn end_started<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
@@ -426,7 +432,9 @@ async fn end_started<S: Store>(
     let its = |room: &String| {
         let starters = shared.starts.starters();
         let starter = starters.of(room, held);
-        *room != shared.machine && starter.is_some_and(|one| one.eq_ignore_ascii_case(&address))
+        *room != shared.machine
+            && starter.is_some_and(|one| one.eq_ignore_ascii_case(&address))
+            && shared.starts.sprouted(room).get(held) == Some(&below)
     };
     let landed = Some(held).filter(|id| super::is_an_id(id));
     let Some(room) = landed
@@ -435,9 +443,10 @@ async fn end_started<S: Store>(
     else {
         said!("{address} in {below} asked to end {held:?}, refused: no start of its beside");
         return Err(format!(
-            "this node's book names {address} the starter of no lane held as {held} on a \
-             room beside {}, so {below} ends nothing: a cell ends here the lane it sprouted \
-             beside, and its own hold by holds self end",
+            "this node's book names no lane held as {held} on a room beside {} that \
+             {address} sprouted from {below}, so nothing is ended: a cell ends here the \
+             lane it sprouted beside from the hold it still runs in, and its own hold by \
+             holds self end",
             shared.machine
         ));
     };
@@ -448,12 +457,18 @@ async fn end_started<S: Store>(
             machine,
             held,
             ending,
-        }) => Ok(Ended {
-            machine,
-            held,
-            ending,
-        }),
-        Ok(_) => Err(format!("{room} answered the end of {held} with no end")),
+        }) => {
+            said!("{machine} ended {held} for {address} in {below}, {ending:?}");
+            Ok(Ended {
+                machine,
+                held,
+                ending,
+            })
+        }
+        Ok(_) => {
+            said!("{room} answered the end of {held} for {address} with no end");
+            Err(format!("{room} answered the end of {held} with no end"))
+        }
         Err(why) => {
             said!(
                 "{room} didn't end {held} for {address}: {}",
@@ -464,41 +479,47 @@ async fn end_started<S: Store>(
     }
 }
 
+/// How long a lane begun beside has for a session of it to be present
+/// before its asker is refused ([`present`]): the two minutes a
+/// sprout's session has here, after the three a cold cut of a
+/// monorepo's zone took on a room, which every lane beside waits for,
+/// since its room cuts its tree before pi starts.
+const PRESENT_WITHIN: Duration = Duration::from_secs(300);
+
 /// `started`, the lane a room beside this one began for the cell at
 /// `address`, once a session of it is present there within
-/// `patience`, as the person's sprout is proved
+/// [`PRESENT_WITHIN`], as the person's sprout is proved
 /// ([`Shared::proved`]), so its asker is answered only a lane that
-/// lives. One no session of which is present by then is ended there
-/// for that cell, whose start this node's book says it is, and
-/// refused saying what came of it: its asker, told nothing began,
-/// would otherwise leave a hold nobody ends on a room that counts it.
+/// lives. One no session of which is present by then is refused in a
+/// line naming its room and its hold, and the wait ends nothing: this
+/// node sees that room's sessions only as its link tells them, a
+/// table that holds so many and a link that may be down, and a node
+/// that merely can't see a lane must never end one that may live. An
+/// ask again under its name joins the start and waits again, and the
+/// cell ends it by the end the refusal names ([`ended`]).
 pub(super) async fn present<S: Store>(
     shared: &Shared<S>,
     address: &str,
     started: Started,
-    patience: Duration,
 ) -> Result<Started, String> {
     let of_it = |one: &Session| {
         matches!(one.state, State::Busy | State::Idle)
             && one.machine == started.machine
             && one.held.as_deref() == Some(started.held.as_str())
     };
-    if shared.present_within(&of_it, patience).await.is_some() {
+    if shared
+        .present_within(&of_it, PRESENT_WITHIN)
+        .await
+        .is_some()
+    {
         return Ok(started);
     }
     let (room, held) = (&started.machine, &started.held);
-    let by = Asker::Starter(address.to_owned());
-    let ended = match shared.asks.end(room, held, by).await {
-        Ok(_) => "it was ended there".to_owned(),
-        Err(why) => format!(
-            "its end was asked of {room}, which didn't end it: {why}; `mycelium holds \
-             {held} end` asks again"
-        ),
-    };
     let shown = format!(
         "it started on {room} as {held}, but no session of it was present within {} \
-         seconds, so {ended}",
-        patience.as_secs()
+         seconds: it may yet be, so asking again under its name waits again, and \
+         `mycelium holds {held} end` ends it",
+        PRESENT_WITHIN.as_secs()
     );
     said!("{address} sprouted a lane, and {}", shown.escape_debug());
     Err(shown)
