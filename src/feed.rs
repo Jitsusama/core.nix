@@ -1411,6 +1411,52 @@ mod tests {
     }
 
     #[test]
+    fn reviews_holds_a_name_to_a_hundred_and_keeps_a_review_past_its_month_as_new() {
+        let state = tempfile::tempdir().expect("a folder");
+        let now = at(NOW);
+        // A name longer than GitHub gives one, as another host may.
+        let longer = format!("jsama/{}", "a".repeat(LONGEST_NAME + 1));
+        let refused = write(
+            state.path(),
+            Source::Reviews,
+            "work",
+            &[asked(&longer, 12)],
+            now,
+        )
+        .expect_err("a name past the longest was kept")
+        .to_string();
+        assert!(
+            refused.starts_with("the reviews receptor may not name "),
+            "{refused}"
+        );
+        // And one as long as a name may be is kept.
+        let longest = format!("jsama/{}", "a".repeat(LONGEST_NAME));
+        let both = [asked("jsama/tern", 12), asked(&longest, 3)];
+        write(state.path(), Source::Reviews, "work", &both, now).expect("kept");
+        assert_eq!(
+            read(state.path(), Source::Reviews, "work", now).map(|items| items.len()),
+            Some(2),
+            "a name of the longest a name may be wasn't kept"
+        );
+        // A review still asked thirty days on leaves the file for one
+        // say, and the next keeps it as new.
+        let firsts = |at| {
+            read(state.path(), Source::Reviews, "work", at)
+                .map(|items| items.iter().map(Item::since).collect::<Vec<_>>())
+        };
+        let month = at("2026-12-18T06:00:01Z");
+        write(state.path(), Source::Reviews, "work", &both[..1], month).expect("written");
+        assert_eq!(firsts(month), Some(Vec::new()), "kept past thirty days");
+        let next = at("2026-12-18T06:01:01Z");
+        write(state.path(), Source::Reviews, "work", &both[..1], next).expect("written");
+        assert_eq!(
+            firsts(next),
+            Some(vec![next]),
+            "a review still asked wasn't kept as new by the say after it left"
+        );
+    }
+
+    #[test]
     fn an_item_no_quest_claims_feeds_nobody() {
         let mut feeder = Feeder::default();
         let fed = feeder.feed(
