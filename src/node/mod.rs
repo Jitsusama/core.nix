@@ -48573,13 +48573,14 @@ exec sleep 30 >/dev/null 2>&1
     /// Links skiff's node, keeping what it hears in `store`, to the machine
     /// `facts` names, whose node is a stand-in in `dir` answering the starts
     /// relayed to it with `answers` in turn ([`stand_in_node`]), once
-    /// skiff's node may ask it and knows what it is.
-    async fn linked_to_one_answering(
+    /// skiff's node may ask it and knows what it is. What this answers
+    /// is the far end's running, which stopped ends the link.
+    pub(super) async fn linked_to_one_answering(
         (skiff, store): (&Shared<Memory>, &Memory),
         dir: &Path,
         facts: facts::Machine,
         answers: Vec<Reply>,
-    ) {
+    ) -> tokio::task::JoinHandle<()> {
         let name = facts.name.clone();
         let far_node = dir.join(format!("{name}.sock"));
         stand_in_node(&far_node, facts, answers);
@@ -48619,7 +48620,7 @@ exec sleep 30 >/dev/null 2>&1
             let _ = link::run(near_store, &here, piped(near), None, Some(near_end)).await;
         });
         let machine = name.clone();
-        tokio::spawn(async move {
+        let far_running = tokio::spawn(async move {
             let realm = Realm {
                 name: "work".to_owned(),
                 machine,
@@ -48635,6 +48636,7 @@ exec sleep 30 >/dev/null 2>&1
         })
         .await
         .expect("skiff's node reaches it and knows what it is");
+        far_running
     }
 
     // Row 5 (9R6RA6, 3 December): a start placed on a room that hasn't
@@ -52555,7 +52557,7 @@ esac
 
     /// `name`, reaching basin, over its room where `over` says, its room
     /// said just now, or long ago where `now` doesn't say.
-    fn reaching_basin(name: &str, over: bool, now: bool) -> facts::Machine {
+    pub(super) fn reaching_basin(name: &str, over: bool, now: bool) -> facts::Machine {
         use crate::placement::tests::{machine, pressed};
         let mut one = pressed(machine(name, "linux", 60, &["basin"]), 20.0);
         let room = one.room.as_mut().expect("a room");
@@ -53330,7 +53332,7 @@ esac
     /// Skiff's node in the work realm, sharing as `sharing` says, judging
     /// its askers by `processes`, and holding what it starts with a
     /// stand-in holder in `dir`.
-    fn holding_skiff(
+    pub(super) fn holding_skiff(
         dir: &Path,
         store: Memory,
         sharing: Option<Places>,
