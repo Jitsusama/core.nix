@@ -1718,11 +1718,17 @@ The lines are:
     link to a room it made does: the ask proves nothing of who sends
     it, so any other client of the socket is refused, the end of a
     link the other machine dialled among them, which runs in a
-    process of its own; the log says the first such ask of a run,
-    naming its process. It tells a room only of a unit
+    process of its own; the log says the first such ask of each
+    process a run, naming it, for sixteen processes at most. And it
+    answers only for a machine a link reaches through it as the ask
+    comes, by the name that link took: `room` is the ask's own
+    word, so one naming any other machine is refused, with no name
+    back, and nothing is kept for it. It tells a room only of a unit
     its table opens to every cell, however fenced, and names each
     other unit asked in `shut`, each once. A line is `{"unit",
-    "fields", "ends"}`: a unit the node holds beneath one asked that
+    "fields", "ends"}` of `changes` and `{"unit", "fields"}` of a
+    source the table says, each as its source's reader says a
+    line: a unit the node holds beneath one asked that
     moved after `after`, as the file at rest says it, lowest count
     first and each once. Every field is told whole, a change's
     failed checks by name among them: which cell of the room wants
@@ -1740,7 +1746,9 @@ The lines are:
     1,024 units, one naming what is no unit of the source, and one
     that would have its rooms ask of more than 4,096 units between
     them; and a node whose own tray lanes say into refuses every
-    such ask, a line carrying no mark of whose word it is. What a
+    such ask, a line carrying no mark of whose word it is. The log
+    says each of those last two once a run, naming the room: the
+    bound, and the lanes' mark with the file it rests in. What a
     room asks of a source that the table opens to it
     the node keeps for five minutes past the ask, in place of what
     the room asked of that source before. A line a receptor says of
@@ -5792,7 +5800,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares"}}`, the folders the node was started with |
 | `{"Hypha": {"quest", "document"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](#hyphae)) |
-| `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened"}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first; answered only to the node's own process, at once as yet |
+| `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened"}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first; answered only to the node's own process and for a machine a link reaches through it, at once as yet |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Steer": {"address", "steer", "proven"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with"}}`, where it was put, who ordered a carry, whether the node carries it on, and whether with those it named |
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
@@ -12680,10 +12688,14 @@ says them isn't taken there and every unit is shut, those of `changes`
 too. So a table gains `sources` only once every node named it is of
 this build or a later one, and a node put back to an earlier build is
 named a table without them. A cell's senses cross a link only within
-its presence, which no node but its own machine's gathers, and what it
-is told never crosses one: each node answers its own machine's cells
-from its own tray, so two nodes of unlike builds never have to agree
-on a source.
+its presence, which no node but its own machine's gathers, and each
+node answers its own machine's cells from its own tray. What a room
+is told over its link (`Senses`, above) is the one word of a source
+that crosses: lines of a source by its name, as the answering node's
+table says them. So a node that asks another of a source is to take
+its lines only as its own table says that source, and the two tables
+are to say it alike; of every other source two nodes of unlike
+builds never have to agree.
 
 A receptor hands what it read to the node with `mycelium receptors
 found SOURCE`, a line a unit on its input, at most 1024 to an ask. The

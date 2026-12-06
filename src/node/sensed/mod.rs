@@ -222,6 +222,8 @@ pub(super) struct Tray {
     waiting: Mutex<BTreeMap<wait::Counted, usize>>,
     /// Whether it last failed to be put to rest, so that is said once.
     failing: AtomicBool,
+    /// The refusals of what a room senses the log said this run.
+    refusals: rooms::Refusals,
 }
 
 impl Tray {
@@ -243,6 +245,7 @@ impl Tray {
             told: watch::Sender::new(0),
             waiting: Mutex::default(),
             failing: AtomicBool::new(false),
+            refusals: rooms::Refusals::default(),
         };
         (tray, why)
     }
