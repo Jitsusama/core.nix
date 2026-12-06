@@ -109,6 +109,28 @@ fn stops_are_said_once_each(journal: &str) -> bool {
     said.first() == Some(&true) && said.windows(2).all(|pair| pair[0] != pair[1])
 }
 
+/// The rounds `heard`, whether each asked Slack of the channel it
+/// faults on.
+fn faulted(heard: &[Heard]) -> Vec<bool> {
+    rounds_asking(heard, "channel=C1&limit=1 ")
+}
+
+/// Waits out Slack's first stop at the channel it faults on, then the
+/// rest after it and the second stop, then `watched` rounds more, each
+/// stretch on its own.
+fn stopped_twice_and_on(stand_in: &StandIn, watched: usize) {
+    until("Slack was never asked of the channel it faults on", || {
+        !places(&faulted(&stand_in.heard())).is_empty()
+    });
+    until("Slack was never asked again after its rest", || {
+        places(&faulted(&stand_in.heard())).len() >= 2
+    });
+    until("the daemon made no more rounds", || {
+        let faulted = faulted(&stand_in.heard());
+        faulted.len() > places(&faulted)[1] + watched
+    });
+}
+
 #[test]
 fn once_slack_stops_a_round_what_was_read_is_handed_on_and_it_is_left_alone() {
     let stand_in = StandIn::new(faulting);
@@ -120,24 +142,11 @@ fn once_slack_stops_a_round_what_was_read_is_handed_on_and_it_is_left_alone() {
     // Each claim is judged over the rounds heard whole, cut by the
     // stops themselves, or by the order things were said in, never by
     // how far the daemon had run at one moment: it makes a round every
-    // twentieth of a second however long this thread is held. Each
-    // stretch is waited out on its own.
-    let faulted = |heard: &[Heard]| rounds_asking(heard, "channel=C1&limit=1 ");
-    until("Slack was never asked of the channel it faults on", || {
-        !places(&faulted(&stand_in.heard())).is_empty()
-    });
-    // Long enough for the rest after a stop to end and Slack to stop
-    // the next round too.
-    until("Slack was never asked again after its rest", || {
-        places(&faulted(&stand_in.heard())).len() >= 2
-    });
-    // And for the ten rounds the asking rests after its second stop,
+    // twentieth of a second however long this thread is held. The ten
+    // rounds the asking rests after its second stop are waited out,
     // and eight more.
     let watched = STOPPED + 8;
-    until("the daemon made no more rounds", || {
-        let faulted = faulted(&stand_in.heard());
-        faulted.len() > places(&faulted)[1] + watched
-    });
+    stopped_twice_and_on(&stand_in, watched);
     // The journal is read before what Slack heard, so every stop it
     // says was at an ask heard.
     let journal = sensing.kept("journal");
