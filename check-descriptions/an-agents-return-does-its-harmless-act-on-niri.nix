@@ -3,7 +3,9 @@
   agent's Return asks what to say to it and a paused one's lands on Resume, which a second
   Return sends, while Ctrl+] still steps into every act either has; a session's Map act, a
   step inside and off its drawer's line of acts, and an orchestration's, a row inside it, each
-  ask for the link the daemon served to be opened and close the launcher; a drawer names the repo
+  ask for the link the daemon served to be opened and close the launcher, while Return on a
+  session folded inside an orchestration still pauses it, its Map last a step inside; a drawer
+  names the repo
   its record says over the folder it works in; a paused one's glyph is never drawn in a
   listening one's colour; and an orchestration's waiting sessions fold into one row after its
   own, which Return steps into and typing still finds each in; a look's choice in For You

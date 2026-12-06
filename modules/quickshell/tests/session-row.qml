@@ -2,7 +2,8 @@
 // JavaScript engine, the one the shell runs it in. The
 // `the-launcher-says-how-each-session-stands` check copies
 // modules/quickshell/launcher/SessionRow.js, SessionDrawer.js, Holders.js,
-// Landed.js and ReopenTally.js beside this file and runs
+// Landed.js and ReopenTally.js beside this file, with the launcher's words
+// and the Agents view's source as text, and runs
 // `qml -platform offscreen session-row.qml`. How each session stands, in
 // the one order every list keeps (needs you, working, in line, listening,
 // paused, parked), is the agents daemon's (modules/agents/src/standing.rs),
@@ -17,6 +18,7 @@ import "SessionRow.js" as SessionRow
 import "Landed.js" as Landed
 import "ReopenTally.js" as ReopenTally
 import "Reading.js" as Reading
+import "Beside.js" as Beside
 
 QtObject {
     // A test that throws ends as a failure, rather than leaving qml running.
@@ -145,12 +147,33 @@ QtObject {
         if (opening !== wanted)
             failures.push(`a session's Map act opens only what the daemon served: ${opening}`);
         // Its drawer's line of acts leaves Map to the step inside, and
-        // names every other act it's offered, in their order: a fifth act
-        // took a second line from the drawer's prose (Y2YBTS, 2026-12-05).
-        const lined = SessionRow.offered(mapped, "verb:agent:talk", ["talk"]).ids
-            .filter(id => SessionRow.lined(`verb:agent:${id}`)).join(" ");
-        if (lined !== "switch talk pause")
-            failures.push(`a session's drawer leaves only Map to the step inside: ${lined}`);
+        // names every other act it's offered that the words know, in their
+        // order, Return's by its mark: a fifth act took a second line from
+        // the drawer's prose, and an act a newer daemon serves, which the
+        // words say back as its key, is none this shell can do (Y2YBTS,
+        // 2026-12-05).
+        const worded = { "verb:agent:switch": "Go To", "verb:agent:talk": "Talk",
+            "verb:agent:map": "Map", "verb:agent:pause": "Pause" };
+        const line = ids => SessionRow.named(ids, "talk", key => worded[key] ?? key)
+            .map(one => `${one.key}${one.name}`).join(" ");
+        const lined = [line(SessionRow.offered(mapped, "verb:agent:talk", ["talk"]).ids),
+            line(["switch", "soar", "talk", "map", "pause"]), line(["soar"]), line([])].join("; ");
+        if (lined !== "Go To \u21b5Talk Pause; Go To \u21b5Talk Pause; ; ")
+            failures.push(`a session's drawer names each act it can do, but Map: ${lined}`);
+        // So an act the view makes and the words don't know would leave
+        // that line with no sign, a key Joel can press that he's never
+        // shown: each act the view's own source makes, which the check
+        // copies beside this file with the launcher's words, has a word
+        // (Y2YBTS, 2026-12-06).
+        const view = Beside.text(Qt.resolvedUrl("agents-view.txt"));
+        const makes = view.slice(view.indexOf("const made = {"),
+            view.indexOf("SessionRow.madeBy(made, id)")).split("\n")
+            .map(row => /^ {12}([a-z]+): \(\) =>/u.exec(row)).filter(found => found !== null)
+            .map(found => found[1]);
+        const known = Beside.json(Qt.resolvedUrl("words.json")).things.map(thing => thing.id);
+        const wordless = makes.filter(id => !known.includes(`verb:agent:${id}`)).join(" ");
+        if (!makes.includes("switch") || !makes.includes("close") || wordless !== "")
+            failures.push(`each of the view's ${makes.length} acts has a word: ${wordless}`);
         // An act a newer daemon serves that this shell makes nothing of
         // leaves the others whole and in their order, and is told of once
         // however often the step in is made (Y2YBTS, 2026-12-05).

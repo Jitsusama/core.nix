@@ -22,7 +22,7 @@ For other checks:
 
 | File                         | Holds                                                             |
 | ---------------------------- | ----------------------------------------------------------------- |
-| `Beside.js`                  | a JSON file a check wrote beside a QML test, read whole           |
+| `Beside.js`                  | a file a check wrote beside a QML test, read as text or JSON      |
 | `Expect.js`                  | a QML test's cases, by `expect`, `same`, `fail` and `run`         |
 | `expect-test.qml` and `.sh`  | each way Expect.run's cases can end, and what qml exits with      |
 | `Frames.js`                  | a stand-in launcher's afterFrame, run as a test says a frame is   |

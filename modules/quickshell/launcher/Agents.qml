@@ -1329,12 +1329,11 @@ Provider {
         // Return marked on the act it does, which for one paused is Resume,
         // not the first.
         const { ids, marked } = offeredOf(session);
-        // Those that stand on its line: Map is a step inside (SessionRow.lined).
+        // Those that stand on its line and the words know (SessionRow.named):
+        // Map is a step inside, and an act this shell has no word for is
+        // none it can do.
         return Object.assign({}, drawer, {
-            acts: ids.filter(id => SessionRow.lined(`verb:agent:${id}`)).map(id => ({
-                name: Words.name(`verb:agent:${id}`),
-                key: id === marked ? "\u21b5" : ""
-            }))
+            acts: SessionRow.named(ids, marked, key => Words.name(key))
         });
     }
 

@@ -160,6 +160,20 @@ function linedOnly(drawer, keys) {
         : drawer;
 }
 
+// The acts a session's drawer names on its line, of those offered, in
+// their order: each that stands there (`lined`) and that the launcher's
+// words know, by its name, Return's (`marked`) by ↵. Words that don't
+// know an act say its key back (Words.qml's of), as they do for one a
+// newer agents daemon serves before the shell is handed over, and the
+// step inside passes that act over (`madeOf`), so the line names none by
+// its raw key and none the row can't do (Y2YBTS, 2026-12-05).
+function named(ids, marked, nameOf) {
+    return ids
+        .map(id => ({ id, key: AGENT + id, name: nameOf(AGENT + id) }))
+        .filter(one => lined(one.key) && one.name !== one.key)
+        .map(one => ({ name: one.name, key: one.id === marked ? "\u21b5" : "" }));
+}
+
 // The theme's role its glyph is drawn in: a program's, as a live one
 // is, and muted for one paused, parked or closed, which never looks live
 // (#2052; VKCF3Z, 2026-11-07), colour going on glyphs while its name
