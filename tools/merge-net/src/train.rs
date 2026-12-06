@@ -96,6 +96,7 @@ macro_rules! say {
 
 mod apart;
 mod beside;
+mod elsewhere;
 mod excused;
 mod flaky;
 mod gated;
@@ -652,6 +653,12 @@ fn way(root: &Path, ended: &Ended) {
     if let Some(said) = right_of_way::follow(root, ended, crate::state::now()) {
         say!("merge-net: {said}");
     }
+    // The run's ref on the remote follows the same way out.
+    let checkout = checkout_in(root);
+    let git = |arguments: &[&str]| run_git(&checkout, arguments);
+    if let Some(said) = elsewhere::follow(root, ended, &git) {
+        say!("merge-net: {said}");
+    }
 }
 
 /// How many times a passed candidate is cut again on a main that moved
@@ -842,10 +849,9 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
             }
             continue;
         }
-        let (base, done) = cut_on_main(&root, &git, &turn.takes)?;
-        if done.merged.is_empty() {
+        let Some((base, done)) = cut_for_a_run(&root, &git, &turn.takes)? else {
             continue;
-        }
+        };
         let candidate = git(&["rev-parse", "HEAD"])?;
         let log = folder(&root).join(format!("{candidate}.log"));
         let began = crate::state::now();
@@ -962,18 +968,42 @@ fn this_run(
     }
 }
 
+/// As `cut_on_main`, where the cut gives the train a run: None where
+/// it merged no rider, and where the train cut nothing, after the
+/// pause it tries again at.
+fn cut_for_a_run(
+    root: &Path,
+    git: &dyn Fn(&[&str]) -> Result<String, String>,
+    mergings: &[Merging],
+) -> Result<Option<(String, Cut)>, String> {
+    let cut = cut_on_main(root, git, mergings)?;
+    if cut.is_none() {
+        std::thread::sleep(UNTAKEN_PAUSE);
+    }
+    Ok(cut.filter(|(_, done)| !done.merged.is_empty()))
+}
+
 /// Fetch main and cut a candidate of `mergings` on it, through `git`,
-/// those that conflict falling: main's head and the cut.
+/// those that conflict falling: main's head and the cut. The run is
+/// said on the remote first, for every other room (`elsewhere`), and
+/// a train that can't say so cuts nothing, which is None.
 fn cut_on_main(
     root: &Path,
     git: &dyn Fn(&[&str]) -> Result<String, String>,
     mergings: &[Merging],
-) -> Result<(String, Cut), String> {
+) -> Result<Option<(String, Cut)>, String> {
     git(&["fetch", "--quiet", "origin", "main"])?;
     let base = git(&["rev-parse", "refs/remotes/origin/main"])?;
+    if let Err(why) = elsewhere::put_up(root, git, &base, crate::state::now()) {
+        say!(
+            "merge-net: the train cuts nothing, as it couldn't say on the remote that it \
+             runs ({why}); it tries again after a pause"
+        );
+        return Ok(None);
+    }
     let done = cut(git, &base, mergings)?;
     fall_conflicting(root, git, mergings, &done.conflicted, &base);
-    Ok((base, done))
+    Ok(Some((base, done)))
 }
 
 /// After the candidate `candidate` of `run`'s merged riders, its words in
@@ -1415,15 +1445,17 @@ fn slug_of(url: &str) -> String {
 
 /// The bound a fetch is run under, as a call to GitHub is: git gives
 /// one none, and a link that stalls would hold the train, between its
-/// own merges where it fetches to judge what moved main.
+/// own merges where it fetches to judge what moved main. A push and a
+/// listing of the remote's refs reach the same link, so each is run
+/// under it too.
 const FETCH_WITHIN: [&str; 4] = ["timeout", "-k", "5", "120"];
 
-/// The bound git is run under for `arguments`: a fetch's, and none
-/// for a word that reaches no remote, or for a clone, which may take
-/// as long as the repository is large.
+/// The bound git is run under for `arguments`: a fetch's, for each
+/// word that reaches the remote, and none for one that reaches none,
+/// or for a clone, which may take as long as the repository is large.
 fn within(arguments: &[&str]) -> &'static [&'static str] {
     match arguments.first() {
-        Some(&"fetch") => &FETCH_WITHIN,
+        Some(&("fetch" | "push" | "ls-remote")) => &FETCH_WITHIN,
         _ => &[],
     }
 }
