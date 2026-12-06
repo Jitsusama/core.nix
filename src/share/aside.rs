@@ -602,8 +602,10 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let quest = dir.path().join("before-share/deleted").join(QUEST);
         let (stuck, old) = ("20261231T100000Z", "20261231T110000Z");
-        let (first, second, new) = ("20261231T233000Z", "20261231T234000Z", "20270101T000000Z");
-        for (stamp, files) in [(stuck, 1), (old, 1), (first, 2), (second, 2), (new, 1)] {
+        let (first, second, third) = ("20261231T233000Z", "20261231T234000Z", "20261231T235000Z");
+        let new = "20270101T000000Z";
+        let lots = [(stuck, 2), (old, 1), (first, 2), (second, 2), (third, 1)];
+        for (stamp, files) in lots.into_iter().chain([(new, 1)]) {
             let folder = quest.join(stamp).join("scratch/notes");
             fs::create_dir_all(&folder).expect("made");
             for nth in 0..files {
@@ -629,17 +631,20 @@ mod tests {
                 && line.contains("couldn't be taken away")
         };
         // By hand: with the pass ended at the lot that can't go, this
-        // fails; so it does with that lot answered as taken away, and
-        // with nothing said of it.
+        // fails; so it does with that lot answered as taken away,
+        // with it counted no more, and with nothing said of it.
+        let went = [(old, 1), (first, 2), (second, 2)];
         assert_eq!(
             (
                 taken.map_err(|error| error.to_string()),
                 held.join("0.md").exists(),
-                quest.join(second).exists(),
+                quest.join(third).exists(),
                 said.iter().filter(|line| told(line)).count(),
             ),
             (
-                Ok(vec![(old.to_owned(), 1), (first.to_owned(), 2)]),
+                Ok(went
+                    .map(|(stamp, files)| (stamp.to_owned(), files))
+                    .to_vec()),
                 true,
                 true,
                 1
