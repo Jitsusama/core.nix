@@ -387,6 +387,36 @@ fn a_silence_that_cant_be_read_is_given_no_time_and_is_counted_from_then() {
 }
 
 #[test]
+fn a_count_kept_anew_is_held_to_its_rounds_end_as_any_other_is() {
+    let mut machine = told_every(60);
+    machine.ran = Duration::from_secs(361);
+    fs::write(machine.at("state/silent.json"), "{\"work\": ").expect("half a file");
+
+    let (short, notes) = round_at(&machine, 1000);
+
+    assert_eq!(
+        short.as_deref(),
+        SHORT,
+        "a count that can't be read gives no silence any time: {notes}"
+    );
+    assert_eq!(
+        machine.text("state/silent.json"),
+        r#"{"work":[1000,1361]}"#,
+        "but the round kept it anew, so it is held as met until the round's end, which \
+         the next round's wait is counted from"
+    );
+
+    let (short, notes) = round_at(&machine, 1421);
+
+    assert_eq!(
+        (short.as_deref(), notes),
+        (SHORT, unsaid(", and first gave no answer 421 s ago")),
+        "so a round that ran six minutes lets go of no silence it counted anew, and the \
+         next round doesn't take the same silence for a new one"
+    );
+}
+
+#[test]
 fn a_count_that_cant_be_read_is_put_right_though_every_node_answers() {
     let machine = told_every(60);
     machine.wants("work", &[]);
