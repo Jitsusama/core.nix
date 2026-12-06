@@ -437,7 +437,9 @@ pub fn watch(sessions: &[Quiet], told: &mut Told, now: i64) {
     let gone = told.gone(sessions, now);
     told.spells.retain(|session, _| !gone.contains_key(session));
     told.woken.retain(|session, _| !gone.contains_key(session));
-    told.turns.retain(|session, _| !gone.contains_key(session));
+    // REDMUT: a turn seen is kept only of one read now
+    told.turns
+        .retain(|session, _| sessions.iter().any(|s| &s.session == session));
     let mut notes = Vec::new();
     told.heard.retain(|session, heard| {
         let copies: Vec<&Quiet> = sessions.iter().filter(|s| &s.session == session).collect();
