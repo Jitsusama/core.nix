@@ -8,6 +8,9 @@ to an area, each a module of `tests.rs` that shares its helpers:
   tree cut there for the zone named, booked here toward the asking
   cell and kept as no sprout of a hold here, and a machine that is no
   such room, a folder or no zone is refused before anything is asked.
+  The fence a lane on a room declares is pinned here too, beside or
+  below its own hold: the agent fence only from a hold the node says
+  it started looser than strict, and strict wherever a person works.
 - `kept.rs`: what a node keeps of its sprouts beside the book of
   starts. A sprout ends with the hold it came from though the book let
   its line go, one from before its parent was kept is kept while the

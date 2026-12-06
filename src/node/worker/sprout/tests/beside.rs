@@ -9,16 +9,20 @@ use super::super::super::super::Shared;
 use super::super::super::super::fences;
 use super::super::super::Processes;
 use super::*;
+use crate::facts::Attended;
 use crate::link::membership::{Membership as _, Realm};
 use crate::placement::tests::machine;
 use crate::share::exchange::Places;
 use crate::wire::Maker;
 
 /// Skiff as a room kestrel made, its node holding the session `01a1`,
-/// answering to `4UHC5Q`, in hold `5e551011`, with this process below
-/// that hold's program. Its store keeps tern and wren, rooms as they
-/// declare themselves; kestrel and skiff itself, which declare
-/// themselves rooms too; and osprey, which declares itself none. What it starts here goes
+/// answering to `4UHC5Q`, in hold `5e551011`, which the node said it
+/// started in its agent fence, with this process below that hold's
+/// program, its sessions running as an account of their own. Its
+/// store keeps tern and wren, rooms as they declare themselves, each
+/// saying no person works there and a way to cut a tree; kestrel and
+/// skiff itself, which say the same; and osprey, which declares itself none and says a person
+/// works there. What it starts here goes
 /// through a stand-in holder that writes what it was given to the
 /// file answered, beside the book of its starts.
 fn skiff_beside_rooms(dir: &Path) -> (Shared<Memory>, PathBuf, PathBuf) {
@@ -46,6 +50,14 @@ fn skiff_beside_rooms(dir: &Path) -> (Shared<Memory>, PathBuf, PathBuf) {
         let said = one.declared.as_mut().expect("declared");
         said.costs_money = costs;
         said.fence.clone_from(&fences);
+        said.trees = Some(crate::declared::Trees {
+            cut: dir.join("cut"),
+        });
+        one.attended = if costs {
+            Attended::ByNone
+        } else {
+            Attended::ByAPerson
+        };
         store.put_machine(&one).expect("its record is kept");
     }
     let state = dir.join("state");
@@ -65,6 +77,8 @@ fn skiff_beside_rooms(dir: &Path) -> (Shared<Memory>, PathBuf, PathBuf) {
     let book = socket.with_file_name("starts.jsonl");
     let (mut room, _) = Shared::of(store, (membership.hello(), socket), node_given, to_dial);
     room.shares = Some(Arc::new(places));
+    room.starts_apart = true;
+    crate::hold::say_fenced(&room.held, "5e551011", Kind::Fence).expect("said fenced");
     room.read_sessions();
     (room, given, book)
 }
@@ -73,7 +87,8 @@ fn skiff_beside_rooms(dir: &Path) -> (Shared<Memory>, PathBuf, PathBuf) {
 /// sessions run as an account of their own through the launchers it
 /// declares, its agent fence opens no forge and no secret, and it cuts
 /// a tree for a start's zone with the program answered last. It holds
-/// the session `01a1`, answering to `4UHC5Q`, in hold `5e551011`, with
+/// the session `01a1`, answering to `4UHC5Q`, in hold `5e551011`, which
+/// the node said it started in its agent fence, with
 /// this process below that hold's program, and a link's end that SSH
 /// started asks it as process 31. What it starts goes through a
 /// stand-in holder that writes what it was given to the file answered.
@@ -122,6 +137,7 @@ fn a_room(dir: &Path, name: &str) -> (Shared<Memory>, PathBuf, PathBuf) {
     room.launches_home = Some(theirs);
     room.client = Some(31);
     room.client_started = Some(310);
+    crate::hold::say_fenced(&room.held, "5e551011", Kind::Fence).expect("said fenced");
     room.read_sessions();
     (room, given, cut)
 }
@@ -233,20 +249,102 @@ async fn a_session_sprouts_a_lane_on_a_room_beside_its_own_at_its_fence_level() 
     let asked = json!({"words": [words], "on": "kestrel", "zone": "areas/rows"});
     let sprouted = sprouts(&room, asked).await.expect("it sprouts on kestrel");
     assert_eq!(sprouted.held, "0f0f0f0f", "where kestrel says it began");
-    // A hold this node said it started strict sprouts no looser a lane
-    // than its own, on whichever room.
+}
+
+// Council, 6 December 2026 (round two, F42 F47 F48 F32): a lane beside
+// was strict only for a hold whose fence read strict, so one whose
+// fence was never said, couldn't be read or wasn't the node's word
+// alone sprouted the agent fence, and a strict hold's was sent to a
+// room that could only refuse it, spending its cell a start. Every
+// other judge on this socket takes a hold's fence from the node's own
+// word, sealed, where sessions run apart: so does this, and what it
+// can't take as looser than strict it refuses here, asking nothing.
+#[tokio::test]
+async fn a_sprout_beside_is_asked_only_from_a_hold_the_node_itself_says_is_looser_than_strict() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut room, given, _book) = skiff_beside_rooms(dir.path());
+    let tern = room.asks.starting_as("tern", "7e7e7e7e");
+    let beside = || json!({"words": ["hello"], "on": "tern", "zone": "areas/rows"});
+    let said = room.held.join("5e551011.fenced");
+    fs::remove_file(&said).expect("its fence is said no more");
+    let refused = sprouts(&room, beside()).await.expect_err("no fence said");
+    assert!(refused.contains("said no fence"), "{refused}");
+    fs::write(&said, "\"walled\"").expect("a fence no build reads");
+    let refused = sprouts(&room, beside()).await.expect_err("none read");
+    assert!(refused.contains("said no fence"), "{refused}");
+    fs::write(&said, "\"fence\"").expect("a fence anyone may say");
+    fs::set_permissions(&said, fs::Permissions::from_mode(0o666)).expect("open to all");
+    let refused = sprouts(&room, beside()).await.expect_err("not its word");
+    assert!(refused.contains("this node's word alone"), "{refused}");
+    fs::remove_file(&said).expect("it goes");
     crate::hold::say_fenced(&room.held, "5e551011", Kind::Strict).expect("said strict");
-    let asked = json!({"words": [words], "on": "tern", "zone": "areas/rows"});
-    sprouts(&room, asked).await.expect("it is asked of tern");
-    let asked = tern.lock().expect("what tern was asked").clone();
-    assert_eq!(
-        asked
-            .last()
-            .and_then(|start| start.work.fence)
-            .map(|fence| fence.kind),
-        Some(FenceKind::Strict),
-        "a strict hold's lane beside declares strict: {asked:?}"
+    let refused = sprouts(&room, beside()).await.expect_err("a strict hold");
+    assert!(refused.contains("strictly fenced"), "{refused}");
+    fs::remove_file(&said).expect("it goes");
+    crate::hold::say_fenced(&room.held, "5e551011", Kind::Fence).expect("said fenced");
+    room.starts_apart = false;
+    let refused = sprouts(&room, beside())
+        .await
+        .expect_err("sessions not apart");
+    assert!(refused.contains("its own account"), "{refused}");
+    assert!(
+        tern.lock().expect("what tern was asked").is_empty(),
+        "tern is asked nothing by any of them"
     );
+    assert!(!given.exists(), "and nothing was started on skiff");
+    room.starts_apart = true;
+    fs::remove_file(&said).expect("it goes");
+    crate::hold::say_fenced(&room.held, "5e551011", Kind::None).expect("said unfenced");
+    sprouts(&room, beside()).await.expect("an unfenced hold's");
+    let asked = tern.lock().expect("what tern was asked").clone();
+    let [start] = asked.as_slice() else {
+        panic!("tern is asked one start: {asked:?}");
+    };
+    assert_eq!(
+        start.work.fence.as_ref().map(|fence| fence.kind),
+        Some(FenceKind::Fence),
+        "a hold started unfenced sprouts a lane no looser than itself: {start:?}"
+    );
+}
+
+// Council, 6 December 2026 (round two, F33 F43 F50): a machine where
+// a person works takes its link's relay as theirs and would keep the
+// fence a start declares, so a seat's words would begin a session
+// among a person's things. A room is one whose node says no person
+// works there; one that says a person does, or says neither, is named
+// by no sprout. Nor is one that declares no way to cut a tree, where
+// the lane would begin in its sessions' home and end at its guard,
+// its asker told it sprouted (F34 F51).
+#[tokio::test]
+async fn a_sprout_beside_names_no_machine_that_doesnt_say_no_person_works_there() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    let tern = room.asks.starting_as("tern", "7e7e7e7e");
+    let mut record = (room.store.machines().into_iter())
+        .find(|one| one.name == "tern")
+        .expect("tern's record");
+    let cuts = record.declared.as_ref().and_then(|said| said.trees.clone());
+    for (attended, trees, why) in [
+        (Attended::ByAPerson, cuts.clone(), "a person works there"),
+        (Attended::Untold, cuts, "its node says neither"),
+        (Attended::ByNone, None, "it declares no way to cut a tree"),
+    ] {
+        record.attended = attended;
+        record.declared.as_mut().expect("it declares").trees = trees;
+        room.store.put_machine(&record).expect("its record is kept");
+        let asked = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows"});
+        let refused = sprouts(&room, asked).await.expect_err(why);
+        assert!(
+            refused.contains("no such room is in reach"),
+            "{why}: {refused}"
+        );
+    }
+    assert!(
+        tern.lock().expect("what tern was asked").is_empty(),
+        "tern is asked nothing"
+    );
+    assert!(!given.exists(), "and nothing was started on skiff");
 }
 
 // The start a seat's sprout sends a room beside its own, handed to that
@@ -298,7 +396,7 @@ async fn a_room_begins_a_sprout_from_beside_it_in_a_tree_it_cuts_at_its_fence_le
     );
     assert!(!given.exists(), "and nothing began either time");
     declares_agent_fence(&tern.declared, |_| {});
-    match tern.relayed_over("skiff", start, true).await {
+    match tern.relayed_over("skiff", start.clone(), true).await {
         Ok(Response::Started(started)) => assert_eq!(started.machine, "tern"),
         other => panic!("a room begins it: {other:?}"),
     }
@@ -311,6 +409,25 @@ async fn a_room_begins_a_sprout_from_beside_it_in_a_tree_it_cuts_at_its_fence_le
     assert!(
         words.contains(&*cut.display().to_string()) && words.contains("areas/rows"),
         "behind the cut of a tree for its zone: {words}"
+    );
+    // Where the room declares no way to cut a tree the lane is begun
+    // in its sessions' home all the same, and only the guard its
+    // command carries ends it there: that is open (round two, F36).
+    let mut said = crate::declared::read(&tern.declared).expect("it declares");
+    said.trees = None;
+    fs::write(&tern.declared, serde_json::to_vec(&said).expect("JSON")).expect("written");
+    match tern.relayed_over("skiff", start, true).await {
+        Ok(Response::Started(started)) => assert_eq!(
+            started.folder,
+            far.path().join("worker"),
+            "begun in the sessions' home"
+        ),
+        other => panic!("a room that cuts no tree begins it: {other:?}"),
+    }
+    let words = fs::read_to_string(&given).expect("its words");
+    assert!(
+        words.contains("pwd -P") && !words.contains(&*cut.display().to_string()),
+        "behind its guard alone, no tree cut: {words}"
     );
 }
 
@@ -358,6 +475,15 @@ async fn a_sprout_below_its_hold_on_a_room_begins_at_the_rooms_fence_level() {
         "where the agent fence opens a secret"
     );
     declares_agent_fence(&room.declared, |_| {});
+    // Only the node's own word that a hold is looser than strict
+    // loosens its lane: none said is none (round two, F42).
+    fs::remove_file(room.held.join("5e551011.fenced")).expect("its fence is said no more");
+    sprouts(&room, below()).await.expect("it sprouts here");
+    assert_eq!(
+        fenced_by(&given),
+        Some("FENCED=strict"),
+        "from a hold whose fence was never said"
+    );
     crate::hold::say_fenced(&room.held, "5e551011", Kind::Strict).expect("said strict");
     sprouts(&room, below()).await.expect("it sprouts here");
     assert_eq!(

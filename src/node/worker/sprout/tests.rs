@@ -161,9 +161,11 @@ async fn a_session_sprouts_a_strict_lane_below_its_hold_counted_as_its_own() {
     let worker = dir.path().join("worker").join("socket");
     let store = Memory::default();
     let (node_given, given) = sprouting(dir.path(), &socket, None);
-    // ISXEG8 ca987a4d: its machine holds an agent fence beside the
-    // strict one, and the session asking runs in it, as its process's
-    // environment says, and still the lane it sprouts is strict.
+    // ISXEG8 ca987a4d: its machine, where a person works, holds an
+    // agent fence beside the strict one, and the session asking runs
+    // in it, as its process's environment says, and still the lane it
+    // sprouts is strict. A room alone begins one at its fence level
+    // (KP0L6A d29c68d1, `beside.rs`).
     declares_agent_fence(&node_given.declared, |_| {});
     let asker = dir.path().join("proc").join(std::process::id().to_string());
     fs::write(asker.join("environ"), "PI_SANDBOX=fence\0").expect("its environment is written");
@@ -189,7 +191,7 @@ async fn a_session_sprouts_a_strict_lane_below_its_hold_counted_as_its_own() {
         ran.contains("PI_SANDBOX=strict")
             && !ran.contains("PI_SANDBOX=fence")
             && !ran.contains("FENCED=fence"),
-        "told the strict fence, whatever fence its asker runs in: {ran}"
+        "told the strict fence where a person works, whatever its asker's: {ran}"
     );
     assert!(
         ran.contains(words) && ran.contains("7WRKR1"),
@@ -240,8 +242,8 @@ async fn a_sprout_is_refused_what_it_may_not_ask_and_starts_nothing() {
     refused_saying(&settings, "model");
     // ISXEG8 ca987a4d: nor does anything it adds choose its lane's
     // fence or command, and the worker socket takes no start but a
-    // sprout, so a room's session asks for no bare pi told a looser
-    // fence than strict.
+    // sprout, so a session asks for no bare pi told a fence of its
+    // choosing: the node alone picks it (`fenced_as`).
     for (asked, saying) in [
         (
             json!({"Sprout": {"words": ["hello"], "fence": "fence"}}),
