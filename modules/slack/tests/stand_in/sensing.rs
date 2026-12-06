@@ -216,8 +216,15 @@ fn quiet(line: &str) -> String {
             ),
             channels.join(", ")
         )
-    } else if line.contains("conversations.info?channel=C") {
-        r#"{"ok": true, "channel": {"is_channel": true, "name": "quiet"}}"#.into()
+    } else if let Some((_, asked)) = line.split_once("conversations.info?channel=") {
+        // Of the conversation asked of, by its id, as Slack answers.
+        let id: String = asked
+            .chars()
+            .take_while(char::is_ascii_alphanumeric)
+            .collect();
+        format!(
+            r#"{{"ok": true, "channel": {{"id": "{id}", "is_channel": true, "name": "quiet"}}}}"#
+        )
     } else if line.contains("conversations.history?channel=C") {
         r#"{"ok": true, "messages": [{"ts": "1796497200.000200"}]}"#.into()
     } else {
