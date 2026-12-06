@@ -31,22 +31,17 @@ pub struct Put {
     pub fit: String,
 }
 
-/// One finding of a line for the orchestrator, as Joel's order ranks it:
-/// its key, and its owner while no hub round has moved it.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Part {
-    pub key: String,
-    pub owner: Option<String>,
-}
-
 /// A line for the orchestrator of findings no hub took: what it says,
-/// each finding it's of that Joel's order may rank it by, which is
-/// one, or for the hour's red count each red line, or none for a must a
-/// session filed itself, and how many findings its words count, which
-/// is those and each such must among them.
+/// the key of each finding it's of that Joel's order may rank it by,
+/// which is one, or for the hour's red count each red line, or none for
+/// a must a session filed itself, and how many findings its words count,
+/// which is those and each such must among them. It carries no owner:
+/// who the ledger has a finding with is a peer's word, a hub's choice
+/// by load or a name a unit was started under, so the order reads whose
+/// a key is from Joel's owner lines alone (`order::ranked`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Late {
-    pub parts: Vec<Part>,
+    pub keys: Vec<String>,
     pub counts: usize,
     pub text: String,
 }
@@ -162,7 +157,7 @@ pub fn put_late(
         if entry.red {
             dragged += 1;
             drags.insert(owner_said(entry.owner.as_deref()));
-            red.parts.extend(ranked_by(entry));
+            red.keys.extend(ranked_by(entry));
             continue;
         }
         lines.push(said_late(entry));
@@ -188,7 +183,7 @@ fn said_late(entry: &Entry) -> Late {
         "Not on it"
     };
     Late {
-        parts: ranked_by(entry).into_iter().collect(),
+        keys: ranked_by(entry).into_iter().collect(),
         counts: 1,
         text: format!(
             "{said}: {}, open since {}, with {}",
@@ -199,17 +194,14 @@ fn said_late(entry: &Entry) -> Late {
     }
 }
 
-/// What Joel's order ranks `entry` by: its key, and its owner while no
-/// hub round has moved it. Once one has, its owner is a holder a hub
-/// chose by load, as each it was put to before may be, and the ledger
-/// can't tell which of them, if any, it first was with, so its key alone
-/// ranks it. A must a session filed itself is ranked by nothing, as that
-/// session chose its key and its owner, and could so choose its rank.
-fn ranked_by(entry: &Entry) -> Option<Part> {
-    (!filed_by_a_session(entry)).then(|| Part {
-        key: entry.key.clone(),
-        owner: entry.owner.clone().filter(|_| entry.put_to.is_empty()),
-    })
+/// What Joel's order ranks `entry` by: its key, which the day or the
+/// hour chose. A must a session filed itself is ranked by nothing, as
+/// that session chose its key, and could so choose its rank; it can
+/// file none under a key of the hour's (`owe::parse`), and one under a
+/// key the day finds leaves the day's own line be (`findings::update`),
+/// so it can take no rank from a line of theirs either.
+fn ranked_by(entry: &Entry) -> Option<String> {
+    (!filed_by_a_session(entry)).then(|| entry.key.clone())
 }
 
 /// Whether `entry` may go on at `now`, to a hub or the orchestrator: it's

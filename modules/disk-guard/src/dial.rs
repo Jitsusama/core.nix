@@ -60,17 +60,27 @@ impl Dialler {
         }
     }
 
-    /// A connection, waited on `patiences` patiences at most, for a
-    /// command that ends after it: nothing takes up what it keeps, so it
-    /// waits on its one dial under way a patience at a time, as the
-    /// guard's next calls would. A dial that fails isn't dialled again.
+    /// A connection, waited on `patiences` patiences at most and one at
+    /// least, for a command that ends after it: nothing takes up what it
+    /// keeps, so it waits on its dial under way a patience at a time, as
+    /// the guard's next calls would. A dial that fails within its call
+    /// isn't dialled again, as the bus has said why; one kept that fails
+    /// is dialled afresh, as the guard's next call would, since the bus
+    /// may have come back. One still under way at the end says how long
+    /// it was waited on.
     pub fn connect_within(&mut self, patiences: u32) -> Result<Connection, String> {
         let mut connected = self.connect();
+        // A connection leaves no dial kept, so this ends on it too.
         for _ in 1..patiences {
-            if connected.is_ok() || self.dialling.is_none() {
+            if self.dialling.is_none() {
                 break;
             }
             connected = self.connect();
+        }
+        if patiences > 1 && self.dialling.is_some() {
+            let each = crate::desktop::PATIENCE.as_secs();
+            let within = format!("{patiences} patiences of {each} s");
+            return Err(unconnected(self.bus, &within, self.failed.as_deref()));
         }
         connected
     }
@@ -92,7 +102,7 @@ impl Dialler {
                 }
                 Err(mpsc::RecvTimeoutError::Timeout) => {
                     self.dialling = Some(kept);
-                    return Err(unconnected(bus, self.failed.as_deref()));
+                    return Err(unconnected(bus, ONE, self.failed.as_deref()));
                 }
                 Ok(Err(error)) => self.failed = Some(format!("the dial before it failed: {error}")),
                 Err(mpsc::RecvTimeoutError::Disconnected) => {
@@ -113,11 +123,11 @@ impl Dialler {
             }
             Ok(Err(error)) => {
                 self.failed = Some(format!("the dial before it failed: {error}"));
-                Err(error.to_string())
+                Err(format!("{bus}'s dial failed: {error}"))
             }
             Err(mpsc::RecvTimeoutError::Timeout) => {
                 self.dialling = Some(answer);
-                Err(unconnected(bus, self.failed.as_deref()))
+                Err(unconnected(bus, ONE, self.failed.as_deref()))
             }
             Err(mpsc::RecvTimeoutError::Disconnected) => {
                 self.failed = Some(format!("the dial before it {ENDED}"));
@@ -127,10 +137,13 @@ impl Dialler {
     }
 }
 
-/// What a connect says when its dial outlasted its patience, with what
-/// the dial before it said, if one failed in the meantime.
-fn unconnected(bus: &str, before: Option<&str>) -> String {
-    let unconnected = format!("{bus} didn't connect within its patience");
+/// How long one connect waits, as what it says names it.
+const ONE: &str = "its patience";
+
+/// What a connect says when its dial outlasted the wait `within` names,
+/// with what the dial before it said, if one failed in the meantime.
+fn unconnected(bus: &str, within: &str, before: Option<&str>) -> String {
+    let unconnected = format!("{bus} didn't connect within {within}");
     if let Some(before) = before {
         format!("{unconnected}; {before}")
     } else {

@@ -506,9 +506,12 @@ fn a_miss_whose_check_ran_before_any_hour_listed_it_is_kept_caught() {
     let carried: serde_json::Value = serde_json::from_str(&carried).expect("the hour as JSON");
     assert_eq!(
         (&carried["caught"], carried["open"].as_array().map(Vec::len)),
-        (&serde_json::json!(["the talk line hid"]), Some(1)),
-        "a miss whose check runs here wasn't kept caught, or one whose check the hour \
-         can't see was: {carried}"
+        (
+            &serde_json::json!(["the talk line hid\tcore #4481"]),
+            Some(1)
+        ),
+        "a miss whose check runs here wasn't kept caught with that check, or one whose \
+         check the hour can't see was: {carried}"
     );
 }
 
@@ -744,6 +747,41 @@ fn the_orchestrator_is_sent_the_drag_to_steer_and_not_the_card() {
     );
 }
 
+/// The hour reads only the end of the sends' record, so it keeps when a
+/// build last left from one hour to the next: with the send gone from
+/// the record by the second hour, its row still says when it was.
+#[test]
+fn the_hour_keeps_when_a_build_last_left_for_the_hour_after() {
+    let account = account();
+    let record = account.path().join("state/nix-offload/there.jsonl");
+    fs::create_dir_all(record.parent().expect("the record's folder")).expect("its folder");
+    let left = jiff::Timestamp::now().as_second() - 86_400;
+    let sent = format!(r#"{{"at":{left},"on":"nearby","seconds":30,"status":0}}"#);
+    fs::write(&record, sent + "\n").expect("a record holding a send");
+    let ran = hour(account.path(), &["--to", "WCJQSG"]);
+    assert!(
+        ran.status.success(),
+        "cadence failed: {}",
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    let kept_at = account.path().join("state/cadence/hour.json");
+    let kept: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&kept_at).expect("the hour kept"))
+            .expect("the hour kept as JSON");
+    assert_eq!(
+        kept["sends"]["left"], left,
+        "the hour didn't keep when a build last left this machine: {kept}"
+    );
+    let here = format!(r#"{{"at":{},"on":null,"seconds":0,"status":0}}"#, left + 60);
+    fs::write(&record, here + "\n").expect("a record the send has left");
+    let ran = hour(account.path(), &["--to", "WCJQSG"]);
+    let card = String::from_utf8_lossy(&ran.stdout);
+    assert!(
+        card.contains(": none through in a day, the last build sent 24 h ago"),
+        "the hour after forgot a send that had left the record's end: {card}"
+    );
+}
+
 /// A wish list's keeper who is the orchestrator is sent his pains once,
 /// with its own lines, rather than asked them apart as well.
 #[test]
@@ -802,6 +840,43 @@ fn a_ledger_that_cant_be_read_stops_the_filing_and_not_the_card() {
         card.contains("the backup notice stayed up after later runs succeeded"),
         "the card wasn't kept: {card}"
     );
+}
+
+/// The hour keeps where the next counts the heavy runs from only once it
+/// has read its ledger: one that files nothing asks of no run, so the
+/// next counts its runs again (#8245's round, F2).
+#[test]
+fn where_the_heavy_runs_are_counted_from_moves_only_once_the_ledger_is_read() {
+    for unreadable in [false, true] {
+        let account = account();
+        let kept = account.path().join("state/cadence");
+        let queue = account
+            .path()
+            .join("state/pi/agentic-harness.pi/priority-workflow");
+        fs::create_dir_all(&kept).expect("cadence's folder");
+        fs::create_dir_all(&queue).expect("the queue's folder");
+        let walk = r#"{"kind": "world-walk", "ended": "2026-11-26T16:40:45.896Z"}"#;
+        fs::write(queue.join("outcomes.jsonl"), format!("{walk}\n")).expect("its record");
+        fs::write(kept.join("hour.json"), r#"{"heavy_through": 1}"#).expect("last hour");
+        if unreadable {
+            fs::create_dir_all(kept.join("findings.jsonl")).expect("a ledger unreadable");
+        }
+
+        let ran = hour(account.path(), &["--to", "WCJQSG"]);
+        let said = String::from_utf8_lossy(&ran.stderr);
+        let carried = fs::read_to_string(kept.join("hour.json")).expect("the hour kept");
+        let carried: serde_json::Value = serde_json::from_str(&carried).expect("the hour");
+        assert!(
+            carried.get("open").is_some(),
+            "the hour wasn't kept anew, so nothing is shown of what it kept: {carried} {said}"
+        );
+        assert_eq!(
+            carried["heavy_through"] == 1,
+            unreadable,
+            "an hour that read its ledger left the heavy runs counted from where they \
+             were, or one that couldn't moved it: {carried} {said}"
+        );
+    }
 }
 
 /// One of the work system's findings, two days open and sent to its

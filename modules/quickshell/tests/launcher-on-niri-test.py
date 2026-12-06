@@ -1451,8 +1451,12 @@ def test_a_key_lists_the_notices_it_finds_with_the_rest_of_its_rows(shell: Shell
     a frame later and move the rows under it. A key the daemon answers past the wait says so.
     """
     # A word nothing else here is named by, so its row is among the first twenty `showing` says.
+    came = shell.mark()
     with shell.told("shows card Zygodactyl"):
         shell.as_account("notify-send --expire-time=1000 'Zygodactyl' 'a notice to find'")
+    # Its history was set inside the daemon's telling, where a reader of it asks when it
+    # began: only so can one name its part of a stall keeping the line (Hearing.js's telling).
+    shell.reported("notices kept told its readers", lambda rest: rest == "", came)
     shell.notices_gone()
     shell.as_account(shell.ipc("toggle"))
     shell.launcher_ready()

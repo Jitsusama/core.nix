@@ -40,19 +40,34 @@ const PROFILES: [(&str, &str, &str); 2] = [
 /// own platform profile isn't read, since it can disagree with what the
 /// person chose. No daemon to ask means no choice made, so nothing saved.
 pub fn saver(system: &Connection) -> bool {
-    PROFILES.iter().find_map(|&(name, path, interface)| {
-        let reply = system
-            .call_method(
-                Some(name),
-                path,
-                Some("org.freedesktop.DBus.Properties"),
-                "Get",
-                &(interface, "ActiveProfile"),
-            )
-            .ok()?;
+    profile(system) == Some(true)
+}
+
+/// Whether the profile is power-saver, as `saver` reads it, or nothing
+/// when no call was answered by a reply on the bus, as on a connection
+/// whose bus restarted or stopped answering, which is then dialled
+/// afresh. A bus's word that no daemon has the name is a reply.
+#[must_use]
+pub fn profile(system: &Connection) -> Option<bool> {
+    let mut replied = false;
+    let read = PROFILES.iter().find_map(|&(name, path, interface)| {
+        let reply = system.call_method(
+            Some(name),
+            path,
+            Some("org.freedesktop.DBus.Properties"),
+            "Get",
+            &(interface, "ActiveProfile"),
+        );
+        replied |= matches!(&reply, Ok(_) | Err(zbus::Error::MethodError(..)));
+        let reply = reply.ok()?;
         let value: OwnedValue = reply.body().deserialize().ok()?;
         String::try_from(value).ok()
-    }) == Some("power-saver".to_owned())
+    });
+    if replied {
+        Some(read.as_deref() == Some("power-saver"))
+    } else {
+        None
+    }
 }
 
 /// How long a read power profile is trusted, since it changes only when
@@ -61,12 +76,14 @@ const PROFILE_FRESH: Duration = Duration::from_secs(30);
 
 /// The desktop over the real buses: the profile from the system bus, the
 /// notice on the session bus when the config asks for notices, each
-/// dialled by its own dialler. A bus that can't be reached, or stops
-/// answering the notice, is connected afresh when next needed.
+/// dialled by its own dialler. A bus that can't be reached, stops
+/// answering the profile's reads or fails the notice is connected afresh
+/// when next needed.
 pub struct Buses {
     system: Option<Connection>,
     system_dial: Dialler,
     profile: Option<(Instant, bool)>,
+    fresh: Duration,
     notify: bool,
     notifier: Option<Notifier>,
     session_dial: Dialler,
@@ -94,24 +111,36 @@ impl Buses {
             system: None,
             system_dial: Dialler::new("the system bus", system),
             profile: None,
+            fresh: PROFILE_FRESH,
             notify,
             notifier: None,
             session_dial: Dialler::new("the session bus", session),
         }
+    }
+
+    /// The same desktop trusting a read profile for `fresh`, as a test's,
+    /// so it can read again without waiting out the real half minute.
+    #[must_use]
+    pub fn trusting(self, fresh: Duration) -> Buses {
+        Buses { fresh, ..self }
     }
 }
 
 impl crate::serve::Desk for Buses {
     fn saving(&mut self) -> bool {
         if let Some((at, saving)) = self.profile
-            && at.elapsed() < PROFILE_FRESH
+            && at.elapsed() < self.fresh
         {
             return saving;
         }
         if self.system.is_none() {
             self.system = self.system_dial.connect().ok();
         }
-        let saving = self.system.as_ref().is_some_and(saver);
+        let read = self.system.as_ref().and_then(profile);
+        if read.is_none() {
+            self.system = None;
+        }
+        let saving = read == Some(true);
         self.profile = Some((Instant::now(), saving));
         saving
     }

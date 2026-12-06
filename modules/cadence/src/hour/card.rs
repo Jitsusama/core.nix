@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use super::falling::Hour;
 use super::lines::{figure, shown_lines};
+use super::measures::asked::{self, Seen};
 use super::measures::{Class, FINDINGS, FIRST_WORK, HELD, Measure, UNRUN, UNSEEN, drag, worst};
 use super::owing::by_owner;
 use super::stuck::{Out, THREE_DAYS};
@@ -52,9 +53,10 @@ pub struct Kept {
     #[serde(default)]
     pub told: Vec<String>,
     /// The misses the last hour to judge them held caught, their checks
-    /// merged and running here, by what it names each. Kept anew by each
-    /// such hour, never added to, so Asked For drops a pain whose check
-    /// ran before any hour listed it open, which `told` never holds.
+    /// merged and running here, each by what it names it and that check.
+    /// Kept anew by each such hour, never added to, so Asked For drops a
+    /// pain whose check ran before any hour listed it open, which `told`
+    /// never holds.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub caught: Vec<String>,
     /// When the hour itself last took mycelium's main, oldest first, so a
@@ -89,8 +91,14 @@ pub struct Kept {
     /// them, by id, so a move spares a quest one read and no more.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cell_less: Vec<String>,
-    /// Where the last hour that judged the heavy runs started here
-    /// stopped counting them, in seconds, so each is counted once.
+    /// When a build last left this machine for a builder, and when one
+    /// last asked to and didn't, as the hour last saw: it reads the end
+    /// of the sends' record alone, which the last can leave.
+    #[serde(default)]
+    pub sends: super::measures::queues::Sent,
+    /// Where the next hour counts the heavy runs started here from, in
+    /// seconds, so each is counted once: where the last hour stopped if
+    /// it judged them, else where it counted from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub heavy_through: Option<i64>,
     /// Why what the last hour kept couldn't be read, so this hour says
@@ -104,6 +112,11 @@ pub struct Kept {
     /// parsing, so this hour, kept from nothing, mustn't write over it.
     #[serde(skip)]
     pub left: bool,
+    /// Whether the last hour kept nothing at all, its record not there:
+    /// as with one unread, nothing says which misses it judged gone.
+    /// Never kept.
+    #[serde(skip)]
+    pub absent: bool,
 }
 
 impl Kept {
@@ -116,7 +129,12 @@ impl Kept {
     /// round, F42).
     pub fn last(path: &Path) -> Self {
         let (read, left) = match fs::read_to_string(path) {
-            Err(err) if err.kind() == io::ErrorKind::NotFound => return Self::default(),
+            Err(err) if err.kind() == io::ErrorKind::NotFound => {
+                return Self {
+                    absent: true,
+                    ..Self::default()
+                };
+            }
             Err(err) => (
                 Err(err.to_string()),
                 err.kind() != io::ErrorKind::InvalidData,
@@ -146,15 +164,36 @@ impl Kept {
         write_whole(path, &serde_json::to_string(next)?)
     }
 
+    /// What this hour kept of his misses, for the hour after and Asked
+    /// For to judge by; none where it couldn't be read or wasn't there,
+    /// as then nothing says which were open, told fixed or held caught.
+    /// At #8256's first head a record not there read as one that judged
+    /// nothing gone, so the first hour held every miss ever closed whose
+    /// measure was off (its round, F16, F24).
+    #[must_use]
+    pub fn seen(&self) -> Option<Seen<'_>> {
+        (self.unread.is_none() && !self.absent).then_some(Seen {
+            open: &self.open,
+            told: &self.told,
+            caught: &self.caught,
+        })
+    }
+
     /// Keeps the misses of `text`, the ledger this hour read, that it
-    /// holds caught, by the open misses kept here (see
-    /// [`asked::caught`](super::measures::asked::caught)). Only an hour
-    /// whose `measures` judged the misses can say, so one that couldn't
-    /// keeps those the last did, as it carries the open ones.
-    pub fn catch(&mut self, text: &str, measures: &[Measure]) {
-        if misses_judged(measures) {
-            self.caught = super::measures::asked::caught(text, &self.open);
+    /// holds caught, by the open misses kept here and what the `last`
+    /// hour kept (see [`asked::caught`](super::measures::asked::caught)),
+    /// and tells the journal which are new. Only an hour whose `measures`
+    /// judged the misses can say, so one that couldn't keeps those the
+    /// last did, as it carries the open ones.
+    pub fn catch(&mut self, text: &str, measures: &[Measure], last: &Self) {
+        if !misses_judged(measures) {
+            return;
         }
+        let caught = asked::caught(text, &self.open, measures, last.seen());
+        if let Some(new) = asked::newly(&caught, &last.caught) {
+            eprintln!("cadence: {new}");
+        }
+        self.caught = caught;
     }
 }
 
@@ -337,9 +376,11 @@ pub fn compose(
         notes: kept.notes.clone(),
         core_held: kept.core_held.clone(),
         cell_less: kept.cell_less.clone(),
+        sends: kept.sends,
         heavy_through: kept.heavy_through,
         unread: None,
         left: false,
+        absent: false,
     };
     (card, next)
 }
@@ -768,6 +809,10 @@ mod tests {
         let text = [
             serde_json::json!({"what": "caught before any hour", "check": "core #1"}),
             serde_json::json!({"what": "the map had no network", "check": "core #2"}),
+            // Their checks name a measure this hour didn't read, so each
+            // is caught only where the last hour judged it gone.
+            serde_json::json!({"what": "told fixed", "check": "core #3 map-cells"}),
+            serde_json::json!({"what": "never judged", "check": "core #4 map-cells"}),
         ]
         .iter()
         .map(ToString::to_string)
@@ -776,27 +821,90 @@ mod tests {
         let mut judged = measure("misses", Class::Miss, 1.0, Some(0.0));
         judged.behind = vec!["the map had no network · KNURBN".to_owned()];
         let kept = Kept {
-            caught: vec!["held caught last hour".to_owned()],
+            caught: vec!["held caught last hour\tcore #9".to_owned()],
+            told: vec!["told fixed".to_owned()],
             ..Kept::default()
         };
         let (_, mut next) = compose("19:10", std::slice::from_ref(&judged), &kept, &none());
-        next.catch(&text, std::slice::from_ref(&judged));
+        next.catch(&text, std::slice::from_ref(&judged), &kept);
         assert_eq!(
             next.caught,
-            ["caught before any hour"],
+            [
+                "caught before any hour\tcore #1",
+                "told fixed\tcore #3 map-cells"
+            ],
             "a miss with a check named that the hour doesn't list open wasn't kept caught, \
-             one it lists open was, or last hour's stayed"
+             one it lists open was, last hour's stayed, or one whose measure holds it \
+             wasn't judged by what the last hour kept"
+        );
+        let unread = Kept {
+            unread: Some("torn".to_owned()),
+            ..kept.clone()
+        };
+        let absent = Kept::last(Path::new("/no/such/folder/hour.json"));
+        assert!(
+            kept.seen().is_some() && unread.seen().is_none() && absent.seen().is_none(),
+            "an hour that read was taken as unread, or one unread or not there as saying \
+             what it kept"
         );
         let unjudged = Measure {
             target: None,
             ..judged
         };
         let (_, mut carried) = compose("19:10", std::slice::from_ref(&unjudged), &kept, &none());
-        carried.catch(&text, std::slice::from_ref(&unjudged));
+        carried.catch(&text, std::slice::from_ref(&unjudged), &kept);
         assert_eq!(
             carried.caught, kept.caught,
             "an hour that couldn't judge the misses forgot those caught, or held more"
         );
+    }
+
+    /// An hour with no record of the last to read can't say which misses
+    /// were judged gone, so it holds none and keeps each caught, and the
+    /// hour after reopens none. At #8256's first head it kept none a
+    /// measure held, so the next hour, reading that record, held every
+    /// miss judged gone long ago whose measure had drifted since, and
+    /// told each fixed a second time (its round, F1, F9, F16, F24, F25).
+    #[test]
+    fn a_lost_record_reopens_no_miss_a_measure_holds_in_that_hour_or_the_next() {
+        use super::super::measures::held as hold;
+        let text = serde_json::json!({"what": "drawn wrongly", "owner": "ABC123",
+            "check": "core #3 map-cells"})
+        .to_string();
+        let hour = [
+            measure("misses", Class::Miss, 0.0, Some(0.0)),
+            measure("map-cells", Class::Cells, 2.0, Some(0.0)),
+        ];
+        let unread = Kept {
+            unread: Some("torn".to_owned()),
+            ..Kept::default()
+        };
+        let absent = Kept {
+            absent: true,
+            ..Kept::default()
+        };
+        for (lost, how) in [(unread, "unread"), (absent, "not there")] {
+            let mut first = hour.to_vec();
+            hold(&text, &mut first, lost.seen());
+            let (_, mut next) = compose("19:10", &first, &lost, &none());
+            next.catch(&text, &first, &lost);
+            let mut second = hour.to_vec();
+            hold(&text, &mut second, next.seen());
+            assert_eq!(
+                (
+                    first[0].behind.len(),
+                    next.caught.as_slice(),
+                    second[0].behind.len()
+                ),
+                (
+                    0,
+                    ["drawn wrongly\tcore #3 map-cells".to_owned()].as_slice(),
+                    0
+                ),
+                "with the last hour's record {how}, a miss its measure holds was held \
+                 that hour, wasn't kept caught, or was held the hour after"
+            );
+        }
     }
 
     /// The hour forgets a miss its owner said was none before the card
@@ -1016,10 +1124,11 @@ mod tests {
     }
 
     /// What the hour saw of a hold on core's switches, of the quests no
-    /// cell ran and of where it stopped counting heavy runs goes on to
-    /// the next through `hour.json`.
+    /// cell ran, of when a build last left for a builder and of where it
+    /// stopped counting heavy runs goes on to the next through
+    /// `hour.json`.
     #[test]
-    fn what_the_hour_saw_of_a_hold_and_of_cell_less_quests_is_kept_for_the_next() {
+    fn the_hold_quests_sends_and_heavy_stop_the_hour_saw_are_kept_for_the_next() {
         let kept = Kept {
             core_held: Some(super::super::measures::Hold::standing(
                 super::super::measures::CoreHold {
@@ -1030,24 +1139,51 @@ mod tests {
                 },
             )),
             cell_less: vec!["QEST-20261205-AAAAAA".to_owned()],
+            sends: super::super::measures::queues::Sent {
+                left: Some(1_796_427_688),
+                away: Some(1_796_500_000),
+                since: Some(1_796_000_000),
+            },
             heavy_through: Some(1_796_459_200),
             ..Kept::default()
         };
         let none_open = measure("misses", Class::Miss, 0.0, Some(0.0));
         let (_, next) = compose("06:10", &[none_open], &kept, &none());
         assert_eq!(
-            (&next.core_held, &next.cell_less, next.heavy_through),
-            (&kept.core_held, &kept.cell_less, kept.heavy_through),
+            (
+                &next.core_held,
+                &next.cell_less,
+                next.sends,
+                next.heavy_through
+            ),
+            (
+                &kept.core_held,
+                &kept.cell_less,
+                kept.sends,
+                kept.heavy_through
+            ),
             "the hour forgot what it saw of a hold on core's switches, of the quests no \
-             cell ran, or where it stopped counting heavy runs"
+             cell ran, of when a build last left for a builder, or where it stopped \
+             counting heavy runs"
         );
         let written = serde_json::to_string(&next).expect("the hour is written");
         let read: Kept = serde_json::from_str(&written).expect("the hour is read back");
         assert_eq!(
-            (&read.core_held, &read.cell_less, read.heavy_through),
-            (&kept.core_held, &kept.cell_less, kept.heavy_through),
-            "hour.json lost what the hour saw of a hold, of the quests no cell ran, or \
-             where it stopped counting heavy runs"
+            (
+                &read.core_held,
+                &read.cell_less,
+                read.sends,
+                read.heavy_through
+            ),
+            (
+                &kept.core_held,
+                &kept.cell_less,
+                kept.sends,
+                kept.heavy_through
+            ),
+            "hour.json lost what the hour saw of a hold, of the quests no cell ran, of \
+             when a build last left for a builder, or where it stopped counting heavy \
+             runs"
         );
         // An hour.json already on the machine still names what the hour
         // once saw of the asks list, which is read past, not refused.
