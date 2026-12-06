@@ -5,8 +5,12 @@
 use super::super::super::super::Shared;
 use super::beside::{skiff_beside_rooms, sprouts};
 use super::*;
+use crate::declared::{Accepted, Doors, Kind};
 use crate::facts::Attended;
 use crate::placement::FenceKind;
+
+/// The fences a machine's record declares.
+type Fences = std::collections::BTreeMap<Kind, Doors>;
 
 /// A quest the machine that made the room gave one beside it.
 const QUEST: &str = "QEST-20261204-3FF1KI";
@@ -77,6 +81,11 @@ async fn a_room_the_makers_record_names_is_sprouted_on_whatever_its_node_says_of
             "strict, in a tree {on} cuts for the zone: {start:?}"
         );
     }
+    let refused = sprouts(&room, beside("gull")).await.expect_err("no record");
+    assert!(
+        refused.contains("it could be tern, wren"),
+        "each is among the rooms a refusal says it could be: {refused}"
+    );
     assert!(!given.exists(), "nothing was started on skiff");
 }
 
@@ -129,8 +138,17 @@ async fn a_makers_record_last_kept_with_a_fault_names_no_room_beside() {
         .await
         .expect_err("a record not kept as last said");
     assert!(
-        refused.contains("siblings-unkept") && refused.contains("says a person works there"),
-        "what voids the record is said: {refused}"
+        refused.contains("can't be read now") && refused.contains("says a person works there"),
+        "that the record can't be read, and what its node says: {refused}"
+    );
+    assert!(
+        !refused.contains("siblings-unkept") && refused.contains("asking again"),
+        "no file of this node's, and what to do: {refused}"
+    );
+    let log = crate::lines::said();
+    assert!(
+        (log.iter()).any(|line| line.contains("siblings-unkept") && line.contains("tern")),
+        "the log says what voids the record: {log:?}"
     );
     assert!(
         tern.lock().expect("what tern was asked").is_empty(),
@@ -180,7 +198,7 @@ async fn a_sprout_beside_is_told_what_the_machine_it_names_lacks() {
     let osprey = room.asks.starting_as("osprey", "05050505");
     for (on, lacks) in [
         ("gull", "keeps no record of"),
-        ("osprey", "declares no worker"),
+        ("osprey", "doesn't declare it a worker"),
         ("wren", "no link here reaches it"),
     ] {
         let refused = sprouts(&room, beside(on)).await.expect_err(lacks);
@@ -206,4 +224,172 @@ async fn a_sprout_beside_is_told_what_the_machine_it_names_lacks() {
         );
     }
     assert!(!given.exists(), "nothing was started on skiff");
+}
+
+/// The agent fence among `fences`, as a record declares it.
+fn agent(fences: &mut Fences) -> &mut Doors {
+    fences.get_mut(&Kind::Fence).expect("an agent fence")
+}
+
+// KP0L6A, 6 December 2026 (33cf7f74), on the council's F18 and F19:
+// the maker's record keeps any machine a quest was given, one lent
+// where a person works among them, and a machine that says a person
+// works there takes its link's relay as theirs, judging nothing. So
+// one that only the record names must also declare, in the record
+// this node keeps of it, an agent fence it can launch that opens no
+// forge and no secret, there or on a machine it accepts more from:
+// the lane then holds nothing of a person's wherever it lands. A room
+// its own node tells of judges its own fence, and needs no such word.
+#[tokio::test]
+async fn a_machine_the_makers_record_names_declares_an_agent_fence_that_opens_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    let tern = room.asks.starting_as("tern", "7e7e7e7e");
+    maker_said(dir.path(), "tern", "given");
+    let whole = (room.store.machines().into_iter())
+        .find(|one| one.name == "tern")
+        .expect("tern's record");
+    let keeps = |attended: Attended, change: &dyn Fn(&mut Fences)| {
+        let mut record = whole.clone();
+        record.attended = attended;
+        let said = record.declared.as_mut().expect("it declares");
+        change(said.fence.as_mut().expect("its fences"));
+        room.store.put_machine(&record).expect("its record is kept");
+    };
+    let more = || Accepted {
+        secrets: ["key".to_owned()].into(),
+        ..Accepted::default()
+    };
+    let (none, opens) = ("declares no agent fence it can launch", "opens a forge");
+    let each: [(&str, &dyn Fn(&mut Fences)); 5] = [
+        (none, &|fences| {
+            fences.remove(&Kind::Fence);
+        }),
+        (none, &|fences| agent(fences).runs.clear()),
+        (opens, &|fences| {
+            agent(fences).forges.insert("forge".to_owned());
+        }),
+        (opens, &|fences| {
+            agent(fences).secrets.insert("key".to_owned());
+        }),
+        (opens, &|fences| {
+            agent(fences).accepts.insert("wren".to_owned(), more());
+        }),
+    ];
+    for (lacks, change) in each {
+        for attended in [Attended::ByAPerson, Attended::Untold] {
+            keeps(attended, change);
+            let refused = sprouts(&room, beside("tern")).await.expect_err(lacks);
+            assert!(
+                refused.contains(lacks) && refused.contains("that made this one names it"),
+                "named, and what its record's agent fence lacks: {refused}"
+            );
+        }
+    }
+    assert!(
+        tern.lock().expect("what tern was asked").is_empty(),
+        "tern is asked nothing"
+    );
+    assert!(!given.exists(), "and nothing was started on skiff");
+    // A room its own node tells of is named whatever its record's
+    // fence opens: placement, not the naming, weighs that fence against
+    // this machine's, and the room asked judges its own.
+    keeps(Attended::ByNone, each[2].1);
+    let placed = sprouts(&room, beside("tern"))
+        .await
+        .expect_err("a fence opening more than skiff's");
+    assert!(
+        placed.contains("would land looser there") && !placed.contains("no room beside"),
+        "named a room, and refused where it is placed: {placed}"
+    );
+    keeps(Attended::ByNone, each[1].1);
+    let unplaced = sprouts(&room, beside("tern")).await;
+    assert!(
+        !unplaced.is_err_and(|why| why.contains("no room beside")),
+        "and so is one whose record says no words that launch its agent fence"
+    );
+}
+
+// Council, 6 December 2026 (F5, F22): the refusal says what the
+// machine named lacks, and it was judged before the asking hold's
+// fence, so a strict hold, which reads none of the realm's machines,
+// learned name by name which this node keeps a record of, which is a
+// worker and which made it. A hold that sprouts nothing beside is
+// told that alone, whatever it names.
+#[tokio::test]
+async fn a_hold_that_sprouts_nothing_beside_is_told_nothing_of_the_machine_it_names() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    fs::remove_file(room.held.join("5e551011.fenced")).expect("its fence is said no more");
+    crate::hold::say_fenced(&room.held, "5e551011", Kind::Strict).expect("said strict");
+    for on in ["gull", "osprey", "kestrel", "skiff", "wren", "tern"] {
+        let refused = sprouts(&room, beside(on)).await.expect_err("a strict hold");
+        assert!(
+            refused.contains("strictly fenced") && refused.contains("sprouts nothing beside"),
+            "{on}: that its lane would be strict: {refused}"
+        );
+        for told in ["no room beside", "record", "made skiff", "it could be"] {
+            assert!(
+                !refused.contains(told),
+                "{on}: nothing of {told:?}: {refused}"
+            );
+        }
+    }
+    assert!(!given.exists(), "nothing was started on skiff");
+}
+
+// Council, 6 December 2026 (F4, F14, F21, F31): a fault reading what
+// the maker said went to the asking seat as the system gave it, naming
+// files in this node's state and a quest the seat may have nothing to
+// do with, and the node's log, where a room's hand looks, said nothing.
+// The log says the fault; the seat is told that it can't be read now.
+#[tokio::test]
+async fn a_makers_record_that_cant_be_read_is_said_in_the_log_and_not_to_its_asker() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    let tern = room.asks.starting_as("tern", "7e7e7e7e");
+    says(&room, "tern", Attended::ByAPerson);
+    maker_said(dir.path(), "wren", "given");
+    let state = dir.path().join("state");
+    std::os::unix::fs::symlink(state.join("siblings/wren"), state.join("siblings/tern"))
+        .expect("a link where a machine's folder goes");
+    let refused = sprouts(&room, beside("tern"))
+        .await
+        .expect_err("a link on the way");
+    assert!(
+        refused.contains("can't be read now") && refused.contains("asking again"),
+        "that it can't be read, and what to do: {refused}"
+    );
+    for kept in ["siblings", "is a link", QUEST] {
+        assert!(!refused.contains(kept), "nothing of {kept:?}: {refused}");
+    }
+    let log = crate::lines::said();
+    let said = |fault: &str| {
+        log.iter()
+            .filter(|line| line.contains(fault) && line.contains("tern"))
+            .count()
+    };
+    assert_eq!(said("is a link"), 1, "the log says the fault once: {log:?}");
+    // Which machine made this one is read the same way.
+    let made_by = state.join("made-by");
+    fs::remove_file(&made_by).expect("the record goes");
+    fs::create_dir(&made_by).expect("a folder in its place");
+    let refused = sprouts(&room, beside("tern"))
+        .await
+        .expect_err("no maker read");
+    assert!(
+        refused.contains("can't be read now") && !refused.contains("made-by"),
+        "{refused}"
+    );
+    let log = crate::lines::said();
+    assert!(
+        log.iter()
+            .any(|line| line.contains("which machine made skiff")),
+        "the log says that fault too: {log:?}"
+    );
+    assert!(
+        tern.lock().expect("what tern was asked").is_empty(),
+        "tern is asked nothing"
+    );
+    assert!(!given.exists(), "and nothing was started on skiff");
 }

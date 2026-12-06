@@ -316,7 +316,8 @@ async fn a_sprout_beside_is_asked_only_from_a_hold_the_node_itself_says_is_loose
 // fence a start declares, so a seat's words would begin a session
 // among a person's things. A room is one whose node says no person
 // works there; one that says a person does, or says neither, is named
-// by no sprout. Nor is one that declares no way to cut a tree, where
+// by no sprout, unless the machine that made this one names it (the
+// tests in `named.rs`). Nor is one that declares no way to cut a tree, where
 // the lane would begin in its sessions' home and end at its guard,
 // its asker told it sprouted (F34 F51).
 #[tokio::test]
