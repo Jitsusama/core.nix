@@ -13720,6 +13720,95 @@ mod tests {
         );
     }
 
+    /// A session's strip as the harness writes it, `landed` its one line.
+    fn strip_of(landed: &str) -> Value {
+        json!({"landed": {"text": landed, "at": "2026-12-06T05:00:00Z"}})
+    }
+
+    // A session's strip is what the person's launcher shows above its
+    // window, and each standing call writes it. It was in neither
+    // list, so it crossed with every session a worker reads whole and
+    // each call on home sent that session again to every such room.
+    #[tokio::test(start_paused = true)]
+    async fn a_change_of_a_sessions_strip_alone_sends_a_worker_nothing() {
+        let skiff = Memory::default();
+        let hub = |landed: &str, doing: &str| {
+            json!({"session": "hub", "groups": ["#quest/a"], "doing": doing,
+                   "strip": strip_of(landed)})
+        };
+        skiff.start_here("hub", hub("one", "starting lanes"), true);
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let mut said = opening("tern").to_vec();
+        said.push(Frame::Presence {
+            session: "lane".to_owned(),
+            body: json!({"session": "lane", "groups": ["#quest/a/b"]}),
+            leases: None,
+            held: None,
+            started_by: None,
+        });
+        says(&mut far_writing, &said).await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let doing = |does: &'static str| {
+            move |frame: &Frame| {
+                matches!(frame, Frame::Presence { session, body, .. }
+                    if session == "hub" && body["doing"] == does)
+            }
+        };
+        let whole = heard_until(&mut lines, doing("starting lanes")).await;
+        assert!(
+            matches!(whole.last(), Some(Frame::Presence { body, .. })
+                if body.get("strip").is_none()),
+            "the lane's hub goes whole but for what the launcher alone reads: {:?}",
+            whole.last()
+        );
+
+        // Past the pace a change a far end reads goes by, so one of the
+        // strip alone would have gone before the next change is made.
+        skiff.start_here("hub", hub("two", "starting lanes"), true);
+        tokio::time::sleep(paced::PACE + LOOK_EVERY * 2).await;
+        skiff.start_here("hub", hub("two", "reading"), true);
+        let next = heard_until(&mut lines, doing("reading")).await;
+        let told = next
+            .iter()
+            .filter(|frame| presence_of(frame, "hub"))
+            .count();
+        assert_eq!(
+            told, 1,
+            "a change of its strip alone was said before the next change: {next:?}"
+        );
+    }
+
+    // The pin beside it, holding on the code before it: a room's own
+    // session's strip still crosses to its home, where the launcher
+    // reads it, and goes again as it changes.
+    #[tokio::test(start_paused = true)]
+    async fn a_rooms_own_sessions_strip_crosses_to_its_home_and_goes_again_as_it_changes() {
+        let skiff = Memory::default();
+        let lane = |landed: &str| json!({"session": "lane", "strip": strip_of(landed)});
+        skiff.start_here("lane", lane("one"), true);
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), |c| c, None);
+        says(&mut far_writing, &opening("kestrel")).await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let landed = |text: &'static str| {
+            move |frame: &Frame| {
+                matches!(frame, Frame::Presence { session, body, .. }
+                    if session == "lane" && body["strip"]["landed"]["text"] == text)
+            }
+        };
+        let first = heard_until(&mut lines, landed("one")).await;
+        assert!(first.last().is_some_and(landed("one")), "{first:?}");
+        skiff.start_here("lane", lane("two"), true);
+        let next = heard_until(&mut lines, landed("two")).await;
+        assert!(next.last().is_some_and(landed("two")), "{next:?}");
+    }
+
     // A worker was told the fence of each of this machine's own
     // sessions, whole or as a stub, so a lent machine learned which
     // of them run unfenced, where a word of its own would land
@@ -30146,6 +30235,263 @@ mod tests {
         assert!(
             began.contains("so this end, whose node has yet to say what this machine declares"),
             "the log says what this end is: {began}"
+        );
+    }
+
+    /// skiff's end of a link on `store`, one tern's own pinned key let
+    /// in where `keyed`: a machine kept in `dir` that declares what
+    /// `declared` says and whose record names `maker` as the machine
+    /// that made it, where one is named.
+    fn skiff_kept_by(
+        store: &Memory,
+        dir: &std::path::Path,
+        declared: &crate::declared::Declared,
+        (maker, keyed): (Option<&str>, bool),
+    ) -> SkiffEnding {
+        let home = top_and_child(dir, None);
+        if let Some(maker) = maker {
+            std::fs::create_dir_all(&home.state).expect("its state");
+            std::fs::write(home.state.join("made-by"), maker).expect("its maker kept");
+        }
+        let (store, starting) = (store.clone(), starting_declaring(dir, declared));
+        let (near, far) = tokio::io::duplex(1 << 20);
+        let (reading, writing) = tokio::io::split(near);
+        let skiff_end = tokio::spawn(async move {
+            let (skiff, shares) = (connection(reading, writing), Some(home));
+            if keyed {
+                let keyed = Proven {
+                    by: realm("skiff"),
+                    far: "tern".to_owned(),
+                };
+                run(store, &keyed, skiff, shares, Some(starting)).await
+            } else {
+                run(store, &realm("skiff"), skiff, shares, Some(starting)).await
+            }
+        });
+        let (far_reading, far_writing) = tokio::io::split(far);
+        (BufReader::new(far_reading).lines(), far_writing, skiff_end)
+    }
+
+    /// A steer of a session of skiff's, numbered `ask`.
+    fn steer_asked(ask: u64) -> Frame {
+        Frame::Steer {
+            ask,
+            address: "16V6F4".to_owned(),
+            steer: json!({"text": "carry on"}),
+            checked: false,
+        }
+    }
+
+    /// What skiff says once tern has said `opening`, a look has gone by,
+    /// and tern has said `asked`, what it has and then a steer: all it
+    /// says up to the steer's answer, which follows whatever answers
+    /// what was asked ([`shares_by`]), and why the steer was refused,
+    /// where it was.
+    async fn heard_and_refused(
+        lines: &mut FarLines,
+        far: &mut WriteHalf<DuplexStream>,
+        opening: Vec<Frame>,
+        mut asked: Vec<Frame>,
+    ) -> (Vec<Frame>, Option<String>) {
+        says(far, &opening).await;
+        tokio::time::sleep(LOOK_EVERY + Duration::from_millis(1)).await;
+        asked.push(Frame::Have {
+            messages: Vec::new(),
+            living: Some(Vec::new()),
+        });
+        asked.push(steer_asked(1));
+        says(far, &asked).await;
+        let answered = |frame: &Frame| matches!(frame, Frame::Started { ask: 1, .. });
+        let mut heard = heard_until(lines, answered).await;
+        let refused = match heard.pop() {
+            Some(Frame::Started {
+                reply: Err(why), ..
+            }) => Some(why),
+            _ => None,
+        };
+        (heard, refused)
+    }
+
+    /// What an end says as its link opens that says in its hello that
+    /// it made skiff and declares itself a worker, as a room does.
+    fn a_room_saying_it_made_skiff() -> Vec<Frame> {
+        maker_opening(Some(tern_declaring(Some(declares(true)))))
+    }
+
+    // FCF1K1's finding of 6 December 2026: any end a pinned key lets in
+    // can say in its hello that its way in releases this machine, and
+    // a room weighed one that did as its home whatever its record of
+    // the machine that made it said: it took its steers, shared every
+    // quest with it and handed over to it. Where the record names
+    // another machine, the hello's word is taken as unsaid.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_weighs_as_a_worker_a_sibling_that_says_it_made_it_against_its_record() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (store, record) = (Memory::default(), (Some("kestrel"), true));
+        let (mut lines, mut far, _ended) =
+            skiff_kept_by(&store, dir.path(), &declares(true), record);
+        let asked = vec![want_readme(CHILD)];
+        let (heard, refused) =
+            heard_and_refused(&mut lines, &mut far, a_room_saying_it_made_skiff(), asked).await;
+        assert!(
+            !of_the_child(&heard),
+            "skiff's record names kestrel as the machine that made it, so tern, a room \
+             that says it did, is carried no quest as the maker is: {heard:?}"
+        );
+        assert!(
+            refused
+                .as_deref()
+                .is_some_and(|why| why.contains("takes no steers from a worker")),
+            "and what it asks is refused as a worker's: {refused:?}"
+        );
+    }
+
+    // The same end is told of skiff's sessions as a room beside it is:
+    // no more whole than a worker tells another, the rest as who each
+    // is alone. As skiff's home it was told every one whole.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_tells_few_sessions_whole_to_a_sibling_that_says_it_made_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (store, most) = (Memory::default(), stubs::MOST_FROM);
+        for n in 0..=most {
+            let tide = format!("tide{n:03}");
+            let lane = json!({"session": tide, "addresses": [], "groups": [], "model": "m"});
+            store.start_here(&tide, lane, true);
+        }
+        let record = (Some("kestrel"), true);
+        let (mut lines, mut far, _ended) =
+            skiff_kept_by(&store, dir.path(), &declares(true), record);
+        says(&mut far, &a_room_saying_it_made_skiff()).await;
+        let last = format!("tide{most:03}");
+        let heard = heard_until(&mut lines, |frame| presence_of(frame, &last)).await;
+        assert!(
+            matches!(heard.last(), Some(Frame::Presence { body, .. })
+                if body.get("model").is_none()),
+            "tern is no home of skiff's by its record, so the session past those a \
+             worker tells another whole goes as who it is alone: {:?}",
+            heard.last()
+        );
+    }
+
+    /// Whether skiff, a leaving room whose record names kestrel as the
+    /// machine that made it, says it has handed over to tern, which a
+    /// pinned key let in, says in its hello that it made skiff and
+    /// declares what `declared` says: through two keeps, each closed
+    /// by a steer answered while the link stands.
+    async fn hands_over_against_its_record(
+        dir: &std::path::Path,
+        declared: crate::declared::Declared,
+    ) -> bool {
+        let leaving = crate::declared::Declared {
+            leaves_at: Some(jiff::Timestamp::now()),
+            ..declares(true)
+        };
+        let record = (Some("kestrel"), true);
+        let (mut lines, mut far, _ended) = skiff_kept_by(&Memory::default(), dir, &leaving, record);
+        says(
+            &mut far,
+            &maker_opening(Some(tern_declaring(Some(declared)))),
+        )
+        .await;
+        tokio::time::sleep(LOOK_EVERY + Duration::from_millis(1)).await;
+        let mut handed = false;
+        for ask in 1..=2 {
+            tokio::time::advance(KEEP_EVERY).await;
+            says(&mut far, &[steer_asked(ask)]).await;
+            let mut closed = false;
+            let waited = within_patience(tokio::time::timeout(PATIENCE, async {
+                while let Ok(Some(line)) = lines.next_line().await {
+                    let frame = serde_json::from_str::<Frame>(&line).expect("a frame");
+                    handed |= matches!(frame, Frame::HandedOver);
+                    if matches!(frame, Frame::Started { ask: of, .. } if of == ask) {
+                        return;
+                    }
+                }
+                closed = true;
+            }))
+            .await;
+            assert!(
+                matches!(waited, Some(Ok(()))),
+                "skiff neither answered nor ended"
+            );
+            if closed {
+                break;
+            }
+        }
+        handed
+    }
+
+    // A machine says it has handed over only to the end that made it,
+    // which lets it go. One that said so in its hello against the
+    // record was told, a room beside it among them.
+    #[tokio::test(start_paused = true)]
+    async fn a_leaving_room_hands_over_to_no_sibling_that_says_it_made_it_against_its_record() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        assert!(
+            !hands_over_against_its_record(dir.path(), declares(true)).await,
+            "skiff's record names kestrel, so tern, a room, is told of no handover"
+        );
+    }
+
+    // Nor is a lasting machine the record speaks against, with which a
+    // room shares its quests as with any lasting machine.
+    #[tokio::test(start_paused = true)]
+    async fn a_leaving_room_hands_over_to_no_lasting_machine_its_record_speaks_against() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        assert!(
+            !hands_over_against_its_record(dir.path(), declares(false)).await,
+            "skiff's record names kestrel, so tern, which declares no worker, is told \
+             of no handover"
+        );
+    }
+
+    // The pins beside that rule, each holding on the code before it:
+    // the hello's word stands as it did wherever no record names
+    // another machine.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_that_says_it_made_a_room_is_its_home_where_no_record_names_another() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let asked = || vec![want_readme(CHILD)];
+        let as_a_workers = |why: &str| why.contains("takes no steers from");
+        // Where the record names it, whatever let its link in; and
+        // where the record names none, its link let in by no key, the
+        // gap PROTOCOL.md says stays open until a machine's making
+        // writes the record.
+        for (leg, record) in [("named", (Some("tern"), false)), ("unnamed", (None, false))] {
+            let kept = dir.path().join(leg);
+            let (mut lines, mut far, _ended) =
+                skiff_kept_by(&Memory::default(), &kept, &declares(true), record);
+            let opening = a_room_saying_it_made_skiff();
+            let (heard, refused) = heard_and_refused(&mut lines, &mut far, opening, asked()).await;
+            assert!(
+                child_crosses(&heard) && !refused.as_deref().is_some_and(as_a_workers),
+                "{leg}: tern made skiff by its hello and no record names another, so \
+                 skiff shares with it and takes its steer: {refused:?} {heard:?}"
+            );
+        }
+        // A node that shares no quests keeps no record at all.
+        let unkept = dir.path().join("unkept");
+        let starting = starting_declaring(&unkept, &declares(true));
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let _skiff_end = tokio::spawn(async move {
+            let skiff = connection(reading, writing);
+            run(
+                Memory::default(),
+                &realm("skiff"),
+                skiff,
+                None,
+                Some(starting),
+            )
+            .await
+        });
+        let (far_reading, mut far) = tokio::io::split(far);
+        let mut lines = BufReader::new(far_reading).lines();
+        let opening = a_room_saying_it_made_skiff();
+        let (_, refused) = heard_and_refused(&mut lines, &mut far, opening, Vec::new()).await;
+        assert!(
+            !refused.as_deref().is_some_and(as_a_workers),
+            "skiff keeps no record, so the end that says it made it is its home: {refused:?}"
         );
     }
 
