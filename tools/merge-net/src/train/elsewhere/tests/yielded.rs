@@ -6,7 +6,7 @@ use crate::train::going::riding_with;
 use crate::train::manager::stand_ins::{StandIns, nothing};
 
 /// A rider nothing holds, asked of again.
-fn clear(_: &Path, _: &str) -> Option<String> {
+fn clear(_: &Rider) -> Option<String> {
     None
 }
 
@@ -126,12 +126,14 @@ fn what_a_train_yields_to_is_told_only_while_its_name_says_a_run_and_until_the_c
 // its draft before it landed it. So before the first cut after a
 // yield the train asks of each rider again, and one held falls, told
 // why, while the rest are cut: off the train it asks `ready` again.
-// What tells the train it yielded is kept in its folder, so a train
-// started again between the yield and the cut still asks. And it
-// asks once: a cut with no yield before it asks of nobody.
+// Each rider aboard is asked, one this cut leaves out too: it
+// waited as long, and no later cut asks. What tells the train it
+// yielded is kept in its folder, so a train started again between
+// the yield and the cut still asks. And it asks once: a cut with no
+// yield before it asks of nobody.
 #[test]
 fn a_train_that_yielded_asks_of_each_rider_again_before_its_next_cut_and_once() {
-    let (remote, state, [first, _]) = cloned_with_riders("elsewhere-yielded-again");
+    let (remote, state, [first, left_out]) = cloned_with_riders("elsewhere-yielded-again");
     let main = git_in(&remote, &["rev-parse", "main"]).unwrap();
     let second = change(&remote, &main, "second", "the second's\n");
     git_in(&remote, &["branch", "second", &second]).unwrap();
@@ -142,10 +144,13 @@ fn a_train_that_yielded_asks_of_each_rider_again_before_its_next_cut_and_once() 
     git_in(&remote, &["update-ref", &other, &main]).unwrap();
     let finding = "1 finding a review round marked critical stands undecided";
     let asks = RefCell::new(Vec::new());
-    let again = |_: &Path, head: &str| {
-        asks.borrow_mut().push(head.to_owned());
-        (head == first).then(|| finding.to_owned())
+    let again = |rider: &Rider| {
+        asks.borrow_mut().push(rider.head.clone());
+        asks.borrow_mut().sort();
+        (rider.head != second).then(|| finding.to_owned())
     };
+    let mut aboard = vec![&first, &left_out, &second];
+    aboard.sort();
     let (now, pause) = (|| NOW, |_: Duration| ());
     let asked = RefCell::new(Vec::new());
     let git = asking(&state, &asked, |_| false);
@@ -168,12 +173,13 @@ fn a_train_that_yielded_asks_of_each_rider_again_before_its_next_cut_and_once() 
     };
     let why = fell(&state, &first).unwrap_or_default();
     assert!(
-        asks.borrow().iter().eq([&first, &second])
+        asks.borrow().iter().eq(aboard)
             && merged.iter().eq([&second])
-            && rider_at(&state, &first).is_none()
+            && [&first, &left_out].map(|head| rider_at(&state, head).is_none()) == [true; 2]
             && rider_at(&state, &second).is_some(),
-        "at its first cut after a yield a train didn't ask of each rider again, cut one \
-         held, or let one fall that nothing held: asked {:?}, cut {cut:?}",
+        "at its first cut after a yield a train didn't ask of each rider aboard again, \
+         cut one held, kept one held that it left out, or let one fall that nothing \
+         held: asked {:?}, cut {cut:?}",
         asks.borrow()
     );
     assert!(
@@ -183,7 +189,7 @@ fn a_train_that_yielded_asks_of_each_rider_again_before_its_next_cut_and_once() 
     let turn = turn_of(&[&second]);
     let cut = cut_for_a_run(&state, &git, &turn, &mut started_again, &mut splitting);
     assert!(
-        matches!(cut, Ok(Some(_))) && asks.borrow().len() == 2,
+        matches!(cut, Ok(Some(_))) && asks.borrow().len() == 3,
         "a cut with no yield before it asked of its riders again, or cut nothing: \
          {cut:?}, asked {:?}",
         asks.borrow()
@@ -207,8 +213,8 @@ fn a_yield_that_cant_be_kept_is_said_and_still_has_each_rider_asked_of_again() {
     // write takes its place, and it reads as no yield kept.
     fs::create_dir_all(folder(&state).join("yields-to/in-the-way")).unwrap();
     let asks = RefCell::new(Vec::new());
-    let again = |_: &Path, head: &str| {
-        asks.borrow_mut().push(head.to_owned());
+    let again = |rider: &Rider| {
+        asks.borrow_mut().push(rider.head.clone());
         None
     };
     let (now, pause) = (|| NOW, |_: Duration| ());
@@ -227,9 +233,7 @@ fn a_yield_that_cant_be_kept_is_said_and_still_has_each_rider_asked_of_again() {
     git_in(&remote, &["update-ref", "-d", &other]).unwrap();
     let cut = cut_for_a_run(&state, &git, &turn, &mut unsaid, &mut splitting);
     assert!(
-        matches!(yielded, Ok(None))
-            && matches!(cut, Ok(Some(_)))
-            && asks.borrow().iter().eq([&head]),
+        matches!(yielded, Ok(None)) && matches!(cut, Ok(Some(_))) && asks.borrow().contains(&head),
         "a train whose yield couldn't be kept cut its rider unasked, or didn't yield and \
          then cut: {yielded:?}, {cut:?}, asked {:?}",
         asks.borrow()

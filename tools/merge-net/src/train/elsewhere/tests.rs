@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use super::super::tests::{aboard, based, change, git_in, merging, root};
 use super::super::{
-    FETCH_WITHIN, OnMain, STOPPED, Splitting, Turn, UNTAKEN_FOR, UNTAKEN_PAUSE, Unsaid,
+    FETCH_WITHIN, OnMain, Rider, STOPPED, Splitting, Turn, UNTAKEN_FOR, UNTAKEN_PAUSE, Unsaid,
     after_unsent, begin, begin_by, checkout_in, cut_for_a_run, cut_on_main, fell, folder, ride_out,
     rider_at, run_git_within, waits_unsaid, waits_while_held, way, way_by, within,
 };

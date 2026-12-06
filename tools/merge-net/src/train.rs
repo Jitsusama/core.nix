@@ -1077,9 +1077,9 @@ struct Unsaid<'a> {
     again: &'a Again<'a>,
 }
 
-/// Why a rider of the train under a state folder, by its head, no
-/// longer merges, asked again before a cut that follows a yield.
-type Again<'a> = dyn Fn(&Path, &str) -> Option<String> + 'a;
+/// Why a rider no longer merges, asked again before a cut that
+/// follows a yield.
+type Again<'a> = dyn Fn(&Rider) -> Option<String> + 'a;
 
 impl<'a> Unsaid<'a> {
     /// A train that has said each run so far.
@@ -1193,43 +1193,52 @@ fn cut_for_a_run(
     Ok(None)
 }
 
-/// Why the rider at `head` of the train under `root` no longer
-/// merges, as `ready` asked before it boarded: a critical finding
-/// nobody decided stands for it among this machine's rounds, filed
-/// since, or which pull request it is can't be learnt.
-fn held_aboard(root: &Path, head: &str) -> Option<String> {
-    let branch = rider_at(root, head).map(|rider| rider.branch);
-    crate::earlier::critical::held_on(head, &branch.unwrap_or_default())
+/// Why `rider` no longer merges, as `ready` asked before it
+/// boarded: a critical finding nobody decided stands for it among
+/// this machine's rounds, filed since, or which pull request it is
+/// can't be learnt.
+fn held_aboard(rider: &Rider) -> Option<String> {
+    crate::earlier::critical::held_on(&rider.head, &rider.branch)
 }
 
-/// Those of `mergings` the train under `root` still cuts, each asked
-/// `again` what `ready` asked before it boarded, where the train
-/// yielded to another's run since its last cut: none where it didn't,
-/// and then every one is cut unasked. A change held by a run said
-/// elsewhere boards at its first ask and may wait hours of that run
-/// aboard. Told to ask again once the ref was gone, it had gone
-/// through all of `ready` then, and a critical finding filed
-/// meanwhile had held it. So one held falls, told why: off the
-/// train it asks `ready` again, which judges it whole. What the
-/// train kept of the yield is forgotten here, as it cuts.
+/// Those of `mergings` the train under `root` still cuts, once each
+/// rider aboard is asked `again` what `ready` asked before it
+/// boarded, where the train yielded to another's run since its last
+/// cut: none where it didn't, and then every one is cut unasked. A
+/// change held by a run said elsewhere boards at its first ask and
+/// may wait hours of that run aboard. Told to ask again once the
+/// ref was gone, it had gone through all of `ready` then, and a
+/// critical finding filed meanwhile had held it. So one held falls,
+/// told why: off the train it asks `ready` again, which judges it
+/// whole. Every rider aboard is asked, those this cut leaves out
+/// too, as each waited and no later cut asks. What the train kept
+/// of the yield is forgotten here, as it cuts.
 fn asked_again(root: &Path, mergings: &[Merging], again: Option<&Again>) -> Vec<Merging> {
     elsewhere::yields_no_more(root);
     let Some(again) = again else {
         return mergings.to_vec();
     };
-    let mut cut = Vec::new();
-    for merging in mergings {
-        let Some(why) = again(root, &merging.head) else {
-            cut.push(merging.clone());
+    let mut held = Vec::new();
+    for rider in riders(root) {
+        // A stand-in for the red: one this cut leaves out is asked
+        // nothing.
+        if !mergings.iter().any(|merging| merging.head == rider.head) {
+            continue;
+        }
+        let Some(why) = again(&rider) else {
             continue;
         };
         let why = format!(
             "its train waited on a run said in another checkout, and asked of again before \
              the cut it no longer merges: {why}"
         );
-        let _ = fall(root, &merging.head, &why, Fell::of(mergings));
+        let _ = fall(root, &rider.head, &why, Fell::of(mergings));
+        held.push(rider.head);
     }
-    cut
+    let cut = mergings
+        .iter()
+        .filter(|merging| !held.contains(&merging.head));
+    cut.cloned().collect()
 }
 
 /// Take back through `git` the ref the train under `root` put up
