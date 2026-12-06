@@ -799,13 +799,10 @@ body {
 
 /* A strand: the talk between two grounds gathered into one line from the
    edge of one to the edge of the other, as wide as all it carries
-   (strands.ts), and whole however quiet, since it stands for several. */
-.m-talk.m-strand {
-  stroke-dasharray: none;
-}
-
-/* In the legend a strand is drawn at a width the map might carry, since
-   there the canvas sets it by what the strand holds. */
+   (strands.ts). It always carries a tie warm enough to be drawn whole, so
+   it is never dashed as the quietest talk is. In the legend it is drawn
+   at a width the map might carry, since there the canvas sets it by what
+   the strand holds. */
 .legend .m-talk.m-strand {
   stroke-width: 5;
 }
