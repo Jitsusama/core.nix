@@ -1,0 +1,434 @@
+//! The tests of a machine that keeps which one made it: what its link's
+//! end says that maker relayed is the person's, whatever its node says
+//! of who works there, and every other machine's relay is an agent's.
+
+use super::*;
+
+/// The machine kept as having made skiff.
+const MAKER: &str = "tern";
+
+/// A room beside skiff, which made nothing.
+const BESIDE: &str = "wren";
+
+/// What skiff keeps of the machine that made it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Keeps {
+    /// No record: a machine nobody made, or made before any was kept.
+    None,
+    /// [`MAKER`], on a machine that declares itself a worker, as a
+    /// room does.
+    AsAWorker,
+    /// [`MAKER`], on a machine that declares itself no worker: the
+    /// person's own, where an end said first that it made it.
+    AsNoWorker,
+}
+
+/// Skiff as [`a_room_opening_nothing`] makes it, a room whose asker is
+/// a link's end, keeping of its maker what `keeps` says, and a person
+/// working on it where `attended` does, with the start that room's
+/// tests relay.
+fn a_room(dir: &Path, keeps: Keeps, attended: bool) -> (Shared<Memory>, Start) {
+    let (mut link, fenced) = a_room_opening_nothing(dir);
+    if keeps == Keeps::AsAWorker {
+        let said = fs::read(&link.declared).expect("it declares");
+        let mut said: Value = serde_json::from_slice(&said).expect("it is JSON");
+        said["reach"] = json!(["remote", "aquifer"]);
+        fs::write(
+            &link.declared,
+            serde_json::to_vec(&said).expect("it is JSON"),
+        )
+        .expect("this machine's declaration is written");
+    }
+    if keeps != Keeps::None {
+        let state = dir.join("state");
+        fs::create_dir_all(&state).expect("its state is made");
+        fs::write(state.join("made-by"), MAKER).expect("its maker is kept");
+        link.shares = Some(Arc::new(Places {
+            quests: dir.join("quests"),
+            scratch: dir.join("scratch"),
+            home: dir.join("home"),
+            state,
+        }));
+    }
+    if attended {
+        link.processes = Arc::new(Processes::Folder(dir.join("proc")));
+    }
+    (link, fenced)
+}
+
+/// `fenced`, declaring no fence.
+fn declaring_none(fenced: &Start) -> Start {
+    Start {
+        work: work(vec![Need::Machine("skiff".to_owned())]),
+        ..fenced.clone()
+    }
+}
+
+/// What `link` answers `start` relayed from `from` by an end that says
+/// `proven` and `made` as given, asked as its socket is: the fence it
+/// began in, by the words its holder's stand-in keeps in `dir`, or why
+/// it began nothing.
+async fn relayed_as(
+    link: &Shared<Memory>,
+    dir: &Path,
+    (from, proven, made): (&str, bool, bool),
+    start: Start,
+) -> Result<&'static str, String> {
+    let given = dir.join("given");
+    let _ = fs::remove_file(&given);
+    let relayed = Request::Relayed {
+        from: from.to_owned(),
+        start,
+        proven,
+        made,
+    };
+    match answered(link, Ok(relayed)).await {
+        Answer::Ok(_) => {}
+        Answer::Err(why) => return Err(why),
+        Answer::Refused(refused) => return Err(refused.why),
+    }
+    let words = fs::read_to_string(given).expect("the holder was given its words");
+    let fences = ["FENCED=fence", "FENCED=strict"];
+    Ok((fences.into_iter())
+        .find(|fence| words.contains(fence))
+        .unwrap_or("unfenced"))
+}
+
+/// Who the newest line of the book of starts in `dir` says asked, the
+/// machine it says relayed it, and whether it was refused.
+fn booked_last(dir: &Path) -> (Value, Value, bool) {
+    let book = fs::read_to_string(dir.join("starts.jsonl")).expect("a book");
+    let line: Value =
+        serde_json::from_str(book.lines().last().expect("a line")).expect("the book's line");
+    (
+        line["by"].clone(),
+        line["relayed_from"].clone(),
+        !line["refused"].is_null(),
+    )
+}
+
+/// What the run `asked` of `link` wrote as it ran, or why it ran
+/// nothing.
+async fn ran_on(link: &Shared<Memory>, asked: Run) -> Result<String, String> {
+    let (_, mut said) = link.run(asked).await?;
+    let mut out = Vec::new();
+    loop {
+        let ran = tokio::time::timeout(PATIENCE, said.recv()).await;
+        match ran.expect("the run ends in time") {
+            Some(Ran::Out(piece)) => out.extend(run::bytes(&piece).expect("base64")),
+            Some(Ran::Err(_)) => {}
+            Some(Ran::Exited(_)) | None => return Ok(String::from_utf8_lossy(&out).into_owned()),
+            Some(Ran::Failed(why)) => return Err(why),
+        }
+    }
+}
+
+/// A run of [`SAYS_ITS_FENCE`] on skiff asked from `from`, which says
+/// `by` asked it, by an end that says `made` as given.
+fn run_from(from: &str, by: By, made: bool) -> Run {
+    Run {
+        from: Some(from.to_owned()),
+        by: Some(by),
+        proven: true,
+        made,
+        ..run_of("skiff", SAYS_ITS_FENCE)
+    }
+}
+
+// KP0L6A, 6 December 2026 (33cf7f74), on the council's F18 and F19 of
+// the maker's-record naming: a room whose node says a person works
+// there took every relay of its link's as theirs, a room beside it's
+// too, so a seat's lane begun beside ran as the person's start does,
+// counted toward no cell. A machine that keeps which one made it takes
+// as the person's only what its link's end says that maker relayed.
+// Any other machine's is an agent's, judged as a room no person works
+// on judges one: the fence it declares kept over a link a key proved,
+// strict otherwise, booked as an agent's and held to an agent's bounds.
+#[tokio::test]
+async fn a_room_a_person_works_on_takes_a_room_besides_relay_as_an_agents() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, fenced) = a_room(dir.path(), Keeps::AsAWorker, true);
+    let agents = |kind: &str| (json!({ "Agent": kind }), json!(BESIDE), false);
+    let none = declaring_none(&fenced);
+    assert_eq!(
+        relayed_as(&link, dir.path(), (BESIDE, true, false), none.clone()).await,
+        Ok("FENCED=strict"),
+        "a proven sibling's start declaring no fence is an agent's, so strict"
+    );
+    assert_eq!(booked_last(dir.path()), agents("strict"), "booked so");
+    assert_eq!(
+        relayed_as(&link, dir.path(), (BESIDE, true, false), fenced.clone()).await,
+        Ok("FENCED=fence"),
+        "the agent fence it declares is kept, as this room opens nothing"
+    );
+    assert_eq!(
+        booked_last(dir.path()),
+        agents("fence"),
+        "booked as an agent's, relayed from the room beside, and counted"
+    );
+    assert!(
+        crate::lines::said().iter().any(|line| {
+            line.contains("is taken as an agent's: this machine keeps which one made it")
+        }),
+        "and the log says how it was taken"
+    );
+    // Held to an agent's bounds: the person's stop on agents stops it.
+    fs::write(dir.path().join("starts.stopped"), "").expect("the person's stop");
+    let stopped = relayed_as(&link, dir.path(), (BESIDE, true, false), fenced.clone()).await;
+    let why = stopped.expect_err("the person stopped agents");
+    assert!(
+        why.starts_with(
+            "skiff takes a relayed start as an agent's where its link's end didn't say it \
+             came from the machine that made skiff, and refused it: the person stopped agents"
+        ),
+        "refused as an agent's, saying how it was judged: {why}"
+    );
+    // Its maker's isn't, and lands as it always did: in the fence it
+    // declares, one declaring none at the room's own level, booked as
+    // the person's.
+    let persons = (json!("Person"), json!(MAKER), false);
+    assert_eq!(
+        relayed_as(&link, dir.path(), (MAKER, true, true), none.clone()).await,
+        Ok("FENCED=fence"),
+        "its maker's start is the person's still, stopped by no stop on agents"
+    );
+    assert_eq!(booked_last(dir.path()), persons, "and booked the person's");
+    fs::remove_file(dir.path().join("starts.stopped")).expect("the stop is lifted");
+    let mut strict = fenced.clone();
+    strict.work.fence = Some(DeclaredFence {
+        kind: FenceKind::Strict,
+        from: FenceFrom::Spawn,
+    });
+    assert_eq!(
+        relayed_as(&link, dir.path(), (MAKER, true, true), strict).await,
+        Ok("FENCED=strict"),
+        "and one its maker judged strict is strict"
+    );
+}
+
+// The same ruling, of a link no key proved: a machine kept as made by
+// another takes nothing over it as the person's, whatever name the
+// far end gives and whatever its end says of that name. It is an
+// agent's start whose declared fence isn't kept, so it runs strict.
+#[tokio::test]
+async fn a_relay_no_key_proved_is_never_the_persons_where_a_maker_is_kept() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, fenced) = a_room(dir.path(), Keeps::AsAWorker, true);
+    for (from, made) in [(BESIDE, false), (MAKER, false), (MAKER, true)] {
+        assert_eq!(
+            relayed_as(&link, dir.path(), (from, false, made), fenced.clone()).await,
+            Ok("FENCED=strict"),
+            "from {from}, said made {made}: an agent's, its declared fence not kept"
+        );
+        assert_eq!(
+            booked_last(dir.path()),
+            (json!({ "Agent": "strict" }), json!(from), false),
+            "booked as an agent's"
+        );
+    }
+    assert!(
+        crate::lines::said().iter().any(|line| {
+            line.contains("declares a looser fence than strict, which isn't kept, as no link's")
+        }),
+        "and the log says why the fence it declared wasn't kept"
+    );
+    // A key proved its maker's link and the end didn't say so of this
+    // relay, as an end from before it said the word: an agent's too.
+    assert_eq!(
+        relayed_as(
+            &link,
+            dir.path(),
+            (MAKER, true, false),
+            declaring_none(&fenced)
+        )
+        .await,
+        Ok("FENCED=strict"),
+        "its maker's name alone makes nothing the person's"
+    );
+}
+
+// The other half: a room whose node says no person works there took
+// its maker's relay as any agent's, strict where it declared no fence,
+// which a room's launcher refuses, and ran nothing asked from another
+// machine, its maker's packing among it. Keeping which machine made
+// it, it takes what its link's end says that one relayed as a machine
+// a person works on takes its link's relay.
+#[tokio::test]
+async fn a_room_no_person_works_on_takes_its_makers_relay_as_the_persons() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let none = declaring_none(&fenced);
+    assert_eq!(
+        relayed_as(&link, dir.path(), (MAKER, true, true), none.clone()).await,
+        Ok("FENCED=fence"),
+        "one declaring no fence begins at the room's own level, its agent fence"
+    );
+    assert_eq!(
+        booked_last(dir.path()),
+        (json!("Person"), json!(MAKER), false),
+        "booked as the person's, relayed from its maker"
+    );
+    assert!(
+        crate::lines::said().iter().any(|line| {
+            line.contains("a start relayed from \"tern\" is taken as the person's")
+        }),
+        "and the log says so, for the hand that reads how a room's starts landed"
+    );
+    // A room beside it is key-proved too, and its end says no such
+    // word of it; nor is the word taken of a link no key proved, or of
+    // a carry's arrival, whose look before it was judged its asker's.
+    let arriving = Start {
+        carries: true,
+        ..none.clone()
+    };
+    for (marked, start) in [
+        ((BESIDE, true, false), none.clone()),
+        ((MAKER, false, true), none.clone()),
+        ((MAKER, true, true), arriving),
+    ] {
+        assert_eq!(
+            relayed_as(&link, dir.path(), marked, start).await,
+            Ok("FENCED=strict"),
+            "{marked:?} is an agent's start, as before"
+        );
+    }
+    // The word is believed only of a link's end: where sessions run as
+    // the node's own account any of them opens this socket and says
+    // it, and a session's process forked from the pi that fenced it is
+    // no link's end.
+    link.starts_apart = false;
+    assert_eq!(
+        relayed_as(&link, dir.path(), (MAKER, true, true), none.clone()).await,
+        Ok("FENCED=strict"),
+        "where sessions run as its node's account the word is no proof"
+    );
+    link.starts_apart = true;
+    link.client = Some(50);
+    link.client_started = Some(500);
+    assert_eq!(
+        relayed_as(&link, dir.path(), (MAKER, true, true), none).await,
+        Ok("FENCED=strict"),
+        "a fenced process saying its relay is its maker's, strict"
+    );
+}
+
+// The same of a run: what its link's end says its maker asked runs as
+// on a machine a person works on, the person's as theirs and an
+// agent's in the fence its maker's node judged it in.
+#[tokio::test]
+async fn a_room_no_person_works_on_runs_what_its_maker_asks() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut link, _fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let nothing = "runs nothing asked from another machine but the one its link's end says \
+                   made it";
+    assert_eq!(
+        ran_on(&link, run_from(MAKER, By::Person, true)).await,
+        Ok("unfenced\n".to_owned()),
+        "the person's run its maker hands on runs as theirs"
+    );
+    let agent = By::Agent(crate::declared::Kind::Strict);
+    assert_eq!(
+        ran_on(&link, run_from(MAKER, agent, true)).await,
+        Ok("strict\n".to_owned()),
+        "an agent's, through the launcher of the fence its maker judged it in"
+    );
+    let siblings = ran_on(&link, run_from(BESIDE, By::Person, false)).await;
+    assert!(
+        matches!(&siblings, Err(why) if why.contains(nothing)),
+        "a room beside's, which no end says made this one, runs nothing: {siblings:?}"
+    );
+    link.starts_apart = false;
+    let shared = ran_on(&link, run_from(MAKER, By::Person, true)).await;
+    assert!(
+        matches!(&shared, Err(why) if why.contains(nothing)),
+        "where sessions run as its node's account the word is no proof: {shared:?}"
+    );
+    link.starts_apart = true;
+    link.client = Some(50);
+    link.client_started = Some(500);
+    let forged = ran_on(&link, run_from(MAKER, By::Person, true)).await;
+    assert!(
+        matches!(&forged, Err(why) if why.contains(nothing)),
+        "a fenced process saying its run is its maker's runs nothing: {forged:?}"
+    );
+}
+
+// And of a run on a room a person works on: a room beside it's ran as
+// the person's, unfenced. It runs as an agent's, strictly fenced,
+// whoever the room beside says asked it, and its maker's as before.
+#[tokio::test]
+async fn a_room_a_person_works_on_runs_a_room_besides_ask_strictly_fenced() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, _fenced) = a_room(dir.path(), Keeps::AsAWorker, true);
+    assert_eq!(
+        ran_on(&link, run_from(BESIDE, By::Person, false)).await,
+        Ok("strict\n".to_owned()),
+        "a room beside's run is an agent's, strictly fenced"
+    );
+    assert_eq!(
+        ran_on(&link, run_from(MAKER, By::Person, true)).await,
+        Ok("unfenced\n".to_owned()),
+        "its maker's is the person's still"
+    );
+    let fence = By::Agent(crate::declared::Kind::Fence);
+    assert_eq!(
+        ran_on(&link, run_from(MAKER, fence, true)).await,
+        Ok("fence\n".to_owned()),
+        "and an agent's its maker hands on runs in the fence that node judged"
+    );
+    assert_eq!(
+        ran_on(&link, run_of("skiff", SAYS_ITS_FENCE)).await,
+        Ok("unfenced\n".to_owned()),
+        "and one asked here, from no other machine, runs as it always did"
+    );
+    a_machine_keeping_no_maker_takes_a_relay_as_it_always_did().await;
+}
+
+/// Pinned from the test above, since none of it changed: a machine
+/// that keeps none as having made it, the person's own among them,
+/// is untouched. Where a person works its link's relay is theirs
+/// whatever its end says, and where none does every relay is an
+/// agent's and no run asked from another machine runs.
+async fn a_machine_keeping_no_maker_takes_a_relay_as_it_always_did() {
+    // Nor is one that declares itself no worker and keeps a record,
+    // as the person's own would where an end said first that it made
+    // it: no such word makes its other links' relays an agent's.
+    for keeps in [Keeps::None, Keeps::AsNoWorker] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (link, fenced) = a_room(dir.path(), keeps, true);
+        let start = declaring_none(&fenced);
+        assert_eq!(
+            relayed_as(&link, dir.path(), (BESIDE, true, false), start).await,
+            Ok("FENCED=fence"),
+            "where a person works a link's relay is theirs"
+        );
+        assert_eq!(
+            booked_last(dir.path()),
+            (json!("Person"), json!(BESIDE), false),
+            "booked as the person's"
+        );
+        assert_eq!(
+            ran_on(&link, run_from(BESIDE, By::Person, false)).await,
+            Ok("unfenced\n".to_owned()),
+            "and so is a run its link hands on"
+        );
+    }
+    let apart = tempfile::tempdir().expect("a temporary folder");
+    let (link, fenced) = a_room(apart.path(), Keeps::None, false);
+    let none = declaring_none(&fenced);
+    assert_eq!(
+        relayed_as(&link, apart.path(), (MAKER, true, true), none).await,
+        Ok("FENCED=strict"),
+        "where none works, and none is kept as its maker, the word makes nothing theirs"
+    );
+    let refused = ran_on(&link, run_from(MAKER, By::Person, true)).await;
+    assert_eq!(
+        refused,
+        Err(
+            "no person works on this machine, so its node takes whoever asks it, a link's \
+             end too, for an agent, and runs nothing asked from another machine"
+                .to_owned()
+        ),
+        "nor does it run what another machine asks, in the words it always said"
+    );
+}

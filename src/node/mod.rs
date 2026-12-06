@@ -17760,7 +17760,10 @@ mod tests {
     mod apart;
     mod carried;
     mod from_demand;
-    // Kept apart for the same reason: a line that reached nobody.
+    // Kept apart for the same reason: a machine that keeps which one
+    // made it.
+    mod makers;
+    // And a line that reached nobody.
     mod nowhere;
 
     /// How long the test waits on the node before failing. Each wait ends
