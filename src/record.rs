@@ -157,8 +157,12 @@ pub struct Session {
     /// cell's own presence said, where the same book keeps one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub starter_quest: Option<String>,
-    /// The words that join it from a terminal on this machine, to be run
-    /// as given, when it is held and its machine is in reach.
+    /// The words that join it from a terminal on this machine, when it
+    /// is held, or in a pi host, and its machine is in reach. They are
+    /// the node's own, to be run as given, but for a session in a pi
+    /// host on this machine whose presence says the words that view
+    /// it: those are given in their place, and are the session's own
+    /// text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attach: Option<Vec<String>>,
     /// The pi host it runs in, by the host's own key, when it is one of
