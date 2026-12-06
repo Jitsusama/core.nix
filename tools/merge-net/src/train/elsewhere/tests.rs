@@ -7,12 +7,14 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use super::super::tests::{aboard, based, change, git_in, merging, root};
+use super::super::ending::{Paced, ride_out, ride_out_by};
+use super::super::tests::{aboard, based, change, git_in, merging, rider, root, told};
+use super::super::told::stopped_word;
 use super::super::{
-    FETCH_WITHIN, Fell, Next, OnMain, Ride, STOPPED, Splitting, Turn, UNTAKEN_FOR, UNTAKEN_PAUSE,
-    Unsaid, after_unsent, begin, begin_by, checkout_in, cut_for_a_run, cut_on_main, fall, fell,
-    fell_folder, folder, next_turn, pulls, ride_out, rider_at, run_git_within, unsent,
-    waits_unsaid, waits_while_held, way, way_by, within,
+    FETCH_WITHIN, Fell, Next, OnMain, Ride, Rider, STOPPED, Splitting, Turn, UNTAKEN_FOR,
+    UNTAKEN_PAUSE, Unsaid, after_unsent, begin, begin_by, board, checkout_in, cut_for_a_run,
+    cut_on_main, fall, fell, fell_folder, folder, next_turn, pulls, rider_at, riders,
+    run_git_within, unsent, waits_unsaid, waits_while_held, way, way_by, within,
 };
 use super::*;
 
@@ -75,6 +77,28 @@ fn asking<'a>(
     fails: impl Fn(&[&str]) -> bool + 'a,
 ) -> impl Fn(&[&str]) -> Result<String, String> + 'a {
     asking_as(state, asked, fails, STOPPED)
+}
+
+/// A ride's end that may not pause: for a case whose ride no bound
+/// stops.
+fn unpaced() -> Paced<'static> {
+    fn pause(_: Duration) {
+        panic!("a ride's end paused, though no bound stopped its ride");
+    }
+    fn clock() -> u64 {
+        NOW
+    }
+    (&pause, &clock)
+}
+
+/// Whom the train under `state` told what, nobody where it kept no
+/// record of a telling.
+fn told_of(state: &Path) -> Vec<(String, String)> {
+    if folder(state).join("told.jsonl").exists() {
+        told(state)
+    } else {
+        Vec::new()
+    }
 }
 
 /// What a remote says that takes no push from this train.

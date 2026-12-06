@@ -167,7 +167,7 @@ fn kept(root: &Path) -> Result<Vec<String>, String> {
 /// bound. One so stopped may have reached the remote, and may be
 /// taken after a listing that lacks it; one git itself failed is
 /// taken or not by the time the listing after it answers.
-fn stopped(why: &str) -> bool {
+pub(super) fn stopped(why: &str) -> bool {
     why.ends_with(super::STOPPED)
 }
 

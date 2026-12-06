@@ -18,33 +18,47 @@ fn a_change_that_boards_as_a_rides_ref_is_taken_back_is_ridden_for() {
         let takes = asking(&state, &asked, |_| false);
         put_up(&state, &takes, &main, NOW).unwrap();
         let (rides, boarder) = (Cell::new(0), "a".repeat(40));
+        let once = Cell::new(false);
         let boarding = asking(&state, &asked, |arguments| {
-            if boards && arguments[0] == "push" {
+            if boards && arguments[0] == "push" && !once.replace(true) {
                 aboard(&state, &boarder);
             }
             false
         });
         let ride = || {
             rides.set(rides.get() + 1);
-            assert!(
-                rides.get() < 4,
-                "the train rode on after a ride that failed"
-            );
-            match rides.get() {
-                1 => Ok(ExitCode::SUCCESS),
-                _ => Err("the ride after the first".to_owned()),
+            assert!(rides.get() < 4, "the train rode on with nobody aboard");
+            if rides.get() == 2 {
+                // The boarder's ride, as one that cut and landed it: a
+                // run marked, the right of way held and its ref up.
+                let now = crate::state::now();
+                right_of_way::give(&state, now);
+                right_of_way::run_begins(&state, now, &state.join("run.log"));
+                put_up(&state, &takes, &main, NOW).unwrap();
+                let place = folder(&state)
+                    .join("riders")
+                    .join(format!("{boarder}.json"));
+                fs::remove_file(place).unwrap();
             }
+            Ok(ExitCode::SUCCESS)
         };
-        let ridden = ride_out(&state, ride, &boarding);
+        let ridden = ride_out_by(&state, ride, &boarding, unpaced());
+        let now = crate::state::now();
+        let held = right_of_way::holds(&state, now).or(right_of_way::runs(&state, now));
         assert!(
-            rides.get() == 1 + usize::from(boards)
-                && ridden.is_err() == boards
-                && names_up(&remote).is_empty(),
+            rides.get() == 1 + usize::from(boards) && ridden.is_ok() && riders(&state).is_empty(),
             "a train whose ride ended, a change {} as its ref was taken back, rode {} \
-             times and ended as {ridden:?}, its ref {:?}",
+             times and ended as {ridden:?} with {} aboard",
             if boards { "boarding" } else { "not boarding" },
             rides.get(),
-            names_up(&remote)
+            riders(&state).len()
+        );
+        assert!(
+            held.is_none() && names_up(&remote).is_empty() && names_kept(&state).is_empty(),
+            "the ride a train rode on for left its run marked or the right of way held \
+             since {held:?}, or its ref up {:?}, kept {:?}",
+            names_up(&remote),
+            names_kept(&state)
         );
         for folder in [&remote, &state] {
             fs::remove_dir_all(folder).unwrap();
@@ -161,13 +175,26 @@ fn what_git_said_of_a_failed_push_is_said_on_as_one_bounded_line() {
 // ride that failed after its cut left a ref up and the right of way
 // held with no train. And it isn't ridden again for whoever is
 // aboard, which would spin on what failed it: they stay aboard for
-// the next `ready` asked here, which starts the train.
+// the next `ready` of one of them, which starts the train. Each was
+// told at boarding to push nothing until it lands, and the one word
+// that the train had ended was a line in its log: each is told.
 #[test]
 fn a_ride_that_fails_gives_back_what_it_held_and_isnt_ridden_again() {
     let (remote, state, main) = cloned("elsewhere-ride-fails");
     let asked = RefCell::new(Vec::new());
     let takes = asking(&state, &asked, |_| false);
-    aboard(&state, &"a".repeat(40));
+    let heads = ["a".repeat(40), "b".repeat(40)];
+    for (head, tell) in heads.iter().zip(["abcd", "efgh"]) {
+        let tell = Some(tell.to_owned());
+        board(
+            &state,
+            &Rider {
+                tell,
+                ..rider(head, 1)
+            },
+        )
+        .unwrap();
+    }
     let rides = Cell::new(0);
     let ride = || {
         rides.set(rides.get() + 1);
@@ -181,9 +208,37 @@ fn a_ride_that_fails_gives_back_what_it_held_and_isnt_ridden_again() {
         right_of_way::give(&state, now);
         right_of_way::run_begins(&state, now, &state.join("run.log"));
         put_up(&state, &takes, &main, NOW).unwrap();
-        Err("the ride failed".to_owned())
+        // As git fails, over lines and with a word for a terminal.
+        Err("the \u{1b}ride\n failed".to_owned())
     };
-    let ridden = ride_out(&state, ride, &takes);
+    let ridden = ride_out_by(&state, ride, &takes, unpaced());
+    let words = heads.iter().zip(["abcd", "efgh"]).map(|(head, tell)| {
+        let branch = format!("jitsusama/{head}");
+        let word = stopped_word(head, &branch, "the ride failed");
+        (tell.to_owned(), word)
+    });
+    let heard = told_of(&state);
+    assert!(
+        heard == words.collect::<Vec<_>>() && riders(&state).len() == 2,
+        "a ride that failed left {} aboard and told them {heard:?}, not each that its \
+         train stopped",
+        riders(&state).len()
+    );
+    let word = heard
+        .first()
+        .map(|(_, word)| word.as_str())
+        .unwrap_or_default();
+    let named = [
+        "jitsusama/aaaa",
+        &heads[0][..12],
+        "the ride failed",
+        "merge-net ready",
+    ];
+    assert!(
+        named.iter().all(|part| word.contains(part)) && !word.contains(&heads[0]),
+        "a rider whose train stopped wasn't told its branch, its head in short, why and \
+         what to ask: {word}"
+    );
     let now = crate::state::now();
     let held = right_of_way::holds(&state, now).or(right_of_way::runs(&state, now));
     assert!(
@@ -203,21 +258,153 @@ fn a_ride_that_fails_gives_back_what_it_held_and_isnt_ridden_again() {
     }
 }
 
+// A fetch of main stopped at its bound fails the ride, and the
+// train ended there, its riders aboard and told to push nothing: for
+// a link that stalled two minutes, which a pause mends, as the cut's
+// own push is tried again for it. Such a ride is ridden again after
+// a pause, and where the remote stays silent as long as a candidate
+// no builder takes is tried, the train stops and its rider is told.
+#[test]
+fn a_ride_a_bound_stopped_is_ridden_again_after_a_pause_until_its_wait_is_spent() {
+    for mends in [true, false] {
+        let (remote, state, _) = cloned(&format!("elsewhere-ride-stopped-{mends}"));
+        let asked = RefCell::new(Vec::new());
+        let git = asking(&state, &asked, |_| false);
+        let head = "a".repeat(40);
+        let tell = Some("abcd".to_owned());
+        board(
+            &state,
+            &Rider {
+                tell,
+                ..rider(&head, 1)
+            },
+        )
+        .unwrap();
+        let (rides, clock) = (Cell::new(0), Cell::new(NOW));
+        let pauses = RefCell::new(Vec::new());
+        let ride = || {
+            rides.set(rides.get() + 1);
+            assert!(
+                rides.get() < 100,
+                "the train rode on past its wait for a remote that stops every ride"
+            );
+            if mends && rides.get() == 3 {
+                let place = folder(&state).join("riders").join(format!("{head}.json"));
+                fs::remove_file(place).unwrap();
+                return Ok(ExitCode::SUCCESS);
+            }
+            Err(format!("git fetch --quiet origin main: {STOPPED}"))
+        };
+        let pause = |long: Duration| {
+            pauses.borrow_mut().push(long);
+            clock.set(clock.get() + long.as_secs());
+        };
+        let ridden = ride_out_by(&state, ride, &git, (&pause, &|| clock.get()));
+        let (word_of, pauses) = (told_of(&state), pauses.borrow());
+        let tries = usize::try_from(UNTAKEN_FOR / UNTAKEN_PAUSE.as_secs()).unwrap();
+        let (times, waits) = if mends { (3, 2) } else { (tries + 1, tries) };
+        assert!(
+            rides.get() == times && pauses.len() == waits && ridden.is_ok() == mends,
+            "a train whose rides a bound stopped, the remote {}, rode {} times with {} \
+             pauses and ended as {ridden:?}",
+            if mends {
+                "answering the third"
+            } else {
+                "never answering"
+            },
+            rides.get(),
+            pauses.len()
+        );
+        assert!(
+            pauses.iter().all(|long| *long == UNTAKEN_PAUSE),
+            "a ride a bound stopped was ridden again after another pause than the one \
+             between two candidates no builder took: {pauses:?}"
+        );
+        let told_it_stopped = matches!(word_of.as_slice(), [(to, word)]
+            if to == "abcd" && word.contains(STOPPED) && word.contains("merge-net ready"));
+        assert!(
+            if mends {
+                word_of.is_empty()
+            } else {
+                told_it_stopped
+            },
+            "a rider whose train {} was told {word_of:?}",
+            if mends {
+                "rode again and ended well"
+            } else {
+                "stopped for a silent remote"
+            }
+        );
+        for folder in [&remote, &state] {
+            fs::remove_dir_all(folder).unwrap();
+        }
+    }
+}
+
+// The stops are counted from the first in a row. Counted from the
+// first a train ever met, a ride that ended well hours on, a change
+// boarding as it ended, left the next stalled fetch no pause at all.
+#[test]
+fn a_ride_that_ended_well_begins_the_count_of_stops_afresh() {
+    let (remote, state, _) = cloned("elsewhere-ride-stops-afresh");
+    let asked = RefCell::new(Vec::new());
+    let git = asking(&state, &asked, |_| false);
+    let head = "a".repeat(40);
+    aboard(&state, &head);
+    let (rides, clock, pauses) = (Cell::new(0), Cell::new(NOW), Cell::new(0));
+    let ride = || {
+        rides.set(rides.get() + 1);
+        assert!(rides.get() < 5, "the train rode on with nobody aboard");
+        match rides.get() {
+            // A ride that ended well, long after the first stop, a
+            // change still aboard.
+            2 => clock.set(clock.get() + UNTAKEN_FOR),
+            4 => {
+                let place = folder(&state).join("riders").join(format!("{head}.json"));
+                fs::remove_file(place).unwrap();
+            }
+            _ => return Err(format!("git fetch --quiet origin main: {STOPPED}")),
+        }
+        Ok(ExitCode::SUCCESS)
+    };
+    let pause = |long: Duration| {
+        pauses.set(pauses.get() + 1);
+        clock.set(clock.get() + long.as_secs());
+    };
+    let ridden = ride_out_by(&state, ride, &git, (&pause, &|| clock.get()));
+    assert!(
+        ridden.is_ok() && rides.get() == 4 && pauses.get() == 2,
+        "a train stopped once, ridden on for a boarder and stopped again rode {} times \
+         with {} pauses and ended as {ridden:?}: the second stop was counted from the \
+         first",
+        rides.get(),
+        pauses.get()
+    );
+    for folder in [&remote, &state] {
+        fs::remove_dir_all(folder).unwrap();
+    }
+}
+
 // The cases here give a way out a git that keeps each ask. Every
-// landing's way out and each ride's beginning go through the
-// train's own: bounded, in its checkout. Given another folder, or
-// one that answers unasked, a ref stayed up after every run, or its
-// name was let go with the ref still up, and no case here failed.
+// landing's way out, each ride's beginning and each ride's end go
+// through the train's own: bounded, in its checkout. Given another
+// folder, or one that answers unasked, a ref stayed up after every
+// run, or its name was let go with the ref still up, and no case
+// here failed.
 #[test]
 fn the_trains_own_git_takes_a_ref_back_on_a_way_out_and_as_a_ride_begins() {
     let (remote, state, main) = cloned("elsewhere-own-git");
     let asked = RefCell::new(Vec::new());
     let takes = asking(&state, &asked, |_| false);
-    let ways: [(&str, &dyn Fn()); 2] = [
+    let ways: [(&str, &dyn Fn()); 3] = [
         ("a way out of a run", &|| {
             way(&state, &Ended::Landed { left: false });
         }),
         ("a ride's beginning", &|| begin(&state, false)),
+        ("a ride's end", &|| {
+            let ridden = ride_out(&state, || Ok(ExitCode::SUCCESS));
+            assert!(ridden.is_ok(), "a ride that ended well failed: {ridden:?}");
+        }),
     ];
     for (which, goes) in ways {
         let up = put_up(&state, &takes, &main, 100).unwrap();

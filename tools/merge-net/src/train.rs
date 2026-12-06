@@ -106,6 +106,7 @@ macro_rules! say {
 mod apart;
 mod beside;
 mod elsewhere;
+mod ending;
 mod excused;
 mod flaky;
 mod gated;
@@ -736,49 +737,7 @@ const UNTAKEN_PAUSE: Duration = Duration::from_mins(1);
 pub fn ride(url: &str) -> Result<ExitCode, String> {
     let root = crate::state::State::from_env().root;
     begin(&root, handed().is_some());
-    let checkout = checkout_in(&root);
-    let git = |arguments: &[&str]| run_git(&checkout, arguments);
-    ride_out(&root, || ride_from(&root, url), &git)
-}
-
-/// Ride as `ride` does under `root`, and as each ride ends take the
-/// way out of a train that stops, its ref on the remote taken back
-/// through `git`. That asks the remote, for as long as a push's
-/// bound at worst, while the unit still goes and reads no riders: a
-/// change that boards meanwhile hears a train that goes and starts
-/// none. So where one is aboard once the ref is back, and the ride
-/// didn't fail, the train rides again. That covers the time the
-/// take-back takes, not the moment between this reading and the
-/// unit's end, where a boarder still hears a train that goes: its
-/// next `ready` starts one. A ride that failed isn't ridden again,
-/// which would spin on what failed it: who is aboard stays, said.
-fn ride_out(
-    root: &Path,
-    mut ride: impl FnMut() -> Result<ExitCode, String>,
-    git: &dyn Fn(&[&str]) -> Result<String, String>,
-) -> Result<ExitCode, String> {
-    loop {
-        let ridden = ride();
-        right_of_way::run_ends(root);
-        way_by(root, &Ended::Otherwise, git);
-        let left = riders(root).len();
-        if left == 0 {
-            // Nobody is left to tell of a yield, or to ask before a cut.
-            elsewhere::yields_no_more(root);
-            owed::forgotten(root);
-        }
-        if ridden.is_ok() && left > 0 {
-            say!("merge-net: a change boarded as the ride ended, so the train rides on");
-            continue;
-        }
-        if left > 0 {
-            say!(
-                "merge-net: the ride failed with {left} aboard, who stay aboard: a ready \
-                 asked here starts the train again"
-            );
-        }
-        return ridden;
-    }
+    ending::ride_out(&root, || ride_from(&root, url))
 }
 
 /// Begin a ride under `root`. A train that was killed left its right of

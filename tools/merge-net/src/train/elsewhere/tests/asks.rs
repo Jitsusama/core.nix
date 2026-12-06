@@ -247,7 +247,7 @@ fn a_ride_that_ends_with_nobody_aboard_forgets_what_its_train_yielded_to() {
         }
         Ok(ExitCode::SUCCESS)
     };
-    let ridden = ride_out(&state, ride, &git);
+    let ridden = ride_out_by(&state, ride, &git, unpaced());
     assert!(
         ridden.is_ok() && begun.get() == 2 && stood.get(),
         "a ride that ended with riders aboard forgot what its train kept of a yield, or \

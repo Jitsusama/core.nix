@@ -120,6 +120,18 @@ pub(super) fn stays_word(head: &str, branch: &str, why: &str) -> String {
     )
 }
 
+/// What a rider at `head` from `branch` is told when its train stops
+/// with it aboard, its ride failed as `why` says: no train goes for it
+/// until a `ready` starts one, and it was told at boarding to wait.
+pub(super) fn stopped_word(head: &str, branch: &str, why: &str) -> String {
+    format!(
+        "merge-net's train stopped with {branch} at {} still aboard, as its ride failed: \
+         {why}. No train goes for it now: ask merge-net ready of it again, which starts \
+         one.",
+        short(head)
+    )
+}
+
 /// Tell `to` `text` on the mesh, keeping it in the train's record under
 /// `root`, in a unit of its own.
 pub(super) fn tell(root: &Path, to: Option<&str>, text: &str) {
