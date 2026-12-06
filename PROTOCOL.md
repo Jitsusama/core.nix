@@ -13925,7 +13925,11 @@ item says no host, the same owner, name and number in GitHub's file
 and in this one are two changes, told apart by their source alone. A
 host that names a change otherwise, as by a path of several parts, has
 that change left unsaid by its receptor, as GitHub's leaves a login of
-another shape, since one item out of shape refuses the whole say.
+another shape, since one item out of shape refuses the whole say. So
+is one whose owner or name is longer than 100 characters, which
+GitHub gives none and another host may, or is dots alone; and a say
+names at most 200 items, one more refusing it whole as well, so a
+receptor that reads more says no more than 200 of them.
 
 The node feeds nothing from the reviews receptor's file yet and keeps
 nothing of it: judging the folder it opens the file as it opens every
