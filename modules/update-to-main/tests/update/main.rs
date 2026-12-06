@@ -4596,6 +4596,51 @@ fn an_ask_naming_a_system_built_elsewhere_switches_to_it_building_nothing() {
     assert_eq!(world.builds(), builds, "the next update built main again");
 }
 
+/// The follower's ask for a system built elsewhere that its command held
+/// counts that time as waited: someone staying at the machine, who may
+/// hold a switch five seconds, held it ten before the ask, so it switches
+/// at once rather than waiting five more. Seconds that aren't whole ones
+/// are refused.
+#[test]
+fn a_system_held_before_its_ask_waits_only_what_is_left() {
+    let (mut world, _, _) = switched_trusting_a_builder();
+    world.config.refuse_while = vec![waits_on(
+        &world,
+        "someone is at the machine",
+        "asked",
+        1000,
+        Some(5),
+    )];
+    let claimed = world.signed("claimed");
+    let path = built_elsewhere(&world, &claimed).display().to_string();
+    let at = |held: &str| -> update_to_main::follows::Followed {
+        [
+            ("self", claimed.as_str()),
+            ("system", path.as_str()),
+            ("held", held),
+        ]
+        .iter()
+        .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+        .collect()
+    };
+    let refused = update::update_at(&world.config, &|| true, &at("ten"), &mut |_| {});
+    assert!(
+        matches!(&refused, Line::Refused { why, .. } if why.contains("whole seconds")),
+        "an ask holding a system for no whole seconds wasn't refused: {refused:?}"
+    );
+    let began = Instant::now();
+    assert_eq!(
+        update::update_at(&world.config, &|| true, &at("10"), &mut |_| {}),
+        done(&claimed),
+        "a system held past someone's wait wasn't switched to"
+    );
+    assert!(
+        began.elapsed() < Duration::from_secs(4),
+        "a system held past someone's wait waited it again: {:?}",
+        began.elapsed()
+    );
+}
+
 /// A system built elsewhere is switched to only when it says, in its own
 /// files, that it's this machine's and which commit of main it was built
 /// from, that commit the one asked and past the one the machine runs: a

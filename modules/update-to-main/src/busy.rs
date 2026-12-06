@@ -155,8 +155,21 @@ fn refused_for_at_most(config: &Config, busy: &Busy, why: Option<String>) -> Opt
 /// every ask waits on: on 12 November a switch Joel's orchestrator asked for
 /// restarted the shell while he typed into it, and the line was lost. Each
 /// command is told `system`, the one that would switch.
-pub fn quiet(config: &Config, following: &dyn Fn() -> bool, system: &Path) -> Option<String> {
-    let began = Instant::now();
+///
+/// The wait counts `held` as already waited: how long a command for a
+/// system built elsewhere held it before it was asked for, waiting on the
+/// same checks (`clear`). Begun at nothing, a system held to a check's
+/// longest wait and then asked for would wait it all again, so someone
+/// staying at the machine held a switch twice as long as they may.
+pub fn quiet(
+    config: &Config,
+    following: &dyn Fn() -> bool,
+    system: &Path,
+    held: Duration,
+) -> Option<String> {
+    let began = Instant::now()
+        .checked_sub(held)
+        .unwrap_or_else(Instant::now);
     let longest = waits_at_most(&config.refuse_while);
     let mut said: Option<(String, &Busy)> = None;
     while !run::stopping() {

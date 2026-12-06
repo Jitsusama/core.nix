@@ -24,7 +24,7 @@
 use crate::config::Config;
 use crate::follows::Followed;
 use crate::line::{Applied, Line};
-use crate::update::SYSTEM;
+use crate::update::{HELD_FOR, SYSTEM};
 use crate::{elsewhere, git, held, run, stamped, update};
 use std::ffi::CString;
 use std::fs;
@@ -416,12 +416,14 @@ fn followed_at(ask: &str) -> Option<Result<Followed, String>> {
 }
 
 /// Each input's commit, from words naming an input, then a commit's full
-/// id, in turn, or `system` and a store path (`elsewhere::at_value`).
+/// id, in turn, or `system` and a store path, or beside it `held` and
+/// whole seconds (`elsewhere::at_value`).
 fn at_pairs(words: &[&str]) -> Result<Followed, String> {
     let wrong = || {
         format!(
             "`{ASK} {AT}` takes each followed input's name, or self, once, each with one commit's \
-             full id, and {SYSTEM} once with a system's store path"
+             full id, and {SYSTEM} once with a system's store path, and beside it {HELD_FOR} \
+             once with whole seconds"
         )
     };
     let (pairs, unpaired) = words.as_chunks::<2>();
@@ -435,6 +437,9 @@ fn at_pairs(words: &[&str]) -> Result<Followed, String> {
             return Err(wrong());
         }
     }
+    if at.contains_key(HELD_FOR) && !at.contains_key(SYSTEM) {
+        return Err(wrong());
+    }
     Ok(at)
 }
 
@@ -444,6 +449,7 @@ fn at_said(at: &Followed) -> String {
     at.iter()
         .map(|(name, value)| match name.as_str() {
             crate::update::SYSTEM => format!(" with {name} at {value}"),
+            crate::update::HELD_FOR => format!(", {name} {value} s before"),
             _ => format!(" with {name} at {}", git::short(value)),
         })
         .collect()
@@ -691,6 +697,7 @@ mod tests {
             &system_twice,
             &path_as_commit,
             &format!("update at system {other}"),
+            &format!("update at self {other} held 60"),
         ] {
             assert!(
                 asked_at(ask).is_some_and(|at| at.is_err()),
@@ -722,10 +729,30 @@ mod tests {
             ]))),
             "the follower's ask at heads with a built system wasn't read as it was said"
         );
+        // How long its system was held, in base ten, whatever its zeros.
+        assert_eq!(
+            followed_at(&format!("follow at self {commit} system {system} held 0900")),
+            Some(Ok(Followed::from([
+                ("self".to_owned(), commit.clone()),
+                (SYSTEM.to_owned(), system.clone()),
+                (HELD_FOR.to_owned(), "900".to_owned()),
+            ]))),
+            "the follower's ask saying how long its system was held wasn't read so"
+        );
+        assert_eq!(
+            at_said(&Followed::from([(HELD_FOR.to_owned(), "900".to_owned())])),
+            ", held 900 s before",
+            "how long a system was held wasn't said in seconds"
+        );
         for ask in [
             "follow at",
             &format!("follow at system {system}/bin"),
             &format!("follow at self {commit}"),
+            &format!("follow at self {commit} system {system} held -1"),
+            &format!("follow at self {commit} system {system} held 1e3"),
+            &format!("follow at self {commit} system {system} held 1234567890123"),
+            &format!("follow at self {commit} system {system} held 1 held 2"),
+            &format!("follow at self {commit} held 60"),
         ] {
             assert!(
                 followed_at(ask).is_some_and(|at| at.is_err()),

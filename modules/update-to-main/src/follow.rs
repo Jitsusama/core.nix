@@ -857,8 +857,50 @@ pub enum Answer {
     Named(String),
     /// Looking ahead, it holds its system back for the ask (`HELD`).
     Held,
+    /// At the ask, it holds its system until its switch may go, for this
+    /// why, so nothing is asked, and the time it holds it is counted
+    /// (`HeldAtTheAsk`).
+    Holds(String),
     /// Nothing is asked, for this why, said once until it changes.
     Unbuilt(String),
+}
+
+/// How long a command for a system built elsewhere has held its system
+/// at the ask, waiting on the checks a switch waits on: the stretch of
+/// asks it held, whichever systems, ended by thirty minutes with none, as
+/// a busy check's stretch is (`crate::busy::A_STRETCH_ENDS_AFTER`). The
+/// ask that follows names it (`with_system`), so the switch's own wait
+/// counts it as waited and someone staying at the machine holds the
+/// switch no longer than a check may.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct HeldAtTheAsk {
+    stretch: Option<(Instant, Instant)>,
+}
+
+impl HeldAtTheAsk {
+    /// Counts an ask the command held at `now`.
+    pub fn held(&mut self, now: Instant) {
+        self.stretch = Some(match self.going(now) {
+            Some((began, _)) => (began, now),
+            None => (now, now),
+        });
+    }
+
+    /// How long the stretch going at `now` has held the system: nothing
+    /// when none is.
+    pub fn for_how_long(&self, now: Instant) -> Duration {
+        self.going(now)
+            .map_or(Duration::ZERO, |(began, _)| now.saturating_duration_since(began))
+    }
+
+    /// The stretch, while its last held ask is within thirty minutes of
+    /// `now`.
+    fn going(&self, now: Instant) -> Option<(Instant, Instant)> {
+        self.stretch.filter(|&(_, last)| {
+            now.saturating_duration_since(last)
+                <= Duration::from_secs(crate::busy::A_STRETCH_ENDS_AFTER)
+        })
+    }
 }
 
 /// Which look runs a command for a system built elsewhere, told it as
@@ -892,7 +934,7 @@ impl Look {
         match said {
             Ok(Some(word)) if word == HELD || word.starts_with(HELD_BECAUSE) => match self {
                 Look::Ahead => Answer::Held,
-                Look::Ask => Answer::Unbuilt(match word.strip_prefix(HELD_BECAUSE) {
+                Look::Ask => Answer::Holds(match word.strip_prefix(HELD_BECAUSE) {
                     Some(why) => {
                         format!("the command holds its system until its switch may go: {why}")
                     }
@@ -1087,14 +1129,23 @@ pub fn named(heads: &Followed) -> Vec<(String, String)> {
 
 /// The follower's ask for `system`, built elsewhere at `heads`: main's
 /// commit as `self` and the system, since an ask naming a system names no
-/// other input (its own `built-with` says those); none when main's head
-/// isn't known.
-pub fn with_system(heads: &Followed, system: &str) -> Option<Vec<(String, String)>> {
+/// other input (its own `built-with` says those), and the whole seconds
+/// the command `held` it before, when any (`HeldAtTheAsk`); none when
+/// main's head isn't known.
+pub fn with_system(
+    heads: &Followed,
+    system: &str,
+    held: Duration,
+) -> Option<Vec<(String, String)>> {
     let main = heads.get(MAIN)?;
-    Some(vec![
+    let mut ask = vec![
         (crate::update::OWN.to_owned(), main.clone()),
         (crate::update::SYSTEM.to_owned(), system.to_owned()),
-    ])
+    ];
+    if held.as_secs() > 0 {
+        ask.push((crate::update::HELD_FOR.to_owned(), held.as_secs().to_string()));
+    }
+    Some(ask)
 }
 
 /// The heads `system`, built elsewhere, was built at by its own files,
@@ -1490,18 +1541,67 @@ pub(crate) mod tests {
         );
         let system = format!("/nix/store/{}-nixos-system-here", "n".repeat(32));
         assert_eq!(
-            with_system(&heads, &system),
+            with_system(&heads, &system, Duration::ZERO),
             Some(vec![
                 ("self".to_owned(), COMMIT.to_owned()),
                 ("system".to_owned(), system.clone()),
             ]),
             "the ask for a built system didn't name main as self and the system alone"
         );
+        assert_eq!(
+            with_system(&heads, &system, Duration::from_millis(900_400)),
+            Some(vec![
+                ("self".to_owned(), COMMIT.to_owned()),
+                ("system".to_owned(), system.clone()),
+                ("held".to_owned(), "900".to_owned()),
+            ]),
+            "the ask for a system held before didn't say for how many whole seconds"
+        );
         let no_main = Followed::from([("core".to_owned(), other)]);
         assert_eq!(
-            with_system(&no_main, &system),
+            with_system(&no_main, &system, Duration::ZERO),
             None,
             "a system was asked for with no main head"
+        );
+    }
+
+    /// A command holding its system at the ask is counted from its first
+    /// held ask while each next comes within thirty minutes, whichever
+    /// systems they held, and from nothing after a longer gap.
+    #[test]
+    fn a_system_held_at_the_ask_counts_its_stretch() {
+        let stretch = Duration::from_secs(crate::busy::A_STRETCH_ENDS_AFTER);
+        let minutes = |n: u64| Duration::from_secs(n * 60);
+        let then = Instant::now();
+        let mut held = HeldAtTheAsk::default();
+        assert_eq!(
+            held.for_how_long(then),
+            Duration::ZERO,
+            "a system never held was counted as held"
+        );
+        held.held(then);
+        held.held(then + minutes(20));
+        held.held(then + minutes(45));
+        assert_eq!(
+            held.for_how_long(then + minutes(50)),
+            minutes(50),
+            "held asks each within thirty minutes weren't counted from the first"
+        );
+        assert_eq!(
+            held.for_how_long(then + minutes(45) + stretch),
+            minutes(45) + stretch,
+            "a stretch was ended at its thirty minutes rather than after them"
+        );
+        assert_eq!(
+            held.for_how_long(then + minutes(46) + stretch),
+            Duration::ZERO,
+            "a stretch whose last held ask was over thirty minutes ago was counted on"
+        );
+        held.held(then + minutes(46) + stretch);
+        assert_eq!(
+            held.for_how_long(then + minutes(50) + stretch),
+            minutes(4),
+            "a held ask after a stretch ended didn't begin another"
         );
     }
 
@@ -2030,13 +2130,13 @@ pub(crate) mod tests {
         }
         assert_eq!(
             heard(&format!("echo {HELD}"), Look::Ask),
-            Answer::Unbuilt(format!("the command said {HELD} at the ask")),
-            "a command saying held at the ask was taken as more than unbuilt"
+            Answer::Holds(format!("the command said {HELD} at the ask")),
+            "a command saying held at the ask wasn't heard as holding its system"
         );
         // As a door that copies only once the switch may go says why not.
         assert_eq!(
             heard(&format!("echo a call is on >&2; echo {HELD}"), Look::Ask),
-            Answer::Unbuilt(
+            Answer::Holds(
                 "the command holds its system until its switch may go: \"a call is on\"".to_owned()
             ),
             "a command holding its system at the ask didn't say its why"

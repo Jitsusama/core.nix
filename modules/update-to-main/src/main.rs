@@ -481,12 +481,14 @@ impl Asking {
 }
 
 /// What the follower knows of systems built elsewhere between its looks:
-/// why it last asked nothing, said once until it changes, and the system
-/// the daemon last refused, held back at its heads a while.
+/// why it last asked nothing, said once until it changes, the system
+/// the daemon last refused, held back at its heads a while, and how long
+/// the command has held its system at the ask.
 #[derive(Default)]
 struct Elsewhere {
     unbuilt: Option<String>,
     refused: follow::Refused,
+    held: follow::HeldAtTheAsk,
 }
 
 impl Elsewhere {
@@ -563,7 +565,13 @@ impl Elsewhere {
                         } else {
                             self.refused.holding_behind(&path, Instant::now())
                         };
-                        match (held, follow::with_system(&built, &path)) {
+                        // Only an ask names how long it was held: a
+                        // look ahead asks nothing.
+                        let waited = match look {
+                            Look::Ask => self.held.for_how_long(Instant::now()),
+                            Look::Ahead => Duration::ZERO,
+                        };
+                        match (held, follow::with_system(&built, &path, waited)) {
                             (Some(why), _) => why,
                             (None, Some(at)) => {
                                 self.unbuilt = None;
@@ -577,6 +585,10 @@ impl Elsewhere {
                 Answer::Held => {
                     self.unbuilt = None;
                     return Looked::Held;
+                }
+                Answer::Holds(why) => {
+                    self.held.held(Instant::now());
+                    why
                 }
                 Answer::Unbuilt(why) => why,
             }
