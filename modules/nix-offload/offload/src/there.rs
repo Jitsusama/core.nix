@@ -8103,9 +8103,10 @@ mod tests {
 
     // A lock that can't be asked answers as not held, as a turn found
     // free does. A file opened as a path alone takes no lock, so asking
-    // it is refused whoever holds the turn: the look reads that as held
-    // by none, not as held for good, which would park every waiter on a
-    // turn nothing could ever show free.
+    // it is refused whoever holds the turn. Read as held instead, a
+    // waiting mark that can't be asked would turn every session's run
+    // away for as long as it can't, a way its relay left would stand,
+    // and a wait's line would name a holder from a turn's old words.
     #[cfg(target_os = "linux")]
     #[test]
     fn a_turn_that_cannot_be_asked_reads_as_held_by_none() {
