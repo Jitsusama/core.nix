@@ -3277,7 +3277,7 @@ mod tests {
                 .any(|e| e.open && e.key == format!("hour:{}", rounds::KEY))
         };
         let mut ledger = Vec::new();
-        let told = file(&mut ledger, &[judged.clone()], "2026-12-06", 1000);
+        let told = file(&mut ledger, &[judged], "2026-12-06", 1000);
         assert!(
             owners(&told) == ["ORCH"] && open(&ledger),
             "a median past its target wasn't asked of: {told:?}"
