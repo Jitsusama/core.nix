@@ -10,6 +10,8 @@
 //! told why, since a rebase alone fixes only some of the reasons.
 
 use crate::state::short;
+use crate::train::Offered;
+use crate::train::manager::Failed;
 
 /// Why a head can't board the merge train.
 #[derive(Debug, PartialEq, Eq)]
@@ -31,6 +33,10 @@ pub enum Off {
     /// The train didn't take it: it fell off at this head, as it says, or
     /// the train wouldn't start.
     Train(Option<String>),
+    /// The user's manager wasn't heard, so whether the train goes isn't
+    /// known: with what kept it unheard, a silence, which asking again
+    /// ends, or every door's refusal, which it never does.
+    NoManager(Failed),
 }
 
 /// What `boarding` asks, each only once the one before it let the head
@@ -50,8 +56,8 @@ pub struct Asks<'a> {
     pub branch: &'a dyn Fn() -> String,
     /// Why the branch's pull request is a draft, if it is.
     pub drafted: &'a dyn Fn(&str) -> Option<String>,
-    /// What the train said once it took the head on, or nothing.
-    pub offer: &'a dyn Fn(&str) -> Option<String>,
+    /// How offering the head to the train ended.
+    pub offer: &'a dyn Fn(&str) -> Offered,
     /// Why the head fell off the train, if it did.
     pub fell: &'a dyn Fn() -> Option<String>,
 }
@@ -80,13 +86,20 @@ pub fn boarding(asks: &Asks) -> Result<String, Off> {
     if let Some(said) = (asks.drafted)(&branch) {
         return Err(Off::Draft(said));
     }
-    (asks.offer)(&branch).ok_or_else(|| Off::Train((asks.fell)()))
+    match (asks.offer)(&branch) {
+        Offered::Rides(said) => Ok(said),
+        // A stand-in for the red: a manager that wasn't heard reads
+        // as a train that can't take the head.
+        Offered::Unheard(_) | Offered::Off => Err(Off::Train((asks.fell)())),
+    }
 }
 
 /// The next step for a head kept off by what neither a rebase nor a run
 /// again ends, said whether it sits on main or behind it: a hold, a draft,
-/// a kit reader going first, unheard needs, an unpassed test or no branch. Nothing for the
-/// rest, which a rebase or a run again does end.
+/// a kit reader going first, unheard needs, an unpassed test, no branch
+/// or a manager that gave no answer. Nothing for the rest, which a
+/// rebase or a run again does end: a shell no door reaches the manager
+/// from is among them, as it has always run its own.
 pub fn own_step(off: &Off) -> Option<String> {
     match off {
         Off::Draft(said) | Off::KitFirst(said) => Some(said.clone()),
@@ -109,7 +122,17 @@ pub fn own_step(off: &Off) -> Option<String> {
             "ready was asked from no branch, so ask it again from the pull request's branch"
                 .to_owned(),
         ),
-        Off::Conflicts | Off::Train(_) => None,
+        // A manager slow for five seconds, as it is while a run
+        // builds, read as a train that wouldn't start: a head behind
+        // main was told to rebase and push, which sends it to the back,
+        // and one on main began a run alone the train would have taken.
+        Off::NoManager(unheard @ Failed::Silent(_)) => Some(format!(
+            "{}, so whether the merge train goes isn't known and it boarded none \
+             ({unheard}): {}, and neither rebase nor push meanwhile",
+            unheard.of_the_manager(),
+            unheard.step()
+        )),
+        Off::Conflicts | Off::Train(_) | Off::NoManager(Failed::Refused(_)) => None,
     }
 }
 
@@ -143,6 +166,10 @@ pub fn behind_said(
     let why = match off {
         Off::Train(Some(fell)) => fell.clone(),
         Off::Train(None) => "the train wouldn't start".to_owned(),
+        Off::NoManager(refused) => format!(
+            "{}, so none could be started for it ({refused})",
+            refused.of_the_manager()
+        ),
         _ => "it conflicts with main".to_owned(),
     };
     format!(
@@ -178,7 +205,7 @@ mod tests {
     }
 
     /// Asks that let a head on at every step, from `main-w`, to `offer`.
-    fn on(offer: &dyn Fn(&str) -> Option<String>) -> Asks<'_> {
+    fn on(offer: &dyn Fn(&str) -> Offered) -> Asks<'_> {
         Asks {
             kit_first: &nothing,
             heard: &yes,
@@ -197,7 +224,7 @@ mod tests {
         let offered = Cell::new(false);
         let offer = |branch: &str| {
             offered.set(true);
-            Some(format!("on the train from {branch}"))
+            Offered::Rides(format!("on the train from {branch}"))
         };
         assert_eq!(
             boarding(&on(&offer)),
@@ -218,7 +245,7 @@ mod tests {
         let note = |ask: &'static str| asked.borrow_mut().push(ask);
         let offer = |_: &str| {
             note("offer");
-            Some(String::new())
+            Offered::Rides(String::new())
         };
         let asks = Asks {
             kit_first: &|| {
@@ -273,7 +300,7 @@ mod tests {
         let offered = Cell::new(false);
         let offer = |_: &str| {
             offered.set(true);
-            Some(String::new())
+            Offered::Rides(String::new())
         };
         let kept: [(Asks, Off); 7] = [
             (
@@ -334,7 +361,7 @@ mod tests {
 
     #[test]
     fn a_head_the_train_refuses_says_why_it_fell() {
-        let refused = |_: &str| None;
+        let refused = |_: &str| Offered::Off;
         let fell = Asks {
             fell: &|| Some("it fell off the merge train: it conflicts".to_owned()),
             ..on(&refused)
@@ -346,6 +373,56 @@ mod tests {
             )))
         );
         assert_eq!(boarding(&on(&refused)), Err(Off::Train(None)));
+    }
+
+    // A manager that gave no answer has not said the train wouldn't
+    // start. On 20 November four changes were sent to rebase by hand;
+    // a head behind main whose manager was slow for five seconds was
+    // sent the same way, by a reason that wasn't true, and its push
+    // would have put it at the back. It is told to ask again and to
+    // rebase nothing, whether it sits on main or behind it.
+    #[test]
+    fn a_head_whose_manager_gave_no_answer_is_told_to_ask_again_and_never_to_rebase() {
+        let silent = Failed::Silent("systemctl gave no answer in time and was stopped".to_owned());
+        let offer = |_: &str| Offered::Unheard(silent.clone());
+        let boarded = boarding(&on(&offer));
+        assert_eq!(boarded, Err(Off::NoManager(silent.clone())));
+        let on_main = boarded.as_ref().err().and_then(own_step);
+        for said in [on_main.unwrap_or_default(), said(&boarded)] {
+            assert!(
+                said.contains("the user's manager gave no answer")
+                    && said.contains("systemctl gave no answer in time and was stopped")
+                    && said.ends_with(
+                        "ask merge-net ready again, and neither rebase nor push meanwhile"
+                    )
+                    && !said.contains("must rebase")
+                    && !said.contains("wouldn't start"),
+                "a head whose manager gave no answer wasn't told to ask again: {said}"
+            );
+        }
+    }
+
+    // A shell no door reaches the manager from is another matter, as
+    // asking again from it never ends: it has always run its own, so a
+    // head on main is left to (no step of its own keeps it from a run
+    // again), and one behind main rebases as it did, told the reason
+    // that is true, in the door's own words, and not that a train
+    // wouldn't start.
+    #[test]
+    fn a_head_no_door_reaches_the_manager_for_runs_its_own_as_it_did_and_says_why() {
+        let refused = Failed::Refused("Failed to connect to user scope bus".to_owned());
+        let offer = |_: &str| Offered::Unheard(refused.clone());
+        let boarded = boarding(&on(&offer));
+        assert_eq!(boarded.as_ref().err().and_then(own_step), None);
+        let said = said(&boarded);
+        assert!(
+            said.contains("as no door reached the user's manager from this shell")
+                && said.contains("(Failed to connect to user scope bus)")
+                && said.ends_with("must rebase onto origin/main, push, and merge again")
+                && !said.contains("wouldn't start")
+                && !said.contains("gave no answer"),
+            "a head no door reached the manager for wasn't told why it rebases: {said}"
+        );
     }
 
     /// What `behind_said` says of a head behind main, `boarded` so.

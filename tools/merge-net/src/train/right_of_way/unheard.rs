@@ -6,7 +6,7 @@
 use std::fs;
 use std::path::Path;
 
-use super::super::manager::stand_ins::{StandIns, nothing};
+use super::super::manager::stand_ins::{REFUSED, StandIns, nothing};
 use super::super::{folder, rider_at, riders};
 use super::tests::{aboard, root};
 use super::*;
@@ -14,8 +14,10 @@ use super::*;
 /// The change asked of, which no train has aboard.
 const HEAD: &str = "464ae7c55946bdf6cd961a0fc7767d029578deb9";
 
-/// What each ask of a stand-in manager runs under.
-const BOUND: [&str; 4] = ["timeout", "-k", "1", "1"];
+/// What each ask of a stand-in manager runs under: long enough for
+/// one that answers to answer on a loaded builder, and shorter than
+/// the five seconds a slow one takes.
+const BOUND: [&str; 4] = ["timeout", "-k", "1", "3"];
 
 /// The change asked of at 1000, from its branch, with no run of its own
 /// waited on for the kit.
@@ -46,7 +48,8 @@ fn a_runs_mark_stands_where_the_manager_gave_no_answer_and_the_change_is_told() 
     let root = root("unheard");
     run_begins(&root, 700, &root.join("gone.log"));
     aboard(&root, 2);
-    let unheard = || Err("systemctl gave no answer in time and was stopped".to_owned());
+    let silent = "systemctl gave no answer in time and was stopped";
+    let unheard = || Err(Failed::Silent(silent.to_owned()));
     let Some((why, Some(refused))) = why_heard(&root, 1000, unheard) else {
         panic!("a run's mark didn't stand where the manager gave no answer");
     };
@@ -78,7 +81,7 @@ fn a_runs_mark_stands_where_the_manager_gave_no_answer_and_the_change_is_told() 
 // through the machine's door each ask may be one put to a person.
 #[test]
 fn the_manager_is_asked_whether_the_train_goes_only_beside_a_run_with_riders() {
-    let unasked = || -> Result<bool, String> { panic!("the manager was asked") };
+    let unasked = || -> Result<bool, Failed> { panic!("the manager was asked") };
     let root = root("unasked");
     assert_eq!(why_heard(&root, 1000, unasked), None, "beside no run");
     run_begins(&root, 700, &root.join("gone.log"));
@@ -207,6 +210,39 @@ fn a_change_beside_a_marked_run_is_held_at_the_first_ask_that_got_no_answer() {
         stand_ins.asked().len(),
         1,
         "a manager that gave the first ask no answer was asked again for a boarding"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+// A shell no door reaches can't ask whether the train goes, and
+// asking again from it never will: the change beside the train is
+// held all the same, as the train may well go on, and told the step
+// that does end its wait, in the door's own words, not that the
+// manager gave no answer.
+#[test]
+fn a_change_no_door_reaches_the_manager_for_is_held_and_told_to_ask_from_a_shell_that_does() {
+    let root = root("refused");
+    aboard(&root, 1);
+    give(&root, 900);
+    let stand_ins = StandIns::new("way-refused", "neither");
+    let said = stand_ins
+        .with(nothing, |manager| {
+            gives_way_as(&root, manager, HEAD, asked())
+        })
+        .unwrap_or_default();
+    assert!(
+        said.starts_with("the merge train has held the right of way for 1 minutes")
+            && said.contains("no door reached the user's manager from this shell")
+            && said.contains(REFUSED)
+            && said.contains("464ae7c55946 neither merges alone")
+            && said.ends_with("ask merge-net ready from a shell that reaches the user's manager")
+            && !said.contains("gave no answer"),
+        "a change whose shell reaches no door wasn't held and told its own step: {said}"
+    );
+    assert_eq!(
+        (rider_at(&root, HEAD).is_some(), stand_ins.heard().len()),
+        (false, 0),
+        "a change no door reached the manager for was put aboard, or a train started"
     );
     let _ = fs::remove_dir_all(&root);
 }
