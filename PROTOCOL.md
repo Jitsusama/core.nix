@@ -170,7 +170,60 @@ presence put for its session, which a park read as it stands does,
 and that presence is written over its file. A
 machine of one account keeps both folders writable by that account
 alone: closed there, a file its own sessions write over a copy isn't
-read. `messages/` and `leases/` are not closed so.
+read.
+
+`leases/` is closed the same way where another account may write in
+it or in the mesh's root, its copies kept in `leases-own/` beside
+the claims and let go once it is found the account's alone again:
+a holding is written as a presence is there, its copy put in place
+first and then the plain file of one name in `leases/` as before,
+and is let go as a presence is. Where the node's account keeps a
+copy of a name the copy alone is read, whatever stands in `leases/`
+under the name since, so a holding another account wrote over, gave
+another name or took away reads as it was written until that
+account's next word of the session. A file no copy is kept of is a
+holding only where
+it is the node's account's own, a plain file of one name, and says
+what a holding does: its `session` is the one its name is of, its
+`leases` are a list, and it says nothing more but the `machine`
+it was carried from. One of the node's account's that says anything
+else is none from the first. Another account's is never read for
+what it says; but it may be a session's own, written by a harness
+that doesn't say its leases to the node, and reading that session as
+holding none would have its lane told idle. So for ten minutes from
+a store's opening each such file reads as the session its name says
+holding one heavy lease, its subject `background command not known`
+and its `until` the end of those ten minutes: that session is told
+idle by no node, no orphan's end passes it and no easing carries it,
+and nothing of it crosses a link. Past ten minutes it reads as none,
+so a file laid there keeps no session at work for good. Ten minutes
+is how long a harness lets a run's lease stand unrenewed, and one
+that says its leases says its whole list on each connection it opens,
+trying again five seconds after one closes and sixty after one is
+refused. Each file read as no holding is named once in the log by
+each store, the first sixty-four of them, and refuses the node
+nothing: what the node keeps under the name is written over it,
+and a session's word that it holds nothing takes it away, written
+over first where it is another account's.
+
+What that leaves open stands until the allowance for an end from
+before this rule goes. An account that may write in `leases/` can
+write a holding of the node's account's that no copy is kept of in
+place where its mode lets it, as a worker machine's files do; can
+move there, under its session's name, a presence from before this rule
+that says only its `session` and `leases`; and can put back under its
+own name a holding the node's account wrote and has since let go:
+each reads as the node's word. An end from before this rule reads
+and writes `leases/` alone, so a holding it writes over or lets go
+under a name this account keeps a copy of reads here as the copy until
+this account's next word of the session. A session whose harness only
+writes its own file reads as holding none on such a machine from ten
+minutes after its node starts; and a hand's holding, which the hand's
+own process lays, is none there until its session says the hand's
+leases within its own list, so a hand's change leases cross no link
+from such a machine until then. Where the account's own folder can't
+be had, every session reads as holding none and no holding is written,
+the log saying so once, until it can. `messages/` is not closed so.
 
 The mesh moves a message out of the top of `messages/` once it is six
 hours old, into `messages/<YYYY-MM-DD>/`, the UTC day its id says it
@@ -9208,7 +9261,10 @@ left. A holding another machine carried here under the session's id
 gives way to what the session says here, and is not taken away for
 an empty list; a hand's holding, which names the session it is a hand
 of, and one naming another session are neither written over nor taken
-away, and a hand's is not said so yet. At most 256 leases are said,
+away, and a hand's is not said so yet. Where `leases/` is closed
+([The Store](#the-store)), a file there that reads as no holding
+stands for none of these: it is written over, and taken away for an
+empty list. At most 256 leases are said,
 each an object of at most 4096 bytes as the node writes it, with no
 space between its parts, and 65536 bytes in all; a list past that is
 refused whole with `{"Err": "why"}` and what was kept stands. So is
