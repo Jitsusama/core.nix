@@ -697,6 +697,11 @@ mod tests {
         assert!(drawn.contains(now), "under the table: {drawn}");
         let drawn = one(&running, &look(200));
         assert!(drawn.contains(now), "and of it alone: {drawn}");
+        assert_eq!(
+            drawn.matches("has taken").count(),
+            1,
+            "what it took is said once: {drawn}"
+        );
         let one_going = kestrel_running(&json!({"going": {"osprey": 1}, "ran": 1}));
         let drawn = table(&[one_going], &[], &look(200));
         assert!(
@@ -722,6 +727,11 @@ mod tests {
             !one(&kestrel(), &look(200)).contains("beside"),
             "one that says none of it says none"
         );
+        let none_taken = kestrel_running(&json!({"going": {}, "ran": 0}));
+        assert!(
+            !one(&none_taken, &look(200)).contains("beside"),
+            "one that says it took none says none"
+        );
         // What it runs now is said only of a machine a link reaches:
         // one out of reach or stopped keeps what it last said.
         for state in [Readiness::Unreachable, Readiness::Stopped] {
@@ -743,6 +753,7 @@ mod tests {
         }
         rooms.insert("quiet".to_owned(), json!(0));
         rooms.insert("../up\u{1b}[2J".to_owned(), json!(1));
+        rooms.insert("a".repeat(65), json!(1));
         let many = kestrel_running(&json!({"going": rooms, "ran": 40}));
         let drawn = one(&many, &look(400));
         assert!(
@@ -753,6 +764,7 @@ mod tests {
             drawn.contains("r25 1)") && !drawn.contains("quiet 0") && !drawn.contains("../up"),
             "and only rooms named as machines with one going: {drawn}"
         );
+        assert!(!drawn.contains("aaaa"), "nor one named too long: {drawn}");
         let none_going = kestrel_running(&json!({"going": {"osprey": 0}, "ran": 7}));
         assert_eq!(
             one(&none_going, &look(200)),
