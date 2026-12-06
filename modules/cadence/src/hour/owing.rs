@@ -969,7 +969,8 @@ fn back_in(key: &str, measures: &[Measure]) -> bool {
                 return Some((m, None));
             }
             let owner = key.strip_prefix(m.key.as_str())?.strip_prefix(':')?;
-            let theirs = m.class == Class::Cells || merged(m).is_some();
+            // REDMUT: every clean ask but the merges' closes with its owner's lines
+            let theirs = m.class == Class::Cells || merged(m).is_none();
             routed(m).then_some((m, theirs.then_some(owner)))
         })
         .is_some_and(|(m, owner)| {
