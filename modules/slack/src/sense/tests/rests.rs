@@ -228,8 +228,9 @@ fn stops_at_two_units_of_one_conversation_rest_every_unit_of_it() {
     ] {
         assert!(
             at_rest(&sense, of),
-            "{of}: a second stop in one conversation rests every unit of it, so a \
-             cell naming a new thread each round keeps one Slack fails on from no rest"
+            "{of}: a stop at a second unit of one conversation, the first held yet, \
+             rests every unit of it, so a cell naming a new thread each round stops \
+             no round after round"
         );
     }
     assert!(
