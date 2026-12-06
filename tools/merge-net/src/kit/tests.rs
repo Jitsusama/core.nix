@@ -33,10 +33,10 @@ fn roles(gate: &Gate) -> Role {
 
 fn crates() -> Crates {
     Crates::of(
-        "c:modules/terminal-kit/Cargo.toml:1:[package]\n\
-         c:modules/cadence/Cargo.toml:1:[package]\n\
-         c:modules/cadence/Cargo.toml:14:terminal-kit = { path = \"../terminal-kit\" }\n\
-         c:modules/sun/Cargo.toml:1:[package]\n",
+        "c:modules/terminal-kit/Cargo.toml\x001\x00[package]\n\
+         c:modules/cadence/Cargo.toml\x001\x00[package]\n\
+         c:modules/cadence/Cargo.toml\x0014\x00terminal-kit = { path = \"../terminal-kit\" }\n\
+         c:modules/sun/Cargo.toml\x001\x00[package]\n",
     )
 }
 
