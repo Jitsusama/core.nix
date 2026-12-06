@@ -40,6 +40,23 @@
 # it waits, which update-to-main gives after its own "someone is at the
 # machine, saying".
 #
+# A system built elsewhere that isn't in this store yet is read from what
+# UPDATE_TO_MAIN_UNITS names, which a command for such a system brings
+# before it copies the system in (update-to-main clear): a folder holding
+# system/, the new system's etc/systemd/system with each file's contents
+# rather than its link, accounts/NAME/, each account's new
+# home-files/.config/systemd/user the same way, NAME escaped as the
+# account's home-manager unit escapes it, and a file named whole. The
+# accounts' half is sd-switch's dry run over those folders, as for a
+# system here; the system's half is each service, socket or timer whose
+# file or drop-ins differ from the running system's, or that it drops,
+# and that is active now, the restarts dry-activate would say but for a
+# unit marked X-RestartIfChanged=false. On 6 December a system of 136 MB
+# crossed a home line in a minute for a switch that then waited on its
+# person, and main moved past it. Run as the account it reads, as the
+# follower's command runs it, it reads that account alone, without
+# runuser, and UPDATE_TO_MAIN_CACHE names a folder of the account's.
+#
 #   while-here.sh SETTINGS
 #
 # SETTINGS is JSON: spares, unit names as shell globs; sparesSlices, slice
@@ -153,7 +170,13 @@ case ${answer} in
 esac
 
 system=${UPDATE_TO_MAIN_SYSTEM:-}
-if [[ -z ${system} || ! -d ${system} ]]; then
+units=
+if [[ -n ${system} && ! -e ${system} && -n ${UPDATE_TO_MAIN_UNITS:-} ]]; then
+  units=${UPDATE_TO_MAIN_UNITS}
+  if [[ ! -f ${units}/whole || ! -d ${units}/system ]]; then
+    waits "what the command brought of ${system}'s units, in ${units}, isn't whole"
+  fi
+elif [[ -z ${system} || ! -d ${system} ]]; then
   waits "no system was named whose switch could be read"
 fi
 
@@ -174,6 +197,7 @@ fi
 slices=$(jq '.sparesSlices | length' "${settings}")
 
 running=$(readlink -f "${current}")
+me=$(id -u)
 key=$(printf '%s %s\n' "${running}" "${system}" | sha256sum | cut -c1-32)
 list=${cache}/while-here-${key}
 
@@ -399,19 +423,78 @@ generation() {
   grep -o "${store}/[a-z0-9]*-home-manager-generation" "$1" | head -1 || true
 }
 
+# Prints a line for each unit FOLDER holds, a service, socket or timer:
+# its name, then a sum of its file and its drop-ins. A link naming no
+# file, as a masked unit's, sums as nothing, on either side.
+unit_sums() {
+  local folder=$1 file name sum
+  for file in "${folder}"/*.service "${folder}"/*.socket "${folder}"/*.timer; do
+    [[ -e ${file} || -L ${file} ]] || continue
+    [[ ! -d ${file} ]] || continue
+    name=${file##*/}
+    sum=$({
+      cat "${file}" 2> /dev/null || true
+      if [[ -d ${file}.d ]]; then cat "${file}".d/* 2> /dev/null || true; fi
+    } | sha256sum | cut -c1-32)
+    printf '%s %s\n' "${name}" "${sum}"
+  done
+}
+
+# Says, into FILE, what dry-activate would of a switch from the running
+# system to the one UPDATE_TO_MAIN_UNITS brought: each active unit whose
+# file or drop-ins changed restarted, unless it's marked not to be, and
+# each active one the new system drops stopped.
+units_dry_activate() {
+  local file=$1 name sum was olds news restart=() stop=()
+  local -A old=() new=()
+  olds=$(unit_sums "${running}/etc/systemd/system")
+  news=$(unit_sums "${units}/system")
+  while read -r name sum; do [[ -z ${name} ]] || old[${name}]=${sum}; done <<< "${olds}"
+  while read -r name sum; do [[ -z ${name} ]] || new[${name}]=${sum}; done <<< "${news}"
+  for name in "${!new[@]}"; do
+    was=${old[${name}]:-}
+    [[ -n ${was} && ${was} != "${new[${name}]}" ]] || continue
+    if grep -qx 'X-RestartIfChanged=false' "${units}/system/${name}" 2> /dev/null; then continue; fi
+    budget
+    if timeout -k 2 "${left}" systemctl is-active --quiet -- "${name}"; then restart+=("${name}"); fi
+  done
+  for name in "${!old[@]}"; do
+    [[ -z ${new[${name}]:-} ]] || continue
+    budget
+    if timeout -k 2 "${left}" systemctl is-active --quiet -- "${name}"; then stop+=("${name}"); fi
+  done
+  {
+    if ((${#stop[@]} > 0)); then
+      printf 'would stop the following units: %s\n' "$(IFS=, && printf '%s' "${stop[*]}")"
+    fi
+    if ((${#restart[@]} > 0)); then
+      printf 'would restart the following units: %s\n' "$(IFS=, && printf '%s' "${restart[*]}")"
+    fi
+    echo 'would activate the configuration'
+  } > "${file}"
+}
+
 # Reads the whole list into the cache, or says what it couldn't read and
 # waits, leaving the list as it was.
 read_list() {
   local out=${list}.reading said=${list}.dry-run empty=${list}.empty
-  local line service escaped account uid old new olds last answer was kept
+  local line service escaped account uid old new olds news last answer was kept etc
   temporaries+=("${out}" "${said}" "${empty}")
   : > "${out}"
   rm -rf "${empty}"
   mkdir -m 0755 "${empty}"
   budget
   answer=0
-  timeout -k 2 "${left}" "${system}/bin/switch-to-configuration" dry-activate > "${said}" 2>&1 \
-    || answer=$?
+  if [[ -n ${units} ]]; then
+    # Its every read is its own, with no tool beside it to end, so a
+    # failure ends this under errexit, which waits.
+    units_dry_activate "${said}"
+    etc=${units}/system
+  else
+    timeout -k 2 "${left}" "${system}/bin/switch-to-configuration" dry-activate > "${said}" 2>&1 \
+      || answer=$?
+    etc=${system}/etc/systemd/system
+  fi
   if ((answer != 0)); then
     last=$(tail -1 "${said}")
     unread "its dry-activate ended ${answer}: ${last}"
@@ -431,7 +514,7 @@ read_list() {
       *) ;;
     esac
   done < "${said}"
-  for service in "${system}"/etc/systemd/system/home-manager-*.service; do
+  for service in "${etc}"/home-manager-*.service; do
     [[ -e ${service} ]] || continue
     escaped=${service##*/home-manager-}
     escaped=${escaped%.service}
@@ -471,12 +554,25 @@ read_list() {
     if [[ -z ${old} || ! -d ${olds} ]]; then
       olds=${empty}
     fi
-    as=(runuser -u "${account}" -- env "XDG_RUNTIME_DIR=${runtime}/${uid}"
-      "DBUS_SESSION_BUS_ADDRESS=unix:path=${runtime}/${uid}/bus")
+    news=${new}/home-files/.config/systemd/user
+    if [[ -n ${units} ]]; then
+      news=${units}/accounts/${escaped}
+      if [[ ! -d ${news} ]]; then
+        unread "what the command brought holds no units for ${account}"
+      fi
+    fi
+    as=(runuser -u "${account}" -- env)
+    # Run as the account it reads, it has no runuser to call, nor needs one.
+    if [[ ${me} == "${uid}" ]]; then
+      as=(env)
+    elif [[ ${me} != 0 ]]; then
+      unread "it runs as another account than ${account}, so it can't read its units"
+    fi
+    as+=("XDG_RUNTIME_DIR=${runtime}/${uid}" "DBUS_SESSION_BUS_ADDRESS=unix:path=${runtime}/${uid}/bus")
     budget
     answer=0
     timeout -k 2 "${left}" "${as[@]}" sd-switch --user --dry-run --old-units "${olds}" \
-      --new-units "${new}/home-files/.config/systemd/user" > "${said}" 2>&1 || answer=$?
+      --new-units "${news}" > "${said}" 2>&1 || answer=$?
     if ((answer != 0)); then
       last=$(tail -1 "${said}")
       unread "its dry run for ${account} ended ${answer}: ${last}"

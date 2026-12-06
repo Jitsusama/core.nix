@@ -55,11 +55,16 @@ shift
 exec "\$@"
 EOF
 # systemctl says a unit's slice, by its manager, from the test's slices
-# file, and is asked nothing else.
+# file, and whether a system unit is active, by the test's active file,
+# and is asked nothing else.
 cat > "${work}/bin/systemctl" << EOF
 #!${BASH}
 manager=system
 if [ "\$1" = --user ]; then manager=user; shift; fi
+if [ "\$manager \$1 \$2 \$3" = "system is-active --quiet --" ]; then
+  grep -qx "\$4" ${work}/active
+  exit
+fi
 [ "\$1 \$2 \$3 \$4 \$5" = "show -p Slice --value --" ] || { echo "systemctl: asked \$*" >&2; exit 3; }
 [ ! -e ${work}/systemctl-fails ] || exit 1
 grep "^\${manager} \$6 " ${work}/slices | cut -d' ' -f3 || true
@@ -69,10 +74,18 @@ cat > "${work}/bin/systemd-cat" << EOF
 shift 2
 "\$@" >> ${journal}
 EOF
+# id says each account's id, and its own as the test's me file says, root
+# unless it's there.
 cat > "${work}/bin/id" << EOF
 #!${BASH}
-case "\$2" in someone) echo 1000 ;; some-one) echo 1001 ;; *) exit 1 ;; esac
+case "\$2" in
+  someone) echo 1000 ;;
+  some-one) echo 1001 ;;
+  '') cat ${work}/me 2> /dev/null || echo 0 ;;
+  *) exit 1 ;;
+esac
 EOF
+: > "${work}/active"
 # loginctl lists the test's sessions file, a line a session as "ID CLASS
 # TYPE REMOTE LOCKED [STATE [ACTIVE [UID]]]", its account 1000 unless
 # it says, and the ids in listed-only, and
@@ -698,6 +711,87 @@ said=$(UPDATE_TO_MAIN_SYSTEM=${work}/nowhere UPDATE_TO_MAIN_RUNTIME=${work}/run 
   UPDATE_TO_MAIN_CURRENT=${work}/current UPDATE_TO_MAIN_CACHE=${work}/cache \
   "${work}/while-here" "${settings}" 2>&1) || answer=$?
 [[ ${answer} == 0 && ${said} == *"no system was named"* ]] || fail "with a system that isn't there, it let the switch go: ${said}"
+
+# A system not here yet is read from the units its command brought: a
+# changed active system unit restarts unless marked not to, a dropped
+# active one stops; the account's half is the dry run to the units
+# brought, as the account where it runs as it. Not whole waits, as does
+# an account it runs as another of.
+old_units=${work}/old/etc/systemd/system
+printf '[Service]\nExecStart=/a/polkit\n' > "${old_units}/polkit.service"
+printf '[Service]\nExecStart=/a/niri\n' > "${old_units}/niri.service"
+printf '[Service]\nExecStart=/a/waybar\n' > "${old_units}/waybar-top.service"
+printf 'polkit.service\nniri.service\nwaybar-top.service\n' > "${work}/active"
+: > "${work}/user-said"
+touch "${work}/run/1000/bus"
+# Old's units with polkit changed and the account on a new generation.
+brought() {
+  count=$((count + 1))
+  units=${work}/units-${count}
+  mkdir -p "${units}/accounts/someone"
+  cp -r "${old_units}" "${units}/system"
+  printf '[Service]\nExecStart=/b/polkit\n' > "${units}/system/polkit.service"
+  printf 'ExecStart=%s/x-hm-setup-env %s/bbbb%s-home-manager-generation\n' "${store}" "${store}" \
+    "${count}" > "${units}/system/home-manager-someone.service"
+  touch "${units}/whole"
+}
+elsewhere() {
+  answer=0
+  said=$(UPDATE_TO_MAIN_SYSTEM=${work}/elsewhere-${count} UPDATE_TO_MAIN_UNITS=${units} \
+    UPDATE_TO_MAIN_RUNTIME=${work}/run UPDATE_TO_MAIN_CURRENT=${work}/current \
+    UPDATE_TO_MAIN_CACHE=${work}/cache UPDATE_TO_MAIN_STORE=${store} \
+    UPDATE_TO_MAIN_KEEPS=${keeps} UPDATE_TO_MAIN_WITHIN=${within} \
+    "${work}/while-here" "${settings}" 2>&1) || answer=$?
+}
+brought
+: > "${asked}"
+elsewhere
+[[ ${answer} == 1 ]] || fail "units brought restarting only polkit.service waited: ${said}"
+! grep -q switch-to-configuration "${asked}" || fail "units brought, it ran switch-to-configuration"
+grep -q -- "--new-units ${units}/accounts/someone" "${asked}" \
+  || fail "units brought, it didn't read the account's half to them: $(< "${asked}")"
+grep -q "would stop or restart only polkit.service, none it spares" "${journal}" \
+  || fail "units brought, the journal didn't say polkit.service alone: $(< "${journal}")"
+brought
+printf '[Service]\nExecStart=/b/niri\n' > "${units}/system/niri.service"
+elsewhere
+[[ ${answer} == 0 && ${said} == *"niri.service"* ]] \
+  || fail "units brought changing niri.service, which is active, went: ${said}"
+brought
+printf '[Unit]\nX-RestartIfChanged=false\n[Service]\nExecStart=/b/niri\n' \
+  > "${units}/system/niri.service"
+elsewhere
+[[ ${answer} == 1 ]] || fail "units brought changing niri.service, marked not to restart, waited: ${said}"
+brought
+printf '[Service]\nExecStart=/b/niri\n' > "${units}/system/niri.service"
+printf 'polkit.service\n' > "${work}/active"
+elsewhere
+[[ ${answer} == 1 ]] || fail "units brought changing niri.service, which isn't active, waited: ${said}"
+printf 'polkit.service\nniri.service\nwaybar-top.service\n' > "${work}/active"
+brought
+rm "${units}/system/waybar-top.service"
+elsewhere
+[[ ${answer} == 0 && ${said} == *"waybar-top.service"* ]] \
+  || fail "units brought dropping waybar-top.service, which is active, went: ${said}"
+brought
+rm "${units}/whole"
+elsewhere
+[[ ${answer} == 0 && ${said} == *"isn't whole"* ]] || fail "units brought cut short didn't wait: ${said}"
+brought
+echo 1000 > "${work}/me"
+: > "${asked}"
+elsewhere
+[[ ${answer} == 1 ]] || fail "run as the account, units brought restarting only polkit.service waited: ${said}"
+if grep -q runuser "${asked}"; then
+  fail "run as the account, it called runuser: $(< "${asked}")"
+fi
+grep -q "sd-switch --user --dry-run" "${asked}" || fail "run as the account, it didn't read its half"
+brought
+echo 1001 > "${work}/me"
+elsewhere
+[[ ${answer} == 0 && ${said} == *"runs as another account than someone"* ]] \
+  || fail "run as another account, it didn't wait: ${said}"
+rm "${work}/me"
 
 if ((failures > 0)); then
   echo "${failures} failed"
