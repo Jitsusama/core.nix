@@ -498,6 +498,16 @@ body {
   stroke: var(--muted);
 }
 
+/* A split is what a cell says of itself, where a making is the node's
+   own knowledge, so its line is the making's in long dashes: the same
+   ink and weight, told apart by its run, and from quiet talk's short
+   dashes by its length and its straightness. */
+.m-cord.m-made.m-split,
+.m-hypha.m-made.m-split {
+  stroke-dasharray: 11 5;
+  stroke-linecap: butt;
+}
+
 /* Cross-hyphae are the web under the network: what's shared, drawn as
    a run of round dots, a texture no other line has, so sharing is never
    read as talk or as hanging from. A repository's are sea glass, a
