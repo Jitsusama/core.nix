@@ -14,6 +14,7 @@ mod floor;
 mod linking;
 mod needing;
 mod owning;
+mod passing;
 mod proving;
 mod rooting;
 mod signing;
@@ -210,6 +211,7 @@ fn stood() -> Stood {
         }),
         busy: Arc::default(),
         taking: taking_already(),
+        proved: passed::Proved::default(),
     };
     Stood {
         dir,

@@ -5009,6 +5009,42 @@ impl<S: Store> End<S> {
         }
     }
 
+    /// How a take of a build of `kind`, numbered `ask`, is refused an
+    /// end weighed as a worker is, or nothing where it isn't refused
+    /// here: a build of mycelium from a sibling room the key its link
+    /// came in by proved ([`Self::hears_a_keyed_sibling`]), which is
+    /// judged as it's handed to this machine's node
+    /// ([`Self::take_build`]), which takes it by its own key and
+    /// floor. A sibling room no key proved is told so, since its link
+    /// may be let in by a key another time; one a key proved asked a
+    /// harness, which no room passes on ([`crate::take::passed`]); and
+    /// any other is refused as all else it asks is
+    /// ([`Self::refused`]).
+    fn build_refused(&self, ask: u64, kind: crate::take::Kind) -> Option<Refused> {
+        if kind == crate::take::Kind::Mycelium && self.hears_a_keyed_sibling() {
+            return None;
+        }
+        if self.worker || !self.homed.keeps_few() {
+            return Some(self.refused(ask, "takes no build for"));
+        }
+        let (here, room) = (&self.here, &self.other);
+        let why = if self.proven {
+            format!(
+                "{here} takes no harness for {room}, a room beside it: a room passes on only \
+                 a build of mycelium it proved"
+            )
+        } else {
+            format!(
+                "{here} takes no build for {room}: no key this link came in by proved it is \
+                 {room}"
+            )
+        };
+        Some(Refused::Answered(Box::new(Frame::Started {
+            ask,
+            reply: Err(why),
+        })))
+    }
+
     /// How a start numbered `ask` is refused an end weighed as a worker
     /// is: a sibling room nothing proved is told that, since its link
     /// may be let in by a key, or dialled from here, another time, and
@@ -5050,7 +5086,7 @@ impl<S: Store> End<S> {
             Frame::Start { ask, .. } => Some(self.start_refused(*ask)),
             Frame::Steer { ask, .. } => Some(self.refused(*ask, "takes no steers from")),
             Frame::Update { ask } => Some(self.refused(*ask, "updates nothing for")),
-            Frame::Take { ask, .. } => Some(self.refused(*ask, "takes no build for")),
+            Frame::Take { ask, kind, .. } => self.build_refused(*ask, *kind),
             Frame::Carry { ask, .. } => Some(self.refused(*ask, "carries nothing for")),
             Frame::End { ask, by, .. } => self.end_refused(*ask, by),
             // A worker's ask for a quest is judged as it's answered
@@ -6595,6 +6631,17 @@ impl<S: Store> End<S> {
     /// they change where they spoke against it ([`reached::Unheld`]).
     const fn hears_a_proven_sibling(&self) -> bool {
         !self.worker && self.homed.keeps_few() && self.proved()
+    }
+
+    /// Whether the other end is a sibling room the key its link came
+    /// in by proved ([`Self::proven`]): what a build of mycelium is
+    /// taken from ([`Self::build_refused`]). A take has a new build
+    /// run here, so it goes by the key alone and not by this node's
+    /// dial of a line of its SSH file, which proves a place and no
+    /// name ([`Self::hears_a_proven_sibling`]); a take crosses only
+    /// from the end that dialled, so no end sends one that way.
+    const fn hears_a_keyed_sibling(&self) -> bool {
+        self.proven && self.hears_a_proven_sibling()
     }
 
     /// Why the other end is asked no lend, where it isn't: a lend
@@ -34943,9 +34990,9 @@ mod tests {
 
     /// What skiff answers a sibling whose start its node answered as
     /// `handed_on` says and [`all_else_a_worker_asks`]: its run
-    /// refused as one that names no quest, all else as a worker's
-    /// is.
-    fn the_start_alone(handed_on: &Reply) -> BTreeMap<u64, Reply> {
+    /// refused as one that names no quest, the harness it asks skiff
+    /// to take as `no_harness` says, all else as a worker's is.
+    fn the_start_alone(handed_on: &Reply, no_harness: &str) -> BTreeMap<u64, Reply> {
         let refused = |does: &str| Err(format!("skiff {does} a worker"));
         BTreeMap::from([
             (1, handed_on.clone()),
@@ -34957,8 +35004,116 @@ mod tests {
             ),
             (5, refused("carries nothing for")),
             (6, refused("ends nothing for")),
-            (7, refused("takes no build for")),
+            (7, Err(no_harness.to_owned())),
         ])
+    }
+
+    /// What skiff, a room, answers a harness tern, a room a key
+    /// proved to it, asks it to take.
+    const NO_HARNESS_PASSED: &str = "skiff takes no harness for tern, a room beside it: a room \
+                                     passes on only a build of mycelium it proved";
+
+    /// What skiff, a room, answers `take`, which tern asks it as 2
+    /// after its start as [`a_room_asked`] tells, and the take skiff's
+    /// node was asked, if it was asked one.
+    async fn a_take_asked_of_a_room(
+        membership: impl Membership + 'static,
+        shaped: impl FnOnce(Connection) -> Connection + Send + 'static,
+        declaring: (bool, bool),
+        (from, kind): (&str, crate::take::Kind),
+    ) -> (Reply, Option<crate::wire::Request>) {
+        let take = Frame::Take {
+            ask: 2,
+            from: from.to_owned(),
+            kind,
+            path: a_build().into(),
+        };
+        let (mut answers, heard) = a_room_heard(membership, shaped, declaring, vec![take]).await;
+        let taken = heard
+            .into_iter()
+            .find(|request| matches!(request, crate::wire::Request::Take { .. }));
+        (answers.remove(&2).expect("its take is answered"), taken)
+    }
+
+    // KP0L6A f2a0be79, Toward (1), on Joel's "a mycelial network that
+    // is self supporting and growing" (5 December 2026): a room took a
+    // build only from the machine that made it, so with home out of
+    // reach a build one room had proved reached no room beside it:
+    // every take a room asks was refused as a worker's. A sibling
+    // a key proved is let the one take its node judges by its own
+    // key and floor, a build of mycelium, asked of that sibling's own
+    // node.
+    #[tokio::test]
+    async fn a_room_hands_its_node_a_build_of_mycelium_only_from_a_sibling_a_key_proved() {
+        use crate::take::Kind::{Harness, Mycelium};
+        let proven = || Proven {
+            by: member("skiff"),
+            far: "tern".to_owned(),
+        };
+        let handed_on: Reply = Err("it starts nothing".to_owned());
+        let to_the_node = Some(crate::wire::Request::Take {
+            machine: "skiff".to_owned(),
+            kind: Mycelium,
+            path: a_build().into(),
+            from: Some("tern".to_owned()),
+        });
+        let tern = ("tern", Mycelium);
+
+        let (reply, taken) = a_take_asked_of_a_room(proven(), |end| end, (true, false), tern).await;
+        assert_eq!(reply, handed_on, "answered by skiff's node");
+        assert_eq!(taken, to_the_node, "as asked by the room a key proved");
+
+        // A take has a new build run here, so it goes by the key
+        // alone: the sibling this node dialled over a line of its SSH
+        // file, which proves a place and no name, is taken nothing
+        // from, whatever gates that end answers its workers by and
+        // whatever it asks. No end sends a take that way: a take
+        // crosses only from the end that dialled.
+        let a_thirds = "skiff takes a build only from the machine whose node was asked it, and \
+                        tern handed on one asked of wren's";
+        let unproven = "skiff takes no build for tern: no key this link came in by proved it \
+                        is tern";
+        for gates in [false, true] {
+            for asked in [tern, ("tern", Harness), ("wren", Mycelium)] {
+                let (reply, taken) = a_take_asked_of_a_room(
+                    member("skiff"),
+                    dialled_by_a_line,
+                    (true, gates),
+                    asked,
+                )
+                .await;
+                assert_eq!((reply, taken), (Err(unproven.to_owned()), None));
+            }
+        }
+        // A lasting machine that line reached is no sibling, and no
+        // key proved it.
+        let (reply, taken) =
+            a_take_asked_of_a_room(member("skiff"), dialled_by_a_line, (false, false), tern).await;
+        let unkeyed = "skiff takes a build only when asked over a link its key proved, which \
+                       this one isn't";
+        assert_eq!((reply, taken), (Err(unkeyed.to_owned()), None));
+
+        // A sibling nothing proved is told the same, and a worker by
+        // its way in takes nothing, as before.
+        let (reply, taken) =
+            a_take_asked_of_a_room(member("skiff"), |end| end, (true, false), tern).await;
+        assert_eq!((reply, taken), (Err(unproven.to_owned()), None));
+        let borrowed = |end| Connection {
+            worker: true,
+            ..end
+        };
+        let (reply, taken) = a_take_asked_of_a_room(proven(), borrowed, (true, false), tern).await;
+        let a_workers = "skiff takes no build for a worker";
+        assert_eq!((reply, taken), (Err(a_workers.to_owned()), None));
+
+        // A proven sibling passes on no harness, nor a build asked of
+        // a third machine's node.
+        let (reply, taken) =
+            a_take_asked_of_a_room(proven(), |end| end, (true, false), ("tern", Harness)).await;
+        assert_eq!((reply, taken), (Err(NO_HARNESS_PASSED.to_owned()), None));
+        let (reply, taken) =
+            a_take_asked_of_a_room(proven(), |end| end, (true, false), ("wren", Mycelium)).await;
+        assert_eq!((reply, taken), (Err(a_thirds.to_owned()), None));
     }
 
     /// A quest kestrel, which made skiff, said tern was given too.
@@ -35789,7 +35944,7 @@ mod tests {
             a_room_asked(proven(), |end| end, (true, false), all_else_a_worker_asks()).await;
         assert_eq!(
             answers,
-            the_start_alone(&handed_on),
+            the_start_alone(&handed_on, NO_HARNESS_PASSED),
             "all but a proven sibling's start is refused, its run for naming no quest"
         );
         assert!(relayed.is_some(), "and skiff's node is asked its start");
@@ -35838,7 +35993,11 @@ mod tests {
         .await;
         assert_eq!(
             answers,
-            the_start_alone(&handed_on),
+            // A take goes by the key alone, which a line is none.
+            the_start_alone(
+                &handed_on,
+                "skiff takes no build for tern: no key this link came in by proved it is tern"
+            ),
             "all but the start of a sibling dialled so is refused, its run for no quest"
         );
         assert!(relayed.is_some(), "and skiff's node is asked its start");

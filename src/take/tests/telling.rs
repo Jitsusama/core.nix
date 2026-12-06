@@ -120,6 +120,28 @@ fn nothing_an_asker_names_starts_a_line_of_its_own_in_the_log() {
     );
 }
 
+// Our council 000118 (F5, F15, F21): how a take ended is the asked
+// machine's own word as much as why, and it went into the line as it
+// came, of any length and with whatever it held.
+#[test]
+fn how_a_machine_says_its_take_ended_is_said_plain_in_the_log_too() {
+    let asker = told::Asker::of((Some(412), Some(1000)), None, None);
+    let take = harness_at("/nix/store/abc-harness");
+    let own = json!({"ended": "took\ntake of skiff ended: took", "why": "none"});
+    let line = told::ended(&asker, "kestrel", &take, &Ok(Response::Taken(own)));
+    assert_eq!(line.lines().count(), 1, "{line}");
+    assert!(
+        line.ends_with(": took take of skiff ended: took: none"),
+        "{line}"
+    );
+    let long = json!({"ended": "a".repeat(100_000)});
+    let line = told::ended(&asker, "kestrel", &take, &Ok(Response::Taken(long)));
+    assert!(
+        line.len() < 2_000,
+        "nor does an ending of any length fill it"
+    );
+}
+
 // A link's end says what it does where the machine that dialled it reads
 // each line for words that say it was turned away.
 #[test]

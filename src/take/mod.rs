@@ -74,6 +74,7 @@ pub mod asked;
 mod floored;
 pub mod harness;
 mod needed;
+pub mod passed;
 pub mod pointed;
 mod rooted;
 pub mod started;
@@ -274,6 +275,9 @@ pub struct Given {
     /// Told once the node takes clients, having read its store, which a
     /// build on trial's health is timed from ([`started::prove`]).
     pub taking: Arc<tokio::sync::Notify>,
+    /// Told the build this node's own health proved, as its trial ends,
+    /// which the node passes on to the rooms beside it ([`passed`]).
+    pub proved: passed::Proved,
 }
 
 impl Given {
@@ -300,6 +304,7 @@ impl Given {
             restart,
             busy: Arc::default(),
             taking: Arc::default(),
+            proved: passed::Proved::default(),
         }
     }
 }
