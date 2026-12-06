@@ -170,9 +170,17 @@ fn a_lock_naming_no_hash_needs_a_round_whatever_nix_gives() {
     }
 }
 
-/// What `nix flake prefetch --json github:Jitsusama/mycelium/6969538b…`
-/// printed on 6 December at 02:01Z, nix 2.35.6, whole and as it was.
-const CAPTURED: &str = r#"{"hash":"sha256-FYvZPSFf0dmiifg9jk9diufgXNa08FAfMWAqzoMEKz0=","locked":{"lastModified":1796509677,"owner":"Jitsusama","repo":"mycelium","rev":"6969538b9e08fc8ddd5cd9839f6b98756fe88ec5","type":"github"},"original":{"owner":"Jitsusama","repo":"mycelium","rev":"6969538b9e08fc8ddd5cd9839f6b98756fe88ec5","type":"github"},"storePath":"/nix/store/w11valb8fix60v5hmb2c1anq42l220r5-source"}"#;
+/// What `nix flake prefetch --json` printed for mycelium at 6969538b on
+/// 6 December at 02:01Z, nix 2.35.6: its one line, whole and as it was,
+/// cut here only to keep to the width.
+const CAPTURED: &str = concat!(
+    r#"{"hash":"sha256-FYvZPSFf0dmiifg9jk9diufgXNa08FAfMWAqzoMEKz0=","#,
+    r#""locked":{"lastModified":1796509677,"owner":"Jitsusama","repo":"mycelium","#,
+    r#""rev":"6969538b9e08fc8ddd5cd9839f6b98756fe88ec5","type":"github"},"#,
+    r#""original":{"owner":"Jitsusama","repo":"mycelium","#,
+    r#""rev":"6969538b9e08fc8ddd5cd9839f6b98756fe88ec5","type":"github"},"#,
+    r#""storePath":"/nix/store/w11valb8fix60v5hmb2c1anq42l220r5-source"}"#,
+);
 
 // The lock `ready` turned down on 5 December, held to what Nix said of
 // its commit, not to a copy of its shape: the lock's hash and time are
