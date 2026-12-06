@@ -333,6 +333,37 @@ fn a_manifest_git_takes_for_binary_is_still_a_crate() {
     }
 }
 
+// One match that reads vouches for no other. Each must name a
+// manifest at the commit asked, on a line that is a number: a
+// stretch this can't read, joined to the next match's name, read
+// as a crate of that name and lost the two it held. So each row
+// here, with a match that reads after it, is no reading: a line
+// with no NUL, another commit's name, one this commit's only
+// begins, a line that is a word or nothing, and two files named
+// nearly as a manifest is.
+#[test]
+fn a_match_that_names_no_manifest_at_the_commit_asked_is_no_reading() {
+    let odd = [
+        "Binary file abc:a/Cargo.toml matches\n",
+        "c:a/Cargo.toml\x001\x00[package]\n",
+        "abcd:a/Cargo.toml\x001\x00[package]\n",
+        "abc:a/Cargo.toml\x00one\x00[package]\n",
+        "abc:a/Cargo.toml\x00\x00[package]\n",
+        "abc:a/cargo.toml\x001\x00[package]\n",
+        "abc:e/NotCargo.toml\x001\x00[package]\n",
+    ];
+    for odd in odd {
+        let said = format!("{odd}abc:b/Cargo.toml\x001\x00[package]\n");
+        let answered = Crates::answered("abc", Some(0), said.as_bytes(), b"");
+        let told = answered.err().unwrap_or_default();
+        assert!(
+            told.contains("crates at abc: ") && told.contains("is no manifest's at that commit"),
+            "a search whose match {odd:?} names no manifest at the commit asked was taken \
+             as read, or refused in words that don't say so: {told:?}"
+        );
+    }
+}
+
 /// How a search ended, what it said, what it complained of, and
 /// what its refusal says of why, or nothing where it is a
 /// reading.
@@ -343,39 +374,14 @@ type Search<'a> = (Option<i32>, &'a [u8], &'a [u8], Option<&'a str>);
 // the search ended, an ending no search that read every manifest
 // has, however quiet, and a search that says it matched in
 // words that name no manifest, as git's answer in a shape this
-// can't read is no tree without crates. One match that reads
-// vouches for no other: each must name a manifest at the
-// commit asked, on a line that is a number, or a stretch this
-// can't read, joined to the next match's name, read as a crate
-// of that name and lost the two it held. The refusal names the
+// can't read is no tree without crates. The refusal names the
 // commit and says why: git's own words, or how the search ended
 // where it said none, as one a signal ended does.
 #[test]
 fn a_search_that_complained_or_ended_strangely_is_no_reading() {
     let said = b"abc:a/Cargo.toml\x001\x00[package]\n";
     let unread = b"warning: a manifest couldn't be read\n";
-    let odd = "is no manifest's at that commit";
-    let glued = b"Binary file abc:a/Cargo.toml matches\nabc:b/Cargo.toml\x001\x00[package]\n";
-    let rows: [Search; 12] = [
-        (Some(0), glued, b"", Some(odd)),
-        (
-            Some(0),
-            b"c:a/Cargo.toml\x001\x00[package]\n",
-            b"",
-            Some(odd),
-        ),
-        (
-            Some(0),
-            b"abc:a/Cargo.toml\x00one\x00[package]\n",
-            b"",
-            Some(odd),
-        ),
-        (
-            Some(0),
-            b"abc:a/cargo.toml\x001\x00[package]\n",
-            b"",
-            Some(odd),
-        ),
+    let rows: [Search; 8] = [
         (Some(0), said, b"", None),
         (Some(1), b"", b"\n", None),
         (Some(0), said, unread, Some("a manifest couldn't be read")),
