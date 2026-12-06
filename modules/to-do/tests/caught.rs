@@ -17,7 +17,9 @@ use serde_json::{Value, json};
     reason = "these read the daemon's socket alone, and never its verdicts"
 )]
 mod common;
+mod watching;
 use common::{command, written};
+use watching::{take, told};
 
 /// The daemon over `dir`, serving its socket, told the receptors keep
 /// their items in `dir`'s `receptors`.
@@ -33,39 +35,12 @@ fn served(dir: PathBuf) -> Daemon {
     Daemon::start(&mut command, socket, dir)
 }
 
-/// Takes in one line a watch is told: its records, those that changed
-/// and the keys gone.
-fn take(held: &mut BTreeMap<String, Value>, said: &Value) {
-    for record in said["records"]
-        .as_array()
-        .or_else(|| said["changed"].as_array())
-        .into_iter()
-        .flatten()
-    {
-        held.insert(record["key"].as_str().unwrap().to_owned(), record.clone());
-    }
-    for key in said["gone"].as_array().into_iter().flatten() {
-        held.remove(key.as_str().unwrap());
-    }
-}
-
 /// A watch on `daemon`, and what it was told as it began.
 fn watching(daemon: &Daemon) -> (Client, BTreeMap<String, Value>) {
     let mut client = daemon.client();
     let mut held = BTreeMap::new();
     take(&mut held, &client.ask(&json!({"id": 1, "ask": "watch"})));
     (client, held)
-}
-
-/// Takes in what the watch is told until `wanted` holds of it.
-fn told(
-    client: &mut Client,
-    held: &mut BTreeMap<String, Value>,
-    wanted: impl Fn(&BTreeMap<String, Value>) -> bool,
-) {
-    while !wanted(held) {
-        take(held, &client.heard());
-    }
 }
 
 /// How the daemon's health says its reading of the receptors' folder
