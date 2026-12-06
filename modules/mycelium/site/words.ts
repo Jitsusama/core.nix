@@ -154,9 +154,11 @@ export const money = (usd: number | null | undefined): string =>
 export const spentBy = (s: Cell): number => s.usage?.cost_today || 0;
 
 /**
- * What follows a sum of what cells spent wherever one is said in words:
- * it is the sessions' own count, which runs well over the bill on a busy
- * day, so no line says a figure a reader would take for the bill.
+ * What follows a sum of what cells spent wherever one is said in a line
+ * of words: it is the sessions' own count, which can run well over the
+ * bill, so no line says a figure a reader would take for the bill. The
+ * rows of the Spent Today fold say bare figures under its heading, which
+ * says it for them.
  */
 export const AT_LIST = "at list prices";
 

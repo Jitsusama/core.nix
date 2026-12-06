@@ -15,7 +15,8 @@
 // by what changes for one reason as it is rewritten in TypeScript on the
 // kit (modules/mycelium/site/README.md says what remains). What each key
 // asks is decided in keys.ts, which network grows out of which in
-// lineage.ts, what each thing is in words in words.ts, what each cell is
+// lineage.ts, what each thing is in words in words.ts, how networks are
+// told apart in labels.ts, what each cell is
 // called and where one in no network gathers in names.ts, the tree beside the
 // map, its rows and their walk, in outline.ts, how a time is said in
 // when.ts, how each thing stands and why in health.ts, what each is doing
@@ -685,7 +686,7 @@ import {
       s.loose = loose.get(group.key);
       s.loose.cells.push(s);
     }
-    // No two networks read alike (words.ts), nor on the map, where a name
+    // No two networks read alike (labels.ts), nor on the map, where a name
     // is clipped and what told it apart could be cut off, nor like a group
     // of cells in no network drawn beside them.
     const named = [...hubs.values()].map(({ key, name, carries }) => ({ key, name, carries }));

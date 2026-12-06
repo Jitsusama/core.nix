@@ -77,12 +77,14 @@ Answer in words, short, worst first, the way the person would scan it:
 
 Asked what's costing most, name the few sessions with the highest
 `usage.cost_today`, in dollars, with the networks they work in. It is each
-session's own count at the list price of every call, which runs over the
-bill: say "at list prices" with any figure, and never give one as the
-bill. A session can join several networks, so a sum by network counts it
-more than once: say so if you give one. For the bill, today's included,
-and for spend over days or weeks, or by model or budget, the spend-watch
-skill is the source.
+session's own count at the list price of every call, which can run well
+over the bill: say "at list prices" with any figure, and never give one as
+the bill. A session can join several networks, so a sum by network counts
+it more than once: say so if you give one. For what was billed, and for
+spend over days or weeks, or by model or budget, the spend-watch skill is
+the source: its reports say which of its figures are the bill, which an
+estimate where the bill hasn't come, as for today, and which list prices
+where it has no bill.
 
 A few lines answer "what's it doing?"; one network or one cell gets a few
 more. Name networks by title or short name and cells by title, never by a
