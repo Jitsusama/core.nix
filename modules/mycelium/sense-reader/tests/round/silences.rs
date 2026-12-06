@@ -198,10 +198,11 @@ fn a_mycelium_stopped_at_its_time_is_no_node_starting_whatever_it_said() {
     let said = "mycelium: no node answers at /run/work.sock: refused";
     fs::write(machine.at("fails-wants-work"), format!("1 {said}")).expect("what it says");
     fs::write(machine.at("hangs-wants-work"), "").expect("and then it never ends");
-    // Only the mycelium that never ends is asked in this round, so a
-    // short patience can stop nothing that a loaded machine merely
-    // slowed.
-    machine.asking = Duration::from_millis(300);
+    // Three seconds, since the stand-in must have said its words
+    // before its time is up, and a loaded machine starts a shell
+    // late. Only the mycelium that never ends is asked in this round,
+    // so nothing else waits them out.
+    machine.asking = Duration::from_secs(3);
 
     let (outcome, notes) = machine.round(&["work"], 1000);
 
