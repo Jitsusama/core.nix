@@ -23,13 +23,15 @@
 //!
 //! A direct message's is never granted, one person's or a group's.
 //! Which conversations are direct is Slack's to say and never read from
-//! an id's letters: by the lists `client.counts` gives each round of the
-//! person's channels and direct messages, and, for a conversation in
-//! neither, by `conversations.info`, asked once and kept while the unit
-//! is wanted. A conversation Slack says is direct is asked nothing of,
-//! one it won't say the sort of is read as no channel, and of a direct
-//! message that waits on the person a cell is told only that one more
-//! waits.
+//! an id's letters, and a conversation is read as a channel only on
+//! Slack's own word that it is one: `conversations.info`, asked once
+//! before anything of it is read and kept while a unit names it or a
+//! message waits in it (`sorts.rs`). The list `client.counts` gives
+//! each round of the person's direct messages only ever shuts one, and
+//! the list it files a conversation in opens none. A conversation Slack
+//! says is direct is asked nothing of, one it won't say the sort of is
+//! read as no channel, and of a message that waits on the person in
+//! either a cell is told only that one more waits.
 //!
 //! Only stamps, counts and ids leave: each is read from Slack's answer
 //! by its own letters and dropped where it isn't of them, so no text, no
@@ -42,7 +44,9 @@
 //! Slack is asked of no more than [`MOST_A_ROUND`] units a round, each
 //! round taking up where the last left off, so however many units cells
 //! want, they cost Slack a dozen reads a minute, and one more, once, for
-//! each conversation its lists don't hold. They are asked through a
+//! each conversation, to say what it is; one it won't say that of is
+//! asked again two hours of rounds on, whichever units name it by then.
+//! They are asked through a
 //! `Slack` of their own, so a wait Slack asks for while reading for
 //! cells quiets only that, and the person's own unreads are read on. A
 //! unit Slack won't read with the sign-in rests [`RESTS_UNREAD`] rounds
@@ -51,10 +55,12 @@
 //! stops a round, by refusing the sign-in, asking to be left alone,
 //! failing or not answering, nothing is asked for cells for
 //! [`RESTS_STOPPED`] rounds. The unit a round stopped at is asked first
-//! in the next, and passed over once it has stopped two, so one Slack
-//! answers badly doesn't keep the rest from their turns. What waits on
-//! the person is counted from what the round already read and costs
-//! none. With nothing wanted, Slack is asked nothing. It only ever
+//! in the next, and passed over once it has stopped two, to rest as one
+//! Slack won't read, so one Slack answers badly doesn't keep the rest
+//! from their turns. What waits on the person is counted from what the
+//! round already read, and costs Slack one ask of what a conversation
+//! is, a round at most, for the newest message waiting where that isn't
+//! known yet. With nothing wanted, Slack is asked nothing. It only ever
 //! reads: `conversations.history`, `conversations.replies` and
 //! `conversations.info`.
 //!
@@ -68,8 +74,11 @@
 //! answers again; and the node's own reason where it didn't say what is
 //! wanted or take what was found. Each round also answers how it went
 //! ([`Went`]), which the receptor says, so a daemon that reads nothing
-//! it was asked to shows failing on the node's networks.
+//! it was asked to, Slack refusing every unit of it, shows failing on
+//! the node's networks.
 
+mod round;
+mod sorts;
 mod unit;
 mod waits;
 
@@ -88,6 +97,8 @@ use crate::unreads::Said;
 use crate::unreads::State;
 use crate::{Account, Slack, refuses_the_sign_in};
 
+pub use round::Round;
+pub use sorts::{RESTS_UNSAID, Sorts};
 pub use unit::{Listed, Sort, Wanted, is_id, is_stamp, newest, sort_of, thread, wanted};
 pub use waits::{HELD_ROUNDS, Waits};
 
@@ -118,6 +129,10 @@ const FORGETS_AFTER: u32 = 20;
 /// was found: either is a word to its socket, answered in milliseconds,
 /// so one that takes this long is hung, and the daemon's round goes on.
 const PATIENCE: Duration = Duration::from_secs(10);
+
+/// What is said with a node's refusal, of where to look first.
+const STARTS_AGAIN: &str = "A node reads the machine's table of senses only as it starts, so \
+                            where that table changed since, the node must start again";
 
 /// The longest word mycelium takes as a part a table of senses lists,
 /// which the workspace's is.
@@ -166,50 +181,6 @@ fn short(said: &Value) -> Option<Short> {
     )
 }
 
-/// How the rounds of sensing stand, in counts that hold from one round
-/// to the next whichever units a round asked of.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Round {
-    /// The units the node's cells want of Slack.
-    pub wanted: usize,
-    /// Those of them nothing here reads: of another workspace, of no
-    /// shape a unit of Slack has, of a direct message, or of what waits
-    /// on somebody else.
-    pub unread: usize,
-    /// Those of them Slack wouldn't read with the sign-in when last
-    /// asked, or that held nothing.
-    pub refused: usize,
-}
-
-impl Round {
-    /// The rounds in a line for the journal: counts alone.
-    pub fn line(&self) -> String {
-        if self.wanted == 0 {
-            return "<5>cells sense no unit of Slack, so it is asked nothing for them".to_owned();
-        }
-        let short: Vec<String> = [
-            (self.unread, "of no unit read here"),
-            (self.refused, "Slack wouldn't read with this sign-in"),
-        ]
-        .into_iter()
-        .filter(|(count, _)| *count > 0)
-        .map(|(count, what)| format!("{count} {what}"))
-        .collect();
-        let wanted = match self.wanted {
-            1 => "1 unit".to_owned(),
-            wanted => format!("{wanted} units"),
-        };
-        if short.is_empty() {
-            format!("<5>cells sense {wanted} of Slack, read for the node as they change")
-        } else {
-            format!(
-                "<5>cells sense {wanted} of Slack: {}, the rest read for the node as they change",
-                short.join(", ")
-            )
-        }
-    }
-}
-
 /// How one round of reading for cells went, which the receptor says.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Went {
@@ -221,8 +192,9 @@ pub enum Went {
     Read,
     /// Nothing wanted of Slack was read, or what was read wasn't taken:
     /// the sign-in is of another workspace, the node didn't say what is
-    /// wanted or take what was found, or Slack stopped the round or is
-    /// left alone after stopping one.
+    /// wanted or take what was found, Slack stopped the round or is
+    /// left alone after stopping one, or Slack won't read any unit of
+    /// those read here.
     Failed,
 }
 
@@ -263,9 +235,8 @@ pub struct Sense {
     stopped_at: Option<(Unit, u32)>,
     /// The rounds yet in which Slack is asked nothing, after a stop.
     resting: u32,
-    /// What sort Slack answered each conversation is that its lists
-    /// don't hold, kept while a unit of it is wanted.
-    learned: BTreeMap<String, Sort>,
+    /// What sort Slack answered each conversation is.
+    sorts: Sorts,
     /// What waits on the person, as cells are told of it.
     waits: Waits,
     told: Told,
@@ -308,7 +279,7 @@ impl Sense {
             refused: BTreeMap::new(),
             stopped_at: None,
             resting: 0,
-            learned: BTreeMap::new(),
+            sorts: Sorts::default(),
             waits: Waits::default(),
             told: Told::default(),
         })
@@ -368,41 +339,53 @@ impl Sense {
                 wanted(unit, &self.workspace, &account.user).map(|wanted| (unit.clone(), wanted))
             })
             .collect();
-        self.learned.retain(|id, _| {
-            shaped
-                .iter()
-                .any(|(_, wanted)| wanted.conversation() == Some(id.as_str()))
+        self.sorts.keep(|id| {
+            let named = |(_, wanted): &(Unit, Wanted)| wanted.conversation() == Some(id);
+            shaped.iter().any(named) || said.messages.iter().any(|message| message.channel == id)
         });
         let read = self.read_for_cells(&shaped, listed);
-        let mut lines = String::new();
-        let mut hand = |unit: &Unit, fields: Map<String, Value>| {
-            lines.push_str(&json!({"unit": unit.as_str(), "fields": fields}).to_string());
-            lines.push('\n');
-        };
-        if let Some((unit, _)) = read.iter().find(|(_, wanted)| *wanted == Wanted::Mentions) {
-            let learned = &self.learned;
-            let sort = |id: &str| listed.sort(id).or_else(|| learned.get(id).copied());
-            if let Some(fields) = self.waits.fields(said, sort) {
-                hand(unit, fields);
-            }
-        }
+        let mentions = read.iter().find(|(_, wanted)| *wanted == Wanted::Mentions);
+        let mentions = mentions.map(|(unit, _)| unit.clone());
         // Slack asked for a wait while reading for cells: it is left
         // alone until that is over, as after any stop.
         let quiet = slack.quiet().is_some();
+        let asking = !quiet && self.resting == 0;
         // Whether Slack is left alone this round though a unit wants it.
-        let mut stopped =
-            (quiet || self.resting > 0) && read.iter().any(|(_, wanted)| wanted.asks());
+        let mut stopped = !asking
+            && (read.iter().any(|(_, wanted)| wanted.asks())
+                || mentions.is_some() && self.unsorted(said, listed).is_some());
+        let mut handed = Vec::new();
         for (unit, wanted) in self.due(&read, quiet) {
             let answer = self.sensed(slack, account, &wanted, listed);
             let goes_on = self.answered(&unit, answer.as_ref().err().copied(), notes);
             if let Ok(fields) = answer {
-                hand(&unit, fields);
+                handed.push((unit, fields));
             }
             if !goes_on {
                 stopped = true;
                 break;
             }
         }
+        if let Some(unit) = mentions {
+            // Asked after the units, so one's answer is never asked for
+            // again here.
+            if asking
+                && !stopped
+                && let Some(id) = self.unsorted(said, listed)
+            {
+                stopped = !self.sorted(slack, account, &id, notes);
+            }
+            let sorts = &self.sorts;
+            if let Some(fields) = self.waits.fields(said, |id| sorts.of(id, listed)) {
+                handed.insert(0, (unit, fields));
+            }
+        }
+        let lines: String = handed
+            .into_iter()
+            .map(|(unit, fields)| {
+                json!({"unit": unit.as_str(), "fields": fields}).to_string() + "\n"
+            })
+            .collect();
         if !lines.is_empty()
             && let Err(why) = self.found(lines)
         {
@@ -413,22 +396,61 @@ impl Sense {
         self.taken_by_the_node(notes);
         // Counted after the asking, so a conversation Slack just said
         // is direct is counted as it will be from now on.
-        let read = self.read_for_cells(&shaped, listed).len();
+        let read = self.read_for_cells(&shaped, listed);
+        let at_rest = read
+            .iter()
+            .filter(|(unit, wanted)| self.rests(unit, wanted));
+        let (read, at_rest) = (read.len(), at_rest.count());
         let round = Round {
             wanted: units.len(),
             unread: units.len() - read,
-            refused: self.refused.len(),
+            refused: at_rest,
         };
         let line = round.line();
         if self.told.round.as_ref() != Some(&line) {
             say(notes, &line);
             self.told.round = Some(line);
         }
-        match (stopped, read) {
-            (true, _) => Went::Failed,
-            (false, 0) => Went::Idle,
-            (false, _) => Went::Read,
+        match (stopped, read, read - at_rest) {
+            (false, 0, _) => Went::Idle,
+            (true, _, _) | (false, _, 0) => Went::Failed,
+            (false, _, _) => Went::Read,
         }
+    }
+
+    /// Whether `unit` is at rest, Slack having refused it or said no
+    /// sort of its conversation, so that nothing of it is read for now.
+    fn rests(&self, unit: &Unit, wanted: &Wanted) -> bool {
+        self.refused.contains_key(unit)
+            || wanted.conversation().is_some_and(|id| self.sorts.rests(id))
+    }
+
+    /// The conversation Slack is to be asked the sort of so the newest
+    /// message waiting on the person can be told ([`Waits::unsorted`]).
+    fn unsorted(&self, said: &Said, listed: &Listed) -> Option<String> {
+        let sorts = &self.sorts;
+        let unsorted = self
+            .waits
+            .unsorted(said, |id| sorts.of(id, listed), |id| sorts.rests(id));
+        unsorted.map(str::to_owned)
+    }
+
+    /// Asks Slack what sort the conversation `id` is, for what waits on
+    /// the person, and answers whether the round goes on: a stop rests
+    /// the asking as a unit's does.
+    fn sorted(
+        &mut self,
+        slack: &Slack,
+        account: &Account,
+        id: &str,
+        notes: &mut dyn Write,
+    ) -> bool {
+        if self.sorts.asked(slack, account, id) == Err(Short::Stop) {
+            self.stops(notes);
+            return false;
+        }
+        self.answers(notes);
+        true
     }
 
     /// Those of `shaped`, the units of a shape read here, that are read
@@ -440,16 +462,10 @@ impl Sense {
             .filter(|(_, wanted)| {
                 wanted
                     .conversation()
-                    .is_none_or(|id| self.sort(id, listed) != Some(Sort::Direct))
+                    .is_none_or(|id| self.sorts.of(id, listed) != Some(Sort::Direct))
             })
             .cloned()
             .collect()
-    }
-
-    /// What sort of conversation `id` is, as far as Slack has said: by
-    /// its lists of this round, else by what it answered when asked.
-    fn sort(&self, id: &str, listed: &Listed) -> Option<Sort> {
-        listed.sort(id).or_else(|| self.learned.get(id).copied())
     }
 
     /// Whether the sign-in is of the workspace read for cells, said once
@@ -492,10 +508,10 @@ impl Sense {
     /// after the one answered last, by their
     /// order, then round again from the first, at most [`MOST_A_ROUND`],
     /// so each gets its turn however many there are. What waits on the
-    /// person costs Slack nothing and isn't one, and a unit Slack
-    /// wouldn't read rests its rounds out first. Each round that asks
-    /// counts one off every such rest, and a unit no longer wanted is
-    /// forgotten.
+    /// person isn't one, and a unit Slack wouldn't read, or whose
+    /// conversation it wouldn't say the sort of, rests its rounds out
+    /// first. Each round that asks counts one off every such rest, and
+    /// a unit no longer wanted is forgotten.
     fn due(&mut self, read: &[(Unit, Wanted)], quiet: bool) -> Vec<(Unit, Wanted)> {
         let wanted: BTreeSet<&Unit> = read.iter().map(|(unit, _)| unit).collect();
         self.refused.retain(|unit, _| wanted.contains(unit));
@@ -509,13 +525,16 @@ impl Sense {
         let mut asked: Vec<(Unit, Wanted)> = read
             .iter()
             .filter(|(unit, wanted)| {
-                wanted.asks() && self.refused.get(unit).is_none_or(|rests| *rests == 0)
+                wanted.asks()
+                    && self.refused.get(unit).is_none_or(|rests| *rests == 0)
+                    && !wanted.conversation().is_some_and(|id| self.sorts.rests(id))
             })
             .cloned()
             .collect();
         for rests in self.refused.values_mut() {
             *rests = rests.saturating_sub(1);
         }
+        self.sorts.turned();
         asked.sort();
         asked.dedup();
         let from = self
@@ -528,8 +547,9 @@ impl Sense {
     }
 
     /// What `wanted` holds now, asked of Slack, once Slack has said its
-    /// conversation is a channel: one its lists don't hold is asked of
-    /// first, and what it answers kept.
+    /// conversation is a channel: one it hasn't said the sort of is
+    /// asked that first, and one it wouldn't say it of is asked nothing
+    /// while that rests.
     fn sensed(
         &mut self,
         slack: &Slack,
@@ -541,18 +561,12 @@ impl Sense {
         let Some(channel) = wanted.conversation() else {
             return Err(Short::Unread);
         };
-        let sort = if let Some(sort) = self.sort(channel, listed) {
-            sort
-        } else {
-            let said = slack
-                .ask(account, "conversations.info", &[("channel", channel)])
-                .map_err(|_| Short::Stop)?;
-            if let Some(short) = short(&said) {
-                return Err(short);
-            }
-            let sort = sort_of(&said).ok_or(Short::Unread)?;
-            self.learned.insert(channel.to_owned(), sort);
-            sort
+        if self.sorts.rests(channel) {
+            return Err(Short::Unread);
+        }
+        let sort = match self.sorts.of(channel, listed) {
+            Some(sort) => sort,
+            None => self.sorts.asked(slack, account, channel)?,
         };
         if sort == Sort::Direct {
             return Err(Short::Direct);
@@ -585,33 +599,23 @@ impl Sense {
     /// read or not, has had its turn; one Slack wouldn't read rests; and
     /// a stop rests the asking, said once until Slack answers again, and
     /// leaves the unit its turn, first in the round that next asks,
-    /// unless it has stopped [`STOPS_PASSED`] rounds in a row, when it
-    /// is passed over as answered.
+    /// unless it has stopped [`STOPS_PASSED`] rounds in a row or was
+    /// at rest before, when it is passed over and rests as one Slack
+    /// wouldn't read: the rounds after ask the others without it.
     fn answered(&mut self, unit: &Unit, short: Option<Short>, notes: &mut dyn Write) -> bool {
         if short == Some(Short::Stop) {
-            self.resting = RESTS_STOPPED;
             let stops = match &self.stopped_at {
                 Some((at, stops)) if at == unit => stops + 1,
                 _ => 1,
             };
-            if stops >= STOPS_PASSED {
+            if stops >= STOPS_PASSED || self.refused.contains_key(unit) {
                 self.after = Some(unit.clone());
                 self.stopped_at = None;
+                self.refused.insert(unit.clone(), RESTS_UNREAD);
             } else {
                 self.stopped_at = Some((unit.clone(), stops));
             }
-            if !self.told.stopped {
-                say(
-                    notes,
-                    &format!(
-                        "<4>Slack stopped a round of reading for cells: it refused the \
-                         sign-in, asked to be left alone, failed or didn't answer. It is \
-                         asked nothing for them for {RESTS_STOPPED} rounds, and this is said \
-                         once until it answers"
-                    ),
-                );
-                self.told.stopped = true;
-            }
+            self.stops(notes);
             return false;
         }
         self.after = Some(unit.clone());
@@ -621,21 +625,47 @@ impl Sense {
         } else {
             self.refused.remove(unit);
         }
+        self.answers(notes);
+        true
+    }
+
+    /// Takes that Slack stopped a round: the asking rests, said once
+    /// until Slack answers again.
+    fn stops(&mut self, notes: &mut dyn Write) {
+        self.resting = RESTS_STOPPED;
+        if !self.told.stopped {
+            say(
+                notes,
+                &format!(
+                    "<4>Slack stopped a round of reading for cells: it refused the sign-in, \
+                     asked to be left alone, failed or didn't answer. It is asked nothing \
+                     for them for {RESTS_STOPPED} rounds, and this is said once until it \
+                     answers"
+                ),
+            );
+            self.told.stopped = true;
+        }
+    }
+
+    /// Takes that Slack answered for cells, said once after a stop.
+    fn answers(&mut self, notes: &mut dyn Write) {
         if self.told.stopped {
             say(notes, "<5>Slack answers for cells again");
             self.told.stopped = false;
         }
-        true
     }
 
-    /// Says the node's refusal, `line`, unless it is the one said last.
-    /// Two are one where they differ only in their numbers: mycelium
-    /// counts what it took before it says why it refused, and the
-    /// counts turn with which units a round held.
+    /// Says the node's refusal, `line`, unless it is the one said last,
+    /// and with it where to look first: this daemon starts again at
+    /// each change of the machine and a node doesn't, so a node that
+    /// refuses is most often one still holding the table it started
+    /// with. Two refusals are one where they differ only in their
+    /// numbers: mycelium counts what it took before it says why it
+    /// refused, and the counts turn with which units a round held.
     fn refused_by_the_node(&mut self, notes: &mut dyn Write, line: &str) {
         let told_apart = numberless(line);
         if self.told.node.as_ref().map(|(said, _)| said) != Some(&told_apart) {
-            say(notes, line);
+            say(notes, &format!("{line}. {STARTS_AGAIN}"));
         }
         self.told.node = Some((told_apart, 0));
     }

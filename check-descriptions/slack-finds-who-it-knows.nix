@@ -25,11 +25,15 @@
   only the units a stand-in mycelium says they want, handing it a channel's newest stamp, a
   thread's with its count of replies and what waits on Joel with where, asking Slack nothing
   while nothing is wanted; reads a direct message, one person's or a group's and however its
-  id is lettered, for no cell, what sort a conversation is being Slack's to say, and tells of
-  one that waits only that one more does; keeps reading Joel's own unreads through a wait
+  id is lettered or Slack lists it, for no cell, a conversation being a channel only once
+  Slack is asked and says so, and tells of one that waits only that one more does; asks what
+  a conversation is once, one it won't say that of too; lets a unit Slack keeps faulting on
+  rest so the others are read, and a conversation it keeps faulting on when asked what it is;
+  takes no answer of a unit as a stop that rests none; keeps reading Joel's own unreads through a wait
   Slack asks for while reading for cells; reads nothing for cells with a sign-in of another
   workspace than the machine names; says its receptor failing while nothing a cell wants was
-  read or taken; takes every unit and hands on every field as the machine's table says them;
+  read or taken, Slack refusing every unit of it among that; takes every unit and hands on
+  every field as the machine's table says them;
   with no word of a message planted in the stand-in Slack, of who said it or of its channel's
   name in any file the daemon or its mycelium wrote, the journal among them
 ''

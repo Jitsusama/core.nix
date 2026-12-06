@@ -4,7 +4,8 @@
 # take, and each unsound line of the file named fourth alone, which it must
 # refuse and take a sound one after: the check
 # slack-says-its-senses-as-the-locked-node-takes-them, in checks.nix. It
-# works in the folder it's run in, with bwrap and timeout on its path.
+# works in the folder it's run in, with bwrap and timeout on its path, and
+# ends the node it started however it ends itself.
 #
 # The node owns its runtime folder and reads its home and state from set
 # places, so it runs as the one user of a root made here, which needs the
@@ -27,7 +28,7 @@ cp "$table" root/etc/senses.json
 
 # What runs a command as the one user of the root made above.
 inside=(
-  bwrap --unshare-user --uid 0 --gid 0 --bind "$PWD/root" /
+  bwrap --die-with-parent --unshare-user --uid 0 --gid 0 --bind "$PWD/root" /
   --ro-bind /nix/store /nix/store --proc /proc --dev /dev
   --setenv HOME /home --setenv XDG_STATE_HOME /state --setenv XDG_RUNTIME_DIR /run
 )
@@ -35,23 +36,35 @@ inside=(
 node is started in, so nothing was asked of it"
 
 # The reader's words $2 on, said to the node with $1 handed in; how it
-# ended is kept in $ended.
+# ended is kept in $ended. A mycelium still running after 20 s is told to
+# end, and killed 5 s on if it hasn't.
 say() {
   local handed=$1
   shift
   ended=0
-  "${inside[@]}" timeout 20 "$mycelium" --realm harbour receptors "$@" \
+  "${inside[@]}" timeout -k 5 20 "$mycelium" --realm harbour receptors "$@" \
     <"$handed" >said 2>told || ended=$?
 }
+
+node=
+# Ends the node, which bwrap takes with it, and waits for both to go; a
+# node already gone is no fault.
+stop() {
+  [ -z "$node" ] || kill "$node" 2>/dev/null || true
+  [ -z "$node" ] || wait "$node" 2>/dev/null || true
+}
+trap stop EXIT
 
 "${inside[@]}" "$mycelium" --realm harbour node --senses /etc/senses.json >journal 2>&1 &
 node=$!
 
 # The node answers once it has read its table: a reader's first words are
-# asked until it does, for twenty seconds at most.
-for _ in {1..40}; do
+# asked until it does or sixty seconds have passed, however long each ask
+# took, one the node took and never answered among them.
+deadline=$((SECONDS + 60))
+while :; do
   say /dev/null wants slack
-  if [ "$ended" = 0 ] || ! kill -0 "$node" 2>/dev/null; then
+  if [ "$ended" = 0 ] || ! kill -0 "$node" 2>/dev/null || [ "$SECONDS" -ge "$deadline" ]; then
     break
   fi
   sleep 0.5
@@ -60,8 +73,8 @@ done
 gives it, didn't say what cells want of Slack (ended $ended):" said told journal
 
 say "$sound" found slack
-[ "$ended" = 0 ] || fail "the locked node didn't take every line of the shapes and fields \
-senses.json says, plain and at the reader's longest (ended $ended):" said told "$sound"
+[ "$ended" = 0 ] || fail "the locked node didn't take every line as the reader hands one and of \
+the shapes and fields senses.json says, plain and at the longest (ended $ended):" said told "$sound"
 
 while IFS= read -r line; do
   printf '%s\n' "$line" >one
@@ -79,5 +92,3 @@ while IFS= read -r line; do
   [ "$ended" = 0 ] || fail "the locked node took no sound line after refusing one \
 (ended $ended):" one said told journal
 done <"$unsound"
-
-kill "$node"

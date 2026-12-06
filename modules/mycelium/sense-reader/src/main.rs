@@ -19,7 +19,7 @@ use std::env;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use sense_reader::hosts::Told;
 use sense_reader::round::{Patience, Round};
@@ -165,7 +165,7 @@ fn leave(asked: &Asked, every: u64) {
         now: 0,
         patience: Patience::default(),
         kept: None,
-        ran: None,
+        clock: Instant::now,
     }
     .leave(
         Kept {
@@ -218,7 +218,7 @@ fn round(asked: &Asked) -> Result<(), Failure> {
             every,
             keeper: std::os::unix::process::parent_id(),
         }),
-        ran: None,
+        clock: Instant::now,
     }
     .make(&mut io::stderr().lock());
     if outcome.answered.is_empty() {

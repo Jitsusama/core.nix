@@ -121,8 +121,8 @@ in
       it opens it to: a stamp, a count and ids of a channel or thread the
       person can read, never a word of a message. No direct message is
       read, one person's or a group's, whatever is opened: what sort a
-      conversation is is Slack's to say, never read from its id, so one
-      Slack hasn't listed among the person's is asked of once
+      conversation is is Slack's to say, never read from its id nor
+      from the list Slack files it in, so each is asked of once
       (`conversations.info`, a reading too) and read only where Slack
       says it is a channel. A cell sensing what waits on the person is
       told how many messages wait, direct ones counted among them, and
@@ -131,8 +131,15 @@ in
       the machine is warned while no unit of the workspace is, or while
       the word is said with no realm.
 
-      A node reads its table as it starts, so the word holds from the
-      node's next start, and the machine's mycelium must be of a build
+      A node reads its table as it starts, and no change of the machine
+      starts one again, while the Slack daemon starts again at each. So
+      the word holds from the node's next start: until then the node
+      refuses a cell's sense of Slack and tells the daemon no cell
+      wants any, so nothing is read. Where a later change alters what
+      the table takes of the source, a node still running refuses what
+      the daemon hands it: the receptor then says failing, and the
+      daemon's journal says once that the node must start again. The
+      machine's mycelium must be of a build
       that reads a table's `sources`: an earlier one takes no table
       saying one and shuts every unit, those of changes too.
     '';

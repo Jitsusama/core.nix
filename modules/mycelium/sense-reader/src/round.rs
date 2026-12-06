@@ -83,11 +83,11 @@ pub struct Round<'a> {
     /// What keeps its rounds coming, where it says itself as the
     /// source's receptor; none says nothing of itself.
     pub kept: Option<Kept>,
-    /// How long the round is taken to have run when it says how it
-    /// stands, where a case fixes it so what is said of how often
-    /// doesn't turn with the machine's load; none reads the clock, as
-    /// every round a machine makes does.
-    pub ran: Option<Duration>,
+    /// The clock the round reads as it starts and again as it says how
+    /// it stands, the time between being how long it ran: the
+    /// machine's own ([`Instant::now`]), or a case's, so what is said
+    /// of how often doesn't turn with the builder's load.
+    pub clock: fn() -> Instant,
 }
 
 /// How a round went.
@@ -140,7 +140,7 @@ impl Notes<'_> {
 impl Round<'_> {
     /// Makes the round, saying what it met on the way to `notes`.
     pub fn make(&self, notes: &mut dyn Write) -> Outcome {
-        let started = Instant::now();
+        let started = (self.clock)();
         let mut notes = Notes(notes);
         let mut outcome = Outcome::default();
         let mut wants: BTreeMap<&str, Vec<Unit>> = BTreeMap::new();
@@ -189,7 +189,7 @@ impl Round<'_> {
         if let Some(kept) = self.kept {
             // The round's own length is part of how far apart its
             // sayings come, so it is taken as late as it can be.
-            let ran = self.ran.unwrap_or_else(|| started.elapsed());
+            let ran = (self.clock)().saturating_duration_since(started);
             let every = stand::said_every(kept.every, ran);
             self.stand(every, kept.keeper, &wants, &mut outcome, &mut notes);
         }

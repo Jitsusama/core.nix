@@ -5,6 +5,7 @@
 //! thread.
 
 use super::*;
+use crate::sense::Sorts;
 use crate::sense::tests::{lists, unit};
 
 #[test]
@@ -63,28 +64,40 @@ fn a_unit_is_a_channel_a_thread_or_what_waits_and_of_this_workspace_alone() {
 
 #[test]
 fn a_conversation_is_direct_wherever_slack_lists_it_as_one_whatever_its_letters() {
-    let listed = lists(&["C2", "D1", "G1", "C7"], &["D1", "G1", "C7"]);
-    assert_eq!(listed.sort("C2"), Some(Sort::Channel), "a channel listed");
+    let listed = lists(&["D1", "G1", "C7"]);
+    let mut sorts = Sorts::default();
     for direct in ["D1", "G1", "C7"] {
         assert_eq!(
-            listed.sort(direct),
+            sorts.of(direct, &listed),
             Some(Sort::Direct),
             "{direct} is listed as a direct message, one person's or a group's, and a \
              group's may be lettered as a channel is"
         );
     }
     assert_eq!(
-        listed.sort("C8"),
+        sorts.of("C2", &listed),
         None,
-        "one Slack lists as neither is of no sort yet"
+        "one Slack doesn't list as direct is of no sort until Slack says what it is"
     );
-    // Slack's list of direct messages is the one believed, whether or
-    // not the conversation is among all it listed.
-    let only_direct = lists(&[], &["C7"]);
+    sorts.learn("C2", Sort::Channel);
     assert_eq!(
-        only_direct.sort("C7"),
+        sorts.of("C2", &listed),
+        Some(Sort::Channel),
+        "once Slack said a channel, it is one"
+    );
+    // Slack's list of direct messages is believed over what it said
+    // before: a conversation is direct on either of its words.
+    sorts.learn("C7", Sort::Channel);
+    assert_eq!(
+        sorts.of("C7", &listed),
         Some(Sort::Direct),
-        "one listed as a direct message alone is one"
+        "one listed as a direct message is one, whatever was said of it"
+    );
+    sorts.keep(|id| id == "C7");
+    assert_eq!(
+        sorts.of("C2", &listed),
+        None,
+        "and what was learnt of one nothing names any more is forgotten"
     );
 }
 
@@ -127,6 +140,20 @@ fn slack_s_answer_says_a_channel_only_where_it_says_no_direct_message() {
 }
 
 #[test]
+fn an_id_is_no_longer_than_mycelium_takes_one() {
+    assert!(is_id("C0123ABCD"), "as Slack gives one");
+    assert!(is_id(&"C".repeat(32)), "thirty-two bytes are an id");
+    assert!(
+        !is_id(&"C".repeat(33)),
+        "thirty-three are not: the check that hands the locked node this reader's \
+         longest id says thirty-two of its own, so this is what holds the two alike"
+    );
+    for odd in ["", "c0123abcd", "C0123-ABCD", "C0123 ABCD", "C0123/ABCD"] {
+        assert!(!is_id(odd), "{odd:?} is no id");
+    }
+}
+
+#[test]
 fn a_stamp_is_no_longer_than_mycelium_takes_one() {
     assert!(is_stamp("1796497200.000200"), "as Slack gives one");
     assert!(
@@ -135,7 +162,8 @@ fn a_stamp_is_no_longer_than_mycelium_takes_one() {
     );
     assert!(
         !is_stamp(&format!("{}.000200", "1".repeat(24))),
-        "thirty-one are not, since mycelium would refuse the line"
+        "thirty-one are not, since mycelium would refuse the line; the locked node's \
+         check says thirty of its own"
     );
 }
 

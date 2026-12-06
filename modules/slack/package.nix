@@ -5,8 +5,9 @@
 # what cells sense of Slack by the reader's own units and its way of
 # running mycelium (../mycelium/sense-reader); both
 # take their shape from the terminal kit (../terminal-kit), and the keyring's
-# sign-in is run as every reader's is (./sign-in-program). So the source is
-# cut from the modules folder holding them all, and built from this one.
+# sign-in is run as every reader's is (./sign-in-program); and the stand-in's
+# cases wait by the test pace (../test-pace). So the source is cut from the
+# modules folder holding them all, and built from this one.
 {
   lib,
   rustPlatform,
@@ -41,6 +42,8 @@ rustPlatform.buildRustPackage rec {
       ./sign-in-program/src
       ../terminal-kit/Cargo.toml
       ../terminal-kit/src
+      ../test-pace/Cargo.toml
+      ../test-pace/src
     ];
   };
   sourceRoot = "${src.name}/slack";
