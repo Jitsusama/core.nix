@@ -61,7 +61,7 @@ QtObject {
         // GitHub reads a repository whatever its case, so one change spelt
         // two ways is one, spelt as it was first caught.
         const spelt = Caught.changes([record({ repo: "Jsama/Tern" }),
-            record({ item: "slack-link", repo: "jsama/tern" })]);
+            record({ source: "slack", item: "slack-link", repo: "jsama/tern" })]);
         expect("one change spelt two ways is one, spelt as first caught",
             [spelt.length, spelt[0].key, Caught.named(spelt[0]), spelt[0].reasons],
             [1, "jsama/tern#12", "Jsama/Tern#12", ["review", "slack-link"]]);
@@ -93,11 +93,13 @@ QtObject {
             Caught.side(Caught.changes([record({ cell: "ABC123" })])[0], said),
             "asked of you \u00b7 ABC123 has this");
         expect("named after a catch that names none, it says so",
-            Caught.changes([record({}), record({ item: "slack-link", cell: "ABC123" })])[0].cell,
+            Caught.changes([record({}),
+                record({ source: "slack", item: "slack-link", cell: "ABC123" })])[0].cell,
             "ABC123");
         expect("and two cells named, it says the first",
             Caught.changes([record({ cell: "ABC123" }),
-                record({ item: "slack-link", cell: "DEF456" })])[0].cell, "ABC123");
+                record({ source: "slack", item: "slack-link", cell: "DEF456" })])[0].cell,
+            "ABC123");
         expect("and a cell that's no cell's name is none",
             ["A B", "A\nB", "A \u00b7 B", "x".repeat(65), 7, {}].map(cell =>
                 Caught.changes([record({ cell })])[0].cell), [null, null, null, null, null, null]);
@@ -126,7 +128,8 @@ QtObject {
         // A review asked on the host the reviews receptor reads opens at
         // the place its record says, and is another change than GitHub's
         // of the same name, each its own row.
-        const elsewhere = record({ source: "reviews", at: "https://changes.example" });
+        const elsewhere = record({ source: "reviews", item: "review-elsewhere",
+            at: "https://changes.example" });
         const two = Caught.changes([record({}), elsewhere]);
         expect("a review asked elsewhere is a row of its own beside GitHub's of its name",
             two.map(each => [each.key, Caught.named(each), Caught.link(each),
@@ -160,11 +163,25 @@ QtObject {
             "https://changes.example\n", "https://", "//changes.example",
             "javascript:alert(1)", `https://${"a".repeat(254)}`];
         expect("a review asked elsewhere with no place to open at is left out",
-            placeless.map(at => Caught.changes([record({ source: "reviews", at })]).length),
+            placeless.map(at => Caught.changes([Object.assign({}, elsewhere, { at })]).length),
             placeless.map(() => 0));
         expect("and a host's name as long as one may be is a place",
-            Caught.changes([record({ source: "reviews", at: `https://${"a".repeat(253)}` })])
+            Caught.changes([Object.assign({}, elsewhere, { at: `https://${"a".repeat(253)}` })])
                 .length, 1);
+        // A record is its source's only in that source's own word, so a
+        // reader from before the reviews receptor's takes its record for
+        // nothing, and a source not known here opens nothing.
+        const place = "https://changes.example";
+        const misworded = [record({ source: "reviews", at: place }),
+            record({ item: "review-elsewhere", at: place }),
+            record({ source: "slack", item: "review-elsewhere", at: place }),
+            record({ source: "slack" }), record({ item: "slack-link" }),
+            record({ source: "reviews", item: "slack-link", at: place }),
+            record({ source: "elsewhere" }), record({ source: "elsewhere", at: place }),
+            record({ source: undefined }), record({ source: null }), record({ source: 7 }),
+            record({ source: "toString" }), record({ source: "constructor" })];
+        expect("a record in another source's word, or of a source not known, is left out",
+            misworded.map(each => Caught.changes([each]).length), misworded.map(() => 0));
 
         expect("and none at all is none",
             [Caught.changes(null), Caught.changes({}), Caught.changes([])], [[], [], []]);

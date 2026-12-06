@@ -11,6 +11,9 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use daemon_client::{Client, Daemon};
 use serde_json::{Value, json};
@@ -226,11 +229,16 @@ fn a_review_asked_elsewhere_is_told_apart_from_githubs_with_where_it_opens() {
     assert_eq!(
         held[ELSEWHERE_12],
         json!({
-            "key": ELSEWHERE_12, "kind": "caught", "source": "reviews", "item": "review",
+            "key": ELSEWHERE_12, "kind": "caught", "source": "reviews",
+            "item": "review-elsewhere",
             "repo": "jsama/tern", "number": 12, "reason": "review-asked",
             "since": since, "order": order, "cell": null, "at": "https://changes.example",
         }),
         "a review asked elsewhere is told by its change and where this machine says it opens"
+    );
+    assert_eq!(
+        held[TERN_12]["item"], "review",
+        "and in another word than GitHub's, which a reader from before it takes for nothing"
     );
     assert_eq!(
         held[TERN_12].get("at"),
@@ -274,6 +282,25 @@ fn a_review_asked_elsewhere_says_no_place_where_the_daemon_was_told_none() {
     );
 }
 
+/// How `command` ended, and what it said, within five seconds. One
+/// still running then took `place` and serves, so it is killed and the
+/// case fails saying so, rather than waiting on it for good.
+fn ended(mut command: Command, place: &str) -> (Option<i32>, String) {
+    let mut child = command.stderr(Stdio::piped()).spawn().unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while child.try_wait().unwrap().is_none() {
+        if Instant::now() >= deadline {
+            child.kill().unwrap();
+            child.wait().unwrap();
+            panic!("{place} was taken as a place: the daemon runs on");
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    let ended = child.wait_with_output().unwrap();
+    let said = String::from_utf8_lossy(&ended.stderr).into_owned();
+    (ended.status.code(), said)
+}
+
 #[test]
 fn a_place_that_is_more_than_https_and_a_host_is_refused_as_the_daemon_starts() {
     for place in [
@@ -292,20 +319,14 @@ fn a_place_that_is_more_than_https_and_a_host_is_refused_as_the_daemon_starts() 
     ] {
         let dir = tempfile::tempdir().unwrap();
         let mut command = command(dir.path(), Path::new("none"));
-        let ended = command
+        command
             .arg("--socket")
             .arg(dir.path().join("daemons/to-do.sock"))
             .arg("--caught")
             .arg(dir.path().join("receptors"))
-            .args(["--reviews-at", place])
-            .output()
-            .unwrap();
-        let said = String::from_utf8_lossy(&ended.stderr);
-        assert_eq!(
-            ended.status.code(),
-            Some(64),
-            "{place} was taken as a place: {said}"
-        );
+            .args(["--reviews-at", place]);
+        let (code, said) = ended(command, place);
+        assert_eq!(code, Some(64), "{place} was taken as a place: {said}");
         assert!(
             said.contains("--reviews-at wants https:// and a host's name"),
             "{place} was refused without saying what a place is: {said}"

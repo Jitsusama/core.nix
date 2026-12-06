@@ -267,21 +267,27 @@ fn a_review_asked_elsewhere_opens_where_the_machine_says_and_nowhere_without() {
     assert_eq!(place.as_deref(), Some("https://changes.example"));
     let mut caught = Caught::default().opening_reviews_at(place);
     caught.read(folder.path());
-    let told: Vec<(Value, Value)> = caught
+    let told: Vec<[Value; 3]> = caught
         .records(at(NOW))
         .into_iter()
-        .map(|record| (record["key"].clone(), record["at"].clone()))
+        .map(|record| ["key", "item", "at"].map(|field| record[field].clone()))
         .collect();
     assert_eq!(
         told,
         [
-            (json!("caught:github:jsama/tern#12"), Value::Null),
-            (
+            [
+                json!("caught:github:jsama/tern#12"),
+                json!("review"),
+                Value::Null
+            ],
+            [
                 json!("caught:reviews:jsama/tern#12"),
+                json!("review-elsewhere"),
                 json!("https://changes.example")
-            ),
+            ],
         ],
-        "the same name in two files is two changes, only the reviews one saying a place"
+        "the same name in two files is two changes, the reviews one in a word of its own, \
+         which a reader from before it takes for nothing, and alone in saying a place"
     );
     let mut placeless = Caught::default();
     placeless.read(folder.path());
@@ -327,6 +333,86 @@ fn the_reviews_receptor_keeps_a_change_and_never_its_author_or_a_call() {
             "{unsound}"
         );
         assert_eq!(caught.records(at(NOW)), [] as [Value; 0], "{unsound}");
+    }
+}
+
+#[test]
+fn a_reviews_file_is_read_as_mycelium_writes_one_and_never_with_a_place_of_its_own() {
+    // As `mycelium receptors say reviews --owner jsama --item jsama/tern#7`
+    // wrote it, byte for byte but for its names and its time.
+    let written = concat!(
+        r#"{"source":"reviews","realm":"work","items":[{"repo":"jsama/tern","number":7,"#,
+        r#""reason":"review-asked","since":"2026-12-06T20:27:57.368449355Z"}]}"#
+    );
+    let folder = holding(Source::Reviews, written);
+    let mut caught = Caught::default().opening_reviews_at(place("https://changes.example"));
+    caught.read(folder.path());
+    assert_eq!(caught.standing(), json!({"state": "answering"}));
+    assert_eq!(
+        caught.records(at(NOW)),
+        [json!({
+            "key": "caught:reviews:jsama/tern#7", "kind": "caught", "source": "reviews",
+            "item": "review-elsewhere", "repo": "jsama/tern", "number": 7,
+            "reason": "review-asked", "since": "2026-12-06T20:27:57.368449355Z",
+            "order": 0, "cell": null, "at": "https://changes.example",
+        })],
+        "what mycelium wrote is one change, opening where this machine says"
+    );
+    // Where a change opens is this machine's to say: an item saying a
+    // place, a host or a link of its own is no item, so nothing a file's
+    // writer says picks the page.
+    for said in [
+        r#""at": "https://elsewhere.example""#,
+        r#""host": "elsewhere.example""#,
+        r#""url": "https://elsewhere.example/jsama/tern/pull/7""#,
+    ] {
+        let item = format!(
+            r#"{{"repo": "jsama/tern", "number": 7, "reason": "review-asked",
+                "since": "2026-12-06T20:00:00Z", {said}}}"#
+        );
+        let folder = holding(Source::Reviews, &reviews(&item));
+        let mut caught = Caught::default().opening_reviews_at(place("https://changes.example"));
+        caught.read(folder.path());
+        assert_eq!(
+            caught.standing(),
+            json!({"state": "failing",
+                "reason": "reviews' items aren't read: it isn't shaped as an items file is"}),
+            "{said}"
+        );
+        assert_eq!(caught.records(at(NOW)), [] as [Value; 0], "{said}");
+    }
+}
+
+#[test]
+fn a_repository_is_an_owner_and_a_name_as_the_node_holds_each() {
+    let longest = "a".repeat(100);
+    for sound in [
+        "jsama/tern",
+        "a_b/c.d",
+        "A-1/_x",
+        "jsama/.github",
+        "-jsama/tern",
+        &format!("{longest}/{longest}"),
+    ] {
+        assert!(is_repo(sound), "{sound} is a repository's name");
+    }
+    for unsound in [
+        "tern",
+        "/tern",
+        "jsama/",
+        "jsama/tern/pull",
+        "jsama/..",
+        "../tern",
+        "./.",
+        "jsama/te rn",
+        "jsama/tern?x",
+        &format!("{longest}a/tern"),
+        &format!("jsama/{longest}a"),
+    ] {
+        assert!(
+            !is_repo(unsound),
+            "{unsound} was taken as a repository's name"
+        );
     }
 }
 
