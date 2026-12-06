@@ -7939,7 +7939,7 @@ mod tests {
     /// passed by little on a busy builder may be that hold, not the
     /// copy's.
     fn held_for(other: &fs::File, began: std::time::Instant) -> Duration {
-        while other.try_lock().is_err() && began.elapsed() < Duration::from_secs(10) {
+        while found_held(other) && began.elapsed() < Duration::from_secs(10) {
             std::thread::sleep(Duration::from_millis(50));
         }
         let held = began.elapsed();
@@ -7977,11 +7977,20 @@ mod tests {
     /// ([`let_go`]). A turn that can't be asked fails the test rather
     /// than reading as free.
     fn held_elsewhere(turn: &fs::File) -> bool {
+        let held = found_held(turn);
+        if !held {
+            let_go(turn);
+        }
+        held
+    }
+
+    /// Whether `turn`, asked for, was found held elsewhere. One found
+    /// free is taken and stays so. A turn that can't be asked fails the
+    /// test, whichever look asks: read as held it would pass a wait,
+    /// and read as free, a turn given back.
+    fn found_held(turn: &fs::File) -> bool {
         match turn.try_lock() {
-            Ok(()) => {
-                let_go(turn);
-                false
-            }
+            Ok(()) => false,
             Err(fs::TryLockError::WouldBlock) => true,
             Err(fs::TryLockError::Error(why)) => panic!("a turn that can't be asked: {why}"),
         }
@@ -8024,12 +8033,17 @@ mod tests {
     }
 
     /// How many of the given turns in `folder` are held elsewhere now.
+    /// One not made yet is held by none; one there that can't be opened
+    /// fails the test, as one that can't be asked does.
     fn given_held(folder: &Path) -> usize {
         (1..=UPLOADS)
-            .filter(|turn| {
-                fs::File::open(folder.join(format!("uplink-given-{turn}")))
-                    .is_ok_and(|file| held_elsewhere(&file))
-            })
+            .filter(
+                |turn| match fs::File::open(folder.join(format!("uplink-given-{turn}"))) {
+                    Ok(file) => held_elsewhere(&file),
+                    Err(why) if why.kind() == std::io::ErrorKind::NotFound => false,
+                    Err(why) => panic!("a given turn that can't be opened: {why}"),
+                },
+            )
             .count()
     }
 
@@ -8654,17 +8668,26 @@ mod tests {
 
     // The net's copies go up one at a time: one waits on the net's turn
     // while another holds it, saying so once, and takes it once it's free.
+    // The turn is freed only once the waiter has said it waits, so the
+    // test waits on what it says rather than on the clock: a waiter slow
+    // to start would find a turn freed after a fixed while free.
     #[test]
     fn the_nets_copies_wait_on_the_nets_one_turn() {
         let folder = tempfile::tempdir().expect("a folder");
         let at = folder.path().to_owned();
         let held = net_turn(&at, "to b1", &mut |_| {}).expect("the net's turn, free");
+        let (waits, said_it_waits) = std::sync::mpsc::channel();
         let waiting = std::thread::spawn(move || {
             let mut said = Vec::new();
-            let had = net_turn(&at, "to b2", &mut |line| said.push(line));
+            let had = net_turn(&at, "to b2", &mut |line| {
+                said.push(line);
+                let _ = waits.send(());
+            });
             (had.is_some(), said)
         });
-        std::thread::sleep(Duration::from_millis(300));
+        said_it_waits
+            .recv_timeout(Duration::from_secs(20))
+            .expect("a second of the net's copies said nothing while the first held the turn");
         assert!(
             !waiting.is_finished(),
             "a second of the net's copies didn't wait on the first"
