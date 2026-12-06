@@ -14,6 +14,7 @@ mod floor;
 mod linking;
 mod needing;
 mod owning;
+mod passing;
 mod proving;
 mod rooting;
 mod signing;
