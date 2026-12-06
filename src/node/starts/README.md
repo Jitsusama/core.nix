@@ -1,0 +1,10 @@
+# The Book of Starts, Past Its Counting
+
+What `../starts.rs` keeps apart from itself, each a module of it:
+
+- `lives.rs`: the starts held past the book's bound. The newest start
+  of each hold says who asked for its cell, what it is called, who may
+  end it and what it sprouted from, and nothing else keeps those, so
+  one the bound lets go is held beside it while a session names the
+  hold and for a day after it was last started or named.
+- `lives/`: the tests of `lives.rs`.
