@@ -1,1 +1,1 @@
-"quickshell/launcher/Agents.qml readable"
+{ "quickshell/launcher/Agents.qml readable" = 2; }

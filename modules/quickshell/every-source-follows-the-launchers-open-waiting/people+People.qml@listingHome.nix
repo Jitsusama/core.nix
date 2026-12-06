@@ -1,1 +1,1 @@
-"people/People.qml listingHome"
+{ "people/People.qml listingHome" = 1; }

@@ -1,1 +1,1 @@
-"quickshell/launcher/Agents.qml everything"
+{ "quickshell/launcher/Agents.qml everything" = 1; }

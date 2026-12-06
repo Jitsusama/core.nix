@@ -1024,8 +1024,8 @@ in
   # (every-source-follows-the-launchers-open.py), its cases shown failing
   # first (tests/every-source-follows-the-launchers-open-cases.sh). Read
   # over every module's QML, since a source lives with what it shows. The
-  # functions bound before the rule wait in
-  # every-source-follows-the-launchers-open-waiting/.
+  # functions bound before the rule wait, each as many times as bindings
+  # called it then, in every-source-follows-the-launchers-open-waiting/.
   every-source-follows-the-launchers-open =
     let
       sources = lib.fileset.toSource {
@@ -1033,13 +1033,14 @@ in
         fileset = lib.fileset.fileFilter (file: file.hasExt "qml") ../../.;
       };
       waiting =
-        (import ../../../tests/rules/waiting.nix { inherit lib; }).list
+        (import ../../../tests/rules/waiting.nix { inherit lib; }).counts
           ../every-source-follows-the-launchers-open-waiting;
+      waits = lib.mapAttrsToList (bound: times: "${bound} ${toString times}") waiting;
     in
     pkgs.runCommandLocal "every-source-follows-the-launchers-open" { } ''
       ${lib.getExe pkgs.bash} ${../tests/every-source-follows-the-launchers-open-cases.sh} \
         ${lib.getExe pkgs.python3} ${../every-source-follows-the-launchers-open.py} \
-        ${sources} ${lib.escapeShellArgs waiting}
+        ${sources} ${lib.escapeShellArgs waits}
       touch $out
     '';
 

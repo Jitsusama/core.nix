@@ -1,1 +1,1 @@
-"quickshell/launcher/Session.qml rowShown"
+{ "quickshell/launcher/Session.qml rowShown" = 2; }
