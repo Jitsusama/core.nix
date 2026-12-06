@@ -7,10 +7,10 @@
 //! nix develop -c cargo test --release --test woven -- --nocapture
 //! ```
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use mycelium::networks::woven::{Kept, Tie, Woven, weave};
+use mycelium::networks::woven::{Tie, Woven, weave};
 
 /// How many cells each stream of work holds.
 const STREAM: usize = 16;
@@ -38,12 +38,20 @@ const WITHIN: Duration = Duration::from_secs(5);
 /// tells.
 const TIMES: u32 = 40;
 
+/// The streams of work ended in turn, each from the whole realm: its
+/// first two and two from within it.
+const ENDED: [usize; 4] = [0, 1, 2, 300];
+
+/// How many cells are woven among other streams as each of [`ENDED`]
+/// ends (6 December 2026).
+const MOVED: [usize; 4] = [CELLS - STREAM, 0, CELLS - STREAM, CELLS - STREAM];
+
 /// The most streams of work one network holds.
 const MOST_STREAMS: usize = 8;
 
 #[test]
 fn ten_thousand_cells_weave_their_networks_within_the_bar() {
-    let (few, many) = (ties(STREAMS / 10, |_| true), ties(STREAMS, |_| true));
+    let (few, many) = (ties(STREAMS / 10), ties(STREAMS));
     let (mut took_few, mut took_many) = (Duration::MAX, Duration::MAX);
     let mut woven = Vec::new();
     for _ in 0..TIMINGS {
@@ -88,80 +96,103 @@ fn ten_thousand_cells_weave_their_networks_within_the_bar() {
     );
 }
 
+// A weaving reads nothing but its ties, so nothing holds a cell where
+// it was: where streams of work are tied to each other about as closely
+// as a weaving joins them, one stream ending can group every other cell
+// otherwise, and another ending moves none. PROTOCOL.md says that cost
+// in these numbers, and this holds them, so a weaving that moves more
+// or less than it says is noticed.
 #[test]
-fn ten_thousand_cells_weave_again_as_their_work_moves_keeping_their_names() {
-    let (first, kept) = weave(&ties(STREAMS, |_| true), &Kept::default());
-    // One stream in ten ends, its cells gone and its neighbours no longer
-    // tied across it.
-    let moved = ties(STREAMS, |stream| stream % 10 != 0);
-    let mut took = Duration::MAX;
-    let mut again = Vec::new();
-    for _ in 0..TIMINGS {
-        let begun = Instant::now();
-        let (woven, _) = weave(&moved, &kept);
-        took = took.min(begun.elapsed());
-        again = woven;
+fn ten_thousand_cells_weave_again_as_a_stream_of_work_ends() {
+    let told = ties(STREAMS);
+    let (first, whole) = timed(&told);
+    assert!(
+        whole
+            .iter()
+            .all(|network| network.cells[0].eq_ignore_ascii_case(&network.name)),
+        "each named for its first cell"
+    );
+    let before = together(&whole);
+    // The slowest of the weavings is held, each being of other ties.
+    let (mut took, mut moved) = (first, Vec::new());
+    for ended in ENDED {
+        let gone = |cell: &str| stream_of(cell) == ended;
+        let left: Vec<Tie> = (told.iter())
+            .filter(|tie| !tie.ends.iter().any(|end| gone(end)))
+            .cloned()
+            .collect();
+        let (once, again) = timed(&left);
+        took = took.max(once);
+        let after = together(&again);
+        // A cell moved where those it is woven with, the ended stream's
+        // aside, are others than before.
+        let stayed = |cell: &str| {
+            let with = |woven: &HashMap<String, Vec<String>>| -> Vec<String> {
+                let all = woven.get(cell).cloned().unwrap_or_default();
+                all.into_iter().filter(|other| !gone(other)).collect()
+            };
+            with(&before) == with(&after)
+        };
+        let cells = (0..CELLS).map(name).filter(|cell| !gone(cell));
+        moved.push(cells.filter(|cell| !stayed(cell)).count());
     }
     println!(
-        "{} cells woven again from where they were in {took:?}, into {} networks",
-        again
-            .iter()
-            .map(|network| network.cells.len())
-            .sum::<usize>(),
-        again.len()
+        "{CELLS} cells woven again in {took:?} at the slowest as a stream ended: \
+         {moved:?} moved as streams {ENDED:?} did"
     );
     assert!(
         took <= WITHIN,
         "{CELLS} cells took {took:?}, past {WITHIN:?}"
     );
-    let was: HashMap<&str, &str> = first
-        .iter()
-        .flat_map(|network| {
-            network
-                .cells
-                .iter()
-                .map(|cell| (cell.as_str(), network.name.as_str()))
-        })
-        .collect();
-    let kept_theirs = again
-        .iter()
-        .filter(|network| most_were(network, &was) == Some(network.name.as_str()))
-        .count();
-    assert!(
-        kept_theirs * 10 >= again.len() * 9,
-        "nine in ten networks keep the name most of their cells were under: {kept_theirs} of {}",
-        again.len()
+    assert_eq!(
+        moved, MOVED,
+        "how many cells are woven among other streams as each of streams {ENDED:?} \
+         ends: PROTOCOL.md says these numbers of a weaving, so where a weaving is \
+         meant to move others, measure them again and say them there"
     );
 }
 
-/// The name most of `network`'s cells were woven under, as `was` says.
-fn most_were<'a>(network: &Woven, was: &HashMap<&str, &'a str>) -> Option<&'a str> {
-    let mut held: BTreeMap<&str, usize> = BTreeMap::new();
-    for cell in &network.cells {
-        if let Some(name) = was.get(cell.as_str()) {
-            *held.entry(name).or_default() += 1;
+/// The cells each cell of `woven` is woven with, itself among them, in
+/// order, by the cell.
+fn together(woven: &[Woven]) -> HashMap<String, Vec<String>> {
+    let mut together = HashMap::new();
+    for network in woven {
+        let mut cells = network.cells.clone();
+        cells.sort();
+        for cell in &network.cells {
+            together.insert(cell.clone(), cells.clone());
         }
     }
-    held.into_iter()
-        .max_by(|one, other| one.1.cmp(&other.1).then_with(|| other.0.cmp(one.0)))
-        .map(|(name, _)| name)
+    together
 }
 
-/// How long `ties` took to weave from nothing kept, and what they wove.
+/// The name of the cell numbered `cell`.
+fn name(cell: usize) -> String {
+    format!("CELL{cell:05}")
+}
+
+/// The stream of work the cell named `cell` is of.
+fn stream_of(cell: &str) -> usize {
+    let numbered: usize = cell
+        .trim_start_matches("CELL")
+        .parse()
+        .expect("a cell's number");
+    numbered / STREAM
+}
+
+/// How long `ties` took to weave, and what they wove.
 fn timed(ties: &[Tie]) -> (Duration, Vec<Woven>) {
     let begun = Instant::now();
-    let (woven, _) = weave(ties, &Kept::default());
+    let woven = weave(ties);
     (begun.elapsed(), woven)
 }
 
-/// Ties among `streams` streams of work of [`STREAM`] cells, those
-/// `working` says go on, each cell tied to the three after it in its
-/// stream, more strongly the nearer, and to one cell of the next stream
-/// weakly, so about eight a cell.
-fn ties(streams: usize, working: impl Fn(usize) -> bool) -> Vec<Tie> {
-    let name = |cell: usize| format!("CELL{cell:05}");
+/// Ties among `streams` streams of work of [`STREAM`] cells, each cell
+/// tied to the three after it in its stream, more strongly the nearer,
+/// and to one cell of the next stream weakly, so about eight a cell.
+fn ties(streams: usize) -> Vec<Tie> {
     let mut ties = Vec::new();
-    for stream in (0..streams).filter(|stream| working(*stream)) {
+    for stream in 0..streams {
         for at in 0..STREAM {
             let cell = stream * STREAM + at;
             for step in 1..=3 {
@@ -172,12 +203,10 @@ fn ties(streams: usize, working: impl Fn(usize) -> bool) -> Vec<Tie> {
                 });
             }
             let next = (stream + 1) % streams;
-            if working(next) {
-                ties.push(Tie {
-                    ends: [name(cell), name(next * STREAM + at)],
-                    weight: 0.25,
-                });
-            }
+            ties.push(Tie {
+                ends: [name(cell), name(next * STREAM + at)],
+                weight: 0.25,
+            });
         }
     }
     ties
