@@ -482,7 +482,7 @@ pub fn notes(text: &str) -> Option<BTreeMap<String, Option<String>>> {
             .as_array()
             .into_iter()
             .flatten()
-            .filter(|m| m["unread"].is_null())
+            // REDMUT: an unread measure's note is read
             .filter_map(|m| {
                 let note = m["note"].as_str().map(|note| {
                     let note = one_line(note);
