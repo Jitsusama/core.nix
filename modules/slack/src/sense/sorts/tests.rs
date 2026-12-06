@@ -123,7 +123,10 @@ fn rested_out(first: Option<&Value>) -> Sorts {
         assert_eq!(sorts.took("C4", None), Err(Short::Stop));
         RESTS_UNREAD
     };
-    assert!(sorts.took("C4", first).is_err());
+    assert!(
+        sorts.took("C4", first).is_err(),
+        "what puts C4 to rest sorts nothing: {first:?}"
+    );
     assert_eq!(rested(&mut sorts, "C4", rest), (true, false));
     sorts
 }
