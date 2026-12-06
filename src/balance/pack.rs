@@ -2,7 +2,7 @@
 //! on one fewer, or want one more, said in every reading of its balance
 //! beside what they carry ([`super::Paid`]). A reading says it and
 //! nothing here acts on it. A verdict is of its minute alone, so a
-//! watch holds the one said now and in most of the last ([`Verdicts`])
+//! follower's watch says which is held over the last ([`Verdicts`])
 //! for whatever drains a machine or has one made, which reads the
 //! lines `balance --follow` keeps. A node's own reading as it eases
 //! itself carries the part too, made before it marks the machines it
@@ -81,60 +81,96 @@ pub struct Pack {
     pub emptiest: Option<Emptiest>,
     /// What this minute says of them.
     pub verdict: Option<Verdict>,
-    /// The verdict held over the last readings, where a watch follows
-    /// them and one is held ([`VerdictHeld`]).
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// What a follower's watch holds of the verdict over the last
+    /// readings ([`VerdictHeld`]): none where no watch that holds one
+    /// looked, as in a reading that isn't followed, or where this
+    /// build can't read what one said.
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "or_none")]
     pub held: Option<VerdictHeld>,
 }
 
-/// A verdict held: said now and in most of the last readings, so
-/// whatever acts on it moves on no one minute's word.
+/// What a watch holds of the verdict, said in every line a follower
+/// keeps: so whatever acts on it moves on no one minute's word, and
+/// tells a watch that holds nothing from no watch at all.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct VerdictHeld {
-    /// The verdict.
-    pub verdict: Verdict,
-    /// The machine that would go first, the same each time, where the
-    /// verdict is one fewer.
+    /// The verdict held, none where none is: the one its reading says
+    /// ([`Verdicts::take`]).
+    pub verdict: Option<Verdict>,
+    /// The machine that would go first, where one fewer is held.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub machine: Option<String>,
-    /// In how many of the last readings it was said.
+    /// In how many of the last readings its reading's verdict was said
+    /// as it says it: none where it says none.
     pub readings: usize,
 }
 
-/// What each of the last [`WINDOW`] readings said of the pack: its
-/// verdict and, where that is one fewer, the machine that would go
-/// first; none where it said no verdict.
+/// How far back the last readings go, in seconds: ten minutes, since a
+/// follower reads each minute.
+const LAST_SECONDS: i64 = 600;
+
+/// What a reading said of the pack: its verdict, of how many machines
+/// and, where it is one fewer, the machine that would go first.
+type Said = (Verdict, usize, Option<String>);
+
+/// What each of the last [`WINDOW`] readings said of the pack, with
+/// when it was read: none where it said no verdict.
 #[derive(Debug, Default)]
-pub struct Verdicts(VecDeque<Option<(Verdict, Option<String>)>>);
+pub struct Verdicts(VecDeque<(jiff::Timestamp, Option<Said>)>);
 
 impl Verdicts {
-    /// Takes in what a reading's `pack` says, answering the verdict
-    /// held now: the one it says, where at least [`HELD_FROM`] of the
-    /// last [`WINDOW`] readings, this one among them, said it, and,
-    /// where it is one fewer, named the same machine to go first. A
-    /// reading that says no verdict, as one with a machine unsaid or
-    /// with no machine that costs money, counts for none, so nothing is
-    /// held on a guess. Nothing lingers as a flag does: a verdict the
-    /// newest reading doesn't say isn't held, since what acts on one
-    /// changes the machines it was said of.
-    pub fn take(&mut self, pack: Option<&Pack>) -> Option<VerdictHeld> {
+    /// Takes in what a reading's `pack` says, read `at`, answering what
+    /// is held now: the verdict it says, where at least [`HELD_FROM`]
+    /// of the last [`WINDOW`] readings, this one among them and none
+    /// from more than ten minutes before it, said the same of as many
+    /// machines and, where it is one fewer, named the same machine to
+    /// go first. So a verdict is held over no gap in the readings, nor
+    /// on what was said of other machines, as before one was made or
+    /// let go. One fewer isn't held while any of them said one more:
+    /// the two are opposite, and a machine drained in error is the
+    /// dearer. A reading that says no verdict, as one with a machine
+    /// unsaid or with no machine that costs money, counts for none, so
+    /// nothing is held on a guess; one read at no time it says is of no
+    /// minute, and nothing is held over it. Nothing lingers as a flag
+    /// does: a verdict the newest reading doesn't say isn't held, so
+    /// this says when to begin, never whether to go on.
+    pub fn take(&mut self, pack: Option<&Pack>, at: Option<jiff::Timestamp>) -> VerdictHeld {
+        let Some(at) = at else {
+            self.0.clear();
+            return VerdictHeld {
+                verdict: None,
+                machine: None,
+                readings: 0,
+            };
+        };
         let said = pack.and_then(|pack| {
             let verdict = pack.verdict?;
             let goes = pack.emptiest.as_ref().map(|one| one.machine.clone());
-            Some((verdict, goes.filter(|_| verdict == Verdict::OneFewer)))
+            let goes = goes.filter(|_| verdict == Verdict::OneFewer);
+            Some((verdict, pack.machines, goes))
         });
-        self.0.push_back(said);
+        self.0.push_back((at, said.clone()));
+        // Those read after this one, as by a clock set back, go too.
+        self.0
+            .retain(|(then, _)| (0..=LAST_SECONDS).contains(&at.duration_since(*then).as_secs()));
         while self.0.len() > WINDOW {
             self.0.pop_front();
         }
-        let (verdict, machine) = self.0.back()?.clone()?;
-        let same = |one: &&(Verdict, Option<String>)| one.0 == verdict && one.1 == machine;
-        let readings = self.0.iter().flatten().filter(same).count();
-        (readings >= HELD_FROM).then_some(VerdictHeld {
+        let last = || self.0.iter().map(|(_, one)| one.as_ref());
+        let readings = said
+            .as_ref()
+            .map_or(0, |said| last().filter(|one| *one == Some(said)).count());
+        let wanted_more = last().any(|one| matches!(one, Some((Verdict::OneMore, ..))));
+        let held = said.filter(|(verdict, ..)| {
+            readings >= HELD_FROM && !(*verdict == Verdict::OneFewer && wanted_more)
+        });
+        let (verdict, machine) =
+            held.map_or((None, None), |(verdict, _, goes)| (Some(verdict), goes));
+        VerdictHeld {
             verdict,
             machine,
             readings,
-        })
+        }
     }
 }
 
@@ -209,12 +245,15 @@ pub enum Verdict {
     AsIs,
 }
 
-/// A reading's part as a line kept says it, or none where this build
-/// can't read it, as with a word a later build wrote: it spoils its own
-/// part, never the loads and the rest of the line beside it.
-pub(super) fn or_none<'de, D: serde::Deserializer<'de>>(
-    said: D,
-) -> Result<Option<Box<Pack>>, D::Error> {
+/// A part of a reading as a line kept says it, the pack or what is
+/// held in it, or none where this build can't read it, as with a word
+/// a later build wrote: it spoils its own part, never what is beside
+/// it in the line.
+pub(super) fn or_none<'de, D, Part>(said: D) -> Result<Option<Part>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    Part: serde::de::DeserializeOwned,
+{
     let part = serde_json::Value::deserialize(said)?;
     Ok(serde_json::from_value(part).ok())
 }

@@ -408,10 +408,12 @@ enum Action {
     /// them: how many take work, their cores and how many are busy, and
     /// their sessions. With `-o json`, the same as one JSON line. With
     /// `--follow`, again each minute, each saying the flags seen in most
-    /// of the last ten and, in its pack, the verdict held over them,
-    /// each kept as a JSON line in the state folder's
+    /// of the last ten, each kept as a JSON line in the state folder's
     /// `balance`, one file a day, and the latest kept whole in its
-    /// `now.json`. With `--hours`, what the machines that cost money
+    /// `now.json`; a line kept says too, in its `pack`, whether those
+    /// that cost money could do with one fewer or want one more, and
+    /// which of the two the last ten minutes held to. With `--hours`,
+    /// what the machines that cost money
     /// carried over that many hours, from the lines kept: the mean of
     /// what each said, the share of their cores busy, and the reading
     /// with the most busy; it asks no node, and fails where no line of
@@ -5134,11 +5136,11 @@ fn balance(socket: &Path, realm: &str, asked: BalanceAsked) -> io::Result<()> {
         // watch, so say why and read again at the next.
         match balance_read(socket) {
             Ok(mut reading) => {
-                watch.hold(&mut reading);
-                mycelium::balance::keep(&kept, &reading, jiff::Zoned::now().date())?;
+                let day = jiff::Zoned::now().date();
                 // The latest whole is for a node to serve; missing it a
                 // minute loses nothing the day's line doesn't keep.
-                if let Err(error) = mycelium::balance::keep_latest(&kept, &reading) {
+                let unkept = mycelium::balance::follow(&mut watch, &kept, &mut reading, day)?;
+                if let Some(error) = unkept {
                     tell!("mycelium balance: couldn't keep the latest reading: {error}");
                 }
                 print(&reading)?;

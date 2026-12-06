@@ -166,14 +166,29 @@ The harness mesh's messages and presence, carried between machines:
   again or a run in hand that named no cores is done. Nothing acts on
   it here, and a verdict is one minute's word, which one run starting
   or ending turns. So in each line `--follow` writes, the pack's
-  `held` says the verdict where it is said that minute and in at
-  least eight of the last ten, as `{"verdict": "one_fewer", "machine":
-  "skiff", "readings": 9}`: `machine` is the emptiest, said only with
-  `one_fewer`, which is held only of the one machine named in each of
-  those `readings`. A minute that says no verdict counts for none, so
-  nothing is held on a guess, and where none is held `held` is left
-  out, as it is in a reading that isn't followed. Whatever drains a
-  machine or has one made reads `held` in the latest line. A
+  `held` says what the follower's watch holds of it, as `{"verdict":
+  "one_fewer", "machine": "skiff", "readings": 9}`. Its `readings` is
+  in how many of the last ten readings, the line's own among them and
+  none from more than ten minutes before it, the line's verdict was
+  said of as many machines and, where it is `one_fewer`, of the same
+  emptiest; its `verdict` is that verdict where that is eight or more,
+  and null otherwise; its `machine` is the emptiest, said only where
+  `one_fewer` is held. `one_fewer` isn't held while any of those
+  readings said `one_more`. A minute that says no verdict counts for
+  none, and a minute nobody read is no minute that said it, so nothing
+  is held on a guess or over a gap, and a verdict said of other
+  machines, as before one was made or let go, earns its eight again.
+  A `pack` with no `held` was written with no watch that holds one: a
+  reading that isn't followed, or a follower of an older build.
+  Whatever drains a machine or has one made begins only on a
+  `verdict` held in a line whose `at` is within two minutes of now,
+  since the latest line outlives a follower that stopped, and from
+  one follower's lines, since two on one folder each hold their own.
+  `held` says when to begin and never whether to go on: it is gone the
+  minute its verdict isn't said. It knows nothing of what is under
+  way either: a machine being made isn't weighed until it is ready,
+  so `one_more` stays held while it starts, and each figure is the
+  machines' own word. A
   `pack` this build can't read, as one a later build wrote, reads as
   none, and the rest of its line stands.
   `--follow` reads

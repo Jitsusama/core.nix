@@ -90,11 +90,12 @@ pub const STALE_SECONDS: i64 = 150;
 /// is out of balance.
 pub const IMBALANCE: f64 = 0.2;
 
-/// How many readings a [`Watch`] judges a flag over.
+/// How many readings a [`Watch`] judges a flag over, and the pack's
+/// verdict.
 pub const WINDOW: usize = 10;
 
 /// In how many of the last [`WINDOW`] readings a flag must be seen to be
-/// held.
+/// held, and the pack's verdict said.
 pub const HELD_FROM: usize = 8;
 
 /// In how few of the last [`WINDOW`] readings a held flag must be seen to
@@ -375,7 +376,8 @@ fn deviation(values: &[f64]) -> f64 {
 }
 
 /// Readings over time, holding each flag seen in most of the last
-/// [`WINDOW`] and letting it go once seen in few.
+/// [`WINDOW`] and letting it go once seen in few, and, for a follower
+/// ([`follow`]), the pack's verdict said now and in most of them.
 #[derive(Debug, Default)]
 pub struct Watch {
     seen: VecDeque<Vec<Flag>>,
@@ -384,7 +386,10 @@ pub struct Watch {
 }
 
 impl Watch {
-    /// Takes `reading` in, answering the flags held now.
+    /// Takes `reading` in, answering the flags held now. The pack's
+    /// verdict is held only through [`Watch::hold`], so a reading taken
+    /// in here alone, as a node's own while it eases itself, says none
+    /// held in its pack.
     pub fn take(&mut self, reading: &Reading) -> Vec<Flag> {
         self.seen.push_back(reading.flags.clone());
         while self.seen.len() > WINDOW {
@@ -407,13 +412,15 @@ impl Watch {
     }
 
     /// Takes `reading` in and writes into it what is held now: its
-    /// flags ([`Watch::take`]) and, in its pack where it has one, the
-    /// verdict ([`pack::Verdicts::take`]).
+    /// flags ([`Watch::take`]) and, in its pack where it has one, what
+    /// is held of the verdict ([`pack::Verdicts::take`]), by the time
+    /// the reading says it was read at.
     pub fn hold(&mut self, reading: &mut Reading) {
         reading.held = Some(self.take(reading));
-        let held = self.packs.take(reading.pack.as_deref());
+        let at = reading.at.parse().ok();
+        let held = self.packs.take(reading.pack.as_deref(), at);
         if let Some(pack) = reading.pack.as_mut() {
-            pack.held = held;
+            pack.held = Some(held);
         }
     }
 }
@@ -428,7 +435,7 @@ pub const NOW_FILE: &str = "now.json";
 /// # Errors
 ///
 /// When the day's file can't be written.
-pub fn keep(folder: &Path, reading: &Reading, day: jiff::civil::Date) -> io::Result<()> {
+fn keep(folder: &Path, reading: &Reading, day: jiff::civil::Date) -> io::Result<()> {
     let mut line = serde_json::to_vec(reading).map_err(io::Error::other)?;
     line.push(b'\n');
     // Appended in one write, so two writers' lines can't interleave.
@@ -449,7 +456,7 @@ pub fn keep(folder: &Path, reading: &Reading, day: jiff::civil::Date) -> io::Res
 /// # Errors
 ///
 /// When it can't be written; nothing is left beside it then.
-pub fn keep_latest(folder: &Path, reading: &Reading) -> io::Result<()> {
+fn keep_latest(folder: &Path, reading: &Reading) -> io::Result<()> {
     let whole = serde_json::to_vec(reading).map_err(io::Error::other)?;
     let writing = folder.join(format!("{NOW_FILE}.{}.new", std::process::id()));
     let written = fs::OpenOptions::new()
