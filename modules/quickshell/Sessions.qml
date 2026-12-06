@@ -40,7 +40,6 @@ import "SessionWindows.js" as SessionWindows
 import "Viewers.js" as Viewers
 import "Waiting.js" as Waiting
 import "launcher/Order.js" as Order
-import "launcher/Presented.js" as Presented
 
 Singleton {
     id: root
@@ -467,6 +466,15 @@ Singleton {
     }
     // How much of a word from outside a journal line shows.
     readonly property int wordsShown: 80
+    // A folder a hand-over named, said quoted and cut as a caller's words
+    // are, so neither a line break nor its length can start a journal line
+    // of its own. JSON leaves the Unicode line ends whole, so they're
+    // escaped too.
+    function folderSaid(folder) {
+        return JSON.stringify(String(folder)).replace(/[\u2028\u2029\u0085]/g,
+            end => `\\u${end.charCodeAt(0).toString(16).padStart(4, "0")}`)
+            .slice(0, wordsShown);
+    }
     // Whether `id` may be said in a shell's words, as reopened and
     // reopenedHeld say it, whoever asks: a Recent row's comes as its
     // presence wrote it, with no rule held to it. One that may not is
@@ -1166,7 +1174,7 @@ Singleton {
             // Opened where its place was focused, it has the keys the walk
             // gave it, given back from as a move's are; one Joel asked for
             // by itself keeps them.
-            if (waiting.focuses === true)
+            if (waiting.focuses === true && waiting.asked !== true)
                 root.focusedForWalk([entry.id]);
         }
         if (entry.at !== null) {
@@ -1427,11 +1435,26 @@ Singleton {
         root.focusedForWalk(root.focusedIds);
         return "moved";
     }
-    // Notes windows the walk focused, so a wait gives the focus back from
-    // them (giveBack).
+    // Notes the windows the walk focused last, so a wait gives the focus
+    // back from them (giveBack). Each focus the walk gives takes it from
+    // the window it gave it to before, so only the last act's windows can
+    // still hold keys the walk gave: going into an earlier one is Joel's
+    // doing, and stays his.
     function focusedForWalk(ids) {
         if (reopening !== null && ids.length > 0)
-            reopening.focusedBy = (reopening.focusedBy ?? []).concat(ids);
+            reopening.focusedBy = ids.slice();
+    }
+    // Once Joel is back in the window he began in, wherever the focus goes
+    // next is his doing, so no window is given back from until the walk
+    // focuses one again.
+    Connections {
+        target: Niri
+        function onCurrentChanged() {
+            const going = root.reopening;
+            if (going && (going.began ?? null) !== null
+                && String(Niri.current) === String(going.began))
+                going.focusedBy = [];
+        }
     }
     // Whether moveTo or moveQuietly asked niri for anything, and the
     // windows it focused.
@@ -1558,7 +1581,6 @@ Singleton {
         if (!reopening.settling) {
             reopening.ranOutMs = 0;
             reopening.spentSaid = false;
-            reopening.settledFrom = root.settleClock();
             for (const one of reopening.placed) {
                 one.ranOut = false;
                 if (one.moved !== undefined)
@@ -1566,7 +1588,9 @@ Singleton {
             }
         }
         reopening.settling = true;
+        // The settled line's rounds and time both count from the last ask.
         reopening.rounds = 0;
+        reopening.settledFrom = root.settleClock();
         if (reopening.back === null)
             reopening.back = Niri.current;
         reopenSettling.interval = 150;
@@ -1647,14 +1671,14 @@ Singleton {
     }
     // Joel's window is given the focus back while a move is waited for,
     // so what he types goes to it rather than to a session's: only the
-    // window he was in as the walk began, and only while the focus is on
-    // a window the walk focused, by a move or by opening it there. A
-    // window he has gone to that the walk never focused stays his, and
-    // one it did is given back from once, so a session he goes into after
-    // stays his too.
+    // window he was in as the walk began, while it's still there, and
+    // only while the focus is on a window the walk focused last, by a move
+    // or by opening it there (focusedForWalk). A window he has gone to
+    // that the walk never focused stays his, and one it did is given back
+    // from once, so a session he goes into after stays his too.
     function giveBack(going) {
         const from = Niri.current;
-        if (going.back === null || going.back !== going.began
+        if (going.back === null || going.back !== going.began || !Niri.windows[going.back]
             || !(going.focusedBy ?? []).includes(from))
             return false;
         console.info(`sessions: the focus given back to window ${going.back} from ${from}`);
@@ -1724,7 +1748,10 @@ Singleton {
     function reopenDone() {
         const going = reopening;
         const took = going.settledFrom === undefined ? ""
-            : `, ${Math.round(root.settleClock() - going.settledFrom)} ms settling`;
+            : `, ${Math.max(0, Math.round(root.settleClock() - going.settledFrom))} ms settling`;
+        // Said once: a walk kept for a late window says no settling it
+        // didn't run.
+        going.settledFrom = undefined;
         console.info(`sessions: reopening settled after ${going.rounds} rounds of moves${took}`);
         going.settling = false;
         reopenSettling.stop();
@@ -2014,6 +2041,12 @@ Singleton {
                 reopening.tally = tally;
             reopening.queue = Reopening.queuedOnce(reopening.queue, queue, reopening.begun,
                 { begun: root.begunAt, handedBack: root.handedBack });
+            // A walk done but kept for a late window begins again where
+            // Joel is, as a fresh one does, so a wait gives back to him.
+            if (reopening.back === null) {
+                reopening.back = Niri.current;
+                reopening.began = Niri.current;
+            }
             // Settled again once these are placed too, beside the rest.
             reopening.settling = false;
             reopenSettling.stop();
@@ -2107,7 +2140,7 @@ Singleton {
         console.info(`sessions: reopening ${given.length} handed over`);
         // The folder quoted, so a line break in it can't forge a line.
         const gone = (one, cwd) => console.info(`sessions: ${one.id} not reopened, `
-            + `since its folder, ${Presented.quoted(cwd)}, is gone`);
+            + `since its folder, ${root.folderSaid(cwd)}, is gone`);
         const now = given.filter(one => !one.fresh);
         if (now.length > 0)
             reopenAll(now, gone);
@@ -2460,7 +2493,7 @@ Singleton {
                 Niri.act({ FocusWindow: { id: reopening.back } });
             }
             reopening.waiting = { classed: null, at: homed ? null : at, opened: null,
-                said: false, focuses: focuses && !asked, away: next.at?.away ?? null,
+                said: false, focuses, asked, away: next.at?.away ?? null,
                 kept: next.kept ?? null,
                 quiet: quiet || homed, quest: next.one.quest ?? "", from: next.one.from ?? "",
                 id: next.one.id,
@@ -2674,7 +2707,8 @@ Singleton {
                 return;
             }
             const id = Places.freshId(Date.now(), Math.random);
-            console.info(`sessions: ${next.one.id}'s folder, ${next.one.cwd}, is gone, so `
+            console.info(`sessions: ${next.one.id}'s folder, `
+                + `${root.folderSaid(next.one.cwd)}, is gone, so `
                 + `${quest} starts afresh in ${start}, as ${id}`);
             reopening.queue = [Object.assign({}, next, { one: Places.afresh(next.one, start, id) })]
                 .concat(reopening.queue);
@@ -2947,7 +2981,7 @@ Singleton {
             return;
         lockLettingGo.stop();
         root.lockLetGo = true;
-        root.placeBehind();
+        root.placeBehind(true);
     }
     function placeable() {
         return !root.behindTheLock && root.lockLetGo;
@@ -2958,7 +2992,9 @@ Singleton {
     // in a kitty that hasn't yet said which window is whose, as one started
     // from the sessions' kitty beside its sender, stays held until it has
     // (onRunningChanged), rather than left wherever Joel's focus was.
-    function placeBehind() {
+    // `afresh` as the lock lets go: a wait niri couldn't carry out behind
+    // it is begun again, not charged as run out.
+    function placeBehind(afresh) {
         const going = root.reopening;
         if (!going)
             return;
@@ -2974,8 +3010,11 @@ Singleton {
                 going.behind.push(held);
         }
         if (going.queue.length === 0 && going.waiting === null && going.looking === null
-            && !root.reopenPaced)
+            && !root.reopenPaced) {
+            if (afresh === true)
+                going.settling = false;
             root.settleReopened();
+        }
     }
 
     // A session whose window never opens in half a minute is given up on,
