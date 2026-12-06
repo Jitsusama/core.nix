@@ -1782,10 +1782,24 @@ fn holding(turn: &fs::File, about: &str) {
 
 /// Whether another holds `file` as its own, as a turn's holder or a
 /// waiting run's mark is held: a shared lock on it, a look, is refused.
-/// `file` is one opened for this look alone, holding no lock of its own.
-/// A lock that can't be asked answers as not held.
+/// `file` is one opened for this look alone, holding no lock of its own,
+/// since one found free is locked to find it so and unlocked here rather
+/// than left to the close, as [`locked_elsewhere`] does and for its
+/// reason: a run forked meanwhile holds a copy of the open file until it
+/// execs, and a look let go only by closing would refuse the turn to the
+/// next run that came to take it until then. A lock that can't be asked
+/// answers as not held.
 pub fn taken_elsewhere(file: &fs::File) -> bool {
-    matches!(file.try_lock_shared(), Err(fs::TryLockError::WouldBlock))
+    match file.try_lock_shared() {
+        Ok(()) => {
+            // Nothing more to do where the unlock fails: the close that
+            // follows lets go as it did before.
+            let _ = file.unlock();
+            false
+        }
+        Err(fs::TryLockError::WouldBlock) => true,
+        Err(fs::TryLockError::Error(_)) => false,
+    }
 }
 
 /// The turn's file at `at`, made where `make` says and it isn't there,

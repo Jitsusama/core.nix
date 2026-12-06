@@ -99,10 +99,12 @@ fn standing_in(folder: &fs::File, name: &OsStr) -> Option<fs::File> {
 }
 
 /// Whether `file`, a way opened for this ask alone, stands: a plain file
-/// that something else holds locked.
+/// that something else holds locked. One found unheld is unlocked rather
+/// than left to the close ([`crate::there::locked_elsewhere`]), so a run
+/// forked meanwhile, which holds a copy of the open file until it execs,
+/// doesn't leave a way its relay left standing to the next to ask.
 fn stands(file: &fs::File) -> bool {
-    file.metadata().is_ok_and(|held| held.is_file())
-        && matches!(file.try_lock(), Err(fs::TryLockError::WouldBlock))
+    file.metadata().is_ok_and(|held| held.is_file()) && crate::there::locked_elsewhere(file)
 }
 
 /// The file `name` in the open folder `folder`, opened to read, following
