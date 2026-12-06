@@ -23629,6 +23629,68 @@ mod tests {
         );
     }
 
+    // What was kept of a marked quest was let go before it was heard,
+    // and its marks read as heard, so a look that couldn't hear it,
+    // as where the quest's ledger can't be read for a moment, lost
+    // the names for the link: that end says nothing twice, so the
+    // carry's handover waited for the link made again (the council
+    // of #1144).
+    #[test]
+    fn what_was_kept_of_a_worker_beside_stays_kept_until_a_look_hears_it() {
+        let (skiff, tern) = skiff_handing_over();
+        let (mut near, mut far) = beside(&skiff, &tern);
+        talk(&mut near, &mut far);
+        tern.places
+            .take_for_a_carry("skiff", QUEST)
+            .expect("marked");
+        // A ledger no reader can make out, as a torn write leaves one.
+        let shared = tern.places.state.join("shared");
+        let ledger = shared.join(format!("{QUEST}.json"));
+        fs::create_dir_all(&shared).expect("the ledgers' folder");
+        fs::write(&ledger, "{").expect("a ledger torn");
+        let before = crate::lines::said().len();
+        let unheard = |far: &mut Exchange| {
+            // The look itself may fail over the same ledger.
+            let asked = far.look().unwrap_or_default();
+            let beside = far.beside.as_deref().expect("a worker beside");
+            (
+                files_named(&asked),
+                beside.holds.get(QUEST).map(BTreeMap::len),
+                beside.taken.clone(),
+            )
+        };
+        let nothing = (BTreeSet::new(), Some(1), BTreeSet::new());
+        assert_eq!(
+            unheard(&mut far),
+            nothing,
+            "a look that can't hear what was kept of a marked quest asks nothing, \
+             keeps it, and leaves the marks as they stood before it"
+        );
+        assert_eq!(unheard(&mut far), nothing, "as does each look after");
+        // By hand: with the fault said at each look, this leg fails.
+        let faults = |line: &&String| line.starts_with("hearing again what skiff said");
+        let said = crate::lines::said();
+        assert_eq!(
+            said[before..].iter().filter(faults).count(),
+            1,
+            "the log says the fault once a link, however many looks meet it: {said:?}"
+        );
+
+        fs::remove_file(&ledger).expect("the ledger mended");
+        carry(far.look().expect("tern looks"), &mut far, &mut near);
+        assert_eq!(
+            in_scratch(&tern, QUEST, "handover/skiff/session.jsonl").as_deref(),
+            Some(&b"its talk\n"[..]),
+            "once it can be heard, the next look asks for what skiff said it holds"
+        );
+        let kept = |beside: &Beside| beside.holds.is_empty();
+        assert_eq!(
+            far.beside.as_deref().map(kept),
+            Some(true),
+            "and nothing of it stays kept once heard"
+        );
+    }
+
     // The quests a room beside names are its own to choose, 1,024 of
     // them, and what it said it holds of each unmarked one was kept to
     // 10,000 files a quest: ten million a link, in this end's memory,
