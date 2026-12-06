@@ -6918,6 +6918,13 @@ mod tests {
         // Let go, an older end's file goes as the account's own.
         store.remove_presence("s-old", "tern").expect("let go");
         assert!(!old.exists(), "its file goes");
+        // A park of the account's own stands as it reads, with no
+        // copy: no machine speaks for its session.
+        let parked = json!({"session": "s-park", "state": "parked"});
+        lay(&presence, "s-park", &parked, false);
+        let refused = store.put_presence("s-park", "tern", &says("s-park"));
+        assert!(refused.is_err(), "a park of its own holds its place");
+        assert!(!own.join("s-park.json").exists(), "and no copy is written");
     }
 
     // A list of leases is a holding's to say, so no presence is
@@ -7052,9 +7059,23 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         let (dir, store, presence, own) = shared();
         (store.put_presence("s-far", "tern", &json!({"session": "s-far"}))).expect("kept");
+        // One of the account's own, taken out of the way and put back
+        // once the copy says more, is a file it would vouch for with
+        // no copy: the copy is read all the same.
+        let (file, aside) = (presence.join("s-far.json"), presence.join("aside"));
+        fs::rename(&file, &aside).expect("taken out of the way");
+        let newer = json!({"session": "s-far", "title": "b"});
+        (store.put_presence("s-far", "tern", &newer)).expect("said again");
+        fs::rename(&aside, &file).expect("put back");
         drop(store);
-        fs::remove_file(presence.join("s-far.json")).expect("taken out by a seat");
         let (mesh, claims) = (dir.path().join("mesh"), dir.path().join("claims"));
+        let after = Folders::open(&mesh, &claims).expect("opened after");
+        let read = after.reading();
+        let far = read.presences.iter().find(|one| one.session == "s-far");
+        let title = far.and_then(|one| one.body.get("title").cloned());
+        assert_eq!(title, Some(json!("b")), "the copy's words, not the file's");
+        drop(after);
+        fs::remove_file(&file).expect("taken out by a seat");
         let again = Folders::open(&mesh, &claims).expect("opened again");
         assert_eq!(read_of_store(&again), ["s-far"], "its copy is read");
         drop(again);
