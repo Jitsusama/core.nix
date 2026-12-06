@@ -2377,6 +2377,14 @@ mod tests {
             (None, Why::Absent, None),
             "nor one the node's machines lack now"
         );
+        let mut unweighed = reading.clone();
+        let pack = unweighed.pack.as_mut().expect("a pack");
+        pack.weighed.retain(|one| one != "skiff");
+        assert_eq!(
+            why(&unweighed, &alike()),
+            (None, Why::Absent, None),
+            "nor one its own reading doesn't weigh, whatever the node says of it"
+        );
         let unheard = Stands { kit: None, ..skiff };
         assert_eq!(
             why(&reading, &[osprey, unheard, tern]),
@@ -2528,7 +2536,7 @@ mod tests {
         );
         assert_eq!(
             passes(Some(&reading), &cordoning("osprey", at, -31)),
-            replaced(Why::Unread),
+            (None, Why::Unread, Some(Cordon::lifting(Some("osprey"), at))),
             "one written after now, as by a clock set back, is no time to count from"
         );
         let ahead = passes(Some(&reading), &cordoning("skiff", at, -30));
@@ -2536,6 +2544,79 @@ mod tests {
             (ahead.0.as_deref(), ahead.1),
             (Some("skiff"), Why::Held),
             "a clock's slip aside"
+        );
+    }
+
+    // A clock set back leaves the loop's own file ahead of now. That is
+    // no time to count a window from, but the machine it names is still
+    // the one that was cordoned, so the lift says it: that machine is
+    // named again at once, as after any lift, and no other is.
+    #[test]
+    fn a_file_ahead_of_now_is_lifted_saying_the_machine_it_named() {
+        let (reading, at) = held_of("skiff");
+        let passes = |standing: &Standing| {
+            let act = act(Some(&reading), &alike(), standing, at);
+            (act.cordoned, act.why, act.file)
+        };
+        let lifted = |last: &str| {
+            let file = Cordon::lifting(Some(last), at);
+            (None, Why::Unread, Some(file))
+        };
+        assert_eq!(
+            passes(&cordoning("skiff", at, -31)),
+            lifted("skiff"),
+            "the machine it cordoned"
+        );
+        assert_eq!(
+            passes(&lifting(Some("skiff"), at, -31)),
+            lifted("skiff"),
+            "or the one it lifted"
+        );
+        let next = at + jiff::SignedDuration::from_mins(1);
+        let again = act(
+            Some(&reading),
+            &alike(),
+            &lifting(Some("skiff"), next, 60),
+            next,
+        );
+        assert_eq!(
+            (again.cordoned.as_deref(), again.why),
+            (Some("skiff"), Why::Held),
+            "so the machine held is named again the next pass"
+        );
+        let other = act(
+            Some(&reading),
+            &alike(),
+            &lifting(Some("osprey"), next, 60),
+            next,
+        );
+        assert_eq!(
+            (other.cordoned, other.why),
+            (None, Why::Lately),
+            "and no other is within a window"
+        );
+    }
+
+    // A file's time is its loop's last pass, so one a window old is of
+    // a loop that stopped, and its cordon lapsed with it. Lifting it
+    // now would begin a window in which nothing had been cordoned.
+    #[test]
+    fn a_cordon_a_window_old_is_left_as_it_stands_and_begins_no_window() {
+        let (reading, at) = held_of("skiff");
+        let lifts = |seconds: i64| act(None, &[], &cordoning("osprey", at, seconds), at).file;
+        assert_eq!(
+            lifts(LAST_SECONDS - 1),
+            Some(Cordon::lifting(Some("osprey"), at)),
+            "one within the window is lifted where nothing is held"
+        );
+        assert_eq!(lifts(LAST_SECONDS), None, "one a window old is left");
+        let next = at + jiff::SignedDuration::from_mins(1);
+        let old = cordoning("osprey", next, LAST_SECONDS + 60);
+        let act = act(Some(&reading), &alike(), &old, next);
+        assert_eq!(
+            (act.cordoned.as_deref(), act.why),
+            (Some("skiff"), Why::Held),
+            "so another machine is named the next pass, as had none passed between"
         );
     }
 
@@ -2651,7 +2732,9 @@ mod tests {
             "in the shape a node reads"
         );
         let mode = std::fs::metadata(&file).expect("the file").permissions();
-        assert_eq!(mode.mode() & 0o777, 0o644, "its owner's alone to write");
+        // Whatever umask the test runs under: the command run under
+        // the loosest shows the mode is asked for (`tests/pack.rs`).
+        assert_eq!(mode.mode() & 0o022, 0, "its owner's alone to write");
         let lifted = Cordon::lifting(Some("skiff"), now());
         lifted.keep(&file).expect("kept over it");
         assert_eq!(
@@ -2709,7 +2792,10 @@ mod tests {
             (said(1, NOW, &["skiff", "tern"]), "two machines"),
             (said(1, "lately", &["skiff"]), "no time"),
             ("{\"v\":1}".to_owned(), "a part lacking"),
-            (said(1, NOW, &["s".repeat(4096).as_str()]), "too large"),
+            (
+                format!("{}{}", said(1, NOW, &["skiff"]), " ".repeat(4097)),
+                "too large, though it reads as far as it is read",
+            ),
             (String::new(), "nothing"),
         ];
         for (whole, what) in unread {
@@ -2720,6 +2806,41 @@ mod tests {
             Standing::Unread,
             "nor is what can't be read as a file"
         );
+    }
+
+    // A follower that stopped leaves its last reading there, growing
+    // old, and one that holds nothing names no machine. Neither needs
+    // the node, so a node that is down too keeps no cordon from lifting.
+    #[test]
+    fn a_pass_asks_no_node_where_its_reading_names_no_machine() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let balance = folder.path().join("balance");
+        std::fs::create_dir(&balance).expect("a folder");
+        let file = folder.path().join("cordon.json");
+        let kits = placement::Kits::default();
+        let mut silent = || Err(std::io::Error::other("no node answers"));
+        let (held, at) = held_of("skiff");
+        let whole = |reading: &Reading| serde_json::to_vec(reading).expect("a reading");
+        let mut none_held = held.clone();
+        none_held.pack.as_mut().expect("a pack").held = None;
+        let old = at + jiff::SignedDuration::from_secs(FRESH_SECONDS + 1);
+        let kept = [
+            (whole(&held), old, Why::OldReading),
+            (whole(&none_held), at, Why::NoneHeld),
+            (b"no reading".to_vec(), at, Why::NoReading),
+        ];
+        for (latest, now, why) in kept {
+            std::fs::write(balance.join("now.json"), latest).expect("a latest reading");
+            Cordon::of("skiff", at)
+                .keep(&file)
+                .expect("a cordon standing");
+            let act = pass(&balance, &kits, &mut silent, &file, now).expect("no node is asked");
+            assert_eq!(
+                (act.why, Cordon::read(&file)),
+                (why, Standing::Kept(Cordon::lifting(Some("skiff"), now))),
+                "the cordon is lifted with no word from the node"
+            );
+        }
     }
 
     #[test]
