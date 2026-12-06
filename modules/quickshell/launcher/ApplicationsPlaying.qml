@@ -144,7 +144,7 @@ Scope {
 
     SystemClock {
         id: playedClock
-        enabled: playingPart.provider.launcherOpen
+        enabled: playingPart.provider.openHere()
             && Playing.players.some(player => player.isPlaying)
         precision: SystemClock.Seconds
     }

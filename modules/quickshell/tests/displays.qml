@@ -280,26 +280,33 @@ ShellRoot {
     }
 
     // A source whose binding needs more of the launcher than its open to
-    // hold, asked as sources ask it.
+    // hold, asked as sources ask it, and counting each time it's worked
+    // out. It reads the launcher's row open or shut, so it's worked out
+    // again whenever the launcher's own handler moves that.
     Component {
         id: besides
 
         Launcher.Provider {
+            readonly property var worked: ({ times: 0 })
             readonly property bool direct: launcher?.open === true
-            readonly property string drawn: openHere() ? launcher.row : "none"
+            readonly property string drawn: {
+                worked.times += 1;
+                const row = launcher.row;
+                return openHere() ? row : "none";
+            }
             readonly property bool rows: wanted
         }
     }
 
     // A launcher that wants a source's rows only while it's open, as the
     // launcher's own `wants` reads its `open`, and whose own handler, run
-    // before any source hears, moves its row as it shuts, as the
-    // launcher's moves what it holds.
+    // before any source hears, moves its row as it opens and as it shuts,
+    // as the launcher's moves what it holds.
     QtObject {
         id: openWants
 
         property bool open: false
-        property string row: "first"
+        property string row: "other"
 
         onOpenChanged: row = open ? "first" : "other"
 
@@ -579,12 +586,27 @@ ShellRoot {
         // launcher does, though the launcher's own handler moved its row
         // first: it never draws the row moved to, as it would reading
         // `launcherOpen` alone, which still said open then. Opening, it
-        // holds its place before `wanted` all the same.
-        const beside = order(besides);
+        // says open only as its source follows, though the launcher's
+        // handler moved the row before then, and holds its place before
+        // `wanted`; reading the launcher's open alone it would draw the
+        // row in the launcher's own turn. And it's worked out twice as
+        // the launcher opens, for the row moved and as its source follows,
+        // not a third time as the launcher's open reaches it.
+        const said = [];
+        const asker = besides.createObject(root, { settings: { name: "beside" },
+            launcher: openWants });
+        asker.drawnChanged.connect(() => said.push(`drawn ${asker.drawn}`));
+        asker.wantedChanged.connect(() => said.push(`wanted ${asker.wanted}`));
+        asker.directChanged.connect(() => said.push(`direct ${asker.direct}`));
+        const shutWorked = asker.worked.times;
+        openWants.open = true;
+        const opening = asker.worked.times - shutWorked;
+        openWants.open = false;
+        asker.destroy();
         Expect.expect("a binding needing more than the open says shut as the launcher does",
-            beside === "direct true, drawn first, wanted true, drawn none, direct false, "
-                + "wanted false",
-            beside);
+            said.join(", ") === "direct true, drawn first, wanted true, drawn none, "
+                + "direct false, wanted false" && opening === 2,
+            `${said.join(", ")}; worked out ${opening} times opening`);
         displays.felt("unheard", () => 1);
         theLauncher.open = true;
         const unheard = displays.launcherOpen;

@@ -133,12 +133,17 @@ Scope {
     // says shut as soon as the launcher does, as that binding on the
     // launcher's open did, and open only once the source has followed, so
     // what it then does is still felt as the source's. A function, since
-    // a property here would be told in its own place and be as late; and
-    // it reads `launcherOpen` first, shut or not, so the binding asking is
-    // the one that gives that its place, as one reading it alone would.
+    // a property here would be told in its own place and be as late. It
+    // reads `launcherOpen` first, shut or not, so the binding asking is
+    // the one that gives that its place, as one reading it alone would,
+    // and reads the launcher's own open only once that says open, so a
+    // binding shut hears only `launcherOpen`: nothing but its source's
+    // following can work it out as the launcher opens. Reading the
+    // launcher's open first, its rows were wanted before it turned; and
+    // reading that alone, it drew a row the launcher's handler had moved
+    // a turn early, in the launcher's own time.
     function openHere() {
-        const followed = provider.launcherOpen;
-        return provider.launcher?.open === true && followed;
+        return provider.launcherOpen && provider.launcher?.open === true;
     }
     // Work run and felt as "<its name> <what>", giving what it gives and
     // throwing what it throws. A launcher that feels nothing, as a test's

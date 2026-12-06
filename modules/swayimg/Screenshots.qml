@@ -78,7 +78,7 @@ Provider {
     }))
 
     // Whether swayimg's own step is held, from Programs or from the top.
-    readonly property bool steppedIn: launcherOpen
+    readonly property bool steppedIn: openHere()
         && (launcher?.held ?? []).some(step => step.row?.key === `program:${provider.program}`)
     // Whether Recent's folders are watched: from once the step is drawn
     // (Launcher.qml's afterFrame), so its frame never waits on an answer,

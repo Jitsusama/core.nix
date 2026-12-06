@@ -49,7 +49,7 @@ Provider {
 
     // Whether mpv's own step is held, from Programs or from the top, and
     // whether its files were read since the launcher opened.
-    readonly property bool steppedIn: launcherOpen
+    readonly property bool steppedIn: openHere()
         && (launcher?.held ?? []).some(step => step.row?.key === `program:${provider.program}`)
     property bool lookedSince: false
 
