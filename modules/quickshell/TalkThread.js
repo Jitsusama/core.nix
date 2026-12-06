@@ -166,8 +166,8 @@ function footKeys({ listed, opens, threadOpen, typing, takes, follows }, words) 
 }
 
 // Ctrl+] as the foot offers it where it goes somewhere, by a word of its own as every
-// key's is: the thread above says who began from the line or has it, and a name beside
-// the foot's other keys is more than its 632 px hold (at 8.65 px a letter, "Esc -",
+// key's is: the thread's last step names the session it goes to (onItOf), and a name
+// beside the foot's other keys is more than its 632 px hold (at 8.65 px a letter, "Esc -",
 // "Esc Ctrl+]" and ":take" with their words come to 565 px, round -000399's F66).
 function followKeys(follows, typing, words) {
     return follows === true
@@ -197,7 +197,9 @@ function reachedBy(agents, address) {
 // null where the session had gone by the press): by the address alone, a session's that
 // was here, since the void's words are outside's; "went" for a press Go To took, a wake
 // or a join asked included, which it may still refuse and say so as from its rows; and
-// whether the launcher says the session is gone, as Go To's own refusal does.
+// whether the launcher says the session is gone, as Go To's own refusal does. Gone is a
+// guard: the key is offered over the same sessions Go To asks, remade as one leaves, so
+// a press meets one gone only where the two ever come to differ (round -000410's F76).
 function wentFor(going, address) {
     const went = going?.went === true;
     return { said: `talk line: ${went ? "went" : "couldn't go"} from a thread to ${address}`,
@@ -205,9 +207,12 @@ function wentFor(going, address) {
 }
 
 // Where Ctrl+] goes from the thread `key`, as Vim follows a tag (QueryKeys.js's follow):
-// to the cell the void began for the line, as its newest `spawned` event naming one still
-// here says; else to whoever has the line now, where they're here; else nowhere. A cell
-// named may have ended since, and the void writes no line saying so (8GYNJ6 [d7c2c7b0]).
+// to whichever came last of the newest cell the void began for the line that's still here
+// and whoever has the line now, where they're here, so it's the thread's last word of who
+// is on it that's still here; else nowhere. A cell begun is the line's work past a let-go
+// or a taking back, which end only who has it. A cell named may have ended since, and
+// the void writes no line saying so (8GYNJ6 [d7c2c7b0]), so the thread's last step says
+// which session the key goes to, by its own title (onItOf).
 // `reach` gives the name Go To would go to an address by, the session's own title, or null
 // where it can't (the void, or nobody still here; reachedBy), so the key is offered only
 // where it goes somewhere. With no thread, `key` "", nothing is read; with one,
@@ -228,9 +233,44 @@ function followed(key, events, reach) {
         }
         return asked[address] === "" ? null : { address, who: asked[address] };
     };
-    const cells = own.filter(event => event.event === "spawned")
-        .map(event => at(addressOf(event.cell))).filter(one => one !== null);
-    return cells.reduce((_, one) => one, null) ?? at(holderOf(own));
+    const cell = own.reduce((newest, event, index) => {
+        const to = event.event === "spawned" ? at(addressOf(event.cell)) : null;
+        return to === null ? newest : { index, to };
+    }, null);
+    const since = heldSince(own);
+    const holder = since > (cell?.index ?? -1) ? at(addressOf(own[since].owner)) : null;
+    return holder ?? cell?.to ?? null;
+}
+
+// The thread's last step while Ctrl+] goes somewhere (`follows`, as followed gives it):
+// the session it goes to by its own title, and that it's parked, where it is, so a press
+// that wakes one says so first; the address under the fold. None where it goes nowhere.
+function onItOf(follows, parked, words) {
+    if ((follows ?? null) === null) {
+        return [];
+    }
+    const text = Said.worded(words, parked ? "onItParked" : "onIt", follows.who);
+    return [{ text, answer: false, mine: false, by: "", side: "", nerd: `at ${follows.address}`,
+        follows: true }];
+}
+
+// The thread as it's drawn: its steps, then onItOf's.
+function drawnOf(thread, follows, parked, words) {
+    return thread === null ? null
+        : Object.assign({}, thread, { steps: thread.steps.concat(onItOf(follows, parked, words)) });
+}
+
+// The foot's keys that fit `room` whole, by `advance`, KeyHints' own measure of a key and
+// its word, `gap` apart: a foot short of room gives way by whole hints from its end, never
+// a hint cut (docs/design.md), as on a screen under about 709 px with three offered.
+function fittedKeys(keys, room, advance, gap) {
+    const wide = hints => hints.reduce((sum, one) => sum + advance(one[0], one[1]), 0)
+        + Math.max(0, hints.length - 1) * gap;
+    let kept = keys;
+    while (kept.length > 0 && wide(kept) > room) {
+        kept = kept.slice(0, kept.length - 1);
+    }
+    return kept;
 }
 
 // An address as an event names one, in capitals, as Sessions keeps them; "" for none.
@@ -238,17 +278,17 @@ function addressOf(named) {
     return String(named ?? "").toUpperCase();
 }
 
-// The address of whoever has a line now among its events in the order written, as heldBy
-// names them: its last routing's, taking up's or reply's owner, or none once it was let go
-// or taken back, or where the last of those names no owner.
+// Where among a line's events in the order written whoever has it now was named, as heldBy
+// names them: its last routing, taking up or reply, whose owner is their address; -1 for
+// none, as once it was let go or taken back.
 const ENDING = ["let-go", "undone"];
-function holderOf(own) {
-    return own.reduce((holder, event) => {
+function heldSince(own) {
+    return own.reduce((since, event, index) => {
         if (ENDING.includes(event.event)) {
-            return "";
+            return -1;
         }
-        return HOLDING.includes(event.event) ? addressOf(event.owner) : holder;
-    }, "");
+        return HOLDING.includes(event.event) ? index : since;
+    }, -1);
 }
 
 // The line j and k pick, `count` down from `picked` or up where it's less than

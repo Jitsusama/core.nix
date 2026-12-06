@@ -4301,11 +4301,19 @@ def test_super_s_line_follows_an_open_thread_by_ctrl_bracket_to_the_cell_begun_f
     answers_written(key, clock, events)
 
     def goes_to(line: Json, pressed: str) -> bool:
-        """Whether the foot offers `pressed`, and it goes to the cell by its session's title."""
-        return [pressed, "follows it"] in line["footKeys"] and (line["follows"] or {}) == {
-            "address": "LISTEN",
-            "who": "Listening Quest",
-        }
+        """Whether the foot offers `pressed` whole, and it goes to the cell by its title.
+
+        The thread says the void's beginning in its own words, then, as its last step, the
+        session the key goes to by that session's title.
+        """
+        steps = [step["text"] for step in (line["thread"] or {}).get("steps", [])]
+        return (
+            [pressed, "follows it"] in line["footKeys"]
+            and line["hintsInside"]
+            and "Tern's fix began from it" in steps
+            and line["onIt"] == ["Listening Quest is on it now"]
+            and (line["follows"] or {}) == {"address": "LISTEN", "who": "Listening Quest"}
+        )
 
     line = shell.ipc("line")
     shell.as_account(line)

@@ -118,6 +118,8 @@
         "tookUp": "{who} took it up",
         "began": "{who} began from it",
         "follows": "follows it",
+        "onIt": "{who} is on it now",
+        "onItParked": "{who} is on it now, parked",
         "yesterday": "yesterday",
         "selection": "selection",
         "clipboard": "clipboard",

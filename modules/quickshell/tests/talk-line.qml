@@ -408,7 +408,8 @@ QtObject {
                 letGo: "{who} let it go", taken: "taken back", sent: "sent",
                 waiting: "waiting on {who}", void: "the void", picks: "picks a line",
                 opens: "opens it", back: "back to the lines", began: "{who} began from it",
-                follows: "follows it" };
+                follows: "follows it", onIt: "{who} is on it now",
+                onItParked: "{who} is on it now, parked" };
             const threaded = Object.assign(Said.begun("VOID", "is the fix in?", "is the fix in?",
                 when(20, 30)), { key: "2026-11-13 20:30" });
             const threadEvents = [
@@ -638,11 +639,23 @@ QtObject {
                 [Thread.followed("2026-11-13 20:30", threadEvents, hereAre(["WCJQSG"])),
                     Thread.followed("2026-11-13 20:30", spawning, hereAre(["WCJQSG", "T1HE7S"]))],
                 [null, { address: "T1HE7S", who: "Tern" }]);
-            Expect.same("a cell begun is followed before whoever has the line",
-                Thread.followed("2026-11-13 20:30", [onLine("routed", "A1"),
-                    began("FXLDGN", "Delta deploy"), onLine("taken", "A1")],
-                    hereAre(["A1", "FXLDGN"])),
-                { address: "FXLDGN", who: "Delta Deploy" });
+            // Whichever of the newest cell still here and whoever has the line came last, so
+            // it's the thread's last word of who is on it; a taking back ends only the holder.
+            const lastOf = events => Thread.followed("2026-11-13 20:30", events,
+                hereAre(["A1", "FXLDGN"]));
+            Expect.same("it goes to whichever of a cell begun and whoever has it came last",
+                [lastOf([onLine("routed", "A1"), began("FXLDGN", "Delta deploy"),
+                    onLine("taken", "A1")]),
+                    lastOf([onLine("routed", "A1"), began("FXLDGN", "Delta deploy")]),
+                    lastOf([began("FXLDGN", "Delta deploy"), onLine("routed", "B1")]),
+                    lastOf([began("FXLDGN", "Delta deploy"), onLine("routed", "A1"),
+                        onLine("undone")]),
+                    lastOf([onLine("routed", "A1"), began("FXLDGN", "Delta deploy"),
+                        onLine("let-go", "A1")])],
+                [alpha, { address: "FXLDGN", who: "Delta Deploy" },
+                    { address: "FXLDGN", who: "Delta Deploy" },
+                    { address: "FXLDGN", who: "Delta Deploy" },
+                    { address: "FXLDGN", who: "Delta Deploy" }]);
             Expect.same("and where Go To can't go, or there's no line, it goes nowhere",
                 [Thread.followed("2026-11-13 20:30", spawning, hereAre(["OTHER1"])),
                     Thread.followed("2026-11-13 20:30", [onLine("routed", "A1")], () => ""),
@@ -653,21 +666,22 @@ QtObject {
                         { line: "2026-11-13 20:30", event: "spawned", who: "Nobody" }],
                         () => "Anyone")],
                 [null, null, null, null, null]);
-            // Each asking walks every session, so it's asked once an address however often
-            // the line was routed, and with no thread nothing is read at all (0AC8C136
-            // [804bd9fc]).
+            // Each asking walks every session, so it's asked once an address, a cell begun
+            // and gone then routed to as often, and with no thread nothing is read at all
+            // (0AC8C136 [804bd9fc]).
             const askedOf = [];
             const counting = address => {
                 askedOf.push(address);
                 return address === "WCJQSG" ? "Orchestration" : null;
             };
-            const rerouted = [0, 1, 2].map(() => threadEvents[0])
-                .concat([began("T1HE7S", "Tern's fix"), began("t1he7s", "Tern's fix")]);
+            const rerouted = [began("GONE1", "Gone")]
+                .concat([0, 1, 2].map(() => onLine("routed", "gone1")),
+                    [began("T1HE7S", "Tern's fix"), began("t1he7s", "Tern's fix")]);
             Thread.followed("2026-11-13 20:30", rerouted, counting);
             const unread = { filter: () => { throw new Error("the events were read"); } };
             Expect.same("each address is asked once, and with no thread none is, nor any event",
                 [askedOf, Thread.followed("", unread, counting), askedOf.length],
-                [["T1HE7S", "WCJQSG"], null, 2]);
+                [["GONE1", "T1HE7S"], null, 2]);
             Expect.same("a cell begun from the line is said in the thread",
                 Thread.threadOf(threaded, [began("FXLDGN", "Delta deploy")], threadWords)
                     .steps.map(step => [step.text, step.side, step.answer]),
@@ -684,9 +698,30 @@ QtObject {
                     Thread.reachedBy(agents, "GONE"), Thread.reachedBy(agents, "BARE"),
                     Thread.reachedBy(agents, "BLANK"), Thread.reachedBy(agents, "LISTEN")],
                 [null, null, null, "BARE", "BLANK", "Listening Quest"]);
-            // Nowhere is null itself, as the view asks it, never undefined.
+            // Nowhere is null itself, as the view asks it, never undefined, each way out.
             Expect.same("a thread that goes nowhere gives null",
-                String(Thread.followed("2026-11-13 20:30", [], hereAre([]))), "null");
+                [Thread.followed("2026-11-13 20:30", [], hereAre([])),
+                    Thread.followed("", spawning, hereAre(["T1HE7S"])),
+                    Thread.followed("2026-11-13 20:30", [onLine("routed", "A1")], () => ""),
+                    Thread.followed("2026-11-13 20:30", spawning, hereAre([])),
+                    Thread.followed("2026-11-13 20:30",
+                        [Object.assign(onLine("routed", ""), { cell: "A1" })], hereAre(["A1"]))]
+                    .map(String),
+                ["null", "null", "null", "null", "null"]);
+            // The thread's last step names where Ctrl+] goes by the session's own title, and
+            // that it's parked, the address under the fold; none where it goes nowhere.
+            const listening = { address: "LISTEN", who: "Listening Quest" };
+            const onItSteps = (follows, parked) => Thread.drawnOf(Thread.threadOf(threaded,
+                [began("listen", "Tern's fix")], threadWords), follows, parked, threadWords)
+                .steps.map(step => [step.text, step.nerd, step.follows === true]);
+            Expect.same("the thread's last step says who Ctrl+] goes to, and if parked",
+                [onItSteps(listening, false), onItSteps(listening, true), onItSteps(null, true),
+                    Thread.drawnOf(null, listening, false, threadWords)],
+                [[["Tern's fix began from it", "spawned", false],
+                    ["Listening Quest is on it now", "at LISTEN", true]],
+                    [["Tern's fix began from it", "spawned", false],
+                        ["Listening Quest is on it now, parked", "at LISTEN", true]],
+                    [["Tern's fix began from it", "spawned", false]], null]);
             // The journal says whether Go To took the key, by the address alone, and the
             // launcher says a session gone by the press is gone.
             Expect.same("the journal says the key went only where Go To took it",
@@ -714,6 +749,23 @@ QtObject {
                 [[["-", "back to the lines"], ["Ctrl+]", "follows it"]],
                     [["Esc -", "back to the lines"], ["Esc Ctrl+]", "follows it"]],
                     [["Esc -", "back to the lines"]], [["\u21b5", "opens it"]]]);
+            // The widest foot, all three, in order, typing and in normal.
+            const widest = typing => footed({ threadOpen: true, typing, follows: true,
+                takes: "Take It Back" });
+            Expect.same("in a thread with :take, the foot says all three in order",
+                [widest(true), widest(false)],
+                [[["Esc -", "back to the lines"], ["Esc Ctrl+]", "follows it"],
+                    [":take", "take it back"]],
+                    [["-", "back to the lines"], ["Ctrl+]", "follows it"],
+                        [":take", "take it back"]]]);
+            // A foot short of room gives way by whole hints from its end, measured as KeyHints
+            // measures them, here a letter a unit and a mark of 1 between key and word.
+            const lettered = (key, word) => key.length + 1 + word.length;
+            const fitIn = room => Thread.fittedKeys(widest(true), room, lettered, 2).length;
+            Expect.same("the foot keeps as many whole hints as fit, from its start",
+                [fitIn(1000), fitIn(23 + 2 + 21 + 2 + 18), fitIn(23 + 2 + 21 + 2 + 17),
+                    fitIn(23 + 2 + 21), fitIn(23), fitIn(22), fitIn(0)],
+                [3, 3, 2, 2, 1, 0, 0]);
             Qt.exit(0);
         } catch (error) {
             Expect.fail(error.message);
