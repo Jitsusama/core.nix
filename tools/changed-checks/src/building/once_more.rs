@@ -19,11 +19,12 @@
 //!
 //! So Nix is asked which derivations this build built, and it is held
 //! to those the run compared for its checks (`compared`). A build
-//! once more that failed is told by how it ended alone.
+//! once more that failed is told by how it ended alone, and where it
+//! read the tree as it stands, no test its log names is excused.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::compared::{Compared, ONCE_MORE, again_said};
+use super::compared::{self, Compared, ONCE_MORE, Outcome, again_said};
 use super::{NO_FILE, from_the_flake, is_a_file, named};
 
 /// What Nix said it couldn't obtain of the derivations a build handed
@@ -105,7 +106,8 @@ fn handed<'a>(targets: &[&'a str], words: &'a [String]) -> BTreeMap<&'a str, Vec
 /// `flake` for `system`, each handed to Nix by the word beside it in
 /// `words`, in a tree that was `commit` when the run compared it, if it
 /// was a commit, where the run compared each check in `compared` as
-/// the derivation beside it.
+/// the derivation beside it, and the build read each of `read` from
+/// the tree as it stands.
 pub(super) struct Failed<'a> {
     pub flake: &'a str,
     pub system: &'a str,
@@ -113,6 +115,7 @@ pub(super) struct Failed<'a> {
     pub targets: &'a [&'a str],
     pub words: &'a [String],
     pub compared: Vec<(&'a str, &'a str)>,
+    pub read: &'a [&'a str],
 }
 
 /// The one build more a failed build is given.
@@ -128,6 +131,10 @@ pub(super) struct Again<'a> {
     /// What it is held to: each check it builds, with the derivation
     /// the run compared for it.
     compared: Compared<'a>,
+    /// The checks it reads from the tree as it stands, and those the
+    /// build before it did.
+    read: Vec<&'a str>,
+    first_read: &'a [&'a str],
 }
 
 impl<'a> Failed<'a> {
@@ -202,6 +209,8 @@ impl<'a> Failed<'a> {
                 .collect(),
         };
         Some(Again {
+            read: compared::as_it_stands(self.commit, &targets, &words),
+            first_read: self.read,
             targets,
             words,
             alone: lost.alone,
@@ -212,23 +221,25 @@ impl<'a> Failed<'a> {
 }
 
 impl Again<'_> {
-    /// Whether this build, having passed and written `said` on its
-    /// standard output, built what the run compared; why it didn't
-    /// is said here. One that isn't met is taken as failed, and
-    /// nothing more is said of it: that it passed would be said of
-    /// what the run never compared.
-    pub fn met(&self, said: &[u8]) -> bool {
-        self.compared.met(said)
-    }
-
-    /// Whether the run passed by this build, which ended `rebuilt`,
-    /// and was met if it passed, having said `errors`, its lines that
-    /// begin `error:`. Why a run stays failed where this build
-    /// passed, and that it lost a file too, are said here, since
-    /// Nix's own lines say neither.
-    pub fn passed(&self, rebuilt: bool, errors: &[String]) -> bool {
+    /// How the run ended on this build, which ended `rebuilt`, having
+    /// said `errors`, its lines that begin `error:`, and written
+    /// `said` on its standard output. One that passed is held to
+    /// what the run compared, and where it isn't met nothing more is
+    /// said of it: that it passed would be said of what the run never
+    /// compared. Why a run stays failed where this build passed, that
+    /// it lost a file too, and what the failure the run ends on read
+    /// from the tree as it stands are said here, since Nix's own
+    /// lines say none of them.
+    pub fn ended(&self, rebuilt: bool, errors: &[String], said: &[u8]) -> Outcome {
+        let mut read = Vec::new();
         if rebuilt {
-            if let Some(beside) = self.beside.as_deref().filter(|_| !self.alone) {
+            if !self.compared.met(said) {
+                return Outcome::Unknown;
+            }
+            if self.alone {
+                return Outcome::Passed;
+            }
+            if let Some(beside) = &self.beside {
                 eprintln!(
                     "changed-checks: what was built once more passed, and the run stays \
                      failed, as Nix also said: {}",
@@ -243,7 +254,16 @@ impl Again<'_> {
                             though no build of theirs failed";
                 eprintln!("changed-checks: {}", named(said, &twice.checks));
             }
+            // One that only lost files again built nothing that failed.
+            if !twice.alone {
+                read.extend(&self.read);
+            }
         }
-        self.alone && rebuilt
+        // Where something else failed in the build before, that
+        // failure stands too.
+        if !self.alone {
+            read.extend(self.first_read);
+        }
+        compared::failed(&read)
     }
 }
