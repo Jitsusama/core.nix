@@ -220,6 +220,16 @@ ShellRoot {
         Sessions.reopen({ id: "s-flagged", cwd: root.folder, model: "-e" }, () => {});
         Sessions.reopen({ id: "s-shelled", cwd: root.folder, model: "m; touch x" }, () => {});
         Sessions.reopen({ id: "s-after", cwd: root.folder }, () => {});
+        // A resume of an id that's no text goes on as its JSON, so nothing
+        // after asks its own toString.
+        let resumeThrew = null;
+        try {
+            Sessions.resume(JSON.parse('{"toString":0}'), "QEST-X", root.folder, () => {});
+        } catch (error) {
+            resumeThrew = error.message;
+        }
+        Expect.expect("a resume of an id that's no text is taken as its JSON", resumeThrew === null,
+            String(resumeThrew));
         Expect.expect("begun moments ago, a row's Reopen and a resume are said left alone",
             JSON.stringify(root.leftBegun.slice(2))
                 === '["s-saved reopened","s-saved resumed"]',

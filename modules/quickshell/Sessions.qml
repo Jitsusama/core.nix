@@ -760,7 +760,8 @@ Singleton {
         }
         const said = Viewers.rowSaid(lost.id, reopenRows[lost.id]);
         if (named === "") {
-            console.info(`sessions: ${lost.id} not viewed, since no app id could carry its id`);
+            console.info(`sessions: ${Viewers.idSaid(lost.id, wordsShown)} not viewed, since `
+                + "no app id could carry its id");
             unhosted(said, "unnamed");
             return;
         }
@@ -1659,9 +1660,13 @@ Singleton {
         if (on.said === true || on.before.length > 0)
             return;
         on.said = true;
-        console.info(`sessions: ${Viewers.idSaid(going.waiting.id, root.wordsShown)}'s place `
-            + `focused, ${how}`);
-        root.placeFocused(String(going.waiting.id), how);
+        root.landingSaid(going.waiting.id, how);
+    }
+    // The one saying of how session `id`'s landing ended, from here or as
+    // reopenNext asks it, so the cases hear the line the journal gets.
+    function landingSaid(id, how) {
+        console.info(`sessions: ${Viewers.idSaid(id, root.wordsShown)}'s place focused, ${how}`);
+        root.placeFocused(String(id), how);
     }
     // A list of asks past those of the window the keys are in, which
     // niri carries out by moving nothing and telling nothing.
@@ -1768,16 +1773,20 @@ Singleton {
     // on as it comes to the landing's asks: the one in use, or one of
     // those asks', where niri lists that window, since niri carries out
     // the last it can and finds nothing to do for one closed since or one
-    // whose window has the keys, so it may land on any of them. Null with
-    // no screen in use known.
+    // whose window has the keys, so it may land on any of them. Those are
+    // left out of the asks it waits on, as niri tells nothing for them: one
+    // niri no longer lists, and one at the head for the window the keys are
+    // in (pastRepeats), so one told as asked behind them is said at once.
+    // Null with no screen in use known.
     function landsOnFor(workspace, going) {
         const output = Niri.workspace()?.output ?? null;
         if (output === null)
             return null;
         const asked = root.focusingAlone.concat(going?.focusing ?? []);
         const end = root.leftWhenFocused?.to ?? null;
-        const before = end === null || asked.some(id => String(id) === String(end)) ? asked
-            : asked.concat([end]);
+        const before = root.pastRepeats((end === null
+            || asked.some(id => String(id) === String(end)) ? asked : asked.concat([end]))
+            .filter(id => Niri.windows[id] !== undefined));
         const outputs = [output];
         for (const id of before) {
             const window = Niri.windows[id];
@@ -2914,11 +2923,8 @@ Singleton {
                 landsOn = root.landsOnFor(next.at.workspace, reopening);
                 // Said here only with no ask before it to come, else as
                 // the last of those ends (landingTold).
-                if (landsOn?.said === true) {
-                    console.info(`sessions: ${Viewers.idSaid(next.one.id, wordsShown)}'s place `
-                        + `focused, ${landsOn.how}`);
-                    root.placeFocused(String(next.one.id), landsOn.how);
-                }
+                if (landsOn?.said === true)
+                    root.landingSaid(next.one.id, landsOn.how);
                 Niri.act({ FocusWorkspace: { reference: { Index: next.at.workspace } } });
                 Niri.act({ FocusColumnLast: {} });
             } else if (focuses && reopening.back !== null && Niri.windows[reopening.back]) {

@@ -238,25 +238,40 @@ function controlCharacter(c) {
 // controls (as controlCharacter counts them), the Unicode line ends, the
 // marks that turn text's direction or switch how it's shaped, those that
 // draw as nothing (the zero-width ones, the joiners, the soft hyphen, the
-// Hangul fillers, the musical format marks, and the whole of plane 14:
-// the tags and the later selectors, which can carry any bytes after one
-// letter for a model to read), and a half of a pair left alone are
-// escaped too, each unit of a character as its own. Pairs are matched
-// unit by unit, as Qt's engine reads even a u-marked class, so a pair
-// drawn as a letter stays whole. The sixteen selectors that pick an
-// emoji's or a letter's form stay whole, since they change only how the
-// one before is drawn, and lookalike letters do too, being letters.
+// Hangul fillers, the Mongolian selectors, the musical and shorthand
+// format marks, the unassigned specials, and the whole of plane 14: the
+// tags, the later selectors and the rest, unassigned, which can carry
+// any bytes after one letter for a model to read), and a half of a pair
+// left alone are escaped too, each unit of a character as its own. Pairs
+// are matched unit by unit, as Qt's engine reads even a u-marked class,
+// so a pair drawn as a letter stays whole. A selector that picks an
+// emoji's or a letter's form stays whole after the one it changes, but
+// one opening the words or following another is escaped, as a run of
+// them could carry bytes behind one letter too; lookalike letters stay
+// whole, being letters.
 // biome-ignore lint/style/useUnicodeRegex: pairs are matched by unit, as Qt's engine reads them.
-const UNSEEN = /[\u007f-\u009f\u00ad\u061c\u115f\u1160\u17b4\u17b5\u180e\u3164\uffa0]|\u034f/g;
+const UNSEEN = /[\u007f-\u009f\u00ad\u061c\u115f\u1160\u17b4\u17b5\u180e\u3164\uffa0]/g;
+// Those that combine with the one before, kept out of a class, where
+// they'd read as joined to the mark beside them.
+const UNSEEN_MARK = /\u034f|\u180b|\u180c|\u180d|\u180f/gu;
 // biome-ignore lint/style/useUnicodeRegex: pairs are matched by unit, as Qt's engine reads them.
 const UNSEEN_FORMAT = /[\u200b-\u200f\u2028-\u202e\u2060-\u206f]/g;
 // biome-ignore lint/style/useUnicodeRegex: pairs are matched by unit, as Qt's engine reads them.
-const UNSEEN_OR_PAIRED = /[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff\ufeff\ufff9-\ufffb]/g;
+const UNSEEN_OR_PAIRED = /[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff\ufeff\ufff0-\ufffb]/g;
+const UNSEEN_PAIR =
+    // biome-ignore lint/style/useUnicodeRegex: pairs matched by unit, as Qt's engine reads them.
+    /^(?:[\udb40-\udb7f][\udc00-\udfff]|\ud834[\udd73-\udd7a]|\ud82f[\udca0-\udca3])$/;
 // biome-ignore lint/style/useUnicodeRegex: pairs are matched by unit, as Qt's engine reads them.
-const UNSEEN_PAIR = /^(?:[\udb40-\udb43][\udc00-\udfff]|\ud834[\udd73-\udd7a])$/;
+const SELECTORS = /[\ufe00-\ufe0f]+/g;
+// The opening quote JSON puts before the words.
+const OPENING = 1;
 function quoted(words) {
     return JSON.stringify(words)
+        .replace(SELECTORS, (run, at) =>
+            at === OPENING ? unitsEscaped(run) : run[0] + unitsEscaped(run.slice(1)),
+        )
         .replace(UNSEEN, unitsEscaped)
+        .replace(UNSEEN_MARK, unitsEscaped)
         .replace(UNSEEN_FORMAT, unitsEscaped)
         .replace(UNSEEN_OR_PAIRED, mark =>
             mark.length === 2 && !UNSEEN_PAIR.test(mark) ? mark : unitsEscaped(mark),
@@ -318,9 +333,11 @@ function shapeSaid(value) {
 }
 
 // An id as a journal line says it: bare where it's a plain word
-// (Reopening.plainId), as the line's own words are, and quoted otherwise.
+// (Reopening.plainId) no longer than `shown`, as the line's own words
+// are, and quoted otherwise, cut as any words are, so no id makes a line
+// past what the journal takes whole.
 function idSaid(id, shown) {
-    return Reopening.plainId(id) ? id : wordsSaid(id, shown);
+    return Reopening.plainId(id) && id.length <= shown ? id : wordsSaid(id, shown);
 }
 
 // Outside words handed on as text: a string as it came, and anything

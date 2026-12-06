@@ -1439,16 +1439,29 @@ QtObject {
         // Marks from outside the escaped ranges' own list: those that draw
         // as nothing are escaped, and the spaces and dashes beside them,
         // and a selector's form of a letter, stay whole.
-        const hidden = ["\u206a", "\u206f", "\u034f", "\u115f", "\u1160", "\u17b4", "\u3164",
-            "\uffa0", "\u{E0100}", "\u{E01EF}", "\u{E0FFF}", "\u{1D173}", "\u{1D17A}"];
+        const hidden = ["\u206a", "\u206f", "\u034f", "\u115f", "\u1160", "\u17b4", "\u17b5",
+            "\u180b", "\u180d", "\u180f", "\u3164", "\uffa0", "\ufff0", "\ufff8", "\u{E0100}",
+            "\u{E01EF}", "\u{E0FFF}", "\u{E1000}", "\u{EFFFF}", "\u{1D173}", "\u{1D17A}",
+            "\u{1BCA0}", "\u{1BCA3}"];
         expect("a mark that draws as nothing is escaped, past the tags too",
-            hidden.filter(mark => Viewers.wordsSaid(`a${mark}b`, 80).includes(mark))
-                .map(mark => mark.codePointAt(0).toString(16)), []);
+            hidden.filter(mark => {
+                const told = Viewers.wordsSaid(`a${mark}b`, 80);
+                return told.split("").some(unit => mark.includes(unit))
+                    || JSON.parse(told) !== `a${mark}b`;
+            }).map(mark => mark.codePointAt(0).toString(16)), []);
         const seen = ["\u200a", "\u2010", "\u202f", "\u205f", "\u3000", "\ufe0f", "\u{1D172}",
-            "\u{1D17B}"];
+            "\u{1D17B}", "\u034e", "\u0350", "\u115e", "\u1161", "\u17b3", "\u17b6", "\u180a",
+            "\u1810", "\u3163", "\u3165", "\uff9f", "\uffa1", "\uffef", "\u{DFFFF}", "\u{F0000}",
+            "\u{1BC9F}", "\u{1BCA4}"];
         expect("and the marks beside them, that draw, stay whole",
             seen.filter(mark => !Viewers.wordsSaid(`a${mark}b`, 80).includes(mark))
                 .map(mark => mark.codePointAt(0).toString(16)), []);
+        expect("a selector after the one it changes stays, and one opening or after one goes",
+            [Viewers.wordsSaid("a\ufe0f\ufe0e\ufe00b", 80), Viewers.wordsSaid("\ufe0fa", 80)],
+            ["\"a\ufe0f\\ufe0e\\ufe00b\"", "\"\\ufe0fa\""]);
+        expect("a plain id is said bare up to shown, and cut past it",
+            [Viewers.idSaid("a".repeat(80), 80), Viewers.idSaid("a".repeat(81), 80)],
+            ["a".repeat(80), `"${"a".repeat(20)}"..."${"a".repeat(57)}"`]);
         expect("a shown too small for a tail keeps none, and stays bounded",
             [Viewers.wordsSaid("abcdefgh", 4), Viewers.wordsSaid("abcdefgh", 3),
                 Viewers.wordsSaid("abcdefgh", 0)],

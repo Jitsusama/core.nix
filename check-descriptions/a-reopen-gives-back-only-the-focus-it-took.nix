@@ -8,8 +8,9 @@
   the focuses' asked before it, up to its last column, no floating window with one told further
   right, an empty workspace from another or the shell's own focus carried out there, every
   focus asked before, in turn, twice where asked twice with another between, once where asked
-  twice running, and one asked alone and by the walk as each, spent once niri tells it or a
-  focus in neither list comes, how it ended said once, as the last of those ends it, unless
+  twice running, and one asked alone and by the walk as each, but none niri tells nothing for,
+  spent once niri tells it or a focus in neither list comes, how it ended said once, as the
+  last of those ends it or as it's asked with none, unless
   the keys were there as it asked, however the wait ends, with no window counting only on
   that workspace; nor behind the lock, nor into a window niri hasn't listed until it's listed as
   none of the walk's; niri carrying out the walk's own focus, a give-back spending every focus
