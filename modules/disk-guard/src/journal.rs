@@ -88,8 +88,8 @@ pub enum Line {
         why: &'static str,
     },
     /// A walk no pass took, `step` naming it (what holds the disks, the
-    /// builds' marks, or a survey for a clear, producers or ended trees that
-    /// offered nothing), how long it took and what it read from disk.
+    /// builds' marks, or a survey for a clear, producers or ended trees whose
+    /// start no pass followed), how long it took and what it read from disk.
     Walk {
         at: f64,
         step: &'static str,

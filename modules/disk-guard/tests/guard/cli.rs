@@ -1001,9 +1001,10 @@ fn the_journal_says_a_pass_started_and_on_which_disk() {
         "event": "pass", "at": step, "band": "filling", "end": "reached", "freed": 0,
         "seconds": 60.0, "why": "reach"
     });
-    // As a guard before `began` wrote one, which journals on disk hold.
+    // As a guard before `began` wrote one, which journals on disk hold,
+    // stamped half an hour inside its unit's hour either way.
     let older = serde_json::json!({
-        "event": "start", "at": wall() - 60.0, "band": "filling", "path": "/srv",
+        "event": "start", "at": wall() - 5400.0, "band": "filling", "path": "/srv",
         "why": "reach"
     });
     fs::write(
@@ -1045,7 +1046,7 @@ fn the_journal_says_a_pass_started_and_on_which_disk() {
     );
     let older = rows.iter().find(|row| row.ends_with("/srv"));
     assert!(
-        older.is_some_and(|row| when(row) == "1 m"),
+        older.is_some_and(|row| when(row) == "1 h"),
         "a start with no began should say its own time: {out}"
     );
 }

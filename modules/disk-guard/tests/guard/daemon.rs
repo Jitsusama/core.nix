@@ -392,6 +392,12 @@ fn a_clear_asked_under_a_writers_hold_says_it_clears_from_before_its_survey() {
             .all(|(waiting, why)| waiting.is_null() && why == "clear"),
         "a disk whose clear was surveying wasn't told at work clearing: {seen:?}"
     );
+    // Its pass says it was surveyed, so no walk stands beside it.
+    let beside = walks(&home, "clear");
+    assert!(
+        beside.is_empty(),
+        "a clear that passed journalled a walk: {beside:?}"
+    );
     // A clear of a folder with nothing in it to clear runs no pass, and
     // the disk is told at work no longer once it ends.
     let empty = home.root.join("scratch/nothing-here");
@@ -740,6 +746,11 @@ fn a_producer_runs_again_once_what_it_watches_changes() {
     guard.step(&at(14800.0), &CALM).unwrap();
     assert_eq!(runs(), 4, "an hour on with nothing new");
     assert!(trashed.exists(), "only the producer ran, not all of upkeep");
+    let walked = walks(&home, "producers");
+    assert!(
+        walked.is_empty(),
+        "a producers' pass had a walk beside it: {walked:?}"
+    );
     // Journaled as the producers' own pass, with its survey's seconds.
     let journal = home.journal();
     let pass = journal
@@ -812,17 +823,38 @@ fn producer_heard(home: &Home, folder: &Path) -> (Guard, Tick) {
 
 /// A producer whose folder is a file by its survey is offered nothing,
 /// though its disk is known, and its walk says it was surveyed, where a
-/// start alone was cut short.
+/// start alone was cut short. Its news is spent, or the owners' look a
+/// minute on would survey it again, and each minute after.
 #[test]
 fn a_producers_survey_that_offers_nothing_journals_its_walk() {
     let home = Home::new();
+    // The disk stays watched by another source once the producer's
+    // folder is no folder.
+    fs::create_dir_all(home.root.join("scratch")).unwrap();
     let cache = home.root.join("cache");
     fs::create_dir_all(&cache).unwrap();
     let (mut guard, due) = producer_heard(&home, &cache);
+    let before = home.journal().len();
     fs::remove_dir_all(&cache).unwrap();
     fs::write(&cache, "not a folder").unwrap();
     guard.step(&due, &CALM).unwrap();
-    let journal = home.journal();
+    let next = Tick {
+        wall: due.wall + 61.0,
+        monotonic: due.monotonic + 61.0,
+        ..tick()
+    };
+    guard.step(&next, &CALM).unwrap();
+    let journal: Vec<_> = home.journal().split_off(before);
+    let looked = |event: &str, key: &str| {
+        let rows = journal.iter().filter(|line| line["event"] == event);
+        rows.filter(|line| line[key] == "producers").count()
+    };
+    assert_eq!(
+        (looked("start", "why"), looked("walk", "step")),
+        (1, 1),
+        "a producer offered nothing wasn't surveyed once, with its start and walk: \
+         {journal:?}"
+    );
     let started = journal
         .iter()
         .rposition(|line| line["event"] == "start" && line["why"] == "producers");
@@ -2428,6 +2460,8 @@ fn a_stop_during_the_survey_ends_the_step_taking_nothing() {
 #[test]
 fn a_pass_after_one_cut_short_journals_its_own_start() {
     let home = Home::new();
+    // Its folder makes the disk watched, and so surveyed.
+    home.trashed("old.txt", "2001-09-09T01:46:40");
     let mut config = home.config("100%", "100%");
     // Critically full, so the next survey waits out no spacing.
     config.bands.nearly_full = Size::Percent(100.0);
@@ -3689,6 +3723,11 @@ fn a_trees_end_surveys_that_tree_alone_and_leaves_upkeep_when_it_was() {
         .rfind(|line| line["event"] == "pass")
         .unwrap();
     assert_eq!(ended["why"], "ended", "{ended}");
+    let walk = walks(&home, "ended");
+    assert!(
+        walk.is_empty(),
+        "an ended tree's pass came with a walk: {walk:?}"
+    );
 }
 
 #[test]

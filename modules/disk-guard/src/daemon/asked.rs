@@ -80,7 +80,6 @@ impl Guard {
             .offers(tick, Some(&scoped))
             .inspect_err(|_| self.stop_telling(tick))?;
         let mut ended = Ok(());
-        let mut offered = false;
         for (file, ask) in asks {
             // A source's root may be named through a link, and an ask's
             // folder never is.
@@ -93,7 +92,6 @@ impl Guard {
                 })
                 .cloned()
                 .collect();
-            offered |= !inside.is_empty();
             let cleared = self.clear_on(tick, &inside, &mut scan, surveyed);
             // Ended whatever the pass did, since one that failed would
             // fail again, each step surveying everything to.
@@ -104,11 +102,7 @@ impl Guard {
         }
         // A clear that found nothing inside its folder ran no pass to end
         // the telling, and its disk would say it clears until the next.
-        // Nor would its start say it was surveyed, but for its walk.
-        if !offered {
-            self.journal_walk(tick.wall, "clear", surveyed, None);
-        }
-        self.stop_telling(tick);
+        self.end_survey(tick, "clear", surveyed);
         ended?;
         self.remeasure = true;
         Ok(true)
@@ -146,15 +140,42 @@ impl Guard {
         let (mut scan, offers, surveyed) = self
             .offers(tick, Some(&producers))
             .inspect_err(|_| self.stop_telling(tick))?;
-        // One that offered nothing runs no pass, so its walk is journalled,
-        // or its start would read as a pass cut short.
-        if offers.is_empty() {
-            self.journal_walk(tick.wall, "producers", surveyed, None);
-        }
+        self.rest_unoffered(&names, &offers);
         let produced = self.produce_on(tick, &offers, (Why::Producers, surveyed), &mut scan);
         // One that offered nothing ran no pass to end the telling.
-        self.stop_telling(tick);
+        self.end_survey(tick, "producers", surveyed);
         produced.map(|()| true)
+    }
+
+    /// Spends the news of each of `names` the survey offered nothing for,
+    /// its folder gone, no folder or kept, as a run would: news is spent
+    /// only by a run, so the owners' look a minute on would hear it again
+    /// and survey for nothing, each minute until the folder came back. It
+    /// runs again by its schedule, or once what it watches says more.
+    fn rest_unoffered(&mut self, names: &[String], offers: &[Offer]) {
+        for name in names {
+            let offered = offers
+                .iter()
+                .any(|offer| matches!(&offer.action, Action::Run { source, .. } if source == name));
+            if !offered
+                && let Some(Source::Producer { watch, .. }) = self.config.sources.get(name)
+                && !watch.is_empty()
+            {
+                let said = crate::survey::said(watch);
+                self.memory.said.insert(name.clone(), said);
+            }
+        }
+    }
+
+    /// Ends the telling of a survey's passes, journalling its walk when a
+    /// start it told has no pass line after it, its disk offering nothing
+    /// or no pass running there: a start with neither was cut short.
+    fn end_survey(&mut self, tick: &Tick, step: &'static str, surveyed: Walked) {
+        if !self.started.is_empty() {
+            // Stamped as it ends, so it reads no older than its start.
+            self.journal_walk(super::wall_now(), step, surveyed, None);
+        }
+        self.stop_telling(tick);
     }
 
     /// Tells a pass for `why` at work on the first watched disk any of
@@ -276,13 +297,10 @@ impl Guard {
                     .any(|tree| lies_in(&offer.candidate.path, tree))
             })
             .collect();
-        // A tree with no builds left is common, and runs no pass.
-        if inside.is_empty() {
-            self.journal_walk(tick.wall, "ended", surveyed, None);
-        }
         let cleared = self.produce_on(tick, &inside, (Why::Ended, surveyed), &mut scan);
-        // One that found nothing inside ran no pass to end the telling.
-        self.stop_telling(tick);
+        // A tree with no builds left is common, and runs no pass to end
+        // the telling.
+        self.end_survey(tick, "ended", surveyed);
         cleared
     }
 
