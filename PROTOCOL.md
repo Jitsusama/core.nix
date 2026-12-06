@@ -8363,7 +8363,11 @@ asker names in `PI_SESSION_ID`, if it is among them, and otherwise
 toward the agents of no known cell, who share one cell's number, as
 on a Mac, whose `ps` won't say it. An agent sets its own environment,
 so one on a host may name another of its sessions and charge that cell
-instead. In any hour a cell starts at most 32
+instead. A claim on the node's own process counts for none of this,
+and marks no asker as running below a session: a room's node writes
+each seat's presence and names itself its owner, though no seat
+started what the node starts, a link it dials among them.
+In any hour a cell starts at most 32
 and every agent together at most 128, and one past either is refused,
 saying which. A claim proves nothing, so the 32 are a cell's fair
 share, and the 128, with the ended sessions below, the bound no agent
