@@ -120,6 +120,13 @@ fn a_title_past_a_hundred_characters_is_cut_at_a_word_and_marked() {
         )],
         "a long title wasn't cut at its last whole word, or wasn't marked as cut"
     );
+    // A word that ends on the hundredth character is whole, and kept.
+    let ends_on_it = format!("{}abcdefghij", "abcdefghi ".repeat(9));
+    assert_eq!(
+        named(format!("{ends_on_it} and more")),
+        [format!("aaaaaaaaaaaa {ends_on_it} ...: 10 min")],
+        "a word that ended on the hundredth character was cut away with the rest"
+    );
 }
 
 #[test]

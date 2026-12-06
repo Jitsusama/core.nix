@@ -556,6 +556,30 @@ mod tests {
     }
 
     #[test]
+    fn a_title_speaks_of_a_merge_by_its_first_word_after_its_kind_in_any_case() {
+        let read: Vec<bool> = [
+            "Merge main into the pull",
+            "merge main",
+            "MERGE main",
+            "chore(pull): Merge main into the pull",
+            "Merged readers say their source",
+            "A merge is titled by what it brought",
+            "fix(merges): a title is cut at a word",
+            "",
+        ]
+        .into_iter()
+        .map(says_a_merge)
+        .collect();
+        assert_eq!(
+            read,
+            [true, true, true, true, false, false, false, false],
+            "a title was read as speaking of a merge, or not, wrongly: the word first in \
+             three cases and after a kind, then a longer word, the word later on, a kind \
+             naming merges, and no title"
+        );
+    }
+
+    #[test]
     fn a_quiet_day_reads_its_newest_merges_since_its_floor() {
         let folder = tempfile::tempdir().expect("no folder for the repository");
         let path = folder.path();
