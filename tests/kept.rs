@@ -453,10 +453,12 @@ fn met(login: &Path, node: &Path, far: &str, measured: bool) -> Greeted {
 }
 
 /// What `mycelium hold-off` said, run with `args` in the login `home`
-/// holds: whether it ended well, and its words.
+/// holds, standing in `home`: whether it ended well, and its words,
+/// those it said in error after the rest.
 fn held_off(home: &Path, args: &[&str]) -> (bool, String) {
     let said = mycelium(home, &["hold-off"])
         .args(args)
+        .current_dir(home)
         .output()
         .expect("the word runs");
     let words = [said.stdout, said.stderr].concat();
@@ -633,23 +635,40 @@ fn a_node_says_where_it_reads_its_holds() {
     let home = tempfile::tempdir().expect("a home");
     // As the node itself reads where it stands.
     let home = fs::canonicalize(home.path()).expect("the home, with no link in it");
-    let _node = serving(&home, &["--machine", "kestrel"].map(OsStr::new));
+    // Told its folder from where it stands, it says it from the root.
+    let told = ["--machine", "kestrel", "--state", "told/state"];
+    let _node = serving(&home, &told.map(OsStr::new));
 
-    let holds = home.join("s").join("mycelium").join("held-off");
+    let holds = home.join("told").join("state").join("held-off");
     assert_eq!(
         kept(&home)["holds"],
         json!(holds),
         "it says the folder its links read their holds in, from the root"
     );
-    // Its word is kept there, and says no more than that it stands.
-    let (held, said) = held_off(&home, &["osprey", "--minutes", "10"]);
-    assert!(held, "the word failed: {said}");
-    assert!(holds.join("osprey").is_file(), "the hold isn't kept there");
-    assert_eq!(
-        said.lines().count(),
-        1,
-        "a word its node reads says more than that it stands: {said}"
-    );
+    // Its word is kept there, and says no more than that it stands:
+    // told no folder, told its node's own from where it stands, and
+    // told it by a link to it, which names the one folder another way.
+    std::os::unix::fs::symlink(home.join("told"), home.join("linked")).expect("a link is made");
+    let named = [
+        &["osprey", "--minutes", "10"][..],
+        &["osprey", "--minutes", "10", "--state", "told/state"],
+        &["osprey", "--minutes", "10", "--state", "linked/state"],
+        &["osprey", "--end", "--state", "linked/state"],
+    ];
+    for named in named {
+        let (held, said) = held_off(&home, named);
+        assert!(held, "the word failed: {said}");
+        assert_eq!(
+            holds.join("osprey").is_file(),
+            !named.contains(&"--end"),
+            "the hold isn't kept, or lifted, where its node reads it: {said}"
+        );
+        assert_eq!(
+            said.lines().count(),
+            1,
+            "a word its node reads, told {named:?}, says more than that it stands: {said}"
+        );
+    }
 }
 
 // A node started before holds were read refuses no link for one, and
@@ -693,10 +712,58 @@ fn the_word_says_when_its_node_reads_no_hold() {
         let [_until] = times(&said)[..] else {
             panic!("it names no one time the hold ends: {said}");
         };
+        // One that reads its holds and can't yet say so says none
+        // too, so the line says which node reads none, and no more.
         let more = said.lines().nth(1).unwrap_or_default();
         assert!(
-            more.contains("node") && more.contains("started"),
-            "it doesn't say its node reads no hold until started again: {said}"
+            more.contains("doesn't say") && more.contains("if it is from before"),
+            "it doesn't say its node may read no hold until started again: {said}"
         );
+        // Lifted, the same node is said nothing of: a hold it never
+        // read is gone, and one it reads was this one.
+        fs::remove_file(home.join("r/mycelium/work.sock")).expect("what stood there goes");
+        let answer = if says_folders {
+            folders(&state)
+        } else {
+            json!({"Err": unknown}).to_string()
+        };
+        let _asked = stood_in(home, Some(answer));
+        let (lifted, said) = held_off(home, &["osprey", "--end"]);
+        assert!(lifted, "the word failed: {said}");
+        assert_eq!(said.lines().count(), 1, "a lift says more: {said}");
     }
+}
+
+// A word told another folder than its node's keeps a hold no link of
+// the machine reads, and said that its node's links stood, as if the
+// dialled ends, which keep their node's folder, read it (the council
+// on this word's second line, 6 December 2026).
+#[test]
+fn the_word_says_when_its_node_reads_holds_elsewhere() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = fs::canonicalize(home.path()).expect("the home, with no link in it");
+    let _node = serving(&home, &["--machine", "kestrel"].map(OsStr::new));
+    let read = home.join("s").join("mycelium").join("held-off");
+    let read = read.to_str().expect("a folder a line holds");
+
+    let elsewhere = ["osprey", "--minutes", "10", "--state", "other"];
+    let (held, said) = held_off(&home, &elsewhere);
+    assert!(held, "the word failed: {said}");
+    assert!(
+        home.join("other/held-off/osprey").is_file(),
+        "the hold isn't kept where the word was told: {said}"
+    );
+    let more = said.lines().nth(1).unwrap_or_default();
+    assert!(
+        more.contains(read) && more.contains("other/held-off") && more.contains("no link"),
+        "it doesn't say no link reads a hold kept there: {said}"
+    );
+    // Lifted there, a hold its node reads stands, and it says so.
+    let (lifted, said) = held_off(&home, &["osprey", "--end", "--state", "other"]);
+    assert!(lifted, "the word failed: {said}");
+    let more = said.lines().nth(1).unwrap_or_default();
+    assert!(
+        more.contains(read) && more.contains("stands"),
+        "it doesn't say a hold its node reads stands: {said}"
+    );
 }
