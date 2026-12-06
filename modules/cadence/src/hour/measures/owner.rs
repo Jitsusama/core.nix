@@ -5,35 +5,113 @@
 //! name one for it ([`laid`]), whatever the program that wrote its figure
 //! or a constant here says.
 
+use std::path::Path;
+
 use super::Measure;
 use super::cells::short_id;
+use crate::card::one_line;
+use crate::hour::owing::asked_whole;
 
 /// What an owner line's prefix opens with where it names an hour's
 /// measure, as the ledger files that measure's key.
 const HOUR: &str = "hour:";
 
+/// The machine's owner lines as its settings write them for whoever
+/// routes by them, one `prefix=ADDRESS` a line, under the config folder.
+pub const KEPT: &str = "cadence/owners.txt";
+
+/// An owner line as an `--owner` flag or a line of [`KEPT`] says it: its
+/// prefix and its address, split at the first `=` as the tick splits it,
+/// so an address may hold one. One with no `=` is no owner line.
+#[must_use]
+pub fn line(said: &str) -> Option<(String, String)> {
+    said.split_once('=')
+        .map(|(prefix, address)| (prefix.to_owned(), address.to_owned()))
+}
+
+/// The owner lines `file`, the machine's [`KEPT`], holds: what a run
+/// given no `--owner` lays by, so a look by hand names whom the timer's
+/// hour asks. A machine naming no owner writes no file, and one that
+/// can't be read gives none either, as the look had before.
+#[must_use]
+pub fn kept(file: &Path) -> Vec<(String, String)> {
+    std::fs::read_to_string(file)
+        .map(|text| text.lines().filter_map(line).collect())
+        .unwrap_or_default()
+}
+
+/// The owner line that names `key` for the hour, its prefix and its
+/// address: the longest whose prefix, after [`HOUR`], opens the key, read
+/// as the day's `owner_of` reads the same lines, by its letters and at no
+/// boundary. A line for the day's findings, with no [`HOUR`], names no
+/// measure, nor does a bare [`HOUR`], which would name them all.
+fn lined<'a>(key: &str, lines: &'a [(String, String)]) -> Option<(&'a str, &'a str)> {
+    lines
+        .iter()
+        .filter_map(|(prefix, address)| Some((prefix, prefix.strip_prefix(HOUR)?, address)))
+        .filter(|(_, rest, _)| !rest.is_empty() && key.starts_with(rest))
+        .max_by_key(|(_, rest, _)| rest.len())
+        .map(|(prefix, _, address)| (prefix.as_str(), address.as_str()))
+}
+
 /// Lays each of `measures` to whom the owner `lines` name for it, each a
-/// prefix and an address: the address of the longest line whose prefix,
-/// after [`HOUR`], opens the measure's key. So a figure whose owner
-/// another program writes, or a constant here names, goes to whom the
-/// machine's settings say holds it, and a seat that moves costs one line
-/// there: the launcher's opening time went on asking the address its
-/// seat had left, which only the program timing it named. A line for
-/// the day's findings, with no [`HOUR`], lays none, nor does one with
-/// no address; a measure no line names keeps its own owner, and a line
-/// behind a measure that names an owner of its own keeps that.
-pub fn laid(measures: &mut [Measure], lines: &[(String, String)]) {
-    for m in measures {
-        let named = lines
-            .iter()
-            .filter(|(_, address)| !address.is_empty())
-            .filter_map(|(prefix, address)| Some((prefix.strip_prefix(HOUR)?, address)))
-            .filter(|(prefix, _)| m.key.starts_with(prefix))
-            .max_by_key(|(prefix, _)| prefix.len());
-        if let Some((_, address)) = named {
-            m.owner.clone_from(address);
+/// prefix and an address, and says each it moved, for the journal, on one
+/// line, since a key holds its writer's words. So a
+/// figure whose owner another program writes, or a constant here names,
+/// goes to whom the machine's settings say holds it, and a seat that
+/// moves costs one line there: the launcher's opening time went on
+/// asking the address its seat had left, which only the program timing
+/// it named.
+///
+/// Only a measure the hour asks its one owner of is laid
+/// (`owing::asked_whole`): where each line behind a measure goes to an
+/// owner of its own, the measure's owner is the hour's orchestrator, who
+/// steers those lines, and a switch hold's is its holder, by whom its ask
+/// is kept, so a line laying either would ask no one new and tell the
+/// cells the wrong address rules. A measure no line names keeps its own
+/// owner. So does one whose longest line names no address, whatever a
+/// shorter line says: that is how a measure is kept out of a wider line.
+pub fn laid(measures: &mut [Measure], lines: &[(String, String)]) -> Vec<String> {
+    let mut moved = Vec::new();
+    for m in measures.iter_mut().filter(|m| asked_whole(m)) {
+        let Some((prefix, address)) = lined(&m.key, lines) else {
+            continue;
+        };
+        if address.is_empty() || address == m.owner {
+            continue;
         }
+        moved.push(one_line(&format!(
+            "the owner line `{prefix}` lays {} to {address}, not to {}",
+            m.key, m.owner
+        )));
+        address.clone_into(&mut m.owner);
     }
+    moved
+}
+
+/// Each of the hour's owner `lines` that lays none of `measures`, said
+/// for the journal: a prefix typed wrong, or a figure its writer renamed,
+/// otherwise leaves the ask going where it went, with nothing to read.
+/// A line naming no address is left out, since it lays none on purpose.
+#[must_use]
+pub fn laying_none(measures: &[Measure], lines: &[(String, String)]) -> Vec<String> {
+    lines
+        .iter()
+        .filter(|(_, address)| !address.is_empty())
+        .filter_map(|(prefix, _)| Some((prefix, prefix.strip_prefix(HOUR)?)))
+        .filter(|(_, rest)| {
+            rest.is_empty()
+                || !measures
+                    .iter()
+                    .any(|m| asked_whole(m) && m.key.starts_with(rest))
+        })
+        .map(|(prefix, _)| {
+            one_line(&format!(
+                "the owner line `{prefix}` lays no measure this hour: it names none \
+                 the hour asks one owner of"
+            ))
+        })
+        .collect()
 }
 
 /// The first address in an owner field such as `PN2VZC (H6EDLC)`, which
@@ -54,8 +132,8 @@ pub fn first_owner(owner: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::super::Class;
-    use super::{Measure, first_owner, laid};
+    use super::super::{Class, HELD_BY_A_HOLD, heavy};
+    use super::{Measure, first_owner, kept, laid, laying_none, line};
 
     /// A measure kept as `key`, its own owner `owner`, one line behind it
     /// naming an owner of its own.
@@ -71,33 +149,47 @@ mod tests {
         }
     }
 
+    /// The owner lines `said`, each `prefix=ADDRESS`.
+    fn lines(said: &[&str]) -> Vec<(String, String)> {
+        said.iter().filter_map(|one| line(one)).collect()
+    }
+
+    /// Each of `measures`' owners, in their order.
+    fn owners(measures: &[Measure]) -> Vec<&str> {
+        measures.iter().map(|m| m.owner.as_str()).collect()
+    }
+
     #[test]
     fn a_measure_goes_to_whom_the_longest_owner_line_for_the_hour_names() {
-        let line = |prefix: &str, address: &str| (prefix.to_owned(), address.to_owned());
-        let lines = [
-            line("hour:apps:", "APPS"),
-            line("hour:apps:launcher", "SPEED"),
-            // The day's lines, and one naming no one, lay no measure.
-            line("apps:call", "DAYS"),
-            line("launcher.", "DAYS"),
-            line("hour:queue:", ""),
-        ];
+        // The longer line is listed first, so the last line naming a
+        // measure isn't taken for the longest. The day's lines lay none.
+        let lines = lines(&[
+            "hour:apps:launcher=SPEED",
+            "hour:apps:=APPS",
+            "apps:call=DAYS",
+            "launcher.=DAYS",
+        ]);
         let mut measures = [
             measure("apps:launcher open ms p99", "MOVED"),
             measure("apps:call fps p10", "WROTE"),
-            measure("queue:sends", "KEEPER"),
             measure("launcher.open", "OWN"),
         ];
         let before = measures.clone();
-        laid(&mut measures, &lines);
+        let moved = laid(&mut measures, &lines);
         assert_eq!(
-            measures
-                .iter()
-                .map(|m| m.owner.as_str())
-                .collect::<Vec<_>>(),
-            ["SPEED", "APPS", "KEEPER", "OWN"],
-            "a measure wasn't laid to the longest line naming it, or one no line for the \
-             hour names, or a line with no address, moved it"
+            owners(&measures),
+            ["SPEED", "APPS", "OWN"],
+            "a measure wasn't laid to the longest line naming it, or a line for the day's \
+             findings moved one"
+        );
+        assert_eq!(
+            moved,
+            [
+                "the owner line `hour:apps:launcher` lays apps:launcher open ms p99 to SPEED, \
+                 not to MOVED",
+                "the owner line `hour:apps:` lays apps:call fps p10 to APPS, not to WROTE",
+            ],
+            "the journal isn't told which line moved which measure, and from whom"
         );
         assert!(
             measures
@@ -106,8 +198,131 @@ mod tests {
                 .all(|(now, was)| now.behind == was.behind && now.key == was.key),
             "laying a measure changed more than its own owner"
         );
-        laid(&mut measures, &[]);
+        assert_eq!(
+            (laid(&mut measures, &lines), laid(&mut measures, &[])),
+            (Vec::new(), Vec::new()),
+            "a measure already with its line's owner, or no line at all, was said to move"
+        );
         assert_eq!(measures[0].owner, "SPEED", "no line at all moved an owner");
+    }
+
+    #[test]
+    fn a_line_naming_no_address_keeps_a_measure_out_of_a_wider_line() {
+        let lines = lines(&["hour:queue=WIDE", "hour:queue:sends=", "hour:=EVERY"]);
+        let mut measures = [
+            measure("queue:sends", "KEEPER"),
+            measure("queue:merge", "GATE"),
+            measure("lines-uncited", "OWN"),
+        ];
+        let moved = laid(&mut measures, &lines);
+        assert_eq!(
+            owners(&measures),
+            ["KEEPER", "WIDE", "OWN"],
+            "a longer line with no address didn't keep its measure's own owner from a \
+             shorter line, or a bare `hour:` laid every measure"
+        );
+        assert_eq!(
+            moved.len(),
+            1,
+            "a measure left with its owner was said to move"
+        );
+    }
+
+    #[test]
+    fn a_measure_asked_line_by_line_or_of_its_holder_is_laid_by_no_line() {
+        // Each line behind a cell measure or a clean one goes to its own
+        // owner, and the measure's owner is the orchestrator who steers
+        // them; a hold's owner is its holder, and one unread has none.
+        let of = |key: &str, class: Class, owner: &str| Measure {
+            class,
+            ..measure(key, owner)
+        };
+        let mut measures = [
+            of(heavy::KEY, Class::Cells, "STEERS"),
+            of("clean:core:long files", Class::Clean, "STEERS"),
+            of(HELD_BY_A_HOLD, Class::Ship, "HOLDER"),
+            of(HELD_BY_A_HOLD, Class::Ship, ""),
+            of("a miss", Class::Miss, "JOEL"),
+        ];
+        let lines = lines(&[
+            "hour:heavy-here=X",
+            "hour:clean:=X",
+            "hour:held=X",
+            "hour:a=X",
+        ]);
+        let moved = laid(&mut measures, &lines);
+        assert_eq!(
+            (owners(&measures), moved),
+            (vec!["STEERS", "STEERS", "HOLDER", "", "JOEL"], Vec::new()),
+            "a line moved who steers a measure's lines, a hold's holder, or his misses"
+        );
+        assert_eq!(
+            laying_none(&measures, &lines).len(),
+            4,
+            "a line that can lay none of the hour's measures isn't said"
+        );
+    }
+
+    #[test]
+    fn a_line_that_lays_no_measure_is_said_for_the_journal() {
+        let measures = [measure("apps:launcher open ms p99\nforged", "MOVED")];
+        let lines = lines(&[
+            "hour:apps:launcher=SPEED",
+            "hour:app:launcher=TYPED",
+            "hour:=EVERY",
+            "hour:apps:call=",
+            "apps:call=DAYS",
+        ]);
+        assert_eq!(
+            laying_none(&measures, &lines),
+            [
+                "the owner line `hour:app:launcher` lays no measure this hour: it names none \
+                 the hour asks one owner of",
+                "the owner line `hour:` lays no measure this hour: it names none the hour \
+                 asks one owner of",
+            ],
+            "a line typed wrong or bare isn't said, or one that lays a measure, names no \
+             address or is the day's is"
+        );
+        let mut measures = measures;
+        assert_eq!(
+            laid(&mut measures, &lines),
+            [
+                "the owner line `hour:apps:launcher` lays apps:launcher open ms p99 forged to \
+              SPEED, not to MOVED"
+            ],
+            "a key's own newline started a journal line of its writer's words"
+        );
+    }
+
+    #[test]
+    fn an_owner_line_splits_at_its_first_equals_as_the_tick_splits_it() {
+        assert_eq!(
+            line("hour:apps:launcher=A=B"),
+            Some(("hour:apps:launcher".to_owned(), "A=B".to_owned())),
+            "an address holding an `=` wasn't kept whole"
+        );
+        assert_eq!(
+            line("hour:apps:"),
+            None,
+            "a line with no `=` named an owner"
+        );
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("owners.txt");
+        assert!(
+            kept(&file).is_empty(),
+            "a machine with no owner lines gave some"
+        );
+        std::fs::write(
+            &file,
+            "hour:apps:launcher=SPEED\nno owner here\ncrashes=KEEPER\n",
+        )
+        .expect("the lines");
+        assert_eq!(
+            kept(&file),
+            lines(&["hour:apps:launcher=SPEED", "crashes=KEEPER"]),
+            "the kept lines weren't read as the flags are"
+        );
     }
 
     #[test]

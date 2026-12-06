@@ -679,6 +679,62 @@ fn a_none_names_a_finding_the_mesh_let_go_by_its_short_id() {
 }
 
 #[test]
+fn a_none_sent_to_one_address_names_a_finding_as_one_sent_to_the_group_does() {
+    // Kept here past the mesh's week, so nothing can answer them.
+    let gone = finding(9 * DAY, "IKQ63G", "IKQ63G finding for A2VLJN: the Mac");
+    let other = finding(9 * DAY + 1, "IKQ63G", "IKQ63G finding for A2VLJN: pressure");
+    let unnamed = finding(9 * DAY + 2, "IKQ63G", "IKQ63G finding for A2VLJN: slots");
+    // Opened this hour, after the None that names it is.
+    let fresh = finding(120, "IKQ63G", "IKQ63G finding for A2VLJN: a host");
+    let say = |ago: i64, from: &str, why: &str| {
+        let text = format!("{from}: None: {why}");
+        sent(ago, from, "fyi", &["CADENCE"], &text)
+    };
+    // The orchestrator's, to one address; another cell's, which closes
+    // nothing; one naming no finding first; and its owner's.
+    let opened = vec![
+        say(60, "P9R1KI", &format!("{}, overtaken", short_of(&gone.id))),
+        say(
+            50,
+            "CIJMZQ",
+            &format!("{}, superseded", short_of(&other.id)),
+        ),
+        say(
+            40,
+            "P9R1KI",
+            &format!("this one, {}", short_of(&unnamed.id)),
+        ),
+        say(30, "A2VLJN", &format!("{}, a one-off", short_of(&fresh.id))),
+        fresh,
+    ];
+    let kept = vec![gone, other.clone(), unnamed.clone()];
+    let open = |posted: &[Posted]| -> Vec<String> {
+        open_findings(posted, "P9R1KI", &known())
+            .into_iter()
+            .map(|one| one.posted.id)
+            .collect()
+    };
+    let posted = kept_beside(kept, opened.clone(), NOW * 1000, &known(), "P9R1KI");
+    assert_eq!(
+        open(&posted),
+        [unnamed.id.clone(), other.id.clone()],
+        "a None sent to one address by the orchestrator or the owner left the finding it \
+         named open, or another cell's, or one naming no finding first, closed one"
+    );
+    assert!(
+        !posted.iter().any(|one| one.text.contains("this one")),
+        "a None sent to one address that names no finding was kept"
+    );
+    // The hour after opens the same files beside what it kept.
+    let after = kept_beside(posted, opened, (NOW + 3600) * 1000, &known(), "P9R1KI");
+    assert_eq!(
+        open(&after),
+        [unnamed.id, other.id],
+        "a finding a None sent to one address closed was open again the hour after"
+    );
+}
+
+#[test]
 fn a_finding_closed_by_none_ages_out_as_a_landed_one_does() {
     let old = finding(30 * DAY, "IKQ63G", "IKQ63G finding for WCJQSG: x");
     let closed = answer(29 * DAY, "WCJQSG", "WCJQSG: None: superseded", &old);
