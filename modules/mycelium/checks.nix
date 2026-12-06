@@ -5969,13 +5969,15 @@ onLinux {
   # one named that mycelium no longer lists fails too, so the list stays
   # true. Order is not reach, so it isn't held. An act read and named ahead
   # of the lock that brings it is coming, with the mycelium locks its
-  # absence is let be at: core's lock as it was named and each lock
+  # absence is let be at: core's lock as it was named, each lock
   # lock-follows could open below the mycelium that brings it, the green
-  # mains between. At those alone its absence isn't straying, so its name
-  # lands on main before the lock-follows lock that reaches it, and no hand
-  # touches the lock. At any other lock it's held as named, so a lock that
-  # doesn't reach it fails, and one that reaches it and a later one that
-  # drops it fail as for any named act. Adding an act to coming, or a lock
+  # mains between, and, while the merge net's round over main's lock is
+  # open, each lock that round could revert main's lock to. At those alone
+  # its absence isn't straying, so its name lands on main before the
+  # lock-follows lock that reaches it, and no hand touches the lock. At
+  # any other lock it's held as named, so a lock that doesn't reach it
+  # fails, and one that reaches it and a later one that drops it fail as
+  # for any named act. Adding an act to coming, or a lock
   # to one's letBeAt, makes no lock newly fail, so either may land while
   # the merge net's round over main's lock is open. The build says each
   # coming act the lock reaches, which then moves up into named, read again
@@ -6052,6 +6054,22 @@ onLinux {
         "frame Started"
         "frame HandedOver"
         "frame Carries"
+        # Two rooms passing on the ways they hold, said only where both
+        # ends say `ways`, between a machine and its maker or two workers,
+        # and never over an unpinned key. Read at mycelium d3570d19, where
+        # it came in, and again at 0c69d2d4, the lock that reaches it.
+        "frame Ways"
+        # Another machine, a worker of this one or a machine this node
+        # made, whose name the key its link came in by or the way it was
+        # dialled pinned, asking this node to tell it what moves of the
+        # units of an outside source that machine's cells sense, in place
+        # of all it asked of that source before: said only where both ends
+        # say `senses`, at most 1024 units an ask and 8 sources a link at
+        # once. The node answers, at once or once one moves, a line for
+        # each unit that moved after the count asked from, and the units
+        # it opens to no room. Read at mycelium 32cdd447, where it came
+        # in, and again at 0c69d2d4, the lock that reaches it.
+        "frame Senses"
         "share Shares"
         "share Holds"
         "share Want"
@@ -6066,42 +6084,10 @@ onLinux {
       # named, and any lock lock-follows could open below the mycelium that
       # brings it. Past those, each is held as named, so once the merge
       # net's round over the lock that reaches it has passed, a change moves
-      # it up into named, with its comment, read again at that lock.
-      coming = [
-        {
-          # Two rooms passing on the ways they hold, said only where both
-          # ends say `ways`, between a machine and its maker or two
-          # workers, and never over an unpinned key. Read at mycelium
-          # d3570d19, where it came in; the acts a link key reaches are
-          # the same from there to d479c5b9.
-          act = "frame Ways";
-          letBeAt = [ "6969538b9e08fc8ddd5cd9839f6b98756fe88ec5" ];
-        }
-        {
-          # Another machine, a worker of this one or a machine this
-          # node made, whose name the key its link came in by or the way
-          # it was dialled pinned, asking this node to tell it what moves
-          # of the units of an outside source that machine's cells sense,
-          # in place of all it asked of that source before: said only
-          # where both ends say `senses`, at most 1024 units an ask and 8
-          # sources a link at once. The node answers, at once or once
-          # one moves, a line for each unit that moved after the count
-          # asked from, and the units it opens to no room. Read at
-          # mycelium 32cdd447, where it came in.
-          act = "frame Senses";
-          # Core's lock as it was named, the green mains above it before
-          # 32cdd447, and the two below it the merge net could revert
-          # main's lock to while its rounds over them were open.
-          letBeAt = [
-            "6969538b9e08fc8ddd5cd9839f6b98756fe88ec5"
-            "751bd51aa6473f9483e42e4918c36540c9ddf0f9"
-            "d9852d7732889ee86761572d5c3d0fe52dbdd230"
-            "72060aeedfc058b8678445e7e5d929ed8d22bba7"
-            "7a65749b4078e0d2d32e89c0fffdf0ff31d0cc82"
-            "b2179d7a8e758c32f3922a9829e0b2753127db07"
-          ];
-        }
-      ];
+      # it up into named, with its comment, read again at that lock. None
+      # is coming now: Ways and Senses moved up once the net's round over
+      # ae2100dd, the lock the net would revert main's to, had passed.
+      coming = [ ];
       actsOf = map (coming: coming.act);
       comingActs = actsOf coming;
       wholeRevision = rev: builtins.match "[0-9a-f]{40}" rev != null;
@@ -6262,9 +6248,10 @@ onLinux {
       said=$(held listed)
       [ -z "$said" ] || {
         echo "a link key reaches other acts than core names; read each, then:"
-        echo "  an act reached, never named: name it in coming on main, let be at main's lock"
-        echo "  and each lock lock-follows could open below the mycelium that brings it, and"
-        echo "  the lock that reaches it follows; or in named, once main's lock reaches it and"
+        echo "  an act reached, never named: name it in coming on main, let be at main's lock,"
+        echo "  each lock lock-follows could open below the mycelium that brings it and each"
+        echo "  lock an open net round could revert main's lock to, and the lock that reaches"
+        echo "  it follows; or in named, once main's lock reaches it and"
         echo "  the merge net's round over that lock has passed"
         echo "  an act named, no longer reached: take it out of named in the same change as the"
         echo "  lock, or out of coming where mycelium no longer brings it"
