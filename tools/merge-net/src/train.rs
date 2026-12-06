@@ -52,6 +52,9 @@
 //! words name a failed check: the train cuts again a minute on, keeping
 //! its riders and its search, and only once its candidates have gone
 //! untaken for half an hour do the last one's riders fall.
+//! A red whose words name no failed build, only a derivation nix couldn't
+//! obtain, keeps its riders aboard to run once more, and their second red
+//! is judged as any other (`unobtained.rs`).
 //! A rider that conflicts, or that rode a failed candidate alone, falls:
 //! `train/fell/<head>` says why, and `ready` runs that head again alone, as
 //! before the train. A rider whose pull request moved on, or closed, steps
@@ -105,6 +108,7 @@ mod order;
 mod pulls;
 mod splitting;
 mod told;
+mod unobtained;
 pub use gated::CHANGED_FAILED;
 use gated::{Gated, gated, words_of};
 use hub::GitHub;
@@ -816,6 +820,7 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
     let mut waits = pulls::Waits::new();
     let ask = |rider: &Rider| pulls::asked_of(&slug, rider);
     let mut flakes = flaky::Flakes::default();
+    let mut again = unobtained::Again::default();
     loop {
         if falls_again(&root) {
             say!("merge-net: a fall left no trace, so the train starts no run until one is kept");
@@ -871,6 +876,10 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
             // A red that is main's or a flake's lands as a pass would, and
             // recuts as one (`excused`).
             Gated::Passed => {}
+            Gated::Red if runs_once_more(&root, &candidate, &log, &run, &mut again) => {
+                splitting.taken();
+                continue;
+            }
             Gated::Red if red_is_excused(&root, url, code, &gated_red, &mut flakes) => {}
             Gated::Red if turn.ahead.is_some() => {
                 fall_ahead(&root, &candidate, &log, &run, &mut splitting);
@@ -1003,6 +1012,32 @@ fn fall_ahead(root: &Path, candidate: &str, log: &Path, run: &Run, splitting: &m
         );
         let _ = fall(root, head, &said, run.fell());
     }
+}
+
+/// Whether the red candidate `candidate` of `run`, its gate's words in
+/// `log`, runs once more: its words name no failed build, only a
+/// derivation nix couldn't obtain, and its riders haven't run again for
+/// that in this ride, as `again` holds (`unobtained.rs`). Its run ends
+/// and its riders stay aboard for the next turn to cut. The right of way
+/// stays as it is, since no rider fell or landed.
+fn runs_once_more(
+    root: &Path,
+    candidate: &str,
+    log: &Path,
+    run: &Run,
+    again: &mut unobtained::Again,
+) -> bool {
+    let lacked = unobtained::unobtained(&words_of(log));
+    if lacked.is_empty() {
+        return false;
+    }
+    if !again.first(run.merged) {
+        say!("merge-net: {}", unobtained::said_again(candidate, &lacked));
+        return false;
+    }
+    right_of_way::run_ends(root);
+    say!("merge-net: {}", unobtained::said(candidate, &lacked, log));
+    true
 }
 
 /// Whether the gate's `red`, which ended with `code`, is main's or a
