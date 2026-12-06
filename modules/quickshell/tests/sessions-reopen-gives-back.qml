@@ -5,15 +5,18 @@ pragma ComponentBehavior: Bound
 // laptop's screen with Joel's window on its one workspace, and the monitor
 // back with its two. While a move is waited for, the focus goes back only
 // to the window Joel began in, while it's there, and only from a window the
-// walk focused last, by a move, a join's neighbour or opening it there, from
-// each once; niri carrying out a focus the walk asked for is none of his.
-// One he asked for by itself, handed over for real, is where he is: a wait
-// gives back to it and the walk's end leaves him there. A walk notes where
-// he is as it begins, as sessions join it and as it settles, but never in a
-// window of its own, nor the next in a late one's; a walk kept idle owns
-// none it placed, one let go owns none he goes to after, and a closed
-// window is never focused; a twin put back is none it gives back from. It exits 0 once that holds, and otherwise 1, saying
-// what didn't. How long each move is waited for is settled in
+// walk focused last, by a move, a join's neighbour or opening it there, and
+// from it once, taking the keys from every window focused before it too;
+// niri carrying out a focus the walk asked for is none of his. One he asked
+// for by itself, handed over in time or late, is where he is: a wait gives
+// back to it, the walk's end leaves him there, and he's followed out of it;
+// opened behind the lock, it's neither that nor the walk's own. A walk
+// notes where he is as it begins, as sessions join it and as it settles, but never in a window
+// of its own, nor the next in a late one's; a walk kept idle owns none it
+// placed, one let go owns none he goes to after, and a closed window is
+// forgotten, never focused; a twin put back is none it gives back from. It
+// exits 0 once that holds, and otherwise 1, saying what didn't. How long
+// each move is waited for is settled in
 // sessions-reopen-waits-for-niri.qml beside it.
 import qs
 import Quickshell
@@ -125,6 +128,7 @@ ShellRoot {
         root.neighbourBegan();
         root.columnMove();
         root.closedBegan();
+        root.closedForgotten();
         root.twinPutBack();
         console.log("a reopening gives back only the focus it took, to the window Joel is in");
     }
@@ -246,19 +250,46 @@ ShellRoot {
         const cases = root.cases;
         cases.laptopHolds([7, 50]);
         cases.reopened([cases.keptAt(7, 1)]);
+        // An earlier move took the focus, so the walk's end would focus.
+        Sessions.reopening.focused = true;
+        Sessions.reopening.focusedBy = [7];
         root.opens50({ focuses: true, asked: true });
         Expect.expect("one he asked for is where the walk now begins",
             Sessions.reopening.began === 50 && Sessions.reopening.back === 50
-                && Sessions.reopening.focused === false, JSON.stringify(Sessions.reopening));
+                && Sessions.reopening.focused === false
+                && Sessions.reopening.focusedBy.length === 0, JSON.stringify(Sessions.reopening));
         Niri.current = 50;
         const old = cases.backs(90);
         const back = cases.backs(50);
         cases.rounds(1);
+        Niri.current = 7;
+        cases.rounds(2);
+        Expect.expect("a wait gives the keys the move took back to it",
+            cases.backs(50) === back + 1 && cases.backs(90) === old,
+            JSON.stringify(Niri.acts.slice(-3)));
+        Niri.current = 50;
         cases.monitorHolds7();
         cases.rounds(1);
-        Expect.expect("the walk's end gives the keys its move took back to it, not to his first",
-            Sessions.reopening?.settling !== true && cases.backs(90) === old
-                && cases.backs(50) === back + 1, JSON.stringify(Niri.acts.slice(-3)));
+        Expect.expect("and the walk's end leaves him in it, not his first",
+            Sessions.reopening?.settling !== true && cases.backs(90) === old,
+            JSON.stringify(Niri.acts.slice(-3)));
+        cases.laptopHolds([7, 50]);
+        cases.reopened([cases.keptAt(7, 1)]);
+        root.opens50({ focuses: true, asked: true });
+        Niri.current = 50;
+        Niri.current = 90;
+        Expect.expect("gone back to his own window, he's followed out of it",
+            Sessions.reopening.began === 90 && Sessions.reopening.back === 90,
+            JSON.stringify(Sessions.reopening));
+        cases.reopened([]);
+        Sessions.reopening.late = [{ classed: "pi-session.60", opened: null, id: "s-60",
+            at: null, away: null, quiet: false, asked: true, focuses: true }];
+        root.lists60();
+        Niri.current = 60;
+        Sessions.reopenedWindow(60);
+        Sessions.settleTimer.stop();
+        Expect.expect("one he asked for that came late is where he is too",
+            Sessions.reopening?.began === 60, JSON.stringify(Sessions.reopening));
     }
 
     // A walk begun with no window of Joel's focused, or one kept for a late
@@ -572,6 +603,28 @@ ShellRoot {
         Expect.expect("the focus a join left on its neighbour is given back",
             joining.tries === 1 && joining.moved !== undefined && cases.backs(90) === old + 1,
             `${JSON.stringify(joining)} ${cases.backs(90) - old}`);
+        // Given back from the joining one, the keys left the neighbour too:
+        // niri puts him back, and going into the neighbour while a later
+        // one is waited for is his doing.
+        cases.laptopHolds([7, 8, 9]);
+        cases.monitorHolds7();
+        const second = cases.keptAt(8, 2);
+        const third = Object.assign(cases.keptAt(9, 3), { quiet: true });
+        cases.reopened([Object.assign(cases.keptAt(7, 1), { landed: true }), second, third]);
+        Sessions.reopening.back = 90;
+        const before = cases.backs(90);
+        cases.rounds(1);
+        Niri.current = 8;
+        cases.rounds(2);
+        Niri.current = 90;
+        cases.listsAt(8, 14, [2, 1]);
+        cases.rounds(2);
+        Niri.current = 7;
+        cases.rounds(2);
+        Expect.expect("given back from the joining one, the neighbour is his to go into",
+            third.moved !== undefined && cases.backs(90) === before + 1,
+            `${cases.backs(90) - before} ${JSON.stringify(third)} `
+                + JSON.stringify(Sessions.reopening));
     }
 
     // The same join begun in that neighbour, the window Joel was in: niri
@@ -588,6 +641,9 @@ ShellRoot {
         cases.rounds(1);
         const old = cases.backs(7);
         Niri.current = 7;
+        cases.rounds(1);
+        Expect.expect("with niri still on where he began, nothing is given back to it from it",
+            cases.backs(7) === old, JSON.stringify(Sessions.reopening));
         Niri.current = 8;
         cases.rounds(2);
         Expect.expect("niri carrying out the walk's focus on where he began takes nothing back",
@@ -621,6 +677,31 @@ ShellRoot {
         Expect.expect("the focus a column move took is given back while it's waited for",
             shifted.tries === 1 && shifted.moved !== undefined && cases.backs(90) === old + 1,
             `${JSON.stringify(shifted)} ${cases.backs(90) - old}`);
+    }
+
+    // Gone since, it's forgotten: settling again or joined, the walk takes
+    // where he is, never the closed one.
+    function closedForgotten() {
+        const cases = root.cases;
+        for (const wakes of ["settling", "joining"]) {
+            cases.laptopHolds([7, 8]);
+            cases.reopened([cases.keptAt(7, 1)]);
+            Sessions.reopening.back = 90;
+            const left = Object.assign({}, Niri.windows);
+            delete left["90"];
+            Niri.windows = left;
+            Sessions.reopening.looking = [];
+            Niri.current = wakes === "settling" ? 8 : 7;
+            if (wakes === "settling")
+                Sessions.settleReopened();
+            else
+                root.joins();
+            Sessions.settleTimer.stop();
+            const now = wakes === "settling" ? 8 : null;
+            Expect.expect(`a closed window he began in is forgotten ${wakes}`,
+                Sessions.reopening.back === now && Sessions.reopening.began === now,
+                JSON.stringify(Sessions.reopening));
+        }
     }
 
     // The window Joel began in, closed while a move is waited for, is

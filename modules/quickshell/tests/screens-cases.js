@@ -95,6 +95,8 @@ function walkCases(niri, sessions) {
             sessions.reopening = { waiting: null, late: [], queue: [], placed, behind: [],
                 begun: [], looking: null, settling: true, rounds: 0, back: null,
                 began: JOELS, focused: false };
+            // No walk let go before it, whatever the last case left.
+            sessions.leftOwn = [];
             niri.current = JOELS;
         },
         // niri lists window `id` on workspace `workspace` at `place`.
