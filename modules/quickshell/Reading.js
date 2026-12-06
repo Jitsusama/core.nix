@@ -385,15 +385,27 @@ function wholeWords(words, room, width) {
         () => wholeWordsFitted(words, room, width));
 }
 function wholeWordsFitted(words, room, width) {
-    if (width(words) <= room) {
-        return words;
+    const fits = cuts => count => width(cuts[count - 1]) <= room;
+    const longest = cuts => cuts[mostFitting(cuts.length, fits(cuts)) - 1] ?? "";
+    return width(words) <= room ? words : longest(wordCuts(words).reverse());
+}
+
+// The most of `most` that `fits`, nothing past one that doesn't fitting,
+// or 0: asked from one, doubling, then halfway between the last that fit
+// and the first that didn't. A note naming 58 quests asked each of its
+// 456 cuts' widths from the whole down, 96 ms of an arrow (2026-12-06).
+function mostFitting(most, fits) {
+    let low = 0;
+    let high = 1;
+    for (; high <= most && fits(high); high *= 2) {
+        low = high;
     }
-    for (const cut of wordCuts(words)) {
-        if (width(cut) <= room) {
-            return cut;
-        }
+    high = Math.min(high, most + 1);
+    while (high - low > 1) {
+        const middle = Math.floor((low + high) / 2);
+        [low, high] = fits(middle) ? [middle, high] : [low, middle];
     }
-    return "";
+    return low;
 }
 
 // Words said as items between dots, given way by whole items from their
@@ -414,10 +426,9 @@ function wholeItemsFitted(words, room, width, between) {
     if (items.length === 1) {
         return wholeWords(words, room, width);
     }
-    while (items.length > 0 && width(items.join(between)) > room) {
-        items.pop();
-    }
-    return items.join(between);
+    const kept = count => items.slice(0, count).join(between);
+    return width(words) <= room ? words
+        : kept(mostFitting(items.length - 1, count => width(kept(count)) <= room));
 }
 
 // A line of items under a drawer's name, as a person's title and team,
@@ -470,17 +481,10 @@ function wordsFromEnd(words, room, width) {
         () => wordsFromEndFitted(words, room, width));
 }
 function wordsFromEndFitted(words, room, width) {
-    if (width(words) <= room) {
-        return words;
-    }
     const parts = words.split(" ");
-    for (let count = parts.length - 1; count > 0; count -= 1) {
-        const kept = parts.slice(0, count).join(" ").replace(DANGLING, "");
-        if (width(kept) <= room) {
-            return kept;
-        }
-    }
-    return "";
+    const kept = count => parts.slice(0, count).join(" ").replace(DANGLING, "");
+    return width(words) <= room ? words
+        : kept(mostFitting(parts.length - 1, count => width(kept(count)) <= room));
 }
 
 // Words cut at each whole word but the last, longest first, an ellipsis
