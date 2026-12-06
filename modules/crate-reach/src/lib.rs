@@ -308,21 +308,13 @@ mod tests {
         }
     }
 
-    /// What an asker's environment may name a repository by. A hook
-    /// exports them, and `-C` outranks none: a case run under one
-    /// would commit into that repository, not its own tree.
-    const ELSEWHERE: [&str; 4] = [
-        "GIT_DIR",
-        "GIT_WORK_TREE",
-        "GIT_INDEX_FILE",
-        "GIT_OBJECT_DIRECTORY",
-    ];
-
     /// Have git do `words` in the case's tree at `top`, heeding no
-    /// config but the tree's own.
+    /// config but the tree's own, and no repository its environment
+    /// names: a hook exports one, `-C` doesn't outrank it, and a
+    /// case run under one would commit there, not in its own tree.
     fn git(top: &Path, words: &[&str]) {
         let mut git = Command::new("git");
-        for named in ELSEWHERE {
+        for named in UNHEEDED {
             git.env_remove(named);
         }
         let ran = git
@@ -374,6 +366,18 @@ mod tests {
             .collect()
     }
 
+    /// What `read` and `at` each give of the tree asked from `from`,
+    /// where either gives other crates than `wanted`.
+    fn misread(from: &Path, wanted: &[(&str, &[&str])]) -> Option<String> {
+        let wanted = reading(wanted);
+        let read = Crates::read(from, "HEAD").map(|crates| crates.reads);
+        let at = Crates::at(from, "HEAD").reads;
+        (read.as_ref() != Ok(&wanted) || at != wanted).then(|| format!("read {read:?}, at {at:?}"))
+    }
+
+    /// The crates of the trees most cases make: b reads a.
+    const B_READS_A: &[(&str, &[&str])] = &[("a", &[]), ("b", &["a"])];
+
     const A: &[u8] = b"[package]\nname = \"a\"\n";
     const B: &[u8] = b"[package]\nname = \"b\"\n[dependencies]\na = { path = \"../a\" }\n";
 
@@ -392,15 +396,12 @@ mod tests {
             ("b/src/lib.rs", b""),
         ];
         let top = tree("below", &files);
-        let wanted = reading(&[("a", &[]), ("b", &["a"])]);
         for below in ["", "b", "b/src"] {
-            let from = top.0.join(below);
-            let read = Crates::read(&from, "HEAD").map(|crates| crates.reads);
-            let at = Crates::at(&from, "HEAD").reads;
-            assert!(
-                read.as_ref() == Ok(&wanted) && at == wanted,
+            assert_eq!(
+                misread(&top.0.join(below), B_READS_A),
+                None,
                 "asked from {below:?} below the top, the tree's crates weren't each read \
-                 by its folder from the top: read {read:?}, at {at:?}"
+                 by its folder from the top"
             );
         }
     }
@@ -414,7 +415,6 @@ mod tests {
     #[test]
     fn a_tree_gives_every_crate_whatever_its_askers_git_config_says() {
         let top = tree("config", &[("a/Cargo.toml", A), ("b/Cargo.toml", B)]);
-        let wanted = reading(&[("a", &[]), ("b", &["a"])]);
         let rows = [
             ("color.ui", "always"),
             ("color.grep", "always"),
@@ -423,12 +423,10 @@ mod tests {
         ];
         for (key, value) in rows {
             git(&top.0, &["config", key, value]);
-            let read = Crates::read(&top.0, "HEAD").map(|crates| crates.reads);
-            let at = Crates::at(&top.0, "HEAD").reads;
-            assert!(
-                read.as_ref() == Ok(&wanted) && at == wanted,
-                "with {key} set to {value}, the tree's crates weren't each read: read \
-                 {read:?}, at {at:?}"
+            assert_eq!(
+                misread(&top.0, B_READS_A),
+                None,
+                "with {key} set to {value}, the tree's crates weren't each read"
             );
             git(&top.0, &["config", "--unset", key]);
         }
@@ -475,28 +473,13 @@ mod tests {
             .map(|word| word.to_string_lossy().into_owned())
             .collect();
         let wanted = [
-            "-C",
-            "/tree",
-            "grep",
-            "-n",
-            "-z",
-            "--full-name",
-            "--text",
-            "--no-color",
-            "-G",
-            "--no-column",
-            "--no-recurse-submodules",
-            "-e",
-            r"^\[package\]",
-            "-e",
-            r#"path *= *""#,
-            "--end-of-options",
-            "abc",
-            "--",
-            ":(top)*Cargo.toml",
+            "-C /tree grep -n -z --full-name --text --no-color -G --no-column",
+            r#"--no-recurse-submodules -e ^\[package\] -e path *= *" --end-of-options abc"#,
+            "-- :(top)*Cargo.toml",
         ];
         assert_eq!(
-            words, wanted,
+            words.join(" "),
+            wanted.join(" "),
             "the search wasn't asked as it is meant to be"
         );
         let unheeded: BTreeSet<String> = git
@@ -504,20 +487,13 @@ mod tests {
             .filter(|(_, value)| value.is_none())
             .map(|(name, _)| name.to_string_lossy().into_owned())
             .collect();
-        let wanted: BTreeSet<String> = [
-            "GIT_DIR",
-            "GIT_WORK_TREE",
-            "GIT_INDEX_FILE",
-            "GIT_OBJECT_DIRECTORY",
-            "GIT_LITERAL_PATHSPECS",
-            "GIT_GLOB_PATHSPECS",
-            "GIT_NOGLOB_PATHSPECS",
-            "GIT_ICASE_PATHSPECS",
-        ]
-        .map(str::to_owned)
-        .into();
+        let wanted = [
+            "GIT_DIR GIT_GLOB_PATHSPECS GIT_ICASE_PATHSPECS GIT_INDEX_FILE",
+            "GIT_LITERAL_PATHSPECS GIT_NOGLOB_PATHSPECS GIT_OBJECT_DIRECTORY GIT_WORK_TREE",
+        ];
         assert_eq!(
-            unheeded, wanted,
+            unheeded.into_iter().collect::<Vec<_>>().join(" "),
+            wanted.join(" "),
             "the search heeds a repository or a reading of pathspecs its environment names"
         );
     }
@@ -528,31 +504,24 @@ mod tests {
     #[test]
     fn a_manifest_git_takes_for_binary_is_still_a_crate() {
         let odd = b"# \0 a byte git takes for binary\n[package]\nname = \"a\"\n";
-        let files: [(&str, &[u8]); 2] = [("a/Cargo.toml", odd), ("b/Cargo.toml", B)];
-        let top = tree("binary", &files);
-        let read = Crates::read(&top.0, "HEAD").map(|crates| crates.reads);
-        assert_eq!(
-            read,
-            Ok(reading(&[("a", &[]), ("b", &["a"])])),
-            "a manifest git takes for binary wasn't read as a crate"
-        );
-        // The byte above is one no manifest that builds holds. What
-        // a tree does hold is an attribute: git asks a path's diff
+        // That byte is one no manifest that builds holds. What a
+        // tree does hold is an attribute: git asks a path's diff
         // driver before it reads a byte, so one line marks every
         // manifest binary.
         let marks = b"Cargo.toml -diff\n";
-        let files: [(&str, &[u8]); 3] = [
-            (".gitattributes", marks),
-            ("a/Cargo.toml", A),
-            ("b/Cargo.toml", B),
-        ];
-        let top = tree("marked", &files);
-        let read = Crates::read(&top.0, "HEAD").map(|crates| crates.reads);
-        assert_eq!(
-            read,
-            Ok(reading(&[("a", &[]), ("b", &["a"])])),
-            "a manifest an attribute marks as binary wasn't read as a crate"
-        );
+        let trees: [(&str, &[u8], &[u8]); 2] = [("binary", b"", odd), ("marked", marks, A)];
+        for (name, attributes, a) in trees {
+            let files: [(&str, &[u8]); 3] = [
+                (".gitattributes", attributes),
+                ("a/Cargo.toml", a),
+                ("b/Cargo.toml", B),
+            ];
+            assert_eq!(
+                misread(&tree(name, &files).0, B_READS_A),
+                None,
+                "a manifest git takes for binary, {name}, wasn't read as a crate"
+            );
+        }
     }
 
     /// How a search ended, what it said, what it complained of, and
