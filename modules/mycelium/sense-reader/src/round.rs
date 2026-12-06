@@ -68,7 +68,9 @@ const GAVE_NONE: [&str; 2] = ["didn't answer within ", "hung up "];
 const HUNG_UP: &str = "the node hung up ";
 
 /// The code mycelium ends with where it tried and failed, as it does
-/// where its node gave no answer: the shared table's `failed`.
+/// where its node gave no answer: the shared table's `failed`. The
+/// check that holds its words of a node at its own socket holds each
+/// to this code as well ([`gave_no_answer`]).
 const FAILED: i32 = 1;
 
 /// Whether `erred`, mycelium's error output, is its word that the
@@ -78,7 +80,8 @@ const FAILED: i32 = 1;
 /// later line, they are somebody else's and say nothing of the node.
 /// A socket is read up to its first space, so one whose path holds a
 /// space gives a start no time, where its why names the socket
-/// before what the node gave. The check
+/// before what the node gave, unless what follows that space opens
+/// with those very words. The check
 /// `mycelium-takes-the-changes-reader-s-words` holds to the mycelium
 /// core locks what it says of a node at its own socket: that none
 /// answers there, that one didn't in time, and that one hung up. Of
