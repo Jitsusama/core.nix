@@ -3359,7 +3359,9 @@ is a hand's mistake, not a power loss: it is written over for no end,
 no end is the maker and nothing is answered or asked by the record
 until it is mended, and the log says so as each link opens that says
 `releases`. The record rules whose `given`, `reaches` and told
-carries are kept, and no more: what a worker shares from a link's
+carries are kept, and whose carry this machine's link says `proven`
+to its own node (The Socket, below), and no more: what a worker
+shares from a link's
 opening goes by the hello of the end that dialled, as above, so a
 machine beside this one that dials in by its own key and says
 `releases` is shared with as the machine that made it is, whatever
@@ -7428,7 +7430,8 @@ and the networks' `cell` record says it from its session's (The
 Daemon Interface, below). No command gives a start one yet. It is no
 kin of `made-by`, the file in which a machine keeps the machine that
 made it: that name is as good as the way in that proved it, and
-`given` and the ways passed on rest on it, where `made_by` is an
+`given`, the ways passed on and the `proven` a link says of a carry
+rest on it, where `made_by` is an
 asker's word for one cell and nothing rests on it.
 
 A start may carry `zone`, where within the checkout it was asked in its
@@ -8394,10 +8397,21 @@ left out unless true, for the word that is to change that: what a
 link's end says of the tell and the takes of a carry it runs for the
 person, where its link's key proved the other end the machine that
 made this one and that machine's node said it checked the person
-asked. No end says it yet and no node reads it, so such a carry is
-refused there still; one written without it reads as before, by a
-node built before it too, and such a node reads one that says it as
-one that doesn't.
+asked. The end says it of no other carry: a room beside this one is
+refused the carry whole unless its hello says `releases`, as is the
+far end of a line this node dialled, and any other machine a key
+proved carries with no such word, as before, a room beside this one
+that says `releases` among them. The machine that made this one is
+the one its `made-by` record names (A Shared Quest, above), so a
+record that can't be read, or that names none, lets the end say it
+of no carry; and where this machine kept none as a room beside it
+first said `releases` over its own key, that room is the one kept
+and its carry the one said so, which writing the record as the
+machine is made closes. The starts a carry asks after say nothing
+of it.
+No node reads it yet, so such a carry is refused there still; one
+written without it reads as before, by a node built before it too,
+and such a node reads one that says it as one that doesn't.
 That a node is unattended is a flag on its command line rather than
 a word declared, since a file can fail to be read, and its node says
 it to its realm as its machine's `attended`. A
