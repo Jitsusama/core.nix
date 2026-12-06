@@ -3261,7 +3261,9 @@ import {
     const on = cells === found.length ? plural(cells, "cell") : plural(found.length, "match", "matches");
     where.textContent = `The map draws no network as a place now: find reads ${id} on ${on}, brought forward here. Return opens the first.`;
   };
-  const apply = (animate) => {
+  // `stay` leaves the view where it is: what is chosen is opened and
+  // drawn, and the map he moved is not taken to it.
+  const apply = (animate, stay = false) => {
     awaited = null;
     const c = groundsCell(cellFor(standFor(fromHash())));
     chosen = knows(c) ? c : null;
@@ -3278,15 +3280,15 @@ import {
     // A view that steps is moved before the map is drawn, so the one draw
     // folds for where the view lands; drawn first, the step would unfold
     // what it comes close to, and the map would be drawn twice.
-    if (chosen && L && steps(animate)) {
+    if (chosen && !stay && L && steps(animate)) {
       drawNext = true;
       centre(chosen, animate);
       drawNext = false;
       draw();
     } else {
       draw();
-      if (chosen) centre(chosen, animate);
-      else if (animate) fit(true);
+      if (chosen && !stay) centre(chosen, animate);
+      else if (!chosen && animate) fit(true);
     }
     panel();
     if (!chosen && c?.kind === "net" && current?.aside) landOnItsCells(c.id);
@@ -5412,19 +5414,22 @@ import {
   // drawn whole, so a drawing that fails leaves it to the next.
   let saidAtCentre = 0;
   let centreOwed = false;
+  // Whether the view is still where what is chosen was last brought:
+  // false once he has moved the map, or where nothing is chosen.
+  const viewFollows = () => !!chosen && centred?.kind === chosen.kind && centred.id === chosen.id;
   const centredAgain = () => {
     if (!centreOwed) return;
     centreOwed = false;
-    if (chosen && centred?.kind === chosen.kind && centred.id === chosen.id) centre(chosen, false);
+    if (viewFollows()) centre(chosen, false);
   };
   // Whether any reading has been drawn whole yet, by either path.
   let drawnWhole = false;
   // The address's cell, chosen on the first reading the ordinary path draws
   // whole; one the address can't give is logged and the map drawn without
   // it, so a step that always throws can't hold the line either.
-  const chooseFromAddress = () => {
+  const chooseFromAddress = (stay = false) => {
     try {
-      apply(false);
+      apply(false, stay);
     } catch (err) {
       console.error("mycelium: the address named nothing to open", err?.stack || err);
       chosen = null;
@@ -5511,8 +5516,10 @@ import {
         // open, or once the node has said who talks with whom and what
         // split from what and it is none, when the address says the
         // cell. Read once this reading is drawn, since a ground is
-        // centred on where the drawing put it.
-        if (awaitedNoMore()) chooseFromAddress();
+        // centred on where the drawing put it. The view goes to the
+        // ground only from where the address left it, on the cell: a
+        // map he moved while it was awaited stays his.
+        if (awaitedNoMore()) chooseFromAddress(!viewFollows());
         else panel();
         centredAgain();
       }
