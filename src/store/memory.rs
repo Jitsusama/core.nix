@@ -294,7 +294,8 @@ impl Memory {
 
     /// Leaves the store as a node started again finds it: it holds no
     /// presence of its own, and each it wrote stands as the word of a
-    /// process that ended, as its file does in the folders. What
+    /// process that ended in this boot, as its file does in the
+    /// folders, which name the boot each was written in. What
     /// another wrote over one it held stands as its writer left it.
     pub fn start_node_again(&self) {
         let mut held = self.held();
@@ -310,7 +311,7 @@ impl Memory {
             };
             if let Some(presence) = held.presences.get_mut(&session).filter(wrote) {
                 let mut body = (*presence.body).clone();
-                body["owner"] = json!({"pid": 1});
+                body["owner"] = json!({"pid": 1, "bootId": super::folders::boot_id()});
                 presence.body = Arc::new(body);
                 presence.lives = false;
             }
