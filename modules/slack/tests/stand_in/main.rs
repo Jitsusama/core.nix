@@ -374,11 +374,19 @@ fn asked(run: &std::path::Path, ask: &serde_json::Value) -> serde_json::Value {
     serde_json::from_str(&line).unwrap()
 }
 
-/// Waits until `held` holds, failing with `what` after ten seconds.
+/// Waits until `held` holds, failing with `what` after the ten seconds
+/// an idle host needs at most, stretched by how busy this one is
+/// (`test_pace`): a case waits on tens of the daemon's rounds, each
+/// starting a handful of processes, which a busy builder runs several
+/// times slower.
 fn until(what: &str, held: impl Fn() -> bool) {
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let waited = test_pace::Timed::start();
     while !held() {
-        assert!(Instant::now() < deadline, "{what}");
+        assert!(
+            waited.within(Duration::from_secs(10)),
+            "{what} ({})",
+            waited.said(Duration::from_secs(10))
+        );
         thread::sleep(Duration::from_millis(20));
     }
 }

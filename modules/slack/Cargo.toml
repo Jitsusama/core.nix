@@ -32,3 +32,8 @@ sign-in-program = { path = "sign-in-program" }
 # The shape every command of ours takes (docs/commands.md).
 terminal-kit = { path = "../terminal-kit" }
 ureq = { version = "3", features = ["json"] }
+
+[dev-dependencies]
+# How long a case may wait on a machine as busy as the one testing
+# (../test-pace): the stand-in's cases wait on tens of the daemon's rounds.
+test-pace = { path = "../test-pace" }
