@@ -13,9 +13,10 @@
   them counted once each, machines whose calls go unseen named together in one line a
   kind, all 64 kept in it, a name kept to a host name's letters opening with a letter or digit
   and a call under no name still counted once, taking no named machine's place, and said in its
-  place, and records under no name or under this machine's own written otherwise, or as it a
-  second time in one answer, counted and said, this machine's own record known by its host
-  name up to the first dot, a mistyped flag refused while --verbose isn't, and under --json no
+  place, and records under no name, under this machine's own short or whole name written
+  otherwise, or two fresh ones written as it in one answer in either order, counted and said,
+  this machine's own record known by its host name up to the first dot and a stale one never
+  taken for it, a mistyped flag refused while --verbose isn't, and under --json no
   caution is said in words;
   and that calls-heard's
   ready line reads calls-heard: ready in N ms
