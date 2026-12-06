@@ -93,6 +93,80 @@ fn building_vm_tests_whole_says_how_many_and_what_the_gate_needs() {
     }
 }
 
+// Each check main quarantines is built alone, by a build of its own,
+// six beside each other. The store is asked once a run all the same:
+// on 30 November one gate had five such checks, and a store refuses
+// connections just when many runs are live.
+#[test]
+fn the_store_is_asked_once_a_run_however_many_checks_are_built_alone() {
+    let stand_in = StandIn::new("once");
+    let new = stand_in.path("n.drv");
+    let changed = stand_in.path("a2.drv");
+    fs::write(&new, "").expect("a derivation");
+    fs::write(&changed, "").expect("a derivation");
+    stand_in.checks("base", BASE);
+    stand_in.checks(
+        "working",
+        &format!(
+            r#"{{"a": "{}", "b": "b.drv", "new": "{}", "vm-x": "v2.drv"}}"#,
+            changed.display(),
+            new.display()
+        ),
+    );
+    fs::write(
+        stand_in.path("quarantine.json"),
+        r#"[{"test": "new", "reason": "failed then passed at abc", "owner_pr": 7}]"#,
+    )
+    .expect("written");
+    let asks = || {
+        fs::read_to_string(stand_in.path("validity-asked"))
+            .unwrap_or_default()
+            .lines()
+            .count()
+    };
+    let repo = stand_in.path("repo");
+    let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
+
+    // A store that answers: the one it doesn't hold is built from the
+    // flake, by the build that is its own.
+    fs::write(stand_in.path("invalid"), format!("{}\n", new.display())).expect("written");
+    let ran = stand_in.run(&["--system", "x86_64-linux", "--build", "--no-vm"]);
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    assert_eq!(
+        stand_in.built(),
+        format!("{BUILT} {}^*\n{BUILT} {flake}.new\n", changed.display()),
+        "a check built alone wasn't built by what the store said of its derivation"
+    );
+    assert_eq!(
+        asks(),
+        1,
+        "the store was asked once a build, not once a run"
+    );
+
+    // A store that can't be asked: one ask, one line, each file at its word.
+    fs::write(stand_in.path("store-down"), "").expect("written");
+    for left in ["validity-asked", "built"] {
+        fs::remove_file(stand_in.path(left)).expect("removed");
+    }
+    let ran = stand_in.run(&["--system", "x86_64-linux", "--build", "--no-vm"]);
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    let said = text(&ran.stderr);
+    assert_eq!(
+        stand_in.built(),
+        format!(
+            "{BUILT} {}^*\n{BUILT} {}^*\n",
+            changed.display(),
+            new.display()
+        ),
+        "a store that couldn't be asked didn't leave each file at its word: {said}"
+    );
+    assert_eq!(asks(), 1, "a store that couldn't be asked was asked again");
+    assert!(
+        said.matches("couldn't be asked").count() == 1 && said.contains("the 2 derivations"),
+        "that the store couldn't be asked wasn't said once, of every derivation: {said}"
+    );
+}
+
 #[test]
 fn a_check_main_quarantines_is_built_alone_and_its_failure_blocks_nothing() {
     let stand_in = StandIn::new("quarantined");
