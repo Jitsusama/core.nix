@@ -2804,10 +2804,14 @@ struct Owner {
     start_ticks: Option<u64>,
 }
 
-/// Whether any process holds the id `pid`, a zombie included.
+/// Whether any process holds the id `pid`, a zombie included, and one
+/// this account may not signal, which holds it all the same. A number
+/// below one is a group of processes to the machine, and none's id.
 fn process_exists(pid: i32) -> bool {
-    rustix::process::Pid::from_raw(pid)
-        .is_some_and(|pid| rustix::process::test_kill_process(pid).is_ok())
+    pid > 0
+        && rustix::process::Pid::from_raw(pid).is_some_and(|pid| {
+            rustix::process::test_kill_process(pid) != Err(rustix::io::Errno::SRCH)
+        })
 }
 
 impl Owner {
@@ -2822,17 +2826,25 @@ impl Owner {
     }
 
     /// Whether the process that wrote the presence still runs: the same
-    /// boot, and a process of that id that started when it did.
+    /// boot, and a process of that id that started when it did. One
+    /// this account may not signal, as another account's is, says
+    /// nothing of whether it runs by refusing, so it is judged by what
+    /// the machine tells of it alone. A number below one is a group of
+    /// processes to the machine, which may refuse a signal too, and
+    /// never a writer.
     fn lives(&self, boot: Option<&str>) -> bool {
         if let (Some(written), Some(now)) = (self.boot_id.as_deref(), boot)
             && written != now
         {
             return false;
         }
+        if self.pid <= 0 {
+            return false;
+        }
         let Some(pid) = rustix::process::Pid::from_raw(self.pid) else {
             return false;
         };
-        if rustix::process::test_kill_process(pid).is_err() {
+        if rustix::process::test_kill_process(pid) == Err(rustix::io::Errno::SRCH) {
             return false;
         }
         let now = stat(self.pid);
