@@ -933,6 +933,10 @@ QtObject {
                 "sessions: 1 join a reopening with window 7 focused, its own, so it gives "
                     + "nothing back",
                 "sessions: 3 join a reopening with no window focused, so it gives nothing back"]);
+        expect("the journal says a walk begun with no window of Joel's gives nothing back yet",
+            [GivingBack.begunSaid(null), GivingBack.begunSaid(90)],
+            ["sessions: a reopening begins with no window of Joel's focused, so it gives "
+                + "nothing back until sessions join it or it settles", ""]);
         // What Reopen Them All's lists find gone, counted by the walk
         // Sessions joins each to: its own while it may still find one of
         // its tally's folders gone, else one of the list's own. Each
