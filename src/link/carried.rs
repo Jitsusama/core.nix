@@ -117,6 +117,12 @@ impl Carried {
                             machine dialled"
                     .to_owned());
             }
+            // A link the other machine dialled reads none yet.
+            Asked::Senses { .. } => {
+                return Err("it dialled this machine, and what a room senses is asked \
+                            only where this machine dialled, for now"
+                    .to_owned());
+            }
             // A link the other machine dialled may be older than the node
             // handing it this, and couldn't read it.
             Asked::Take(_) => {
