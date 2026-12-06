@@ -3534,6 +3534,12 @@ mod tests {
         );
     }
 
+    /// The lines said of what the bound on a node's receptors cuts.
+    fn cuts_said() -> Vec<String> {
+        let said = crate::lines::said().into_iter();
+        said.filter(|line| line.contains("a node holds")).collect()
+    }
+
     #[tokio::test]
     async fn a_receptor_the_table_says_is_held_whatever_files_are_named_ahead_of_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -3607,18 +3613,14 @@ mod tests {
             (most, true),
             "and no more are held for it than a node could ever serve"
         );
-        let cut: Vec<String> = (crate::lines::said().into_iter())
-            .filter(|line| line.contains("a node holds"))
-            .collect();
+        // By its own name, and never that of the one it came to serve.
+        let cut = "mycelium: 18 receptors of changes and of sources a table could say are \
+                   written here, more than the 17 a node holds, so 1 the table doesn't say \
+                   is left out with no line of its own: pigeonq";
         assert_eq!(
-            cut,
-            [
-                "mycelium: 18 receptors of changes and of sources a table could say are \
-                 written here, more than the 17 a node holds, so 1 the table doesn't say \
-                 is left out with no line of its own: pigeonq"
-            ],
-            "and the one it leaves out is said once its table is read, by its own name \
-             and never that of the one it came to serve"
+            cuts_said(),
+            [cut],
+            "what it leaves out is said once its table is read"
         );
         gathering.abort();
         // The order a node starts in: its table read before its keeper
