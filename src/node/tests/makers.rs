@@ -747,9 +747,13 @@ async fn a_room_whose_node_owns_its_seats_presence_takes_its_links_relay_as_a_li
     let seat = json!({
         "session": "s-seat", "addresses": ["SEAT01"], "groups": [],
         "state": "working", "at": "2026-12-06T14:36:00Z", "fence": "none",
-        "owner": {"pid": node, "startTicks": 1},
     });
-    link.store.start_here("s-seat", seat, true);
+    // Written as the worker socket writes it, the node naming itself its
+    // owner, and read into what the node judges, as its loop reads it.
+    (link.store)
+        .put_own_presence("s-seat", &seat)
+        .expect("the node writes its seat's presence");
+    link.read_sessions();
 
     assert_eq!(
         relayed_as(&link, dir.path(), (BESIDE, true, false), fenced).await,

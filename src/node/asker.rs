@@ -2917,6 +2917,27 @@ mod tests {
             Vec::<String>::new(),
             "and runs below none"
         );
+        // A room holds the end of a link it dialled in its own process,
+        // so the node itself asks as that end.
+        assert_eq!(
+            (
+                charged(Some(node), &processes, &seat),
+                claimed_above(Some(node), &processes, &seat)
+            ),
+            (None, Vec::new()),
+            "nor does the node's own process count toward a seat or run below one"
+        );
+        // The bound of it: a seat's own process, below the pi the node
+        // started for it, is charged and marked by that claim no longer,
+        // so only its fence's marks tell it from the person.
+        assert_eq!(
+            (
+                charged(Some(below), &processes, &seat),
+                claimed_above(Some(below), &processes, &seat)
+            ),
+            (None, Vec::new()),
+            "a seat's own process counts toward no cell by the node's claim"
+        );
         let two = [
             claim("s-seat", node, Some(1), None),
             claim("s-lane", node, Some(1), None),
