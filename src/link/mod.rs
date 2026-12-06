@@ -607,21 +607,32 @@ pub enum Ending {
 /// ([`Exchange::made`]). Where neither says so, or both do, neither
 /// made the other, and that word is said by neither and kept by none.
 /// Nor is it kept from an end that says so after another did: a
-/// machine keeps the first as the one that made it.
+/// machine keeps the first as the one that made it, and that first
+/// only over a link a pinned key `proven` to be that end's
+/// ([`Membership::proves`]), since any end that dials in can say the
+/// word. `there` is the other end's hello as this end takes it
+/// ([`taken`]), so an end this node dialled made nobody by it.
 ///
 /// The end that made a machine also says which of the other machines
 /// it made reach each quest, and who was given a quest that machine
 /// reaches and isn't served: by the one walk this node answers a
 /// quest asked of it by ([`hyphae::reaches_by_marks`]), handed to
 /// the exchange here so the share makes no second judgement.
-fn exchange_with(places: Places, here: &Hello, there: &Hello, worker: bool) -> Exchange {
+fn exchange_with(
+    places: Places,
+    here: &Hello,
+    there: &Hello,
+    worker: bool,
+    proven: bool,
+) -> Exchange {
     let exchange = Exchange::new(places, here.machine.clone(), there.machine.clone());
     let exchange = exchange.judged_by(hyphae::reaches_by_marks);
-    let exchange = exchange.made(match (here.releases, there.releases) {
+    let made = match (here.releases, there.releases) {
         (true, false) => Made::ByThisEnd,
         (false, true) => Made::ByTheOther,
         _ => Made::Neither,
-    });
+    };
+    let exchange = exchange.made(made, proven);
     let mut exchange = if worker {
         exchange.for_worker()
     } else {
@@ -1548,7 +1559,7 @@ async fn run_paced(
                 releases,
                 ..membership.hello()
             };
-            let exchange = exchange_with(places, &here, &other, worker);
+            let exchange = exchange_with(places, &here, &other, worker, membership.proves());
             if worker {
                 exchange.gating(gates.clone())
             } else {
@@ -30523,6 +30534,12 @@ mod tests {
         }
     }
 
+    /// Whether a test's link was let in by a key pinned to the other
+    /// end's name, as [`exchange_with`] is told: only the first word
+    /// of which machine made this one asks it, and home's own dial
+    /// to a machine it made is let in by none.
+    const KEYED: bool = true;
+
     /// The most machines an end names as given one quest, and a room
     /// keeps, as PROTOCOL.md says.
     const MOST_NAMED_GIVEN: usize = 32;
@@ -30553,7 +30570,7 @@ mod tests {
         let home = top_and_child(&dir.path().join("skiff"), Some("tern"));
         home.give("osprey", CHILD).expect("given to osprey too");
         let (skiff, tern) = (hello_of("skiff", true), hello_of("tern", false));
-        let mut made = exchange_with(home.clone(), &skiff, &tern, true);
+        let mut made = exchange_with(home.clone(), &skiff, &tern, true, !KEYED);
         assert_eq!(
             given_said(&mut made),
             Some(json!({CHILD: ["osprey"]})),
@@ -30610,14 +30627,15 @@ mod tests {
 
         // An end whose way in releases no machine made none, and a
         // machine given no other's quest is told of none.
-        let mut unmade = exchange_with(home.clone(), &hello_of("skiff", false), &tern, true);
+        let mut unmade =
+            exchange_with(home.clone(), &hello_of("skiff", false), &tern, true, !KEYED);
         assert_eq!(
             given_said(&mut unmade),
             Some(Value::Null),
             "an end that didn't make the machine says its shares with no such word"
         );
         let alone = top_and_child(&dir.path().join("alone"), Some("tern"));
-        let mut made = exchange_with(alone, &skiff, &tern, true);
+        let mut made = exchange_with(alone, &skiff, &tern, true, !KEYED);
         assert_eq!(
             given_said(&mut made),
             Some(Value::Null),
@@ -30625,7 +30643,7 @@ mod tests {
         );
         // A machine made for the person is served every quest, and is
         // no worker: it is named none (our council 000055, F41).
-        let mut person = exchange_with(home, &skiff, &tern, false);
+        let mut person = exchange_with(home, &skiff, &tern, false, !KEYED);
         assert_eq!(
             given_said(&mut person),
             Some(Value::Null),
@@ -30657,7 +30675,7 @@ mod tests {
         let room = places_in(&dir.path().join("tern"));
         let kept = |machine: &str| sibling_mark(&room, machine, CHILD).exists();
         let (tern, skiff) = (hello_of("tern", false), hello_of("skiff", true));
-        let mut maker = exchange_with(room.clone(), &tern, &skiff, false);
+        let mut maker = exchange_with(room.clone(), &tern, &skiff, false, KEYED);
         let heard = maker.hear(shares_naming(&json!({CHILD: ["osprey", "wren"]})));
         heard.expect("heard");
         assert!(
@@ -30751,7 +30769,7 @@ mod tests {
         let room = places_in(&dir.path().join("tern"));
         let kept = |machine: &str| sibling_mark(&room, machine, CHILD).exists();
         let (tern, skiff) = (hello_of("tern", false), hello_of("skiff", true));
-        let mut maker = exchange_with(room.clone(), &tern, &skiff, false);
+        let mut maker = exchange_with(room.clone(), &tern, &skiff, false, KEYED);
         let first = ["kestrel", "osprey", "room-01", "room-02", "room-03", "wren"];
         maker
             .hear(shares_naming(&json!({CHILD: first})))
@@ -30848,7 +30866,7 @@ mod tests {
         let room = places_in(&dir.path().join("tern"));
         let kept = |machine: &str| sibling_mark(&room, machine, CHILD).exists();
         let tern = hello_of("tern", false);
-        let mut maker = exchange_with(room.clone(), &tern, &hello_of("skiff", true), false);
+        let mut maker = exchange_with(room.clone(), &tern, &hello_of("skiff", true), false, KEYED);
         let heard = maker.hear(shares_naming(&json!({CHILD: ["osprey"]})));
         heard.expect("heard");
 
@@ -30858,10 +30876,10 @@ mod tests {
         // Heron's hello says it does, as skiff's did before it (our
         // council 000055, F35): the room was made once, by the first
         // end that said so, and keeps that machine's word alone.
-        let wren = exchange_with(room.clone(), &tern, &hello_of("wren", false), false);
+        let wren = exchange_with(room.clone(), &tern, &hello_of("wren", false), false, KEYED);
         let both = (hello_of("tern", true), hello_of("kestrel", true));
-        let kestrel = exchange_with(room.clone(), &both.0, &both.1, false);
-        let heron = exchange_with(room.clone(), &tern, &hello_of("heron", true), false);
+        let kestrel = exchange_with(room.clone(), &both.0, &both.1, false, KEYED);
+        let heron = exchange_with(room.clone(), &tern, &hello_of("heron", true), false, KEYED);
         for mut sibling in [wren, kestrel, heron] {
             for _ in 0..2 {
                 let named = json!({CHILD: ["wren", "kestrel", "heron"]});
@@ -30873,7 +30891,7 @@ mod tests {
             "what its maker said stands, and a sibling's word adds and takes nothing"
         );
         // The end that made it is believed again when it links again.
-        let mut maker = exchange_with(room.clone(), &tern, &hello_of("skiff", true), false);
+        let mut maker = exchange_with(room.clone(), &tern, &hello_of("skiff", true), false, KEYED);
         let heard = maker.hear(shares_naming(&json!({CHILD: ["wren"]})));
         heard.expect("heard");
         assert!(kept("wren") && !kept("osprey"), "its maker's word, anew");
@@ -30950,8 +30968,8 @@ mod tests {
             .expect("given to wren");
         let skiff = hello_of("skiff", true);
         let (tern, osprey) = (hello_of("tern", false), hello_of("osprey", false));
-        let mut to_tern = exchange_with(home.clone(), &skiff, &tern, true);
-        let mut to_osprey = exchange_with(home.clone(), &skiff, &osprey, true);
+        let mut to_tern = exchange_with(home.clone(), &skiff, &tern, true, !KEYED);
+        let mut to_osprey = exchange_with(home.clone(), &skiff, &osprey, true, !KEYED);
         assert_eq!(
             beside_said(&mut to_tern),
             Some((
@@ -30989,8 +31007,9 @@ mod tests {
 
         // An end that made neither says neither word, and a machine
         // made for the person is served every quest and told neither.
-        let mut unmade = exchange_with(home.clone(), &hello_of("skiff", false), &tern, true);
-        let mut person = exchange_with(home, &skiff, &tern, false);
+        let mut unmade =
+            exchange_with(home.clone(), &hello_of("skiff", false), &tern, true, !KEYED);
+        let mut person = exchange_with(home, &skiff, &tern, false, !KEYED);
         for (which, exchange) in [("unmade", &mut unmade), ("a person's", &mut person)] {
             assert_eq!(
                 beside_said(exchange),
@@ -31021,7 +31040,7 @@ mod tests {
             (many.give(&format!("room-{room:02}"), TOP)).expect("given to a room");
         }
         let before = crate::lines::said().len();
-        let mut to_osprey = exchange_with(many, &skiff, &osprey, true);
+        let mut to_osprey = exchange_with(many, &skiff, &osprey, true, !KEYED);
         let (_, reaches) = beside_said(&mut to_osprey).expect("said");
         let names = reaches[CHILD].as_array().expect("the quest's names");
         assert!(
@@ -31043,7 +31062,7 @@ mod tests {
         for room in 0..MOST_NAMED_GIVEN + 2 {
             (wide.give(&format!("room-{room:02}"), held)).expect("given to a room");
         }
-        let mut to_tern = exchange_with(wide, &skiff, &tern, true);
+        let mut to_tern = exchange_with(wide, &skiff, &tern, true, !KEYED);
         let (given, _) = beside_said(&mut to_tern).expect("said");
         let holders = given[held].as_array().expect("its holders");
         assert!(
@@ -31128,7 +31147,7 @@ mod tests {
         let wanted = 2 + 64 * served.len();
         let before = crate::lines::said().len();
         let (skiff, osprey) = (hello_of("skiff", true), hello_of("osprey", false));
-        let mut to_osprey = exchange_with(home.clone(), &skiff, &osprey, true);
+        let mut to_osprey = exchange_with(home.clone(), &skiff, &osprey, true, !KEYED);
         // The first look judges 4,096: all of room-62's but its last
         // quest, and none of room-63's, which reaches nothing yet.
         let (_, first) = beside_said(&mut to_osprey).expect("said");
@@ -31219,7 +31238,7 @@ mod tests {
         let wanted = 2 + 253 * served.len();
         let before = crate::lines::said().len();
         let (skiff, wren) = (hello_of("skiff", true), hello_of("wren", false));
-        let mut to_wren = exchange_with(home, &skiff, &wren, true);
+        let mut to_wren = exchange_with(home, &skiff, &wren, true, !KEYED);
         // Four looks that judge go round all that is held, and the
         // last room's two come last of it.
         let (_, first) = beside_said(&mut to_wren).expect("said");
@@ -31283,7 +31302,7 @@ mod tests {
             mark.is_file()
         };
         let (tern, skiff) = (hello_of("tern", false), hello_of("skiff", true));
-        let mut maker = exchange_with(room.clone(), &tern, &skiff, false);
+        let mut maker = exchange_with(room.clone(), &tern, &skiff, false, KEYED);
         // It is served the child, which osprey was given and kestrel
         // reaches, and reaches the other, which wren was given; who
         // reaches a quest it doesn't hold is no word for it.
@@ -31333,7 +31352,7 @@ mod tests {
             "a machine said by the other word now is kept by that one alone"
         );
         // A sibling's own word of who reaches a quest is no record.
-        let mut wren = exchange_with(room.clone(), &tern, &hello_of("wren", false), false);
+        let mut wren = exchange_with(room.clone(), &tern, &hello_of("wren", false), false, KEYED);
         let own = shares_saying(&json!({}), &json!({CHILD: ["gull"]}));
         wren.hear(own).expect("heard");
         assert!(
@@ -31357,7 +31376,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let room = places_in(&dir.path().join("tern"));
         let (tern, skiff) = (hello_of("tern", false), hello_of("skiff", true));
-        let mut maker = exchange_with(room.clone(), &tern, &skiff, false);
+        let mut maker = exchange_with(room.clone(), &tern, &skiff, false, KEYED);
         let before = crate::lines::said().len();
         let mut rooms: Vec<String> = (0..MOST_NAMED_GIVEN + 2)
             .map(|room| format!("room-{room:02}"))
@@ -33200,7 +33219,7 @@ mod tests {
     /// own keeping, and osprey as the machine that made it.
     fn maker_says(room: &Places, quests: &[&str], given: &Value) {
         let (skiff, osprey) = (hello_of("skiff", false), hello_of("osprey", true));
-        let mut maker = exchange_with(room.clone(), &skiff, &osprey, false);
+        let mut maker = exchange_with(room.clone(), &skiff, &osprey, false, KEYED);
         let said = json!({"Shares": {"quests": quests, "given": given}});
         let said: Say = serde_json::from_value(said).expect("what an end shares");
         maker.hear(said).expect("heard");
@@ -33821,7 +33840,7 @@ mod tests {
             std::fs::write(readme, "---\ndocuments: home\n---\n# Ours\n").expect("marked");
         }
         let (skiff, osprey) = (hello_of("skiff", false), hello_of("osprey", true));
-        let mut maker = exchange_with(here.clone(), &skiff, &osprey, false);
+        let mut maker = exchange_with(here.clone(), &skiff, &osprey, false, KEYED);
         let reaches = json!({REACHED: ["tern"], AT_HOME: ["tern"], WRENS: ["wren"],
             STOPPED: ["tern"], ABOVE: ["tern"], BARE: ["tern"]});
         let said = json!({"quests": quests, "given": {GIVEN: ["tern"]}, "reaches": reaches});
