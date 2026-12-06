@@ -185,6 +185,7 @@ fn run_node(store: Folders, socket: &Path) -> io::Result<Running> {
                 held: "/nowhere/held".into(),
                 mesh: "/nowhere/mesh".into(),
                 state: "/nowhere/state".into(),
+                holds: None,
                 processes: node::Processes::Folder("/nowhere/proc".into()),
                 carries: "/nowhere/carries.jsonl".into(),
                 runs: mycelium::run::Given::default(),

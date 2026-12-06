@@ -1012,6 +1012,11 @@ pub struct Keeps {
     /// none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shares: Option<Shares>,
+    /// Where its own links read which machines they hold off
+    /// (`mycelium hold-off`); left out by a node that reads none, and
+    /// by one that reads them from a build before it said so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub holds: Option<PathBuf>,
 }
 
 /// Where a node keeps the quests it shares.
