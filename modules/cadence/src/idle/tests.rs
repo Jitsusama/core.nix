@@ -802,6 +802,12 @@ fn an_orchestrator_hears_once_of_a_step_that_turns_dont_move() {
         resent.len() == 1 && !resent[0].wakes,
         "a line that couldn't be sent counted as heard: {resent:?}"
     );
+    // A question of its own, waited on and answered, names no other step.
+    let waiting = Quiet {
+        next: None,
+        ..stepped_from(answered + IDLE_FOR + 300)
+    };
+    watch(&[waiting], &mut told);
     // It answers its orchestrator, a turn, and sits with the same step.
     let again = answered + IDLE_FOR + 600;
     let tells = due(&[stepped_from(again)], &mut told, again + IDLE_FOR, clock);
@@ -860,10 +866,105 @@ fn one_naming_no_step_is_heard_of_once_though_woken_to_its_quest_again() {
         tells.len() == 1 && tells[0].wakes,
         "not woken to its quest in its new spell: {tells:?}"
     );
+    assert!(
+        tells[0]
+            .text
+            .ends_with("VP50PC heard of it idle on this, and hears again a day after it did."),
+        "a wake promised a line its spell won't bring: {}",
+        tells[0].text
+    );
     let tells = due(&[stepless(again)], &mut told, again + IDLE_FOR, clock);
     assert!(
         tells.is_empty(),
         "its orchestrator heard again of one it knows names no step: {tells:?}"
+    );
+    // Woken to its quest spell after spell, it still ends at someone.
+    let heard = first + IDLE_FOR;
+    let early = due(&[stepless(again)], &mut told, heard + HEARD_FOR - 1, clock);
+    let tells = due(&[stepless(again)], &mut told, heard + HEARD_FOR, clock);
+    assert!(
+        early.is_empty() && tells.len() == 1 && !tells[0].wakes,
+        "what was heard didn't stand a day, or stood longer: {early:?} {tells:?}"
+    );
+}
+
+#[test]
+fn a_step_taken_up_between_makes_the_next_idleness_news() {
+    // Heard of naming no step, it is given a piece, names it, finishes
+    // inside two hours and names none again: a second idleness, the one
+    // this module opens with, where F0BKO3's answer moved nothing. The
+    // same of a step heard of, another taken up and done, and the first
+    // again.
+    let at = |from: i64, next: Option<&str>| Quiet {
+        next: next.map(str::to_owned),
+        stepless: next.is_none(),
+        turned: Some(from),
+        since: Some(from),
+        ..quiet(0)
+    };
+    let (first, working, done) = (NOW - IDLE_FOR, NOW + 3600, NOW + 3 * 3600);
+    for heard in [None, Some("Merge #12 once its gate passes")] {
+        let mut told = Told::default();
+        let woken = due(&[at(first, heard)], &mut told, NOW, clock);
+        let tells = due(&[at(first, heard)], &mut told, NOW + WAKE_AFTER, clock);
+        assert!(
+            woken.len() == 1 && tells.len() == 1 && !tells[0].wakes,
+            "{heard:?}: its orchestrator didn't hear the first time: {woken:?} {tells:?}"
+        );
+        let other = at(working, Some("Rebase #12 onto main"));
+        let busy = due(&[other], &mut told, working + 60, clock);
+        assert!(
+            busy.is_empty(),
+            "{heard:?}: a minute into another step it was asked or told of: {busy:?}"
+        );
+        let tells: Vec<Tell> = [done + WAKE_AFTER, done + IDLE_FOR]
+            .into_iter()
+            .flat_map(|now| due(&[at(done, heard)], &mut told, now, clock))
+            .collect();
+        assert_eq!(
+            told_to_orchestrator(&tells).len(),
+            1,
+            "{heard:?}: idle again after work on another step, it reached nobody: {tells:?}"
+        );
+    }
+}
+
+#[test]
+fn what_was_heard_stands_only_for_the_one_that_heard_and_a_day() {
+    let mut told = Told::default();
+    let first = NOW - IDLE_FOR;
+    due(&[stepped_from(first)], &mut told, NOW, clock);
+    let tells = due(&[stepped_from(first)], &mut told, NOW + WAKE_AFTER, clock);
+    assert!(
+        tells.len() == 1 && tells[0].to == "VP50PC",
+        "its orchestrator didn't hear the first time: {tells:?}"
+    );
+    // Another orchestrator takes it over: it has heard nothing.
+    let again = NOW + 3600;
+    let taken = |at: i64| Quiet {
+        orchestrated_by: Some("WCJQSG".into()),
+        ..stepped_from(at)
+    };
+    let tells = due(&[taken(again)], &mut told, again + IDLE_FOR, clock);
+    assert!(
+        tells.len() == 1 && tells[0].to == "WCJQSG",
+        "one that took it over was counted as having heard: {tells:?}"
+    );
+    // Hours of work on the step it was heard of, then a stall on it.
+    let (heard, stalled) = (again + IDLE_FOR, again + 3 * 3600);
+    let early = due(&[taken(stalled)], &mut told, heard + HEARD_FOR - 1, clock);
+    let tells = due(&[taken(stalled)], &mut told, heard + HEARD_FOR, clock);
+    assert!(
+        early.is_empty() && tells.len() == 1 && tells[0].to == "WCJQSG",
+        "what was heard didn't stand a day, or stood longer: {early:?} {tells:?}"
+    );
+    // A record kept before any of this was heard reads whole.
+    let kept: Told = serde_json::from_str(r#"{"spells":{"s-1":1},"woken":{},"turns":{}}"#)
+        .expect("an older record");
+    assert_eq!(
+        (kept.spells.get("s-1"), kept.heard.len()),
+        (Some(&1), 0),
+        "a record with nothing heard in it lost what it held"
     );
 }
 
@@ -899,7 +1000,6 @@ fn a_spared_session_is_heard_of_once_while_it_stays_spared() {
     // Spared no longer, as when it attaches again, and then spared anew.
     let attached = Quiet {
         spared: false,
-        listening: false,
         ..spared(again)
     };
     watch(&[attached], &mut told);

@@ -204,14 +204,15 @@ fn a_test_quarantined_for_two_causes_is_counted_once() {
         ),
         file(
             "tools/net/quarantine/b.json",
-            r#"[{"test": "b"}, {"reason": "x"}, {"reason": "y"}]"#,
+            r#"[{"test": "b"}, {"test": "vm-a"}, {"reason": "x"}, {"reason": "y"}]"#,
         ),
     ];
     let health = measure(&paths(&files), &files);
     assert_eq!(
         health.named["quarantined-tests"],
         ["vm-a", "b", "unnamed", "unnamed"],
-        "a test in two entries was counted twice, or entries naming none were folded into one"
+        "a test in two entries, of one file or of two, was counted more than once, or \
+         entries naming none were folded into one"
     );
     assert!(
         (health.figures["quarantined-tests"] - 4.0).abs() < f64::EPSILON,

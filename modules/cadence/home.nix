@@ -16,9 +16,9 @@
 # and every orchestrator's session whose pi died, in a terminal on the
 # account's own PATH, so a crash overnight costs minutes, not the night.
 # Given an orchestrator, it also asks each orchestrator about any session of its
-# that has sat idle two hours, once for each idle spell and once only for
-# a step it was asked of, so a session that finished its piece doesn't
-# wait the night for its next. And it tells the
+# that has sat idle two hours, once for each idle spell and once a day
+# only for a step it was asked of, so a session that finished its piece
+# doesn't wait the night for its next. And it tells the
 # orchestrator, and the unit's owner, of any of the account's units
 # restarting in a loop (three restarts in fifteen minutes, other than
 # retries on a status the unit names for them), failed, or a daemon whose

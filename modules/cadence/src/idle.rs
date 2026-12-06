@@ -8,12 +8,13 @@
 //! than an hour of it; and each one still idle two hours past it is named to
 //! the orchestrator its presence names, once the question has had twenty
 //! minutes to take. A session is asked once for each step and told of
-//! once for each idle spell, and once only for a step it was asked of or
-//! while it is spared its wake, whatever turns it takes after: each turn
-//! begins a spell, so on 6 December F0BKO3, asked at 16:12 of a step
-//! others held, answered at 23:18 that it held none, and its orchestrator
-//! was told at 01:22, the old ask cited, that it had sat idle two hours.
-//! On 18 November OX4WFV sat idle from 07:52 to
+//! once for each idle spell, and once a day only for a step it was asked
+//! of or while it is spared its wake, until it is seen naming another
+//! step or spared no longer: each turn begins a spell, so on 6 December
+//! F0BKO3, asked at 16:12 of a step others held, answered at 23:18 that it
+//! held none, and its orchestrator was told at 01:22, the old ask cited,
+//! that it had sat idle two hours. On 18 November OX4WFV sat idle from
+//! 07:52 to
 //! 10:11 past a 09:00 due: only its orchestrator was ever to hear, after
 //! two hours, and each host restart began its spell again. That evening
 //! SEYNT2 sat idle from 20:25 to 23:11 unwoken, naming no step and with
@@ -288,6 +289,12 @@ impl Quiet {
         if self.spared || (self.working && now - since < WORKS_AT_MOST) {
             return None;
         }
+        self.named()
+    }
+
+    /// The step it names now, the empty step where it names none on its
+    /// quest; none while it waits on an answer or on Joel.
+    fn named(&self) -> Option<&str> {
         self.next.as_deref().or(self.stepless.then_some(""))
     }
 
@@ -351,6 +358,37 @@ impl Woken {
     }
 }
 
+/// How long what an orchestrator heard of a session stands, in seconds:
+/// a day. Past it the same is told again, so one that worked hours on
+/// the step it was heard of and then stalled on it, or one woken to its
+/// quest spell after spell, still ends at someone.
+pub const HEARD_FOR: i64 = 24 * 3600;
+
+/// What a session's orchestrator last heard of it at two hours idle.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Heard {
+    /// The step it was asked of, empty for its quest; none where it was
+    /// told of as spared its wake.
+    pub step: Option<String>,
+    /// Who heard: one that comes under another orchestrator is news to
+    /// that one.
+    pub by: String,
+    /// When, in seconds.
+    pub at: i64,
+}
+
+impl Heard {
+    /// Whether it still stands for `s` as it is seen now: spared still,
+    /// or naming no other step than the one heard of. One that waits on
+    /// an answer names none, and keeps what was heard of it.
+    fn stands(&self, s: &Quiet) -> bool {
+        match &self.step {
+            None => s.spared,
+            Some(step) => s.named().is_none_or(|named| named == step),
+        }
+    }
+}
+
 /// The spells already told and steps already woken to, by session, so
 /// each is done once.
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -366,39 +404,49 @@ pub struct Told {
     /// as 16 h 28 min idle.
     #[serde(default)]
     pub turns: BTreeMap<String, i64>,
-    /// The step each session's orchestrator last heard it was asked of,
-    /// empty for its quest, so a session that takes turns without moving
-    /// the step is told of once, not at each spell those turns begin.
+    /// What each session's orchestrator last heard of it, so a session
+    /// that takes turns without moving its step, or stays spared, is told
+    /// of once, not at each spell those turns begin. Forgotten once the
+    /// session is seen naming another step or spared no longer (`watch`),
+    /// and standing a day at most.
     #[serde(default)]
-    pub heard: BTreeMap<String, String>,
-    /// The sessions whose orchestrator heard they were spared a wake, so
-    /// each is told of once while it stays spared.
-    #[serde(default)]
-    pub spared: BTreeSet<String>,
+    pub heard: BTreeMap<String, Heard>,
 }
 
 impl Told {
-    /// Whether `session`'s orchestrator has heard already what a line on
-    /// it would say: that it was asked of `step`, or, naming none to wake
-    /// it to, that it is `spared` its wake.
-    fn has_heard(&self, session: &str, step: Option<&str>, spared: bool) -> bool {
-        match step {
-            Some(step) => self.heard.get(session).is_some_and(|heard| heard == step),
-            None => spared && self.spared.contains(session),
+    /// Whether `by` has heard already, within `HEARD_FOR` of `now`, what
+    /// a line on `s` would say: that it was asked of `step`, or, naming
+    /// none to wake it to, that it is spared its wake. One naming no step
+    /// and not spared is heard of at each spell, as it always was.
+    fn has_heard(&self, s: &Quiet, step: Option<&str>, by: &str, now: i64) -> bool {
+        (step.is_some() || s.spared)
+            && self.heard.get(&s.session).is_some_and(|heard| {
+                heard.step.as_deref() == step
+                    && heard.by.eq_ignore_ascii_case(by)
+                    && now - heard.at < HEARD_FOR
+            })
+    }
+
+    /// Counts `by` as having heard it at `now` (see `has_heard`).
+    fn hears(&mut self, s: &Quiet, step: Option<&str>, by: &str, now: i64) {
+        if step.is_some() || s.spared {
+            let heard = Heard {
+                step: step.map(str::to_owned),
+                by: by.to_owned(),
+                at: now,
+            };
+            self.heard.insert(s.session.clone(), heard);
         }
     }
 
-    /// Counts `session`'s orchestrator as having heard it (see
-    /// `has_heard`).
-    fn hears(&mut self, session: &str, step: Option<&str>, spared: bool) {
-        match step {
-            Some(step) => {
-                self.heard.insert(session.to_owned(), step.to_owned());
-            }
-            None if spared => {
-                self.spared.insert(session.to_owned());
-            }
-            None => {}
+    /// What a wake says of when `by` hears of `s` idle on `step`: at two
+    /// hours, or, having heard of it on this step already, a day after it
+    /// did, so no wake promises a line its spell won't bring.
+    fn promise(&self, s: &Quiet, step: &str, by: &str, now: i64) -> String {
+        if self.has_heard(s, Some(step), by, now) {
+            format!("{by} heard of it idle on this, and hears again a day after it did.")
+        } else {
+            format!("{by} hears of it at two hours idle.")
         }
     }
 }
@@ -448,15 +496,16 @@ pub fn unsay(told: &mut Told, tell: &Tell) {
     } else {
         told.spells.remove(&tell.session);
         told.heard.remove(&tell.session);
-        told.spared.remove(&tell.session);
     }
 }
 
 /// Keeps in `told` each of `sessions`' last turn, forgetting a session no
-/// longer seen, since its spell needn't be remembered, and one no longer
-/// spared, which is told of again if it is spared again, so a spell still
+/// longer seen, since its spell needn't be remembered, so a spell still
 /// reads from its true last turn once the presence names none after
-/// midnight. It runs under a pause too, which
+/// midnight. What an orchestrator heard of one is forgotten as well once
+/// it is seen naming another step, or spared no longer: its work since
+/// makes its next idleness news, where an answer that moved nothing
+/// doesn't. It runs under a pause too, which
 /// stops only what is sent: a session woken at 17:50 that works until
 /// 23:50 under the night's pause is otherwise read at 09:00 as idle since
 /// before 18:00.
@@ -465,9 +514,11 @@ pub fn watch(sessions: &[Quiet], told: &mut Told) {
     told.spells.retain(|session, _| seen(session));
     told.woken.retain(|session, _| seen(session));
     told.turns.retain(|session, _| seen(session));
-    told.heard.retain(|session, _| seen(session));
-    told.spared
-        .retain(|session| sessions.iter().any(|s| &s.session == session && s.spared));
+    told.heard.retain(|session, heard| {
+        sessions
+            .iter()
+            .any(|s| &s.session == session && heard.stands(s))
+    });
     for s in sessions {
         if let Some(turned) = s.turned {
             let last = told.turns.entry(s.session.clone()).or_insert(turned);
@@ -516,10 +567,10 @@ pub fn due(
         }
         // Each turn begins a spell, so one that answers and sits again with
         // the step it was asked of, or still spared, is heard of once.
-        if told.has_heard(&s.session, step, s.spared) {
+        if told.has_heard(s, step, by, now) {
             continue;
         }
-        told.hears(&s.session, step, s.spared);
+        told.hears(s, step, by, now);
         told.spells.insert(s.session.clone(), since);
         let minutes = (now - since) / 60;
         let on = s
@@ -627,6 +678,7 @@ fn wakes(
         );
         let minutes = (now - since) / 60;
         let (h, m) = (minutes / 60, minutes % 60);
+        let hears = told.promise(s, next, by, now);
         // Its work's end would have woken it, so one still running past
         // the hour is said, in case it is what the session waits on.
         let how = if s.working {
@@ -648,7 +700,7 @@ fn wakes(
                  conclude` it, or `quest park` with a note if closing it is another's; if \
                  its work moved to another session, `quest session-detach` this one. {READ_BY} \
                  Answer this with re, saying which. \
-                 {ANSWERS_GO} {by} hears of it at two hours idle.",
+                 {ANSWERS_GO} {hears}",
                 address = s.address,
                 quest = quoted(s.quest.as_deref().unwrap_or("its quest")),
             )
@@ -661,7 +713,7 @@ fn wakes(
                  the background, say when it ends and leave the quest moving; if it is \
                  another's, hand it to them by name. \
                  {READ_BY} Answer this with re, saying which. \
-                 {ANSWERS_GO} {by} hears of it at two hours idle.",
+                 {ANSWERS_GO} {hears}",
                 address = s.address,
                 next = quoted(next),
             )

@@ -19,8 +19,8 @@
 //!
 //! Given an orchestrator, each tick also wakes any session of an orchestrator's
 //! idle twenty minutes with a next step, and tells the orchestrator of one
-//! idle two hours, once for each idle spell and once only for a step it
-//! was asked of (idle.rs), unless a pause
+//! idle two hours, once for each idle spell and once a day only for a
+//! step it was asked of (idle.rs), unless a pause
 //! holds, as it holds the timer's hour (paused.rs), and
 //! tells it and the unit's owner (by `--owner`, else the watcher) of any of
 //! the account's units restarting in a loop, failed, or a daemon whose
