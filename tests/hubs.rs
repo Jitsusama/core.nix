@@ -109,7 +109,7 @@ fn ten_thousand_cells_make_their_hub_records_within_the_bar() {
     realm::holds_the_bar(
         realm::CELLS,
         "each subject the realm's cells say has its hubs",
-        REALM_AT_MOST,
+        [REALM_AT_MOST; 2],
         &GROWTH,
         |holding| hubs_of(holding.sessions),
     );
