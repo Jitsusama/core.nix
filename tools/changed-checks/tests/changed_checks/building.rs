@@ -504,6 +504,7 @@ fn an_entry_naming_subtests_excuses_only_a_failure_its_log_names_in_them() {
     let stand_in = StandIn::new("quarantined-subtests");
     stand_in.checks("base", BASE);
     stand_in.checks("working", WORKING);
+    fs::write(stand_in.path("clean"), "").expect("written");
     fs::write(
         stand_in.path("quarantine.json"),
         r#"[{"test": "new", "reason": "r", "owner_pr": 7, "subtests": ["test_q"]}]"#,

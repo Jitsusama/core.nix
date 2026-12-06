@@ -10,6 +10,19 @@ use super::{BASE, GATING, NAMED, StandIn, WORKING, text};
 /// What a held build that passed is taken as, said after why.
 const TAKEN: &str = "that build is taken as failed though it passed";
 
+/// What is said of `new` where the build its failure is read from
+/// can't be held to what the run compared: no test of its log is
+/// named, as none is known to be the compared check's.
+const UNHELD_BLOCKS: &str = "changed-checks: new failed in a build this run can't hold to what \
+                             it compared, which main's quarantine doesn't excuse, so it blocks\n";
+
+/// An entry of main's quarantine that excuses `new` in `test_q` alone.
+const IN_TEST_Q: &str =
+    r#"[{"test": "new", "reason": "r", "owner_pr": 7, "subtests": ["test_q"]}]"#;
+
+/// A log's line naming `test_q` as failed.
+const TEST_Q_FAILED: &str = "vm-test-run-new> FAILED new/new-vm-test.py::test_q - e\n";
+
 /// The line a run says of the checks, `named`, that a build from the
 /// tree as it stands built as other derivations than the run compared.
 fn moved_as_it_stands(named: &str) -> String {
@@ -71,9 +84,11 @@ fn a_first_build_of_a_tree_that_moved_since_it_was_compared_fails_the_run() {
     );
     assert_eq!(stand_in.runs()[0]["built"]["passed"], false);
     // Both derivations are said, so a reader tells a tree that moved
-    // from a Nix that spells a derivation another way.
+    // from a Nix that spells a derivation another way. The stand-in's
+    // are of no one name, so they are said as no pair.
     let both = format!(
-        "changed-checks: new was compared as {}, and Nix named {}\n",
+        "changed-checks: new was compared as {}, and Nix named none of its name, {} among \
+         those compared for no check\n",
         stand_in.path("n.drv").display(),
         stand_in.path("moved-new.drv").display()
     );
@@ -129,11 +144,7 @@ fn a_build_alone_of_a_tree_that_moved_is_a_failure_its_quarantine_entry_judges()
     );
 
     let subtests = new_from_the_flake("holding-moved-alone-subtests", &[]);
-    fs::write(
-        subtests.path("quarantine.json"),
-        r#"[{"test": "new", "reason": "r", "owner_pr": 7, "subtests": ["test_q"]}]"#,
-    )
-    .expect("written");
+    fs::write(subtests.path("quarantine.json"), IN_TEST_Q).expect("written");
     fs::write(subtests.path("moved"), "new\n").expect("written");
 
     let ran = subtests.run(&GATING);
@@ -142,7 +153,7 @@ fn a_build_alone_of_a_tree_that_moved_is_a_failure_its_quarantine_entry_judges()
     assert!(
         !ran.status.success()
             && said.contains(&moved_as_it_stands("new"))
-            && said.contains("new failed in no test its log names"),
+            && said.contains(UNHELD_BLOCKS),
         "a moved check whose entry names subtests was excused, or wasn't said to have moved \
          and to block: {said}"
     );
@@ -154,17 +165,9 @@ fn a_build_alone_of_a_tree_that_moved_is_a_failure_its_quarantine_entry_judges()
     // excused it, and the run passed with the compared derivation
     // never built.
     let names_a_listed_subtest = |moved: &StandIn| {
-        fs::write(
-            moved.path("quarantine.json"),
-            r#"[{"test": "new", "reason": "r", "owner_pr": 7, "subtests": ["test_q"]}]"#,
-        )
-        .expect("written");
+        fs::write(moved.path("quarantine.json"), IN_TEST_Q).expect("written");
         fs::write(moved.path("moved"), "new\n").expect("written");
-        fs::write(
-            moved.path("passing.said"),
-            "vm-test-run-new> FAILED new/new-vm-test.py::test_q - e\n",
-        )
-        .expect("written");
+        fs::write(moved.path("passing.said"), TEST_Q_FAILED).expect("written");
     };
     let listed = new_from_the_flake("holding-moved-alone-listed", &[]);
     names_a_listed_subtest(&listed);
@@ -175,7 +178,7 @@ fn a_build_alone_of_a_tree_that_moved_is_a_failure_its_quarantine_entry_judges()
     assert!(
         !ran.status.success()
             && said.contains(&moved_as_it_stands("new"))
-            && said.contains("new failed in no test its log names"),
+            && said.contains(UNHELD_BLOCKS),
         "a moved check was excused by a subtest the moved build's own log named: {said}"
     );
 
@@ -193,7 +196,7 @@ fn a_build_alone_of_a_tree_that_moved_is_a_failure_its_quarantine_entry_judges()
     assert!(
         !ran.status.success()
             && said.contains("changed-checks: built once more, they came to other derivations")
-            && said.contains("new failed in no test its log names"),
+            && said.contains(UNHELD_BLOCKS),
         "a check that moved before it was built once more was excused by a subtest that \
          build's own log named: {said}"
     );
@@ -299,5 +302,49 @@ fn a_failed_build_of_the_tree_as_it_stands_says_what_it_read() {
     assert!(
         !ran.status.success() && !said.contains("as it stands"),
         "a failed build at the tree's commit was said to have read the tree: {said}"
+    );
+    assert!(
+        pinned
+            .built()
+            .contains("?rev=fedcba9876543210fedc#checks.x86_64-linux.new")
+            && said.contains("error: Cannot build '/nix/store/new.drv'."),
+        "the build that failed wasn't one of new from the flake at the tree's commit: {said}"
+    );
+}
+
+// A build that failed reading a tree no commit pins may have built
+// another derivation than the run compared, and Nix names nothing of
+// a build that failed: its log is of a derivation the run can't know
+// it compared. Had that build passed it was taken as failed; failed
+// in a subtest main lists, it was excused, and the run passed with
+// the compared derivation never built. No test such a log names is
+// excused, so the check blocks, and the line says why none is named.
+// At the tree's commit the build is of what was compared, and a
+// listed subtest is excused as it was.
+#[test]
+fn a_failed_build_of_the_tree_as_it_stands_is_excused_in_no_subtest_its_log_names() {
+    let failed_in_test_q = |test: &str, clean: bool| {
+        let stand_in = new_from_the_flake(test, &[]);
+        fs::write(stand_in.path("quarantine.json"), IN_TEST_Q).expect("written");
+        fs::write(stand_in.path("failing"), "new\n").expect("written");
+        fs::write(stand_in.path("failing.said"), TEST_Q_FAILED).expect("written");
+        if clean {
+            fs::write(stand_in.path("clean"), "").expect("written");
+        }
+        let ran = stand_in.run(&GATING);
+        (ran.status.success(), text(&ran.stderr))
+    };
+
+    let (passed, said) = failed_in_test_q("holding-failed-listed", false);
+    assert!(
+        !passed && said.contains("running again tells: new\n") && said.contains(UNHELD_BLOCKS),
+        "a failed build of the tree as it stands was excused by a subtest its log named, or \
+         wasn't said to block for what it read: {said}"
+    );
+
+    let (passed, said) = failed_in_test_q("holding-failed-listed-pinned", true);
+    assert!(
+        passed && said.contains("new failed, but main quarantines test_q"),
+        "a failed build at the tree's commit wasn't excused in a subtest main lists: {said}"
     );
 }
