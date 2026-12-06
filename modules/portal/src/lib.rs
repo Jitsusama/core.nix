@@ -5,6 +5,7 @@
 //! window, one TUI"; "terminals cannot have left bars").
 //!
 //! - `cells`: the node's cells, which one a name means, and what joins it.
+//! - `chords`: the portal's own keys, as the key map lists them.
 //! - `node`: the node's socket, watched for its cells.
 //! - `cell`: a cell joined, its screen held here.
 //! - `pty`: the pseudo-terminal its join runs on, read to its last word.
@@ -21,6 +22,7 @@
 
 pub mod cell;
 pub mod cells;
+pub mod chords;
 pub mod finder;
 pub mod frame;
 pub mod keys;

@@ -7,7 +7,8 @@
 # folder holding them, and built from this one. Its tests read a theme as
 # the kit's own do, from the kit's file, so none spells a colour. Its
 # waits are the key language's (../keys/language.toml), read as it builds
-# (src/language.rs).
+# (src/language.rs), and its own keys are the ones the key map lists
+# (keys.toml), read as it builds too (src/chords.rs).
 {
   formats,
   language ? ../keys/language.toml,
@@ -27,6 +28,7 @@ let
     fileset = lib.fileset.unions [
       ./Cargo.toml
       ./Cargo.lock
+      ./keys.toml
       ./src
       ./tests
       ../daemon-client/Cargo.toml

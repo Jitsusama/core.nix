@@ -1,0 +1,250 @@
+# The portal's keys, one home for each. The key map lists them from here
+# (home.nix gives them to jitsusama.keys.portal), so the launcher's
+# Shortcuts shows them over a terminal the portal runs in, and the portal
+# reads the same file as it builds (src/chords.rs): its float names the
+# leader's verbs by what is said here, and its tests press every chord
+# here and every key that isn't, so neither side says a key the other
+# doesn't have.
+#
+# Each key is a chord as the key map spells one, what it does in plain
+# words, and where it works when that isn't Normal, the portal's own mode
+# once the keys are taken from the cell. `act` is the key language's act
+# it does (../keys/language.toml), where Vim has one; `group` is the
+# launcher's group for it. A key the leader takes says its verb too, and
+# what the float says the verb does, in the order the float lists them.
+#
+# The portal takes its first two from whatever runs in the cell: Neovim's
+# own terminal mode gives Shift+Escape and Ctrl+\ Ctrl+N the same meaning,
+# and a cell's program that wants either never hears it.
+
+[[key]]
+chord = "Shift+Escape"
+does = "Take the keys from the cell"
+when = "while the cell has the keys"
+group = "cells"
+
+# For a terminal that can't tell Shift+Escape from Escape: Vim's own two.
+[[key]]
+chord = "Ctrl+\\ Ctrl+N"
+does = "Take the keys from the cell"
+when = "while the cell has the keys"
+group = "cells"
+
+[[key]]
+chord = "i"
+does = "Give the keys to the cell"
+act = "insert"
+group = "cells"
+
+[[key]]
+chord = "a"
+does = "Give the keys to the cell"
+act = "append"
+group = "cells"
+
+[[key]]
+chord = "Return"
+does = "Give the keys to the cell"
+group = "cells"
+
+[[key]]
+chord = "Space b"
+does = "Open the cell shown before"
+group = "cells"
+verb = "back"
+says = "the cell shown before"
+
+[[key]]
+chord = "Space f"
+does = "Find any cell by name"
+group = "cells"
+verb = "find"
+says = "any cell, by name"
+
+[[key]]
+chord = "Space n"
+does = "Open the next cell that needs you"
+group = "cells"
+verb = "next"
+says = "the next cell that needs you"
+
+[[key]]
+chord = "Space w"
+does = "Close the window, leaving the cell running"
+act = "close"
+group = "cells"
+verb = "close"
+says = "leaves the cell running"
+
+[[key]]
+chord = "Z Z"
+does = "Close the window, leaving the cell running"
+act = "close"
+group = "cells"
+
+[[key]]
+chord = "Escape"
+does = "Cancel a waiting key, the finder or the command line"
+act = "back"
+group = "cells"
+
+# Normal has no cursor yet, so it has the keys Vim scrolls a window by,
+# over what the cell's screen has scrolled off its top.
+
+[[key]]
+chord = "Ctrl+E"
+does = "The view down a line"
+act = "scroll-down"
+group = "scrolling"
+
+[[key]]
+chord = "Ctrl+Y"
+does = "The view up a line"
+act = "scroll-up"
+group = "scrolling"
+
+[[key]]
+chord = "Ctrl+D"
+does = "Down half a screen"
+act = "half-down"
+group = "scrolling"
+
+[[key]]
+chord = "Ctrl+U"
+does = "Up half a screen"
+act = "half-up"
+group = "scrolling"
+
+[[key]]
+chord = "Ctrl+F"
+does = "Down a screen"
+act = "screen-down"
+group = "scrolling"
+
+[[key]]
+chord = "Page_Down"
+does = "Down a screen"
+act = "screen-down"
+group = "scrolling"
+
+[[key]]
+chord = "Ctrl+B"
+does = "Up a screen"
+act = "screen-up"
+group = "scrolling"
+
+[[key]]
+chord = "Page_Up"
+does = "Up a screen"
+act = "screen-up"
+group = "scrolling"
+
+[[key]]
+chord = "g g"
+does = "To the top of what the cell has scrolled off"
+act = "first"
+group = "scrolling"
+
+[[key]]
+chord = "G"
+does = "To the bottom, where the cell is now"
+act = "last"
+group = "scrolling"
+
+# The finder's keys are the ones his own finder takes: Ctrl+J and Ctrl+K
+# move the choice there too, which the key language has no act for.
+
+[[key]]
+chord = "Return"
+does = "Open the cell chosen"
+when = "in the finder"
+act = "open"
+group = "finder"
+
+[[key]]
+chord = "Down"
+does = "Choose the next cell"
+when = "in the finder"
+act = "next-row"
+group = "finder"
+
+[[key]]
+chord = "Ctrl+N"
+does = "Choose the next cell"
+when = "in the finder"
+act = "next-row"
+group = "finder"
+
+[[key]]
+chord = "Ctrl+J"
+does = "Choose the next cell"
+when = "in the finder"
+group = "finder"
+
+[[key]]
+chord = "Up"
+does = "Choose the cell before"
+when = "in the finder"
+act = "previous-row"
+group = "finder"
+
+[[key]]
+chord = "Ctrl+P"
+does = "Choose the cell before"
+when = "in the finder"
+act = "previous-row"
+group = "finder"
+
+[[key]]
+chord = "Ctrl+K"
+does = "Choose the cell before"
+when = "in the finder"
+group = "finder"
+
+[[key]]
+chord = ":"
+does = "Name a command: q closes the window"
+act = "command-line"
+group = "commands"
+
+[[key]]
+chord = "Return"
+does = "Run the command typed"
+when = "on the command line"
+act = "run"
+group = "commands"
+
+[[key]]
+chord = "Backspace"
+does = "Delete a letter, or leave an empty command line"
+when = "in the finder or on the command line"
+act = "delete-letter"
+group = "commands"
+
+[[key]]
+chord = "Ctrl+H"
+does = "Delete a letter, or leave an empty command line"
+when = "in the finder or on the command line"
+act = "delete-letter"
+group = "commands"
+
+[[key]]
+chord = "Ctrl+W"
+does = "Delete the word before"
+when = "in the finder or on the command line"
+act = "delete-word"
+group = "commands"
+
+[[key]]
+chord = "Ctrl+U"
+does = "Delete everything typed"
+when = "in the finder or on the command line"
+act = "delete-to-start"
+group = "commands"
+
+[[key]]
+chord = "Ctrl+C"
+does = "Cancel the line"
+when = "in the finder or on the command line"
+act = "leave"
+group = "commands"
