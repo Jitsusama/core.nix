@@ -1055,7 +1055,9 @@ struct Node {
     /// `--ssh-option`s and `--remote-command` given, read again every 30
     /// seconds as `--vias-file` is, so machines beside each other link
     /// without the node starting again. Given more than once, each file
-    /// is read so, and may have a writer of its own.
+    /// is read so, in the order given, and may have a writer of its
+    /// own: a machine two of them name is dialled for the one given
+    /// first, and one not there yet holds up no other.
     #[arg(long)]
     ssh_file: Vec<PathBuf>,
     /// This machine's own way, as a file of one line only root or the

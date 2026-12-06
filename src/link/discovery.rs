@@ -9,7 +9,7 @@
 use std::collections::{HashMap, HashSet};
 use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::sync::{mpsc, watch};
@@ -177,10 +177,11 @@ pub struct Filed {
 /// than each only to the machine that made them, without the node
 /// starting again. A line SSH could read as a flag of its own, or
 /// holding a space, is said on the log once and never dialled. Each
-/// file is read by itself, so each may have a writer of its own, and a
-/// destination two of them name is dialled once, for the first that
-/// names it: taken out of that one, it is dialled afresh for the other
-/// at its next read.
+/// may have a writer of its own. They are read in the order given, so
+/// a destination two of them name is dialled once, for the one given
+/// first: taken out of the file that dialled it, its link ends and the
+/// next read dials it afresh for the other. One that isn't there, or
+/// can't be read, is passed over until it can, and holds up no other.
 #[derive(Debug, Clone)]
 pub struct SshFile {
     /// The files.
@@ -197,7 +198,6 @@ impl Discovery for Filed {
     fn found(self) -> mpsc::UnboundedReceiver<Found<Way>> {
         let (sender, found) = mpsc::unbounded_channel();
         let mut dialled: HashSet<String> = HashSet::new();
-        let shared = |dialled: &HashSet<String>| Arc::new(Mutex::new(dialled.clone()));
         for dial in self.listed {
             dialled.insert(dial.describe());
             let named = Named::for_good();
@@ -206,25 +206,15 @@ impl Discovery for Filed {
         }
         if let Some(file) = self.file {
             let sender = sender.clone();
-            follow(
-                file,
-                Reading::Programs,
-                self.every,
-                shared(&dialled),
-                sender,
-            );
+            let dialled = dialled.clone();
+            follow(vec![file], Reading::Programs, self.every, dialled, sender);
         }
         if let Some(ssh) = self.ssh_file {
             let reading = Reading::Ssh {
                 options: ssh.options,
                 command: ssh.command,
             };
-            // One between them, so none dials what another has.
-            let dialled = shared(&dialled);
-            for file in ssh.files {
-                let (reading, sender) = (reading.clone(), sender.clone());
-                follow(file, reading, self.every, Arc::clone(&dialled), sender);
-            }
+            follow(ssh.files, reading, self.every, dialled, sender);
         }
         found
     }
@@ -275,84 +265,151 @@ impl Reading {
     }
 }
 
-/// Reads the links `file` every `every` as `reading` takes its lines,
-/// dialling each line not `dialled` yet, by this file or another that
-/// shares them, and ending the link of each line the file no longer
-/// names, until the node stops.
+/// Reads each of the links `files` every `every`, in the order given,
+/// as `reading` takes its lines, dialling each line not `dialled` yet
+/// and ending the link of each line its file no longer names, until the
+/// node stops. A line two files name is dialled for the first of them
+/// to be read naming it, so at one read for the one given first; once
+/// that file names it no longer its link ends, and the next read dials
+/// it afresh for another that names it, never the same read, so the
+/// link that ends is over before its machine is dialled again.
 fn follow(
-    file: PathBuf,
+    files: Vec<PathBuf>,
     reading: Reading,
     every: Duration,
-    dialled: Arc<Mutex<HashSet<String>>>,
+    mut dialled: HashSet<String>,
     sender: mpsc::UnboundedSender<Found<Way>>,
 ) {
     tokio::spawn(async move {
-        let mut misread: HashSet<String> = HashSet::new();
-        let mut unreadable: Option<String> = None;
-        let mut lines = Lines::default();
-        let mut filed = Filing::default();
+        let mut files: Vec<Followed> = files.into_iter().map(Followed::new).collect();
         let mut each = tokio::time::interval(every);
         loop {
             tokio::select! {
                 _ = each.tick() => {}
                 () = sender.closed() => return,
             }
-            // Read on a thread of its own, so a file on a stalled
-            // disk holds up no link.
-            let path = file.clone();
-            let said = tokio::task::spawn_blocking(move || read(&path))
-                .await
-                .unwrap_or_else(|error| Err(error.to_string()));
-            let said = match said {
-                Ok(said) => said,
-                Err(error) => {
-                    if unreadable.as_ref() != Some(&error) {
-                        said!("the links file {} can't be read: {error}", file.display());
-                        unreadable = Some(error);
-                    }
+            let mut ended: HashSet<String> = HashSet::new();
+            for file in &mut files {
+                // One that can't be read holds up none after it.
+                let Some(taken) = file.read().await else {
                     continue;
+                };
+                for gone in file.gone(&taken, &reading) {
+                    dialled.remove(&gone);
+                    ended.insert(gone);
                 }
-            };
-            if unreadable.take().is_some() {
-                said!("the links file {} can be read again", file.display());
-            }
-            let taken = lines.read(&said);
-            let still = taken.iter().map(String::as_str).chain(lines.unended());
-            let still = still.filter_map(|line| reading.described(line));
-            for gone in filed.read(&said, still) {
-                said!(
-                    "the links file {} no longer names {gone}, so its link ends",
-                    file.display()
-                );
-                (dialled.lock())
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .remove(&gone);
-            }
-            for line in taken {
-                let dial = match reading.dial(&line) {
-                    Ok(dial) => dial,
-                    Err(why) => {
-                        if misread.insert(line) {
-                            said!("the links file {}: {why}", file.display());
-                        }
+                for dial in file.dials(taken, &reading) {
+                    let described = dial.describe();
+                    if ended.contains(&described) || !dialled.insert(described.clone()) {
                         continue;
                     }
-                };
-                let fresh = (dialled.lock())
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .insert(dial.describe());
-                if !fresh {
-                    continue;
-                }
-                said!("the links file names {}, dialled now", dial.describe());
-                let named = filed.names(dial.describe());
-                if sender.send(Found { dial, named }).is_err() {
-                    // The node has stopped.
-                    return;
+                    let from = file.file.display();
+                    said!("the links file {from} names {described}, dialled now");
+                    let named = file.filed.names(described);
+                    if sender.send(Found { dial, named }).is_err() {
+                        // The node has stopped.
+                        return;
+                    }
                 }
             }
         }
     });
+}
+
+/// One links file as it is followed: what it said, read after read.
+struct Followed {
+    /// The file.
+    file: PathBuf,
+    /// Each line of it said on the log as one that can't be dialled.
+    misread: HashSet<String>,
+    /// Why it couldn't be read at the last read, where it couldn't.
+    unreadable: Option<String>,
+    /// The lines it said.
+    lines: Lines,
+    /// What names each machine dialled from it.
+    filed: Filing,
+}
+
+/// What a read of a links file took from it: its text, and the lines
+/// of it that name something to dial.
+struct Taken {
+    /// The file's text.
+    said: String,
+    /// Its lines to dial.
+    lines: Vec<String>,
+}
+
+impl Followed {
+    /// `file`, not read yet.
+    fn new(file: PathBuf) -> Self {
+        Self {
+            file,
+            misread: HashSet::new(),
+            unreadable: None,
+            lines: Lines::default(),
+            filed: Filing::default(),
+        }
+    }
+
+    /// Reads the file again, or says once why it can't be, and again
+    /// once it can.
+    async fn read(&mut self) -> Option<Taken> {
+        // Read on a thread of its own, so a file on a stalled disk
+        // holds up no link.
+        let path = self.file.clone();
+        let said = tokio::task::spawn_blocking(move || read(&path))
+            .await
+            .unwrap_or_else(|error| Err(error.to_string()));
+        let said = match said {
+            Ok(said) => said,
+            Err(error) => {
+                if self.unreadable.as_ref() != Some(&error) {
+                    let file = self.file.display();
+                    said!("the links file {file} can't be read: {error}");
+                    self.unreadable = Some(error);
+                }
+                return None;
+            }
+        };
+        if self.unreadable.take().is_some() {
+            said!("the links file {} can be read again", self.file.display());
+        }
+        let lines = self.lines.read(&said);
+        Some(Taken { said, lines })
+    }
+
+    /// Each line dialled from the file that `taken` names no longer,
+    /// its link ended.
+    fn gone(&mut self, taken: &Taken, reading: &Reading) -> Vec<String> {
+        let still = taken.lines.iter().map(String::as_str);
+        let still = still.chain(self.lines.unended());
+        let still = still.filter_map(|line| reading.described(line));
+        let gone = self.filed.read(&taken.said, still);
+        for gone in &gone {
+            said!(
+                "the links file {} no longer names {gone}, so its link ends",
+                self.file.display()
+            );
+        }
+        gone
+    }
+
+    /// How each line `taken` names is dialled, one that can't be said
+    /// on the log the once.
+    fn dials(&mut self, taken: Taken, reading: &Reading) -> Vec<Way> {
+        let mut dials = Vec::new();
+        for line in taken.lines {
+            match reading.dial(&line) {
+                Ok(dial) => dials.push(dial),
+                Err(why) => {
+                    if self.misread.insert(line) {
+                        said!("the links file {}: {why}", self.file.display());
+                    }
+                }
+            }
+        }
+        dials
+    }
 }
 
 /// What names each machine a links file named, read after read.
