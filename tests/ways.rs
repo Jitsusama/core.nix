@@ -7,7 +7,7 @@
 use std::ffi::OsStr;
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
-use std::os::unix::fs::DirBuilderExt;
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Stdio};
 use std::sync::mpsc;
@@ -703,4 +703,52 @@ fn a_link_says_when_a_way_is_passed_on_with_no_maker_kept() {
         .matches("no machine is kept as the one that made this one")
         .count();
     assert_eq!(said, 1, "its log says it other than once: {log}");
+}
+
+// What reads a room's ways writes the machines to link in a file of
+// its own, beside the one home's list is written to, so each file
+// keeps one writer; a node that took one such file linked only what
+// one of them named (the owner's ruling on the reader, 6 December
+// 2026).
+#[test]
+fn a_node_dials_each_machine_every_file_of_ssh_links_names() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(home.join("r").join("mycelium"))
+        .expect("its runtime folder is made");
+    // Stands in for SSH: it says where it was asked to go, and reaches
+    // nothing.
+    let bin = home.join("bin");
+    fs::create_dir(&bin).expect("a folder of programs");
+    let ssh = bin.join("ssh");
+    let says =
+        "#!/bin/sh\nwhile [ \"$1\" != -- ]; do shift; done\n: > \"${0%/*}/went-$2\"\nexit 1\n";
+    fs::write(&ssh, says).expect("the stand-in is written");
+    fs::set_permissions(&ssh, fs::Permissions::from_mode(0o755)).expect("it may run");
+    let (homes, ways) = (home.join("homes"), home.join("ways"));
+    fs::write(&homes, "mycelium@192.0.2.7\n").expect("the file home's list is written to");
+    fs::write(&ways, "mycelium@192.0.2.8\n").expect("the file the ways are written to");
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let path =
+        std::env::join_paths(std::iter::once(bin.clone()).chain(std::env::split_paths(&path)))
+            .expect("a search path");
+
+    let _node = Running(
+        mycelium(home, &["node"])
+            .args(["--machine", "kestrel", "--ssh-file"])
+            .arg(&homes)
+            .arg("--ssh-file")
+            .arg(&ways)
+            .env("PATH", path)
+            .current_dir(home)
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("the node starts"),
+    );
+
+    made(home, &bin.join("went-mycelium@192.0.2.7"), PATIENCE);
+    made(home, &bin.join("went-mycelium@192.0.2.8"), PATIENCE);
 }
