@@ -286,7 +286,7 @@ async fn a_sprout_is_refused_what_it_may_not_ask_and_starts_nothing() {
     })
     .await
     .expect("the worker's run");
-    refused_saying(&on_presence, "connection of its own");
+    refused_saying(&on_presence, "opens a connection");
     assert!(!given.exists(), "nothing was started");
     drop(present);
     let _ = stop.send(());
