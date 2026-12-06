@@ -181,13 +181,18 @@ impl Tray {
 }
 
 impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
-    /// What a room asking of `units` of `source` after the count
+    /// What `room` asking of `units` of `source` after the count
     /// `after` is told ([`Tray::told_a_room`]), asked over this node's
     /// socket: only by this node's own process, as a link it keeps in
     /// that process asks, never by another client, which could name
     /// a room and read what the table opens. The first refusal of a
     /// run is said in the log, naming the process that asked.
-    pub(in crate::node) fn room_senses(&self, source: &str, units: &[String], after: u64) -> Reply {
+    pub(in crate::node) fn room_senses(
+        &self,
+        (_room, source): (&str, &str),
+        units: &[String],
+        after: u64,
+    ) -> Reply {
         static SAID: AtomicBool = AtomicBool::new(false);
         let own = self
             .client

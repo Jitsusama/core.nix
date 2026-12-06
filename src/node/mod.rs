@@ -9254,11 +9254,12 @@ impl<S: Store> Shared<S> {
             Request::Found { .. } => Err("what a receptor found is answered by `found`".to_owned()),
             Request::Sensed { .. } => Err("what a cell senses is answered by `sensed`".to_owned()),
             Request::RoomSenses {
+                room,
                 source,
                 units,
                 after,
                 ..
-            } => self.room_senses(&source, &units, after),
+            } => self.room_senses((&room, &source), &units, after),
             Request::SensedWithin { .. } => Err("a cell's wait is answered by `serve`".to_owned()),
         }
     }
