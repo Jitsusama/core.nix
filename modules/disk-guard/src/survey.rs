@@ -134,7 +134,8 @@ impl Action {
 
     /// Whether `path`, which it offered, is shared through mycelium now,
     /// as its quest's ledgers say just before it goes: a folder they name,
-    /// a workspace they name anything of. Nothing else asks them.
+    /// a workspace they name anything of, or either once a ledger can't be
+    /// read. Nothing else asks them.
     #[must_use]
     pub fn shared_now(&self, path: &Path) -> bool {
         match self {

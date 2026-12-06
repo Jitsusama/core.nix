@@ -115,21 +115,33 @@ fn a_folder_a_quest_shares_through_mycelium_is_never_offered() {
 
 // A machine joining a further realm runs a node for it, keeping that
 // realm's ledgers in its own state: a quest shared there is as shared as
-// one the home realm shares, and one either realm's ledger can't be read
-// for keeps all it left.
+// one the home realm shares, a folder either realm names is shared, and
+// one either realm's ledger can't be read for keeps all it left, whichever
+// realm is read first.
 #[test]
 fn a_quest_a_further_realm_shares_keeps_what_it_shares() {
     let home = Home::new();
     let id = "QEST-20200101-FURTHR";
     let workspace = home.quest(id, "active", &["evidence", "lab"]);
     home.further_ledger(id, r#"{"files":{},"scratch":["evidence"]}"#);
+    let both = "QEST-20200101-BOTHRL";
+    let either = home.quest(both, "active", &["staging", "evidence", "lab"]);
+    home.ledger(both, r#"{"files":{},"scratch":["staging"]}"#);
+    home.further_ledger(both, r#"{"files":{},"scratch":["evidence"]}"#);
     let torn = "QEST-20200101-TORNFR";
     home.quest(torn, "active", &["staging", "lab"]);
     home.ledger(torn, r#"{"files":{},"scratch":["staging"]}"#);
     home.further_ledger(torn, "{");
+    let torn_home = "QEST-20200101-TORNHM";
+    home.quest(torn_home, "active", &["staging", "lab"]);
+    home.ledger(torn_home, "{");
+    home.further_ledger(torn_home, r#"{"files":{},"scratch":["staging"]}"#);
     assert_eq!(
         home.offered(),
-        [(workspace.join("lab"), Class::QuestScratch)],
+        [
+            (either.join("lab"), Class::QuestScratch),
+            (workspace.join("lab"), Class::QuestScratch),
+        ],
         "a further realm's shared folder was offered, or a torn ledger let one go"
     );
 }
@@ -156,6 +168,9 @@ fn a_ledger_that_cant_be_read_keeps_every_folder_its_quest_left() {
     let pathed = "QEST-20200101-PATHED";
     home.quest(pathed, "active", &["staging", "lab"]);
     home.ledger(pathed, r#"{"files":{},"scratch":["staging/"]}"#);
+    let nested = "QEST-20200101-NESTED";
+    home.quest(nested, "active", &["staging", "lab"]);
+    home.ledger(nested, r#"{"files":{},"scratch":["staging/run"]}"#);
     let unshared = home.quest("QEST-20200101-UNSHAR", "active", &["lab"]);
     let empty = "QEST-20200101-EMPTYS";
     let nothing = home.quest(empty, "active", &["lab"]);
@@ -198,19 +213,26 @@ fn a_quest_over_that_shares_its_scratch_is_left_to_the_share() {
 // A pass can come hours after its survey, and a quest can start sharing a
 // folder meanwhile, or its ledger land after files that keep the times
 // they were written elsewhere. What the survey offered is asked of the
-// ledgers again just before it goes, and kept once they name it, while
-// what they still don't name goes.
+// ledgers again just before it goes, and kept once they name it or can't
+// be read, while what they still don't name goes.
 #[test]
 fn what_a_quest_shared_since_its_survey_is_kept_at_the_pass() {
     let home = Home::new();
     let working = "QEST-20200101-NOWSHR";
-    let lab = home.quest(working, "active", &["lab"]).join("lab");
+    let workspace = home.quest(working, "active", &["lab", "runs"]);
+    let (lab, runs) = (workspace.join("lab"), workspace.join("runs"));
     let ended = "QEST-20200101-NOWEND";
     let over = home.quest(ended, "concluded", &["staging"]);
     let own = home.quest("QEST-20200101-NOWOWN", "concluded", &["notes"]);
+    let torn = "QEST-20200101-NOWTRN";
+    let torn_lab = home.quest(torn, "active", &["lab"]).join("lab");
+    let torn_over = "QEST-20200101-NOWTRO";
+    let torn_whole = home.quest(torn_over, "concluded", &["staging"]);
     let offers = home.offers();
     home.ledger(working, r#"{"files":{},"scratch":["lab"]}"#);
     home.further_ledger(ended, r#"{"files":{},"scratch":["staging"]}"#);
+    home.ledger(torn, "{");
+    home.further_ledger(torn_over, "{");
     let proc = dir(&home.root.path().join("proc"));
     let mut scan = empty_scan(&proc);
     let mut reclaim = Reclaim::new(&offers, &mut scan);
@@ -221,7 +243,7 @@ fn what_a_quest_shared_since_its_survey_is_kept_at_the_pass() {
             .unwrap_or_else(|| panic!("{} wasn't offered", path.display()));
         reclaim.reclaim(&offer.candidate)
     };
-    let shared = Outcome::Kept("shared through mycelium since it was surveyed".to_owned());
+    let shared = Outcome::Kept("its ledgers share it now or can't be read".to_owned());
     assert_eq!(outcome(&lab), shared, "a folder shared since was taken");
     assert_eq!(
         outcome(&over),
@@ -229,9 +251,30 @@ fn what_a_quest_shared_since_its_survey_is_kept_at_the_pass() {
         "a workspace sharing since was taken"
     );
     assert_eq!(
+        outcome(&torn_lab),
+        shared,
+        "a folder whose ledger tore was taken"
+    );
+    assert_eq!(
+        outcome(&torn_whole),
+        shared,
+        "a workspace whose ledger tore was taken"
+    );
+    assert_eq!(
+        outcome(&runs),
+        Outcome::Reclaimed,
+        "a folder its ledger doesn't name stayed"
+    );
+    assert_eq!(
         outcome(&own),
         Outcome::Reclaimed,
         "a workspace sharing nothing stayed"
     );
-    assert!(lab.exists() && over.exists(), "what was kept went anyway");
+    assert!(
+        [&lab, &over, &torn_lab, &torn_whole]
+            .iter()
+            .all(|kept| kept.exists()),
+        "what was kept went anyway"
+    );
+    assert!(!runs.exists() && !own.exists(), "what went is still there");
 }

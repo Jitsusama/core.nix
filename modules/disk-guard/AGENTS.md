@@ -197,8 +197,8 @@ or launchd, and [`home.nix`][2] the account's.
   since a quest can start sharing hours after the survey. A ledger there
   but unreadable, without mycelium's `files`, or naming a folder other
   than by its bare name keeps every folder. Mycelium never shares `tmp/`,
-  build output or a hidden folder, so no other source meets what it
-  shares. A quest a live session works
+  and leaves out a `target`, a `node_modules` or a hidden folder at any
+  depth, so no other source meets what it shares. A quest a live session works
   on keeps all it left beside `tmp/`, and in
   `tmp/` what it wrote within two days awake: on 16 November a laptop's
   guard took 188 entries of a working session's `tmp/`, a script it wrote

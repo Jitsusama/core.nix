@@ -650,7 +650,7 @@ impl Reclaimer for Reclaim<'_> {
         };
         // Taken, it would be taken from every machine sharing it too.
         if action.shared_now(&candidate.path) {
-            return Outcome::Kept("shared through mycelium since it was surveyed".to_owned());
+            return Outcome::Kept("its ledgers share it now or can't be read".to_owned());
         }
         let root_path = action.root();
         let root = match Dir::open(root_path) {
