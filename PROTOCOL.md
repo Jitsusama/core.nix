@@ -13492,6 +13492,12 @@ no login keeps none.
 A node from before `by` reads a file holding one as unsound, so its
 feeding of GitHub's changes stands as it was until it is restarted as
 one that reads it: a receptor says a login only to a node that does.
+Nothing tells a receptor which node it speaks to, and the say ends 0
+either way, so whoever lays both lays the node first. The way back is
+the other order, the receptor ceasing to say logins before the node
+goes back: a `mycelium` from before `by` refuses a say holding a login
+whole, its record too, and reads a file still holding one as unsound
+until a say with none writes it again, each change then kept as new.
 
 `mycelium receptors say calls ... --event ID` writes calls' file
 whole each time it says `reading` or `quiet`, `--event` repeated, so a
