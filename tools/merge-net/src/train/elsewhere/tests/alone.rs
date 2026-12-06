@@ -5,11 +5,14 @@ use super::*;
 
 /// What a `ready` is told of a change that would merge alone, asked
 /// at `NOW` of the state folder `state` through `git`, its train's
-/// unit heard as `goes`: what it says, and what it told besides.
+/// unit heard as `goes` and that train unable to take the change:
+/// what it says, and what it told besides.
 fn alone(state: &Path, git: Git, goes: Option<bool>) -> (Option<String>, Vec<String>) {
     let mut told = Vec::new();
     let mut tell = |line: String| told.push(line);
-    let said = held_alone(state, &"a".repeat(40), NOW, git, || goes, &mut tell);
+    let off = || Some(Offered::Off);
+    let head = "a".repeat(40);
+    let said = held_alone(state, &head, NOW, git, || goes, &mut tell, off);
     (said, told)
 }
 

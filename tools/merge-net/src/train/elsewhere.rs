@@ -83,7 +83,9 @@ use std::hash::BuildHasher;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
+use super::Offered;
 use super::landing::one_line;
+use super::manager::Manager;
 use super::right_of_way::{self, Ended, LONGEST_RUN, Way};
 use crate::state::short;
 
@@ -272,7 +274,10 @@ fn held_alone(
     git: Git,
     goes: impl FnOnce() -> Option<bool>,
     tell: &mut dyn FnMut(String),
+    board: impl FnOnce() -> Option<Offered>,
 ) -> Option<String> {
+    // A stand-in for the red: the change boards no train.
+    let _ = board;
     let head = short(head);
     let said = match up(git) {
         Ok(said) => said,
@@ -340,19 +345,50 @@ fn left_up(
     });
 }
 
+/// How the change at `head`, held by a run said elsewhere, boards
+/// the train under `root` that `manager` reaches, from the branch
+/// `branch` gives: none where it was asked on no branch. A change
+/// that waits on a run of its own for the kit (`kit_held`) boards no
+/// train, as `ready` boards none for it beside its own train
+/// either, and is asked no more.
+fn boarding(
+    root: &Path,
+    manager: &Manager,
+    head: &str,
+    kit_held: impl FnOnce() -> bool,
+    branch: impl FnOnce() -> String,
+) -> Option<Offered> {
+    // A stand-in for the red: no train takes the change.
+    let _ = (root, manager, head, kit_held, branch);
+    [Offered::Off].into_iter().next()
+}
+
 /// As `held_alone`, of the change at `head` asked of this state
 /// folder now, through git in the checkout `ready` was asked in.
 pub(super) fn holds_alone(head: &str) -> Option<String> {
     let root = crate::state::State::from_env().root;
+    let manager = Manager::of_the_user();
     let git = |arguments: &[&str]| super::run_git(Path::new("."), arguments);
-    let goes = || {
-        let manager = super::manager::Manager::of_the_user();
-        super::going::going_with(&root, &manager).ok()
-    };
+    let goes = || super::going::going_with(&root, &manager).ok();
     let mut tell = |line: String| {
         let _ = writeln!(io::stderr(), "merge-net: {line}");
     };
-    held_alone(&root, head, crate::state::now(), &git, goes, &mut tell)
+    let board = || {
+        let kit_held = || crate::turn::kit_hold(head).is_some();
+        // Asked on no branch, git names none.
+        let branch =
+            || crate::git(&["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_or_default();
+        boarding(&root, &manager, head, kit_held, branch)
+    };
+    held_alone(
+        &root,
+        head,
+        crate::state::now(),
+        &git,
+        goes,
+        &mut tell,
+        board,
+    )
 }
 
 /// What saying a run came to, where the remote answered.

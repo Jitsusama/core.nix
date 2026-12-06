@@ -16,6 +16,7 @@ use super::super::{
 use super::*;
 
 mod alone;
+mod boards;
 mod fall;
 mod kept;
 mod others;
