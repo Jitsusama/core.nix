@@ -184,9 +184,11 @@ onLinux {
   # the reader of a None among them, are not. The reader of a None is
   # held to an address's form besides, as the hour holds it, each way
   # one misses it refused and one set in spaces, or left blank, taken:
-  # one such word is tried on a machine, to show the rule is asked there,
-  # and the rest on the rule itself (owners.nix), from the list a test of
-  # the hour's own reads (tests/readers.json, src/hour/measures/owner.rs).
+  # two such words are tried on a machine, a lower-case one and one all
+  # digits, which the rule refuses by a clause each, to show it is that
+  # rule the machine asks, and the rest on the rule itself (owners.nix),
+  # from the list a test of the hour's own reads (tests/readers.json,
+  # src/hour/measures/owner.rs).
   # Given an orchestrator, the tick's, the day's and the hour's units each
   # carry a plain line whole, as one argument after `--owner`.
   cadence-refuses-owners-it-would-misread =
@@ -245,6 +247,7 @@ onLinux {
             "nones" = "READER";
           } == 0
         && refused { "nones" = "reader"; } == 1
+        && refused { "nones" = "123456"; } == 1
         && words.refused != [ ]
         && !lib.any reader words.refused
         && lib.all reader (words.reader ++ words.none)

@@ -209,6 +209,8 @@ pub fn revive(
 
 /// Whom `line`, of `s` started again, is for: the orchestrator, the session's
 /// own orchestrator, and the watcher, each once, and never the session.
+/// A presence that writes its orchestrator as empty words names nobody:
+/// a line to no address is written without error and read by no one.
 fn tell(reviving: &Reviving, s: &Seen, line: &str) -> Vec<(String, String)> {
     let watcher = reviving.watcher.as_ref().filter(|&w| w != &s.address);
     let mut told: Vec<(String, String)> = Vec::new();
@@ -219,6 +221,7 @@ fn tell(reviving: &Reviving, s: &Seen, line: &str) -> Vec<(String, String)> {
     ]
     .into_iter()
     .flatten()
+    .filter(|to| !to.is_empty())
     {
         if !told.iter().any(|(peer, _)| peer == to) {
             told.push((to.clone(), line.to_owned()));
@@ -230,13 +233,20 @@ fn tell(reviving: &Reviving, s: &Seen, line: &str) -> Vec<(String, String)> {
 /// Whom `line`, of `s` left down, is for: those `tell` names but the
 /// session itself, which is down and hears nothing. Where that leaves
 /// nobody, as for the orchestrator itself with no watcher set, the
-/// orchestrators named beside it hear instead.
+/// orchestrators named beside it hear instead. Where none is named
+/// beside it, as on a machine set no more than its one orchestrator,
+/// the line goes to the session after all, as it always did: it reads
+/// it at its next start, where the journal alone reaches no session.
 fn tell_of_down(reviving: &Reviving, s: &Seen, line: &str) -> Vec<(String, String)> {
     let mut told = tell(reviving, s, line);
     told.retain(|(to, _)| to != &s.address);
     if told.is_empty() {
-        let beside = reviving.orchestrators.iter().filter(|to| **to != s.address);
+        let beside = reviving.orchestrators.iter();
+        let beside = beside.filter(|to| !to.is_empty() && **to != s.address);
         told.extend(beside.map(|to| (to.clone(), line.to_owned())));
+    }
+    if told.is_empty() {
+        told.push((s.address.clone(), line.to_owned()));
     }
     told
 }
@@ -906,18 +916,22 @@ mod tests {
         }
     }
 
-    /// A session left down hears nothing, so its line never goes to it:
-    /// the orchestrator itself, with no watcher set, was told to nobody.
+    /// A session left down hears nothing, so its line goes to another
+    /// while there is one: the orchestrator itself, with no watcher set,
+    /// was told to nobody else. With nobody else named, as the settings
+    /// stand unless a machine names more orchestrators, it is told
+    /// itself, to read at its next start, and never to no address.
     #[test]
     fn a_session_left_down_is_told_to_someone_other_than_itself() {
-        let reviving = |watcher: Option<&str>| Reviving {
+        let beside = |orchestrators: &[&str], watcher: Option<&str>| Reviving {
             orchestrator: "TOP".into(),
             watcher: watcher.map(str::to_owned),
-            orchestrators: vec!["TOP".into(), "NEXT".into()],
+            orchestrators: orchestrators.iter().map(|&o| o.to_owned()).collect(),
             skip: Vec::new(),
             restart: String::new(),
             quests: PathBuf::new(),
         };
+        let reviving = |watcher: Option<&str>| beside(&["TOP", "NEXT"], watcher);
         let top = Seen {
             address: "TOP".into(),
             ..of("Q")
@@ -943,6 +957,29 @@ mod tests {
                 vec!["TOP".to_owned(), "LEAD".to_owned(), "WATCH".to_owned()],
             ],
             "a session left down was told to itself, to nobody, or not to those above it"
+        );
+        // One whose presence writes its orchestrator as empty words.
+        let unled = Seen {
+            orchestrated_by: Some(String::new()),
+            ..top.clone()
+        };
+        assert_eq!(
+            [
+                to(tell_of_down(&beside(&[], None), &top, "down")),
+                to(tell_of_down(&beside(&["TOP"], Some("TOP")), &top, "down")),
+                to(tell_of_down(&beside(&["", "TOP"], None), &top, "down")),
+                to(tell_of_down(&reviving(None), &unled, "down")),
+                to(tell(&reviving(None), &unled, "started")),
+            ],
+            [
+                vec!["TOP".to_owned()],
+                vec!["TOP".to_owned()],
+                vec!["TOP".to_owned()],
+                vec!["NEXT".to_owned()],
+                vec!["TOP".to_owned()],
+            ],
+            "an orchestrator with nobody named beside it was told to nobody, or a line went \
+             to no address"
         );
         // One started again hears of its own start, as before.
         assert_eq!(
