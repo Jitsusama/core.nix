@@ -7,6 +7,7 @@ use super::*;
 use crate::wire::Request;
 
 const SKIFF: &str = "changes/git.example/jsama/skiff";
+const OSPREY: &str = "changes/git.example/jsama/osprey";
 
 /// The table `said`, read as a node reads it from a folder of its
 /// own under `dir`.
@@ -24,13 +25,20 @@ fn opening(dir: &Path, said: &Value) -> Open {
 }
 
 /// A node under `dir` asked by its own process, as a link it keeps
-/// asks it, whose table opens tern to every cell and skiff to those
-/// with no fence. It keeps receptors, so it is made in a runtime.
+/// asks it, whose table opens tern to every cell, osprey to those
+/// in an agent's fence or none, and skiff to those with no fence.
+/// It keeps receptors, so it is made in a runtime.
 fn asked_by_its_link(dir: &Path) -> Shared<Memory> {
+    let table = json!({"open": [TERN], "fenced": [OSPREY], "unfenced": [SKIFF]});
+    asked_under(dir, &table)
+}
+
+/// A node under `dir` asked by its own process, as a link it keeps
+/// asks it, whose table says `table`.
+fn asked_under(dir: &Path, table: &Value) -> Shared<Memory> {
     let mut shared = node(dir);
     shared.client = i32::try_from(std::process::id()).ok();
-    let open = opening(dir, &json!({"open": [TERN], "unfenced": [SKIFF]}));
-    shared.sensing.tray.opened(&open);
+    shared.sensing.tray.opened(&opening(dir, table));
     shared
 }
 
@@ -166,7 +174,7 @@ async fn a_unit_this_machine_opens_to_no_room_is_said_shut_and_nothing_of_it_tol
     found(tray, &[line(12, json!({"draft": "no"})), skiffs], 2);
     let (above, unnamed) = (
         "changes/git.example/jsama",
-        "changes/git.example/jsama/osprey",
+        "changes/git.example/jsama/heron",
     );
     let one_of_skiffs = format!("{SKIFF}/3");
 
@@ -205,12 +213,18 @@ async fn an_ask_this_node_cant_answer_is_refused_saying_why_and_no_unit_back() {
         why.contains("changes alone"),
         "a source this node keeps nothing of: {why}"
     );
-    for none in ["changes/-tern", "changes/a//b", "mail/inbox", ""] {
+    let none = [
+        ("changes/-tern", &["tern"][..]),
+        ("changes/a//bee", &["a/", "bee"]),
+        ("mail/inbox", &["mail", "inbox"]),
+        ("", &[]),
+    ];
+    for (none, parts) in none {
         let why = refused(&shared, "changes", &[TERN, none]);
         assert!(
-            why.contains("is no unit of changes") && (none.is_empty() || !why.contains(none)),
-            "{none:?} is no unit of the source asked of, which is said and never the unit: \
-             {why}"
+            why.contains("is no unit of changes") && !parts.iter().any(|part| why.contains(part)),
+            "{none:?} is no unit of the source asked of, which is said and nothing of the \
+             unit, not a part of it or the source it opens with: {why}"
         );
     }
     let many: Vec<String> = (0..1025).map(|number| format!("{TERN}/{number}")).collect();
@@ -312,5 +326,100 @@ async fn a_node_whose_tray_lanes_say_into_tells_no_room() {
         why.contains("what its lanes say"),
         "a line told a room carries no mark of whose word it is, so a tray that holds \
          the lanes' word, never the source's own, tells a room none of it: {why}"
+    );
+}
+
+#[tokio::test]
+async fn a_unit_open_to_fenced_cells_alone_is_shut_to_a_room() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = asked_by_its_link(dir.path());
+    let tray = &shared.sensing.tray;
+    // A cell in an agent's fence on this machine senses osprey.
+    tray.stand(&one(&[TERN, OSPREY]), 1_000);
+    let ospreys = json!({"unit": format!("{OSPREY}/4"), "fields": {"draft": "no"}});
+    found(tray, &[line(12, json!({"draft": "no"})), ospreys], 2);
+
+    let (lines, _, shut) = told(&shared, &[OSPREY, TERN], 0);
+
+    assert_eq!(
+        (lines, shut),
+        (
+            vec![tells(12, json!({"draft": "no"}), false)],
+            vec![OSPREY.to_owned()]
+        ),
+        "a room's cells may run more strictly fenced than an agent's, so what is open to \
+         fenced cells but not to every cell is shut to it"
+    );
+}
+
+#[tokio::test]
+async fn an_answer_is_cut_to_what_one_holds_with_the_units_it_says_shut() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = asked_by_its_link(dir.path());
+    let tray = &shared.sensing.tray;
+    tray.stand(&one(&[TERN]), 1_000);
+    // Six hundred changes that each name twenty failed checks of a
+    // hundred letters run past what one answer may be written in.
+    let names: Vec<String> = (0..20).map(|check| format!("{check:0>100}")).collect();
+    let lines: Vec<Value> = (1..=600)
+        .map(|number| line(number, json!({"checks": "failing", "failed": names})))
+        .collect();
+    assert_eq!(found(tray, &lines, 2).moved, 600);
+    let shut: Vec<String> = (1..=1000).map(|each| format!("{SKIFF}/{each}")).collect();
+    let mut asked = vec![TERN];
+    asked.extend(shut.iter().map(String::as_str));
+
+    let answer = asks_of(&shared, "changes", &asked, 0);
+
+    let written = serde_json::to_string(&answer).expect("it is written").len() + 1;
+    let Ok(Response::RoomSensed { lines, count, shut }) = answer else {
+        panic!("an answer: {answer:?}");
+    };
+    let next = lines[0].to_string().len() + 64;
+    assert_eq!(shut.len(), 1000, "each unit shut is named");
+    assert!(
+        written <= 1024 * 1024 && written + next > 1024 * 1024,
+        "with them and its line's end the answer fits in 1 MiB and holds every line that \
+         does, not {written} bytes"
+    );
+    let told_so_far = u64::try_from(lines.len()).expect("a count");
+    assert_eq!(count, told_so_far + 1, "its count is its last line's");
+    assert_eq!(
+        told(&shared, &[TERN], count).0.len(),
+        600 - lines.len(),
+        "so asked on from there the rest is told"
+    );
+}
+
+#[tokio::test]
+async fn a_room_is_told_of_a_source_the_table_says_as_of_changes() {
+    let (room, thread) = (
+        "threads/harbour/rooms/C0123ABCD",
+        "threads/harbour/rooms/C0123ABCD/1796497200.000200",
+    );
+    let dir = tempfile::tempdir().expect("a folder");
+    let table = json!({"open": ["threads/harbour"], "sources": {"threads": {
+        "units": [[["harbour"], ["rooms"], "id"], [["harbour"], ["rooms"], "id", "stamp"]],
+        "fields": {"latest": "stamp", "replies": "count"},
+    }}});
+    let shared = asked_under(dir.path(), &table);
+    let tray = &shared.sensing.tray;
+    tray.stand(&one(&[room]), 1_000);
+    let said = json!({"unit": thread, "fields": {"latest": "1796497260.000300", "replies": 2}});
+    let taken = tray.found("threads", &[said], 2_000);
+    assert_eq!(taken.map(|found| found.moved), Ok(1), "its line is held");
+
+    let answer = asks_of(&shared, "threads", &[room], 0);
+
+    let fields = json!({"latest": "1796497260.000300", "replies": "2"});
+    let line = [json!({"unit": thread, "fields": fields, "ends": false})];
+    assert!(
+        matches!(&answer, Ok(Response::RoomSensed { lines, .. }) if lines[..] == line),
+        "a unit of a source the table says is told as the file at rest says it: {answer:?}"
+    );
+    let why = refused(&shared, "threads", &[room, TERN]);
+    assert!(
+        why.contains("is no unit of threads"),
+        "and a unit of another source asked beside it refuses the ask: {why}"
     );
 }
