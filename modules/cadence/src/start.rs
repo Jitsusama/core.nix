@@ -166,27 +166,92 @@ pub fn revive(
         match fate(&mut memory, reviving, s, verdict, now) {
             Fate::Rest => {}
             Fate::Start => starting.push(s),
-            Fate::Down(down) => {
-                said.extend(down.said);
-                gathered.stranded.extend(down.for_whom);
-                gathered.first.extend(down.first);
-            }
+            Fate::Down(down) => said.extend(gathered.take(down)),
         }
     }
-    // Those left down are said before any is started: a start waits on
-    // its session for minutes, and a look ended while one waited had
-    // noted its lines as said and sent none. What was done this look is
-    // said in the journal whether or not its peers could be told.
-    tell_down(&mut memory, &path, reviving, &gathered, now, send)?;
-    let mut told = Vec::new();
-    for s in starting {
-        // Each is read again just before its own start, as it was when
-        // the look judged and started one session in one turn: the
-        // starts ahead of it wait minutes each, and one reopened or
-        // ended meanwhile, started on what was read before them, ran
-        // twice on one log or came back against its orchestrator's word.
+    let judge = |s: &Seen| {
         let quest = recorded(&reviving.quests, s);
-        let (hold, verdict) = judged(s, quest.as_ref(), node.as_deref(), &here);
+        judged(s, quest.as_ref(), node.as_deref(), &here)
+    };
+    let open = |s: &Seen, cwd: &str, hold: &Held, home: Option<u32>| {
+        let closed = close_dead(&s.session, hold, node.as_deref().unwrap_or_default());
+        let line = start(reviving, mesh, s, cwd, home);
+        if closed > 0 {
+            format!("{line} It closed {closed} window(s) left showing it dead.")
+        } else {
+            line
+        }
+    };
+    let hands = Hands {
+        send,
+        judge: &judge,
+        open: &open,
+    };
+    let acts = act(
+        &mut memory,
+        &path,
+        reviving,
+        &gathered,
+        &starting,
+        now,
+        &hands,
+    )?;
+    said.extend(acts);
+    Ok(said)
+}
+
+/// What a look does on the machine, which a case stands in for: how a
+/// line is sent, how one queued to start is judged again, and how it is
+/// started in its folder, with what holds it and the workspace its
+/// window was last on, giving the line that says so.
+struct Hands<'a> {
+    send: &'a dyn Fn(&str, &str, String) -> io::Result<()>,
+    judge: &'a dyn Fn(&Seen) -> (Held, Verdict),
+    open: &'a dyn Fn(&Seen, &str, &Held, Option<u32>) -> String,
+}
+
+/// What a look does once every watched session is judged: says those
+/// left down, starts each of `starting` in turn, and tells of the
+/// starts. It gives the journal's lines. The look took these steps in
+/// its own body, where no case could ask their order.
+///
+/// Those left down are said before any is started: a start waits on
+/// its session for minutes, and a look ended while one waited had
+/// noted its lines as said and sent none.
+///
+/// Each queued is asked of again just before its own start, as it was
+/// when the look judged and started one session in one turn, since the
+/// starts ahead of it wait minutes each. The gate is asked again, so a
+/// second presence naming a session this look has started is left;
+/// started on the gate's first answer, one session ran twice on one
+/// log. And it is judged again (`judged` says what that reads anew),
+/// so one ended through its quest's record meanwhile, or found running
+/// by its processes, isn't started on what was read before them.
+///
+/// # Errors
+///
+/// When the memory can't be written.
+fn act(
+    memory: &mut Memory,
+    path: &Path,
+    reviving: &Reviving,
+    gathered: &Gathered,
+    starting: &[&Seen],
+    now: i64,
+    hands: &Hands,
+) -> io::Result<Vec<String>> {
+    tell_down(memory, path, reviving, gathered, now, hands.send)?;
+    let (mut said, mut told) = (Vec::new(), Vec::new());
+    for &s in starting {
+        if revive::gate(memory, &s.session, now) != Gate::Go {
+            said.push(format!(
+                "{} died and isn't started this look: the session it names was started by \
+                 this look already, under another address.",
+                s.address
+            ));
+            continue;
+        }
+        let (hold, verdict) = (hands.judge)(s);
         let cwd = match still_died(s, verdict) {
             Ok(cwd) => cwd,
             Err(line) => {
@@ -194,36 +259,39 @@ pub fn revive(
                 continue;
             }
         };
-        revive::started(&mut memory, &s.session, now);
-        write_whole(&path, &serde_json::to_string_pretty(&memory)?)?;
-        let closed = close_dead(&s.session, &hold, node.as_deref().unwrap_or_default());
-        let mut line = start(
-            reviving,
-            mesh,
-            s,
-            &cwd,
-            memory.homes.get(&s.session).copied(),
-        );
-        if closed > 0 {
-            line = format!("{line} It closed {closed} window(s) left showing it dead.");
-        }
+        revive::started(memory, &s.session, now);
+        write_whole(path, &serde_json::to_string_pretty(memory)?)?;
+        let home = memory.homes.get(&s.session).copied();
+        let line = (hands.open)(s, &cwd, &hold, home);
         told.extend(tell(reviving, s, &line));
         said.push(line);
     }
+    // What was done this look is said in the journal whether or not its
+    // peers could be told.
     let started = revive::Said {
         defects: &[],
         stranded: &[],
         told: &told,
     };
     let watcher = reviving.watcher.as_deref();
-    unreached(revive::say(&reviving.orchestrator, watcher, &started, send));
+    unreached(revive::say(
+        &reviving.orchestrator,
+        watcher,
+        &started,
+        hands.send,
+    ));
     Ok(said)
 }
 
 /// What holds `s` and how it stands on the machine `here`, by its
-/// quest's record as `quest` has it, the processes that run now and
-/// the node's holders: read at this call, so one judged and one about
-/// to be started are each read when asked of.
+/// quest's record as `quest` has it and the processes that run now,
+/// both read at this call, and by `s` and `node`, its presence and the
+/// node's holders as the look read them when it began. So one about to
+/// be started is read again as far as its quest's record, whether the
+/// pids known of it still run a pi, and, where the node went unread,
+/// every process: one reopened under a holder the look never read, or
+/// ended by a word its presence alone holds, reads here as it did when
+/// the look began, as it did when one turn judged and started it.
 fn judged(
     s: &Seen,
     quest: Option<&revive::Quest>,
@@ -238,7 +306,9 @@ fn judged(
 /// The folder to start `s` in, where `verdict`, read again just before
 /// its start, still has it died; else the journal's line for why it is
 /// left. One left so is said by no line to a peer this look: the next
-/// look reads it as it then stands, and says it as any other.
+/// look reads it as it then stands, and says it as any other. The line
+/// is the journal's alone, and is to stay so: why one is left may carry
+/// words of its quest's README, which any session of the quest writes.
 fn still_died(s: &Seen, verdict: Verdict) -> Result<String, String> {
     let why = match verdict {
         Verdict::Died { cwd } => return Ok(cwd),
@@ -261,6 +331,17 @@ struct Gathered {
     /// Each session told of as the first of its spell, and the
     /// orchestrators beside it its line is for (see `Down::first`).
     first: Vec<(String, Vec<String>)>,
+}
+
+impl Gathered {
+    /// Takes what a look says of one left down, giving the journal's
+    /// line where it has one: whom its line is for, and those beside
+    /// it to note once the lines were sent.
+    fn take(&mut self, down: Down) -> Option<String> {
+        self.stranded.extend(down.for_whom);
+        self.first.extend(down.first);
+        down.said
+    }
 }
 
 /// Keeps `memory` at `path`, sends what `gathered` holds of those left
@@ -319,7 +400,7 @@ enum Why<'a> {
 }
 
 /// What a look says of a session left down.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct Down {
     /// The journal's line, where it has one this look.
     said: Option<String>,
@@ -332,7 +413,7 @@ struct Down {
 }
 
 /// What a look does about a watched session.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum Fate {
     /// Nothing.
     Rest,
@@ -1461,14 +1542,10 @@ mod tests {
     fn look(memory: &mut Memory, path: &Path, now: i64, deaf: &str) -> (Fate, Sent) {
         let reviving = beside(&["TOP", "NEXT"], Some("WATCH"));
         let fate = stranded(memory, &reviving, &at("TOP", None), now);
-        let gathered = match &fate {
-            Fate::Down(down) => Gathered {
-                defects: Vec::new(),
-                stranded: down.for_whom.clone(),
-                first: down.first.iter().cloned().collect(),
-            },
-            Fate::Rest | Fate::Start => Gathered::default(),
-        };
+        let mut gathered = Gathered::default();
+        if let Fate::Down(down) = fate.clone() {
+            let _said = gathered.take(down);
+        }
         let kept = || -> Memory {
             let bytes = fs::read(path).expect("the memory kept before a line is sent");
             serde_json::from_slice(&bytes).expect("the memory kept whole")
@@ -1614,6 +1691,143 @@ mod tests {
             ],
             "one reopened, ended or stranded while earlier starts waited is started, or \
              the journal doesn't say why it is left"
+        );
+    }
+
+    /// A session that died, at `address`, whose log is `session`'s.
+    fn died(address: &str, session: &str) -> Seen {
+        Seen {
+            session: session.into(),
+            ..at(address, None)
+        }
+    }
+
+    /// What `act` did with `starting` queued and one line of a session
+    /// left down to send: the journal's lines, then each line sent and
+    /// each session opened in the order they happened, and the starts
+    /// the memory holds, which it holds as well are what is kept. The
+    /// session at `reopened` reads as running once any was opened, as
+    /// one reopened while a start ahead of it waited does.
+    fn acted(starting: &[&Seen], reopened: &str) -> (Vec<String>, Vec<String>, Vec<String>) {
+        let folder = tempfile::tempdir().expect("a folder");
+        let path = folder.path().join("revive.json");
+        let reviving = beside(&["TOP", "NEXT"], Some("WATCH"));
+        let gathered = Gathered {
+            defects: Vec::new(),
+            stranded: vec![("WATCH".to_owned(), "HOSTED is left down.".to_owned())],
+            first: Vec::new(),
+        };
+        let did: std::cell::RefCell<Vec<String>> = std::cell::RefCell::default();
+        let send = |to: &str, _: &str, text: String| -> io::Result<()> {
+            let what = if text.contains("left down") {
+                "down"
+            } else {
+                "started"
+            };
+            did.borrow_mut().push(format!("{what} to {to}"));
+            Ok(())
+        };
+        let judge = |s: &Seen| {
+            let opened = did.borrow().iter().any(|d| d.starts_with("opened"));
+            let verdict = if opened && s.address == reopened {
+                Verdict::Alive
+            } else {
+                Verdict::Died {
+                    cwd: format!("/work/{}", s.address),
+                }
+            };
+            (Held::Not, verdict)
+        };
+        let open = |s: &Seen, cwd: &str, _: &Held, _: Option<u32>| {
+            did.borrow_mut()
+                .push(format!("opened {} in {cwd}", s.address));
+            format!("{} was started again.", s.address)
+        };
+        let hands = Hands {
+            send: &send,
+            judge: &judge,
+            open: &open,
+        };
+        let mut memory = Memory::default();
+        let said = act(
+            &mut memory,
+            &path,
+            &reviving,
+            &gathered,
+            starting,
+            7_200,
+            &hands,
+        )
+        .expect("the memory kept");
+        let bytes = fs::read(&path).expect("the memory kept");
+        let kept: Memory = serde_json::from_slice(&bytes).expect("the memory kept whole");
+        assert_eq!(kept, memory, "a start the look noted wasn't kept");
+        let starts = memory.starts.into_keys().collect();
+        (said, did.into_inner(), starts)
+    }
+
+    /// The look's own steps once every session is judged: the lines of
+    /// those left down go before any start, since a start waits minutes
+    /// and a look ended meanwhile had told nobody; each queued is read
+    /// again after the starts ahead of it; and a session is started once
+    /// however many presences name it, as the gate held when one turn
+    /// asked it and noted the start.
+    #[test]
+    fn each_queued_is_asked_of_again_after_the_starts_ahead_of_it_and_the_down_lines() {
+        let (first, second) = (died("AAA", "a"), died("BBB", "b"));
+        let opened = |address: &str| format!("opened {address} in /work/{address}");
+        let lines = |between: &[String]| {
+            let mut all = vec!["down to WATCH".to_owned()];
+            all.extend_from_slice(between);
+            all.extend(["started to TOP".to_owned(), "started to WATCH".to_owned()]);
+            all
+        };
+        let (said, did, starts) = acted(&[&first, &second], "");
+        assert_eq!(
+            (said, did, starts),
+            (
+                vec![
+                    "AAA was started again.".to_owned(),
+                    "BBB was started again.".to_owned()
+                ],
+                lines(&[opened("AAA"), opened("BBB")]),
+                vec!["a".to_owned(), "b".to_owned()],
+            ),
+            "two that died weren't each started once, after the lines of those left down \
+             and before the lines of the starts"
+        );
+        let (said, did, starts) = acted(&[&first, &second], "BBB");
+        assert_eq!(
+            (said, did, starts),
+            (
+                vec![
+                    "AAA was started again.".to_owned(),
+                    "BBB died and isn't started this look: read again just before its start, \
+                     it runs again."
+                        .to_owned(),
+                ],
+                lines(&[opened("AAA")]),
+                vec!["a".to_owned()],
+            ),
+            "one reopened while the start ahead of it waited was started on what was read \
+             before that start"
+        );
+        let again = died("CCC", "a");
+        let (said, did, starts) = acted(&[&first, &again], "");
+        assert_eq!(
+            (said, did, starts),
+            (
+                vec![
+                    "AAA was started again.".to_owned(),
+                    "CCC died and isn't started this look: the session it names was started \
+                     by this look already, under another address."
+                        .to_owned(),
+                ],
+                lines(&[opened("AAA")]),
+                vec!["a".to_owned()],
+            ),
+            "a second presence naming a session this look started had it started again \
+             on the one log"
         );
     }
 
