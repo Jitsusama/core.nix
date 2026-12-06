@@ -29,33 +29,49 @@ struct Running {
     jobs: Vec<serde_json::Value>,
 }
 
-/// Whether `p` runs background work of its own now, as the harness's
-/// `job-workflow/running/<session>.json` says. A file the pi it names no
-/// longer runs is left from a pi before, so only one naming the
-/// presence's own pi and start, to the second either way, counts. A
-/// session id is read only when it is plain letters, digits and hyphens,
-/// since it names the file.
-fn working(root: &Path, p: &Presence) -> bool {
+/// The background work of its own `p` runs now, as the harness's
+/// `job-workflow/running/<session>.json` says: each job by its pi's
+/// start and its own id, which the harness gives it once, so the same
+/// job reads the same at every tick and a pi started again names none
+/// of the pi's before. One that gives no id is named by all it says,
+/// and so reads as another job whenever that changes. A file the pi it
+/// names no longer runs is left from a pi before, so only one naming
+/// the presence's own pi and start, to the second either way, counts.
+/// A session id is read only when it is plain letters, digits and
+/// hyphens, since it names the file.
+fn jobs(root: &Path, p: &Presence) -> BTreeSet<String> {
     let Some(owner) = p.owner.as_ref() else {
-        return false;
+        return BTreeSet::new();
     };
     let plain = |c: char| c.is_ascii_alphanumeric() || c == '-';
     if p.session.is_empty() || !p.session.chars().all(plain) {
-        return false;
+        return BTreeSet::new();
     }
     let path = root
         .join("job-workflow/running")
         .join(format!("{}.json", p.session));
+    let own = |r: &Running| {
+        Some(r.owner) == owner.pid
+            && owner
+                .started_at
+                .is_some_and(|ms| (r.started - ms / 1000).abs() <= 1)
+    };
     fs::read(path)
         .ok()
         .and_then(|bytes| serde_json::from_slice::<Running>(&bytes).ok())
-        .is_some_and(|r| {
-            !r.jobs.is_empty()
-                && Some(r.owner) == owner.pid
-                && owner
-                    .started_at
-                    .is_some_and(|ms| (r.started - ms / 1000).abs() <= 1)
+        .filter(own)
+        .map(|r| {
+            let named = |job: &serde_json::Value| {
+                let id = job.get("id").and_then(serde_json::Value::as_str);
+                format!(
+                    "{}:{}",
+                    r.started,
+                    id.map_or_else(|| job.to_string(), str::to_owned)
+                )
+            };
+            r.jobs.iter().map(named).collect()
         })
+        .unwrap_or_default()
 }
 
 /// The READMEs in the harness's store `quests`, by their quests' ids.
@@ -288,7 +304,9 @@ pub fn wake(mesh: &Mesh, config: &Path, logs: &Path, quests: &Path, folder: &Pat
 /// of its sessions idle two hours, remembering in `idle.json` what was
 /// said. Sessions of the quests in the store `quests` that route or rest
 /// are left alone, and a step dated ahead begins its spell at its start.
-/// While `paused`, it only keeps what it saw, sending nothing.
+/// While `paused`, it only keeps what it saw, sending nothing. What it
+/// forgot of what an orchestrator heard, and each line it withheld for
+/// what one heard, is said to the journal, being in no line it sends.
 pub fn tell_idle(
     mesh: &Mesh,
     logs: &Path,
@@ -317,7 +335,7 @@ pub fn tell_idle(
                 p,
                 logged.get(&p.session).copied(),
                 boot.as_deref(),
-                (mesh.is_parked(&p.session), working(&mesh.root, p)),
+                (mesh.is_parked(&p.session), jobs(&mesh.root, p)),
                 |p| p.runs(start::is_pi, start::is_host),
             )
             .map(|q| placed(q, &alone, &told, now, &zone))
@@ -331,6 +349,9 @@ pub fn tell_idle(
         &elsewhere(mesh, &presences, &terminal_kit::environment::machine(), now),
     );
     let tells = said(&sessions, &mut told, now, paused);
+    for note in &told.notes {
+        eprintln!("{note}");
+    }
     let mut failed = None;
     for tell in &tells {
         if failed.is_some() {
@@ -460,7 +481,7 @@ mod tests {
             unstarted: false,
             next: next.map(str::to_owned),
             stepless,
-            working: false,
+            jobs: BTreeSet::new(),
             alone: false,
             spared: false,
             handed: None,
@@ -1004,32 +1025,29 @@ mod tests {
         let root = tempfile::tempdir().expect("a folder");
         let running = root.path().join("job-workflow/running");
         fs::create_dir_all(&running).expect("its folder");
-        assert!(!working(root.path(), &presence(7, 1_000_000)), "no file");
+        let read = |p: &Presence| -> Vec<String> { jobs(root.path(), p).into_iter().collect() };
+        let none = Vec::<String>::new();
+        assert_eq!(read(&presence(7, 1_000_000)), none, "no file");
         let file = running.join("s-1.json");
-        fs::write(&file, r#"{"owner":7,"started":1000,"jobs":[{"id":"j1"}]}"#).expect("written");
-        assert!(
-            working(root.path(), &presence(7, 1_000_090)),
-            "its own pi's job"
+        let two = r#"{"owner":7,"started":1000,"jobs":[{"id":"j1","label":"a"},{"label":"b"}]}"#;
+        fs::write(&file, two).expect("written");
+        assert_eq!(
+            read(&presence(7, 1_000_090)),
+            ["1000:j1", r#"1000:{"label":"b"}"#],
+            "its own pi's jobs aren't each named by the pi's start and its id, or by all one \
+             without an id says"
         );
-        assert!(
-            !working(root.path(), &presence(8, 1_000_090)),
-            "another pi's"
-        );
-        assert!(
-            !working(root.path(), &presence(7, 2_000_000)),
-            "a pi before this one"
-        );
-        assert!(
-            working(root.path(), &presence(7, 1_001_000)),
+        assert_eq!(read(&presence(8, 1_000_090)), none, "another pi's");
+        assert_eq!(read(&presence(7, 2_000_000)), none, "a pi before this one");
+        assert_eq!(
+            read(&presence(7, 1_001_000)),
+            read(&presence(7, 1_000_090)),
             "a start rounded the other way"
         );
         let mut odd = presence(7, 1_000_090);
         odd.session = "../s-1".into();
-        assert!(!working(root.path(), &odd), "a session id that isn't plain");
+        assert_eq!(read(&odd), none, "a session id that isn't plain");
         fs::write(&file, r#"{"owner":7,"started":1000,"jobs":[]}"#).expect("written");
-        assert!(
-            !working(root.path(), &presence(7, 1_000_090)),
-            "no jobs left"
-        );
+        assert_eq!(read(&presence(7, 1_000_090)), none, "no jobs left");
     }
 }
