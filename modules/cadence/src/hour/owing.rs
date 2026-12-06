@@ -983,8 +983,9 @@ fn hold_back_in(key: &str, measures: &[Measure]) -> Option<bool> {
 /// line goes only when it is fixed. A clean file's line can go as the day
 /// turns, so a clean one waits for its zone; but one of the changes
 /// behind a median is back in as a cells one is (`of_changes`). A
-/// measure that couldn't be
-/// read says nothing, so it closes none. A merge whose rounds past five
+/// measure that couldn't be read says nothing, so it closes none as
+/// back in; an ask of changes closes by its age all the same
+/// (`close_the_answered`). A merge whose rounds past five
 /// caught nothing is back in once its line is gone, the merge a day old,
 /// unless the rounds measure couldn't read the review record. A figure of
 /// his apps gone from an hour that read their file whole was renamed or
@@ -3809,7 +3810,7 @@ mod tests {
         assert_eq!(
             open_owners(&ledger),
             ["CARDER", "NETTER"],
-            "an hour that couldn't read the medians closed their drags"
+            "an hour that couldn't read the medians closed their drags inside their day"
         );
     }
 
@@ -3890,6 +3891,27 @@ mod tests {
             (within.len(), past.len()),
             (0, 1),
             "a change was asked of again inside its week, or never again after it"
+        );
+        // The other median's ask closes by its age too, in an hour that
+        // couldn't read it.
+        let mut wide = measure(
+            "clean:core.nix:files-per-change",
+            Class::Clean,
+            6.0,
+            Some(4.0),
+        );
+        wide.behind = vec!["abc1234 Launcher rows: 39 files · LAUNCH".to_owned()];
+        let mut files = Vec::new();
+        hour(&mut files, &wide, 1000);
+        let asked = open_owners(&files);
+        wide.target = None;
+        wide.behind.clear();
+        hour(&mut files, &wide, 1000 + DAY);
+        assert_eq!(
+            (asked, open_owners(&files)),
+            (vec!["LAUNCH".to_owned()], Vec::new()),
+            "an ask of the changes behind files-per-change wasn't filed, or stayed open \
+             past its day in an hour that couldn't read the median"
         );
     }
 
