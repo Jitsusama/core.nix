@@ -25703,6 +25703,66 @@ mod tests {
         );
     }
 
+    // 6 Dec: home's node took a whole core all day, and a third of its
+    // worker threads' time went to one line: each Holds a worker said
+    // was heard holding the quest's ledger, which copied it whole, and
+    // nearly every one changed nothing, so the copy was dropped. 25
+    // workers said them of 309 quests, whose ledgers ran to 5.4 MB.
+    #[test]
+    fn what_a_worker_says_it_holds_again_copies_no_ledger() {
+        const NOTES: &str = "attachments/notes.md";
+        let key = format!("record/{NOTES}");
+        let (skiff, tern, mut near, mut far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        skiff.write(NOTES, "one\n");
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(tern.read(NOTES).as_deref(), Some("one\n"), "tern holds it");
+        let holds = |text: &[u8]| {
+            let state = State {
+                hash: Some(content(text).hash),
+                ..State::default()
+            };
+            Say::Holds {
+                quest: QUEST.to_owned(),
+                files: BTreeMap::from([(key.clone(), state)]),
+            }
+        };
+        let entered = || {
+            let ledger = skiff.places.ledgers().look(QUEST).expect("looked at");
+            let read = ledger.read.get("tern").and_then(|read| read.get(&key));
+            read.and_then(|state| state.hash.clone())
+        };
+        let one = content(b"one\n").hash;
+        assert_eq!(entered(), Some(one), "and skiff entered that it does");
+
+        let copied = super::super::ledger::copied_here;
+        let before = copied();
+        for _ in 0..3 {
+            near.hear(holds(b"one\n")).expect("skiff hears");
+        }
+        assert_eq!(
+            copied(),
+            before,
+            "what tern says again, as skiff entered it, copies no ledger"
+        );
+        near.look().expect("skiff looks");
+        assert_eq!(
+            copied(),
+            before,
+            "nor does a look that finds nothing changed"
+        );
+
+        // What changes the ledger is entered still, on a copy.
+        near.hear(holds(b"another\n")).expect("skiff hears");
+        assert_eq!(
+            entered(),
+            None,
+            "a copy tern holds that isn't skiff's is entered as read no longer"
+        );
+        assert_eq!(copied(), before + 1, "on the one copy changed and kept");
+    }
+
     // The same finding: a copy of this end's the worker was sent, coming
     // where a writing of the worker's was asked for, is this end's own
     // too, as it is where the worker's writing came to nothing and it

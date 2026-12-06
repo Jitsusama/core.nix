@@ -767,6 +767,28 @@ pub fn kept_here() -> usize {
     KEPT.with(std::cell::Cell::get)
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How many ledgers this thread has copied whole from the one kept
+    /// as read, so a test can tell a ledger shared from one copied.
+    static COPIED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many ledgers this thread has copied whole from the one kept as
+/// read.
+#[cfg(test)]
+#[must_use]
+pub fn copied_here() -> usize {
+    COPIED.with(std::cell::Cell::get)
+}
+
+/// A copy of `ledger`, the one kept as read, whole.
+fn copy_of(ledger: &Ledger) -> Ledger {
+    #[cfg(test)]
+    COPIED.with(|copied| copied.set(copied.get() + 1));
+    ledger.clone()
+}
+
 /// What tells one written ledger from another without reading it: the
 /// file's inode, size and change time. Every ledger is written whole to a
 /// new file and renamed into place, by this process or any other, so a
@@ -899,7 +921,7 @@ impl Ledgers {
         }
         let path = self.folder.join(format!("{quest}.json"));
         read_ledger(&path)?
-            .map(|ledger| Ledger::clone(&ledger))
+            .map(|ledger| copy_of(&ledger))
             .ok_or_else(|| {
                 io::Error::new(
                     io::ErrorKind::NotFound,
@@ -1294,7 +1316,7 @@ impl Ledgers {
         };
         rustix::fs::flock(&lock, FlockOperation::LockExclusive)?;
         let path = self.folder.join(format!("{quest}.json"));
-        let ledger = read_ledger(&path)?.map_or_else(Ledger::default, Arc::unwrap_or_clone);
+        let ledger = read_ledger(&path)?.map_or_else(Ledger::default, |read| copy_of(&read));
         Ok(Held {
             ledger,
             path,
@@ -1785,6 +1807,37 @@ mod tests {
             ledgers.hold(quest_id).expect("held").ledger,
             Ledger::default(),
             "and is held anew"
+        );
+    }
+
+    // 6 Dec: home's node took a whole core all day. A third of its
+    // worker threads' time went to copying whole ledgers and dropping
+    // them unchanged, 66.7 MB of them across 309 quests, as each reader
+    // of one field was handed a copy of its own.
+    #[test]
+    fn a_ledger_read_is_the_one_kept_as_read_and_no_copy_of_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let ledgers = Ledgers::in_state(dir.path());
+        let quest_id = "QEST-20261013-4UHC5Q";
+        let mut held = ledgers.hold(quest_id).expect("held");
+        held.ledger.journey = Some("here".to_owned());
+        held.keep().expect("kept");
+        drop(held);
+        let before = copied_here();
+        for _ in 0..3 {
+            let read = ledgers.read(quest_id).expect("read");
+            assert_eq!(read.journey.as_deref(), Some("here"), "read as kept");
+        }
+        assert_eq!(
+            copied_here(),
+            before,
+            "a reader, which changes nothing, is handed the ledger as read"
+        );
+        drop(ledgers.hold(quest_id).expect("held"));
+        assert_eq!(
+            copied_here(),
+            before + 1,
+            "and a holder, which may change it, a copy of its own"
         );
     }
 
