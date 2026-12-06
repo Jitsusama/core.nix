@@ -210,8 +210,7 @@ pub fn board(root: &Path, rider: &Rider) -> io::Result<()> {
         "tell": rider.tell,
     });
     let file = riders.join(format!("{}.json", rider.head));
-    // A stand-in for the red: the rider's file is written in place.
-    fs::write(&file, format!("{said}\n"))
+    crate::whole::write(&file, &format!("{said}\n")).map_err(io::Error::other)
 }
 
 /// Every rider, in the order they ride: urgent ones first, then those
@@ -229,8 +228,8 @@ pub fn riders(root: &Path) -> Vec<Rider> {
 /// named as a rider's is one, `<head>.json`. Where the listing
 /// itself fails, or fails at an entry, the folder stands for what
 /// wasn't read, as a rider may be among it; no folder is a train
-/// nothing ever boarded. What didn't read is in the order of its
-/// names, so each reader names the same file first.
+/// nothing ever boarded. What didn't read is in the order the
+/// folder listed it, which is any.
 fn riders_read(root: &Path) -> (Vec<Rider>, Vec<PathBuf>) {
     let folder = riders_folder(root);
     let (mut riders, mut unread) = (Vec::new(), Vec::new());
@@ -256,8 +255,6 @@ fn riders_read(root: &Path) -> (Vec<Rider>, Vec<PathBuf>) {
             None => unread.push(file),
         }
     }
-    unread.sort();
-    unread.dedup();
     riders.sort_by(|one, other| (one.at, &one.head).cmp(&(other.at, &other.head)));
     order::order(root, &mut riders);
     (riders, unread)

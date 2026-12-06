@@ -221,9 +221,11 @@ fn begins(root: &Path, began: u64) -> Vec<String> {
 }
 
 /// What is said of `unread`, the files among the train's riders that
-/// don't read as one: nothing where each reads.
+/// don't read as one: nothing where each reads. Of several the
+/// lesser name is said, as a folder lists them in any order and
+/// each ask is to name the same one.
 fn unread_said(unread: &[PathBuf]) -> Option<String> {
-    let first = unread.first()?.display().to_string();
+    let first = unread.iter().min()?.display().to_string();
     let more = match unread.len() - 1 {
         0 => String::new(),
         more => format!(" and {more} more"),
