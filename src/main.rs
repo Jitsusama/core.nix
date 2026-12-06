@@ -422,6 +422,21 @@ enum Action {
     /// runs `--follow` keeps any.
     #[command(after_help = "Example:\n  mycelium balance --follow")]
     Balance(BalanceAsked),
+    /// Keeps new work off the machine the pack would do without.
+    ///
+    /// Reads the latest reading `balance --follow` kept on this
+    /// machine. Where its watch holds one fewer of a machine, in a
+    /// reading no more than two minutes old, and a cordon there would
+    /// bite, it names that machine in the file given, for a node to
+    /// read, and writes it again each pass; else it lifts what the file
+    /// names. It moves no session and stops no machine. A cordon bites
+    /// for cloud work where the machine carries the newest kit the node
+    /// heard and another with room carries it too, and for runs where
+    /// another with room has a core free. At most one machine is
+    /// cordoned in ten minutes. Each pass prints what it decided and
+    /// why as a JSON line. With `--follow`, again each minute.
+    #[command(after_help = "Example:\n  mycelium pack --cordon cordon.json --follow")]
+    Pack(PackAsked),
     /// Says how well this node placed work, judged in hindsight.
     ///
     /// Reads the placements this node kept and the balance kept each
@@ -1568,6 +1583,19 @@ struct BalanceAsked {
     hours: Option<u16>,
     #[command(flatten)]
     output: Output,
+    #[command(flatten)]
+    here: Here,
+}
+
+/// What is asked of the packer's loop.
+#[derive(clap::Args)]
+struct PackAsked {
+    /// The file to keep the cordon in, for a node to read.
+    #[arg(long, value_name = "FILE")]
+    cordon: PathBuf,
+    /// Decides again each minute until stopped.
+    #[arg(long)]
+    follow: bool,
     #[command(flatten)]
     here: Here,
 }
@@ -3642,6 +3670,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             here, far, minutes, ..
         } => hold_off(here, &socket, &far, minutes.unwrap_or(0)),
         Action::Balance(asked) => balance(reads, &realm, asked),
+        Action::Pack(asked) => pack(reads, asked),
         Action::Placements(asked) => placements(asked),
         Action::Timings(asked) => timings(&asked),
         Action::Swarm {
@@ -5215,6 +5244,64 @@ fn balance(socket: &Path, realm: &str, asked: BalanceAsked) -> io::Result<()> {
     }
 }
 
+/// What the node on `socket` says of the realm's machines.
+fn machines_said(socket: &Path) -> io::Result<Vec<mycelium::facts::Machine>> {
+    let mut client = Client::connect_within(socket, HEALTH_WITHIN)?;
+    let machines = read_reply(client.ask(&Request::Machines)?)?;
+    match machines.map_err(io::Error::other)? {
+        Response::Machines(machines) => Ok(machines),
+        _ => Err(io::Error::other(
+            "the node answered machines with something else",
+        )),
+    }
+}
+
+/// Runs the packer's loop on the node at `socket`: a pass now and, with
+/// `--follow`, again each minute, each printed as a JSON line. The kits
+/// are read again each pass, as the node keeps hearing them. A pass
+/// that couldn't keep its file, or that had to ask the node and got no
+/// answer, so decided nothing, is said: it ends a single pass badly,
+/// and a follower goes on to the next. Before any pass it ends where
+/// the file's folder isn't this account's alone to write.
+fn pack(socket: &Path, asked: PackAsked) -> io::Result<()> {
+    let PackAsked {
+        cordon,
+        follow,
+        here,
+    } = asked;
+    let unowned = |why| format!("{} can't be the loop's file: {why}", cordon.display());
+    mycelium::balance::Cordon::owned(&cordon)
+        .map_err(unowned)
+        .map_err(io::Error::other)?;
+    let state = here.state.unwrap_or_else(place::state);
+    loop {
+        let began = std::time::Instant::now();
+        let kits = mycelium::placement::Kits::at(state.join("kits.tsv"));
+        let balance = state.join("balance");
+        let mut machines = || machines_said(socket);
+        let now = jiff::Timestamp::now();
+        let failed = match mycelium::balance::pass(&balance, &kits, &mut machines, &cordon, now) {
+            Ok(act) => {
+                print_line(&act)?;
+                let unkept = |why| format!("couldn't keep {}: {why}", cordon.display());
+                act.unkept.map(unkept)
+            }
+            Err(error) => Some(format!(
+                "couldn't read the node, so decided nothing: {error}"
+            )),
+        };
+        match failed {
+            Some(failed) if follow => tell!("mycelium pack: {failed}"),
+            Some(failed) => return Err(io::Error::other(failed)),
+            None => {}
+        }
+        if !follow {
+            return Ok(());
+        }
+        std::thread::sleep(mycelium::balance::rest(BALANCE_EVERY, began.elapsed()));
+    }
+}
+
 /// Prints what the machines that cost money carried over the last
 /// `hours`, by the readings kept in `state`'s `balance`, as a JSON line
 /// or, for a person, a line for `realm`.
@@ -5569,6 +5656,7 @@ fn read_roomed(action: &Action) -> bool {
         action,
         Action::Sessions
             | Action::Balance(_)
+            | Action::Pack(_)
             | Action::Place(_)
             | Action::Sensed(_)
             | Action::Machines { .. }
