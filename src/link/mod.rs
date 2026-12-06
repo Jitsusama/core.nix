@@ -37000,7 +37000,7 @@ mod tests {
                 );
                 continue;
             }
-            for ask in 0..2 {
+            for ask in 0..3 {
                 if ask > 0 {
                     asks.send(quest(ask))
                         .expect("the node hands the link an ask");
@@ -37018,8 +37018,10 @@ mod tests {
                     "its node is told why, and tern hears no quest's id"
                 );
                 // What tern answers unasked finds no ask of that
-                // number out, and so nobody; tern's own ask after
-                // it, once answered, shows skiff's end read it.
+                // number out, and so nobody: were it passed on, the
+                // node's next line would be it and no refusal.
+                // Tern's own ask after it, once answered, shows
+                // skiff's end read it.
                 let record = json!({"key": format!("hypha:{QUEST}"), "id": QUEST});
                 let unasked = Response::Hypha(Box::new(crate::wire::Hypha {
                     record,
@@ -37035,10 +37037,6 @@ mod tests {
                 says(&mut far_writing, &said).await;
                 started_for(&mut lines, &[7 + ask]).await;
             }
-            assert!(
-                answers.try_recv().is_err(),
-                "skiff's node hears no answer to a quest it never had asked"
-            );
         }
     }
 

@@ -795,7 +795,9 @@ async fn a_room_whose_maker_no_link_reaches_reads_a_quest_through_the_rooms_besi
 // once, with how many were asked and no names, since the maker said
 // of none of them that it was given the quest. Eight are out at a
 // time, the next asked as one of those answers. A link whose own end
-// asked nothing, since nothing proves its far end, is none of them.
+// asked nothing, since nothing proves its far end, is none of them;
+// and where one of those asked can't answer now, the session is told
+// to ask again.
 #[tokio::test]
 async fn a_quest_no_room_beside_answers_is_refused_with_how_many_were_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -828,10 +830,11 @@ async fn a_quest_no_room_beside_answers_is_refused_with_how_many_were_asked() {
     }
     for ((machine, (_, writing)), ask) in NINE.iter().zip(&mut links).zip(&asks) {
         // Gull's link asked nothing of its far end, and says why.
-        let why = if *machine == "gull" {
-            unproven("gull")
-        } else {
-            format!("{machine} answers skiff for no such quest, and {NONE}")
+        let why = match *machine {
+            "gull" => unproven("gull"),
+            // Coot can't answer now, and says so.
+            "coot" => "coot answers skiff 2 quests at a time; ask again".to_owned(),
+            _ => format!("{machine} answers skiff for no such quest, and {NONE}"),
         };
         said(writing, &json!({"ask": ask, "reply": {"Err": why}})).await;
     }
@@ -852,8 +855,11 @@ async fn a_quest_no_room_beside_answers_is_refused_with_how_many_were_asked() {
     .await;
     assert_eq!(
         read.await.expect("the reader's run"),
-        json!({"Err": format!("{}{NOR_PROVEN}8 asked", unlinked(LATER))}),
-        "eight of the nine linked were asked, and none is named"
+        json!({"Err": format!(
+            "{}{NOR_PROVEN}8 asked, 1 of which said to ask again; ask again",
+            unlinked(LATER)
+        )}),
+        "eight of the nine linked were asked, none is named, and one said to ask again"
     );
     let log = crate::lines::said();
     let line =
@@ -880,9 +886,13 @@ async fn a_room_that_hangs_from_no_machine_reads_a_quest_through_the_rooms_besid
     let declared = fs::read(&room.declared).expect("the declaration");
     fs::remove_file(&room.declared).expect("it is taken away");
     let (mut tern, mut terns) = dialled(&room, &carry("tern")).await;
-    let read = asking(&room, json!({"Hyphae": {"quest": LATER}}));
+    let refused = tokio::select! {
+        biased;
+        handed = heard(&mut tern) => panic!("tern was asked: {handed}"),
+        refused = asking(&room, json!({"Hyphae": {"quest": LATER}})) => refused,
+    };
     assert_eq!(
-        read.await.expect("the reader's run"),
+        refused.expect("the reader's run"),
         none,
         "a machine that declares nothing asks no machine beside it"
     );
@@ -983,32 +993,45 @@ async fn no_more_than_thirty_two_rooms_no_record_names_are_asked() {
 
 // The same: a machine this node's own link refused for was asked
 // nothing, and is no machine asked: the link's end asks no quest of
-// an end nothing proves, or the other machine's mycelium is too old
-// to answer one. Where every link is such, the refusal and the log
-// are as they were with no machine beside. And a record that can't
-// be looked at names no machine, so a room asks none by it.
+// an end nothing proves, now or yet, or the link or the other
+// machine's mycelium is too old for a quest's ask. Where every link
+// is such, the refusal is as it was with no machine beside, and the
+// log says how many were asked nothing. And a record that can't be
+// looked at names no machine, so a room asks none by it.
 #[tokio::test]
 async fn a_machine_asked_nothing_is_none_asked_and_a_record_unread_asks_none() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = a_room(dir.path());
     let (mut gull, mut gulls) = dialled(&room, &carry("gull")).await;
     let (mut heron, mut herons) = dialled(&room, &carry("heron")).await;
+    let (mut ibis, mut ibises) = dialled(&room, &carry("ibis")).await;
+    let (mut pipit, mut pipits) = dialled(&room, &carry("pipit")).await;
 
     let mut read = asking(&room, json!({"Hyphae": {"quest": LATER}}));
-    let asked = handed(&mut gull, &mut read).await;
-    let why = unproven("gull");
-    said(
-        &mut gulls,
-        &json!({"ask": asked["ask"], "reply": {"Err": why}}),
-    )
-    .await;
-    let asked = handed(&mut heron, &mut read).await;
-    let why = "heron's mycelium is too old to answer a quest asked of it";
-    said(
-        &mut herons,
-        &json!({"ask": asked["ask"], "reply": {"Err": why}}),
-    )
-    .await;
+    let yet = "skiff has yet to say whether it is a worker, and neither a key nor a line of \
+               skiff's SSH file proves this link is ibis's, so no quest is asked of it yet; \
+               ask again";
+    for (lines, writing, why) in [
+        (&mut gull, &mut gulls, unproven("gull").as_str()),
+        (
+            &mut heron,
+            &mut herons,
+            "heron's mycelium is too old to answer a quest asked of it",
+        ),
+        (&mut ibis, &mut ibises, yet),
+        (
+            &mut pipit,
+            &mut pipits,
+            "pipit's link here is too old to carry a quest's ask",
+        ),
+    ] {
+        let asked = handed(lines, &mut read).await;
+        said(
+            writing,
+            &json!({"ask": asked["ask"], "reply": {"Err": why}}),
+        )
+        .await;
+    }
     assert_eq!(
         read.await.expect("the reader's run"),
         json!({"Err": unlinked(LATER)}),
@@ -1017,10 +1040,12 @@ async fn a_machine_asked_nothing_is_none_asked_and_a_record_unread_asks_none() {
     let log = crate::lines::said();
     let line = format!("{BY} asked osprey for a quest and was refused");
     assert!(log.contains(&line), "the log says {line:?}: {log:?}");
+    let line =
+        format!("{BY} found this machine's own links asked 4 of the machines beside it nothing");
+    assert!(log.contains(&line), "the log says {line:?}: {log:?}");
     assert!(
-        !log.iter()
-            .any(|line| line.contains("the machines beside it")),
-        "and of no machine beside: {log:?}"
+        !log.iter().any(|line| line.contains("none answered it")),
+        "and of no machine beside as asked: {log:?}"
     );
 
     // The record of what gull was given can't be looked at.
@@ -1103,6 +1128,11 @@ async fn a_maker_its_link_asks_nothing_is_one_that_cant_be_asked() {
     for quest in [LATER, BOTH] {
         let mut read = asking(&room, json!({"Hyphae": {"quest": quest}}));
         let asked = handed(&mut osprey, &mut read).await;
+        assert_eq!(
+            asked["asked"]["Hypha"]["quest"],
+            json!(quest),
+            "osprey is asked first, and once a quest"
+        );
         said(
             &mut ospreys,
             &json!({"ask": asked["ask"], "reply": {"Err": why}}),
@@ -1122,4 +1152,53 @@ async fn a_maker_its_link_asks_nothing_is_one_that_cant_be_asked() {
             "{quest} is read from tern, osprey having been asked nothing"
         );
     }
+}
+
+// The same: a room that hangs from no machine looks at its record as
+// any room does, and asks none while it can't be looked at; and a
+// document no record could name is asked of no machine, the node
+// answering both as it always did.
+#[tokio::test]
+async fn a_room_that_hangs_from_none_asks_none_by_a_record_it_cant_look_at() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut room = a_room(dir.path());
+    room.lends_from = None;
+    let (mut tern, mut terns) = dialled(&room, &carry("tern")).await;
+
+    let mut read = asking(&room, json!({"Hyphae": {"quest": LATER}}));
+    let asked = handed(&mut tern, &mut read).await;
+    let answer = json!({"Ok": {"Hypha": {"record": record_of(LATER)}}});
+    said(&mut terns, &json!({"ask": asked["ask"], "reply": answer})).await;
+    assert_eq!(
+        read.await.expect("the reader's run"),
+        read_of("tern", &answer),
+        "tern is asked while the record can be looked at"
+    );
+
+    let named = json!({"Hyphae": {"quest": WRENS, "document": "notes.txt"}});
+    let refused = tokio::select! {
+        biased;
+        handed = heard(&mut tern) => panic!("tern was asked: {handed}"),
+        refused = asking(&room, named) => refused,
+    };
+    let refused = refused.expect("the reader's run");
+    let why = refused["Err"].as_str().expect("a refusal");
+    assert!(
+        !why.contains("hangs from no machine") && !why.contains("names a document so"),
+        "a document no record could name is refused as it always was: {why}"
+    );
+
+    let siblings = dir.path().join("state").join("siblings");
+    fs::create_dir_all(&siblings).expect("the record's folder");
+    std::os::unix::fs::symlink("tern", siblings.join("tern")).expect("a link to itself");
+    let refused = tokio::select! {
+        biased;
+        handed = heard(&mut tern) => panic!("tern was asked: {handed}"),
+        refused = asking(&room, json!({"Hyphae": {"quest": WRENS}})) => refused,
+    };
+    assert_eq!(
+        refused.expect("the reader's run"),
+        json!({"Err": "this node's index holds no such quest"}),
+        "a record that can't be looked at has no machine asked"
+    );
 }
