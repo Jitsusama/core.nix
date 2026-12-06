@@ -9,9 +9,10 @@
 //! one thing and says why it is there, a word from a short list:
 //! GitHub's and Slack's at a change, by its repository, as `owner/name`,
 //! and its number, and calls' at the calendar event a call was held for, by the
-//! event's id. Never a title, a body, a branch, a comment, a person or a
-//! quote. A change of GitHub's may keep the login GitHub gave as its
-//! author's, for the node alone: no cell is told it.
+//! event's id. Never a title, a body, a branch, a comment or a quote,
+//! and no person but the one a change of GitHub's may keep: the login
+//! GitHub gave as its author's, for the node alone, which no cell is
+//! told.
 //!
 //! A quest claims a change by its README's `github-pr` alias,
 //! `owner/name#N`, and a call by its `calendar-event` alias, the event's
