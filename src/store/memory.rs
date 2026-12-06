@@ -754,7 +754,10 @@ impl Store for Memory {
         if held.messages.contains_key(id) {
             return Ok(false);
         }
-        held.messages.insert(id.to_owned(), body.clone());
+        // As the folders keep one: no message says a session.
+        let mut body = body.clone();
+        body.as_object_mut().map(|fields| fields.remove("session"));
+        held.messages.insert(id.to_owned(), body);
         held.tell(&Change::Message(id.to_owned()));
         Ok(true)
     }

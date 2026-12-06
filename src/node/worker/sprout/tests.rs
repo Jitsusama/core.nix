@@ -10,6 +10,7 @@ use super::super::super::tests::{
 use super::super::tests::{Client, presence, worker_within};
 use super::*;
 use crate::hold::start::{self, Starter};
+use crate::node::tests::{P4242, P5151, P5252, P5353};
 use crate::store::memory::Memory;
 
 #[test]
@@ -105,7 +106,7 @@ fn sprouting(
         fs::write(&declared, said.to_string()).expect("its most is declared");
     }
     let (holder, given) = stand_in_holder(dir);
-    let mut node = worker_within(dir, Some(4242));
+    let mut node = worker_within(dir, Some(P4242));
     node.starter = Some(Starter {
         program: holder,
         scope: start::Scope::None,
@@ -342,9 +343,9 @@ async fn a_hold_sprouted_below_one_gone_ends_with_its_own_sprouts() {
     let held = node_given.held.clone();
     let mut book = Vec::new();
     for (child, parent, pid) in [
-        ("c1c1c1c1", "0dd0dd00", 5151),
-        ("c2c2c2c2", "c1c1c1c1", 5252),
-        ("c3c3c3c3", "5e551011", 5353),
+        ("c1c1c1c1", "0dd0dd00", P5151),
+        ("c2c2c2c2", "c1c1c1c1", P5252),
+        ("c3c3c3c3", "5e551011", P5353),
     ] {
         let keeps = crate::hold::Held {
             id: child.to_owned(),

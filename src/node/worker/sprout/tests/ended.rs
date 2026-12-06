@@ -10,6 +10,7 @@ use super::super::super::super::Shared;
 use super::beside::{lane_present, skiff_beside_rooms, sprouts};
 use super::*;
 use crate::hold::end::Asker;
+use crate::node::tests::P4343;
 
 /// What `room`'s worker socket answers a connection of this process's
 /// that opens with `asked`, as a line's JSON.
@@ -41,7 +42,7 @@ async fn asks_socket(room: &Shared<Memory>, asked: &Value) -> Value {
 /// `address`, as a presence of its own says.
 fn answers_to(room: &Shared<Memory>, address: &str) {
     let mut own = presence("01a1", address);
-    own["owner"] = json!({"pid": 4242});
+    own["owner"] = json!({"pid": P4242});
     room.store.start_here("01a1", own, true);
     room.read_sessions();
 }
@@ -234,9 +235,9 @@ async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
         .join("proc")
         .join(std::process::id().to_string())
         .join("status");
-    fs::write(status, "Name:\tpi\nPPid:\t4343\n").expect("it runs below another hold");
+    fs::write(status, format!("Name:\tpi\nPPid:\t{P4343}\n")).expect("it runs below another hold");
     let mut other = presence("02b2", "4UHC5Q");
-    other["owner"] = json!({"pid": 4343});
+    other["owner"] = json!({"pid": P4343});
     room.store.start_here("02b2", other, true);
     answers_to(&room, "7WRKR9");
     assert_eq!(

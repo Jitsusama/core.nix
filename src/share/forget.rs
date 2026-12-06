@@ -167,16 +167,17 @@ impl Ledger {
     }
 
     /// Lets go of `machines`, which the realm has let go of for good, as
-    /// sharing the quest or reading it, then forgets each file deleted
-    /// that every machine left holds deleted. Answers whether any was
-    /// named.
+    /// sharing the quest or reading it, with the copies each was sent
+    /// ([`Ledger::sent`]), then forgets each file deleted that every
+    /// machine left holds deleted. Answers whether any was named.
     pub fn let_go(&mut self, machines: &BTreeSet<String>) -> bool {
-        let named = self.theirs.len() + self.read.len();
+        let named = self.theirs.len() + self.read.len() + self.sent.len();
         self.theirs.retain(|machine, _| !machines.contains(machine));
         self.read.retain(|machine, _| !machines.contains(machine));
+        self.sent.retain(|machine, _| !machines.contains(machine));
         self.readme_alone
             .retain(|machine| !machines.contains(machine));
-        if self.theirs.len() + self.read.len() == named {
+        if self.theirs.len() + self.read.len() + self.sent.len() == named {
             return false;
         }
         let deleted: Vec<String> = self

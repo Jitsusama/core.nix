@@ -23,6 +23,11 @@ module of its `tests` that shares its helpers:
   node says of who works there; any other machine's relay is an
   agent's, its declared fence kept only over a link a key proved, and
   its run strictly fenced; and a machine keeping none is untouched.
+- `beside.rs`: a seat the person carries from a room beside to a
+  machine that keeps which one made it. Its start is an agent's; its
+  arrival is noted, so it stands as the cell it left as, only on the
+  proofs that machine can check, and renames nothing that stands
+  there.
 - `nowhere.rs`: a line that reached nobody. Its sender is told a minute
   after the node kept it, and which it is; one that reached a session
   here or a far end, a group's and the node's own are never told; a

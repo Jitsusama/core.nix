@@ -301,15 +301,14 @@ mod tests {
                 quoted(&format!("{tests}::{JUDGES}")),
             );
             // Written apart and moved into place, so another test program
-            // writing it at once never leaves it half written.
+            // writing it at once never leaves it half written. A child
+            // writes it: written by this process, a test thread that
+            // forked meanwhile held it open for writing in its child,
+            // and running it was refused as a text file busy (two
+            // gates of three on 6 December).
             let written =
                 this.with_file_name(format!("{name}.{SUBCOMMAND}.{}", std::process::id()));
-            fs::write(&written, script).expect("the stand-in is written");
-            fs::set_permissions(
-                &written,
-                std::os::unix::fs::PermissionsExt::from_mode(0o755),
-            )
-            .expect("the stand-in runs");
+            crate::stand_in::program(&written, &script);
             fs::rename(&written, &stand_in).expect("the stand-in is in place");
             stand_in
         })

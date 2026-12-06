@@ -8,11 +8,11 @@ use super::*;
 const MAKER: &str = "tern";
 
 /// A room beside skiff, which made nothing.
-const BESIDE: &str = "wren";
+pub(super) const BESIDE: &str = "wren";
 
 /// What skiff keeps of the machine that made it.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Keeps {
+pub(super) enum Keeps {
     /// No record, on a machine that declares itself a worker: one made
     /// before any was kept.
     None,
@@ -28,7 +28,7 @@ enum Keeps {
 /// a link's end, keeping of its maker what `keeps` says, and a person
 /// working on it where `attended` does, with the start that room's
 /// tests relay.
-fn a_room(dir: &Path, keeps: Keeps, attended: bool) -> (Shared<Memory>, Start) {
+pub(super) fn a_room(dir: &Path, keeps: Keeps, attended: bool) -> (Shared<Memory>, Start) {
     let (mut link, fenced) = a_room_opening_nothing(dir);
     if keeps != Keeps::AsNoWorker {
         let said = fs::read(&link.declared).expect("it declares");
@@ -69,7 +69,7 @@ fn declaring_none(fenced: &Start) -> Start {
 /// `proven` and `made` as given, asked as its socket is: the fence it
 /// began in, by the words its holder's stand-in keeps in `dir`, or why
 /// it began nothing.
-async fn relayed_as(
+pub(super) async fn relayed_as(
     link: &Shared<Memory>,
     dir: &Path,
     (from, proven, made): (&str, bool, bool),
@@ -97,7 +97,7 @@ async fn relayed_as(
 
 /// Who the newest line of the book of starts in `dir` says asked, the
 /// machine it says relayed it, and whether it was refused.
-fn booked_last(dir: &Path) -> (Value, Value, bool) {
+pub(super) fn booked_last(dir: &Path) -> (Value, Value, bool) {
     let book = fs::read_to_string(dir.join("starts.jsonl")).expect("a book");
     let line: Value =
         serde_json::from_str(book.lines().last().expect("a line")).expect("the book's line");
@@ -245,6 +245,60 @@ async fn a_relay_no_key_proved_is_never_the_persons_where_a_maker_is_kept() {
         .await,
         Ok("FENCED=strict"),
         "its maker's name alone makes nothing the person's"
+    );
+}
+
+// A room's journal said of a proven sibling's start only that its
+// asker wasn't a link's end, of an end that read from outside as one
+// that speaks: nothing told which bar held, nor what the start ran as
+// in place of the fence it declared. The line names both.
+#[tokio::test]
+async fn a_fence_unkept_for_its_asker_says_which_bar_held_and_what_it_starts_as() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut link, fenced) = a_room(dir.path(), Keeps::AsAWorker, true);
+    let unkept = |cause: &str, started_as: &str| {
+        let wanted = format!(
+            "a start relayed from \"wren\" declares a looser fence than strict, which isn't \
+             kept, as its asker isn't a link's end, since {cause}, so it is taken as \
+             {started_as}'s: "
+        );
+        crate::lines::said()
+            .iter()
+            .any(|said| said.contains(&wanted))
+    };
+    // The id its end connected by was another's by the time it was read.
+    link.client_started = Some(311);
+    assert_eq!(
+        relayed_as(&link, dir.path(), (BESIDE, true, false), fenced.clone()).await,
+        Ok("FENCED=strict"),
+        "an end whose id was taken again speaks for no link, so strict"
+    );
+    assert!(
+        unkept(
+            "its process id was taken again since it connected, or when it started can't be \
+             read now",
+            "a strictly fenced agent"
+        ),
+        "the log names the bar and what it starts as: {:?}",
+        crate::lines::said()
+    );
+    // An end a fence bars from gaining privileges, as a session's is:
+    // no link's end either, so strict too, and the line names that bar.
+    link.client_started = Some(310);
+    let status = dir.path().join("proc/31/status");
+    fs::write(&status, "Name:\tmycelium\nPPid:\t30\nNoNewPrivs:\t1\n").expect("it is barred");
+    assert_eq!(
+        relayed_as(&link, dir.path(), (BESIDE, true, false), fenced.clone()).await,
+        Ok("FENCED=strict"),
+        "a barred end speaks for no link, so strict"
+    );
+    assert!(
+        unkept(
+            "it is barred from gaining privileges, as a fence bars it",
+            "a strictly fenced agent"
+        ),
+        "the log names that bar in its turn: {:?}",
+        crate::lines::said()
     );
 }
 
@@ -666,5 +720,59 @@ async fn a_machine_keeping_no_maker_takes_a_relay_as_it_always_did() {
                 .to_owned()
         ),
         "nor does it run what another machine asks, in the words it always said"
+    );
+}
+
+// KP0L6A, 6 December 2026 (81f95296): a room's node writes each seat's
+// presence itself, as the seat reaches it by its worker socket, and
+// names its own process the owner. Read as the seat's claim, that put
+// the node above every process it starts, so a link it dialled was
+// charged to the seat and marked as running below one: the room booked
+// its seat as starting what a cell on the room beside it sprouted, and
+// started it strict, as its asker was no link's end.
+#[tokio::test]
+async fn a_room_whose_node_owns_its_seats_presence_takes_its_links_relay_as_a_links() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    // The link's end is one the node dialled, so the node is its parent.
+    let node = std::process::id();
+    let procs = dir.path().join("proc");
+    let dialled = format!("Name:\tmycelium\nPPid:\t{node}\n");
+    fs::write(procs.join("31").join("status"), dialled).expect("its parent is the node");
+    let own = procs.join(node.to_string());
+    fs::create_dir_all(&own).expect("the node's own folder is made");
+    fs::write(own.join("status"), "Name:\tmycelium\nPPid:\t1\n").expect("its status");
+    let group = "0::/user.slice/user-1000.slice/session-4.scope\n";
+    fs::write(own.join("cgroup"), group).expect("its group");
+    let seat = json!({
+        "session": "s-seat", "addresses": ["SEAT01"], "groups": [],
+        "state": "working", "at": "2026-12-06T14:36:00Z", "fence": "none",
+    });
+    // Written as the worker socket writes it, the node naming itself its
+    // owner, and read into what the node judges, as its loop reads it.
+    (link.store)
+        .put_own_presence("s-seat", &seat)
+        .expect("the node writes its seat's presence");
+    link.read_sessions();
+
+    assert_eq!(
+        relayed_as(&link, dir.path(), (BESIDE, true, false), fenced).await,
+        Ok("FENCED=fence"),
+        "the fence a proven sibling's start declares is kept, as a link's end asked it"
+    );
+    let starts = fs::read_to_string(dir.path().join("starts.jsonl")).expect("a book");
+    let newest = starts.lines().last().expect("a line");
+    let booked: Value = serde_json::from_str(newest).expect("the book's line");
+    assert_eq!(
+        (&booked["started_by"], &booked["relayed_from"]),
+        (&Value::Null, &json!(BESIDE)),
+        "booked as relayed from the room beside, and as no seat's start: {booked}"
+    );
+    assert!(
+        crate::lines::said().iter().any(|line| {
+            line.contains("runs in the agent fence it declares")
+                && line.ends_with("and it is charged to None")
+        }),
+        "and the log says so, naming no cell it counts toward"
     );
 }

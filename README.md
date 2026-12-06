@@ -275,8 +275,19 @@ The harness mesh's messages and presence, carried between machines:
   can't be kept the line says so as its `unkept`, and where the node
   must be asked and doesn't answer nothing is decided, printed or
   written: either ends a single pass badly, and `--follow` says it
-  and goes on. It holds nothing between passes, every pass acts, one
-  run by hand too, and no unit runs it.
+  and goes on. That a machine any of the last ten readings kept is
+  never the one to go is the watch's to hold, in its `held`, over the
+  readings its own run took: a follower started again begins with
+  none. The pass looks only at the latest reading's `kept` and at
+  what the node says now. It holds nothing between passes, and every
+  pass acts, one run by hand too. It is to run as the node's own
+  account: a pass reads the readings and kits in its own account's
+  state folder and asks the node at its own account's socket, so run
+  as another it finds no reading, or no node to ask, and names no
+  machine. A node started with `--cordon FILE` reads only a file its
+  own account or root owns, and says once in its journal of one it
+  refuses. No unit runs it yet: the unit that does is named with
+  whoever keeps the rooms before any room switches it on.
 - `mycelium node --eases` has the node say what its machine would do to
   ease itself while over its limits: put its waiting sessions to sleep
   while short of memory, and while another has room, carry one to a
