@@ -724,26 +724,11 @@ fn menu(typed: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    const NONE: KeyModifiers = KeyModifiers::NONE;
-    const SHIFT: KeyModifiers = KeyModifiers::SHIFT;
-    const CONTROL: KeyModifiers = KeyModifiers::CONTROL;
-
-    fn key(code: KeyCode, modifiers: KeyModifiers) -> Event {
-        Event::Key(KeyEvent::new(code, modifiers))
-    }
+    use crate::pressed::{CONTROL, NONE, SHIFT, key, pressed};
 
     fn letter(letter: char) -> Event {
         let modifiers = if letter.is_uppercase() { SHIFT } else { NONE };
         key(KeyCode::Char(letter), modifiers)
-    }
-
-    /// Presses each key in turn, a moment apart, and gives what they did.
-    fn pressed(modes: &mut Modes, keys: &[Event]) -> Vec<Does> {
-        let now = Instant::now();
-        keys.iter()
-            .flat_map(|key| modes.take(key, TermMode::empty(), now))
-            .collect()
     }
 
     fn noted(modes: &Modes) -> Vec<&str> {

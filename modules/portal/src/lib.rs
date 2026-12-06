@@ -30,6 +30,8 @@ pub mod language;
 pub mod line;
 pub mod modes;
 pub mod node;
+#[cfg(test)]
+mod pressed;
 mod pty;
 pub mod reach;
 #[cfg(test)]

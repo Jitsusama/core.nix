@@ -3,8 +3,8 @@
 # Shortcuts shows them over a terminal the portal runs in, and the portal
 # reads the same file as it builds (src/chords.rs): its float names the
 # leader's verbs by what is said here, and its tests press every chord
-# here and every key that isn't, so neither side says a key the other
-# doesn't have.
+# here and every key that isn't, in each place a key can be pressed, so
+# neither side says a key the other doesn't have.
 #
 # Each key is a chord as the key map spells one, what it does in plain
 # words, and where it works when that isn't Normal, the portal's own mode
@@ -84,7 +84,7 @@ group = "cells"
 
 [[key]]
 chord = "Escape"
-does = "Cancel a waiting key, the finder or the command line"
+does = "Cancel a waiting key, a cell being opened, the finder or the command line"
 act = "back"
 group = "cells"
 
