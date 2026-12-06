@@ -336,11 +336,14 @@ fn a_manifest_git_takes_for_binary_is_still_a_crate() {
 // One match that reads vouches for no other. Each must name a
 // manifest at the commit asked, on a line that is a number: a
 // stretch this can't read, joined to the next match's name, read
-// as a crate of that name and lost the two it held. So each row
-// here, with a match that reads after it, is no reading: a line
-// with no NUL, another commit's name, one this commit's only
-// begins, a line that is a word or nothing, and two files named
-// nearly as a manifest is.
+// as a crate of that name and lost the two it held. And one after
+// the last match that reads was dropped unread, where no NUL
+// follows it or only one does, so the matches before it vouched for
+// it. So each row here, with a match that reads after it or before
+// it, is no reading: a line with no NUL, another commit's name, one
+// this commit's only begins, a line that is a word or nothing, two
+// files named nearly as a manifest is, and a match cut short after
+// its name or in its line's number.
 #[test]
 fn a_match_that_names_no_manifest_at_the_commit_asked_is_no_reading() {
     let odd = [
@@ -351,16 +354,22 @@ fn a_match_that_names_no_manifest_at_the_commit_asked_is_no_reading() {
         "abc:a/Cargo.toml\x00\x00[package]\n",
         "abc:a/cargo.toml\x001\x00[package]\n",
         "abc:e/NotCargo.toml\x001\x00[package]\n",
+        "abc:a/Cargo.toml\x00",
+        "abc:a/Cargo.toml\x005",
     ];
+    let reads = "abc:b/Cargo.toml\x001\x00[package]\n";
     for odd in odd {
-        let said = format!("{odd}abc:b/Cargo.toml\x001\x00[package]\n");
-        let answered = Crates::answered("abc", Some(0), said.as_bytes(), b"");
-        let told = answered.err().unwrap_or_default();
-        assert!(
-            told.contains("crates at abc: ") && told.contains("is no manifest's at that commit"),
-            "a search whose match {odd:?} names no manifest at the commit asked was taken \
-             as read, or refused in words that don't say so: {told:?}"
-        );
+        for said in [format!("{odd}{reads}"), format!("{reads}{odd}")] {
+            let answered = Crates::answered("abc", Some(0), said.as_bytes(), b"");
+            let told = answered.err().unwrap_or_default();
+            assert!(
+                told.contains("crates at abc: ")
+                    && told.contains("is no manifest's at that commit"),
+                "a search that said {said:?}, whose match {odd:?} names no manifest at \
+                 the commit asked, was taken as read, or refused in words that don't say \
+                 so: {told:?}"
+            );
+        }
     }
 }
 
