@@ -266,7 +266,7 @@ impl Kept<'_> {
             }
             match there(name) {
                 Some(derivation) => format!("{derivation}^*"),
-                None => format!("{flake}#checks.{system}.{name}"),
+                None => from_the_flake(flake, self.commit, system, name),
             }
         };
         targets.iter().map(word).collect()
@@ -287,6 +287,21 @@ const NO_FILE: &str = "built from the flake, as no file is where their derivatio
 /// nobody asked of.
 fn is_a_file(path: &str) -> bool {
     fs::symlink_metadata(path).is_ok_and(|found| found.is_file())
+}
+
+/// The word that builds the check `name` of `flake` for `system` from
+/// the flake: at `commit`, where the tree was that commit when the run
+/// compared it. A flake's word reads the tree as it stands when Nix
+/// evaluates it, and a check built alone, or once more, is evaluated
+/// minutes to an hour after the comparison: pinned, what is built is
+/// what was compared, and every flake word of one build names one
+/// tree. A tree with changes no commit holds can only be built as it
+/// stands.
+fn from_the_flake(flake: &str, commit: Option<&str>, system: &str, name: &str) -> String {
+    match commit {
+        Some(commit) => format!("{flake}?rev={commit}#checks.{system}.{name}"),
+        None => format!("{flake}#checks.{system}.{name}"),
+    }
 }
 
 /// The line saying `what` of `checks`, `NAMED_AT_MOST` of them named
