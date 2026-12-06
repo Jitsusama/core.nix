@@ -503,6 +503,13 @@ fn read_realms(
         fallback,
     ));
     measures.push(spent_beside_landed(state_home, now));
+    let mesh = Mesh {
+        root: state_home.join("pi/agentic-harness.pi"),
+    };
+    measures.push(measures::to_see::in_a_row(
+        &measures::to_see::read(&mesh, now),
+        measures::ORCHESTRATOR,
+    ));
     measures.extend(spend_watch_measures());
     sessions
 }

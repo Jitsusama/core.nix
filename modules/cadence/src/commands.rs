@@ -13,12 +13,17 @@ pub fn help() -> Help {
     )
     .example("cadence axes", "the axes the machine is held to")
     .example("cadence axes speed", "one of them, stepped into")
+    .example(
+        "cadence landed",
+        "the last day's landings, and what each gave Joel to see",
+    )
     .subcommand(tick())
     .subcommand(day())
     .subcommand(units())
     .subcommand(axes())
     .subcommand(review())
     .subcommand(hour())
+    .subcommand(landed())
     .subcommand(owe())
     .exit(Exit::Usage, "it was asked wrongly")
     .exit(Exit::Failed, "its records couldn't be read or kept")
@@ -163,6 +168,23 @@ fn hour() -> Help {
         )
         .exit(Exit::Usage, "a flag it doesn't take, or one with no value")
         .exit(Exit::Failed, "the hour couldn't be read, kept or sent")
+}
+
+fn landed() -> Help {
+    Help::new(
+        "landed",
+        "what landed in the last day, and what each gave Joel to see",
+    )
+    .example(
+        "cadence landed",
+        "each change that gave him something, then each run that gave him none",
+    )
+    .example("cadence landed --format json", "the same, for a script")
+    .exit(Exit::Usage, "a word it doesn't take")
+    .exit(
+        Exit::Failed,
+        "the account's state couldn't be found, or the answer said",
+    )
 }
 
 fn owe() -> Help {
@@ -347,6 +369,7 @@ mod tests {
             (&["units", "--at", "soon"], "cadence units --help"),
             (&["axes", "speed", "again"], "cadence axes"),
             (&["review", "--watcher", "W"], "cadence review --help"),
+            (&["landed", "again"], "cadence landed --help"),
             (&["owe", "K", "--axis"], "cadence owe --help"),
             (&["owe", "--done"], "cadence owe --help"),
         ] {
