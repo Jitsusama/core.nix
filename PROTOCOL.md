@@ -1193,12 +1193,17 @@ The lines are:
     made both answers none such to an end that only reaches it. The
     record is read
     under this end's name, so the name must be more than its
-    hello's: its link came in by a key pinned to it. A link the
-    answering machine dialled proves an address and no name, so of
-    two rooms the one that dialled answers the other none yet, and
-    says so: between two rooms the larger name dials, so a room
-    with the smaller name is refused by one with a larger, until a
-    dialled line its maker told a room is taken for proof too.
+    hello's: its link came in by a key pinned to it, or the
+    answering machine dialled it by a line of its SSH file, which
+    on a room its maker told it. Between two rooms the larger name
+    dials, so the key alone left that room answering the other
+    none. Such a dial proves a place and no name: the record is
+    read under the name that line's far end first said, which the
+    line is held to after. So a room takes each machine its SSH
+    file names at its own word for its name: a room beside it that
+    says another's name there is answered the quests their maker
+    said that other was given and this room holds. A link neither
+    proved is refused, and says so.
     Nothing under or above such a quest is reached through
     it, a record the answering machine can't look at, or last kept
     with a fault, is no yes, and any other quest is refused in one
@@ -1430,7 +1435,18 @@ Three seams shape a link:
   More machines over SSH may be named in `--ssh-file PATH`, a
   destination a line as `--ssh` takes it, each dialled with the node's
   `--ssh-option`s and `--remote-command`, so machines beside each other
-  link to each other without the node starting again. It is read,
+  link to each other without the node starting again. The flag may be
+  given more than once, so each file may have a writer of its own. The
+  files are read in the order given, and a destination two of them
+  name is dialled once, for the one given first: give first the file
+  whose word is to stand, as a room gives the one written from its
+  maker's list before the one written from the ways it holds. A
+  destination a later file was dialled for stays that file's until it
+  names it no longer. Once the file a destination was dialled for
+  names it no longer its link ends, and the read after dials it afresh
+  for another file that names it. A file that isn't there, or can't be
+  read, is said once in the node's log and passed over until a read
+  finds it, and holds up no other file's links. Each is read,
   refused and taken out of as a `--vias-file` is (below), and a line
   starting `-` or holding a space is said once and never dialled, since
   SSH could read it as a flag of its own. A line's machine is held to
@@ -1821,7 +1837,18 @@ Three seams shape a link:
   holder, so no group send and no hold's count reaches it. A stub left
   with no address is still told, reached by its id. Any past 64 of one
   machine or 256 in all is left unsaid, said once in the node's log
-  with which cap. Those of machines that are no worker go first, so
+  with which cap. None is told of a machine the end told says it
+  links itself (`links`, Facts), which tells it of each session by
+  its own word, the nearer of the two: two rooms that link each other
+  heard of each other's sessions twice, from the room and from this
+  node. One told ends there as its machine is said, and is told again
+  once the end says it links that machine no longer. A machine with
+  more than 64 sessions here keeps its stubs all the same, since over
+  their own link the end may be told fewer of them than this node
+  tells it, and other ones. What an end says it links only ever
+  lessens what that end itself is told: no other link's stubs are
+  chosen by it, and nothing is told for it. Those of machines that
+  are no worker go first, so
   many rooms never crowd a laptop's lanes out of what a room is told:
   a laptop's new lane at a cap takes the place of another worker's,
   which the far end then sees end. Among each kind, those the link
@@ -3021,7 +3048,10 @@ which starts after the last judged and goes round, so of n to judge
 each is judged again within n / 4,096 of those looks, rounded up, ten
 looks apart. One that waits reads as it was last judged, and as
 reaching nothing where it never was, and the log says once a link how
-many wait. A link judges anew from its start, so where there are more
+many wait. A look that judged 4,096 took about a third of a second
+where it was measured, on an unoptimised build over a few hundred
+quests three deep, and the looks between judge none. A link judges
+anew from its start, so where there are more
 than 4,096 to judge, a link that opens again first says fewer than
 the last did, and the machine made keeps those alone until the rest
 are judged. What a worker is told so is ids and names alone, of quests
@@ -5833,6 +5863,19 @@ command still running then is killed), and writes the round to
 `reached.json` beside its sockets, where each end of a link on the
 machine reads it; a record older than 90 seconds says nothing, so a
 network is unknown rather than stale while no node probes.
+
+Its `links` names the machines that tell it their sessions themselves
+and are in reach of it now: each whose own word of a living session
+its store holds, but the machine told, 256 at most, in the order of
+their names, left out when there are none. Only a link's end says it,
+and only one whose node tells no stubs, as a worker's doesn't. It
+says its machine again at once as they move, as last measured, since
+the next minute's `Machine` would leave a minute in which the node
+that tells it stubs told it of a machine it links. The end hearing it
+bounds them: it keeps the first 256 that are a machine's name as a
+way's is, of letters, digits, `-`, `_` and `@`, with the machine's
+record, and drops the rest, saying so once in its log for as long as
+the link stands.
 
 `"Machines"` gives each other machine as its own end of a link last
 said it, about once a minute.
@@ -9202,12 +9245,11 @@ reaches and isn't served, the first 256 by id
 ([A Shared Quest](#a-shared-quest)). So this reads a quest the room
 was given whose files haven't come or can't be read, and a quest
 under one it was given, from the room that holds it. A machine that
-only reaches a quest holds none of it and is never asked. And between
-two rooms the one with the larger name dials, and a room answers one
-beside it only over a link that came in by that room's own key
-([A Link](#a-link), `Hypha`), so a room with the smaller name is
-refused by one with a larger until a dialled line its maker told a
-room is taken for proof too.
+only reaches a quest holds none of it and is never asked. A room
+answers one beside it over a link that came in by that room's own
+key, or one it dialled itself by a line of its SSH file
+([A Link](#a-link), `Hypha`), so of two rooms each answers the other,
+whichever of them dialled.
 
 A quest another machine answered says which:
 `{"Ok": {"Hypha": {"record", "from"}}}`, `from` the machine's name as
