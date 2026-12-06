@@ -424,10 +424,18 @@ fn unheld(paths: &[&str]) -> Result<BTreeSet<String>, String> {
 /// place of could never wait on a daemon. What it says isn't bounded:
 /// nix-store names only paths it was asked of.
 fn within(mut command: Command, limit: Duration) -> io::Result<Output> {
-    let mut child = command
+    let child = command
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
+    heard_within(child, limit)
+}
+
+/// What `child`, started with both it says piped, says and how it ends
+/// within `limit` of now. Apart from its start, so a case can begin the
+/// limit once its child is where the case wants it: a machine running a
+/// gate takes its own time to start one.
+fn heard_within(mut child: Child, limit: Duration) -> io::Result<Output> {
     // Each is read as it's written, so a child that says much never
     // waits on a full pipe while this waits on the child.
     let (stdout, stderr) = (whole(child.stdout.take()), whole(child.stderr.take()));

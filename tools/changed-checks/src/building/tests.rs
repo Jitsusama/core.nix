@@ -1,7 +1,22 @@
-use std::os::unix::process::ExitStatusExt;
+use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::process::ExitStatus;
 
 use super::*;
+
+/// The processes a child started in a group of its own, ended when this
+/// goes, so a case that fails leaves none of them running. A group
+/// keeps its number while any process in it lives, so the number names
+/// no other.
+struct Group(u32);
+
+impl Drop for Group {
+    fn drop(&mut self) {
+        let _ = Command::new("sh")
+            .args(["-c", "kill -- \"-$1\"", "sh", &self.0.to_string()])
+            .stderr(Stdio::null())
+            .status();
+    }
+}
 
 /// What a run of nix-store's that ended with `code`, having said these,
 /// is read as.
@@ -93,60 +108,72 @@ fn a_nix_store_that_ended_badly_is_a_store_that_couldnt_be_asked_and_says_why() 
 // the place of could never wait on a daemon.
 #[test]
 fn a_nix_store_that_doesnt_answer_in_time_is_ended_and_wasnt_asked() {
-    let folder = env::temp_dir().join(format!("changed-checks-within-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&folder);
-    std::fs::create_dir_all(&folder).expect("a folder");
-    let said_in = |file: &str| {
-        std::fs::read_to_string(folder.join(file))
-            .expect("the child said which process")
-            .trim()
-            .to_owned()
-    };
     // Whether a process is still there, running or ended and not reaped.
-    let there = |process: &str| {
-        Command::new("kill")
-            .args(["-0", process])
+    // The shell's own `kill` asks, so no program need be on the path,
+    // and a shell that couldn't be run fails the case.
+    let there = |process: u32| {
+        Command::new("sh")
+            .args(["-c", "kill -0 \"$1\"", "sh", &process.to_string()])
             .stderr(Stdio::null())
             .status()
-            .is_ok_and(|ended| ended.success())
+            .expect("sh runs")
+            .success()
     };
-    // The child sleeps a minute where the wait is a fifth of a second,
-    // so a loaded machine has most of a minute to tell the two apart.
-    // Each child is 0.3 s in starting, as one is on a machine running a
-    // gate beside the tests: what the case shows can't hang on a child
-    // doing anything inside the wait.
-    let mut slow = Command::new("sh");
-    slow.args(["-c", "sleep 0.3; echo $$ > slow; exec sleep 60"])
-        .current_dir(&folder);
+    assert!(
+        there(std::process::id()),
+        "a process that is there wasn't seen, so one that is gone can't be told"
+    );
+    let started = |script: &str| {
+        Command::new("sh")
+            .args(["-c", script])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .process_group(0)
+            .spawn()
+            .expect("sh runs")
+    };
+    // The child need do nothing within the wait: which process it is
+    // is known from its start, and it sleeps a minute where the wait is
+    // a fifth of a second, so a loaded machine has most of a minute to
+    // tell the two apart.
+    let slow = started("exec sleep 60");
+    let process = slow.id();
     let began = Instant::now();
-    let unanswered = answered(within(slow, Duration::from_millis(200)));
+    let unanswered = answered(heard_within(slow, Duration::from_millis(200)));
     assert_eq!(
         unanswered,
         Err("nix-store didn't answer within 0.2 s".to_owned()),
         "a nix-store that didn't answer in time was read otherwise"
     );
     assert!(
-        !there(&said_in("slow")),
+        !there(process),
         "a nix-store that didn't answer in time was left running, or ended and not reaped"
-    );
-    // One that ended while a child of its own holds what it says open,
-    // as an ssh an ssh store starts would: it answered nothing that can
-    // be read to its end, and isn't said not to have ended.
-    let mut held = Command::new("sh");
-    held.args(["-c", "sleep 0.3; sleep 60 & echo $! > held; exit 0"])
-        .current_dir(&folder);
-    let unread = answered(within(held, Duration::from_millis(200)));
-    assert_eq!(
-        unread,
-        Err("nix-store ended, but what it started held what it said open past 0.2 s".to_owned()),
-        "a nix-store whose own child held its pipes was read otherwise"
     );
     assert!(
         began.elapsed() < Duration::from_secs(20),
         "a nix-store that didn't answer was waited on past its time"
     );
-    let _ = Command::new("kill").arg(said_in("held")).status();
-    std::fs::remove_dir_all(&folder).expect("removed");
+    // One that ended while a child of its own holds what it says open,
+    // as an ssh an ssh store starts would: it answered nothing that can
+    // be read to its end, and isn't said not to have ended. It is 0.3 s
+    // in starting, longer than the wait, as a shell is on a machine
+    // running a gate beside the tests: the wait begins once it has
+    // ended, however long that took.
+    let mut held = started("sleep 0.3; sleep 600 & exit 0");
+    let its_own = Group(held.id());
+    let by = Instant::now() + Duration::from_secs(30);
+    while held.try_wait().expect("waited on").is_none() {
+        assert!(Instant::now() < by, "a shell didn't end within 30 s");
+        thread::sleep(Duration::from_millis(10));
+    }
+    let unread = answered(heard_within(held, Duration::from_millis(200)));
+    assert_eq!(
+        unread,
+        Err("nix-store ended, but what it started held what it said open past 0.2 s".to_owned()),
+        "a nix-store whose own child held its pipes was read otherwise"
+    );
+    drop(its_own);
     // One that answers in time is heard whole, however much it says.
     let mut wordy = Command::new("sh");
     wordy.args([
