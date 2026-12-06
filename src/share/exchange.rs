@@ -25627,20 +25627,28 @@ mod tests {
     #[test]
     fn a_record_that_names_a_machine_speaks_against_an_end_of_an_unfit_name() {
         let skiff = Machine::new("skiff");
-        for unfit in ["tern_2", "@tern", "-tern"] {
+        for unfit in ["tern_2", "@tern", "-tern", "tern.example"] {
             assert!(
                 !sibling_name(unfit),
                 "{unfit} is no name a machine is kept by"
             );
             let unkept = skiff.places.made_by(unfit, true);
+            let refused =
+                (unkept.as_ref()).is_err_and(|why| why.kind() == io::ErrorKind::InvalidInput);
             assert!(
-                unkept.is_err() && !skiff.places.state.join(MADE_BY).exists(),
+                refused && !skiff.places.state.join(MADE_BY).exists(),
                 "{unfit}: where no record names a machine it is kept as none: {unkept:?}"
             );
         }
         fs::create_dir_all(&skiff.places.state).expect("its state");
         fs::write(skiff.places.state.join(MADE_BY), "kestrel").expect("its maker kept");
-        for (unfit, proven) in [("tern_2", false), ("@tern", true), ("-tern", false)] {
+        let unfit = [
+            ("tern_2", false),
+            ("@tern", true),
+            ("-tern", false),
+            ("tern.example", true),
+        ];
+        for (unfit, proven) in unfit {
             assert_eq!(
                 skiff.places.made_by(unfit, proven).ok(),
                 Some(Maker::Another("kestrel".to_owned())),

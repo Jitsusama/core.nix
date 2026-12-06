@@ -30752,10 +30752,12 @@ mod tests {
             said.len() == 1 && said[0].starts_with("tern says"),
             "and the log says once that its word is taken as unsaid: {said:?}"
         );
-        // The machine spoken against is told nothing, so this line
-        // is where a hand learns how a wrong record is mended.
+        // Over a link tern dialled the line goes back to tern's
+        // log, so it names the machine whose record it is, and the
+        // mend that leaves no first word to be raced for.
         assert!(
-            said[0].contains("removing `made-by`") && said[0].contains("node stopped"),
+            said[0].contains("its maker's name to `made-by` in skiff's state")
+                && said[0].contains("node stopped"),
             "and how a record that names the wrong machine is mended: {said:?}"
         );
     }
@@ -30973,12 +30975,19 @@ mod tests {
     }
 
     // The pin beside it: a record that comes to name the end itself,
-    // or one that can't be read, speaks against no end, so its link
+    // one that can't be read, and one that holds no machine's name,
+    // empty or a hand's slip, speak against no end, so its link
     // stands as it did.
     #[tokio::test(start_paused = true)]
     async fn a_link_whose_word_stood_stands_while_no_record_names_another() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        for leg in ["named", "unread"] {
+        let legs = [
+            ("named", Some("tern")),
+            ("unread", None),
+            ("empty", Some("")),
+            ("misnamed", Some("kestrel.example\n")),
+        ];
+        for (leg, holds) in legs {
             let kept = dir.path().join(leg);
             let (mut lines, mut far, mut ended) =
                 skiff_kept_by(&Memory::default(), &kept, &declares(true), (None, false));
@@ -30991,9 +31000,9 @@ mod tests {
                 "{leg}: tern's word stands as the link opens: {refused:?}"
             );
             let record = kept.join("state").join("made-by");
-            if leg == "named" {
+            if let Some(holds) = holds {
                 std::fs::create_dir_all(kept.join("state")).expect("its state");
-                std::fs::write(&record, "tern").expect("the record written since");
+                std::fs::write(&record, holds).expect("the record written since");
             } else {
                 std::fs::create_dir_all(&record).expect("no record to read");
             }
