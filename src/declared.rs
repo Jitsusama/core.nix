@@ -21,6 +21,16 @@ use serde::{Deserialize, Serialize};
 use crate::hold::start::Kit;
 use crate::placement::Need;
 
+/// Whether a machine is kept: never software's to drain or stop.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Kept {
+    /// It isn't, as one that says nothing of it.
+    #[default]
+    No,
+    /// It is.
+    Yes,
+}
+
 /// What a machine's configuration says of it. Tests alone have a
 /// default, declaring nothing at all: no reach, no taints, no fence,
 /// which as a real machine's word would read as looser ground.
@@ -87,6 +97,9 @@ pub struct Declared {
     /// none, and one of the person's own machines takes them either way.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub takes_carries: bool,
+    /// Whether it is kept: never software's to drain or stop.
+    #[serde(skip)]
+    pub kept: Kept,
     /// The basin it is one of, as each cell a basin makes says it, so a
     /// map can draw the basin once rather than every cell in it; none
     /// where it is no basin's, or says it in any shape but a name. It is
@@ -1691,6 +1704,7 @@ mod tests {
             Some(Declared {
                 pi_fences_itself: false,
                 takes_carries: false,
+                kept: Kept::No,
                 reach: vec!["home".to_owned(), "internet".to_owned()],
                 probes: BTreeMap::new(),
                 outlives: vec![Outlives::WindowClose, Outlives::NodeRestart],
@@ -1722,6 +1736,7 @@ mod tests {
         let lasting = Declared {
             pi_fences_itself: false,
             takes_carries: false,
+            kept: Kept::No,
             reach: vec!["home".to_owned(), "internet".to_owned()],
             probes: BTreeMap::new(),
             outlives: Vec::new(),
@@ -2528,6 +2543,45 @@ mod tests {
             assert!(
                 spoiled.costs_money && spoiled.reach == ["internet"],
                 "{misshapen} leaves the rest of the declaration standing"
+            );
+        }
+    }
+
+    // Whatever packs the machines that cost money drains the emptiest,
+    // and no machine could say it must stay: the one a realm's builds
+    // are signed on, or one holding work no other machine can take.
+    #[test]
+    fn a_machine_declares_itself_kept_and_one_saying_nothing_isnt() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        let written = |kept: &str| {
+            let said = format!(
+                r#"{{"reach": [], "outlives": [], "costs_money": true, "taints": []{kept}}}"#
+            );
+            fs::write(&file, said).expect("written");
+            read(&file).expect("it reads")
+        };
+        let kept = written(r#", "kept": true"#);
+        assert_eq!(kept.kept, Kept::Yes, "a machine that says it is kept is");
+        assert_eq!(
+            serde_json::to_value(&kept).expect("it says itself")["kept"],
+            true,
+            "and says so again when the declaration is written out"
+        );
+        for unsaid in ["", r#", "kept": false"#, r#", "kept": null"#] {
+            let declared = written(unsaid);
+            let said = serde_json::to_value(&declared).expect("it says itself");
+            assert_eq!(
+                (declared.kept, said.get("kept")),
+                (Kept::No, None),
+                "one that says nothing, or that it isn't, isn't, and says nothing of it"
+            );
+        }
+        for misshapen in [r#", "kept": "for good""#, r#", "kept": {"until": 4}"#] {
+            assert_eq!(
+                written(misshapen).kept,
+                Kept::Yes,
+                "a word in a shape this build doesn't read keeps it no less"
             );
         }
     }

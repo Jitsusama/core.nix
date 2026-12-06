@@ -468,6 +468,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use crate::balance::{HELD_FROM, Reading, WINDOW, Watch, follow, read};
+    use crate::declared::Kept;
     use crate::facts::{self, Machine, Readiness, Sources};
     use crate::record::Session;
     use crate::room::{Cores, InHand, Pressure, Room, Takes};
@@ -915,6 +916,56 @@ mod tests {
         line["pack"] = json!("packed");
         let kept: Reading = serde_json::from_value(line).expect("the line still reads");
         assert_eq!(kept.pack, None, "as does a part in another shape");
+    }
+
+    // Nothing could say a machine must stay, so the emptiest was the
+    // one to go whatever it was: the machine a realm's builds are
+    // signed on as soon as any other.
+    #[test]
+    fn a_machine_declared_kept_is_never_the_one_to_go() {
+        let keeping = |kept: &[&str]| {
+            let mut machines = packing_without("skiff");
+            for machine in &mut machines {
+                let declared = machine.declared.as_mut().expect("what it declares");
+                if kept.contains(&machine.name.as_str()) {
+                    declared.kept = Kept::Yes;
+                }
+            }
+            let pack = pack(&machines);
+            (pack["emptiest"]["machine"].clone(), pack["verdict"].clone())
+        };
+        assert_eq!(
+            keeping(&[]),
+            (json!("skiff"), json!("one_fewer")),
+            "with none kept the emptiest is the one to go"
+        );
+        assert_eq!(
+            keeping(&["skiff"]),
+            (json!("osprey"), json!("one_fewer")),
+            "a kept machine is passed over for the emptiest of the rest"
+        );
+        assert_eq!(
+            keeping(&["osprey", "skiff", "tern"]),
+            (Value::Null, json!("as_is")),
+            "with all of them kept none may go, so they stay as they are"
+        );
+        // Kept, it is still weighed: its work and its room count.
+        let mut machines = packing_without("skiff");
+        machines[1].declared.as_mut().expect("declared").kept = Kept::Yes;
+        let (kept, free) = (pack(&machines), pack(&packing_without("skiff")));
+        assert_eq!(
+            (
+                kept["machines"].clone(),
+                kept["cores"].clone(),
+                kept["weighed"].clone()
+            ),
+            (
+                free["machines"].clone(),
+                free["cores"].clone(),
+                free["weighed"].clone()
+            ),
+            "and a kept machine is weighed as any other"
+        );
     }
 
     #[test]
