@@ -1537,10 +1537,7 @@ async fn run_paced(
         {
             Some(Asking::Kept(asks, _)) => {
                 let asks = asks.clone();
-                exchange.linked_by(Box::new(move || {
-                    let reached = asks.reached().into_iter();
-                    reached.filter(|machine| asks.keeps(machine)).collect()
-                }))
+                exchange.linked_by(Box::new(move || asks.kept().into_iter().collect()))
             }
             _ => exchange,
         };
