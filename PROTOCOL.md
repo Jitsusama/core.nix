@@ -8172,10 +8172,11 @@ person, where its link's key proved the other end the machine that
 made this one and that machine's node said it checked the person
 asked. No end says it yet and no node reads it, so such a carry is
 refused there still; one written without it reads as before, by a
-node built before it too.
-It is a flag on the node's command line rather than a word declared,
-since a file can fail to be read, and its node says it to its realm
-as its machine's `attended`. A
+node built before it too, and such a node reads one that says it as
+one that doesn't.
+That a node is unattended is a flag on its command line rather than
+a word declared, since a file can fail to be read, and its node says
+it to its realm as its machine's `attended`. A
 `by` the request says only makes it stricter, and an agent runs
 fenced at least. An agent's run goes only where an ordered carry could
 land it (A Carry an Orchestrator Orders): placement is offered only

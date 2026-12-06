@@ -145,10 +145,12 @@ pub enum Request {
         /// Whether the end of a link says it for the person, as the
         /// tell of a carry that end runs: the link's key proved the
         /// other end the machine that made this one, and that
-        /// machine's node said it checked the person asked. A link's
-        /// end alone says it, and it is to be believed of no other
-        /// asker. Left out when not, so a node built before it reads
-        /// the steer as before.
+        /// machine's node said it checked the person asked. Only a
+        /// link's end is to say it, and a node is to believe it only
+        /// of an asker that speaks for a link, reading it here and
+        /// never in what `steer` holds; no node believes it yet. Left
+        /// out when not, so a node built before it reads the steer as
+        /// before, and one that says it as one that doesn't.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         proven: bool,
     },
@@ -1278,7 +1280,9 @@ mod tests {
     // KP0L6A's 45a01eb2, 6 December 2026: a carry the machine that
     // made a room asks of it for the person was refused by the room's
     // node, where no person works, before any session was told, since
-    // nothing said what the link's end had proved of who asked.
+    // nothing said what the link's end had proved of who asked. This
+    // holds the word's shape alone: the refusal stands until an end
+    // says the word and a node reads it.
     #[test]
     fn a_steer_and_a_carrys_takes_say_a_link_proved_them_only_where_one_did() {
         let steer = |proven| Request::Steer {
