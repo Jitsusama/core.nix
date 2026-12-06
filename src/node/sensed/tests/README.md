@@ -18,4 +18,9 @@ a module of `tests.rs` that shares its helpers:
   minute a cell, to no more cells than a cell brings ties, saying who,
   when and how many; a feeding leaves its hour and its day as a
   message does, and what a receptor found shows among the node's ties
-  and in no network woven of them.
+  and in no network woven of them. Past its most, a cell newly fed
+  takes the place only of one an hour unfed; a feeding counted by a
+  clock since set back is taken as of now; a cell is named as its
+  ties of talk name it, whichever address it senses by, and one no
+  tie could name is tied to nothing; and what a room's lanes said was
+  found says whose word it is.

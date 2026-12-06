@@ -1,9 +1,12 @@
 //! The ties a find makes: a receptor tied to each cell a record of
 //! whose its find moved, once a find and at most once a minute a
 //! cell, saying who, when and how many and nothing of what was found;
-//! a feeding leaving its hour and its day as a message does; and what
-//! a receptor found showing among the node's ties and in no network
-//! woven of them.
+//! a feeding leaving its hour and its day as a message does; a
+//! receptor that holds all the cells it may tying a new one only in
+//! the place of one an hour unfed; a clock set back; and what a
+//! receptor found, by the person's reader or a room's lanes, showing
+//! among the node's ties under the name each cell's ties go by and in
+//! no network woven of them.
 
 use super::*;
 use crate::node::sensed::tied::Tied;
@@ -128,6 +131,13 @@ fn a_receptor_that_finds_often_adds_one_a_minute_to_a_cells_tie() {
         (&json!(3), &json!(2)),
         "the receptor's own record counts what it fed every cell, and its ties"
     );
+    let later = said(&tied, NOW + HOUR);
+    let own = &later["tie:receptor:slack@harbour"];
+    assert_eq!(
+        (&own["hour"], &own["today"], &own["heard"]),
+        (&json!(2), &json!(3), &json!(NOW + MINUTE)),
+        "its hour holds each cell's feedings of the hour, and it is heard at the last of any"
+    );
     assert!(
         tied.fed("vault", ["AAAAAA"], NOW + MINUTE),
         "another source's receptor counts by its own minute too"
@@ -195,10 +205,17 @@ fn a_receptor_is_tied_to_no_more_cells_than_a_cell_brings_ties() {
     let most = crate::carry::cell::TIES_MOST;
     let tied = Tied::default();
     let names: Vec<String> = (0..most + 2).map(|one| format!("CELL{one:03}")).collect();
-    for (at, name) in names.iter().enumerate() {
-        let now = NOW + i64::try_from(at).expect("a few cells");
-        assert!(tied.fed("slack", [name.as_str()], now), "{name} is fed");
-    }
+    let all = || names.iter().map(String::as_str);
+    assert!(tied.fed("slack", all(), NOW), "a find feeds them all");
+    assert!(
+        !tied.fed("slack", all(), NOW + 1000),
+        "a second later the cells held are within their minute, and the two that found no \
+         place count nothing either"
+    );
+    assert!(
+        tied.fed("slack", all(), NOW + MINUTE),
+        "a minute on the cells held count again"
+    );
     let records = said(&tied, NOW + MINUTE);
     let pairs: Vec<&String> = records.keys().filter(|key| key.contains('~')).collect();
     assert_eq!(
@@ -206,23 +223,146 @@ fn a_receptor_is_tied_to_no_more_cells_than_a_cell_brings_ties() {
         most,
         "the most a receptor is tied to: {pairs:?}"
     );
+    let tie = |cell: usize| format!("tie:CELL{cell:03}~receptor:slack@harbour");
+    assert_eq!(
+        (
+            &records[&tie(0)]["today"],
+            &records[&tie(most - 1)]["today"]
+        ),
+        (&json!([0, 2]), &json!([0, 2])),
+        "each cell held keeps its count, the first by name as the last"
+    );
     assert!(
-        !records.contains_key("tie:CELL000~receptor:slack@harbour")
-            && !records.contains_key("tie:CELL001~receptor:slack@harbour"),
-        "the two fed longest ago are let go"
+        !records.contains_key(&tie(most)) && !records.contains_key(&tie(most + 1)),
+        "the two a full receptor had no place for are tied to nothing"
+    );
+    let own = &records["tie:receptor:slack@harbour"];
+    assert_eq!(
+        (&own["ties"], &own["today"]),
+        (&json!(most), &json!(2 * most)),
+        "and the receptor's own record counts the cells it is tied to"
+    );
+}
+
+#[test]
+fn a_cell_newly_fed_takes_the_place_of_the_one_fed_longest_ago_once_that_is_an_hour_unfed() {
+    let most = crate::carry::cell::TIES_MOST;
+    let tied = Tied::default();
+    let names: Vec<String> = (0..most).map(|one| format!("CELL{one:03}")).collect();
+    assert!(
+        tied.fed("slack", names.iter().map(String::as_str), NOW),
+        "as many cells as a receptor holds are fed"
+    );
+    assert!(
+        tied.fed("slack", ["CELL000"], NOW + 30 * MINUTE),
+        "and the first by name again, half an hour on"
+    );
+    assert!(
+        !tied.fed("slack", ["FRESH1"], NOW + HOUR - 1),
+        "while every cell held was fed within the hour, a new one has no place"
+    );
+    assert!(
+        tied.fed("slack", ["FRESH1", "FRESH2"], NOW + HOUR),
+        "once some went an hour unfed, new ones take their places"
+    );
+    let records = said(&tied, NOW + HOUR);
+    let tie = |cell: &str| format!("tie:{cell}~receptor:slack@harbour");
+    let held = |cell: &str| records.contains_key(&tie(cell));
+    assert_eq!(
+        (
+            held("CELL000"),
+            held("CELL001"),
+            held("CELL002"),
+            held("CELL003")
+        ),
+        (true, false, false, true),
+        "the places taken are of those fed longest ago, the first by name of them, and never \
+         of one fed since: {:?}",
+        records.keys()
     );
     assert_eq!(
-        records["tie:receptor:slack@harbour"]["ties"],
-        json!(most),
-        "and the receptor's own record counts those it keeps"
+        (
+            &records[&tie("CELL000")]["today"],
+            &records[&tie("FRESH2")]["today"]
+        ),
+        (&json!([0, 2]), &json!([0, 1])),
+        "a cell that kept its place keeps its count, and a new one starts its own"
+    );
+    let own = &records["tie:receptor:slack@harbour"];
+    assert_eq!(
+        (&own["ties"], &own["hour"], &own["today"], &own["heard"]),
+        (
+            &json!(most),
+            &json!(3),
+            &json!(most + 1),
+            &json!(NOW + HOUR)
+        ),
+        "the receptor's own record is of the cells it is tied to now"
+    );
+    assert!(
+        tied.fed("slack", ["CELL001"], NOW + HOUR + 1000),
+        "a cell let go and fed again takes a place as a new one does"
+    );
+    let records = said(&tied, NOW + HOUR + 1000);
+    assert_eq!(
+        (
+            &records[&tie("CELL001")]["today"],
+            records.contains_key(&tie("CELL003"))
+        ),
+        (&json!([0, 1]), false),
+        "afresh, in the place of the next an hour unfed"
+    );
+}
+
+#[test]
+fn a_feeding_counted_by_a_clock_since_set_back_is_taken_as_of_now() {
+    let tied = Tied::default();
+    assert!(tied.fed("slack", ["AAAAAA"], NOW), "fed once");
+    assert!(
+        tied.fed("slack", ["AAAAAA"], NOW + 2 * HOUR),
+        "and again by a clock two hours ahead"
+    );
+    let back = NOW + 10 * MINUTE;
+    assert!(
+        !tied.fed("slack", ["AAAAAA"], back),
+        "set back, the clock finds the cell fed just now"
+    );
+    let tie = "tie:AAAAAA~receptor:slack@harbour";
+    let records = said(&tied, back);
+    assert_eq!(
+        (
+            &records[tie]["hour"],
+            &records[tie]["today"],
+            &records[tie]["heard"]
+        ),
+        (&json!([0, 2]), &json!([0, 2]), &json!(back)),
+        "both feedings stand, and the tie is never heard ahead of now"
+    );
+    assert!(
+        tied.fed("slack", ["AAAAAA"], back + MINUTE),
+        "a minute on it counts again, not two hours on"
+    );
+    assert_eq!(
+        said(&tied, back + DAY)[tie]["today"],
+        json!([0, 1]),
+        "and what was counted ahead leaves its day as from when the clock was set back"
     );
 }
 
 #[test]
 fn a_name_no_tie_could_hold_at_an_end_is_tied_to_nothing() {
     let tied = Tied::default();
+    let long = "L".repeat(33);
+    let unnamed = [
+        "AAAAAA~BBBBBB",
+        "",
+        "aaaaaa",
+        "{BRACE",
+        "N\u{c9}E",
+        long.as_str(),
+    ];
     assert!(
-        tied.fed("slack", ["AAAAAA~BBBBBB", "", "CCCCCC"], NOW),
+        tied.fed("slack", unnamed.into_iter().chain(["CCCCCC"]), NOW),
         "the find still counts for the cell a tie can name"
     );
     let records = said(&tied, NOW);
@@ -233,11 +373,17 @@ fn a_name_no_tie_could_hold_at_an_end_is_tied_to_nothing() {
             "tie:CCCCCC~receptor:slack@harbour",
             "tie:receptor:slack@harbour"
         ],
-        "a name holding what joins a tie's ends, or none, is passed over"
+        "a name holding what joins a tie's ends, none, one not in capitals, one that would \
+         sort after the receptor's end and one past a name's length are passed over"
     );
     assert!(
-        !tied.fed("slack", ["AAAAAA~BBBBBB", ""], NOW + MINUTE),
+        !tied.fed("slack", unnamed, NOW + MINUTE),
         "and a find that names no other counts nothing"
+    );
+    assert_eq!(
+        tied.records("har~bour", NOW).len(),
+        0,
+        "nor has a machine whose name holds what joins the ends a receptor's end"
     );
 }
 
@@ -246,7 +392,11 @@ async fn what_a_receptor_found_shows_among_the_nodes_ties_and_in_no_network() {
     let dir = tempfile::tempdir().expect("a folder");
     let mut shared = node(dir.path());
     shared.client = i32::try_from(std::process::id()).ok();
-    shared.sensing.tray.stand(&one(&[TERN]), 1_000);
+    let sensing = cells(&[
+        ("aaaaaa", cell("AAAAAA", &[TERN])),
+        ("bbbbbb", cell("BBBBBB", &[TERN])),
+    ]);
+    shared.sensing.tray.stand(&sensing, 1_000);
     runs_as(dir.path(), "reader");
     let mut watching = shared.said.ties.subscribe();
     watching.borrow_and_update();
@@ -260,16 +410,31 @@ async fn what_a_receptor_found_shows_among_the_nodes_ties_and_in_no_network() {
     let ties = shared.tie_records();
     let fed = ties.get(tie).map(crate::daemon::Record::value);
     assert_eq!(
-        fed.map(|fed| (fed["today"].clone(), fed["intents"].clone())),
-        Some((json!([0, 1]), json!(["sense"]))),
-        "the node's ties say this machine's receptor of changes fed the cell: {:?}",
+        fed.map(|fed| (
+            fed["today"].clone(),
+            fed["intents"].clone(),
+            fed["by"].clone()
+        )),
+        Some((json!([0, 1]), json!(["sense"]), Value::Null)),
+        "the node's ties say this machine's receptor of changes fed the cell, as the \
+         person's own reader's word: {:?}",
         ties.keys()
     );
     assert_eq!(
         ties.get("tie:receptor:changes@skiff")
             .map(|own| own.value()["ties"].clone()),
-        Some(json!(1)),
-        "and the receptor's own count of it"
+        Some(json!(2)),
+        "and the receptor's own count of the two cells it fed"
+    );
+    assert!(
+        !ties.contains_key("tie:AAAAAA") && !ties.contains_key("tie:BBBBBB"),
+        "a cell's own record of its talk counts none of it: {:?}",
+        ties.keys()
+    );
+    assert_eq!(
+        shared.woven_records().len(),
+        0,
+        "and two cells one source feeds are woven into no network by it"
     );
     assert!(
         watching.has_changed().unwrap_or(false),
@@ -291,5 +456,90 @@ async fn what_a_receptor_found_shows_among_the_nodes_ties_and_in_no_network() {
     assert!(
         !watching.has_changed().unwrap_or(true),
         "so nothing is fed and no watcher is told"
+    );
+}
+
+#[tokio::test]
+async fn what_a_rooms_lanes_say_was_found_ties_too_and_says_whose_word_it_is() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = node(dir.path());
+    shared.sensing.tray.stand(&one(&[TERN]), 1_000);
+    let lines = vec![line(12, json!({"draft": "no"}))];
+    let taken = shared.lanes_found("changes".to_owned(), lines).await;
+    assert!(
+        matches!(taken, Ok(Response::Found { moved: 1, .. })),
+        "the lanes' find is taken: {taken:?}"
+    );
+    let ties = shared.tie_records();
+    let said = |key: &str| ties.get(key).map(crate::daemon::Record::value);
+    let tie = said("tie:AAAAAA~receptor:changes@skiff");
+    assert_eq!(
+        tie.map(|tie| (tie["today"].clone(), tie["by"].clone())),
+        Some((json!([0, 1]), json!("worker"))),
+        "the receptor is tied to the cell, by the lanes' account's word: {:?}",
+        ties.keys()
+    );
+    let own = said("tie:receptor:changes@skiff");
+    assert_eq!(
+        own.map(|own| (own["ties"].clone(), own["by"].clone())),
+        Some((json!(1), json!("worker"))),
+        "and so is the receptor's own record"
+    );
+}
+
+#[tokio::test]
+async fn a_cell_fed_is_named_as_its_ties_name_it_whichever_address_it_senses_by() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let mut shared = node(dir.path());
+    shared.client = i32::try_from(std::process::id()).ok();
+    let session: crate::record::Session = serde_json::from_value(json!({
+        "id": "019a0000-0000-7000-8000-00004c3144b7",
+        "address": "HNP07B",
+        "machine": "skiff",
+        "groups": [],
+        "state": "busy",
+        "at": "2026-12-05T20:00:00Z",
+        "presence": {"addresses": ["HNP07B", "4c3144b7"]},
+    }))
+    .expect("a session");
+    shared.lock().state.set_sessions(vec![session]);
+    // One cell under two of its addresses, and one no session is of,
+    // each saying its address as it likes.
+    let sensing = cells(&[
+        ("one", cell("4c3144b7", &[TERN])),
+        ("two", cell("hnp07b", &[TERN])),
+        ("three", cell("bbbbbb", &[TERN])),
+    ]);
+    shared.sensing.tray.stand(&sensing, 1_000);
+    runs_as(dir.path(), "reader");
+    let lines = vec![line(12, json!({"draft": "no"}))];
+    let taken = shared.found("changes".to_owned(), lines).await;
+    assert!(
+        matches!(taken, Ok(Response::Found { moved: 1, .. })),
+        "the reader's find is taken: {taken:?}"
+    );
+    let ties = shared.tie_records();
+    let said: BTreeMap<&str, Value> = ties
+        .iter()
+        .filter(|(key, _)| key.contains("receptor:"))
+        .map(|(key, record)| {
+            let record = record.value();
+            let counted = if key.contains('~') {
+                record["today"].clone()
+            } else {
+                json!([record["today"], record["ties"]])
+            };
+            (key.as_str(), counted)
+        })
+        .collect();
+    assert_eq!(
+        said,
+        BTreeMap::from([
+            ("tie:BBBBBB~receptor:changes@skiff", json!([0, 1])),
+            ("tie:HNP07B~receptor:changes@skiff", json!([0, 2])),
+            ("tie:receptor:changes@skiff", json!([3, 2])),
+        ]),
+        "a cell is named in capitals, a session's by its own address whichever it senses \
+         by, its feedings under each together"
     );
 }
