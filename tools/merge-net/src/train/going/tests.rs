@@ -6,7 +6,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::super::manager::stand_ins::{REFUSED, StandIns, fenced, nothing};
-use super::super::{Rider, board, fell, rider_at};
+use super::super::tests::aboard;
+use super::super::{fell, rider_at};
 use super::*;
 
 /// A state folder of a case's own, gone when this goes.
@@ -389,18 +390,6 @@ fn another_trains_folder_is_said_on_cleaned_and_cut_short() {
         said.contains("started in /a[31m/folder/xxx") && !said.contains(&"x".repeat(301)),
         "another unit's folder was said on as it was written: {said}"
     );
-}
-
-/// A rider at `head` put aboard the train under `root`.
-fn aboard(root: &Path, head: &str) {
-    let rider = Rider {
-        head: head.to_owned(),
-        branch: format!("jitsusama/{head}"),
-        at: 1,
-        shares: false,
-        tell: None,
-    };
-    board(root, &rider).unwrap();
 }
 
 // A manager that gave no answer said nothing of the train, so a rider

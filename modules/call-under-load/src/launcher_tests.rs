@@ -348,6 +348,22 @@ const UNTOLD: &[(&str, &[f64], usize)] = &[
         &[40.0],
         0,
     ),
+    // Shut by a pick whose closing was its longest stall, with the
+    // stall his key sat behind kept apart, after what was its own.
+    (
+        "388 ms from the ask, its longest stall 160 ms, 228 ms in: the drawer 150, closed \
+         first; not usable before 212 ms, after a stall of 140 ms begun 72 ms in, picked 220 \
+         ms in",
+        &[212.0],
+        0,
+    ),
+    // The same with no pick, asked again.
+    (
+        "388 ms from the ask, its longest stall 160 ms, 228 ms in: the drawer 150; not usable \
+         before 212 ms, after a stall of 140 ms begun 72 ms in, asked again",
+        &[212.0],
+        0,
+    ),
     // Asked again before any tick of its own.
     (
         "48 ms from the ask, its longest stall 0 ms; asked again",
@@ -539,6 +555,42 @@ const UNTOLD: &[(&str, &[f64], usize)] = &[
     (
         "61 ms from the chord, its longest stall 0 ms; picked 50 ms in, not usable before \
          40 ms",
+        &[],
+        1,
+    ),
+    // The stall his key sat behind after his pick, said twice, and
+    // worded otherwise. First with no time ahead of it: none of the
+    // three that open the part stands there, so it reads as closing
+    // words, and the line is refused as one that names a stall and says
+    // no time.
+    (
+        "388 ms from the ask, its longest stall 160 ms, 228 ms in: x, closed first; after a \
+         stall of 140 ms begun 72 ms in, picked 220 ms in",
+        &[],
+        1,
+    ),
+    (
+        "388 ms from the ask, its longest stall 160 ms, 228 ms in: x, closed first; not \
+         usable before 212 ms, picked 220 ms in, after a stall of 140 ms begun 72 ms in",
+        &[],
+        1,
+    ),
+    (
+        "388 ms from the ask, its longest stall 160 ms, 228 ms in: x, closed first; not \
+         usable before 212 ms, after a stall of 140 ms begun 72 ms in, after a stall of 140 \
+         ms begun 72 ms in",
+        &[],
+        1,
+    ),
+    (
+        "388 ms from the ask, its longest stall 160 ms, 228 ms in: x, closed first; not \
+         usable before 212 ms, after a stall of 140 ms begun 72 ms into it",
+        &[],
+        1,
+    ),
+    (
+        "388 ms from the ask, its longest stall 160 ms, 228 ms in: x, closed first; not \
+         usable before 212 ms, after a stall of 140 ms from 72 ms in",
         &[],
         1,
     ),

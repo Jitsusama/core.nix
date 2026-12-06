@@ -599,19 +599,7 @@ fn status() -> ExitCode {
 
 /// The paths renamed or deleted from `base` to `head`, by their old names.
 fn gone(base: &str, head: &str) -> Result<Vec<String>, String> {
-    let said = git(&[
-        "diff",
-        "--name-status",
-        "-M",
-        "--diff-filter=DR",
-        base,
-        head,
-    ])?;
-    Ok(said
-        .lines()
-        .filter_map(|line| line.split('\t').nth(1))
-        .map(str::to_owned)
-        .collect())
+    ready::gone_in(Path::new("."), base, head)
 }
 
 /// The files `to` changes from `from` in the repo at `repo`, renames
