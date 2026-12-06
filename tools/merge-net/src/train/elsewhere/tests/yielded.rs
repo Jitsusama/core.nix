@@ -202,7 +202,8 @@ fn a_train_that_yielded_asks_of_each_rider_again_before_its_next_cut_and_once() 
 // The file is how a rider's `ready` and a train started again hear
 // of a yield, and it may fail to be written. The train that yielded
 // says so, as its riders then aren't told, and still asks of each
-// again before its cut: it knows itself that it waited.
+// again before its cut: it knows itself that it waited. And it
+// forgets that as it cuts, so its next cut asks of nobody.
 #[test]
 fn a_yield_that_cant_be_kept_is_said_and_still_has_each_rider_asked_of_again() {
     let (remote, state, [head, _]) = cloned_with_riders("elsewhere-yielded-unkept");
@@ -236,6 +237,14 @@ fn a_yield_that_cant_be_kept_is_said_and_still_has_each_rider_asked_of_again() {
         matches!(yielded, Ok(None)) && matches!(cut, Ok(Some(_))) && asks.borrow().contains(&head),
         "a train whose yield couldn't be kept cut its rider unasked, or didn't yield and \
          then cut: {yielded:?}, {cut:?}, asked {:?}",
+        asks.borrow()
+    );
+    let asked_of = asks.borrow().len();
+    let next = cut_for_a_run(&state, &git, &turn, &mut unsaid, &mut splitting);
+    assert!(
+        matches!(next, Ok(Some(_))) && asks.borrow().len() == asked_of,
+        "a train that yielded once asked of its riders again at the cut after its next, \
+         or cut nothing: {next:?}, asked {:?}",
         asks.borrow()
     );
     for folder in [&remote, &state] {
