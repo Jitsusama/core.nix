@@ -3792,6 +3792,9 @@ struct Whole {
     /// held back before is read again once
     /// ([`End::send_its_own_held`]).
     told: bool,
+    /// Whether this link has read again what it held back, so a
+    /// later reading waits for a keep.
+    read: bool,
 }
 
 /// What a link holds back from the other end, and what it let go or set
@@ -8457,7 +8460,7 @@ impl<S: Store> End<S> {
         // Its word that a person works there comes after its Have,
         // so what the opening held back of this machine's own goes
         // now and not a minute on.
-        self.send_its_own_held(writing).await?;
+        self.send_its_own_held(false, writing).await?;
         // The stubs told it are chosen anew at once: one of a machine
         // it links now ends there, and one of a machine it links no
         // longer is told, rather than at the next change in presence.
@@ -8746,7 +8749,7 @@ impl<S: Store> End<S> {
         // missed is offered first, or it would never cross.
         self.held_back.look_again();
         // This machine may have said since that it is a worker.
-        self.send_its_own_held(writing).await?;
+        self.send_its_own_held(true, writing).await?;
         self.catch_up(writing).await?;
         self.keep_carried()?;
         self.keep_held_back();
@@ -9193,18 +9196,58 @@ impl<S: Store> End<S> {
     /// back again. What a keep set aside past the hour is read with
     /// them: a keep can come before the other end first says a
     /// person works at it, and no later link reaches so far back.
+    ///
+    /// The other end chooses how often its word moves, and each
+    /// reading opens every file held back: council
+    /// 20261206T064625345-000038 found an end that says a person
+    /// works there and then that none does, over and over, had them
+    /// all read at each pair of frames. So the first reading on a
+    /// link comes with the word, and a later one `at_a_keep` alone,
+    /// a minute apart. The log says each move, since nothing else
+    /// shows which rule an end is sent by.
     async fn send_its_own_held(
         &mut self,
+        at_a_keep: bool,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
-        let whole = self.tells_its_own_whole();
-        let told = std::mem::replace(&mut self.whole.told, whole);
-        if !whole || told {
+        if !self.tells_its_own_whole() {
+            if std::mem::take(&mut self.whole.told) {
+                said!(
+                    "{} sends {} what its own sessions say as it sends any end, no longer \
+                     each line: {}",
+                    self.here,
+                    self.other,
+                    self.why_not_whole()
+                );
+            }
             return Ok(());
         }
+        if self.whole.told || (self.whole.read && !at_a_keep) {
+            return Ok(());
+        }
+        (self.whole.told, self.whole.read) = (true, true);
         self.held_back.judge_aged_again();
         let held = self.held_back.read_again();
+        said!(
+            "{} sends {} each line its own sessions say, since a person works there, and \
+             judges again the {} it held back",
+            self.here,
+            self.other,
+            held.len()
+        );
         self.send_messages(held, writing, true).await
+    }
+
+    /// Why this end doesn't tell its own sessions' words whole
+    /// ([`Self::tells_its_own_whole`]), for the log.
+    fn why_not_whole(&self) -> String {
+        if !self.whole.attended {
+            format!("{} says no person works there", self.other)
+        } else if self.sends_to_a_worker() {
+            format!("{} is sent to as a worker", self.other)
+        } else {
+            format!("{} declares no worker", self.here)
+        }
     }
 
     /// Sends the messages held back from the other end that it can use

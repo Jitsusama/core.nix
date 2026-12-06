@@ -715,16 +715,27 @@ The lines are:
    judged again by its file as that word first comes, with what
    the last link kept as held back and what a keep set aside past
    the hour, and again where this machine says later that it is a
-   worker. The machine a person works at
+   worker. Each judging reads every file held back, and the other
+   end chooses how often its word moves, so only the first on a
+   link comes with the word: a later one waits for this machine's
+   next keep, a minute apart at most. The log says each judging,
+   with how many held back it reads, and as an end so judged stops
+   being sent each line, with which of the three holds no longer.
+   What the last link kept reaches back an hour, so the first link
+   of a build with this rule carries the last hour's and none
+   older. The machine a person works at
    keeps it as any word of that worker's and sends it on where it
    can be used, to the room its peer lives on among them where
    that room's `Have` didn't name it, since it can't know the
    rooms' own link carried it: that room keeps the one copy it
    has, whichever came first, and says nothing of the other. A
    word this machine keeps marked as heard over a link is never
-   sent so, being its sender's. An end that says no person works at it, or has
-   yet to say, or runs a build too old to, is sent as before, and
-   a lasting machine sends as before. The
+   sent so, being its sender's; one it kept unmarked, as a machine
+   that declares no worker keeps what another such says, is sent
+   as its own once it declares one, while the reach holds. An end
+   that says no person works at it, or has yet to say, or runs a
+   build too old to, is sent as before, and a lasting machine
+   sends as before. The
    rest are
    held back, and judged again each minute and
    when a presence there arrives that is a session's first or moves
