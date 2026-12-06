@@ -12899,7 +12899,22 @@ clears and which goes only as the file does
 ([The Worker Socket](#the-worker-socket)). A node
 that starts again counts on from it, takes what it holds as known, and
 tells each sense afresh how things stand. It reads what rests as a
-receptor's lines, so nothing else is taken from that file. A count
+receptor's lines, so nothing else is taken from that file. Each unit
+held takes the count as it moves: the count its last record moved at,
+or the next where no record took the move, so no two units moved at
+one count and which of the units still held moved after a count is
+known whether or not a cell was told; a unit let go takes its count
+with it. A count lasts only as the rest that wrote it does: a node
+stopped before it rests counts on from the count that last rested, so
+it may count other moves by counts it gave before, and one that reads
+by count past a node's own run reads from nought once that node began
+again. A wait is woken only by a record that moved. Those
+counts rest in the same file under `moved`, by unit and apart from the
+units' lines, which a node built before them reads as a receptor's
+and would refuse with another word in them. A unit that rests with no
+count of its own, none said, none the node has reached or one a unit
+before it took, takes the node's next as the file is read, as every
+unit of a file from before them does. A count
 past 2^52 is no node's, so nothing of a file holding one is taken, the
 node says so and counts from none, as with a file that is no tray's;
 one counted on from 2^52 is still a count a number holds whole. A

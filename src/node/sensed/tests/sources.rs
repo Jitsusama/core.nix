@@ -375,3 +375,58 @@ fn what_rested_of_a_said_source_is_taken_up_again_only_under_a_table_that_still_
         "and its next line is told as new"
     );
 }
+
+/// The count each unit resting in `folder` moved at, by the unit,
+/// once `tray` is put to rest.
+fn moved_at(folder: &Path, tray: &Tray) -> Value {
+    tray.rest().expect("it rests");
+    let rested = fs::read(folder.join("sensed.json")).expect("read");
+    let rested: Value = serde_json::from_slice(&rested).expect("an object");
+    rested["moved"].clone()
+}
+
+#[test]
+fn a_unit_of_a_said_source_keeps_the_count_it_moved_at_while_it_rests_unjudged() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let folder = dir.path().join("receptors");
+    fs::create_dir(&folder).expect("made");
+    let change = format!("{TERN}/12");
+    let (tray, _) = Tray::at(Some(&folder));
+    tray.opened(&table(Some(threads())));
+    tray.stand(&one(&[ROOM, TERN]), 1_000);
+    found_threads(&tray, &[said(THREAD, json!({"replies": 2}))], 2);
+    found(&tray, &[line(12, json!({"draft": "no"}))], 3);
+    assert_eq!(
+        moved_at(&folder, &tray),
+        json!({(THREAD): 3, (change.as_str()): 4}),
+        "a said source's unit takes the count as a change does"
+    );
+
+    // A node that has yet to read its table holds the thread apart,
+    // for the table to judge, and counts on past it.
+    let (unread, why) = Tray::at(Some(&folder));
+    assert_eq!(why, None, "what rested is read");
+    unread.stand(&one(&[TERN]), 4_000);
+    found(&unread, &[line(12, json!({"draft": "yes"}))], 5);
+    assert_eq!(
+        moved_at(&folder, &unread),
+        json!({(THREAD): 3, (change.as_str()): 6}),
+        "held apart, it rests on at the count it moved at, which no change takes"
+    );
+
+    // Planted with no count of the thread's, as a file from before
+    // units were counted has none.
+    let file = folder.join("sensed.json");
+    let text = fs::read_to_string(&file).expect("what rested");
+    let mut rested: Value = serde_json::from_str(&text).expect("an object");
+    let counts = rested["moved"].as_object_mut().expect("the counts");
+    assert!(counts.remove(THREAD).is_some(), "the thread's count goes");
+    fs::write(&file, rested.to_string()).expect("planted");
+    let (planted, why) = Tray::at(Some(&folder));
+    assert_eq!(why, None, "the planted file is read");
+    assert_eq!(
+        moved_at(&folder, &planted),
+        json!({(THREAD): 7, (change.as_str()): 6}),
+        "and one held apart with no count of its own takes the node's next"
+    );
+}
