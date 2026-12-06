@@ -40602,8 +40602,20 @@ mod tests {
     /// words, holding the lines `has` and a session that answers to
     /// OWN001, and kestrel's end has taken them.
     async fn kestrel_apart(kestrel: &Memory, dir: &std::path::Path, has: &[&str]) -> SkiffsLink {
+        kestrel_linked(kestrel, dir, has, Some(Asking::Dialled)).await
+    }
+
+    /// Kestrel's end of a link with skiff as [`kestrel_apart`] makes
+    /// it, started as `asking` says: apart from kestrel's node where
+    /// skiff dialled, and in it where nothing is said.
+    async fn kestrel_linked(
+        kestrel: &Memory,
+        dir: &std::path::Path,
+        has: &[&str],
+        asking: Option<Asking>,
+    ) -> SkiffsLink {
         let starting = Starting {
-            asking: Some(Asking::Dialled),
+            asking,
             ..steering(dir)
         };
         let (near, far) = tokio::io::duplex(1 << 16);
@@ -40714,6 +40726,27 @@ mod tests {
             said,
             ["there", "sent", "held", "there"],
             "one skiff said it holds, one sent it, one held back, one skiff said: {fared:?}"
+        );
+
+        // An end its node runs notes where that node reads, so it
+        // says no word: the node's own link is no end apart from it.
+        let beside = dir.path().join("beside");
+        std::fs::create_dir_all(&beside).expect("a folder beside");
+        let (_unnoting, unnoted) = watch::channel(Noting::Noted);
+        let (unhearing, mut unheard) = mpsc::unbounded_channel();
+        noting_node(&beside, unnoted, unhearing);
+        let housed = kestrel_knowing_wren();
+        let (_end, mut lines, _writing) = kestrel_linked(&housed, &beside, &[], None).await;
+        let own = line(&housed, "KES001", "OWN001", 5);
+        heard_until(
+            &mut lines,
+            |frame| matches!(frame, Frame::Message { id, .. } if *id == own),
+        )
+        .await;
+        tokio::time::sleep(2 * KEEP_EVERY).await;
+        assert!(
+            unheard.try_recv().is_err(),
+            "an end in its node says it nothing of how lines fared"
         );
     }
 
