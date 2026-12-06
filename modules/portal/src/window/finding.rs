@@ -9,7 +9,7 @@ use crossterm::event::{Event, KeyCode, KeyEventKind};
 use crossterm::queue;
 use crossterm::terminal::SetTitle;
 use serde_json::Value;
-use terminal_kit::layout::one_line;
+use terminal_kit::layout::{cut, one_line};
 
 use super::{Told, Window};
 use crate::cell::Joined;
@@ -30,7 +30,14 @@ pub(super) struct Finding {
     looked: Option<String>,
     /// That cell's session, once the node has said it.
     seen: Option<(String, Value)>,
+    /// Whether the node gave nothing for that cell, which is asked for
+    /// again when Joel next moves or types, and not as the node talks.
+    unanswered: bool,
 }
+
+/// The most squares of a cell's name a note says, so the note's first
+/// part fits a narrow line.
+const NAMED: usize = 24;
 
 impl<Out: Write> Window<Out> {
     /// What's typed in the finder, while one floats.
@@ -58,6 +65,9 @@ impl<Out: Write> Window<Out> {
             return;
         }
         self.find();
+        if std::mem::take(&mut self.finding.unanswered) {
+            self.finding.looked = None;
+        }
         match step {
             Step::First => self.finding.choice.first(&self.finding.found),
             Step::By(rows) => self.finding.choice.by(rows, &self.finding.found),
@@ -73,8 +83,9 @@ impl<Out: Write> Window<Out> {
         }
         let fits = finder::fits(self.columns, self.rows.saturating_sub(1));
         if !fits {
+            // The first part is all a narrow line has room to say.
             self.modes
-                .stand(&["no room to find in a window this small"]);
+                .stand(&["no room to find", "the window is too small"]);
         }
         fits
     }
@@ -103,22 +114,16 @@ impl<Out: Write> Window<Out> {
         }
     }
 
-    /// Whether a key is the window's own while a cell is being opened:
-    /// Return held is the Return that chose it, and any other key
-    /// pressed says Joel has moved on, so the cell asked for is left
-    /// unopened and the key does what it would.
-    pub(super) fn waits(&mut self, event: &Event) -> bool {
-        let Event::Key(key) = event else {
-            return false;
-        };
-        if self.opening.is_none() || key.kind == KeyEventKind::Release {
-            return false;
+    /// Leaves a cell that is being opened unopened once a key is
+    /// pressed, which says Joel has moved on; the key does what it
+    /// would. A key let go says nothing of the kind, nor does anything
+    /// else the terminal says.
+    pub(super) fn moved_on(&mut self, event: &Event) {
+        if let Event::Key(key) = event
+            && key.kind != KeyEventKind::Release
+        {
+            self.opening = None;
         }
-        if key.code == KeyCode::Enter {
-            return true;
-        }
-        self.opening = None;
-        false
     }
 
     /// Asks the node for the session of the cell the choice rests on,
@@ -151,7 +156,7 @@ impl<Out: Write> Window<Out> {
             self.modes.give_back(Some(KeyCode::Enter));
             return;
         }
-        let opening = format!("opening {}", cell.name);
+        let opening = format!("opening {}", cut(&cell.name, NAMED));
         self.modes.stand(&[&opening]);
         self.opening = Some(cell.address.clone());
         if self.asks.send(Asked::Join(cell)).is_err() {
@@ -172,11 +177,7 @@ impl<Out: Write> Window<Out> {
         match answered {
             Answered::Seen(address, session) => {
                 if self.finding.looked.as_deref() == Some(&address) {
-                    // A session the node couldn't give is asked for
-                    // again the next time the choice is looked at.
-                    if session.is_none() {
-                        self.finding.looked = None;
-                    }
+                    self.finding.unanswered = session.is_none();
                     self.finding.seen = session.map(|session| (address, session));
                 }
             }
@@ -188,13 +189,17 @@ impl<Out: Write> Window<Out> {
                 match words {
                     Ok(words) => self.swap(*cell, &words)?,
                     Err(failure) => {
-                        // Why nothing joins it is the failure's own
-                        // first line.
-                        let what = failure.json(false)["what"]
+                        // What stopped it and why are the failure's
+                        // own; a narrow line says the first alone.
+                        let said = failure.json(false);
+                        let what = said["what"]
                             .as_str()
-                            .unwrap_or("that cell couldn't be opened")
-                            .to_owned();
-                        self.modes.stand(&[&what]);
+                            .unwrap_or("that cell couldn't be opened");
+                        let parts: Vec<&str> = [Some(what), said["why"].as_str()]
+                            .into_iter()
+                            .flatten()
+                            .collect();
+                        self.modes.stand(&parts);
                     }
                 }
             }
@@ -208,6 +213,9 @@ impl<Out: Write> Window<Out> {
     /// as nothing. The terminal's title follows the cell, until the
     /// cell's own program sets one.
     fn swap(&mut self, cell: Cell, words: &[String]) -> io::Result<()> {
+        // The cell as the node holds it now, which may not be as the
+        // finder listed it when it was chosen.
+        let cell = cells::at(&self.held, &cell.address).unwrap_or(cell);
         let join = self.join + 1;
         let tell = self.tell.clone();
         let joined = Joined::start(words, self.joined.size(), move |said| {
@@ -227,7 +235,7 @@ impl<Out: Write> Window<Out> {
             }
             Err(why) => {
                 // In two parts, so a narrow line still says the first.
-                let failed = format!("{} couldn't be joined", cell.name);
+                let failed = format!("{} couldn't be joined", cut(&cell.name, NAMED));
                 self.modes.stand(&[&failed, &why.to_string()]);
             }
         }

@@ -65,10 +65,12 @@ pub enum Answered {
     Words(Box<Cell>, Result<Vec<String>, Failure>),
 }
 
-/// Starts the thread that asks, and gives where to send what's asked. A
-/// look gives way to anything asked after it, since only the cell the
-/// choice rests on is shown; a join is always answered. The thread ends
-/// when the window drops what this gives.
+/// Starts the thread that asks, and gives where to send what's asked.
+/// Whatever is asked gives way to what's asked after it: only the cell
+/// the choice rests on is shown, and a cell is opened only while no key
+/// has been pressed since it was chosen, which anything asked later
+/// took. So a node that is slow is waited on once, for what's wanted
+/// now. The thread ends when the window drops what this gives.
 pub fn asking(reach: Reach, answer: impl Fn(Answered) + Send + 'static) -> Sender<Asked> {
     answering(move |asked| answered(&reach, asked), answer)
 }
@@ -80,25 +82,18 @@ fn answering(
 ) -> Sender<Asked> {
     let (asked, asks) = mpsc::channel();
     thread::spawn(move || {
-        while let Some(asked) = newest(&asks, &ask, &answer) {
+        while let Some(asked) = newest(&asks) {
             answer(ask(asked));
         }
     });
     asked
 }
 
-/// The next thing to answer: the last of what's waiting, with every join
-/// passed on the way answered first; none once nobody is left to ask.
-fn newest(
-    asks: &Receiver<Asked>,
-    ask: &impl Fn(Asked) -> Answered,
-    answer: &impl Fn(Answered),
-) -> Option<Asked> {
+/// The next thing to answer: the last of what's waiting; none once
+/// nobody is left to ask.
+fn newest(asks: &Receiver<Asked>) -> Option<Asked> {
     let mut asked = asks.recv().ok()?;
     while let Ok(next) = asks.try_recv() {
-        if matches!(asked, Asked::Join(_)) {
-            answer(ask(asked));
-        }
         asked = next;
     }
     Some(asked)
@@ -131,7 +126,7 @@ mod tests {
     }
 
     #[test]
-    fn a_look_gives_way_to_what_s_asked_after_it_and_a_join_is_always_answered() {
+    fn what_s_asked_gives_way_to_what_s_asked_after_it_while_the_node_is_slow() {
         let (started, starts) = mpsc::channel();
         let (release, released) = mpsc::channel::<()>();
         let (answer, answers) = mpsc::channel();
@@ -159,10 +154,9 @@ mod tests {
         // All of these wait while the node is slow over the first.
         for later in [
             Asked::Look(cell("PASSED")),
-            Asked::Join(cell("JOINED")),
+            Asked::Join(cell("GIVEN1")),
             Asked::Look(cell("PASSED")),
             Asked::Join(cell("LATEST")),
-            Asked::Look(cell("RESTED")),
         ] {
             asked.send(later).expect("it's asked");
         }
@@ -172,7 +166,8 @@ mod tests {
         let said: Vec<String> = answers.iter().collect();
         assert_eq!(
             said,
-            ["seen FIRST1", "words JOINED", "words LATEST", "seen RESTED"]
+            ["seen FIRST1", "words LATEST"],
+            "a slow node was asked what nobody waits for any more"
         );
     }
 }

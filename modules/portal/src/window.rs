@@ -217,8 +217,10 @@ impl<Out: Write> Window<Out> {
                 self.floats();
                 self.settled();
             }
-            Told::Terminal(event) if self.waits(&event) => {}
+            // Return held from giving a cell the keys is nobody's.
+            Told::Terminal(event) if self.modes.still_held(&event, Instant::now()) => {}
             Told::Terminal(event) => {
+                self.moved_on(&event);
                 for does in self.modes.take(&event, self.joined.mode(), Instant::now()) {
                     match does {
                         Does::Send(bytes) => self.joined.write(bytes),
@@ -843,6 +845,10 @@ mod tests {
         let mut opened = opened_in("echo ready $$; exec sleep 30", (60, 14));
         let (rows, _) = opened.until("ready");
         let left = rows[0].trim_start_matches("ready ").to_owned();
+        assert!(
+            left.parse::<u32>().is_ok() && !crate::cell::gone(&left),
+            "the join didn't say its process: {left:?}"
+        );
         opened.finds();
         opened.type_in("mirror");
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -855,15 +861,51 @@ mod tests {
             opened.asked().last().map(String::as_str),
             Some("join MIRROR")
         );
+        // A key let go, and the window's focus, are no key pressed; and
+        // what the node says of another cell is of nothing asked.
+        let let_go = KeyEvent::new_with_kind(
+            KeyCode::Char('f'),
+            KeyModifiers::NONE,
+            crossterm::event::KeyEventKind::Release,
+        );
+        for event in [Event::Key(let_go), Event::FocusLost, Event::FocusGained] {
+            opened.window.hear(Told::Terminal(event)).expect("it hears");
+        }
+        let other = refuses(&opened, "GATE01");
+        opened.window.hear(other).expect("it hears");
+        assert!(
+            opened.rows()[13].ends_with("opening The Mirror Builds"),
+            "the cell asked for was given up for nothing Joel pressed: {:?}",
+            opened.rows()[13]
+        );
+        // The node says the mirror quiet before it says how it's joined.
+        let moved = json!({"changed": [{"key": "cell:MIRROR", "standing": "quiet"}]});
+        let heard = Told::Node(Heard::Answer(moved));
+        opened.window.hear(heard).expect("it hears");
         // The node's answer, as the thread that asks one would say it.
-        let joined = joins(&opened, "MIRROR", "echo the mirror; sleep 30");
+        let joined = joins(
+            &opened,
+            "MIRROR",
+            "echo the mirror; read -r word; echo got [$word]; sleep 30",
+        );
         opened.window.hear(joined).expect("it hears");
         let (rows, ended) = opened.until("the mirror");
         assert_eq!(ended, None, "the join left ended the window as it hung up");
         assert_eq!(rows[0], "the mirror");
         assert_eq!(
-            rows[13], " W The Mirror Builds \u{b7} needs you",
-            "the line doesn't name the cell now shown"
+            rows[13], " The Mirror Builds \u{b7} quiet",
+            "the line doesn't say the cell now shown as the node holds it"
+        );
+        // Return still held from choosing it is typed into neither.
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        opened.type_in("x");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        let (rows, _) = opened.until("got [");
+        assert_eq!(
+            rows[1..3],
+            ["x", "got [x]"],
+            "Return held was typed into the cell opened"
         );
         let written = String::from_utf8_lossy(&opened.window.out).into_owned();
         assert!(
@@ -899,6 +941,8 @@ mod tests {
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
         let refused = refuses(&opened, "MIRROR");
         opened.window.hear(refused).expect("it hears");
+        // Return still held neither wipes what's said nor goes back.
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
         let rows = opened.rows();
         assert_eq!(rows[0], "ready", "the window left its cell");
         assert!(
@@ -1000,6 +1044,14 @@ mod tests {
         // The node gives nothing; the next look at the choice asks again.
         let nothing = Answered::Seen("MIRROR".to_owned(), None);
         opened.window.hear(Told::Reach(nothing)).expect("it hears");
+        let elsewhere = json!({"changed": [{"key": "cell:GATE01", "standing": "quiet"}]});
+        let heard = Told::Node(Heard::Answer(elsewhere));
+        opened.window.hear(heard).expect("it hears");
+        assert_eq!(
+            opened.asked(),
+            [""; 0],
+            "what the node says of another cell asked again"
+        );
         opened.type_in("m");
         assert_eq!(opened.asked(), ["look MIRROR"]);
         // And a cell whose record moves is asked about again.
@@ -1114,15 +1166,24 @@ mod tests {
 
     #[test]
     fn a_window_too_small_to_float_a_finder_says_so_and_stays_in_normal() {
-        let mut opened = opened("echo ready; sleep 30");
+        let mut opened = opened_in("echo ready; sleep 30", (100, 8));
         opened.until("ready");
         opened.finds();
         let rows = opened.rows();
         assert!(
             rows[7].starts_with(" NOR ")
-                && rows[7].ends_with("no room to find in a window this small"),
+                && rows[7].ends_with("no room to find \u{b7} the window is too small"),
             "{:?}",
             rows[7]
+        );
+        // A window too narrow for all of that still says the first.
+        let mut narrow = opened_in("echo ready; sleep 30", (33, 24));
+        narrow.until("ready");
+        narrow.finds();
+        let line = &narrow.rows()[23];
+        assert!(
+            line.starts_with(" NOR ") && line.ends_with("no room to find"),
+            "{line:?}"
         );
     }
 

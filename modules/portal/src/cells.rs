@@ -732,12 +732,19 @@ mod tests {
         for record in [
             json!({"here": true, "held": "--on", "attach": ["mycelium", "attach", "--on"]}),
             json!({"here": false, "held": ["--on"], "attach": held}),
-            json!({"here": true, "held": 7}),
+            json!({"here": false, "held": 7, "attach": held}),
         ] {
             let failure = joining(&record, work(), &gate())
                 .expect_err("a hold's name that is no plain word was run");
             assert_eq!(failure.code(), Exit::NotFound.code(), "{record}");
         }
+        // A hold the node dropped comes as nothing, which names none.
+        let dropped = json!({"here": false, "held": null, "attach": words,
+            "host": "work-attended", "conversation": "c1"});
+        assert_eq!(
+            joining(&dropped, work(), &gate()).expect("no hold is no bad hold"),
+            words
+        );
         let lone = json!({"here": false, "attach": words, "host": "work-attended"});
         let failure = joining(&lone, work(), &gate()).expect_err("half a pair was run");
         assert!(
