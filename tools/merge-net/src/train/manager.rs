@@ -127,18 +127,18 @@ impl Failed {
     /// a refusal by every door is the asker's shell's, and stands for
     /// as long as that shell is the one asking.
     pub fn of_the_manager(&self) -> &'static str {
-        // A stand-in for the red: a refusal is said as a silence is.
         match self {
-            Self::Refused(_) | Self::Silent(_) => "the user's manager gave no answer",
+            Self::Refused(_) => "no door reached the user's manager from this shell",
+            Self::Silent(_) => "the user's manager gave no answer",
         }
     }
 
     /// What its asker does about it: asking again ends a silence, and
     /// never a refusal.
     pub fn step(&self) -> &'static str {
-        // A stand-in for the red: a refusal is told to ask again too.
         match self {
-            Self::Refused(_) | Self::Silent(_) => "ask merge-net ready again",
+            Self::Refused(_) => "ask merge-net ready from a shell that reaches the user's manager",
+            Self::Silent(_) => "ask merge-net ready again",
         }
     }
 }

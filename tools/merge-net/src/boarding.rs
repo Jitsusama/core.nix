@@ -88,9 +88,8 @@ pub fn boarding(asks: &Asks) -> Result<String, Off> {
     }
     match (asks.offer)(&branch) {
         Offered::Rides(said) => Ok(said),
-        // A stand-in for the red: a manager that wasn't heard reads
-        // as a train that can't take the head.
-        Offered::Unheard(_) | Offered::Off => Err(Off::Train((asks.fell)())),
+        Offered::Unheard(unheard) => Err(Off::NoManager(unheard)),
+        Offered::Off => Err(Off::Train((asks.fell)())),
     }
 }
 
