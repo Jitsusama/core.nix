@@ -443,7 +443,11 @@ pub fn watch(sessions: &[Quiet], told: &mut Told, now: i64) {
         let copies: Vec<&Quiet> = sessions.iter().filter(|s| &s.session == session).collect();
         let why = match gone.get(session) {
             Some(why) => Some(*why),
-            None if copies.is_empty() => None,
+            // REDMUT: a tick that reads none of it begins its spare's count anew
+            None if copies.is_empty() => {
+                heard.unspared = None;
+                None
+            }
             None => heard.watched(&copies, now),
         };
         let Some(why) = why else {
