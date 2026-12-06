@@ -206,7 +206,11 @@ fn the_first_line_of_each_kind_not_read_is_kept_short_and_plain() {
         "",
     );
     assert_eq!(
-        (whole.first_passed, whole.first_unshaped, whole.untimed()),
+        (
+            whole.first_passed.as_deref(),
+            whole.first_unshaped.as_deref(),
+            whole.untimed()
+        ),
         (None, None, 0),
         "an hour whose every line read kept one as not read"
     );
@@ -256,12 +260,12 @@ fn lines_given_of_which_none_reads_say_the_journal_wasn_t_read() {
     // over, and under the reader's own reason as none read.
     let unsaid = from(Some(0), &moved, "");
     assert_eq!(
-        (skipped.passed_over, skipped.none_read, skipped.untimed()),
+        (skipped.passed_over, skipped.none_own, skipped.untimed()),
         (2, 0, 2),
         "lines none of which read, beside journalctl's own reason, went uncounted"
     );
     assert_eq!(
-        (unsaid.passed_over, unsaid.none_read, unsaid.untimed()),
+        (unsaid.passed_over, unsaid.none_own, unsaid.untimed()),
         (0, 2, 2),
         "lines none of which read weren't counted as lines no time came from, or \
          were counted twice"

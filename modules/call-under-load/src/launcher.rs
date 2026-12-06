@@ -151,7 +151,7 @@ pub struct Read {
     pub passed_over: usize,
     /// How many it gave where none read as the launcher's own and it
     /// gave no reason of its own, which `unread` then says.
-    pub none_read: usize,
+    pub none_own: usize,
     /// The first line it gave that didn't read as the launcher's own,
     /// cut to one short line.
     pub first_passed: Option<String>,
@@ -167,7 +167,7 @@ impl Read {
     /// a second ask tell nothing on purpose, and aren't among them.
     #[must_use]
     pub fn untimed(&self) -> usize {
-        self.passed_over + self.none_read + self.unshaped + self.usable_over + self.hung
+        self.passed_over + self.none_own + self.unshaped + self.usable_over + self.hung
     }
 
     /// Counts what one of the launcher's lines `said` of an opening at
@@ -346,7 +346,7 @@ pub(crate) fn from(code: Option<i32>, stdout: &str, stderr: &str) -> Read {
             "journalctl gave {given} {lines} holding an opening's words, and none read as \
              the launcher's own"
         ));
-        read.none_read = given;
+        read.none_own = given;
     } else {
         read.passed_over = given - took;
     }

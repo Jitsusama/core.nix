@@ -271,7 +271,7 @@ fn untimed(read: &Opened) -> Measure {
     );
     for (many, what) in [
         (
-            read.passed_over + read.none_read,
+            read.passed_over + read.none_own,
             "didn't read as the launcher's own",
         ),
         (
