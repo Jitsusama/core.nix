@@ -1120,6 +1120,37 @@ mod tests {
         );
     }
 
+    // What a reading kept was held inside what it said, so one that
+    // said no verdict forgot it, and one more said of the same
+    // machines was unheld each time any of them changed its word.
+    #[test]
+    fn what_a_reading_kept_is_held_apart_from_the_verdict_it_said() {
+        let skiff_goes = packing_without("skiff");
+        let mut unsaid = keeping(packing_without("skiff"), &["skiff"]);
+        unsaid[0].room = None;
+        let mut followed = Followed::default();
+        followed.held_after(HELD_FROM, &skiff_goes);
+        assert_eq!(
+            followed.held_after(2, &unsaid),
+            unheld(0),
+            "a reading with a machine unsaid says no verdict"
+        );
+        assert_eq!(
+            followed.held(&skiff_goes),
+            unheld(HELD_FROM),
+            "and still tells that it kept the machine, so one fewer isn't held of it"
+        );
+
+        let more = wanting_more("skiff");
+        let mut followed = Followed::default();
+        followed.held_after(HELD_FROM, &more);
+        assert_eq!(
+            followed.held(&keeping(wanting_more("skiff"), &["osprey"])),
+            json!({"verdict": "one_more", "readings": HELD_FROM + 1}),
+            "one more is held on, whichever of them is kept or no longer is"
+        );
+    }
+
     #[test]
     fn a_machine_within_another_is_weighed_as_its_host_alone() {
         let mut guest = machine("skiff", 0, 0.0, 40, 1);
