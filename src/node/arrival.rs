@@ -111,14 +111,35 @@ impl Arrivals {
     /// `session` as `carry`, so its cell is read once it runs here, in
     /// place of any it arrived with before.
     pub(super) fn carried(&self, session: &str, carry: Carried) {
+        self.noted(session, carry, false);
+    }
+
+    /// As [`Self::carried`], only where no cell is kept for `session`
+    /// here, so one read for it is read no second time: a room
+    /// beside's word of a carry, which a seat there can have its node
+    /// say again, takes no cell from a session that has one, whether
+    /// it stands as it or another goes by its name for now. A carry
+    /// only waited on has had nothing read, so the newer word takes
+    /// its place and its hour, as a carry taken again needs. Answers
+    /// whether it was noted.
+    pub(super) fn carried_anew(&self, session: &str, carry: Carried) -> bool {
+        self.noted(session, carry, true)
+    }
+
+    /// Notes the carry `carry` of `session`, in place of any cell it
+    /// arrived with before, or where `anew` says so only if it has
+    /// none. Answers whether it was noted.
+    fn noted(&self, session: &str, carry: Carried, anew: bool) -> bool {
         // Both held at once, in the order `read` takes them, so no read
         // between the two finds the old cell gone and its carry still
         // waited on, and keeps the old cell in place of the new.
         let mut carries = self.carries.lock().unwrap_or_else(PoisonError::into_inner);
-        self.kept
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(session);
+        let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        if anew && kept.contains_key(session) {
+            return false;
+        }
+        kept.remove(session);
+        drop(kept);
         let waited = Waited {
             carry,
             ran: false,
@@ -134,6 +155,7 @@ impl Arrivals {
                 carries.remove(&earliest);
             }
         }
+        true
     }
 
     /// Reads, once, the cell each of `sessions` running on `machine`

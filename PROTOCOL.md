@@ -4703,7 +4703,42 @@ in order and says each step:
    a new cell, and refused, where the limits or the person's stop
    refuse it, with no word of an orchestrator: it tells the person to
    carry to a machine a person works at, or, stopped, to resume starts
-   there. Where a person works, a carry relayed by a link end
+   there. A machine that keeps which one made it takes a room
+   beside's relay as an agent's too, a person working on it or not,
+   and with it the person's carry of a seat from that room. Its
+   start is an agent's: strict, or in the agent fence it declares
+   only on a room's conditions (the link's key proved, the asker a
+   link's end, the session told, an agent fence that opens no forge
+   and no secret), booked as relayed from that room, and counted
+   toward the agents of no known cell, 32 an hour on the arriving
+   machine, which a packer emptying a room meets. So a seat that ran
+   with a forge or a secret on the first room lands without it, and
+   one held strict isn't begun, as an arrival begins at home, where
+   no strict start may. One that started has its arrival noted all
+   the same, so the session stands as the cell it left as once its
+   cell is read, where a person works on this machine and five
+   things hold together: this machine's end of the link says its key
+   proved that room, or its own dial reached it; the asker is a
+   link's end; this machine's sessions run as an account of their
+   own, so none opens its node's socket to say so; the start is word
+   for word that room's arrival of the session; and that room's node
+   marked it the person's carry. With any of them missing it is a
+   new cell, or refused as above, as an agent's start shaped as a
+   carry always is, and so it is where no person works, whose node
+   looks at the carry as this step opens by saying; a carry refused
+   that would have stood so says that, not that a new cell would
+   have come. The note is the node's memory alone: one that starts
+   again has forgotten it, and reads the session after as a cell of
+   its own. No note is made of a session that stands on this machine
+   as its arrival is asked, running or parked, nor of one a cell is
+   kept for here, as one carried away and back within the day has:
+   each keeps what it stands as, with the ties it first came with,
+   the log saying so, since a seat on the room beside writes the
+   handover its node reads a carry's sessions from, and the cell
+   file read for a note. A carry only waited on, nothing read for
+   it yet, gives way to the one noted after, which renews its hour.
+   Where a person works on a machine
+   that keeps no such record, a carry relayed by a link end
    judged an agent's is refused, saying the session whose claim made
    it one where one did, and otherwise what of its process did: no
    process the kernel names, an agent's unit or pi above it, none that
