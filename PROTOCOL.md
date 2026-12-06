@@ -3545,6 +3545,14 @@ word: a machine taken out of a quest's set while no link to the maker
 stands is answered until the maker says the set again, and so is one
 that reached a quest moved under another, marked to keep its
 documents home or written by a worker since.
+By that record too a room's node takes a worker beside it for one a
+lane of its sessions may be sprouted on
+([The Worker Socket](#the-worker-socket)): any mark `given` or
+`reaches` under a machine's name, whichever quest it is of, names
+it. The record keeps the quests this room is served or reaches and
+no other, and keeps any machine such a quest was given, one lent
+where a person works among them, so it tells no room from such a
+machine by itself: the sprout asks more of the machine it names.
 A record kept with a fault leaves a file `siblings-unkept` beside it
 until one is next kept with none, and no ask is answered by the record
 while that file is there, nor while `made-by` can't be read or names
@@ -10377,7 +10385,9 @@ fence, so on a room a sprout begins in the agent fence instead: a
 machine no person works on, whose sessions run as an account of
 their own through a launcher it declares for that fence, and whose
 agent fence opens no forge and no secret. On every other machine it
-is strict. It is the agent fence only from a hold the node itself
+is strict, but for a lane begun beside on a machine its maker's
+word names, as below. It is the agent fence only from a hold the
+node itself
 said it started looser than strict, taken as a read of the realm
 takes a hold's fence: where sessions run as an account of their own,
 from a file that is the node's word alone. A hold said strict, one
@@ -10388,12 +10398,23 @@ looser than the one that asked for it.
 Where it names `on`, the lane begins on a room beside this one
 instead, as `mycelium sprout --on ROOM --in ZONE` asks there: a
 machine a link here reaches now, whose record declares it a worker
-and a way to cut a tree, whose node says no person works there, and
-neither this machine nor the one kept as having made it. A machine
-where a person works takes its link's relay as theirs and would keep
-the fence a start declares, so one that says a person works there,
-or says neither, is named by no sprout. Any
-other name is refused with the names it could be, and every name is
+and a way to cut a tree, and neither this machine nor the one kept
+as having made it. One of two words must tell of it besides. Its own
+node's, that no person works there. Or the word of the machine that
+made this one: it is named among the machines that one said it gave
+a quest or that reach one ([A Shared Quest](#a-shared-quest)), under
+any quest this machine is served or reaches, and the record this
+node keeps of it declares an agent fence with the words that launch
+it, opening no forge and no secret, there or on a machine it accepts
+more from. The maker's record names none while it was last kept with
+a fault. A worker neither word tells of is named by no sprout. Any
+other name is refused, saying the first thing the machine named
+lacks and the names it could be. A fault reading the maker's record
+is said in the node's log, and the asker is told only that it can't
+be read now and that asking again reads it again. A hold whose lane
+would be strict, as below, is told that alone before any name is
+judged, so it learns nothing of the machines here. Every name is
+refused
 where the record of which machine made this one can't be read; a
 machine keeping no such record, as the person's own keeps none, holds
 no machine out as that one. Such a sprout names no `folder`, since
@@ -10438,7 +10459,24 @@ and its agent fence opens no forge and no secret, and begins the
 lane there behind the cut of a tree of its own for the zone.
 A room that misses one of these holds the start in its strict
 fence, which begins nothing at home, so the lane, naming no folder,
-is refused in a line. Where that room's cut fails, the lane's
+is refused in a line. A machine named by its maker's word alone,
+whose node says a person works there or says neither, judges
+nothing of it while its build takes every relay of its link as the
+person's: it begins the lane in the fence the start declares,
+counts it toward no cell's starts and charges none there, and books
+it as the person's, relayed from this machine where its link's key
+proved it. So there every bound on the lane is the asking node's:
+that it is strict, declares the agent fence from a hold no
+stricter, and is counted here toward the session that asked. What
+the lane may open is what that machine's agent fence opens, which
+the record kept of it here said was no forge and no secret when it
+was named; whether its launcher is sealed and its sessions run as an
+account of their own only its node can tell, and this one doesn't
+ask. Naming follows the quests the maker told this machine of: a
+machine given only quests this one has no part in is not named, and
+one lent where a person works that was given such a quest and
+declares such a fence is. Where
+that room's cut fails, the lane's
 command isn't run and it ends with the cut's line its last words, as
 any start whose `strict` is set does at home for want of a folder;
 where it declares none after all, the lane
