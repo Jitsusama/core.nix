@@ -115,8 +115,9 @@ const FOUND_UNRUN: i32 = 126;
 /// (`WITHIN`, `STOPS_WITHIN`). One line of GNU's doesn't open so,
 /// the hint after words it won't take, "Try 'timeout --help' for
 /// more information.", as 9.12 said on 6 December: it ends a 125
-/// that stands, so it is read as the refusal it should be, and the
-/// words given here it takes. A program may end 125 or 126 itself,
+/// that stands, which an ask and a stop read as the refusal it
+/// should be, a start reading no words, and the words given here
+/// it takes. A program may end 125 or 126 itself,
 /// as one that wraps another does where it can't invoke what it
 /// wraps, and the ending doesn't tell whose it was. An ask's last
 /// line does: one that doesn't open so is its program's, which ran,
@@ -272,7 +273,10 @@ impl Manager<'_> {
                 // slow: the machine's is for an asker fenced off from
                 // its own bus, and what is started through it is told
                 // its asker's temporary folder and git configuration,
-                // which an unfenced asker's unit must not be.
+                // which an unfenced asker's unit must not be. That
+                // holds of a slow door alone: an unfenced asker whose
+                // plain ask was refused goes on to the machine's
+                // door like any other (`BOUND_SAYS`).
                 Err(silent @ Failed::Silent(_)) => return Err(silent),
                 Err(refused) => failed = refused,
             }
@@ -501,7 +505,9 @@ fn tried(program: &[&str]) -> io::Result<Option<ExitStatus>> {
     // It started, which is the answer. The kill fails only where
     // merge-net may not signal what it started, as a program that
     // became another user: the wait after it, which leaves no child
-    // behind, is then as long as that program runs.
+    // of merge-net's own behind, is then as long as that program
+    // runs. The kill reaches the program started alone, so what
+    // that started itself runs on, waited on by nobody here.
     let _ = started.kill();
     Ok(started.wait().ok())
 }

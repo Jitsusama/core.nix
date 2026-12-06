@@ -105,14 +105,16 @@ fn a_program_that_hangs_when_tried_holds_no_asker() {
         stand_ins.waited_out()
     );
     let ended = stand_ins.with(nothing, |manager| {
-        [manager.systemctl, manager.systemd_run]
-            .map(|program| tried(program).ok().flatten())
-            .map(|ended| ended.and_then(|ended| ended.signal()))
+        [manager.systemctl, manager.systemd_run].map(tried)
+    });
+    let signals = ended.each_ref().map(|ended| {
+        let ended = ended.as_ref().ok().copied().flatten();
+        ended.and_then(|ended| ended.signal())
     });
     assert_eq!(
-        ended,
+        signals,
         [Some(KILLED), Some(KILLED)],
-        "a try wasn't ended by the kill, or wasn't waited on until it had ended"
+        "a try wasn't ended by the kill, or wasn't waited on until it had ended: {ended:?}"
     );
 }
 
@@ -144,10 +146,15 @@ fn a_slow_stand_in_tried_to_its_end_keeps_that_it_was_waited_out() {
 // a pipe reads, and it could read its asker's terminal: with any of
 // the three left as the asker's, no case failed. The shell tried
 // here ends by which of its streams isn't the null device, and well
-// where each is, as it also would for one that is this case's own.
+// where each is, as it also would for one that is this case's own:
+// so the read half proves nothing in a build whose own standard
+// input is that device, as the one that gates a merge is, and holds
+// only run from a terminal or a pipe. It ends 2 where it can't tell
+// one file from another at all.
 #[test]
 fn a_try_is_given_nothing_to_read_or_to_write_on() {
-    let null = "[ /dev/stdin -ef /dev/null ] || exit 3\n\
+    let null = "[ /dev/null -ef /dev/null ] || exit 2\n\
+                [ /dev/stdin -ef /dev/null ] || exit 3\n\
                 [ /dev/stdout -ef /dev/null ] || exit 4\n\
                 [ /dev/stderr -ef /dev/null ] || exit 5";
     let ended = trial(&["/bin/sh", "-c", null, "tried"])
@@ -156,7 +163,8 @@ fn a_try_is_given_nothing_to_read_or_to_write_on() {
     assert_eq!(
         ended,
         Some(0),
-        "a try was given its asker's stream to read (3) or to write on (4, 5)"
+        "a try was given its asker's stream to read (3) or to write on (4, 5), or its \
+         shell can't tell one file from another (2)"
     );
 }
 
@@ -168,7 +176,7 @@ fn a_try_is_given_nothing_to_read_or_to_write_on() {
 // bound's ending and not in the try's words.
 #[test]
 fn a_program_neither_the_bound_nor_a_try_could_run_for_a_want_that_may_pass_is_held() {
-    let (asked, started) = over(&REAL, "/dev/null/systemctl");
+    let (asked, started) = over(&WITHIN, "/dev/null/systemctl");
     assert!(
         matches!(&asked, Err(Failed::Silent(told)) if told.contains("ended 126"))
             && matches!(&started, Err(Failed::Silent(told)) if told.contains("ended 126")),
@@ -180,24 +188,73 @@ fn a_program_neither_the_bound_nor_a_try_could_run_for_a_want_that_may_pass_is_h
 // What the ending and the last line don't tell from the bound, and
 // is held as the bound is: a program whose own last line opens as
 // the bound's does, as a wrapper says that bounds what it wraps
-// with `timeout` itself where that ran nothing, and a program that
-// ended 125 or 126 and said nothing. A start's words are unread, so
-// every start that ends so is held too. Each is told to ask again
+// with `timeout` itself where that ran nothing, in the words GNU's
+// says at each ending, and a program that ended 126 and said
+// nothing, as one that ended 125 so is held by an older case. A
+// start's words are unread, so every start that ends so is held
+// too. Each is told to ask again
 // where a program that ran and refused goes on to the machine's
 // door, and nothing here cures that: no more is read of an ask than
 // its ending and its last line.
 #[test]
 fn a_program_that_ends_as_the_bound_does_in_the_bounds_words_or_none_is_held() {
-    let wraps = "shim: asking\ntimeout: failed to run command 'systemctl.real': No such file\n";
-    for code in [125, 126] {
-        for said in [wraps, ""] {
-            let read = refusal("systemctl", &ended(code, said));
-            assert!(
-                matches!(read, Failed::Silent(_)),
-                "a program that ended {code} saying {said:?} wasn't held: {read:?}"
-            );
-        }
+    let held = [
+        (
+            125,
+            "shim: asking\ntimeout: fork system call failed: Resource temporarily unavailable\n",
+        ),
+        (
+            126,
+            "shim: asking\ntimeout: failed to run command 'systemctl.real': Permission denied\n",
+        ),
+        (126, ""),
+    ];
+    for (code, said) in held {
+        let read = refusal("systemctl", &ended(code, said));
+        assert!(
+            matches!(read, Failed::Silent(_)),
+            "a program that ended {code} saying {said:?} wasn't held: {read:?}"
+        );
     }
+}
+
+// A start's try is of the program that starts, and an ask's of the
+// program that asks. Every case gave one file as both, or two that
+// both start, so a start tried by the asking program failed none:
+// on a machine whose shell may run `systemctl` and not `systemd-run`
+// that held the start as a silence with nothing to end it, the fault
+// the try was written to cure.
+#[test]
+fn a_try_is_of_the_program_its_bound_couldnt_run_and_of_no_other() {
+    let folder = std::env::temp_dir().join(format!(
+        "merge-net-manager-tried-which-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    let found = folder.join("unrunnable").display().to_string();
+    std::fs::write(&found, "").unwrap();
+    let runs = ["/bin/sh", "-c", "exit 0", "runs"];
+    let manager = |systemctl, systemd_run| Manager {
+        within: &WITHIN,
+        stops_within: &[],
+        systemctl,
+        systemd_run,
+        user: None,
+        named: nothing,
+    };
+    let may_not = format!("{found} couldn't be run: ");
+    let unrunnable = [found.as_str()];
+    let started =
+        manager(&runs, &unrunnable).started(&Door::Plain, Path::new("/fenced/net"), &unit());
+    let asked = manager(&unrunnable, &runs).reached(&SHOW);
+    assert!(
+        matches!(&started, Err(Failed::Refused(told)) if told.starts_with(&may_not))
+            && matches!(&asked, Err(Failed::Refused(told)) if told.starts_with(&may_not)),
+        "a start or an ask its shell may not run wasn't refused by a try of its own \
+         program: {started:?}, {asked:?}"
+    );
+    let _ = std::fs::remove_dir_all(&folder);
 }
 
 // A try asks a program its version and no more: none of a door's
