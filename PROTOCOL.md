@@ -4244,8 +4244,9 @@ The end that made a worker, the one whose hello says its way in
 `Shares` the other machines it gave each of those quests, in `given`,
 by the quest's id: at most 32 a quest, since a quest's lanes sit on a
 few rooms and each name is a folder the hearer keeps. Where more were
-given it, the machines a link of its node reaches now are named
-first, and then the first by name. A mark stands for every machine
+given it, the machines a link of its node reaches now or did lately
+are named first, and then the first by name. A mark stands for every
+machine
 ever given a quest and a room made later is named later, so the first
 by name alone were the oldest, stopped or gone as they may be, and
 the rooms that answer today went unnamed. Only an end its node keeps
@@ -4261,21 +4262,21 @@ cuts anew at once, as it last found it and with no mark read: a room
 that links later is named on the next look to the rooms that had
 their names, not ten on, since a node that starts again dials its
 rooms one after another and may go before the first of them is told
-the rest. A machine whose link went counts as linked for 150 looks
-more, two minutes and a half where each look takes its second: past
-two of the waits a node leaves between its dials of a machine, with
-28 seconds over for the dials between them. A room's node that
-starts again, or a link dialled anew within them, so moves nothing
-on the links that stood meanwhile, and a node that stops tells no
-room the fewer links it had left; after them the machine gives its
-place back. The looks are each link's own count and start with the
-link, so a link made or dialled anew while another machine's link
-is gone names that machine by name alone until it links again, as
-a node that starts again does. A set that names the same
+the rest. A machine whose link went counts as linked for two minutes
+and a half more: past two of the waits a node leaves between its
+dials of a machine, with 28 seconds over for the dials between them.
+A room's node that starts again, or a link dialled anew within them,
+so moves nothing, and a node that stops tells no room the fewer
+links it had left; after them the machine gives its place back. The
+node counts the time from when the last link it kept to the machine
+went, so a link made or dialled anew meanwhile counts the machine
+as linked for as long as any other does; a node that starts again
+knows of none that went before. A set that names the same
 machines is not said again, so where 32 or fewer were given a quest
 a link that comes or goes says nothing. What a room is told so says
-which of the machines beside it its maker's node keeps a link to,
-and by when it is said, when one linked. The machine made keeps them
+which of the machines beside it its maker's node keeps a link to or
+did lately, and by when it is said, when one linked. The machine made
+keeps them
 under its shares' state, an empty file
 `siblings/<machine>/<quest>/given` a pair, so the record stands while
 its maker can't be reached: whole as last said, a name left out taken
