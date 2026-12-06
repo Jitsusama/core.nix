@@ -583,7 +583,33 @@ mod tests {
                 !read.contains("home-1"),
                 "a session of the README's own that a machine took out was kept: {read}"
             );
+            assert!(
+                read.find("room-1") < read.find("new-"),
+                "a session of the README's own that a machine holds lost its place in \
+                 the list to one the README never held: {read}"
+            );
         }
+    }
+
+    /// A room's file speaks for the room: a session it holds reads as
+    /// running there, though the file gives it this machine's name and
+    /// one of its pids, so reviving leaves it to the room.
+    #[test]
+    fn a_session_a_room_holds_reads_as_the_room_s_whatever_machine_its_file_names() {
+        let claims = r#"{"sessions": [{"id": "home-1", "cwd": "/elsewhere",
+            "status": "active", "process": {"hostId": "desk", "pid": 41}}]}"#;
+        let sessions = revive::quest(&over(HOME, &[claims])).sessions;
+        assert_eq!(
+            sessions.first(),
+            Some(&revive::QuestSession {
+                id: "home-1".to_owned(),
+                cwd: "/elsewhere".to_owned(),
+                status: "active".to_owned(),
+                pid: Some(41),
+                host: Some("room-7".to_owned()),
+            }),
+            "a room's file named another machine as where its session runs"
+        );
     }
 
     #[test]
