@@ -168,8 +168,7 @@ listed() {
 
 # A glob of unit names as jq's regex, its * and ? matched as the shell
 # does and every other character as itself, for each list of globs.
-# shellcheck disable=SC2016 # The $ in it are jq's and the regex's, not the shell's.
-glob='def pattern: gsub("(?<c>[.+^$(){}|\\[\\]\\\\])"; "\\\(.c)")
+glob='def pattern: gsub("(?<c>[.+^(){}|\\[\\]\\\\$])"; "\\\(.c)")
   | gsub("\\*"; ".*") | gsub("\\?"; ".");'
 
 # Prints yes when UNIT is one SETTINGS spares by its name, or by SLICE, a

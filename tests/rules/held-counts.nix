@@ -67,7 +67,7 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 10778;
+    duplicated-lines = 10756;
     suppressions = 564;
     vm-test-lines = 45994;
   };
