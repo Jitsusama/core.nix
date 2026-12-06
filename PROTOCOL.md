@@ -3185,17 +3185,25 @@ the worker's version doesn't follow this machine's: one that does was
 written on this machine's copy, a return to those bytes on purpose,
 and is asked for as any change is. A copy of this machine's it sent
 the worker since that one is read the same way: this machine keeps,
-in the quest's ledger, the hash of each copy of a file it sends a
-worker, the last eight a file, and drops those sent before the one
+in the quest's ledger, the hash of each copy it sends a worker of a
+file that worker may write, the last eight a file, one sent again
+kept once as the one sent last, and drops those sent before the one
 the worker says it holds, so a file written here twice before the
 worker's word of the first write comes back isn't read as the
 worker's writing. Such a copy that comes anyway, asked for under
-another hash, is let be. Those hashes are this machine's record
-alone, whatever version the worker says a copy under; they go with
-the file once this machine holds it no longer, and with the worker
-once the realm lets it go for good. A copy older than the eight is
-read as the worker's writing, as is one a carry gave the worker
-rather than its own ask. One written apart from this
+another hash, is let be, even where this machine has gone back to
+the copy the worker last said it held. A copy sent is read so only
+while this machine's version has seen every change the worker says
+it made itself: under one this machine hasn't seen, the worker went
+back to those bytes on purpose, apart from this machine's writing,
+and its copy is asked for as any is. Those hashes are this machine's
+record alone, and go with the file once this machine holds it no
+longer, and with the worker once the realm lets it go for good,
+whether or not it ever said what it holds; what a worker says of its
+version can only have a copy read as its writing, never as behind.
+A copy older than the eight is read as the worker's writing, as is
+one a carry gave the worker rather than its own ask. One written
+apart from this
 machine's copy is read whole, and folds in where it only adds to it.
 The worker's journey is merged by
 entry against this machine's journey as the worker last said it held

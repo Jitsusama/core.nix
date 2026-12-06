@@ -7869,7 +7869,13 @@ impl Exchange {
         // A worker's copy is kept as sent it, so the worker's word that
         // it holds it, coming once this end's has changed again, is read
         // as this end's own earlier copy and not as the worker's writing.
-        let sent = self.worker && held.ledger.sends(&self.other, key);
+        // Only one of a file a worker may write is, since no other is
+        // ever asked of it, and none past the most a file crosses whole
+        // in, which isn't sent.
+        let sent = self.worker
+            && worker_writes(&shared)
+            && body.whole_over().is_none()
+            && held.ledger.sends(&self.other, key);
         if sight.is_new() || asked || sent {
             held.keep()?;
         }
@@ -8817,9 +8823,11 @@ impl Exchange {
     /// where it was built on this end's copy as it stands, the copy the
     /// worker last said it held ([`Ledger::built_on`]), or where this end
     /// holds none and the worker never held one of it. A copy this end
-    /// sent it, or the one it last said it held, coming under a version
+    /// sent it, under no change of the worker's own this end hasn't
+    /// seen, or the one it last said it held, coming under a version
     /// that doesn't follow this end's, is this end's own earlier copy and
-    /// is let be ([`only_behind`]). Its journey written
+    /// is let be, whichever copy this end stands at ([`only_behind`]).
+    /// Its journey written
     /// apart is merged by entry, only adding its own, and its README by
     /// session and tree where nothing else differs; anything else it
     /// wrote is put beside this end's copy, never merged in or over it,
@@ -8850,14 +8858,17 @@ impl Exchange {
         if !self.worker {
             return settle(shared, ours, theirs);
         }
-        if ours.hash == theirs.hash {
+        // A copy only behind is let be before one written on the copy
+        // the worker last held is taken: this end's own earlier copy,
+        // coming where this end went back to the one last held, was
+        // written on nothing, and would undo that.
+        if ours.hash == theirs.hash
+            || (ours.version.against(&theirs.version) != Standing::Older
+                && only_behind(ledger, &self.other, key, theirs))
+        {
             Settled::Keep
         } else if ours.hash.as_deref() == ledger.built_on(&self.other, key) {
             Settled::Take
-        } else if ours.version.against(&theirs.version) != Standing::Older
-            && only_behind(ledger, &self.other, key, theirs)
-        {
-            Settled::Keep
         } else if ours.hash.is_none() || theirs.hash.is_none() {
             Settled::Beside
         } else if is_journey(shared) {
@@ -9606,14 +9617,22 @@ fn appended(quest: &Quest, shared: &Shared, body: Option<&[u8]>) -> Whole {
 /// ([`Ledger::sent_since`]), where this end's has changed since:
 /// whatever it wrote since came to nothing, or its word of a copy came
 /// as this end wrote again, and it is only behind, so its copy is
-/// neither asked for nor put beside. Judged by this end's ledger alone.
-/// One of a file gone here is asked as ever.
+/// neither asked for nor put beside. Which copies are this end's is
+/// judged by this end's ledger alone. A copy sent since is only behind
+/// while this end's version has seen every change the worker says it
+/// made itself: one under a change of the worker's this end hasn't
+/// seen is the worker's own return to those bytes, written apart, and
+/// its writing as any is. So what a worker says of its version can
+/// have a copy read as its writing, and never as only behind. One of a
+/// file gone here is asked as ever.
 fn only_behind(ledger: &Ledger, other: &str, key: &str, theirs: &State) -> bool {
     let Some(hash) = theirs.hash.as_deref() else {
         return false;
     };
-    ledger.state_of(key).hash.is_some()
-        && (Some(hash) == ledger.built_on(other, key) || ledger.sent_since(other, key, hash))
+    let ours = ledger.state_of(key);
+    let sent_unwritten =
+        || ledger.sent_since(other, key, hash) && ours.version.holds(&theirs.version.of(other));
+    ours.hash.is_some() && (Some(hash) == ledger.built_on(other, key) || sent_unwritten())
 }
 
 /// Refuses sharing `quest` from here while `ledger` says its record waits

@@ -488,16 +488,20 @@ impl Ledger {
     /// Keeps that `worker` is sent this machine's copy of file `key` as
     /// it stands, answering whether that is new to the ledger: the copies
     /// sent it last, at most [`SENT_KEPT`] a file, the oldest dropped for
-    /// a newer. A file this machine doesn't hold is kept as none.
+    /// a newer. One sent before and sent again is kept once, as the one
+    /// sent last, so the copies sent between its two sendings are behind
+    /// it once the worker says it holds it ([`Self::read_by`]). A file
+    /// this machine doesn't hold is kept as none.
     pub fn sends(&mut self, worker: &str, key: &str) -> bool {
         let Some(hash) = self.files.get(key).and_then(|entry| entry.hash.clone()) else {
             return false;
         };
         let sent = self.sent.entry(worker.to_owned()).or_default();
         let sent = sent.entry(key.to_owned()).or_default();
-        if sent.contains(&hash) {
+        if sent.last() == Some(&hash) {
             return false;
         }
+        sent.retain(|sent| *sent != hash);
         sent.push(hash);
         if sent.len() > SENT_KEPT {
             sent.remove(0);
@@ -507,9 +511,9 @@ impl Ledger {
 
     /// Whether `hash` is that of a copy of file `key` this machine sent
     /// `worker` since the one the worker last said it held, or of that
-    /// one ([`Self::sends`], [`Self::read_by`]): this machine's own
-    /// earlier copy, by its own record alone, whatever version the
-    /// worker says it under.
+    /// one ([`Self::sends`], [`Self::read_by`]): the bytes of this
+    /// machine's own earlier copy, by its own record alone. Whether the
+    /// worker has since written them itself is for its version to say.
     #[must_use]
     pub fn sent_since(&self, worker: &str, key: &str, hash: &str) -> bool {
         let sent = self.sent.get(worker).and_then(|sent| sent.get(key));
@@ -882,11 +886,10 @@ impl Ledgers {
     /// Lets go of `machines` in `quest`'s ledger as [`Self::let_go`]
     /// does, answering whether it named one.
     fn let_go_of(&self, quest: &str, machines: &BTreeSet<String>) -> io::Result<bool> {
-        let names = |held: &BTreeMap<String, BTreeMap<String, State>>| {
-            held.keys().any(|machine| machines.contains(machine))
-        };
         let looked = self.look(quest)?;
-        if !names(&looked.theirs) && !names(&looked.read) {
+        let named = looked.theirs.keys().chain(looked.read.keys());
+        let mut named = named.chain(looked.sent.keys());
+        if !named.any(|machine| machines.contains(machine)) {
             return Ok(false);
         }
         drop(looked);
