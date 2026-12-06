@@ -134,9 +134,11 @@ Provider {
     function topSaid(key) {
         return Words.name(key);
     }
+    // None for an act's own row whose act the words don't know, which
+    // worded gives as no row.
     function topMade(row, key) {
-        return topStood(top.thing(row, key, Object.assign(topReopens(row), topDrawer(row),
-            topNetwork(row), topStepOnly(row))), row);
+        return row === null ? null : topStood(top.thing(row, key, Object.assign(topReopens(row),
+            topDrawer(row), topNetwork(row), topStepOnly(row))), row);
     }
 
     // The realm's node, asked only Carry Back (CarryBack.js), on a
@@ -245,9 +247,12 @@ Provider {
     // Starts Stopped's Return steps in among its acts, as the right arrow
     // does, where its drawer is no step this launcher takes
     // (StartsStopped.stepsIn), as PastNotices.qml's Return steps in for the
-    // same reason. Any other row is as made.
+    // same reason. So does a session's row whose Return act this shell
+    // has no word for and left out (SessionRow.worded), so Return does
+    // none of the acts after it. Any other row is as made.
     function topStood(one, row) {
-        if (one === null || !StartsStopped.stepsIn(row, provider.launcher))
+        if (one === null || !(StartsStopped.stepsIn(row, provider.launcher)
+            || SessionRow.unreturned(row)))
             return one;
         return Object.assign(one, { verb: "more", now: false, later: false, stays: true,
             targets: one.verbs, wordsId: undefined, returns: undefined,
@@ -354,8 +359,10 @@ Provider {
                 const steps = acts.some(one => one.step === "rows");
                 const drawer = provider.drawerOf(address);
                 // Those that stand on its line: Map is a step inside (SessionRow.lined).
-                return steps ? top.actsNamed(drawer, [], null) : SessionRow.linedOnly(
+                const lined = steps ? top.actsNamed(drawer, [], null) : SessionRow.linedOnly(
                     top.actsNamed(drawer, acts, null), acts.map(one => one.key));
+                // None marked as Return's where Return does none of them.
+                return SessionRow.unreturned(row) ? SessionRow.unmarked(lined) : lined;
             },
             operands: () => {
                 const quest = QuestId.of(provider.sessionAt(address));

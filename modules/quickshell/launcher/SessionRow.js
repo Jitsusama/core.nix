@@ -167,15 +167,44 @@ function linedOnly(drawer, keys) {
 // served, whatever it is, so left in it was a row named by a raw key that
 // Return did, on the rows Joel looks at most, from a newer daemon's
 // restart until the shell's hand-over; left out here it's off the row's
-// Return, its step inside, its drawer's line and its foot alike, and the
-// next act is Return's (Y2YBTS, 2026-12-06: "Joel should never be offered
-// a raw key, or a row he can press without knowing what it does"). The
-// row itself is given back where none is left out, as nearly every one is.
+// Return, its step inside, its drawer's line and its foot alike (Y2YBTS,
+// 2026-12-06: "Joel should never be offered a raw key, or a row he can
+// press without knowing what it does"). Where the one left out is the
+// first, which Return does, the row says so (`unreturned`), so the next
+// act isn't made Return's in its place: Return keeps one meaning on a
+// row and never quietly becomes Talk or Stop (Y2YBTS, the same day). An
+// act is named only by words, as the rows made of it take a name
+// (ReadyRows.js's actWorded). An act's own row, as each act inside an
+// orchestration is served, is no row once its act is left out, though the
+// daemon named the row: it would read right and do nothing. The row
+// itself is given back where none is left out, as nearly every one is.
 function worded(row, nameOf) {
     const unsaid = one => typeof one?.key === "string" && one.key.startsWith(AGENT)
-        && !one.name && nameOf(one.key) === one.key;
-    return Array.isArray(row?.acts) && row.acts.some(unsaid)
-        ? Object.assign({}, row, { acts: row.acts.filter(one => !unsaid(one)) }) : row;
+        && !(typeof one.name === "string" && one.name !== "") && nameOf(one.key) === one.key;
+    if (!(Array.isArray(row?.acts) && row.acts.some(unsaid))) {
+        return row;
+    }
+    const left = row.acts.filter(one => !unsaid(one));
+    if (row.kind === "act" && left.length === 0) {
+        return null;
+    }
+    return Object.assign({}, row, { acts: left },
+        unsaid(row.acts[0]) && left.length > 0 ? { unreturned: true } : {});
+}
+
+// Whether a served row's Return act was left out of it (`worded`): its
+// Return then steps in among the acts it has, as the right arrow does,
+// and does none of them.
+function unreturned(row) {
+    return row?.unreturned === true;
+}
+
+// A drawer whose line of acts marks none as Return's, each named as it
+// was, for a row whose Return does none of them (`unreturned`).
+function unmarked(drawer) {
+    return Array.isArray(drawer?.acts)
+        ? Object.assign({}, drawer, { acts: drawer.acts.map(one => ({ name: one.name, key: "" })) })
+        : drawer;
 }
 
 // The acts a session's drawer names on its line, of those offered, in

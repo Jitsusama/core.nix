@@ -167,8 +167,8 @@ FREEZING = timedelta(minutes=3)
 # to 183 ms, where polish and render took 0 to 12. Judged whole, the same commit passed in one
 # run and failed in the next (2026-11-11). The render thread's swap reaches QML only queued,
 # behind whatever the GUI thread does, so it can't be taken out as a key's is.
-# A step's bar falls no further once its frozen middle is under keeps_pace.py's STEPPED_LEAST
-# (floored_bar), since that middle is one of three samples and moved the bar by itself: on
+# A step's bar is never under twice keeps_pace.py's STEPPED_LEAST (floored_bar), since its
+# frozen middle is one of three samples and one that came in fast lowered the bar by itself: on
 # 5 December Recent's frozen middles of 32, 30 and 26 ms set bars of 114, 110 and 102 under
 # loaded middles of 95, 103 and 105, so the 105 failed, and passed at 97 on the next run.
 ROUNDS = 6
