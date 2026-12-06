@@ -339,8 +339,9 @@ The harness mesh's messages and presence, carried between machines:
   `{"records", "more"}` for a list and `{"record", "document"}` for a
   quest, with `document` only where one was asked for, a kept one
   among them and no failure; on a room a list's first page says
-  `elsewhere` too, each quest read from another machine as
-  `{"from", "record"}`, and a quest read so says `from`. To a
+  `elsewhere` too where its node read any, each quest read from
+  another machine as `{"from", "record"}`, and a quest read so says
+  `from`. To a
   terminal a document is shown with what would steer it escaped;
   into a pipe, and as JSON, it is whole.
 - `mycelium swarm say <NAME> <WORDS>` says something as the person to

@@ -8970,8 +8970,10 @@ the record, which is that machine's; and `hyphae show ID DOCUMENT`,
 which prints the document whole and nothing else, says it in a line
 on stderr, and in the refusal where that machine kept the document.
 Each name and word is printed escaped, as another machine's, and a
-row's words are cut about where a node's own index cuts them: a
-status or priority at 32 characters and a title at 120. These are
+row's words past the machine's name are cut: an id at 64 characters
+and a title at 120, which is what a node's own index holds each to,
+and a status or priority at 32, the command's own and tighter than
+the 64 an index says whole. These are
 for a person; a program reads the machine from the JSON, where each
 prints the answer as the node gave it and no line more.
 
