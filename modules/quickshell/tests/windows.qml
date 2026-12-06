@@ -287,6 +287,17 @@ ShellRoot {
             Expect.same("and marked pi's", rowOf(16).glyph, windows.programGlyph("pi"));
             told({ gone: ["window:16"] });
 
+            // A terminal the portal runs in wears the portal's glyph, by
+            // the theme's mark opening its title, whatever its cell runs.
+            const portals = `${Theme.glyph.portal} \u03c0 - Letters`;
+            told({ changed: [Object.assign(window(17, portals, 1, 10000, false, 3),
+                { app_id: "kitty", entry: "kitty", program: "kitty" })] });
+            Expect.same("a portal's terminal is marked the portal's", rowOf(17).glyph,
+                windows.programGlyph("portal"));
+            Expect.same("which no other program's glyph is",
+                ["kitty", "pi"].includes(rowOf(17).glyph), false);
+            told({ gone: ["window:17"] });
+
             // A window niri marks urgent, as a sandboxed program's opens
             // behind, needs Joel: its own glyph in the alert, "needs you"
             // beside its name, a drawer saying since when, and Windows
