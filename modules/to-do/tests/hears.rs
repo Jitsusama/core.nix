@@ -537,6 +537,28 @@ fn beside_the_looks(dir: &Path) -> (Running, mpsc::Receiver<String>) {
     for_the_shell(dir, command)
 }
 
+/// The daemon over `dir` as its unit has it whole: Joel's word and
+/// the looks' folder both in `dir`, served and heard as
+/// `beside_his_word` is.
+fn as_its_unit_has_it(dir: &Path) -> (Running, mpsc::Receiver<String>) {
+    fs::create_dir_all(dir.join("looks")).unwrap();
+    let mut command = command(dir, Path::new("none"));
+    command.arg("--settled").arg(dir.join("settled.json"));
+    command.arg("--looks").arg(dir.join("looks"));
+    for_the_shell(dir, command)
+}
+
+/// Lets a folder be read again as its case ends, however it ends, so
+/// what holds it can be cleared away.
+struct ReadAgain<'a>(&'a Path);
+
+impl Drop for ReadAgain<'_> {
+    fn drop(&mut self) {
+        // One that can't be is left to the clearing away, which says so.
+        let _ = fs::set_permissions(self.0, fs::Permissions::from_mode(0o700));
+    }
+}
+
 /// Starts `command` over `dir` serving its socket, so what it keeps
 /// for the shell is watched, with a folder of its own and a folder
 /// where the file beside would be.
@@ -638,6 +660,7 @@ fn a_folder_kept_for_the_shell_it_may_no_longer_read_is_still_heard() {
     until(&running, |v| state(v, "QEST-1:f") == Some("waiting"));
     // Written in still, but no longer to be read, so watched afresh by
     // nothing; and a tick since, seen by a to-do more being judged.
+    let _read_again = ReadAgain(dir.path());
     fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o300)).unwrap();
     let more = format!(r#"{to_do},{{"id":"g","title":"G","doneWhen":{{"check":"true"}}}}"#);
     to_dos(dir.path(), "QEST-1", &more);
@@ -646,8 +669,95 @@ fn a_folder_kept_for_the_shell_it_may_no_longer_read_is_still_heard() {
     // Heard by the watch kept for the shell alone, while the folder
     // still can't be read: its being read again would itself be heard.
     until(&running, |v| state(v, "QEST-1:f") == Some("done"));
-    // To be read again for the folder to be cleared away.
-    fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o700)).unwrap();
+}
+
+#[test]
+fn a_to_do_first_waiting_in_a_shells_folder_it_cant_read_is_heard() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir_all(dir.path().join("waiting")).unwrap();
+    let (mut running, told) = beside_his_word(dir.path());
+    refusal(&told).expect("the daemon said nothing of the file beside");
+    assert!(falls_quiet(&mut running, &told), "it never fell quiet");
+    // No to-do has waited there yet, so no tick ever asked for its watch.
+    let _read_again = ReadAgain(dir.path());
+    fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o300)).unwrap();
+    to_dos(dir.path(), "QEST-1", &waits_on(&dir.path().join("x")));
+    until(&running, |v| state(v, "QEST-1:f") == Some("waiting"));
+    fs::write(dir.path().join("x"), "").unwrap();
+    until(&running, |v| state(v, "QEST-1:f") == Some("done"));
+}
+
+#[test]
+fn a_shells_folder_it_cant_read_reached_by_another_name_is_heard() {
+    let dir = tempfile::tempdir().unwrap();
+    let apart = tempfile::tempdir().unwrap();
+    fs::create_dir_all(dir.path().join("waiting")).unwrap();
+    let link = apart.path().join("link");
+    symlink(dir.path(), &link).unwrap();
+    let (mut running, told) = beside_his_word(dir.path());
+    refusal(&told).expect("the daemon said nothing of the file beside");
+    assert!(falls_quiet(&mut running, &told), "it never fell quiet");
+    let _read_again = ReadAgain(dir.path());
+    fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o300)).unwrap();
+    // Waited on by a name the daemon was never given for the folder.
+    to_dos(dir.path(), "QEST-1", &waits_on(&link.join("x")));
+    until(&running, |v| state(v, "QEST-1:f") == Some("waiting"));
+    fs::write(dir.path().join("x"), "").unwrap();
+    until(&running, |v| state(v, "QEST-1:f") == Some("done"));
+}
+
+#[test]
+fn a_folder_apart_it_cant_watch_is_taken_for_no_folder_of_the_shells() {
+    let (dir, apart) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    fs::create_dir_all(dir.path().join("waiting")).unwrap();
+    let _read_again = ReadAgain(apart.path());
+    fs::set_permissions(apart.path(), fs::Permissions::from_mode(0o300)).unwrap();
+    to_dos(dir.path(), "QEST-1", &waits_on(&apart.path().join("x")));
+    let (mut running, told) = beside_his_word(dir.path());
+    until(&running, |v| state(v, "QEST-1:f") == Some("waiting"));
+    assert!(falls_quiet(&mut running, &told), "it never fell quiet");
+    fs::write(dir.path().join("asks.jsonl"), "{}\n").unwrap();
+    let ticks = ticks_in_a_second(&mut running, &told);
+    assert_eq!(ticks, 0, "a name beside his word woke it: {ticks}");
+}
+
+#[test]
+fn the_looks_folder_made_again_is_watched_while_a_to_do_waits_in_it() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir_all(dir.path().join("waiting")).unwrap();
+    let looks = dir.path().join("looks");
+    to_dos(dir.path(), "QEST-1", &waits_on(&looks.join("x")));
+    let (mut running, told) = as_its_unit_has_it(dir.path());
+    until(&running, |v| state(v, "QEST-1:f") == Some("waiting"));
+    assert!(falls_quiet(&mut running, &told), "it never fell quiet");
+    // Cleared away and made again: another folder, which the watch
+    // kept for the shell isn't on, and whose making says no name of
+    // its own.
+    fs::remove_dir(&looks).unwrap();
+    fs::create_dir(&looks).unwrap();
+    // The tick that watches what is there now, before the file comes.
+    assert!(falls_quiet(&mut running, &told), "it never fell quiet");
+    fs::write(looks.join("x"), "").unwrap();
+    until(&running, |v| state(v, "QEST-1:f") == Some("done"));
+}
+
+#[test]
+fn a_name_beside_joels_word_wakes_nothing_while_a_to_do_waits_among_the_looks() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir_all(dir.path().join("waiting")).unwrap();
+    to_dos(dir.path(), "QEST-1", &waits_on(&dir.path().join("looks/x")));
+    let (mut running, told) = as_its_unit_has_it(dir.path());
+    until(&running, |v| state(v, "QEST-1:f") == Some("waiting"));
+    assert!(falls_quiet(&mut running, &told), "it never fell quiet");
+    // Each of the two folders kept for the shell is judged by itself.
+    fs::write(dir.path().join("asks.jsonl"), "{}\n").unwrap();
+    let ticks = ticks_in_a_second(&mut running, &told);
+    assert_eq!(
+        ticks, 0,
+        "a name beside his word woke it for the looks: {ticks}"
+    );
+    fs::write(dir.path().join("looks/x"), "").unwrap();
+    until(&running, |v| state(v, "QEST-1:f") == Some("done"));
 }
 
 #[test]
