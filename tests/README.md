@@ -107,8 +107,10 @@ reader.
   realm and only in a realm it joins, and a command with none going by
   it rather than the system's
 - `networks.rs` and `cells.rs`: the node's network and cell records each
-  built for ten thousand cells within 30 MB, each cell holding two
-  trees, in time that grows with the cells, the memory counted by
+  built for ten thousand cells within 32 MB, each cell holding two
+  trees and woven in a network of ties, short of the 30 MB target by
+  what the weaving adds, and within 30 MB with none woven, in time
+  that grows with the cells, the memory counted by
   an allocator of its own, which only a program of its own may hold
 - `paced.rs`: a node given `--pace-shares` saying the rates its links
   send quests' files at as it starts, and ending at once, naming the
@@ -219,6 +221,9 @@ reader.
 - `woven.rs`: ten thousand cells' ties, about eight a cell, woven into
   networks within 5 s at their fastest and within forty times a
   thousand cells' time, each network two cells or more and holding at
-  most eight of the realm's streams of work
+  most eight of the realm's streams of work, and, with the slowest of
+  them held to the same 5 s, how many cells are woven among others as
+  each of four streams of work ends, which `PROTOCOL.md` says in
+  numbers
 - `zone/`: the zone `piped.rs` and `unanswered.rs` draw their stamped
   times in, a POSIX rule needing no zone database

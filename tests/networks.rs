@@ -44,11 +44,27 @@ const GROWTH: realm::Growth = realm::Growth {
 
 #[test]
 fn ten_thousand_cells_make_their_network_records_within_the_bar() {
-    realm::holds_the_bar(
+    let records = realm::holds_the_bar(
         realm::CELLS / 10,
         "about one network forms per ten cells",
-        30_000_000,
+        // With every session woven in a network of ties of sixteen,
+        // 31.6 MB, where a realm with none woven held 29.6 MB (6
+        // December 2026): past the 30 MB the map and the launcher are
+        // held to, by what a weaving of every cell adds, and the bar
+        // stands as near over what was measured as it stood before.
+        // With none woven it is held to that 30 MB still.
+        [32_000_000, 30_000_000],
         &GROWTH,
         |holding| mycelium::node::network_records(holding, &|_| None),
+    );
+    // The bar is held with a network of ties formed for every sixteen
+    // sessions, so what each costs is within the memory above.
+    let of_ties = records
+        .keys()
+        .filter(|key| key.starts_with("network:ties."));
+    assert_eq!(
+        of_ties.count(),
+        realm::CELLS.div_ceil(16),
+        "a network of ties forms for every sixteen sessions woven as one"
     );
 }

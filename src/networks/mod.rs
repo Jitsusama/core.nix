@@ -400,6 +400,14 @@ pub struct Cell {
     pub shares: Vec<Share>,
     /// The networks it joined, by name.
     pub networks: Vec<String>,
+    /// The network of ties a session is woven in: the name its node's
+    /// weaving names it under, as that `woven` record is keyed, whether
+    /// or not a `ties.<name>` network formed of it here.
+    /// None for a session tied closely to nobody, and it moves as the
+    /// talk does, so nothing lasting is keyed on it. A boxed slice, as
+    /// each of ten thousand cells pays for its room.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub woven: Option<Box<str>>,
 }
 
 /// A work tree a session holds now, as its presence says: a worktree
