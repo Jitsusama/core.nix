@@ -100,6 +100,7 @@ import {
   spends,
   spentOf,
   cellsOn as machineCells,
+  turnedWords,
   waitingWords,
 } from "./words.js";
 import { labelsApart, toldApart } from "./labels.js";
@@ -3347,10 +3348,8 @@ import {
   const groupDoing = (cells) => groupDoingAt(cells, current.at);
   const cellDoing = (s) => cellDoingAt(s, current.at);
   const cellHealth = (s) => {
-    const u = s.usage || {};
     const owed = s.owes.map((o) => owedWords(o, current, current.at));
-    const today = [u.turns_today != null ? plural(u.turns_today, "turn") : "", u.cost_today ? money(u.cost_today) : ""].filter(Boolean).join(" and ");
-    const bits = [s.standing === "asks" ? "needs you" : "", s.standing === "stuck" ? "stuck" : "", ...owed, ...s.holds.map(holdWords), contextWords(s), today ? `${today} today` : ""].filter(Boolean);
+    const bits = [s.standing === "asks" ? "needs you" : "", s.standing === "stuck" ? "stuck" : "", ...owed, ...s.holds.map(holdWords), contextWords(s), turnedWords(s.usage)].filter(Boolean);
     return `<p class="health-line">${verdictMark(verdictOf([s]))}: ${esc(bits.join("; ") || "nothing said")}.</p>`;
   };
   // A basin's machines each take a row of their own, named, their cells
@@ -3479,7 +3478,7 @@ import {
     const top = bySpend(cells);
     const shown = parts.filter(([, rows]) => splits(rows.length));
     return (
-      `<details class="fold spend" data-keep="spend"><summary>${TURN}<span>Spent Today</span><span class="sum mono">${esc(money(spentOf(cells)))}</span></summary>` +
+      `<details class="fold spend" data-keep="spend"><summary>${TURN}<span>Spent Today at List Prices</span><span class="sum mono">${esc(money(spentOf(cells)))}</span></summary>` +
       `<p class="hint">Since midnight, at the list price of each call, as the sessions count it; the bill may differ.</p>` +
       shown.map(partList).join("") +
       (top.length ? cellList(top) : "") +

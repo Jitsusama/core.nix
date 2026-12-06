@@ -153,6 +153,13 @@ export const money = (usd: number | null | undefined): string =>
  */
 export const spentBy = (s: Cell): number => s.usage?.cost_today || 0;
 
+/**
+ * What follows a sum of what cells spent wherever one is said in words:
+ * it is the sessions' own count, which runs well over the bill on a busy
+ * day, so no line says a figure a reader would take for the bill.
+ */
+export const AT_LIST = "at list prices";
+
 /** Whether any of the cells says what it spent. */
 export const spends = (cells: readonly Cell[]): boolean =>
   cells.some((s) => (s.usage?.cost_today ?? null) !== null);
@@ -172,7 +179,20 @@ export const spentOf = (cells: readonly Cell[]): number => {
 
 /** What the cells spent today, as words to follow theirs, or nothing where none says. */
 export const spentWords = (cells: readonly Cell[]): string =>
-  spends(cells) ? `, ${money(spentOf(cells))} today` : "";
+  spends(cells) ? `, ${money(spentOf(cells))} today ${AT_LIST}` : "";
+
+/**
+ * A cell's turns today and what they cost, as its own line says them, or
+ * nothing where it says neither; a cost of nothing is left out.
+ */
+export const turnedWords = (u: Usage | null | undefined): string => {
+  const turns = u?.turns_today;
+  const said = [
+    turns === null || turns === undefined ? "" : plural(turns, "turn"),
+    u?.cost_today ? money(u.cost_today) : "",
+  ].filter(Boolean);
+  return said.length ? `${said.join(" and ")} today${u?.cost_today ? ` ${AT_LIST}` : ""}` : "";
+};
 
 /**
  * How many questions wait on a cell, in words said of the cell: the answers
@@ -250,7 +270,7 @@ export const hubWords = (h: Network): string => {
   const under = h.said === undefined ? "its branches" : "those standing by them in turn";
   const spent =
     h.children.length > 0 && spends(every)
-      ? `, ${money(spentOf(every))} today with ${under}`
+      ? `, ${money(spentOf(every))} today ${AT_LIST} with ${under}`
       : spentWords(h.cells);
   return `${countsWords(h.cells)}${spent}`;
 };
