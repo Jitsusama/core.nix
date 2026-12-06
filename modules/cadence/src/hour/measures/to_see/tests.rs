@@ -7,10 +7,10 @@ use std::path::Path;
 use super::*;
 
 /// 10:00 UTC on 6 December 2026, in milliseconds.
-const TEN: i64 = 1_796_551_200_000;
+pub(crate) const TEN: i64 = 1_796_551_200_000;
 
 /// A minute and an hour, in milliseconds.
-const MINUTE: i64 = 60_000;
+pub(crate) const MINUTE: i64 = 60_000;
 const HOUR: i64 = 60 * MINUTE;
 
 /// A note as the mesh says it for `by`, passed on from a room where
@@ -37,7 +37,9 @@ fn note<'a>(minutes: i64, from: &'a str, text: &'a str) -> Note<'a> {
     }
 }
 
-fn landing(minutes: i64, by: &str, change: &str, gave: Option<&str>) -> Landing {
+/// A change `by` landed so many `minutes` after ten, which the look's
+/// cases list too.
+pub(crate) fn landing(minutes: i64, by: &str, change: &str, gave: Option<&str>) -> Landing {
     Landing {
         at: TEN + minutes * MINUTE,
         by: by.to_owned(),

@@ -1,23 +1,11 @@
 //! The cases of `cadence landed`: what its text and its JSON say.
 
 use super::*;
+use crate::hour::measures::to_see::tests::{MINUTE, TEN, landing};
 
-/// 10:00 UTC on 6 December 2026, in milliseconds, and a minute.
-const TEN: i64 = 1_796_551_200_000;
-const MINUTE: i64 = 60_000;
-
-/// Noon of that day, in seconds, when each answer is read.
+/// Noon of the day those landings are in, in seconds, when each answer
+/// is read.
 const NOON: i64 = (TEN + 120 * MINUTE) / 1000;
-
-/// A change `by` landed so many `minutes` after ten.
-fn landing(minutes: i64, by: &str, change: &str, gave: Option<&str>) -> Landing {
-    Landing {
-        at: TEN + minutes * MINUTE,
-        by: by.to_owned(),
-        change: change.to_owned(),
-        gave: gave.map(str::to_owned),
-    }
-}
 
 fn answer(landed: &[Landing]) -> Answer<'_> {
     Answer {

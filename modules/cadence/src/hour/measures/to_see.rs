@@ -410,4 +410,4 @@ pub fn measure(mesh: &Mesh, now: i64, owner: &str) -> Measure {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
