@@ -1,15 +1,43 @@
 //! Whom a node refuses what a room senses, and what its log says of
 //! it: a room no link of the node's process reaches, a process that
 //! isn't the node's, a tray lanes say into, and an ask past what
-//! the rooms may ask of between them, each said once and in a
-//! bounded number of lines.
+//! one room or the rooms between them may ask of, each said in a
+//! bounded number of lines. What the log says of the bounds past
+//! that is in `bounds.rs`.
 
-use super::rooms::{asked_by_its_link, asks_as, refused, told_to};
+use std::time::Duration;
+
+use super::rooms::{asked_by_its_link, asked_under, asks_as, refused, told_to};
 use super::*;
+
+/// `count` process ids from `from` on, none of them this process's
+/// own, which a node answers.
+fn strangers(from: i32, count: usize) -> Vec<i32> {
+    let own = i32::try_from(std::process::id()).ok();
+    let others = (from..).filter(|id| Some(*id) != own);
+    others.take(count).collect()
+}
+
+/// Why a room past what the rooms may ask of between them is
+/// refused, whatever they ask of.
+pub(super) const FULL: &str = "the rooms of this machine ask of at most 4096 units between them, and \
+                    this ask would pass that";
+
+/// Why a room past what one room may ask of is refused, whatever it
+/// asks of.
+pub(super) const SHARE: &str = "one room asks of at most 1024 units over all its sources, \
+                                and this ask would pass that";
+
+/// Each of `count` changes of tern, from its first.
+pub(super) fn terns(count: u32) -> Vec<String> {
+    (0..count)
+        .map(|number| format!("{TERN}/{number}"))
+        .collect()
+}
 
 /// Each line this thread said from its `from`th on that holds
 /// `word`.
-fn said_of(from: usize, word: &str) -> Vec<String> {
+pub(super) fn said_of(from: usize, word: &str) -> Vec<String> {
     let since = crate::lines::said().into_iter().skip(from);
     since.filter(|line| line.contains(word)).collect()
 }
@@ -38,7 +66,8 @@ async fn an_ask_from_another_process_is_said_once_a_process_for_sixteen_at_most(
     let dir = tempfile::tempdir().expect("a folder");
     let mut shared = asked_by_its_link(dir.path());
     let before = crate::lines::said().len();
-    for client in [None, Some(7), Some(7), None] {
+    let odd = strangers(7, 1)[0];
+    for client in [None, Some(odd), Some(odd), None] {
         shared.client = client;
         refused(&shared, "changes", &[TERN]);
     }
@@ -51,17 +80,24 @@ async fn an_ask_from_another_process_is_said_once_a_process_for_sixteen_at_most(
         "each process that asks is said once: {said:?}"
     );
     assert!(
-        said[0].contains("a process the kernel didn't name") && said[1].contains("process 7,"),
+        said[0].contains("a process the kernel didn't name")
+            && said[1].contains(&format!("process {odd},")),
         "naming it, so a later stranger isn't hidden behind the first: {said:?}"
     );
-    for client in 100..120 {
+    for client in strangers(100, 20) {
         shared.client = Some(client);
         refused(&shared, "changes", &[TERN]);
     }
+    let said = said_of(before, "asked what a room senses");
     assert_eq!(
-        said_of(before, "asked what a room senses").len(),
+        said.len(),
         16,
         "and of sixteen processes at most, so a flood of askers writes no flood of lines"
+    );
+    assert!(
+        said[15].contains("the last") && !said[14].contains("the last"),
+        "the sixteenth saying it is the last named this run, so a log that names no \
+         later stranger isn't read as none having asked: {said:?}"
     );
 }
 
@@ -113,9 +149,142 @@ async fn an_ask_past_what_the_rooms_may_ask_of_is_said_once_naming_the_room() {
     }
 
     let said = said_of(before, "siskin");
-    assert_eq!(said.len(), 1, "the refusal is said once a run: {said:?}");
+    assert_eq!(
+        said.len(),
+        1,
+        "the refusal is said once, not each ask: {said:?}"
+    );
     assert!(
         said[0].contains("at most 4096 units between them") && !said[0].contains(TERN),
         "naming the room and why, and no unit: {said:?}"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_bound_reached_again_an_hour_on_is_said_again_with_what_each_room_asks_of() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = asked_by_its_link(dir.path());
+    let many = terns(1024);
+    let many: Vec<&str> = many.iter().map(String::as_str).collect();
+    // The rooms ask of 4,095 between them, and siskin of two more.
+    let refused_again = || {
+        for room in ["wren", "heron", "dipper"] {
+            told_to(&shared, room, &many, 0);
+        }
+        told_to(&shared, "plover", &many[..1023], 0);
+        asks_as(&shared, "siskin", "changes", &many[..2], 0).expect_err("one too many");
+    };
+    let before = crate::lines::said().len();
+    refused_again();
+    tokio::time::advance(Duration::from_secs(59 * 60)).await;
+    refused_again();
+    assert_eq!(
+        said_of(before, "siskin").len(),
+        1,
+        "within an hour of its being said, the bound reached again is not said again"
+    );
+    tokio::time::advance(Duration::from_secs(60)).await;
+
+    refused_again();
+
+    let said = said_of(before, "siskin");
+    assert_eq!(
+        said.len(),
+        2,
+        "the bound comes and goes, so an hour after it was last said it is said again, \
+         for whoever reads this node's log then: {said:?}"
+    );
+    assert!(
+        said[1].contains("dipper 1024, heron 1024, wren 1024, plover 1023"),
+        "with what each room asks of, the most first, so the log names who holds the \
+         bound and not only whom it turned away: {said:?}"
+    );
+    tokio::time::advance(Duration::from_secs(60)).await;
+    refused_again();
+    assert_eq!(
+        said_of(before, "siskin").len(),
+        2,
+        "and the hour runs anew from that line, not on from the first"
+    );
+}
+
+#[tokio::test]
+async fn a_room_refused_at_the_rooms_bound_is_told_the_bound_and_no_count() {
+    let many = terns(1024);
+    let many: Vec<&str> = many.iter().map(String::as_str).collect();
+    // Why siskin's ask of `asked` units is refused where three rooms
+    // ask of 1,024 each and plover of `plover`, and what a node's
+    // log says of it.
+    let refused_past = |plover: usize, asked: usize| {
+        let dir = tempfile::tempdir().expect("a folder");
+        let shared = asked_by_its_link(dir.path());
+        for room in ["wren", "heron", "dipper"] {
+            told_to(&shared, room, &many, 0);
+        }
+        told_to(&shared, "plover", &many[..plover], 0);
+        let before = crate::lines::said().len();
+        let why = asks_as(&shared, "siskin", "changes", &many[..asked], 0);
+        (why.expect_err("one too many"), said_of(before, "siskin"))
+    };
+
+    let (why, said) = refused_past(1024, 1);
+    let (other, _) = refused_past(1000, 30);
+
+    assert_eq!(
+        why, FULL,
+        "a room is told the bound it is past and no count of what the rooms ask of, \
+         which would say what the others hold"
+    );
+    assert_eq!(why, other, "in the same words whatever the others hold");
+    assert!(
+        said.len() == 1 && said[0].contains("4097"),
+        "the count is this node's log's to say: {said:?}"
+    );
+}
+
+#[tokio::test]
+async fn one_room_asks_of_1024_units_over_all_its_sources_at_most() {
+    let room = "threads/harbour/rooms/C0123ABCD";
+    let dir = tempfile::tempdir().expect("a folder");
+    let table = json!({"open": ["threads/harbour", TERN], "sources": {"threads": {
+        "units": [[["harbour"], ["rooms"], "id"], [["harbour"], ["rooms"], "id", "stamp"]],
+        "fields": {"latest": "stamp", "replies": "count"},
+    }}});
+    let shared = asked_under(dir.path(), &table);
+    let many = terns(1024);
+    let many: Vec<&str> = many.iter().map(String::as_str).collect();
+    told_to(&shared, "wren", &many, 0);
+    let before = crate::lines::said().len();
+
+    let why = asks_as(&shared, "wren", "threads", &[room], 0).expect_err("one too many");
+
+    assert_eq!(
+        why, SHARE,
+        "one room may not take the rooms' whole share, so its ask of another source \
+         past its own is refused, with the bound and no unit or count back"
+    );
+    let said = said_of(before, "wren");
+    assert!(
+        said.len() == 1 && said[0].contains("1025"),
+        "and the log says so, with how many it would ask of: {said:?}"
+    );
+    assert_eq!(
+        found(&shared.sensing.tray, &[line(5, json!({"draft": "no"}))], 2).moved,
+        1,
+        "an ask refused takes no place of what the room asked of before, which stands \
+         until it lapses"
+    );
+    asks_as(&shared, "heron", "threads", &[room], 0).expect("another room may ask of it");
+    // Heron asks of 1,024 over two sources, and two more rooms of
+    // 1,024 each: 4,096 between them.
+    told_to(&shared, "heron", &many[..1023], 0);
+    for other in ["dipper", "plover"] {
+        told_to(&shared, other, &many, 0);
+    }
+    let why = asks_as(&shared, "siskin", "threads", &[room], 0).expect_err("one too many");
+    assert!(
+        why.contains("at most 4096 units between them"),
+        "and the rooms' bound is over every source together, so a fifth room's one \
+         unit of a source little is asked of is past it: {why}"
     );
 }

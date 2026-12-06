@@ -2502,6 +2502,9 @@ async fn asked_of(
     match &starting.asking {
         Some(Asking::Kept(asks, there)) => {
             let (asked, reaching) = asks.reach(machine, there.clone());
+            // Counted in one step with the reach, nothing awaited
+            // between them: what the reach puts out goes only after,
+            // so the machine is at no moment reached and uncounted.
             let kept = asks.keep(machine);
             let handing = hands::to_node(starting.node.clone(), machine, handed);
             (Some(asked), Some(Box::new((reaching, kept, handing))))
