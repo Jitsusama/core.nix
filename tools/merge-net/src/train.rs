@@ -857,12 +857,13 @@ fn waits_while_held(
         "merge-net: {}, so the train starts no run until it goes",
         first.why
     );
-    // A stand-in for the red: the ref left up stays up through the hold.
-    let _ = (root, git);
-    while held().is_some() {
+    loop {
+        unsays_a_wait(root, git);
+        if held().is_none() {
+            return true;
+        }
         std::thread::sleep(HOLD_LOOK);
     }
-    true
 }
 
 /// Pause by `pause` as a train does that waits with no run, as while
@@ -874,8 +875,7 @@ fn waits_unsaid(
     git: &dyn Fn(&[&str]) -> Result<String, String>,
     pause: &dyn Fn(Duration),
 ) {
-    // A stand-in for the red: the ref left up stays up through the pause.
-    let _ = (root, git);
+    unsays_a_wait(root, git);
     pause(UNTAKEN_PAUSE);
 }
 
@@ -1050,9 +1050,12 @@ fn this_run(
 
 /// Since when the train couldn't say on the remote that it runs, by
 /// the clock `now`, and how it waits before it tries again: both
-/// given, so a case steps the one and counts the other.
+/// given, so a case steps the one and counts the other. And since
+/// when it has `yielded` to the run another train says, time that
+/// isn't counted as failing to say.
 struct Unsaid<'a> {
     since: Option<u64>,
+    yielded: Option<u64>,
     now: &'a dyn Fn() -> u64,
     pause: &'a dyn Fn(Duration),
 }
@@ -1060,8 +1063,23 @@ struct Unsaid<'a> {
 impl<'a> Unsaid<'a> {
     /// A train that has said each run so far.
     fn by(now: &'a dyn Fn() -> u64, pause: &'a dyn Fn(Duration)) -> Self {
-        let since = None;
-        Self { since, now, pause }
+        let (since, yielded) = (None, None);
+        Self {
+            since,
+            yielded,
+            now,
+            pause,
+        }
+    }
+
+    /// For how long the train has failed to say that it runs, as it
+    /// fails at `now`: the time since its first failure, less what it
+    /// spent yielding since, which ends here.
+    fn failing_for(&mut self, now: u64) -> u64 {
+        let yielded = self.yielded.take().map_or(0, |at| now.saturating_sub(at));
+        let since = self.since.map_or(now, |since| since + yielded);
+        self.since = Some(since);
+        now.saturating_sub(since)
     }
 }
 
@@ -1081,7 +1099,10 @@ impl<'a> Unsaid<'a> {
 /// builder is (`Splitting::untaken`): a hold between two tries
 /// counts toward it. A train that yields to the run another says
 /// failed at nothing: it pauses and reads again for as long as that
-/// run is said, its riders aboard, and the wait is counted afresh.
+/// run is said, its riders aboard. A yield says nothing of whether
+/// the remote takes this train's ref, so it doesn't end the wait
+/// either: the count stops for the time yielded and goes on after,
+/// and only a cut starts it afresh.
 fn cut_for_a_run(
     root: &Path,
     git: &dyn Fn(&[&str]) -> Result<String, String>,
@@ -1092,24 +1113,25 @@ fn cut_for_a_run(
     let now = (unsaid.now)();
     let why = match cut_on_main(root, git, &turn.takes, now)? {
         OnMain::Cut(base, done) => {
-            unsaid.since = None;
+            (unsaid.since, unsaid.yielded) = (None, None);
             if done.merged.is_empty() {
                 unsays(root, git);
                 return Ok(None);
             }
             return Ok(Some((base, done)));
         }
-        // The remote answered, so what was counted before is no
-        // outage: the wait for one starts afresh.
+        // The remote answered a listing, which says nothing of its
+        // taking this train's ref: the count stops, and isn't
+        // forgotten.
         OnMain::Yields(why) => {
-            unsaid.since = None;
+            unsaid.yielded.get_or_insert(now);
             say!("merge-net: the train cuts nothing, as {why}; it reads again after a pause");
             (unsaid.pause)(UNTAKEN_PAUSE);
             return Ok(None);
         }
         OnMain::Unsaid(why) => why,
     };
-    if now.saturating_sub(*unsaid.since.get_or_insert(now)) < UNTAKEN_FOR {
+    if unsaid.failing_for(now) < UNTAKEN_FOR {
         say!(
             "merge-net: the train cuts nothing, as it couldn't say on the remote that it \
              runs ({why}); it tries again after a pause"

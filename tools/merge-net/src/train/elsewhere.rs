@@ -32,9 +32,13 @@
 //! at its bound the way out asks no more, as the next run waits on
 //! it: the names stay kept, and the next run's push, or the next
 //! ride's beginning, reads what is up and takes them away.
-//! A ref left up for the next run stays up while the train waits
-//! with no run, as where its net is held, though the right of way
-//! lapses meanwhile: the age its name gives is all that bounds it.
+//! A ref left up for the next run comes down where the train waits
+//! with no run: as its net is held, where a turn takes no rider, as
+//! while each waits on GitHub, and while a fall can't be kept. Every
+//! other train reads the ref as a run and yields to it, so a train
+//! that only waits says none, whatever right of way it holds, and
+//! says its run again at its next cut. That reverses what held
+//! while nothing read a ref, when one stayed up through a hold.
 //!
 //! Each name is kept in `runs-up` in the train's folder before it is
 //! pushed. A train that was killed leaves its ref up, and the next
@@ -228,8 +232,25 @@ fn yields(root: &Path, git: Git, (began, other): (u64, &str), now: u64) -> Strin
     } else {
         format!("put up {minutes} minutes ago")
     };
-    let said =
-        format!("{other} on the remote, {when}, says a merge train in another checkout runs");
+    // A ref up proves no run and no train: so what is said gives
+    // the wait its end, and what ends it sooner.
+    let left = began
+        .saturating_add(LONGEST_RUN)
+        .saturating_sub(now)
+        .div_ceil(60);
+    let said = format!(
+        "{other} on the remote, {when}, says a merge train in another checkout runs: that \
+         name says so for at most {left} more minutes, a train still running puts up a \
+         younger one, and where its train was killed or its state folder lost `git push \
+         origin :{other}` takes it away"
+    );
+    and_what_stays(root, git, said)
+}
+
+/// `said`, and beside it what taking back the refs of the train
+/// under `root` through `git` left up: a ref of its own left there
+/// says a run that isn't cut, to every other train.
+fn and_what_stays(root: &Path, git: Git, said: String) -> String {
     match take_back(root, git) {
         Some(left) => format!("{said}; and {left}"),
         None => said,
@@ -254,8 +275,9 @@ pub(super) enum Said {
 ///
 /// # Errors
 ///
-/// Why the train couldn't say so, for its log: its ref isn't up,
-/// and nothing tells whether another train runs.
+/// Why the train couldn't say so, for its log: nothing tells
+/// whether another train runs, and its ref isn't up, or the reason
+/// names the ref that couldn't be taken back.
 pub(super) fn say(root: &Path, git: Git, base: &str, now: u64) -> Result<Said, String> {
     let read = || {
         up(git).map_err(|why| {
@@ -269,8 +291,9 @@ pub(super) fn say(root: &Path, git: Git, base: &str, now: u64) -> Result<Said, S
     }
     let name = put_up(root, git, base, now)?;
     // A listing that fails after the push leaves a ref that says a
-    // run nothing cuts, so it comes back down.
-    let said = read().inspect_err(|_| drop(take_back(root, git)))?;
+    // run nothing cuts, so it comes back down: over a link that just
+    // dropped the listing that push likely fails too, and is said.
+    let said = read().map_err(|why| and_what_stays(root, git, why))?;
     let ours = (now, name.as_str());
     let lesser = others(&said, &kept(root)?, now)
         .into_iter()
