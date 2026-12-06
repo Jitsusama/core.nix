@@ -411,7 +411,7 @@ fn within(used: u64, memory: u64) -> bool {
 mod tests {
     use serde_json::{Value, json};
 
-    use crate::balance::{HELD_FROM, Reading, WINDOW, Watch, read};
+    use crate::balance::{HELD_FROM, Reading, WINDOW, Watch, follow, read};
     use crate::facts::{self, Machine, Readiness, Sources};
     use crate::record::Session;
     use crate::room::{Cores, InHand, Pressure, Room, Takes};
@@ -965,13 +965,60 @@ mod tests {
         ]
     }
 
-    /// What a watch holds of the pack once it takes in a reading of
-    /// `machines`.
-    fn held(watch: &mut Watch, machines: &[Machine]) -> Value {
-        let no_sessions: [Session; 0] = [];
-        let mut reading = read(machines, &no_sessions, now());
-        watch.hold(&mut reading);
-        serde_json::to_value(&reading).expect("a reading")["pack"]["held"].clone()
+    /// Two machines that want one more, `first` holding the fewer
+    /// sessions, so the emptiest.
+    fn wanting_more(first: &str) -> [Machine; 2] {
+        let holds = |name: &str| if name == first { 1 } else { 3 };
+        [
+            machine("osprey", 60, 0.25, 100, holds("osprey")),
+            machine("skiff", 48, 0.25, 100, holds("skiff")),
+        ]
+    }
+
+    /// A watch and the minute its next reading is of.
+    #[derive(Default)]
+    struct Followed {
+        watch: Watch,
+        minute: i64,
+    }
+
+    impl Followed {
+        /// The reading of `machines` a minute after the last, as the
+        /// watch leaves it.
+        fn reading(&mut self, machines: &[Machine]) -> Reading {
+            let no_sessions: [Session; 0] = [];
+            let mut reading = read(machines, &no_sessions, now());
+            self.minute += 1;
+            let at = now() + jiff::SignedDuration::from_mins(self.minute);
+            reading.at = at.to_string();
+            self.watch.hold(&mut reading);
+            reading
+        }
+
+        /// What the watch holds of the pack as of that reading.
+        fn held(&mut self, machines: &[Machine]) -> Value {
+            let reading = self.reading(machines);
+            serde_json::to_value(&reading).expect("a reading")["pack"]["held"].clone()
+        }
+
+        /// The same, after `times` readings of `machines`, the last
+        /// among them.
+        fn held_after(&mut self, times: usize, machines: &[Machine]) -> Value {
+            for _ in 1..times {
+                self.held(machines);
+            }
+            self.held(machines)
+        }
+    }
+
+    /// A verdict not held, said in `readings` of the last.
+    fn unheld(readings: usize) -> Value {
+        json!({"verdict": null, "readings": readings})
+    }
+
+    /// One fewer held of `machine`, said in `readings` of the last.
+    fn goes(machine: &str, readings: usize) -> Value {
+        json!({"verdict": "one_fewer", "machine": machine, "readings": readings})
     }
 
     // Nothing held a verdict: whatever drains a machine or has one made
@@ -983,144 +1030,221 @@ mod tests {
             machine("osprey", 12, 0.0, 40, 1),
             machine("skiff", 0, 0.0, 40, 1),
         ];
-        let more = [machine("osprey", 12, 0.0, 40, 1)];
-        let mut watch = Watch::default();
+        let mut followed = Followed::default();
         for seen in 1..HELD_FROM {
             assert_eq!(
-                held(&mut watch, &fewer),
-                Value::Null,
-                "not held while said in only {seen}"
+                followed.held(&fewer),
+                unheld(seen),
+                "not held while said in only {seen}, and the watch says so"
             );
         }
-        let skiff_goes = |readings: usize| json!({"verdict": "one_fewer", "machine": "skiff", "readings": readings});
         assert_eq!(
-            held(&mut watch, &fewer),
-            skiff_goes(HELD_FROM),
+            followed.held(&fewer),
+            goes("skiff", HELD_FROM),
             "held once said in {HELD_FROM}, with the machine that would go"
         );
         assert_eq!(
-            held(&mut watch, &as_is),
-            Value::Null,
+            followed.held(&as_is),
+            unheld(1),
             "a minute that says another holds neither: the old isn't said now, the new not in most"
         );
         assert_eq!(
-            held(&mut watch, &fewer),
-            skiff_goes(WINDOW - 1),
+            followed.held(&fewer),
+            goes("skiff", WINDOW - 1),
             "said again it is held again, in the nine of the last ten that said it"
         );
+        // The emptiest of the two changes by turns, and one more is of
+        // no one machine.
+        let mut followed = Followed::default();
         for seen in 1..HELD_FROM {
+            let first = if seen % 2 == 0 { "osprey" } else { "skiff" };
             assert_eq!(
-                held(&mut watch, &more),
-                Value::Null,
+                followed.held(&wanting_more(first)),
+                unheld(seen),
                 "one more isn't held while said in only {seen}"
             );
         }
         assert_eq!(
-            held(&mut watch, &more),
+            followed.held(&wanting_more("osprey")),
             json!({"verdict": "one_more", "readings": HELD_FROM}),
-            "and is once said in {HELD_FROM}, naming no machine"
+            "and is once said in {HELD_FROM}, whichever is the emptiest, naming no machine"
         );
-        for _ in 0..WINDOW {
-            held(&mut watch, &more);
-        }
         assert_eq!(
-            held(&mut watch, &more),
+            followed.held_after(WINDOW + 1, &wanting_more("skiff")),
             json!({"verdict": "one_more", "readings": WINDOW}),
             "in no more readings than the last ten"
         );
     }
 
-    // One fewer is of a machine: a verdict said of one machine, then of
-    // another, names none to drain; and a minute that can't say its
-    // figures says nothing, so it holds nothing and counts for none.
+    // What acts on one fewer drains a machine, and on one more has one
+    // made: so one fewer is held of one machine, never while a minute
+    // of the last ten wanted one more, and a verdict said of other
+    // machines than before earns its eight again.
     #[test]
-    fn a_verdict_is_held_of_one_machine_to_go_and_on_no_guess() {
+    fn a_verdict_is_held_of_one_machine_to_go_and_of_the_machines_weighed() {
         let (skiff_goes, osprey_goes) = (packing_without("skiff"), packing_without("osprey"));
-        let mut watch = Watch::default();
-        for _ in 0..HELD_FROM / 2 {
-            held(&mut watch, &skiff_goes);
-        }
-        for _ in 1..HELD_FROM / 2 {
-            held(&mut watch, &osprey_goes);
-        }
+        let mut followed = Followed::default();
+        followed.held_after(HELD_FROM / 2, &skiff_goes);
         assert_eq!(
-            held(&mut watch, &osprey_goes),
-            Value::Null,
+            followed.held_after(HELD_FROM / 2, &osprey_goes),
+            unheld(HELD_FROM / 2),
             "one fewer said in eight, of two machines by turns, is held of neither"
         );
-        for _ in 1..HELD_FROM / 2 {
-            held(&mut watch, &osprey_goes);
-        }
         assert_eq!(
-            held(&mut watch, &osprey_goes),
-            json!({"verdict": "one_fewer", "machine": "osprey", "readings": HELD_FROM}),
+            followed.held_after(HELD_FROM / 2, &osprey_goes),
+            goes("osprey", HELD_FROM),
             "and of the one named in eight"
         );
+        assert_eq!(
+            followed.held(&skiff_goes),
+            unheld(2),
+            "never of a machine the newest minute doesn't name"
+        );
+        let mut followed = Followed::default();
+        followed.held_after(2, &wanting_more("skiff"));
+        assert_eq!(
+            followed.held_after(HELD_FROM, &skiff_goes),
+            unheld(HELD_FROM),
+            "one fewer isn't held while any of the last ten wanted one more"
+        );
+        assert_eq!(
+            followed.held_after(2, &skiff_goes),
+            goes("skiff", WINDOW),
+            "and is once none of them did"
+        );
+        // Three machines, none with room, want one more as two did.
+        let full = [
+            machine("osprey", 0, 0.0, 340, 3),
+            machine("skiff", 0, 0.0, 340, 3),
+            machine("tern", 0, 0.0, 340, 3),
+        ];
+        let mut followed = Followed::default();
+        followed.held_after(HELD_FROM, &wanting_more("skiff"));
+        assert_eq!(
+            (verdict(&full), followed.held(&full)),
+            (json!("one_more"), unheld(1)),
+            "one more said of three machines isn't held on what was said of two"
+        );
+    }
+
+    // A minute that can't say its figures, or weighs no machine, says
+    // nothing, so it holds nothing and counts for none; and a minute
+    // nobody read is no minute that said it.
+    #[test]
+    fn a_verdict_is_held_on_no_guess_and_over_no_gap() {
+        let osprey_goes = packing_without("osprey");
         let mut unsaid = packing_without("osprey");
         unsaid[2].room.as_mut().expect("a room").in_hand = None;
-        let no_sessions: [Session; 0] = [];
-        let mut reading = read(&unsaid, &no_sessions, now());
-        watch.hold(&mut reading);
+        let mut followed = Followed::default();
+        followed.held_after(HELD_FROM, &osprey_goes);
+        let reading = followed.reading(&unsaid);
         let pack = serde_json::to_value(&reading).expect("a reading")["pack"].clone();
         assert_eq!(
-            (pack["verdict"].clone(), pack.get("held")),
-            (Value::Null, None),
-            "a minute with a machine unsaid says no verdict, so none held"
+            (pack["verdict"].clone(), pack["held"].clone()),
+            (Value::Null, unheld(0)),
+            "a minute with a machine unsaid says no verdict, so none is held"
         );
-        for _ in 0..2 {
-            held(&mut watch, &unsaid);
-        }
+        followed.held_after(2, &unsaid);
         assert_eq!(
-            held(&mut watch, &osprey_goes),
-            Value::Null,
+            followed.held(&osprey_goes),
+            unheld(HELD_FROM - 1),
             "and counts for none: with three such, seven of the last ten said it"
-        );
-        // Until only two of the last ten are minutes that said nothing.
-        for _ in 0..6 {
-            held(&mut watch, &osprey_goes);
-        }
-        assert_eq!(
-            held(&mut watch, &osprey_goes),
-            json!({"verdict": "one_fewer", "machine": "osprey", "readings": HELD_FROM}),
-            "so it is held again once eight of them do"
         );
         let mut free = packing_without("osprey");
         for machine in &mut free {
             machine.declared = None;
         }
+        let mut followed = Followed::default();
+        followed.held_after(HELD_FROM, &osprey_goes);
         assert_eq!(
-            held(&mut watch, &free),
+            followed.held_after(3, &free),
             Value::Null,
-            "a realm paying for no machine has no pack to hold a verdict of"
+            "a realm paying for no machine has no pack to say a verdict held in"
+        );
+        assert_eq!(
+            followed.held(&osprey_goes),
+            unheld(HELD_FROM - 1),
+            "and its minutes count for none too"
+        );
+        let mut followed = Followed::default();
+        followed.held_after(HELD_FROM, &osprey_goes);
+        // An hour nobody read, as with a node that didn't answer.
+        followed.minute += 60;
+        assert_eq!(
+            followed.held(&osprey_goes),
+            unheld(1),
+            "a verdict said before a gap is none of the last ten minutes'"
+        );
+        assert_eq!(
+            followed.held_after(HELD_FROM - 1, &osprey_goes),
+            goes("osprey", HELD_FROM),
+            "so it is held again only once eight minutes since said it"
+        );
+        let no_sessions: [Session; 0] = [];
+        let mut timeless = read(&osprey_goes, &no_sessions, now());
+        timeless.at = "no time".to_owned();
+        followed.watch.hold(&mut timeless);
+        let pack = serde_json::to_value(&timeless).expect("a reading")["pack"].clone();
+        assert_eq!(
+            (pack["held"].clone(), followed.held(&osprey_goes)),
+            (unheld(0), unheld(1)),
+            "a reading of no time it says is of no minute, and nothing is held over it"
         );
     }
 
-    // What acts reads the latest line kept, so the verdict held is in
-    // the line, and a line kept reads back saying the same.
+    // What acts reads the latest line kept, so a follower's line says
+    // what its watch holds, and a line kept reads back saying the same.
     #[test]
-    fn a_verdict_held_is_kept_in_the_readings_line_and_read_back() {
+    fn a_follower_keeps_what_its_watch_holds_in_the_line_and_the_latest() {
         let fewer = packing_without("skiff");
         let no_sessions: [Session; 0] = [];
+        let folder = tempfile::tempdir().expect("a folder");
+        let day: jiff::civil::Date = "2026-11-15".parse().expect("a day");
         let mut watch = Watch::default();
-        let mut reading = read(&fewer, &no_sessions, now());
-        for _ in 0..HELD_FROM {
-            reading = read(&fewer, &no_sessions, now());
-            watch.hold(&mut reading);
+        for minute in 1..=HELD_FROM {
+            let mut reading = read(&fewer, &no_sessions, now());
+            let minutes = i64::try_from(minute).expect("a few minutes");
+            reading.at = (now() + jiff::SignedDuration::from_mins(minutes)).to_string();
+            let unkept = follow(&mut watch, folder.path(), &mut reading, day);
+            assert!(
+                matches!(unkept, Ok(None)),
+                "the line and the latest are kept"
+            );
         }
-        let line = serde_json::to_value(&reading).expect("a reading");
+        let lines = std::fs::read_to_string(folder.path().join("2026-11-15.jsonl"));
+        let lines: Vec<Value> = lines
+            .expect("the day's file")
+            .lines()
+            .map(|line| serde_json::from_str(line).expect("a reading a line"))
+            .collect();
+        let latest = std::fs::read_to_string(folder.path().join("now.json")).expect("the latest");
+        let latest: Value = serde_json::from_str(&latest).expect("a reading");
+        let newest = lines.last().expect("eight lines").clone();
         assert_eq!(
-            (line["held"].is_array(), line["pack"]["held"].clone()),
             (
-                true,
-                json!({"verdict": "one_fewer", "machine": "skiff", "readings": HELD_FROM})
+                lines.len(),
+                lines[0]["pack"]["held"].clone(),
+                newest["pack"]["held"].clone(),
+                newest["held"].is_array(),
+                latest == newest,
             ),
-            "in its pack, beside the flags held"
+            (HELD_FROM, unheld(1), goes("skiff", HELD_FROM), true, true),
+            "each line says what the watch held then, beside the flags, and the latest is the newest"
         );
-        let kept: Reading = serde_json::from_value(line.clone()).expect("a line kept with it");
+        let kept: Reading = serde_json::from_value(newest.clone()).expect("a line kept with it");
         assert_eq!(
             serde_json::to_value(kept).expect("a reading"),
-            line,
+            newest,
             "a line kept with it said reads back saying the same"
+        );
+        let mut later = newest;
+        later["pack"]["held"] = json!({"verdict": "split", "readings": 3});
+        let later: Reading = serde_json::from_value(later).expect("a line a later build kept");
+        let pack = later.pack.expect("its pack");
+        assert_eq!(
+            (pack.verdict, pack.held, pack.machines),
+            (Some(super::Verdict::OneFewer), None, 3),
+            "what is held in words this build can't read reads as none, and its pack stands"
         );
     }
 }

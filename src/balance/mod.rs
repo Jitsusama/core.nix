@@ -469,6 +469,26 @@ pub fn keep_latest(folder: &Path, reading: &Reading) -> io::Result<()> {
     written
 }
 
+/// Takes `reading` in for a follower: writes into it what `watch` holds
+/// ([`Watch::hold`]), keeps it as a line of `day` ([`keep`]), then whole
+/// as the latest ([`keep_latest`]), answering why the latest wasn't kept
+/// where it wasn't, since missing it a minute loses nothing the day's
+/// line doesn't keep.
+///
+/// # Errors
+///
+/// When the day's file can't be written.
+pub fn follow(
+    watch: &mut Watch,
+    folder: &Path,
+    reading: &mut Reading,
+    day: jiff::civil::Date,
+) -> io::Result<Option<io::Error>> {
+    watch.hold(reading);
+    keep(folder, reading, day)?;
+    Ok(keep_latest(folder, reading).err())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
