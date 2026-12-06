@@ -469,6 +469,76 @@ mod tests {
         );
     }
 
+    // KP0L6A's ruling of 6 December on #1186: a lot kept within the
+    // hour before the one just made was held to no size, so a file cut
+    // and written again each second kept a copy each time, and an hour
+    // of that could fill a room's disk. What is kept within the hour
+    // is held to four times the size, the oldest of it going first, so
+    // a sweep heard as several words still stays whole up to that.
+    #[test]
+    fn what_is_kept_within_the_hour_is_held_to_four_times_the_size() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("before-share/deleted");
+        let put = |quest: &Path, stamp: &str, files: usize| {
+            let folder = quest.join(stamp).join("scratch/notes");
+            fs::create_dir_all(&folder).expect("made");
+            for nth in 0..files {
+                fs::write(folder.join(format!("{nth}.md")), "a\n").expect("written");
+            }
+        };
+        let lot = |stamp: &str, files: usize| (stamp.to_owned(), files);
+        let (old, unread) = ("20261231T100000Z", "kept");
+        let (first, second, third) = ("20261231T233000Z", "20261231T234000Z", "20261231T235000Z");
+        let (new, after) = ("20270101T000000Z", "20270101T000001Z");
+        let quest = kept.join(QUEST);
+        let left = |stamp: &str| quest.join(stamp).exists();
+        let lots = [(old, 1), (unread, 1), (first, 3), (second, 3)];
+        for (stamp, files) in lots.into_iter().chain([(third, 2), (new, 3), (after, 3)]) {
+            put(&quest, stamp, files);
+        }
+
+        // By hand: with what is kept within the hour held to no size,
+        // this fails; so it does held to the size itself or to eight
+        // times it, and with a lot of the hour going before one older
+        // than it or one whose name says no time.
+        let taken = held_to(&quest, new, (2, u64::MAX)).expect("held");
+        assert_eq!(
+            (taken, left(third), left(new), left(after)),
+            (
+                lots.map(|(stamp, files)| lot(stamp, files)).to_vec(),
+                true,
+                true,
+                true
+            ),
+            "what is older than the hour goes first, then the oldest of the hour, \
+             until what is left is within four times the files"
+        );
+
+        // By hand: with the lot just made, or one made after it, going
+        // as one of the hour before it does, this fails.
+        let taken = held_to(&quest, new, (1, u64::MAX)).expect("held");
+        assert_eq!(
+            (taken, left(new), left(after)),
+            (vec![lot(third, 2)], true, true),
+            "the one just made and one made after it stay, though they alone are \
+             past four times the files"
+        );
+
+        // By hand: with the bytes of the hour held to no size, or to
+        // the size itself, this fails.
+        let sized = kept.join("QEST-20261026-IZH11J");
+        for (stamp, files) in [(first, 2), (second, 2), (new, 1)] {
+            put(&sized, stamp, files);
+        }
+        let taken = held_to(&sized, new, (usize::MAX, 2)).expect("held");
+        assert_eq!(
+            (taken, sized.join(second).exists()),
+            (vec![lot(first, 2)], true),
+            "and the oldest of the hour goes until what is left is within four \
+             times the bytes"
+        );
+    }
+
     #[test]
     fn a_copy_that_cant_cross_filesystems_moves_aside_beside_itself() {
         let dir = tempfile::tempdir().expect("a temporary folder");
