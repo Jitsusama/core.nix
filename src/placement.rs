@@ -506,15 +506,18 @@ pub const CPU_PRESSURE: &str = "cpu-pressure";
 /// of its queue's does.
 pub const KEPT_LIVELY: &str = "kept-lively";
 
-/// The key of the taint a machine being emptied carries, as `prefer_not`:
-/// it ranks the machine after every other ranked as it is but for the
-/// taint, as well as weighing as any taint does, so new work goes to it
-/// only once no machine standing as well takes it, however idle it is.
-/// It ranks before every machine standing worse (kept lively, over,
-/// saturated or unheard), since emptying one machine must never send
-/// work somewhere worse, and it refuses nothing, so it never has a
-/// machine made. The key means that whoever sets it: the machine of
-/// itself, or a node of a machine it knows.
+/// The key of the taint a machine being emptied carries, as `prefer_not`.
+/// Besides weighing as any such taint, it orders machines ahead of
+/// headroom: of machines ranked alike, meeting the same preferences and
+/// with kits as new, one cordoned goes after every one that isn't,
+/// however idle it is and however loaded they are within their room.
+/// It yields to all that is ordered before headroom, so emptying a
+/// machine leaves no work worse placed by any of it: a cordoned machine
+/// heard with room still goes before one kept lively, over, saturated
+/// or unheard, takes a run whose cores are free only there, work that
+/// prefers what only it has, and cloud work where its kit is newest.
+/// It refuses nothing, so no machine is made for it. Said as `never`,
+/// the key refuses as any taint does.
 pub const CORDONED: &str = "cordoned";
 
 /// How long a start placed counts against its machine at most, where its
@@ -1001,8 +1004,8 @@ pub struct Judgement {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub kept_lively: bool,
     /// Whether it carried [`CORDONED`] and the work didn't tolerate it,
-    /// so it ranked after machines otherwise standing as it did. Records
-    /// kept before it was judged read as not.
+    /// so it went after machines as good but for headroom. Records kept
+    /// before it was judged read as not.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub cordoned: bool,
     /// How many of the work's preferences it met, each count of cores
@@ -1446,9 +1449,10 @@ fn decide_at(
     let newness: Vec<Newness> = machines.iter().map(|one| kits.newness(work, one)).collect();
     // Machines that qualify, by their tier first, then by how many
     // preferences each meets, earliest most, then, for work needing a
-    // cloud machine, by how new its kit is, then by the headroom it has,
-    // then by name. Of the best and those as good but for headroom within
-    // the band, one at random, so asks alike spread rather than herd.
+    // cloud machine, by how new its kit is, then those not cordoned, then
+    // by the headroom it has, then by name. Of the best and those as good
+    // but for headroom within the band, one at random, so asks alike
+    // spread rather than herd.
     let mut ranked: Vec<usize> = (0..judged.len())
         .filter(|&at| judged[at].hard.is_empty())
         .collect();
@@ -1459,6 +1463,7 @@ fn decide_at(
             .cmp(&rank(other))
             .then_with(|| other.preferred.cmp(&one.preferred))
             .then(newer)
+            .then_with(|| is_cordoned(&one.rather_not).cmp(&is_cordoned(&other.rather_not)))
             .then_with(|| other.headroom.total_cmp(&one.headroom))
             .then_with(|| one.name.cmp(&other.name))
     });
@@ -1475,6 +1480,7 @@ fn decide_at(
                 rank(one) == rank(best)
                     && one.preferred == best.preferred
                     && newness[at] == newness[first]
+                    && is_cordoned(&one.rather_not) == is_cordoned(&best.rather_not)
             })
             .collect();
         let least = best.headroom - weights.near_best;
@@ -1594,20 +1600,16 @@ const fn tier(one: &Judged) -> u8 {
 /// queue's, after those over too and before those saturated; and past
 /// its ceiling or saturated after every other heard machine, so other
 /// machines take what they can before it. Unheard, it ranks with the
-/// unheard, since an unheard room shows no room for work. Wherever that
-/// puts it, one [`CORDONED`] goes after every machine put there that
-/// isn't, and before every machine put later: so one heard with room
-/// goes after every other such and before one kept lively.
-fn rank(one: &Judged) -> u8 {
+/// unheard, since an unheard room shows no room for work.
+const fn rank(one: &Judged) -> u8 {
     let tier = tier(one);
-    let standing = match one.kept {
+    match one.kept {
         Kept::Not => tier * 2,
         _ if tier == 3 => 6,
         Kept::Within if tier == 0 => 1,
         Kept::Within if tier == 1 => 3,
         _ => 5,
-    };
-    standing * 2 + u8::from(is_cordoned(&one.rather_not))
+    }
 }
 
 /// Whether a machine is kept lively, as the work judging it sees it.
