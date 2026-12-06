@@ -9839,18 +9839,25 @@ mod tests {
             })
         };
         let made_by = |said: &[&str]| asked(said).map(|start| start.made_by);
+        // A parse that is refused says why, where folding it into no
+        // maker would hide the refusal behind a start naming none.
+        let said = |words: &[&str]| made_by(words).unwrap_or_else(|why| panic!("{words:?}: {why}"));
         assert_eq!(
-            made_by(&["--made-by", "OAR001"]).ok().flatten(),
+            said(&["--made-by", "OAR001"]),
             Some(Maker::Cell("OAR001".to_owned()))
         );
+        assert_eq!(said(&["--made-by-person"]), Some(Maker::Person));
         assert_eq!(
-            made_by(&["--made-by-person"]).ok().flatten(),
-            Some(Maker::Person)
-        );
-        assert_eq!(
-            made_by(&["--made-by", "person"]).ok().flatten(),
+            said(&["--made-by", "person"]),
             Some(Maker::Cell("person".to_owned())),
             "a cell of that name, which is why the person has a flag"
+        );
+        let most = mycelium::forage::ADDRESS_MOST;
+        let longest = "A".repeat(most);
+        assert_eq!(
+            said(&["--made-by", &longest]),
+            Some(Maker::Cell(longest.clone())),
+            "an address as long as one may be"
         );
         // Who asked and who owns are each their own word.
         let both = asked(&["--made-by", "OAR001", "--owner", "OAR002"]).expect("a start");
@@ -9863,15 +9870,20 @@ mod tests {
             (owned.made_by, owned.owner.as_deref()),
             (None, Some("OAR002"))
         );
-        for refused in [
-            &["--made-by", "two words"][..],
-            &["--made-by", ""],
-            &["--made-by", "oar001!"],
-            &["--made-by", "OAR001", "--made-by-person"],
-        ] {
-            assert!(made_by(refused).is_err(), "{refused:?}");
+        // Each refusal is read for its reason, since any error at all
+        // would pass a flag the command does not know.
+        let too_long = format!("{longest}A");
+        for no_address in ["two words", "", "oar001!", "\u{e9}cluse", too_long.as_str()] {
+            let why = made_by(&["--made-by", no_address]).expect_err(no_address);
+            assert_eq!(why.kind(), clap::error::ErrorKind::ValueValidation);
+            assert!(
+                why.to_string().contains("is not a cell's address"),
+                "{no_address:?}: {why}"
+            );
         }
-        assert_eq!(made_by(&[]).ok(), Some(None), "a start saying none");
+        let why = made_by(&["--made-by", "OAR001", "--made-by-person"]).expect_err("both said");
+        assert_eq!(why.kind(), clap::error::ErrorKind::ArgumentConflict);
+        assert_eq!(said(&[]), None, "a start saying none");
     }
 
     /// What the words after `mycelium --realm work swarm` ask, and whether
