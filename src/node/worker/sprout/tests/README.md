@@ -27,7 +27,9 @@ to an area, each a module of `tests.rs` that shares its helpers:
   can be, what is kept of no sprout is taken away, and only a folder of
   the node's own is believed.
 - `ended.rs`: a lane sprouted beside, once its room began it. Its
-  asker is answered when a session of it is present there, one never
-  present within its patience is ended there for the cell that asked,
-  and that cell ends it through the worker socket, which ends no hold
-  here, no other cell's start and nothing the book never kept.
+  asker is answered when a session of it is present there, and one
+  not present within its patience is refused naming it, the node
+  ending nothing it can't see. The cell that sprouted it ends it
+  through the worker socket from the hold it sprouted it from, which
+  ends no hold here, no other cell's start, none sprouted from
+  another hold and nothing the book never kept.

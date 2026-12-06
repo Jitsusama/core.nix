@@ -1,7 +1,8 @@
 //! A lane sprouted beside, once its room began it: its asker is
-//! answered when a session of it is present there, one never present
-//! is ended there for the cell that asked, and that cell ends it
-//! through the worker socket, which ends nothing else it names.
+//! answered when a session of it is present there, one not yet
+//! present is refused naming it and ended by nothing, and the cell
+//! that sprouted it ends it through the worker socket, from the hold
+//! it sprouted it from, which ends nothing else it names.
 
 use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _, BufReader};
 
@@ -56,8 +57,10 @@ fn ended_for(ends: &Mutex<Vec<(String, Asker)>>) -> Vec<(String, Asker)> {
 // any session stood in it, so a seat was told of a lane that might
 // never live and, having no way to end it, left its hold on a room
 // that counted it. It is answered now once a session of the lane is
-// present, as the person's sprout is, and one that never is is ended
-// there for the cell that asked it.
+// present, as the person's sprout is. KP0L6A 16eb34fd: one not
+// present by then is refused naming the hold and how to end it, and
+// the wait ends nothing, since a node that merely can't see a lane
+// must never end one that may live.
 #[tokio::test(start_paused = true)]
 async fn a_sprout_beside_is_answered_once_its_lane_is_present_and_ended_where_it_never_is() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -91,47 +94,39 @@ async fn a_sprout_beside_is_answered_once_its_lane_is_present_and_ended_where_it
     );
     assert_eq!(ended_for(&ends), Vec::new(), "and nothing is ended");
 
-    // A lane no session of which is ever present is ended on its room,
-    // for the cell that sprouted it, and its asker told so, after the
-    // two minutes a session has to be present and the three a cut has.
+    // A lane no session of which is present by then is refused its
+    // asker in a line that names it and says how to end it, after the
+    // five minutes a cold cut and a session's start have. The node
+    // ends nothing: a lane it can't see may live.
     let wren = room.asks.ending_as("wren", "3a3a3a3a", None);
-    let began = tokio::time::Instant::now();
-    let asked = json!({"words": ["Look"], "on": "wren", "zone": "areas/rows"});
-    let refused = sprouts(&room, asked)
-        .await
-        .expect_err("no session of it is ever present");
-    assert_eq!(
-        refused,
-        "it started on wren as 3a3a3a3a, but no session of it was present within 300 \
-         seconds, so it was ended there"
-    );
-    let waited = began.elapsed();
-    assert!(
-        (300..301).contains(&waited.as_secs()),
-        "after its patience and no sooner: {waited:?}"
-    );
+    let asked = || json!({"words": ["Look"], "on": "wren", "zone": "areas/rows", "once": "look-1"});
+    let unseen = "it started on wren as 3a3a3a3a, but no session of it was present within 300 \
+                  seconds: it may yet be, so asking again under its name waits again, and \
+                  `mycelium holds 3a3a3a3a end` ends it";
+    // Asked again under its name it joins that start and waits again.
+    for _ in 0..2 {
+        let began = tokio::time::Instant::now();
+        let refused = sprouts(&room, asked())
+            .await
+            .expect_err("no session of it is present yet");
+        assert_eq!(refused, unseen);
+        let waited = began.elapsed();
+        assert!(
+            (300..301).contains(&waited.as_secs()),
+            "after its patience and no sooner: {waited:?}"
+        );
+    }
     assert_eq!(
         ended_for(&wren),
-        vec![("3a3a3a3a".to_owned(), Asker::Starter("4UHC5Q".to_owned()))],
-        "ended on wren, as its starter"
+        Vec::new(),
+        "the node ends no lane it merely can't see"
     );
-
-    // An end its room refuses is said as that, with how to ask again.
-    let kestrel = room
-        .asks
-        .ending_as("kestrel", "0a0a0a0a", Some("0a0a0a0a isn't held here"));
-    fs::remove_file(dir.path().join("state").join("made-by")).expect("the record goes");
-    let asked = json!({"words": ["Look"], "on": "kestrel", "zone": "areas/rows"});
-    let refused = sprouts(&room, asked)
+    lane_present(&room.store, "wren", "3a3a3a3a", false);
+    room.read_sessions();
+    let late = sprouts(&room, asked())
         .await
-        .expect_err("no session of it is ever present");
-    assert_eq!(
-        refused,
-        "it started on kestrel as 0a0a0a0a, but no session of it was present within 300 \
-         seconds, so its end was asked of kestrel, which didn't end it: 0a0a0a0a isn't \
-         held here; `mycelium holds 0a0a0a0a end` asks again"
-    );
-    assert_eq!(ended_for(&kestrel).len(), 1, "asked once");
+        .expect("answered once present");
+    assert_eq!(late.held, "3a3a3a3a", "the lane that began, come up late");
 }
 
 // KP0L6A a5cfb495: a seat could begin a lane on a room beside its own
@@ -148,13 +143,15 @@ async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
     let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
     sprouts(&room, asked).await.expect("it sprouts on tern");
     let end = |held: &str| json!({"EndStarted": {"held": held}});
-    let none = |address: &str, held: &str| {
+    let none_from = |address: &str, held: &str, below: &str| {
         json!({"Err": format!(
-            "this node's book names {address} the starter of no lane held as {held} on a \
-             room beside skiff, so 5e551011 ends nothing: a cell ends here the lane it \
-             sprouted beside, and its own hold by holds self end"
+            "this node's book names no lane held as {held} on a room beside skiff that \
+             {address} sprouted from {below}, so nothing is ended: a cell ends here the \
+             lane it sprouted beside from the hold it still runs in, and its own hold by \
+             holds self end"
         )})
     };
+    let none = |address: &str, held: &str| none_from(address, held, "5e551011");
 
     // Another cell in the same hold ends no lane of this one's.
     answers_to(&room, "7WRKR9");
@@ -191,6 +188,40 @@ async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
         );
     }
     assert_eq!(ended_for(&ends).len(), 1, "and tern is asked no more");
+
+    // What its room answers the end is the seat's answer, a refusal too.
+    let wren = room
+        .asks
+        .ending_as("wren", "3e3e3e3e", Some("3e3e3e3e isn't held here"));
+    let asked = json!({"words": ["Look"], "on": "wren", "zone": "areas/rows"});
+    sprouts(&room, asked).await.expect("it sprouts on wren");
+    assert_eq!(
+        asks_socket(&room, &end("3e3e3e3e")).await,
+        json!({"Err": "3e3e3e3e isn't held here"}),
+        "as wren refused it"
+    );
+    assert_eq!(ended_for(&wren).len(), 1, "asked of wren once");
+
+    // KP0L6A 16eb34fd: an address is what a session says of itself, so
+    // the cell's address said from another hold ends nothing: the book
+    // says which hold the lane was sprouted from, and the kernel which
+    // hold the asker runs in.
+    let status = dir
+        .path()
+        .join("proc")
+        .join(std::process::id().to_string())
+        .join("status");
+    fs::write(status, "Name:\tpi\nPPid:\t4343\n").expect("it runs below another hold");
+    let mut other = presence("02b2", "4UHC5Q");
+    other["owner"] = json!({"pid": 4343});
+    room.store.start_here("02b2", other, true);
+    answers_to(&room, "7WRKR9");
+    assert_eq!(
+        asks_socket(&room, &end("7e7e7e7e")).await,
+        none_from("4UHC5Q", "7e7e7e7e", "b0b0d1ce"),
+        "the cell's address, from a hold the lane wasn't sprouted from"
+    );
+    assert_eq!(ended_for(&ends).len(), 1, "and tern is asked nothing");
 
     // It names its hold and nothing else.
     let more = json!({"EndStarted": {"held": "7e7e7e7e", "on": "wren"}});
