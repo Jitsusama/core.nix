@@ -66,6 +66,53 @@ fn a_unit_named_while_its_conversation_rests_is_at_rest_though_slack_refused_it_
 }
 
 #[test]
+fn a_rest_outlasts_the_rounds_nothing_names_its_unit_and_is_then_forgotten() {
+    let mut sense = sense();
+    let read = ten_channels();
+    let others = shaped(&["slack/harbour/channels/C9"]);
+    let c0 = unit("slack/harbour/channels/C0");
+    answer(&mut sense, &["C0".to_owned()], Some(Short::Unread));
+    // Its cell drops it for one round and names it again in the next.
+    let due = asked(&mut sense, &others);
+    answer(&mut sense, &due, None);
+    for round in 1..RESTS_UNREAD {
+        let due = asked(&mut sense, &read);
+        assert!(
+            !due.contains(&"C0".to_owned()),
+            "round {round}: a unit dropped and named again is still at the rest Slack's \
+             answer of it began, so dropping it buys no sooner asking"
+        );
+        answer(&mut sense, &due, None);
+    }
+    let mut due = Vec::new();
+    for _ in 0..2 {
+        let next = asked(&mut sense, &read);
+        answer(&mut sense, &next, None);
+        due.extend(next);
+    }
+    assert!(
+        due.contains(&"C0".to_owned()),
+        "the rest over, it is asked again in its turn: {due:?}"
+    );
+    // Refused once more, and named by nothing from here on.
+    answer(&mut sense, &["C0".to_owned()], Some(Short::Unread));
+    for _ in 0..RESTS_UNREAD {
+        asked(&mut sense, &others);
+    }
+    assert_eq!(
+        sense.refused.get(&c0),
+        Some(&0),
+        "the rounds that ask count its rest off though nothing names it"
+    );
+    asked(&mut sense, &others);
+    assert!(
+        !sense.refused.contains_key(&c0),
+        "and its rest over, a unit nothing names is forgotten, so no more rests are \
+         held than units lately asked of"
+    );
+}
+
+#[test]
 fn another_unit_s_answer_unsays_no_stop_at_a_unit() {
     let mut sense = sense();
     let read = ten_channels();
