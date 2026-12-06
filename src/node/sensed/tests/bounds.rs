@@ -5,7 +5,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use super::refusals::{SHARE, said_of, terns};
+use super::refusals::{FULL, SHARE, said_of, terns};
 use super::rooms::{asked_by_its_link, asked_under, asks_as, told_to};
 use super::*;
 
@@ -85,6 +85,13 @@ async fn each_room_past_its_share_is_said_once_an_hour_whatever_another_asks() {
     tokio::time::advance(Duration::from_secs(60)).await;
     refused("wren");
     assert_eq!(said("wren"), 2, "and an hour after it was, it is");
+    tokio::time::advance(Duration::from_secs(60)).await;
+    refused("wren");
+    assert_eq!(
+        said("wren"),
+        2,
+        "and the hour runs anew from that line, not on from the first"
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -260,6 +267,52 @@ async fn an_ask_refused_leaves_its_rooms_last_of_that_source_standing_until_it_l
     tokio::time::advance(Duration::from_secs(1)).await;
     assert_eq!(
         found(&shared.sensing.tray, &[line(6, json!({"draft": "no"}))], 3).unwanted,
+        1,
+        "and lapses five minutes from when it was asked: an ask refused renews nothing"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_ask_refused_at_the_rooms_bound_leaves_its_rooms_last_standing_until_it_lapses() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = asked_by_its_link(dir.path());
+    let many = terns(1034);
+    let many: Vec<&str> = many.iter().map(String::as_str).collect();
+    // Four rooms ask of 4,094 between them, and siskin of two
+    // changes none of them asks of.
+    for room in ["wren", "heron", "dipper"] {
+        told_to(&shared, room, &many[..1024], 0);
+    }
+    told_to(&shared, "plover", &many[..1022], 0);
+    told_to(&shared, "siskin", &many[1024..1026], 0);
+    tokio::time::advance(Duration::from_secs(299)).await;
+
+    let why = asks_as(&shared, "siskin", "changes", &many[1024..], 0).expect_err("eight too many");
+
+    assert_eq!(
+        why, FULL,
+        "a room's ask of a source it asks of already is past the rooms' bound by what \
+         the others ask of"
+    );
+    let asked = [
+        line(1025, json!({"draft": "no"})),
+        line(1030, json!({"draft": "no"})),
+    ];
+    let fed = found(&shared.sensing.tray, &asked, 2);
+    assert_eq!(
+        (fed.moved, fed.unwanted),
+        (1, 1),
+        "what it asked of that source before stands as it did, and no unit more, at \
+         the rooms' bound as at a room's own"
+    );
+    tokio::time::advance(Duration::from_secs(1)).await;
+    assert_eq!(
+        found(
+            &shared.sensing.tray,
+            &[line(1024, json!({"draft": "no"}))],
+            3
+        )
+        .unwanted,
         1,
         "and lapses five minutes from when it was asked: an ask refused renews nothing"
     );

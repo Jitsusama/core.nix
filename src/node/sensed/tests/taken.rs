@@ -17,6 +17,13 @@ async fn a_change_its_reader_ended_while_open_is_told_in_a_line_that_reader_take
         &[line(12, json!({"state": "open", "draft": "no"}))],
         2,
     );
+    let change = format!("{TERN}/12");
+    let going = json!({"state": "open", "draft": "no"});
+    assert_eq!(
+        told_to(&shared, "wren", &[TERN], 0),
+        [json!({"unit": change, "fields": going, "ends": false})],
+        "an open change going on is told with its state, which its ending agrees with"
+    );
     // Its reader says it is over with no state, as where it can no
     // longer be read, so it is held ended with the state it last had.
     let mut over = line(12, json!({}));
@@ -25,7 +32,6 @@ async fn a_change_its_reader_ended_while_open_is_told_in_a_line_that_reader_take
 
     let lines = told_to(&shared, "wren", &[TERN], 0);
 
-    let change = format!("{TERN}/12");
     assert_eq!(
         lines,
         [json!({"unit": change, "fields": {"draft": "no"}, "ends": true})],

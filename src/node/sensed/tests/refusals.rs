@@ -20,7 +20,7 @@ fn strangers(from: i32, count: usize) -> Vec<i32> {
 
 /// Why a room past what the rooms may ask of between them is
 /// refused, whatever they ask of.
-const FULL: &str = "the rooms of this machine ask of at most 4096 units between them, and \
+pub(super) const FULL: &str = "the rooms of this machine ask of at most 4096 units between them, and \
                     this ask would pass that";
 
 /// Why a room past what one room may ask of is refused, whatever it
@@ -198,6 +198,13 @@ async fn the_bound_reached_again_an_hour_on_is_said_again_with_what_each_room_as
         said[1].contains("dipper 1024, heron 1024, wren 1024, plover 1023"),
         "with what each room asks of, the most first, so the log names who holds the \
          bound and not only whom it turned away: {said:?}"
+    );
+    tokio::time::advance(Duration::from_secs(60)).await;
+    refused_again();
+    assert_eq!(
+        said_of(before, "siskin").len(),
+        2,
+        "and the hour runs anew from that line, not on from the first"
     );
 }
 
