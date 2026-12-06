@@ -600,6 +600,21 @@ QtObject {
                         { line: "2026-11-13 20:30", event: "spawned", who: "Nobody" }],
                         () => true)],
                 [null, null, null, null]);
+            // Each asking walks every session, so it's asked once an address however often
+            // the line was routed, and with no thread nothing is read at all (0AC8C136
+            // [804bd9fc]).
+            const askedOf = [];
+            const counting = address => {
+                askedOf.push(address);
+                return address === "WCJQSG";
+            };
+            const rerouted = [0, 1, 2].map(() => threadEvents[0])
+                .concat([began("T1HE7S", "Tern's fix"), began("t1he7s", "Tern's fix")]);
+            Thread.followed("2026-11-13 20:30", rerouted, counting);
+            const unread = { filter: () => { throw new Error("the events were read"); } };
+            Expect.same("each address is asked once, and with no thread none is, nor any event",
+                [askedOf, Thread.followed("", unread, counting), askedOf.length],
+                [["T1HE7S", "WCJQSG"], null, 2]);
             Expect.same("a cell begun from the line is said in the thread",
                 Thread.threadOf(threaded, [began("FXLDGN", "Delta deploy")], threadWords)
                     .steps.map(step => [step.text, step.side, step.answer]),

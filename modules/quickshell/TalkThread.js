@@ -177,14 +177,26 @@ function followKeys(follows, typing, words) {
 // that cell is still here; else to whoever the void gave the line to, its newest `routed`
 // event's owner, where that one is; else nowhere. A cell named may have ended since, and
 // the void writes no line saying so, so `here` says whether the launcher can go to an
-// address (Agents' heldAt), as its Go To asks (8GYNJ6 [d7c2c7b0]). Gives `{ address,
-// who }`, or null.
+// address (Agents' heldAt), as its Go To asks (8GYNJ6 [d7c2c7b0]). With no thread, `key`
+// "", nothing is read; with one, `here` is asked once an address, since each asking walks
+// every session, however often the line was routed (0AC8C136 [804bd9fc]). Gives
+// `{ address, who }`, or null.
 function followed(key, events, here) {
-    const own = key === "" ? [] : (events ?? []).filter(event => event.line === key);
+    if (key === "") {
+        return null;
+    }
+    const own = (events ?? []).filter(event => event.line === key);
+    const asked = {};
+    const isHere = address => {
+        if (!Object.keys(asked).includes(address)) {
+            asked[address] = here(address) === true;
+        }
+        return asked[address];
+    };
     const named = (kind, field) => own.filter(event => event.event === kind)
         .map(event => ({ address: String(event[field] ?? "").toUpperCase(),
             who: String(event.who ?? "") }))
-        .filter(one => one.address !== "" && here(one.address));
+        .filter(one => one.address !== "" && isHere(one.address));
     const newest = list => list.reduce((_, one) => one, null);
     return newest(named("spawned", "cell")) ?? newest(named("routed", "owner"));
 }

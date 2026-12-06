@@ -430,19 +430,22 @@ Scope {
     // for its line, else whoever it gave the line to, where either is still here to go to,
     // as Agents' Go To finds one; else null, and the foot offers no Ctrl+] (TalkThread.js's
     // followed). Joel: "things that spawn from the void that i can track and then dive
-    // into" (2026-12-05 16:11).
+    // into" (2026-12-05 16:11). With no thread open it reads nothing else, so a session
+    // starting or parking remakes nothing here (0AC8C136 [804bd9fc]).
     readonly property var follows: thread === null ? null : Thread.followed(thread.key, events,
         address => (root.agents()?.heldAt(address) ?? null) !== null)
 
-    // Ctrl+] in the thread: the line is put away, its words kept, and the launcher goes to
-    // the cell as its Go To does (Launcher.qml's goToCell), raising its window or opening one
-    // on it, woken first where it's parked.
+    // Ctrl+] in the thread: the line is put away, its words kept, and Agents goes to the cell
+    // as its Go To does (goToFor), raising its window or opening one on it, woken first where
+    // it's parked; one gone since is said as a Go To's is (Launcher.qml's toldGone). Asked
+    // of Agents rather than goToCell, whose journal line counts asks from outside.
     function goFollowed() {
         const address = follows.address;
         // Only the address, a session's that is here, since the void's words are outside's.
         console.info(`talk line: went from a thread to ${address}`);
         putAway();
-        launcher.goToCell(address);
+        if ((root.agents()?.goToFor(address) ?? null) === null)
+            launcher.toldGone();
     }
 
     // :take, while the void can undo what it did with the line.
