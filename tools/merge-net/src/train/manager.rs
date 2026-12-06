@@ -187,8 +187,7 @@ impl Manager<'_> {
                 // its own bus, and what is started through it is told
                 // its asker's temporary folder and git configuration,
                 // which an unfenced asker's unit must not be.
-                // A stand-in for the red: silence sends the ask on,
-                // as any failure did.
+                Err(silent @ Failed::Silent(_)) => return Err(silent),
                 Err(refused) => failed = refused,
             }
         }
@@ -237,8 +236,9 @@ impl Manager<'_> {
             .status();
         match ended {
             Ok(status) if status.success() => Ok(()),
-            // A stand-in for the red: a start stopped at its bound
-            // reads as refused, as it did.
+            Ok(status) if cut_off(status) => Err(Failed::Silent(format!(
+                "{asked} gave no answer in time and was stopped"
+            ))),
             Ok(_) => Err(Failed::Refused(format!("{asked} was refused"))),
             Err(why) => Err(Failed::Refused(format!("{asked} couldn't be run: {why}"))),
         }

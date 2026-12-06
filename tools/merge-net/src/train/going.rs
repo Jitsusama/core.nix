@@ -144,10 +144,9 @@ pub(super) fn rides(root: &Path, head: &str, boarded: bool, manager: &Manager) -
              branch meanwhile",
             riders(root).len()
         )),
-        Err(Kept::Unheard(_)) => {
-            // A stand-in for the red: unheard reads as off, as it did.
+        Err(Kept::Unheard(unheard)) => {
             alight(root, head);
-            Rides::Off
+            Rides::Unheard(unheard)
         }
         Err(Kept::Off(_)) => {
             if boarded {
@@ -210,10 +209,18 @@ fn goes_or_starts_with(root: &Path, manager: &Manager) -> Result<(), Kept> {
                 // A start stopped at its bound was refused nothing,
                 // and the manager may take it yet: the train may come
                 // up a moment on, and must find its riders aboard.
-                // A stand-in for the red: both read as a start the
-                // manager refused, as they did.
-                (Some(Goes::Stopped), Failed::Silent(_)) | (None, _) => {
-                    format!("the train's unit, {UNIT}, couldn't be started, so no train is boarded")
+                (Some(Goes::Stopped), Failed::Silent(said)) => {
+                    return Err(Kept::Unheard(format!(
+                        "the start of {UNIT} may yet be taken, as {said}"
+                    )));
+                }
+                // No answer after a start that didn't end well says
+                // nothing of the train either.
+                (None, failed) => {
+                    return Err(Kept::Unheard(format!(
+                        "the ask after a start of {UNIT} that didn't end well gave no answer \
+                         ({failed})"
+                    )));
                 }
             }
         }

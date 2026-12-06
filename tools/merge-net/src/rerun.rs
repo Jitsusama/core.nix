@@ -300,8 +300,9 @@ fn offer_with(asked: &Asked, manager: &Manager) -> Option<String> {
     // merge-net's own, the asker was told to run the change itself
     // beside one that may well go. A door that refused is another
     // matter, as an asker no door reaches has always run its own.
-    // A stand-in for the red: silence reads as no run of its own, as
-    // it did.
+    if let Err(Failed::Silent(said)) = &reached {
+        return Some(unheard(&unit, said));
+    }
     let (door, shown) = reached
         .as_ref()
         .map_or((None, ""), |(door, shown)| (Some(door), shown.as_str()));
@@ -413,11 +414,11 @@ fn begun(manager: &Manager, door: &Door, done: &Rerun, run: &Run) -> Result<(), 
     let Err(first) = start(manager, door, run) else {
         return Ok(());
     };
-    // A stand-in for the red: an ask that got no answer reads as a
-    // unit in no state, as it did.
-    let shown = manager
-        .asked(door, &["show", &unit, SHOWN])
-        .unwrap_or_default();
+    let Some(shown) = manager.asked(door, &["show", &unit, SHOWN]) else {
+        return Err(Failed::Silent(format!(
+            "the ask after a start that didn't end well gave no answer ({first})"
+        )));
+    };
     let field = |name: &str| {
         shown
             .lines()
