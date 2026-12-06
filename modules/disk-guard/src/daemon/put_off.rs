@@ -392,6 +392,10 @@ mod tests {
             Err("Connection reset by peer".to_owned())
         }
 
+        fn may_be_frozen(&mut self, unit: &str) -> Result<bool, String> {
+            self.frozen(unit)
+        }
+
         fn ours(&mut self) -> Result<Vec<String>, String> {
             Ok(Vec::new())
         }
@@ -421,6 +425,10 @@ mod tests {
                 return Err("Connection reset by peer".to_owned());
             }
             Ok(true)
+        }
+
+        fn may_be_frozen(&mut self, unit: &str) -> Result<bool, String> {
+            self.frozen(unit)
         }
 
         fn ours(&mut self) -> Result<Vec<String>, String> {
@@ -478,6 +486,10 @@ mod tests {
                 return Err("Connection reset by peer".to_owned());
             }
             Ok(true)
+        }
+
+        fn may_be_frozen(&mut self, scope: &str) -> Result<bool, String> {
+            self.frozen(scope)
         }
 
         fn ours(&mut self) -> Result<Vec<String>, String> {

@@ -20,19 +20,23 @@
 let
   cfg = config.jitsusama.update-to-main;
   whileHere = cfg.switchesWhileHere;
-  # Whether someone is at the machine, by swayidle's marks
-  # (../swayidle/home.nix); a machine without them has nobody at it.
+  # Whether someone is at the machine, by swayidle's mark and logind's word
+  # of the lock (someone-is-here.sh); a machine without them has nobody at
+  # it.
   someoneIsHere = pkgs.writeShellScript "update-to-main-someone-is-here" ''
-    for mark in /run/user/*/someone-at-the-machine; do
-      test -e "$mark" && exit 0
-    done
-    exit 1
+    PATH=${hereTools}
+    exec ${lib.getExe pkgs.bash} ${./someone-is-here.sh}
   '';
+  hereTools = lib.makeBinPath [
+    pkgs.gawk
+    config.systemd.package
+  ];
   # The same, but a switch whose restart list names nothing it spares
   # goes with someone there (while-here.sh).
   readsWhatItRestarts = [
     (lib.getExe pkgs.bash)
     "${pkgs.replaceVars ./while-here.sh {
+      here = someoneIsHere;
       path = lib.makeBinPath [
         pkgs.coreutils
         pkgs.gnugrep
@@ -44,7 +48,14 @@ let
       ];
     }}"
     "${pkgs.writeText "update-to-main-while-here.json" (
-      builtins.toJSON { inherit (whileHere) spares sparesSlices waitsWhile; }
+      builtins.toJSON {
+        inherit (whileHere)
+          spares
+          sparesSlices
+          handsOver
+          waitsWhile
+          ;
+      }
     )}"
   ];
 in
@@ -70,6 +81,22 @@ in
         waits for nobody at the machine to make: what the person sees or
         leans on, from the compositor and the bar to audio and the network.
         Read in the system's half and in each account's.
+      '';
+    };
+    handsOver = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      # The shell's unit keeps its process at a switch and takes the new
+      # files by its own reload once the launcher is idle
+      # (../quickshell/takes-new-files.sh), so sd-switch's dry run lists it
+      # as kept while the switch hands it over: at 01:28 UTC on 6 December
+      # its process was new though the list had kept it.
+      default = [ "quickshell.service" ];
+      example = [ "quickshell.service" ];
+      description = ''
+        Units, as shell globs of their names, that a switch keeps running
+        and that then take the new system's files by a hand-over of their
+        own, so one an account's dry run lists as kept counts as restarted:
+        it waits when spares or sparesSlices spares it.
       '';
     };
     sparesSlices = lib.mkOption {
@@ -157,14 +184,16 @@ in
       }
       # A switch restarts the desktop's shell, and on 9 November a launcher
       # stopped taking keys after five switches the follower asked for in
-      # half an hour. So one it asked for waits, once built, until nobody
-      # has touched a key or the pointer for two minutes, which swayidle
-      # marks (../swayidle/home.nix). That evening no such gap came for two
-      # hours while 26 merges waited, so after 45 minutes it waits only
-      # for the launcher to close, which the shell writes in its
-      # quickshell-launcher file, and for no call. A machine without the
-      # marks never waits. With switchesWhileHere, a switch that restarts
-      # nothing the person sees doesn't wait for them at all.
+      # half an hour. So one it asked for waits, once built, while someone
+      # is at the machine: while swayidle's mark is up, two minutes from a
+      # key or touch (../swayidle/home.nix), and after it until the lock
+      # has the screens, as logind hears it (someone-is-here.sh). That
+      # evening no such gap came for two hours while 26 merges waited, so
+      # after 45 minutes it waits only for the launcher to close, which the
+      # shell writes in its quickshell-launcher file, and for no call. A
+      # machine with no mark and no graphical session never waits. With
+      # switchesWhileHere, a switch that restarts nothing the person sees
+      # doesn't wait for them at all.
       {
         command = if whileHere.enable then readsWhatItRestarts else [ "${someoneIsHere}" ];
         why = "someone is at the machine";

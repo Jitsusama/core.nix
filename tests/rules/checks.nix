@@ -562,6 +562,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         pineapple-github = pineapple;
         pineapple-slack = pineapple;
         plymouth-waits = pkgs.callPackage ../../modules/plymouth/waits/package.nix { };
+        portal = pkgs.callPackage ../../modules/portal/package.nix { };
         processor-telemetry = pkgs.callPackage ../../modules/processor-telemetry/package.nix { };
         programs = pkgs.callPackage ../../modules/programs/package.nix { };
         quarantine-at = quarantineList;

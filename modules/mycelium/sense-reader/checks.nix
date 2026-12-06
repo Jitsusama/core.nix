@@ -17,8 +17,10 @@ onLinux {
   # and is stopped with all it started; a host is read no sooner than its
   # seconds; its credential reaches its programs alone, and nothing of
   # the reader's own credentials reaches them or mycelium; a node that
-  # doesn't answer is never read as wanting nothing; and the built
-  # command ends as its help says a round of each kind does.
+  # doesn't answer is never read as wanting nothing; told how often its
+  # rounds are made, it says to each node how it stands as the source's
+  # receptor, a refusal said once and the round no shorter for it; and
+  # the built command ends as its help says a round of each kind does.
   sense-reader-reads-what-cells-sense = pkgs.callPackage ./package.nix { };
 
   # clippy finds nothing in the reader, its tests included.

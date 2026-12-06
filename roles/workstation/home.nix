@@ -1,7 +1,8 @@
 # A machine Joel writes code on: Neovim and coding agents, the broker that
 # hands their sandboxes GitHub tokens an hour each, the one that makes
 # their fenced commands' scopes, mycelium to carry their
-# mesh to his other machines, the sweep that keeps what each ended session
+# mesh to his other machines, the portal that opens any one of their cells
+# in his terminal, the sweep that keeps what each ended session
 # leaves, the to-do daemon that clears what the agents ask of him by itself,
 # and the ErgoDox he plugs into each one.
 { homeModules }:
@@ -18,6 +19,7 @@
     homeModules.model-relay
     homeModules.mycelium
     homeModules.necromass
+    homeModules.portal
     homeModules.to-do
     homeModules.ergodox
   ];

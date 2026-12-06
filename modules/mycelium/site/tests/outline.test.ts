@@ -217,6 +217,32 @@ it("tops the tree with the machines while shown, else every network that is no b
   );
 });
 
+// Laid out by who made whom and who talks with whom, a machine places
+// nothing, so the tree hangs nothing from one either: shown, the machines
+// are rows of their own after the cells, as they stand beside the map.
+it("hangs nothing from a machine where the machines stand aside", () => {
+  const aside: Reading = { ...now, aside: true, builders: [heron] };
+  assert.equal(upOf(aside, "h:quest.harbour", true), null, "a network is a top, machines shown");
+  assert.equal(upOf(aside, "h:quest.nets", true), "h:quest.harbour", "a branch still its network");
+  assert.deepEqual(kidsOf(aside, "m:kestrel"), [], "a machine holds nothing");
+  assert.equal(hasKids(aside, "m:kestrel"), false);
+  assert.deepEqual(
+    rootsOf(aside, true),
+    ["h:quest.harbour", "h:quest.weir", "h:#machine.kestrel", "m:kestrel", "m:osprey", "b:heron"],
+    "the networks, then the machines and builders shown",
+  );
+  assert.deepEqual(
+    rootsOf(aside, false),
+    ["h:quest.harbour", "h:quest.weir", "h:#machine.kestrel"],
+    "and only the networks while they're hidden",
+  );
+  assert.deepEqual(
+    openedTo("c:REED", (key) => upOf(aside, key, true)),
+    ["h:quest.nets", "h:quest.harbour"],
+    "so finding a cell opens no machine",
+  );
+});
+
 it("shows only the rows of open branches, each with its level and place", () => {
   assert.deepEqual(
     drawn(rowsOf(rootsOf(now, true), new Set(["m:kestrel"]), hanging)),
