@@ -141,8 +141,9 @@ fn a_store_that_cant_be_asked_leaves_each_file_at_its_word_and_says_why_once() {
     assert!(
         said.contains(
             "changed-checks: the store couldn't be asked which of the 2 derivations kept as \
-             files it holds, so each is built from its file: nix-store said: cannot connect to \
-             socket at '/nix/var/nix/daemon-socket/socket': No such file or directory"
+             files it holds, so each built here is built from its file: nix-store said: \
+             cannot connect to socket at '/nix/var/nix/daemon-socket/socket': No such file \
+             or directory"
         ),
         "the run didn't say the store couldn't be asked, and why: {said}"
     );

@@ -223,24 +223,61 @@ fn only_a_word_written_as_a_stores_path_is_taken_for_a_derivations_file() {
     }
 }
 
-// A run isn't told where its store is, and nix-store fails a whole ask
-// for one path outside it; asked of a file within a path the store
-// holds, it answered for that path.
+// nix-store fails a whole ask for one path outside its store, and
+// asked of a file within a path the store holds it answers for that
+// path. The store's folder is the one given, however many of a flake's
+// words name another: here most do, and one as many as the store's.
 #[test]
-fn the_stores_folder_is_the_one_most_derivations_are_written_as_being_in() {
+fn a_derivation_in_another_folder_than_the_stores_is_one_written_elsewhere() {
     let after: Derivations = [
         ("a", Some("/nix/store/a-x.drv")),
         ("b", Some("/nix/store/b-y.drv")),
         ("c", Some("/nix/store/c-source/within/c.drv")),
         ("d", Some("/proc/self/cwd/d.drv")),
-        ("e", Some("relative/relative/e.drv")),
-        ("f", Some("relative/relative/f.drv")),
-        ("g", Some("relative/relative/g.drv")),
-        ("h", None),
+        ("e", Some("/proc/self/cwd/e.drv")),
+        ("f", Some("/zzz/f.drv")),
+        ("g", Some("/zzz/g.drv")),
+        ("h", Some("/zzz/h.drv")),
+        ("i", Some("relative/i.drv")),
+        ("j", None),
     ]
     .into_iter()
     .map(|(name, derivation)| (name.to_owned(), derivation.map(str::to_owned)))
     .collect();
-    assert_eq!(stores_folder(&after), Some(Path::new("/nix/store")));
-    assert_eq!(stores_folder(&Derivations::new()), None);
+    let targets: Vec<&str> = after.keys().map(String::as_str).collect();
+    // None of these is a file, so nothing is asked of a store here.
+    let asked = asked(&targets, &after, Path::new("/nix/store"));
+    assert_eq!(
+        asked,
+        Asked {
+            elsewhere: BTreeSet::from(["c", "d", "e", "f", "g", "h", "i"]),
+            ..Asked::default()
+        }
+    );
+}
+
+#[test]
+fn the_checks_passed_over_are_named_eight_at_most_and_the_derivations_counted_as_they_are() {
+    let line = "built from the flake, as their derivations aren't written as paths in the \
+                store's folder: ";
+    assert_eq!(passed_over(&["a", "b"]), format!("{line}a, b"));
+    let nine = ["a", "b", "c", "d", "e", "f", "g", "h", "i"];
+    assert_eq!(
+        passed_over(&nine[..8]),
+        format!("{line}a, b, c, d, e, f, g, h")
+    );
+    assert_eq!(
+        passed_over(&nine),
+        format!("{line}a, b, c, d, e, f, g, h and 1 more")
+    );
+    assert_eq!(
+        unasked(1, "why"),
+        "the store couldn't be asked whether it holds the one derivation kept as a file, so \
+         that is built from its file if it is built here: why"
+    );
+    assert_eq!(
+        unasked(2, "why"),
+        "the store couldn't be asked which of the 2 derivations kept as files it holds, so \
+         each built here is built from its file: why"
+    );
 }
