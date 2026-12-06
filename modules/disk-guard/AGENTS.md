@@ -519,8 +519,11 @@ or launchd, and [`home.nix`][2] the account's.
   is no miss, but is said with its refusal, in text, as `not_frozen` in
   its JSON and in the launcher's line, as the daemon journals one, since
   systemd's word can be wrong. Any other state counts as frozen, thawing
-  and one the code never names included, for the command and the daemon
-  alike, so neither reads a writer still stopped as done. When any
+  and one the code never names included, for the command and for the
+  daemon's thaw alike, so neither reads a writer still stopped as done.
+  A freeze given up on, or a scope nothing remembers, still counts as
+  frozen only while systemd calls it frozen or freezing, as one thawing
+  is on its way to running and taken as frozen would be spared. When any
   refused may stay frozen it says how many of every scope asked weren't
   thawed, each with its refusal, and which were, and exits failed,
   suggesting the thaw again; the lines it writes then are a courtesy, so

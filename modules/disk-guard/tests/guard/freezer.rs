@@ -366,23 +366,42 @@ fn a_unit_systemd_no_longer_has_is_not_frozen_and_any_other_refusal_says_nothing
 }
 
 #[test]
-fn a_unit_in_any_state_but_running_may_be_frozen() {
-    // The daemon keeps a writer whose thaw was refused while this says it
-    // may be frozen, and lets go of one it says isn't: one in a state this
-    // code never names, let go, would be frozen for good.
+fn a_unit_in_any_state_but_running_may_be_frozen_and_only_two_are() {
+    // The daemon keeps a writer whose thaw was refused while it may be
+    // frozen, as one in a state this code never names, let go, would be
+    // frozen for good; but a freeze, or a scope nothing remembers, counts
+    // as frozen only frozen or on its way there, never on its way out.
     let (freezer, told) = freezer(&[UNIT]);
     let states = [
-        ("running", false),
-        ("thawing", true),
-        ("freezing", true),
-        ("frozen", true),
-        ("frozen-by-parent", true),
+        ("running", false, false),
+        ("thawing", true, false),
+        ("freezing", true, true),
+        ("frozen", true, true),
+        ("frozen-by-parent", true, false),
     ];
-    for (state, frozen) in states {
+    for (state, may_be, frozen) in states {
         told.units.lock().unwrap().insert(UNIT.to_owned(), state);
+        let said = freezer.may_be_frozen(UNIT).expect("unsaid");
+        assert_eq!(said, may_be, "{state}: not as frozen as it may be");
         let said = freezer.frozen(UNIT).expect("a unit known said nothing");
-        assert_eq!(said, frozen, "{state}: not as frozen as it may be");
+        assert_eq!(said, frozen, "{state}: not as frozen as it is");
     }
+}
+
+#[test]
+fn a_freeze_given_up_on_a_scope_thawing_is_thawed_and_failed() {
+    // A scope thawing is on its way to running, so a freeze refused there
+    // never landed: taken as frozen, the writer would be spared for good
+    // once the thaw ends on a disk still short.
+    let (freezer, told) = freezer(&[UNIT]);
+    let mut units = told.units.lock().unwrap();
+    units.insert(UNIT.to_owned(), "thawing");
+    drop(units);
+    *told.fails.lock().unwrap() = 1;
+    let given_up = freezer.freeze_in_place(UNIT).is_err();
+    assert!(given_up, "a freeze refused mid-thaw taken as landed");
+    let asked = [format!("freeze {UNIT}"), format!("thaw {UNIT}")];
+    assert_eq!(told.calls(), asked, "not thawed once given up on");
 }
 
 #[test]

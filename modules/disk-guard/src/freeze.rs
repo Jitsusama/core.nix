@@ -33,7 +33,15 @@ pub trait Freeze {
     fn replied(&self) -> bool {
         false
     }
+    /// Whether `unit` is frozen, or on its way there: what a freeze given
+    /// up on, or a scope nothing remembers, is asked.
     fn frozen(&mut self, unit: &str) -> Result<bool, String>;
+    /// Whether `unit` may be frozen, after a refused thaw or with no room
+    /// to thaw: in any state but running. A stand-in that tells no states
+    /// apart answers as `frozen`.
+    fn may_be_frozen(&mut self, unit: &str) -> Result<bool, String> {
+        self.frozen(unit)
+    }
     /// The scopes the guard made that the manager still has, frozen or not.
     fn ours(&mut self) -> Result<Vec<String>, String>;
 }

@@ -112,7 +112,7 @@ pub(super) fn thaw(
                     if !freeze.replied() {
                         silences.spent(&frozen.unit);
                     }
-                    let answer = freeze.frozen(&frozen.unit);
+                    let answer = freeze.may_be_frozen(&frozen.unit);
                     answered(memory, &frozen.unit, &answer, tick);
                     if answer.is_err() {
                         silences.missed(&frozen.unit);
@@ -133,7 +133,7 @@ pub(super) fn thaw(
                 }
             }
         } else {
-            let answer = freeze.frozen(&frozen.unit);
+            let answer = freeze.may_be_frozen(&frozen.unit);
             answered(memory, &frozen.unit, &answer, tick);
             if answer.is_err() {
                 silences.missed(&frozen.unit);

@@ -301,7 +301,10 @@ fn said(thawed: &[String], not_frozen: &[(String, String)], out: &mut dyn Write)
     for unit in thawed {
         writeln!(out, "Thawed {unit}.")?;
     }
+    // A refusal is the manager's words, so it's held to one line, as a
+    // failure's why is.
     for (unit, refusal) in not_frozen {
+        let refusal = terminal_kit::layout::one_line(refusal);
         writeln!(out, "{unit} {NOT_FROZEN}: {refusal}")?;
     }
     Ok(())

@@ -166,6 +166,10 @@ impl Freeze for Freezer {
         Freezer::frozen(self, unit).map_err(|error| error.to_string())
     }
 
+    fn may_be_frozen(&mut self, unit: &str) -> Result<bool, String> {
+        Freezer::may_be_frozen(self, unit).map_err(|error| error.to_string())
+    }
+
     fn ours(&mut self) -> Result<Vec<String>, String> {
         Freezer::ours(self).map_err(|error| error.to_string())
     }
@@ -264,6 +268,10 @@ impl Freeze for Session {
         self.with(|freezer| freezer.frozen(unit))
     }
 
+    fn may_be_frozen(&mut self, unit: &str) -> Result<bool, String> {
+        self.with(|freezer| freezer.may_be_frozen(unit))
+    }
+
     fn ours(&mut self) -> Result<Vec<String>, String> {
         self.with(Freezer::ours)
     }
@@ -286,10 +294,10 @@ impl Freezer {
     }
 
     /// Freezes `unit` where it stands, asking again while systemd cancels.
-    /// Given up on, a unit systemd calls anything but running counts as
+    /// Given up on, a unit systemd calls frozen or freezing counts as
     /// frozen, as a freeze slower than the guard's patience still lands,
-    /// and thawing it would undo it every time; it's thawed once its disk
-    /// has room, as any other. One running is thawed: the kernel may
+    /// and thawing it would undo it every time. Any other is thawed, one
+    /// thawing among them, which is on its way to running: the kernel may
     /// finish a freeze systemd called cancelled, which would stop the
     /// writer with nothing saying so and nothing ever thawing it, where
     /// running it can be tried again.
@@ -343,12 +351,21 @@ impl Freezer {
         self.manager("ThawUnit", &unit)
     }
 
-    /// Whether `unit` may be frozen: in any state but running, as the
-    /// command's thaw reads one, so a scope in a state this code never
-    /// names is kept and thawed again rather than let go frozen for good.
-    /// One systemd no longer has, as a scope whose processes all ended,
-    /// isn't: any other failure says nothing either way.
+    /// Whether `unit` is frozen, or on its way there, which a freeze and
+    /// an adoption ask. One systemd no longer has, as a scope whose
+    /// processes all ended, isn't: any other failure says nothing either
+    /// way.
     pub fn frozen(&self, unit: &str) -> zbus::Result<bool> {
+        let state = self.state(unit)?;
+        Ok(state.is_some_and(|state| state == "frozen" || state == "freezing"))
+    }
+
+    /// Whether `unit` may be frozen, which a refused thaw asks: in any
+    /// state but running, as the command's thaw reads one, so a scope
+    /// thawing, or in a state this code never names, is kept and thawed
+    /// again rather than let go frozen for good. One systemd no longer has
+    /// isn't: any other failure says nothing either way.
+    pub fn may_be_frozen(&self, unit: &str) -> zbus::Result<bool> {
         let state = self.state(unit)?;
         Ok(!known_unfrozen(state.as_deref()))
     }
