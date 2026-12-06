@@ -59,11 +59,11 @@
 //! be asked through the parent where the rest of it holds inactive pages
 //! enough. Once it's removed or made anew, or can't be read, it's what it
 //! read after its ask alone, or what it held before when that couldn't be
-//! read either, less its ask when the kernel said that was met, since
-//! memory.reclaim counts only pages it took from the cgroup: all it can
-//! have kept. After an ask met in part its parent is then cut by what it
-//! gave back as well, a cost taken for a cgroup gone with its ask, as rare
-//! as that is. A removed
+//! read either, each figure no more than its memory before less the ask
+//! when the kernel said that was met, since memory.reclaim counts only
+//! pages it took from the cgroup: all it can have kept. After an ask met
+//! in part its parent is then cut by what it gave back as well, a cost
+//! taken for a cgroup gone with its ask, as rare as that is. A removed
 //! cgroup's pages stay counted in its parent until reclaim, which scrapes
 //! a removed cgroup first, takes them, so the parent may then be asked for
 //! less than it could give until the child's entry lapses; its line, when
@@ -319,7 +319,8 @@ fn walk(slice: &Path) -> Vec<Seen> {
 
 /// When a cgroup was asked, whether it was or was only held off as if,
 /// or refused, its directory's inode, and what it held that may be asked
-/// for just after, or before, less a met ask, when that couldn't be read.
+/// for just after, or before when that couldn't be read, each figure no
+/// more than its memory before less a met ask.
 struct Asked {
     at: Instant,
     given: bool,
@@ -621,10 +622,7 @@ impl Giver {
         );
         let (name, of_ask) = cut(name, inactive, unasked.fewer);
         let Ok(after) = figure(&cgroup.join("memory.current")) else {
-            said.push(format!(
-                "{name} went as it was asked for its {} MiB of inactive cache.",
-                inactive / MIB
-            ));
+            said.push(went(&name, before, inactive, &asked));
             return true;
         };
         let given = before.saturating_sub(after) / MIB;
@@ -652,6 +650,25 @@ impl Giver {
             ),
         });
         true
+    }
+}
+
+/// What's said of `name`, holding `before` and gone as it was asked for
+/// `ask` and answered `asked`: what the kernel answered decides how much
+/// of what it held comes off its parent, so a parent's cut can be read
+/// against it.
+fn went(name: &str, before: u64, ask: u64, asked: &io::Result<()>) -> String {
+    let went = format!(
+        "{name}, holding {} MiB, went as it was asked for its {} MiB of inactive cache",
+        before / MIB,
+        ask / MIB
+    );
+    match asked {
+        Ok(()) => format!("{went}, which the kernel said it gave."),
+        Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
+            format!("{went}, which the kernel said it gave only in part.")
+        }
+        Err(error) => format!("{went}, which the kernel refused: {error}"),
     }
 }
 
@@ -846,7 +863,7 @@ mod tests {
                 cgroup(&e, 2 * GIB, GIB, 30, false);
                 cgroup(&t, 6 * GIB, 4 * GIB, 100, false);
                 at_ask(&e);
-                return Err(io::Error::from_raw_os_error(11));
+                return Err(io::Error::from(io::ErrorKind::WouldBlock));
             } else if asked_of == t.as_path() {
                 cgroup(&t, 3 * GIB, GIB, 100, false);
             }
@@ -1362,7 +1379,7 @@ mod tests {
     }
 
     #[test]
-    fn a_cgroup_never_read_after_its_ask_takes_off_what_it_held_before() {
+    fn a_cgroup_never_read_after_an_ask_met_in_part_takes_off_what_it_held_before() {
         let (_own, jobs) = jobs("unread-under");
         let [tier, ended, _] = tier(&jobs);
         // The quest gives 1 GiB of its 4 asked, and its stat can't be read
@@ -1372,8 +1389,8 @@ mod tests {
         let (mut giver, asked) = giver(&jobs, move |asked_of, _| {
             if asked_of == e.as_path() {
                 fs::write(e.join("memory.stat"), "garbled\n").expect("its stat can be written");
-                cgroup(&t, 7 * GIB, 6 * GIB, 100, false);
-                return Err(io::Error::from_raw_os_error(11));
+                cgroup(&t, 8 * GIB, 6 * GIB, 100, false);
+                return Err(io::Error::from(io::ErrorKind::WouldBlock));
             }
             Ok(())
         });
@@ -1384,63 +1401,78 @@ mod tests {
                 ("jobs-work-tier-ended.slice".to_owned(), 4 * GIB),
                 ("jobs-work-tier.slice".to_owned(), 2 * GIB)
             ],
-            "a quest never read after its ask didn't take what it held before off its tier"
+            "a quest never read after an ask met in part didn't take what it held before off \
+             its tier"
         );
     }
 
     #[test]
-    fn a_cgroup_gone_with_a_met_ask_takes_off_no_more_than_it_held_less_the_ask() {
+    fn a_cgroup_gone_with_a_met_ask_takes_off_no_more_than_its_memory_less_the_ask() {
         let (_own, jobs) = jobs("gone-under");
         let [tier, ended, _] = tier(&jobs);
-        // The quest gives all 4 GiB it's asked of its 5 and goes as its ask
-        // ends, leaving the tier the working quest's 3 GiB inactive; all it
-        // can have kept is 1 GiB.
+        // The quest's memory, 6 GiB, is more than its file pages, 5.5, half
+        // a GiB of them mapped, so its 2 GiB inactive is asked; met and
+        // gone, it kept its inactive whole but no more than 4 GiB unmapped.
+        fs::write(ended.join("memory.current"), format!("{}\n", 6 * GIB))
+            .expect("its use can be written");
+        stat(&ended, 11 * GIB / 2, GIB / 2, 2 * GIB);
         let (t, e) = (tier.clone(), ended.clone());
         let (mut giver, asked) = giver(&jobs, move |asked_of, _| {
             if asked_of == e.as_path() {
                 fs::remove_dir_all(&e).expect("the quest can be removed");
-                cgroup(&t, 5 * GIB, 3 * GIB, 100, false);
+                fs::write(t.join("memory.current"), format!("{}\n", 8 * GIB))
+                    .expect("its use can be written");
+                stat(&t, 15 * GIB / 2, GIB / 2, 6 * GIB);
             }
             Ok(())
         });
         let (_, said) = tier_comes_due(&mut giver, &tier, |_| {});
+        // Capped at its file pages or its own unmapped less the ask, the
+        // tier would be asked 3.5 or 4 GiB; with both figures taken as the
+        // cap, or neither capped, 2.
         assert_eq!(
             asks(&asked),
             vec![
-                ("jobs-work-tier-ended.slice".to_owned(), 4 * GIB),
-                ("jobs-work-tier.slice".to_owned(), 2 * GIB)
+                ("jobs-work-tier-ended.slice".to_owned(), 2 * GIB),
+                ("jobs-work-tier.slice".to_owned(), 3 * GIB)
             ],
-            "a quest gone with a met ask didn't take what it held less the ask off its tier"
+            "a quest gone with a met ask didn't take what it held, no more than its memory \
+             less the ask, off its tier"
         );
         assert_eq!(
             said,
-            vec![tier_gave(0, 2048, 1024, 5120)],
+            vec![tier_gave(0, 3072, 3072, 8192)],
             "the tier's line doesn't say the cut for the quest gone"
         );
     }
 
     #[test]
-    fn a_cgroup_whose_ask_is_met_in_part_takes_what_it_kept_off_its_parent() {
-        let (_own, jobs) = jobs("part-under");
+    fn a_cut_parent_whose_ask_is_met_in_part_says_its_ask_once() {
+        let (_own, jobs) = jobs("part-cut");
         let [tier, ended, _] = tier(&jobs);
-        // The quest keeps 1 GiB inactive of the 4 it's asked.
+        // The quest keeps 1 GiB inactive of the 4 it's asked, and the tier
+        // gives 2 GiB of the 3 it's then asked.
         let (t, e) = (tier.clone(), ended.clone());
-        let (mut giver, asked) = giver(&jobs, move |asked_of, _| {
+        let (mut giver, _) = giver(&jobs, move |asked_of, _| {
             if asked_of == e.as_path() {
                 cgroup(&e, 2 * GIB, GIB, 30, false);
                 cgroup(&t, 6 * GIB, 4 * GIB, 100, false);
-                return Err(io::Error::from_raw_os_error(11));
+            } else {
+                cgroup(&t, 4 * GIB, 2 * GIB, 100, false);
             }
-            Ok(())
+            Err(io::Error::from(io::ErrorKind::WouldBlock))
         });
-        tier_comes_due(&mut giver, &tier, |_| {});
+        let (_, said) = tier_comes_due(&mut giver, &tier, |_| {});
         assert_eq!(
-            asks(&asked),
+            said,
             vec![
-                ("jobs-work-tier-ended.slice".to_owned(), 4 * GIB),
-                ("jobs-work-tier.slice".to_owned(), 3 * GIB)
+                "Gave back 2048 MiB of cache ended work left in \"jobs-work-tier.slice\" (1024 \
+                 MiB fewer asked for what those under it held when last read), less than the \
+                 3072 MiB asked, keeping 4096 MiB, with the slice at 11264 MiB of its 12288 MiB \
+                 ceiling."
+                    .to_owned()
             ],
-            "a quest whose ask was met in part didn't take what it kept off its tier's ask"
+            "a cut tier met in part didn't say its cut and its ask once each"
         );
     }
 
@@ -1985,7 +2017,7 @@ mod tests {
         quest(&jobs);
         let (mut giver, _) = giver(&jobs, |cgroup, _| {
             fs::write(cgroup.join("memory.current"), format!("{}\n", 2 * GIB))?;
-            Err(io::Error::from_raw_os_error(11))
+            Err(io::Error::from(io::ErrorKind::WouldBlock))
         });
         let began = Instant::now();
         giver.step(began);
@@ -2002,7 +2034,7 @@ mod tests {
     }
 
     #[test]
-    fn a_refused_ask_says_the_kernels_error() {
+    fn a_refused_ask_says_the_kernels_error_and_waits_again() {
         let (_own, jobs) = jobs("refused");
         quest(&jobs);
         let (mut giver, asked) = giver(&jobs, |_, _| Err(io::Error::from_raw_os_error(22)));
@@ -2018,15 +2050,18 @@ mod tests {
             "a refused ask didn't say the kernel's error"
         );
         // Refused, it still waits AGAIN, so the error isn't sent and said
-        // at every look.
-        assert!(
-            giver.step(began + IDLE_FOR + EVERY).is_empty(),
-            "a refused cgroup said something at the next look"
-        );
+        // at every look, and is asked again once AGAIN has passed.
+        giver.step(began + IDLE_FOR + AGAIN.saturating_sub(Duration::from_secs(1)));
         assert_eq!(
             asks(&asked).len(),
             1,
             "a refused cgroup was asked again inside AGAIN"
+        );
+        giver.step(began + IDLE_FOR + AGAIN);
+        assert_eq!(
+            asks(&asked).len(),
+            2,
+            "a refused cgroup wasn't asked again once AGAIN had passed"
         );
     }
 
@@ -2042,11 +2077,11 @@ mod tests {
         giver.step(began);
         assert_eq!(
             giver.step(began + IDLE_FOR),
-            vec![
-                "\"jobs-work-quest.slice\" went as it was asked for its 4096 MiB of inactive \
-                 cache."
-                    .to_owned()
-            ],
+            vec![format!(
+                "\"jobs-work-quest.slice\", holding 5120 MiB, went as it was asked for its \
+                 4096 MiB of inactive cache, which the kernel refused: {}",
+                io::Error::from_raw_os_error(2)
+            )],
             "a cgroup gone as it was asked should claim nothing given back"
         );
     }
