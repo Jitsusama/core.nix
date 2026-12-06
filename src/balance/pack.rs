@@ -1121,6 +1121,19 @@ mod tests {
         );
     }
 
+    // The watch spares the machine a reading kept and no other: a
+    // realm whose signing machine is kept in every reading still
+    // holds one fewer of the emptiest of the rest.
+    #[test]
+    fn one_fewer_is_held_of_another_machine_while_one_is_kept() {
+        let skiff_kept = keeping(packing_without("skiff"), &["skiff"]);
+        assert_eq!(
+            Followed::default().held_after(HELD_FROM, &skiff_kept),
+            goes("osprey", HELD_FROM),
+            "held of the emptiest of the rest, which no reading kept"
+        );
+    }
+
     // What a reading kept was held inside what it said, so one that
     // said no verdict forgot it, and one more said of the same
     // machines was unheld each time any of them changed its word.
