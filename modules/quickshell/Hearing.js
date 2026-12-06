@@ -93,11 +93,13 @@ function putOff(kept) {
 // megabyte of them costs about 35 and 75 ms. Noted only while the launcher
 // listens, so a line heard otherwise reads no clock for it, and no more
 // than `NOTED_MOST` an opening, so a daemon that floods can't grow it.
-const noting = { on: false, spans: [] };
+// `beside` is the lines a drawer waiting on its frame is noted (besideBegun),
+// kept apart, so neither listener takes or drops the other's.
+const noting = { on: false, spans: [], beside: null };
 const NOTED_MOST = 512;
 
 function listening() {
-    return noting.on;
+    return noting.on || noting.beside !== null;
 }
 
 // Listens from now, or no longer, giving the spans noted until now.
@@ -108,12 +110,39 @@ function listen(on) {
     return spans;
 }
 
+// Listens beside the opening, for a drawer waiting on its frame, which
+// may come while an opening is felt or long after: the lines heard from
+// now are noted in the list given, its own, whether or not an opening
+// listens too. The newest drawer's alone, as the launcher's own spans for
+// it are (Launcher.qml's drawerSpans).
+function besideBegun() {
+    noting.beside = [];
+    return noting.beside;
+}
+
+// The drawer whose lines are `mine` listens no longer, and has them. One
+// made since listens on.
+function besideEnded(mine) {
+    if (noting.beside === mine) {
+        noting.beside = null;
+    }
+    return mine;
+}
+
 // `what` of a line from the daemon `by` ran from `from` to `to`: its
 // "hearing" whole, and inside it its "parsing" and its "comparing" with
 // what's held (Daemon.qml's said, hear and took).
 function noted(what, by, from, to) {
-    if (noting.on && noting.spans.length < NOTED_MOST) {
-        noting.spans.push({ name: `${what} a line from ${by}`, from, to });
+    const felt = noting.on && noting.spans.length < NOTED_MOST;
+    const beside = noting.beside !== null && noting.beside.length < NOTED_MOST;
+    if (felt || beside) {
+        const span = { name: `${what} a line from ${by}`, from, to };
+        if (felt) {
+            noting.spans.push(span);
+        }
+        if (beside) {
+            noting.beside.push(span);
+        }
     }
 }
 
@@ -141,8 +170,8 @@ function telling(by, clock, tell) {
     const was = { by: told.by, clock: told.clock, open: told.open, asked: told.asked };
     told.open = true;
     told.asked = 0;
-    told.by = noting.on ? by : "";
-    told.clock = noting.on ? clock : null;
+    told.by = listening() ? by : "";
+    told.clock = listening() ? clock : null;
     let asked = 0;
     try {
         tell();

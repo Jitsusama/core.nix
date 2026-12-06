@@ -35,5 +35,9 @@
   names another, picked and asked again, as the hour's reader takes them,
   sources' parts of its turn too small to say alone said together rather than dropped,
   and the launcher's source is held, statement by statement, to hand the watch each as it's
-  heard and to write the line in those words, its wait run to the tick that says it
+  heard and to write the line in those words, its wait run to the tick that says it; and a
+  drawer's line past 50 ms says its frame's drawing apart, what ran after its making by
+  name, what its swap told before it among that, and what its thread did of it, one at 50
+  saying its parts alone, its wait keeping no more than 512 spans, and the launcher's source
+  held to take each drawer's wait so
 ''

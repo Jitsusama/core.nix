@@ -112,6 +112,7 @@
   "TalkThread.js" = [ "TalkLine.js" ];
   "Taken.qml" = [ "Fuzzy.js" ];
   "Trials.qml" = [
+    "launcher/DrawerSaid.js"
     "launcher/Presented.js"
     "launcher/Stepped.js"
     "launcher/Thread.js"
@@ -192,6 +193,11 @@
     "launcher/ActsSaid.js"
     "launcher/Order.js"
     "launcher/Seen.js"
+  ];
+  "launcher/DrawerSaid.js" = [
+    "launcher/Pacing.js"
+    "launcher/Presented.js"
+    "launcher/Thread.js"
   ];
   "launcher/Emoji.qml" = [
     "launcher/EmojiDrawer.js"
