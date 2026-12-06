@@ -1397,6 +1397,7 @@ Singleton {
             const own = entry.at?.output ?? "";
             return own === "" || workspace.output === own ? "held" : "standing";
         }
+        root.askedNiri = false;
         const into = entry.quiet === true ? root.moveQuietly(window, where, workspace)
             : root.moveTo(window, where, workspace, column, beside);
         if (into === null)
@@ -1405,7 +1406,19 @@ Singleton {
             + `${workspace.idx}/${column} toward ${JSON.stringify(where)}, kept at `
             + root.keptSaid(entry.at));
         root.noteAway(entry.away, into);
+        // Where the move found it, so settling waits for niri to carry it
+        // out (settleWaitMs). Only a move that asked niri something is
+        // waited for: one that asked nothing, as a window already in the
+        // column it'd be moved to, would wait in vain.
+        entry.moved = root.askedNiri ? { workspace: workspace.id, idx: workspace.idx, column,
+            to: into, at: Date.now() } : undefined;
         return "moved";
+    }
+    // Whether moveTo or moveQuietly asked niri for anything.
+    property bool askedNiri: false
+    function ask(action) {
+        root.askedNiri = true;
+        Niri.act(action);
     }
     // Moves a window where whereBack says, by its id and its neighbours'
     // rather than by what's focused, and answers the workspace it goes to,
@@ -1423,10 +1436,11 @@ Singleton {
                 return null;
             if (into !== workspace.id) {
                 root.focusedToPlace();
-                Niri.act({ MoveWindowToWorkspace: { window_id: id, reference: { Id: into },
+                root.ask({ MoveWindowToWorkspace: { window_id: id, reference: { Id: into },
                     focus: true } });
             }
-            Niri.act({ MoveWorkspaceToIndex: { index: where.index, reference: { Id: into } } });
+            if (into !== workspace.id || workspace.idx !== where.index)
+                root.ask({ MoveWorkspaceToIndex: { index: where.index, reference: { Id: into } } });
             return into;
         }
         if (workspace.id === where.join) {
@@ -1435,21 +1449,21 @@ Singleton {
             const to = Places.columnTo(where, column, beside);
             if (to !== column) {
                 root.focusedToPlace();
-                Niri.act({ FocusWindow: { id } });
-                Niri.act({ MoveColumnToIndex: { index: to } });
+                root.ask({ FocusWindow: { id } });
+                root.ask({ MoveColumnToIndex: { index: to } });
             }
         } else {
             root.focusedToPlace();
-            Niri.act({ FocusWindow: { id: where.after ?? where.before } });
-            Niri.act({ MoveWindowToWorkspace: { window_id: id, reference: { Id: where.join },
+            root.ask({ FocusWindow: { id: where.after ?? where.before } });
+            root.ask({ MoveWindowToWorkspace: { window_id: id, reference: { Id: where.join },
                 focus: true } });
             if (where.before !== undefined) {
-                Niri.act({ FocusWindow: { id } });
-                Niri.act({ MoveColumnLeft: {} });
+                root.ask({ FocusWindow: { id } });
+                root.ask({ MoveColumnLeft: {} });
             }
         }
         if (where.under)
-            Niri.act({ ConsumeOrExpelWindowLeft: { id } });
+            root.ask({ ConsumeOrExpelWindowLeft: { id } });
         return where.join;
     }
     // Where a session was kept, a workspace and a window sit, as the
@@ -1484,10 +1498,10 @@ Singleton {
         if (into === null)
             return null;
         if (into !== workspace.id)
-            Niri.act({ MoveWindowToWorkspace: { window_id: window.id,
+            root.ask({ MoveWindowToWorkspace: { window_id: window.id,
                 reference: { Id: into }, focus: false } });
-        if (where.make)
-            Niri.act({ MoveWorkspaceToIndex: { index: where.index, reference: { Id: into } } });
+        if (where.make && (into !== workspace.id || workspace.idx !== where.index))
+            root.ask({ MoveWorkspaceToIndex: { index: where.index, reference: { Id: into } } });
         return into;
     }
     // The workspace a window given one of its own goes to: the one it's on
@@ -1532,16 +1546,31 @@ Singleton {
         onTriggered: root.settleNextReopened()
     }
     readonly property int settleTries: 3
-    // How many rounds a window moved is waited for while niri still lists
-    // it where the move found it, before it's taken as left there. niri
-    // slow under a screen coming back takes seconds to carry out a move,
-    // and each round meanwhile found the window unmoved and moved it again,
-    // so its three tries were spent before the first took. The window
-    // kept beside it was then judged beside where it no longer was, and
-    // left on the wrong screen (screens-keep-places, 5 Dec, at 1b76ffc7eb21:
-    // its kin moved three times from one place in three seconds, and sat
-    // on its own screen by the test's end).
-    readonly property int settleWaits: 8
+    // How long a window moved is waited for while niri still lists it
+    // where the move found it, before it's taken as left there. niri slow
+    // under a screen coming back takes seconds to carry out a move, and
+    // each round meanwhile found the window unmoved and moved it again, so
+    // its three tries were spent before the first took. The window kept
+    // beside it was then judged beside where it no longer was, and left
+    // on the wrong screen (screens-keep-places, 5 Dec, at 1b76ffc7eb21: its
+    // kin moved three times from one place in three seconds, and sat on
+    // its own screen by the test's end). It's a span rather than a count
+    // of rounds, since any window's change brings a round 150 ms on.
+    readonly property int settleWaitMs: 8000
+    // Whether niri still lists a window where its move found it: on the
+    // workspace it was on, by niri's id so a renumbering doesn't read as
+    // a move, in the column it was in, and, for a workspace moved to
+    // another place on its screen, at the place it was at.
+    function unmoved(entry) {
+        const moved = entry.moved;
+        const window = Niri.windows[entry.id];
+        if (!moved || !window)
+            return false;
+        return window.workspace_id === moved.workspace
+            && window.layout?.pos_in_scrolling_layout?.[0] === moved.column
+            && (moved.to !== moved.workspace
+                || Niri.workspace(moved.workspace)?.idx === moved.idx);
+    }
     function settleNextReopened() {
         const going = reopening;
         // Behind the lock every move would be refused; placeBehind settles
@@ -1557,27 +1586,28 @@ Singleton {
             // still counts beside the ones after it, by its id, as does
             // one given up on.
             const entry = ordered[at];
-            // One moved that niri hasn't moved yet is waited for, its last
-            // try too, so those after it are judged beside where it goes.
-            const sits = root.sitsSaid(entry.id);
-            if (entry.movedFrom === sits && (entry.waited ?? 0) < root.settleWaits) {
-                entry.waited = (entry.waited ?? 0) + 1;
-                reopenSettling.interval = 1000;
-                reopenSettling.restart();
-                return;
+            // One moved that niri hasn't moved yet is waited for, so those
+            // after it are judged beside where it goes: on its last try
+            // only while one comes after it.
+            const spent = (entry.tries ?? 0) >= root.settleTries;
+            if (root.unmoved(entry) && (!spent || at < ordered.length - 1)) {
+                const left = entry.moved.at + root.settleWaitMs - Date.now();
+                if (left > 0) {
+                    reopenSettling.interval = Math.min(1000, left);
+                    reopenSettling.restart();
+                    return;
+                }
+                console.info(`sessions: window ${entry.id} still sits at `
+                    + `${root.sitsSaid(entry.id)} ${root.settleWaitMs / 1000} s after `
+                    + "it was moved");
             }
-            if (entry.movedFrom === sits)
-                console.info(`sessions: window ${entry.id} still sits at ${sits} `
-                    + `${entry.waited} rounds after it was moved`);
-            entry.movedFrom = undefined;
-            entry.waited = 0;
-            if (entry.landed || (entry.tries ?? 0) >= root.settleTries)
+            entry.moved = undefined;
+            if (entry.landed || spent)
                 continue;
             const beside = root.besideOf(ordered.slice(0, at));
             const placed = root.placeSession(entry, beside);
             entry.landed = placed === "held";
             if (placed === "moved") {
-                entry.movedFrom = sits;
                 going.rounds += 1;
                 entry.tries = (entry.tries ?? 0) + 1;
                 if (entry.tries >= root.settleTries)
