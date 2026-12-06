@@ -221,29 +221,41 @@ fn others<'a>(up: &'a [String], own: &[String], now: u64) -> Vec<(u64, &'a str)>
     runs.filter(|(began, _)| young(*began)).collect()
 }
 
-/// Why the train under `root` cuts nothing beside `other`, the run
-/// another train says at `now`, its own refs taken back
-/// through `git`: a ref of its own left up would say a run that
-/// isn't cut, and hold that train in turn.
-fn yields(root: &Path, git: Git, (began, other): (u64, &str), now: u64) -> String {
+/// What `other`, a run another train says, says at `now`: its ref,
+/// and how long ago its name says it went up, or how far ahead of
+/// this machine's clock it is dated.
+fn says((began, other): (u64, &str), now: u64) -> String {
     let minutes = began.abs_diff(now) / 60;
     let when = if began > now {
         format!("dated {minutes} minutes ahead of this machine's clock")
     } else {
         format!("put up {minutes} minutes ago")
     };
-    // A ref up proves no run and no train: so what is said gives
-    // the wait its end, and what ends it sooner.
-    let left = began
-        .saturating_add(LONGEST_RUN)
-        .saturating_sub(now)
-        .div_ceil(60);
-    let said = format!(
-        "{other} on the remote, {when}, says a merge train in another checkout runs: that \
-         name says so for at most {left} more minutes, a train still running puts up a \
-         younger one, and where its train was killed or its state folder lost `git push \
+    format!("{other} on the remote, {when}, says a merge train in another checkout runs")
+}
+
+/// How `other`, a run another train says, lets go, as said at `now`
+/// to whoever waits on it. A ref up proves no run and no train, so
+/// the wait is given its end, and what ends it sooner: the name
+/// says a run only to its age, a train that still runs replaces it,
+/// and the push that takes it away is for a ref whose train is
+/// gone, since against a live train's it opens main beside a run.
+fn lets_go((began, other): (u64, &str), now: u64) -> String {
+    let until = began.saturating_add(LONGEST_RUN);
+    let left = until.saturating_sub(now).div_ceil(60);
+    format!(
+        "that name says so for at most {left} more minutes, a train still running puts up \
+         a younger one, and where its train was killed or its state folder lost `git push \
          origin :{other}` takes it away"
-    );
+    )
+}
+
+/// Why the train under `root` cuts nothing beside `other`, the run
+/// another train says at `now`, its own refs taken back
+/// through `git`: a ref of its own left up would say a run that
+/// isn't cut, and hold that train in turn.
+fn yields(root: &Path, git: Git, other: (u64, &str), now: u64) -> String {
+    let said = format!("{}: {}", says(other, now), lets_go(other, now));
     and_what_stays(root, git, said)
 }
 
