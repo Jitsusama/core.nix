@@ -1,7 +1,7 @@
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::process::ExitStatus;
 
-use super::once_more::lost;
+use super::once_more::{Lost, lost};
 use super::*;
 
 /// The processes a child started in a group of its own, ended when this
@@ -314,7 +314,7 @@ fn only_what_nix_couldnt_obtain_of_the_files_handed_it_is_built_once_more() {
     let a = "error: failed to obtain derivation of '/nix/store/a-x.drv'";
     let b = "error: failed to obtain derivation of '/nix/store/b-y.drv'";
     let c = "error: failed to obtain derivation of '/nix/store/c-z.drv'";
-    let built = "error: builder for '/nix/store/c-z.drv' failed with exit code 1";
+    let built = "error: Cannot build '/nix/store/c-z.drv'.";
     let both = "error: build of '/nix/store/a-x.drv^*', '/nix/store/b-y.drv^*' failed";
     let beside = "error: build of '/nix/store/a-x.drv^*', '/nix/store/c-z.drv^*' failed";
     for (errors, checks, alone) in [
@@ -388,6 +388,56 @@ fn what_nix_itself_said_of_files_it_couldnt_obtain_is_read_as_their_loss_alone()
         read(TWO_UNOBTAINED),
         ("a b".to_owned(), true),
         "Nix's words of two files it couldn't obtain weren't read as those losses alone"
+    );
+}
+
+/// What nix 2.35.6 wrote on standard error on 6 December, byte for
+/// byte, handed one derivation by a file the store didn't hold beside
+/// a flake's check whose builder fails, under `--keep-going`. Asked
+/// for `--json` too, it wrote nothing on standard output.
+const LOST_BESIDE_FAILED: &str = "\
+this derivation will be built:
+  /nix/store/lw8jcy2xl9c79agmcpzc1aj8xzxs52g2-b.drv
+don't know how to build these paths:
+  /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-unheld.drv
+building '/nix/store/lw8jcy2xl9c79agmcpzc1aj8xzxs52g2-b.drv'...
+b> b fails
+error: failed to obtain derivation of '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-unheld.drv'
+error: Cannot build '/nix/store/lw8jcy2xl9c79agmcpzc1aj8xzxs52g2-b.drv'.
+       Reason: builder failed with exit code 1.
+       Output paths:
+         /nix/store/hr0z859rkyky75fxz2fp2cdmmk0d8zyc-b
+       Last 1 log lines:
+       > b fails
+       For full logs, run:
+         nix log /nix/store/lw8jcy2xl9c79agmcpzc1aj8xzxs52g2-b.drv
+error: build of '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-unheld.drv^*', \
+'/nix/store/lw8jcy2xl9c79agmcpzc1aj8xzxs52g2-b.drv^*' failed
+";
+
+// Nix's own words of a loss beside a build that failed: a line of the
+// loss, one of the failed build, whose reason follows set in from the
+// margin, and one naming both. The check lost is built once more, to
+// say how it ends, and the run can't pass by it: the failed build's
+// line is the one that stands beside, and is said again as why.
+#[test]
+fn what_nix_itself_said_of_a_loss_beside_a_failed_build_is_a_failure_that_stands() {
+    let a = "/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-unheld.drv";
+    let handed = BTreeMap::from([(a, vec!["a"])]);
+    let errors: Vec<String> = LOST_BESIDE_FAILED
+        .lines()
+        .filter(|line| line.starts_with("error:"))
+        .map(str::to_owned)
+        .collect();
+    let failed = "error: Cannot build '/nix/store/lw8jcy2xl9c79agmcpzc1aj8xzxs52g2-b.drv'.";
+    assert_eq!(
+        lost(&errors, &handed),
+        Lost {
+            checks: vec!["a"],
+            alone: false,
+            beside: Some(failed.to_owned()),
+        },
+        "Nix's words of a loss beside a failed build weren't read as a failure that stands"
     );
 }
 
