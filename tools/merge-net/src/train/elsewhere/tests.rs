@@ -9,13 +9,15 @@ use std::time::Duration;
 
 use super::super::tests::{aboard, based, change, git_in, merging, root};
 use super::super::{
-    FETCH_WITHIN, OnMain, STOPPED, Splitting, Turn, UNTAKEN_FOR, UNTAKEN_PAUSE, Unsaid, begin,
-    checkout_in, cut_for_a_run, cut_on_main, fell, folder, rider_at, unsays, way, way_by, within,
+    FETCH_WITHIN, OnMain, STOPPED, Splitting, Turn, UNTAKEN_FOR, UNTAKEN_PAUSE, Unsaid, begin_by,
+    checkout_in, cut_for_a_run, cut_on_main, fell, folder, ride_out, rider_at, run_git_within,
+    unsays, way, way_by, within,
 };
 use super::*;
 
 mod fall;
 mod kept;
+mod out;
 
 /// A stand-in remote holding main, the state folder of a train whose
 /// checkout is a clone of it, and main's head.
@@ -221,7 +223,7 @@ fn a_runs_ref_follows_the_right_of_way_out_of_its_run() {
             "the ref before wasn't taken away in the one push that put the next up, which \
              leaves a gap between two runs, or more was asked of the remote than that push"
         );
-        way(&state, &ended);
+        way_by(&state, &ended, &git);
         before = names_up(&remote);
         assert!(
             before.len() == usize::from(stays) && names_kept(&state) == before,
@@ -229,6 +231,14 @@ fn a_runs_ref_follows_the_right_of_way_out_of_its_run() {
              {:?}",
             if stays { "was taken back" } else { "stayed up" },
             names_kept(&state)
+        );
+        let asks: Vec<String> = asked.borrow_mut().drain(..).collect();
+        let taken = (!stays).then(|| format!("push --quiet --atomic origin :{}", up[0]));
+        let taken: Vec<String> = taken.into_iter().collect();
+        assert_eq!(
+            asks, taken,
+            "a way out of a run as {ended:?} asked more of the remote than the one push that \
+             takes its ref back, or asked where the ref stays"
         );
     }
     for folder in [remote, state] {
@@ -258,13 +268,13 @@ fn a_killed_trains_ref_is_taken_back_by_the_next_ride_there() {
          between the two leaves a ref nothing takes back: {put:?}, kept then {:?}",
         kept_as_pushed.borrow()
     );
-    begin(&state, true);
+    begin_by(&state, true, &git);
     assert!(
         names_up(&remote).len() == 1 && names_kept(&state) == names_up(&remote),
         "a ride handed over from another took back the ref that one put up: {:?}",
         names_up(&remote)
     );
-    begin(&state, false);
+    begin_by(&state, false, &git);
     assert!(
         names_up(&remote).is_empty() && names_kept(&state).is_empty(),
         "a ride begun afresh left a killed train's ref up, or kept its name: {:?}, {:?}",
@@ -291,8 +301,13 @@ fn a_kept_name_already_gone_refuses_no_push_and_asks_for_none_that_names_nothing
         let git = asking(&state, &asked, |arguments| {
             refuses && lacked(&remote, arguments)
         });
-        let first = put_up(&state, &git, &main, 100).unwrap_or_default();
-        let second = put_up(&state, &git, &main, 200).unwrap_or_default();
+        let first = put_up(&state, &git, &main, 100).unwrap();
+        let second = put_up(&state, &git, &main, 200).unwrap();
+        assert_eq!(
+            names_up(&remote),
+            [second.as_str()],
+            "the case's premise: the first run's ref is gone and the second's is up"
+        );
         fs::write(
             folder(&state).join("runs-up"),
             format!("{first}\n{second}\n"),
@@ -311,7 +326,7 @@ fn a_kept_name_already_gone_refuses_no_push_and_asks_for_none_that_names_nothing
         );
         git_in(&remote, &["update-ref", "-d", &third.unwrap_or_default()]).unwrap();
         asked.borrow_mut().clear();
-        let said = follow(&state, &Ended::Otherwise, &git);
+        let said = sweep(&state, &git);
         let asks = asked.borrow();
         let pushes: Vec<&String> = asks.iter().filter(|ask| ask.starts_with("push")).collect();
         assert!(
@@ -646,14 +661,22 @@ fn a_push_the_remote_refuses_while_it_lists_its_refs_cuts_nothing_and_keeps_no_n
 // The names kept are often one that is up and one that never went
 // up, as after a put whose push and listing both failed. A remote
 // that refuses the removal of a ref it lacks refuses that whole
-// push, so what is up is read and the one still there is taken
-// away alone. Forgetting both then would leave a ref up that no
-// file names and no ride takes back.
+// push. On a way out of a run the train asks once and no more: the
+// next run waits on it, and so does a change that boards as the
+// ride ends, so the names stay kept, said. A ride's beginning,
+// which nothing waits on, reads what is up and takes the one still
+// there away alone. Forgetting both then would leave a ref up that
+// no file names and no ride takes back.
 #[test]
-fn a_take_back_with_one_name_gone_still_takes_back_the_one_that_is_up() {
+fn a_way_out_asks_the_remote_once_and_a_rides_beginning_reads_what_is_up() {
     let (remote, state, main) = room("elsewhere-one-gone");
     let asked = RefCell::new(Vec::new());
-    let git = asking(&state, &asked, |arguments| lacked(&remote, arguments));
+    let git = asking_as(
+        &state,
+        &asked,
+        |arguments| lacked(&remote, arguments),
+        DENIED,
+    );
     let up = put_up(&state, &git, &main, 100).unwrap();
     let never = format!("{RUNS}200-0000beef");
     fs::write(folder(&state).join("runs-up"), format!("{up}\n{never}\n")).unwrap();
@@ -662,11 +685,31 @@ fn a_take_back_with_one_name_gone_still_takes_back_the_one_that_is_up() {
         (2, 1),
         "the case's premise"
     );
-    let said = follow(&state, &Ended::Otherwise, &git);
+    asked.borrow_mut().clear();
+    way_by(&state, &Ended::Otherwise, &git);
+    let words = |asks: &[String]| -> Vec<String> {
+        let first = asks.iter().filter_map(|ask| ask.split(' ').next());
+        first.map(str::to_owned).collect()
+    };
     assert!(
-        said.is_none() && names_up(&remote).is_empty() && names_kept(&state).is_empty(),
-        "with one kept name gone and one up, a take-back left a ref up or a name kept: \
-         {said:?}, up {:?}, kept {:?}",
+        words(&asked.borrow()) == ["push"]
+            && names_up(&remote) == [up.clone()]
+            && names_kept(&state) == [up, never],
+        "a way out of a run whose push the remote refused asked more than that one push, \
+         or let a kept name go: {:?}, up {:?}, kept {:?}",
+        asked.borrow(),
+        names_up(&remote),
+        names_kept(&state)
+    );
+    asked.borrow_mut().clear();
+    begin_by(&state, false, &git);
+    assert!(
+        words(&asked.borrow()) == ["push", "ls-remote", "push"]
+            && names_up(&remote).is_empty()
+            && names_kept(&state).is_empty(),
+        "with one kept name gone and one up, a ride's beginning left a ref up or a name \
+         kept, or didn't read what is up between two pushes: {:?}, up {:?}, kept {:?}",
+        asked.borrow(),
         names_up(&remote),
         names_kept(&state)
     );

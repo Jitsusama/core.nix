@@ -682,9 +682,21 @@ const UNTAKEN_PAUSE: Duration = Duration::from_mins(1);
 pub fn ride(url: &str) -> Result<ExitCode, String> {
     let root = crate::state::State::from_env().root;
     begin(&root, handed().is_some());
-    let ridden = ride_from(&root, url);
-    right_of_way::run_ends(&root);
-    way(&root, &Ended::Otherwise);
+    let checkout = checkout_in(&root);
+    let git = |arguments: &[&str]| run_git(&checkout, arguments);
+    ride_out(&root, || ride_from(&root, url), &git)
+}
+
+/// A stand-in for the red: a ride ends though a change boarded while
+/// its ref was taken back.
+fn ride_out(
+    root: &Path,
+    mut ride: impl FnMut() -> Result<ExitCode, String>,
+    git: &dyn Fn(&[&str]) -> Result<String, String>,
+) -> Result<ExitCode, String> {
+    let ridden = ride();
+    right_of_way::run_ends(root);
+    way_by(root, &Ended::Otherwise, git);
     ridden
 }
 
@@ -693,9 +705,23 @@ pub fn ride(url: &str) -> Result<ExitCode, String> {
 /// changes merge alone again; one a ride was `handed_over` from holds
 /// what that ride held. A run a killed train marked isn't running either.
 fn begin(root: &Path, handed_over: bool) {
+    let checkout = checkout_in(root);
+    begin_by(root, handed_over, &|arguments| {
+        run_git(&checkout, arguments)
+    });
+}
+
+/// As `begin`, the refs a killed train left on the remote taken back
+/// through `git`. Nothing waits on a ride's beginning, so where that
+/// push is refused what is up is read (`elsewhere::sweep`).
+fn begin_by(root: &Path, handed_over: bool, git: &dyn Fn(&[&str]) -> Result<String, String>) {
     right_of_way::run_ends(root);
-    if !handed_over {
-        way(root, &Ended::Otherwise);
+    if handed_over {
+        return;
+    }
+    let given_back = right_of_way::follow(root, &Ended::Otherwise, crate::state::now());
+    for said in given_back.into_iter().chain(elsewhere::sweep(root, git)) {
+        say!("merge-net: {said}");
     }
 }
 

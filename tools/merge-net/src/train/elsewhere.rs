@@ -225,10 +225,24 @@ pub(super) fn follow(root: &Path, ended: &Ended, git: Git) -> Option<String> {
     }
 }
 
-/// Take back, through `git`, every ref the train under `root` has
-/// up: what is said of one that couldn't be, which stays kept for
-/// the next ride there.
+/// A stand-in for the red: every way out of a run reads what is up
+/// and pushes once more, as a ride's beginning does.
 pub(super) fn take_back(root: &Path, git: Git) -> Option<String> {
+    taken_back(root, git, true)
+}
+
+/// As `take_back` at a ride's beginning, where nothing waits on the
+/// train: where the push is refused what is up is read, and the
+/// names still there are taken away with one more push.
+pub(super) fn sweep(root: &Path, git: Git) -> Option<String> {
+    taken_back(root, git, true)
+}
+
+/// Take back, through `git`, every ref the train under `root` has
+/// up, reading what is up once that is refused where `thorough`:
+/// what is said of one that couldn't be, which stays kept for the
+/// next ride there.
+fn taken_back(root: &Path, git: Git, thorough: bool) -> Option<String> {
     let names = match kept(root) {
         Ok(names) => names,
         Err(why) => return Some(why),
@@ -243,13 +257,13 @@ pub(super) fn take_back(root: &Path, git: Git) -> Option<String> {
     // One already gone refuses the whole push: those still up are
     // taken away with one more, and where what is up can't be read
     // every name stays kept.
-    let still: Vec<String> = match up(git) {
-        Ok(up) => names
+    let still: Vec<String> = match thorough.then(|| up(git)) {
+        Some(Ok(up)) => names
             .iter()
             .filter(|name| up.contains(name))
             .cloned()
             .collect(),
-        Err(_) => names.clone(),
+        Some(Err(_)) | None => names.clone(),
     };
     let left = if still.len() < names.len() && push(git, None, &still).is_ok() {
         Vec::new()
