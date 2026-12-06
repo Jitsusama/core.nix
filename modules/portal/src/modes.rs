@@ -8,9 +8,9 @@
 //! Normal has no cursor yet, so it has only the keys Vim scrolls a window
 //! by, and the rest say they aren't here rather than doing half of what
 //! Vim's do. Space is his leader there: it waits for the verb's letter
-//! for as long as he likes, with each verb said by name while it waits,
-//! and `f` opens the finder, whose keys are the ones his own finder
-//! takes.
+//! for as long as he likes, with each verb named once it has waited as
+//! long as his editor's list of keys does, and `f` opens the finder,
+//! whose keys are the ones his own finder takes.
 //!
 //! Long because each mode's keys are tested here beside them, a press
 //! at a time.
@@ -114,9 +114,13 @@ const COMMANDS: [(&str, &str); 2] = [("q", "closes"), ("quit", "closes")];
 #[derive(Debug)]
 pub struct Modes {
     pub mode: Mode,
-    /// A note for the moment, said until the next key: its parts, which
-    /// the line joins with its separator.
+    /// A note for the moment, said until the next key, or until the
+    /// counts change where it speaks of them: its parts, which the line
+    /// joins with its separator.
     pub note: Option<Vec<String>>,
+    /// Whether the note says how many need him, and so is old once
+    /// what the line would say in its place changes.
+    counts: bool,
     /// Ctrl+\, held back until the next key says whether it began the
     /// way out of the cell or was the cell's own, and its release after
     /// it where the window's terminal says one.
@@ -158,6 +162,7 @@ impl Default for Modes {
         Self {
             mode: Mode::Cell,
             note: None,
+            counts: false,
             held: Vec::new(),
             gave: None,
             pair: None,
@@ -364,6 +369,7 @@ impl Modes {
     pub fn keep(&mut self) {
         self.mode = Mode::Normal;
         self.note = None;
+        self.counts = false;
         self.unled();
     }
 
@@ -392,12 +398,28 @@ impl Modes {
         self.lists
     }
 
+    /// Stands on the cell with a note that says how many need him,
+    /// which is the news only until that changes.
+    pub fn stand_on_the_counts(&mut self, note: &[&str]) {
+        self.stand(note);
+        self.counts = true;
+    }
+
+    /// Hears that what the line says in a note's place has changed: a
+    /// note that spoke of it is old, and any other stays.
+    pub fn counted(&mut self) {
+        if std::mem::take(&mut self.counts) {
+            self.note = None;
+        }
+    }
+
     /// Gives the keys back to the cell, by a key where one did it, whose
     /// repeats and release the cell then never hears.
     pub fn give_back(&mut self, by: Option<KeyCode>) {
         self.mode = Mode::Cell;
         self.gave = by;
         self.note = None;
+        self.counts = false;
         // A leader left waiting was for the keys as they were.
         self.unled();
     }
@@ -407,6 +429,7 @@ impl Modes {
     pub fn stand(&mut self, note: &[&str]) {
         self.mode = Mode::Normal;
         self.note = Some(parts(note));
+        self.counts = false;
         // A leader left waiting was for the keys as they were, and so
         // was a way out of the cell half pressed.
         self.unled();
@@ -456,6 +479,7 @@ impl Modes {
 
     fn normal(&mut self, key: &KeyEvent, now: Instant) -> Vec<Does> {
         self.note = None;
+        self.counts = false;
         // A key ends the leader's wait and the naming of its verbs,
         // but for the leader itself, held or pressed again.
         let led = self.pair.filter(|(first, _)| *first == ' ');
@@ -1047,10 +1071,17 @@ mod tests {
         }
         // The two split by the node's answer take the keys as well: the
         // first read while the cell opened, the second once it has
-        // them. A key between them, on either side of the answer, and
-        // they're no pair.
+        // them. A key or a paste between them, on either side of the
+        // answer, and they're no pair.
         let x = letter('x');
-        let split = [(None, None), (Some(&x), None), (None, Some(&x))];
+        let pasted = Event::Paste("x".to_owned());
+        let split = [
+            (None, None),
+            (Some(&x), None),
+            (None, Some(&x)),
+            (Some(&pasted), None),
+            (None, Some(&pasted)),
+        ];
         for (before, after) in split {
             let mut modes = chose(now);
             modes.waited(&first, answered);

@@ -83,11 +83,11 @@ fn cell(record: &Value) -> Option<Cell> {
     (text(record, "type") == "session").then(|| Cell {
         address: address.to_owned(),
         // Named as it's drawn, so two cells that read alike are found
-        // and ordered alike, whatever unseen letters a title holds.
-        name: Some(one_line(named(text(record, "title"))))
-            .map(|name| name.trim().to_owned())
+        // and ordered alike, whatever unseen letters a title holds: they
+        // go before the name is cut from it, so none hides where to cut.
+        name: Some(named(&one_line(text(record, "title"))))
             .filter(|name| !name.is_empty())
-            .unwrap_or_else(|| address.to_owned()),
+            .map_or_else(|| address.to_owned(), str::to_owned),
         session: text(record, "id").to_owned(),
         standing: Standing::of(record.get("standing").and_then(Value::as_str)),
     })
@@ -610,6 +610,12 @@ mod tests {
         let odd = held(&json!([session("MIRROR", title, "quiet")]));
         let cell = found(&odd, "mirror").expect("it's there");
         assert_eq!(cell.name, "The Mirror Builds[31m");
+        // Nor does one beside the title's own marks keep its name from
+        // being cut where it reads as cut.
+        let title = "\u{3c0}\u{1} - The Mirror Builds -\u{1} core.nix \u{1}";
+        let cut = held(&json!([session("MIRROR", title, "quiet")]));
+        let cell = found(&cut, "mirror").expect("it's there");
+        assert_eq!(cell.name, "The Mirror Builds");
         let only = held(&json!([session("GATE01", "\u{1}\u{2}", "quiet")]));
         assert_eq!(found(&only, "gate01").expect("it's there").name, "GATE01");
     }

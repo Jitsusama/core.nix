@@ -171,6 +171,11 @@ fn counted(count: usize, shown: bool, bare: bool) -> (usize, &'static str) {
     }
 }
 
+/// What stands between two parts said side by side on the line.
+pub(crate) fn separator(theme: &Theme) -> String {
+    format!(" {} ", theme.mark(&["separator"]))
+}
+
 fn right(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
     let text = Style::inked(theme.ink("text"));
     let muted = Style::inked(theme.ink("muted"));
@@ -178,7 +183,7 @@ fn right(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
     if let Some(note) = says.note {
         // A note's first part is what it has to say; the rest is what
         // could be done instead, which goes as the counts' words go.
-        let separator = format!(" {} ", theme.mark(&["separator"]));
+        let separator = separator(theme);
         let parts = if bare {
             &note[..note.len().min(1)]
         } else {
@@ -213,7 +218,7 @@ fn right(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
     }
     if stuck > 0 && !given.stuck {
         if !spans.is_empty() {
-            spans.push((format!(" {} ", theme.mark(&["separator"])), muted));
+            spans.push((separator(theme), muted));
         }
         spans.extend(marked(theme, &["caution"], "warning"));
         let words = if bare {

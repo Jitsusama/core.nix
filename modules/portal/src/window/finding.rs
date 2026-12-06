@@ -234,9 +234,9 @@ impl<Out: Write> Window<Out> {
             // now, as the line's counts have it.
             None if !self.answering => {
                 let silent = ["no word on who needs you", "the node isn't answering"];
-                self.modes.stand(&silent);
+                self.modes.stand_on_the_counts(&silent);
             }
-            None => self.modes.stand(&["no other cell needs you"]),
+            None => self.modes.stand_on_the_counts(&["no other cell needs you"]),
         }
     }
 

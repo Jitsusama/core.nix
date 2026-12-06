@@ -187,6 +187,11 @@ mod tests {
         let left = " ".repeat(11);
         assert_eq!(rows[4], format!("{left}b  back"));
         assert_eq!(rows[7], format!("{left}w  close"));
+        // The whole takes thirty-eight, a step of shade and the cell
+        // showing at each side, and not a square less.
+        let whole = |columns| drawn(columns, 13).0[7].ends_with("leaves the cell running");
+        assert!(whole(46), "forty-six squares gave up what each verb does");
+        assert!(!whole(45), "forty-five squares said what each verb does");
         // Keys and verbs take eight squares, a step of shade and the
         // cell showing at each side; verbs take four rows the same way.
         for (columns, rows, fits) in [(16, 8, true), (15, 8, false), (16, 7, false)] {
