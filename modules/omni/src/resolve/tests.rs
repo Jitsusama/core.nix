@@ -330,6 +330,24 @@ fn watching_the_flumen_runs_myceliums_watch() {
 }
 
 #[test]
+fn holding_a_machines_link_off_runs_myceliums_hold_off() {
+    // Mycelium holds a machine's link off this one for a while, and
+    // nothing Joel types reached it. The help test reads the table
+    // back, so only this pins the command itself and that the machine
+    // and the minutes typed after it go with it.
+    for line in [
+        "machine hold-off osprey --minutes 10",
+        "solum machines hold-off osprey --minutes 10",
+    ] {
+        assert_eq!(
+            planned(line),
+            runs("mycelium hold-off osprey --minutes 10", "hold-off"),
+            "{line}"
+        );
+    }
+}
+
+#[test]
 fn the_shared_flags_before_the_action_are_passed_on() {
     assert_eq!(
         planned("--json cell --color never list ABC"),
