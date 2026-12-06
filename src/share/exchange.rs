@@ -5323,10 +5323,19 @@ impl Exchange {
                 // Marked since its shares were last heard, it is kept
                 // for the look that hears them again, as one unmarked
                 // is: heard now, it would name files of a handover
-                // this end doesn't share yet, and be let go.
+                // this end doesn't share yet, and be let go. Heard
+                // now, it takes with it what was kept of the quest and
+                // no look heard yet, the state said now standing over
+                // a kept one of the same file: heard at a look after
+                // this, the older state would let go what crossed of
+                // the file and ask for it anew.
                 let heard = |beside: &Beside| beside.taken.contains(&quest);
                 if self.takes_from_sibling(&quest) && self.beside.as_deref().is_some_and(heard) {
-                    let files = self.names_within(&quest, taken)?;
+                    let kept = |beside: &mut Beside| beside.holds.remove(&quest);
+                    let kept = self.beside.as_deref_mut().and_then(kept);
+                    let mut files = kept.unwrap_or_default();
+                    files.extend(taken);
+                    let files = self.names_within(&quest, files)?;
                     return Some(Say::Holds { quest, files });
                 }
                 self.keep_of_sibling(quest, taken);
@@ -5373,16 +5382,18 @@ impl Exchange {
     /// as this end hears them now: the quests of them marked as taken
     /// from it for a carry, each with its handover as the one scratch
     /// folder shared where that end shares it. One not marked is said
-    /// so once a link where this `says` ([`Self::refuse_stray`]).
+    /// so once a link where this `says` ([`Self::refuse_stray`]), and
+    /// one refused whole on this link ([`Self::refuse_past`]) is never
+    /// among them.
     fn shares_of_sibling(&mut self, says: bool) -> Say {
         let said = |beside: &Beside| beside.shares.clone();
         let (named, handed) = self.beside.as_deref().and_then(said).unwrap_or_default();
         let marked = |id: &String| {
             if says {
-                self.takes_from_sibling(id)
-            } else {
-                self.takes_carry(id)
+                return self.takes_from_sibling(id);
             }
+            let past = |beside: &Beside| beside.past.contains(id);
+            !self.beside.as_deref().is_some_and(past) && self.takes_carry(id)
         };
         let quests: Vec<String> = named.into_iter().filter(marked).collect();
         let scratch = quests
@@ -5432,13 +5443,16 @@ impl Exchange {
 
     /// Hears again, at a look, what the other end, a worker beside
     /// this one, shares, where a quest it named was marked as taken
-    /// from it for a carry only since, or is marked no longer: its
-    /// shares as the marks stand now, and what it said it holds of the
-    /// handover of each marked since, returning what this end asks for
-    /// of those. The mark is made on the word of the end that made
-    /// this machine, which may come after the other end spoke, and
-    /// that end says nothing twice. What can't be heard is said in the
-    /// log.
+    /// from it for a carry only since, or is marked no longer, or is
+    /// marked with something kept of it ([`Self::keep_of_sibling`]):
+    /// its shares as the marks stand now, and what was kept of the
+    /// handover of each marked, returning what this end asks for of
+    /// those. The mark is made on the word of the end that made this
+    /// machine, which may come after the other end spoke, and that
+    /// end says nothing twice. Its shares said again since the mark
+    /// take the quest as marked before this look does, so what was
+    /// kept is heard for every quest marked, not only one this look
+    /// is first to find so. What can't be heard is said in the log.
     fn hear_marked_since(&mut self) -> Vec<Say> {
         let Some(beside) = &self.beside else {
             return Vec::new();
@@ -5453,12 +5467,13 @@ impl Exchange {
             .filter(|id| self.takes_carry(id) && !beside.past.contains(*id))
             .cloned()
             .collect();
-        if marked == beside.taken {
+        let kept = |id: &&String| beside.holds.contains_key(*id);
+        let kept: Vec<String> = marked.iter().filter(kept).cloned().collect();
+        if marked == beside.taken && kept.is_empty() {
             return Vec::new();
         }
-        let since: Vec<String> = marked.difference(&beside.taken).cloned().collect();
         let mut heard = vec![self.shares_of_sibling(false)];
-        for quest in since {
+        for quest in kept {
             let kept = |beside: &mut Beside| beside.holds.remove(&quest);
             if let Some(files) = self.beside.as_deref_mut().and_then(kept)
                 && let Some(files) = self.names_within(&quest, files)
@@ -23485,6 +23500,91 @@ mod tests {
         );
     }
 
+    // A room says its shares again whenever they change, as when a
+    // second quest is given in the same carry, and that may fall in
+    // the second between a mark made and the look that finds it: its
+    // shares heard then took the quest as marked, so the look found
+    // nothing marked since and what was kept of it was never heard
+    // on that link, its handover waiting for the link made again.
+    #[test]
+    fn what_a_worker_beside_holds_is_heard_at_a_look_though_its_shares_came_again_since_a_mark() {
+        let (skiff, tern) = skiff_handing_over();
+        let (mut near, mut far) = beside(&skiff, &tern);
+        talk(&mut near, &mut far);
+        tern.places
+            .take_for_a_carry("skiff", QUEST)
+            .expect("marked");
+        let asked = asked_on_hearing(&mut far, vec![handover_alone(QUEST)]);
+        assert!(
+            asked.is_empty(),
+            "its shares said again name no file to ask for: {asked:?}"
+        );
+        carry(far.look().expect("tern looks"), &mut far, &mut near);
+        assert_eq!(
+            in_scratch(&tern, QUEST, "handover/skiff/session.jsonl").as_deref(),
+            Some(&b"its talk\n"[..]),
+            "what skiff said it holds before the mark is asked for at the look"
+        );
+        let kept = |beside: &Beside| beside.holds.is_empty();
+        assert_eq!(
+            far.beside.as_deref().map(kept),
+            Some(true),
+            "and nothing of it stays kept for a look after to hear again"
+        );
+    }
+
+    // What was kept of a quest waits for a look, a second at most,
+    // and a leaving room goes on writing: its next word of the quest
+    // was heard at once and the kept, older word of the same file at
+    // that look after it, which threw away what had crossed of the
+    // file and asked for it anew. What was kept is heard with that
+    // next word, under it, and nothing asked before is let go.
+    #[test]
+    fn what_was_kept_of_a_worker_beside_is_heard_with_its_next_word_and_only_once() {
+        let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+        let (mut far, asked) = marked_hearing((&skiff, &tern), &[LEFT.to_owned()]);
+        assert!(
+            asked.contains(&(QUEST.to_owned(), LEFT.to_owned())),
+            "skiff's session file is asked for: {asked:?}"
+        );
+        let says = |key: &str, text: &[u8]| Say::Holds {
+            quest: QUEST.to_owned(),
+            files: BTreeMap::from([(key.to_owned(), held_as(text))]),
+        };
+        // Its mark taken back and made again between two looks, what
+        // skiff says in between is kept, and its shares come again.
+        let done = "scratch/handover/skiff/done";
+        tern.places.take_back("skiff", QUEST).expect("taken back");
+        let asked = asked_on_hearing(&mut far, vec![says(done, b"done\n")]);
+        assert!(
+            asked.is_empty(),
+            "unmarked, what skiff says it holds is kept and not asked for: {asked:?}"
+        );
+        tern.places
+            .take_for_a_carry("skiff", QUEST)
+            .expect("marked again");
+        let notes = says("scratch/handover/skiff/notes.md", b"notes\n");
+        let asked = asked_on_hearing(&mut far, vec![handover_alone(QUEST), notes]);
+        assert!(
+            asked.contains(&(QUEST.to_owned(), done.to_owned())),
+            "what was kept is asked for with skiff's next word of the quest: {asked:?}"
+        );
+        far.watch.hear_anything();
+        let looked = far.look().expect("tern looks");
+        let again = |say: &&Say| matches!(say, Say::Want { file, .. } if file == done);
+        assert_eq!(
+            looked.iter().filter(again).count(),
+            0,
+            "and isn't heard again at the look after, so it is asked for once"
+        );
+        asked_on_hearing(&mut far, vec![talk_sent(LEFT)]);
+        assert_eq!(
+            in_scratch(&tern, QUEST, "handover/skiff/session.jsonl").as_deref(),
+            Some(&b"its talk\n"[..]),
+            "nor was what it asked before let go: skiff's session file lands"
+        );
+    }
+
     // The quests a room beside names are its own to choose, 1,024 of
     // them, and what it said it holds of each unmarked one was kept to
     // 10,000 files a quest: ten million a link, in this end's memory,
@@ -24164,6 +24264,33 @@ mod tests {
         assert!(
             asked.is_empty(),
             "nor is it asked of at the next look, its shares said again: {asked:?}"
+        );
+    }
+
+    // A quest refused whole keeps its mark, and that end says nothing
+    // twice: left out of what a look counts as marked but put back
+    // among those taken each time its shares were heard again, the
+    // two never agreed, so every look for the rest of the link heard
+    // that end's shares anew and tried each refused take-up again.
+    #[test]
+    fn a_quest_refused_whole_from_a_worker_beside_is_heard_again_at_no_look_after() {
+        let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+        let keys: Vec<String> = (0..=MOST_FILES)
+            .map(|nth| format!("scratch/handover/skiff/{nth}.jsonl"))
+            .collect();
+        let (mut far, _) = marked_hearing((&skiff, &tern), &keys);
+        let taken = |far: &Exchange| far.beside.as_deref().map(|beside| beside.taken.clone());
+        assert_eq!(
+            taken(&far),
+            Some(BTreeSet::from([QUEST.to_owned()])),
+            "refused whole, the quest still stands as one taken from skiff"
+        );
+        far.watch.hear_anything();
+        far.look().expect("tern looks");
+        assert_eq!(
+            taken(&far),
+            Some(BTreeSet::new()),
+            "the next look lets it go, so no look after hears skiff's shares anew"
         );
     }
 
