@@ -244,7 +244,8 @@ const LOCKS: [&str; 4] = [
 ];
 
 /// The extensions a `.test.` or `.spec.` before them marks a test by.
-const SCRIPTS: [&str; 6] = ["ts", "tsx", "js", "jsx", "mjs", "cjs"];
+// REDMUT: a cjs test is no script's
+const SCRIPTS: [&str; 6] = ["ts", "tsx", "js", "jsx", "mjs", "cts"];
 
 /// The extensions of a program's own files, which one named `tests`
 /// before its dot holds tests in: under any other, as `tests.toml`,
