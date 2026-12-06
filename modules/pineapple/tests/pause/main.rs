@@ -5,12 +5,14 @@
 //! says of a machine that refuses it or is never reached is in reach.rs,
 //! the script another machine runs for it in script.rs, how a stop a
 //! reader keeps here is given to the other machines in carry.rs, and how
-//! a machine that couldn't take one is tried again in again.rs, and how
-//! one that went no further than here is held in held.rs.
+//! a machine that couldn't take one is tried again in again.rs, how
+//! one that went no further than here is held in held.rs, and what each
+//! look of the carrier journals and keeps in look.rs.
 
 mod again;
 mod carry;
 mod held;
+mod look;
 mod reach;
 mod script;
 

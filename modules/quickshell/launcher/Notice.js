@@ -133,3 +133,51 @@ function lining(row, searched, holds) {
     }
     return copy;
 }
+
+// Each shape of notice met, by what says it, and the word its rows share.
+const SHAPES = Object.create(null);
+let shapes = 0;
+
+// What of an act the foot's keys can turn on: its key, the name its
+// sender gave it, how it's done, and which fields it holds, never what
+// they hold, which is the notice's own.
+function actShape(act) {
+    const held = Object.keys(act).filter((field) => act[field] !== undefined);
+    return [act.key, act.name ?? "", act.step ?? "", act.ask?.ask ?? "", act.costly ?? "",
+        act.token ?? "", held.join(" ")].join("\u241f");
+}
+
+// The word a notice's row says its keys are alike by (Pacing.js's
+// weighedAt), from the `row` its daemon served and the notice it `held`:
+// the foot names a row's keys from its acts and from whether it's unread,
+// follows to a program, asks to be sure, is gone, has a drawer, holds its
+// acts alone and, in `history`, whose For You it's in, never from what
+// it said. Two alike in those weigh the same, so the foot weighs one:
+// each of Joel's 1,063 unread weighed as he stepped into Desktop took 66
+// of the step's 135 ms (2026-12-06). Each shape met is numbered, so a
+// row holds a short word.
+function alike(row, held, history) {
+    const says = [held.read !== true, typeof held.entry === "string" && held.entry !== "",
+        row.sure === true, row.gone === true, !!row.drawer, row.actsOnly === true,
+        history ? `${row.forYou?.kind} ${row.forYou?.source}` : ""];
+    const said = says.concat((row.acts ?? []).map(actShape)).join("\u241e");
+    if (!(said in SHAPES)) {
+        shapes += 1;
+        SHAPES[said] = `notice:${shapes}`;
+    }
+    return SHAPES[said];
+}
+
+// Each row's copy with nothing typed, as `lined` makes one, `kept` by its
+// key while its row is the same, so a place listed again hands back the
+// rows it held: each listing of Desktop copied every unread notice anew,
+// so the launcher laid and weighed all 668 of the lab's again at each
+// step into it and each time one was read (2026-12-06).
+function linedOnce(kept, rows, holds) {
+    return rows.map((row) => {
+        if (kept[row.key]?.row !== row) {
+            kept[row.key] = { row, copy: lined([row], [], holds)[0] };
+        }
+        return kept[row.key].copy;
+    });
+}
