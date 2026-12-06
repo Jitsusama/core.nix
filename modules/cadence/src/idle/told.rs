@@ -57,12 +57,32 @@ pub const HEARD_FOR: i64 = 24 * 3600;
 /// the rest of the day.
 pub const ANSWERS_WITHIN: i64 = 2 * 60;
 
+/// The most of serde's words a note says of why idle.json can't be
+/// read, in characters: it quotes what it met, however long that is.
+const WHY_AT_MOST: usize = 200;
+
 /// How far apart two ticks that both see a session under way may be, in
 /// seconds, and be one stretch: thirteen minutes, two ticks and three
 /// minutes' lateness, so one tick that never ran breaks none though
 /// the next starts late. Past it cadence wasn't looking, and what it
 /// saw at either end says nothing of between.
 pub(super) const ONE_STRETCH: i64 = 13 * 60;
+
+/// How long what is kept of a session stays once no presence of it is
+/// read, in seconds, however its unread ticks were spaced: a day. Two
+/// ticks running drop it far sooner, but on a machine awake for one
+/// tick at a time, or one whose ticks run fifteen minutes apart under
+/// load, each unread tick is a first of its own, and a session long
+/// gone was kept for good.
+pub(super) const MISSED_AT_MOST: i64 = 24 * 3600;
+
+/// Why what is kept of a session no presence is read of is dropped.
+const TWICE_UNREAD: &str = "its presence was read at neither of two ticks";
+const A_DAY_UNREAD: &str = "no presence of it was read for a day";
+
+/// The most sessions a journal note names, so one note of a machine's
+/// whole list stays a line a person reads.
+const NAMED_AT_MOST: usize = 8;
 
 /// Whether the tick at `now` is the second running to find what one
 /// tick alone may show by a flicker, as a presence unread while it is
@@ -112,9 +132,11 @@ pub struct Heard {
     #[serde(default)]
     pub standing: BTreeSet<String>,
     /// The first tick to find it spared no longer, while each since
-    /// has: that may be one tick's flicker, so only a second tick
-    /// running forgets it (see `found_twice`). A tick that reads no
-    /// presence of it says nothing of its spare, and leaves this.
+    /// that read a presence of it has: that may be one tick's flicker,
+    /// so only a second tick running forgets it (see `found_twice`). A
+    /// tick that reads no presence of it says nothing of its spare,
+    /// and leaves this, as a tick that never ran would: unspared, then
+    /// unread, then unspared inside one stretch is found twice.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unspared: Option<i64>,
     /// The spell a line was last withheld in for it, so the journal
@@ -229,6 +251,20 @@ fn heard<'de, D: Deserializer<'de>>(from: D) -> Result<BTreeMap<String, Heard>, 
         .collect())
 }
 
+/// Reads moments kept by session, leaving out an entry that is no whole
+/// number of seconds, and all of them where they are no list by
+/// session: what they count is the cheapest thing kept to lose, one
+/// tick more before a session gone is dropped, and read strictly, a
+/// later cadence's shape of them, once it is rolled back, emptied the
+/// spells, wakes and hearings beside them.
+fn seconds<'de, D: Deserializer<'de>>(from: D) -> Result<BTreeMap<String, i64>, D::Error> {
+    let read = serde_json::Value::deserialize(from)?;
+    let entries = read.as_object().into_iter().flatten();
+    Ok(entries
+        .filter_map(|(session, at)| Some((session.clone(), at.as_i64()?)))
+        .collect())
+}
+
 /// The spells already told and steps already woken to, by session, so
 /// each is done once.
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -255,8 +291,28 @@ pub struct Told {
     /// each with the first tick that read none: a presence being
     /// written reads as none for a tick, so what is kept of a session
     /// is dropped only at the second tick running (see `gone`).
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[serde(
+        default,
+        deserialize_with = "seconds",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
     pub unread: BTreeMap<String, i64>,
+    /// The first tick of all to read no presence of each session kept
+    /// above, until one is read of it again, or the last since to read
+    /// no presence at all, which couldn't look: `unread` begins its
+    /// count anew past a stretch, so it can't say how long a session
+    /// has been missed, and this bounds that at `MISSED_AT_MOST`.
+    #[serde(
+        default,
+        deserialize_with = "seconds",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub missed: BTreeMap<String, i64>,
+    /// Whether what was read of the last tick's file left out something
+    /// it held, so its bytes are set aside before this tick writes over
+    /// them (see `kept`).
+    #[serde(skip)]
+    pub lost: bool,
     /// What this tick did that no line says, for the journal: each
     /// record forgotten with why, and each line withheld, once a spell.
     #[serde(skip)]
@@ -264,21 +320,22 @@ pub struct Told {
 }
 
 impl Told {
-    /// What the last tick kept, read from its file's `bytes`, or
-    /// nothing where there was no file. A file that can't be read as
-    /// this keeps nothing, so each session is asked and told of anew,
-    /// and a hearing of a shape this doesn't read is left out (see
-    /// `heard`), so its session is told of again: either is noted for
-    /// the journal, where it once passed unsaid.
-    pub(super) fn kept(bytes: Option<&[u8]>) -> Self {
-        let Some(bytes) = bytes else {
-            return Self::default();
-        };
+    /// What the last tick kept, read from its file's `bytes`. A file
+    /// that can't be read as this keeps nothing, so each session is
+    /// asked and told of anew, and a hearing of a shape this doesn't
+    /// read is left out (see `heard`), so its session is told of
+    /// again: either is noted for the journal, where it once passed
+    /// unsaid, and marks what was read as having `lost` something, so
+    /// the bytes are set aside by whoever read them. Why is said in
+    /// serde's words, their first `WHY_AT_MOST` characters.
+    pub(super) fn kept(bytes: &[u8]) -> Self {
         let forgot = |why: String| Self {
             notes: vec![format!(
-                "cadence: idle.json can't be read ({why}), so each spell told, each wake \
-                 and each hearing it kept is forgotten, and each may be said again."
+                "cadence: idle.json can't be read ({}), so each spell told, each wake \
+                 and each hearing it kept is forgotten, and each may be said again.",
+                why.chars().take(WHY_AT_MOST).collect::<String>()
             )],
+            lost: true,
             ..Self::default()
         };
         let read: serde_json::Value = match serde_json::from_slice(bytes) {
@@ -294,6 +351,7 @@ impl Told {
         };
         let lost = hearings.saturating_sub(told.heard.len());
         if lost > 0 {
+            told.lost = true;
             told.notes.push(format!(
                 "cadence: idle.json kept {hearings} of what orchestrators heard, and {lost} \
                  couldn't be read, so each of those is forgotten and may be told again."
@@ -304,9 +362,32 @@ impl Told {
 
     /// The sessions kept here that the tick at `now`, which read
     /// `sessions`, is the second running to read no presence of (see
-    /// `found_twice`): what is kept of each is its caller's to drop.
-    /// One read again, or dropped, is counted unread no longer.
-    pub(super) fn gone(&mut self, sessions: &[Quiet], now: i64) -> BTreeSet<String> {
+    /// `found_twice`), or that none has been read of for
+    /// `MISSED_AT_MOST`, each with why: what is kept of each is its
+    /// caller's to drop. One read again, or dropped, is counted unread
+    /// no longer.
+    ///
+    /// A tick that read no presence at all counts none unread: a
+    /// presence folder that can't be listed reads as every session
+    /// gone, and two such ticks forgot each spell, wake and hearing, so
+    /// every idle session was asked anew once the folder read again.
+    /// It leaves each count as it found it, as a tick that never ran
+    /// does, and says so to the journal at the first such tick for any
+    /// session. Nor does it bring the day's end: it couldn't look, so
+    /// the day a session may go unread begins anew at it. Counted on
+    /// through such ticks, a folder unlistable for a day dropped every
+    /// record at one of them, the same forgetting a day late. And the
+    /// day's end takes only a session a tick that could look had missed
+    /// before: begun at a tick that couldn't, with no tick for a day
+    /// after, it took one at the first tick back to read others and not
+    /// it, which one presence being written is enough for. That
+    /// earlier miss stands `ANSWERS_WITHIN` or more before this tick,
+    /// or the two are one look (see `found_twice`): a tick on the first
+    /// tick back's heels took it by the same one presence being
+    /// written. The journal is told too whose wake is dropped, since a
+    /// session asked twice of one step otherwise shows two asks and
+    /// nothing between them.
+    pub(super) fn gone(&mut self, sessions: &[Quiet], now: i64) -> BTreeMap<String, &'static str> {
         let seen: BTreeSet<&str> = sessions.iter().map(|s| s.session.as_str()).collect();
         let unseen: BTreeSet<String> = self
             .spells
@@ -317,17 +398,61 @@ impl Told {
             .filter(|session| !seen.contains(session.as_str()))
             .cloned()
             .collect();
-        let mut gone = BTreeSet::new();
-        let mut unread = BTreeMap::new();
+        let none_read = sessions.is_empty();
+        let kept = unseen.len();
+        let mut gone = BTreeMap::new();
+        let (mut unread, mut missed) = (BTreeMap::new(), BTreeMap::new());
+        let mut newly = false;
         for session in unseen {
-            let (twice, first) = found_twice(self.unread.get(&session).copied(), now);
-            if twice {
-                gone.insert(session);
+            let before = self.missed.get(&session).copied();
+            newly |= before.is_none();
+            let counted = self.unread.get(&session).copied();
+            if none_read {
+                if let Some(from) = counted {
+                    unread.insert(session.clone(), from);
+                }
+                missed.insert(session, now);
             } else {
-                unread.insert(session, first);
+                let first = before.filter(|first| *first <= now).unwrap_or(now);
+                let (twice, from) = found_twice(counted, now);
+                if twice {
+                    gone.insert(session, TWICE_UNREAD);
+                } else if counted.is_some_and(|at| now - at >= ANSWERS_WITHIN)
+                    && now - first >= MISSED_AT_MOST
+                {
+                    gone.insert(session, A_DAY_UNREAD);
+                } else {
+                    unread.insert(session.clone(), from);
+                    missed.insert(session, first);
+                }
             }
         }
         self.unread = unread;
+        self.missed = missed;
+        if none_read && newly {
+            self.notes.push(format!(
+                "cadence: this tick read no presence at all, so none of the {kept} kept in \
+                 idle.json is counted unread by it: the presence folder may be unreadable. \
+                 Each is kept while no presence is read, and its day unread begins anew \
+                 once one is."
+            ));
+        }
+        let asked: Vec<&str> = gone
+            .keys()
+            .filter(|session| self.woken.contains_key(*session))
+            .map(|session| plain(session))
+            .collect();
+        if !asked.is_empty() {
+            let more = asked.len().saturating_sub(NAMED_AT_MOST);
+            let mut names = asked[..asked.len() - more].join(", ");
+            if more > 0 {
+                names = format!("{names} and {more} more");
+            }
+            self.notes.push(format!(
+                "cadence: the wake of each of these is forgotten, its presence unread: \
+                 {names}. One read again is asked anew."
+            ));
+        }
         gone
     }
 
