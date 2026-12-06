@@ -688,6 +688,10 @@ fn a_link_keeps_no_way_longer_than_one_is_read_within() {
     a_worker(home);
     let (_node, ways) = kestrel(home);
     let mut far = linked(home, "skiff", true);
+    // An end yet to hear what its machine declares lets the long way
+    // go where it waits, in other words than these (our council
+    // 000036: F11, F18).
+    far.knows_what_it_is();
     let key = |mark: &str| format!("ssh-{} {}", "x".repeat(1020), mark.repeat(1024));
     let lengthy = format!("osprey 192.0.2.8 {} {}", key("d"), key("h"));
 
