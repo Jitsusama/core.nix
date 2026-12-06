@@ -21,9 +21,11 @@ onLinux {
   # own first words say gave no answer, asked what its cells sense,
   # ends a round no shorter while the next still comes within five
   # minutes of its first silence, as a node that is starting gives
-  # none, though never where mycelium was stopped, the reader isn't
-  # told how far apart its rounds come or can't read or keep when the
-  # silence began, however long a round ran; a node that doesn't take
+  # none, though never where mycelium was stopped or ended other than
+  # as it ends a plain failure, said those words further on than it
+  # opens with them, or the reader isn't told how far apart its rounds
+  # come or can't read or keep when the silence began, however long a
+  # round ran; a node that doesn't take
   # what was found always ends its round short; told how often its
   # rounds are made, it says to each node how it stands as the source's
   # receptor, a refusal said once and the round no shorter for it; and

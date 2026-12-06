@@ -274,9 +274,10 @@ impl Manager<'_> {
                 // its own bus, and what is started through it is told
                 // its asker's temporary folder and git configuration,
                 // which an unfenced asker's unit must not be. That
-                // holds of a slow door alone: an unfenced asker whose
-                // plain ask was refused goes on to the machine's
-                // door like any other (`BOUND_SAYS`).
+                // holds of a silence alone, a slow door's or an ask
+                // never made: an unfenced asker whose plain ask was
+                // refused goes on to the machine's door like any
+                // other (`BOUND_SAYS`).
                 Err(silent @ Failed::Silent(_)) => return Err(silent),
                 Err(refused) => failed = refused,
             }

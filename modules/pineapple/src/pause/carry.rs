@@ -52,7 +52,14 @@
 //! the machines would keep every later stop from them too. What a give
 //! that landed couldn't note, as on a full disk, is kept in memory in
 //! the note's place and written at each look until it can be, so no
-//! machine that took a stop is given it again, nor said to lack it.
+//! machine that took a stop is given it again. Joel's row reads the
+//! note, so until the note is written it may name a machine that has
+//! since taken the stop, or miss one that hasn't. A failure stamped later
+//! than the clock now reads, as after the clock was stepped back, is read
+//! as failing now, at each look and at a restart alike: the step costs
+//! each wait at most its minute from now, never the step, and a wait
+//! keeps how long it had grown, so a machine gone a week isn't tried at
+//! once.
 //! A failure here, or of a run that began there, waits a minute and
 //! shortens the shared wait back to it: mycelium's client ends 1, not the
 //! 255 of a run that never ran, when it can't reach this machine's node (a
@@ -171,8 +178,12 @@ pub struct Carrier {
     /// What each machine holds of each stop whose note couldn't be
     /// written, by the stop's name, as it would have been noted: none for
     /// one that couldn't be forgotten. It stands for the note until the
-    /// note can be written. Kept in memory only, so a restart gives each
-    /// once more.
+    /// note can be written. Kept in memory only: a restart gives a
+    /// standing stop once more to each machine listed then, but a resume
+    /// or an end that a machine the note doesn't name hadn't yet taken,
+    /// as a laptop asleep, is never given it, as before any memory was
+    /// kept. The journal's line from before the restart is the only
+    /// record of it.
     unwritten: BTreeMap<String, Vec<(Reached, Value)>>,
 }
 
@@ -244,6 +255,7 @@ impl Carrier {
         // lateness leaves agents running.
         let mut stops = stops;
         stops.sort_by_key(|(_, record)| !stands(record));
+        self.read_as_now(at);
         // A stop held back from one machine alone is let go once its
         // minute is out.
         self.alone
@@ -311,15 +323,26 @@ impl Carrier {
             .is_some_and(|until| at < until)
     }
 
+    /// Reads each failure stamped later than `at`, as after the clock was
+    /// stepped back, as failing at `at`, so the step costs each wait at
+    /// most its minute from now rather than the step, and a wait keeps how
+    /// long it had grown.
+    fn read_as_now(&mut self, at: u64) {
+        for waiting in self.again.values_mut() {
+            waiting.failed_at = waiting.failed_at.min(at);
+            waiting.backed_from = waiting.backed_from.min(at);
+        }
+        for failed_at in self.alone.values_mut() {
+            *failed_at = (*failed_at).min(at);
+        }
+    }
+
     /// Holds the stop kept under `name` back from `machine` alone for the
-    /// minute after `at`, leaving every other stop free to reach it. Its
-    /// stamp never moves back, as a machine's doesn't.
+    /// minute after `at`, leaving every other stop free to reach it. A
+    /// stop is tried only once its hold is let go, so none stands here to
+    /// keep.
     fn hold_alone(&mut self, machine: &str, name: &str, at: u64) {
-        let failed_at = self
-            .alone
-            .entry((machine.to_owned(), name.to_owned()))
-            .or_insert(at);
-        *failed_at = (*failed_at).max(at);
+        self.alone.insert((machine.to_owned(), name.to_owned()), at);
     }
 
     /// What each machine holds of the stop kept under `name`: as noted
@@ -364,8 +387,10 @@ impl Carrier {
     /// tried each minute and would double it sixty times an hour. One
     /// that took anything is in reach, so it waits on nothing, and one
     /// that couldn't start here holds back only this stop from it, for
-    /// the minute. A stamp never moves back, so a clock read earlier than
-    /// the last can't cut a wait short.
+    /// the minute. Within a look a machine's stamp never moves back, so a
+    /// clock read earlier than the last answer can't cut its wait short;
+    /// between looks [`Carrier::read_as_now`] brings back one later than
+    /// the clock.
     fn took(&mut self, machine: &str, at: u64, gift: Gift, name: &str, failed: Option<&Failed>) {
         let Some(failed) = failed else {
             self.again.remove(machine);
@@ -605,7 +630,11 @@ fn unnoted(name: &str, gift: Gift, error: &io::Error) -> Carried {
         name: name.to_owned(),
         machine: String::new(),
         gift,
-        failed: Some(format!("couldn't note what was given: {error}")),
+        failed: Some(format!(
+            "couldn't note what was given under the state folder's {CARRIED}/, so it is \
+             kept in mind until that takes a write, and a restart before then may leave a \
+             resume or an end ungiven: {error}"
+        )),
     }
 }
 

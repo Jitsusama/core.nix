@@ -3,6 +3,7 @@
 //! couldn't start here, held back from that machine alone for the minute.
 
 use std::fs;
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 use pineapple::pause;
@@ -28,7 +29,10 @@ fn a_give_that_cant_be_noted_is_held_in_memory_until_it_can_be() {
         first.len() == 3
             && first[0] == gave(C1, "mac", Gift::Stop)
             && first[1].machine.is_empty()
-            && first[1].failed.is_some()
+            && first[1]
+                .failed
+                .as_deref()
+                .is_some_and(|why| why.contains("a restart"))
             && first[2] == gave(C2, "mac", Gift::Stop),
         "the Mac takes the first stop, what it holds can't be noted, and the next stop \
          still reaches it in the same look: {first:?}"
@@ -60,6 +64,138 @@ fn a_give_that_cant_be_noted_is_held_in_memory_until_it_can_be() {
     assert!(
         note.contains("\"mac\""),
         "the note names the Mac as holding it: {note}"
+    );
+
+    // What memory held is let go once it is written, so what follows is
+    // read from the note.
+    let at = 2 * AGAIN_MS + 6_000;
+    pineapple::resume::resume(&state.join("stops"), "all", at, "joel").expect("resumed");
+    let resumed = carry(&mut carrier, &state, at + 4_000, &mut here);
+    assert!(
+        resumed.len() == 2
+            && resumed.contains(&gave(C1, "mac", Gift::Resume))
+            && resumed.contains(&gave(C2, "mac", Gift::Resume)),
+        "the Mac takes both resumes: {resumed:?}"
+    );
+    // With the folder in the way again, a memory kept would be written,
+    // and say it couldn't be.
+    fs::create_dir_all(&blocked).expect("a folder in the note's way again");
+    let asked = runs_on_mac(&here);
+    let after = carry(&mut carrier, &state, at + 9_000, &mut here);
+    assert!(
+        after.is_empty() && runs_on_mac(&here) == asked,
+        "what memory held was let go once the note was written, so neither is given again \
+         and no note is tried: {after:?}"
+    );
+}
+
+#[test]
+fn a_resume_given_while_the_note_cant_be_written_is_given_once() {
+    let state = scratch("carry-unnoted-resume");
+    keep(&state, C1, &heard("slack:C1:1.000000"));
+    fs::create_dir_all(state.join(format!("carried/{C1}.new")))
+        .expect("a folder in the note's way");
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    carry(&mut carrier, &state, 0, &mut here);
+    pineapple::resume::resume(&state.join("stops"), "all", 1_000, "joel").expect("resumed");
+
+    let resumed = carry(&mut carrier, &state, 5_000, &mut here);
+    assert!(
+        resumed.first() == Some(&gave(C1, "mac", Gift::Resume)),
+        "the Mac took the stop as memory holds, so it is given the resume: {resumed:?}"
+    );
+    let asked = runs_on_mac(&here);
+    for at in [10_000, AGAIN_MS + 5_000] {
+        let later = carry(&mut carrier, &state, at, &mut here);
+        assert!(
+            runs_on_mac(&here) == asked
+                && later.len() == 1
+                && later[0].machine.is_empty()
+                && later[0].failed.is_some(),
+            "memory holds that it took the resume too, so it isn't given again at {at} ms \
+             while the note can't be written: {later:?}"
+        );
+    }
+}
+
+#[test]
+fn a_stop_whose_note_was_never_written_is_still_taken_away() {
+    let state = scratch("carry-never-noted");
+    keep(&state, C1, &heard("slack:C1:1.000000"));
+    fs::create_dir_all(state.join(format!("carried/{C1}.new")))
+        .expect("a folder in the note's way");
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    let given = carry(&mut carrier, &state, 0, &mut here);
+    assert!(
+        given.first() == Some(&gave(C1, "mac", Gift::Stop))
+            && !state.join(format!("carried/{C1}.json")).exists(),
+        "the Mac takes the stop, and no note of it is written: {given:?}"
+    );
+    fs::remove_file(state.join(format!("stops/{C1}.json"))).expect("forgotten here");
+
+    let ended = carry(&mut carrier, &state, 5_000, &mut here);
+    assert_eq!(
+        ended,
+        vec![gave(C1, "mac", Gift::Removal)],
+        "memory holds that the Mac took it, so it is taken away there, with nothing left \
+         to note"
+    );
+    let asked = runs_on_mac(&here);
+    let after = carry(&mut carrier, &state, 10_000, &mut here);
+    assert!(
+        after.is_empty() && runs_on_mac(&here) == asked,
+        "and nothing is asked once it is: {after:?}"
+    );
+}
+
+#[test]
+fn an_end_whose_note_cant_be_forgotten_is_given_once() {
+    let state = scratch("carry-unforgotten");
+    keep(&state, C1, &heard("slack:C1:1.000000"));
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    carry(&mut carrier, &state, 0, &mut here);
+    fs::remove_file(state.join(format!("stops/{C1}.json"))).expect("forgotten here");
+    let notes = state.join("carried");
+    let shut = |mode| fs::set_permissions(&notes, fs::Permissions::from_mode(mode));
+    shut(0o555).expect("the folder shut");
+    // Root writes through a shut folder, so there the case has nothing to
+    // show.
+    if fs::write(notes.join("probe"), "").is_ok() {
+        shut(0o755).expect("the folder opened");
+        return;
+    }
+
+    let ended = carry(&mut carrier, &state, 5_000, &mut here);
+    let asked = runs_on_mac(&here);
+    let later = carry(&mut carrier, &state, 10_000, &mut here);
+    let later_asked = runs_on_mac(&here);
+    shut(0o755).expect("the folder opened");
+    let cleared = carry(&mut carrier, &state, 15_000, &mut here);
+
+    assert!(
+        ended.len() == 2
+            && ended[0] == gave(C1, "mac", Gift::Removal)
+            && ended[1].machine.is_empty()
+            && ended[1].failed.is_some(),
+        "the Mac takes the end, and its note can't be forgotten: {ended:?}"
+    );
+    assert!(
+        later_asked == asked
+            && later.len() == 1
+            && later[0].machine.is_empty()
+            && later[0].failed.is_some(),
+        "memory holds that no machine is left, so the Mac isn't given the end again while \
+         the note stands, which is tried again: {later:?}"
+    );
+    assert!(
+        cleared.is_empty()
+            && runs_on_mac(&here) == asked
+            && !notes.join(format!("{C1}.json")).exists(),
+        "once the folder takes a write the note is forgotten, and nothing more asked: \
+         {cleared:?}"
     );
 }
 
@@ -175,6 +311,40 @@ fn a_stop_that_cant_start_here_holds_no_other_stop_back() {
             }]
         ),
         "but is once the minute is out, as any other failure is"
+    );
+}
+
+#[test]
+fn a_stop_that_couldnt_start_while_the_clock_ran_ahead_is_held_a_minute_from_now() {
+    let state = scratch("carry-unsent-ahead");
+    keep(&state, C1, &heard("slack:C1:1.000000"));
+    // The clock reads ten minutes ahead as the give answers, then is
+    // stepped back.
+    let mut here = Machine {
+        refusing: Some(C1),
+        refusal: Some(TOO_LONG),
+        clock: Some(10 * AGAIN_MS),
+        ..machine()
+    };
+    let mut carrier = Carrier::default();
+    carry(&mut carrier, &state, 0, &mut here);
+    here.clock = None;
+
+    let asked = runs_on_mac(&here);
+    for at in [5_000, 5_000 + AGAIN_MS - 1] {
+        carry(&mut carrier, &state, at, &mut here);
+        assert_eq!(
+            runs_on_mac(&here),
+            asked,
+            "a hold stamped later than the clock is read as stamped at the look after, \
+             so the stop isn't tried at {at} ms"
+        );
+    }
+    carry(&mut carrier, &state, 5_000 + AGAIN_MS, &mut here);
+    assert_eq!(
+        runs_on_mac(&here),
+        asked + 1,
+        "but is a minute on, as the clock now reads, not ten minutes on"
     );
 }
 
