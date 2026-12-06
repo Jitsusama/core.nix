@@ -7507,7 +7507,26 @@ another machine's node is pinned to this one, which is never looser
 than itself. A node run as a systemd unit
 starts each holder in a scope of its own, `mycelium-pi-<held>.scope` in
 `agents.slice`, so the session outlives the node and is weighed as an
-agent's, never on the floor kept for the person's own programs. A
+agent's, never on the floor kept for the person's own programs. The
+scope is made with `OOMPolicy=continue`, as one a terminal's hold is
+started in is: where the kernel kills a process in it for memory, as
+a tool the session ran, that process ends by the signal and the
+holder and its program go on, where a scope given no policy is
+stopped whole. Nothing then stops the scope, whichever process was
+killed: where it is the program, its run ends as a killed run does,
+and where it is the holder the hold is lost, its program left with
+no terminal, which ends pi but not every program. In both, what
+the program started and that doesn't end with it runs on in the
+scope, named in no list of holds, until it ends, the machine shuts
+down or the scope is stopped by hand, as
+`systemctl --user stop mycelium-pi-<held>.scope` does. A scope keeps
+the policy it was made with through every park and wake, as
+`systemctl --user show -p OOMPolicy mycelium-pi-<held>.scope` says
+of it, so one made with none is stopped whole still until its hold
+is ended and its session held anew.
+The policy answers the kernel's kill alone: a service that kills a
+whole group for memory, as `systemd-oomd` does one it is set over,
+ends the session whole. A
 start placed on
 another machine is asked of it through the link this node keeps to it,
 without the tools its work prefers, since a node too old to read one

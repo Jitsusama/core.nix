@@ -146,7 +146,11 @@ impl Scope {
         // systemd-run expands `${...}` in the command it runs unless told
         // not to, which empties a shell's own `${4#~/}` before the shell
         // sees it: a carried session started in the home folder rather
-        // than its own (14 November).
+        // than its own (14 November). A scope given no policy is stopped
+        // whole when the kernel kills one process in it for memory, so
+        // one tool that ran out took its session with it; told to
+        // continue, the holder and its program outlive that kill and
+        // the tool ends by its signal (6 December).
         scoped
             .args([
                 "--user",
@@ -154,6 +158,7 @@ impl Scope {
                 "--collect",
                 "--quiet",
                 "--expand-environment=no",
+                "--property=OOMPolicy=continue",
                 slice,
             ])
             .arg(format!("--unit=mycelium-pi-{id}"))
