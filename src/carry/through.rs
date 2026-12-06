@@ -2498,9 +2498,11 @@ mod tests {
     // doesn't share brings nothing home and no end of it takes the seat
     // back, one on a quest a worker began lets another worker ask its
     // gates, and a room read as no worker until its link comes back was
-    // given none.
+    // given none. Given no seat at all, the room a worker-begun quest
+    // was carried to kept what its session wrote of the record, so it
+    // is seated as one that began the quest too.
     #[test]
-    fn a_carry_asked_seats_only_on_a_quest_shared_here_that_no_worker_began() {
+    fn a_carry_asked_seats_only_a_shared_quest_and_a_begun_one_as_begun_there() {
         use super::{Places, seat_for_asked};
         use crate::facts;
         let dir = tempfile::tempdir().expect("places");
@@ -2535,11 +2537,26 @@ mod tests {
         let begun = places.state.join("begun").join("plover");
         fs::create_dir_all(&begun).expect("what a worker began");
         fs::write(begun.join(beacon), "").expect("its mark");
-        seat_for_asked(&places, (beacon, "tern"), &room).expect("nothing to give");
+        seat_for_asked(&places, (beacon, "tern"), &room).expect("seated");
         assert!(
-            !places.given("osprey", beacon),
-            "a quest a worker began is here by that worker's word alone, so no other \
-             worker is given it unasked, which would let it ask the quest's gates"
+            places.given_a_seat("osprey", beacon) && places.began("osprey", beacon),
+            "a quest a worker began is here by a worker's word alone, so the room its \
+             carry goes to is seated on it as one that began it too: what it writes \
+             of the record comes home, and no gate it asks of it is answered"
+        );
+        // No folder can be made under a file, so heron's mark can't be.
+        // By hand: with the seat given before the mark, this leg fails.
+        fs::write(places.state.join("begun").join("heron"), "").expect("a file");
+        let heron = facts::Machine {
+            name: "heron".to_owned(),
+            ..room.clone()
+        };
+        let refused = seat_for_asked(&places, (beacon, "tern"), &heron)
+            .expect_err("a mark that can't be made refuses the carry");
+        assert!(
+            !places.given("heron", beacon) && refused.contains("nothing is asked of tern"),
+            "the seat is given only once the room is marked as beginning the quest, \
+             since given alone it would read as a person's gift: {refused}"
         );
 
         shared(harbour);
@@ -2565,8 +2582,12 @@ mod tests {
             "the log says the gift and how it is taken back: {said:?}"
         );
         assert!(
-            says(["osprey is given no seat on", anchor]) && says(["no seat on", beacon]),
+            says(["osprey is given no seat on", anchor]),
             "and each seat withheld, so a record left on a room can be traced: {said:?}"
+        );
+        assert!(
+            says(["osprey is given a seat on QEST-20261115-BEACON", "no gate"]),
+            "and that a seat on a quest a worker began answers no gate: {said:?}"
         );
     }
 
