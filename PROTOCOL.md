@@ -1498,6 +1498,28 @@ The lines are:
     says another's name there is answered the quests their maker
     said that other was given and this room holds. A link neither
     proved is refused, and says so.
+    The asking end holds itself to the same proof. Where its
+    machine declares itself a worker, it sends this frame only over
+    a link that came in by the other machine's key or that its node
+    dialled by a line of its SSH file, the machine that made it
+    included: that an end made this machine is that end's own word
+    wherever no record names a maker, so it lets no ask through.
+    Over any other link its own node is answered with nothing sent,
+    `<machine> is a worker, and neither a key nor a line of
+    <machine>'s SSH file proves this link is <other>'s, so no quest
+    is asked of it`. Until its node has said whether it is a
+    worker the refusal opens
+    `<machine> has yet to say whether it is a worker, and` in place
+    of its first words, and ends `yet; ask again`.
+    The node knows each by its last words
+    ([The Worker Socket](#the-worker-socket)), so neither is
+    reworded without it. So a worker whose maker's link came in by
+    no key reads no quest from that maker, and a lasting machine
+    asks as it did. What an end answers is read as its machine's
+    copy under the name it says, and a room asks rooms no record
+    names. An end started by a build older than this holds none of
+    it until it ends, which a newer build's install brings about
+    within a minute or so where the end can say what it runs.
     Nothing under or above such a quest is reached through
     it, a record the answering machine can't look at, or last kept
     with a fault, is no yes, and any other quest is refused in one
@@ -10242,7 +10264,7 @@ machine once it has answered, and of one it refused only that a quest
 was asked for and refused, since its asker made the name. A reader waits
 on such an ask longer than on one its own node answers: past the ten
 seconds and the ninety the node waits. A node that hangs from no machine
-refuses as before.
+refuses as before, unless it is a room that a link reaches, below.
 
 Where that machine can't be asked, a room's node asks the machines
 beside it too: those a link here reaches which its own record says
@@ -10250,14 +10272,15 @@ were given the quest (`siblings/<machine>/<quest>/given` of
 [A Shared Quest](#a-shared-quest), the word of the machine that made
 the room), eight at most, the first by name, and no other. Any machine
 a room links could answer a record for a quest it was never given, so
-none is asked on its own word, and a record that can't be looked at
-names none, which the log says. They are asked all at once, in the
-asking session's one turn: as soon as the machine the node hangs from
-is known to say nothing of the quest, and after ten seconds where it
-has said nothing at all. It says nothing of the quest where no link
-reaches it, its link drops, it or its link refuses as one that can't
-answer now and says to `ask again`, its link here is too old to
-carry a quest's ask, or it answers no quest at all: its own mycelium
+while the maker's word can be had none is asked on its own, and a
+record that can't be looked at names none, which the log says. They
+are asked all at once, in the asking session's one turn: as soon as
+the machine the node hangs from is known to say nothing of the quest,
+and after ten seconds where it has said nothing at all. It says
+nothing of the quest where no link reaches it, its link drops, it or
+its link refuses as one that can't answer now and says to `ask again`,
+its link here is too old to carry a quest's ask or asks it none since
+nothing proves it, or it answers no quest at all: its own mycelium
 is too old to answer one, or its end holds no node to answer by. A
 node knows those two by the words their refusals end in,
 `is too old to answer a quest asked of it` and
@@ -10287,6 +10310,49 @@ answers one beside it over a link that came in by that room's own
 key, or one it dialled itself by a line of its SSH file
 ([A Link](#a-link), `Hypha`), so of two rooms each answers the other,
 whichever of them dialled.
+
+A room whose record names no machine for the quest asks the machines
+beside it all the same where the machine it hangs from was asked
+nothing: no link reaches it, as while it sleeps, is held off or was
+never heard; this machine's own link refused for it, since nothing
+proves that link is its, or the link or that machine's mycelium is too
+old for a quest's ask; or the node hangs from none. Only a machine
+that declares itself a worker does so, and none while the record of
+what a machine it links was given can't be looked at. Each machine a
+link here reaches but that one is tried in the order of their names:
+eight are out at once, the next asked as one of those answers or
+refuses, and thirty-two are asked at most, all within the ninety
+seconds the ask began with. One that says nothing holds one of the
+eight until then. Each answers by its own record of what the machine
+that made it said this room was given or reaches, as it answers any
+room beside it, so a room that never heard its maker, which keeps no
+record, reads what the rooms beside it hold for it. What is read so
+rests on the word of the room that answers, where a record's naming it
+was their maker's: the first to answer the quest's own record is taken
+and named as above, and a room a link proves that answers a quest it
+was never given is read as any other. The quest's id and the asking
+hold reach each machine asked so, and its log, where a record would
+have named the few that hold it. This machine's end of a link asks a
+quest only over a link a key or a line of its SSH file proves
+([A Link](#a-link), `Hypha`), so an end nothing proves is asked
+nothing and none answers under another's name. A machine asked nothing
+isn't counted: one this machine's own link refused for, or whose link
+dropped before it took the ask. The node knows the first by the
+refusal's last words (`so no quest is asked of it`,
+`so no quest is asked of it yet; ask again`,
+`is too old to carry a quest's ask` and
+`is too old to answer a quest asked of it`), which a machine that was
+asked could write too, and then goes uncounted. Where none answers,
+the refusal ends
+`; nor did any machine beside it that a link here proves answer for
+it: <n> asked`, naming none, since their maker said of none of them
+that it was given the quest; where none was asked the refusal is as
+it was. A room that hangs from no machine says
+`this node's index holds no <id>, and it hangs from no machine` ahead
+of those words, and where none was asked it answers as a node no link
+reaches does. Where the machine a room hangs from answers, refuses,
+or takes the ask and says nothing, that stands, and no machine beside
+hears of the quest but one the record names.
 
 A quest another machine answered says which:
 `{"Ok": {"Hypha": {"record", "from"}}}`, `from` the machine's name as
