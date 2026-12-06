@@ -251,8 +251,11 @@ pub fn offer(folder: &Path, commit: &str, gates: &[crate::turn::Gate]) -> Option
     let unit = unit(folder);
     // The door to the user's manager that answers, the machine's where
     // the asker's own bus is fenced off, is the one a run goes through.
-    let reached =
-        crate::manager::reached(&["show", &unit, "--property=Description,ActiveState,MainPID"]);
+    let reached = crate::train::manager::reached(&[
+        "show",
+        &unit,
+        "--property=Description,ActiveState,MainPID",
+    ]);
     let (door, shown) = reached
         .as_ref()
         .map_or((None, ""), |(door, shown)| (Some(door), shown.as_str()));
@@ -297,7 +300,7 @@ pub fn offer(folder: &Path, commit: &str, gates: &[crate::turn::Gate]) -> Option
 
 /// Start the run at `commit` in `folder` through `door`, writing to
 /// `log`: whether systemd took it.
-fn start(door: &crate::manager::Door, folder: &Path, commit: &str, log: &Path) -> bool {
+fn start(door: &crate::train::manager::Door, folder: &Path, commit: &str, log: &Path) -> bool {
     let Some(parent) = log.parent() else {
         return false;
     };

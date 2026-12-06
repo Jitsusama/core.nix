@@ -1,5 +1,6 @@
-//! The user's manager, which starts merge-net's units and says how they
-//! go, asked through whichever door answers.
+//! The user's manager, which starts the train's unit and a run again's
+//! (`rerun.rs`) and says how they go, asked through whichever door
+//! answers.
 //!
 //! `systemctl --user` and `systemd-run --user` reach the manager by the
 //! asker's own session bus. A command run inside a fence that hides that
@@ -92,8 +93,16 @@ impl Door {
     /// What a unit started through this door is told of its asker's
     /// environment, which `named` reads, as words for `systemd-run`.
     fn told(&self, named: impl Fn(&str) -> Option<String>) -> Vec<String> {
-        let _ = (CARRIED, named);
-        Vec::new()
+        match self {
+            Self::Plain => Vec::new(),
+            Self::Machine(_) => CARRIED
+                .iter()
+                .filter_map(|name| {
+                    let value = named(name).filter(|value| !value.is_empty())?;
+                    Some(format!("--setenv={name}={value}"))
+                })
+                .collect(),
+        }
     }
 
     /// Start a unit through this door, `systemd-run` given `words`, its
@@ -136,12 +145,20 @@ pub fn reached(arguments: &[&str]) -> Option<(Door, String)> {
 /// asked for the manager of `user` where one is known.
 fn reached_with(
     systemctl: &[&str],
-    _user: Option<&str>,
+    user: Option<&str>,
     arguments: &[&str],
 ) -> Option<(Door, String)> {
-    let door = Door::Plain;
-    let said = door.asked_with(systemctl, arguments)?;
-    Some((door, said))
+    let machines = user.map(|user| Door::Machine(user.to_owned()));
+    // The plain door first, and the machine's only where it is refused:
+    // a lane whose own `systemctl` goes by the machine already answers
+    // the plain ask, and would be sent there twice.
+    [Some(Door::Plain), machines]
+        .into_iter()
+        .flatten()
+        .find_map(|door| {
+            let said = door.asked_with(systemctl, arguments)?;
+            Some((door, said))
+        })
 }
 
 /// The user merge-net runs as, by number, which the machine's door takes

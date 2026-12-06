@@ -101,6 +101,7 @@ mod hub;
 mod installed;
 mod landed;
 mod landing;
+pub mod manager;
 mod order;
 mod pulls;
 mod splitting;
@@ -604,7 +605,7 @@ fn way(root: &Path, ended: &Ended) {
 /// that answers, the machine's where the asker's own bus is fenced off;
 /// where no door answers there is no train to go.
 fn goes_or_starts(root: &Path) -> bool {
-    let Some((door, state)) = crate::manager::reached(&SHOWN) else {
+    let Some((door, state)) = manager::reached(&SHOWN) else {
         return false;
     };
     goes(&state) || start(root, &door) || door.asked(&SHOWN).is_some_and(|state| goes(&state))
@@ -616,7 +617,7 @@ const SHOWN: [&str; 3] = ["show", UNIT, "--property=ActiveState"];
 /// Whether the train's unit goes, as the user's manager says through the
 /// door that answers.
 fn going() -> bool {
-    crate::manager::reached(&SHOWN).is_some_and(|(_, state)| goes(&state))
+    manager::reached(&SHOWN).is_some_and(|(_, state)| goes(&state))
 }
 
 /// Whether the train's unit goes, by the state the manager `shown` it in.
@@ -630,7 +631,7 @@ fn goes(shown: &str) -> bool {
 
 /// Start the train's unit through `door`, beside the asker in its slice:
 /// whether systemd took it.
-fn start(root: &Path, door: &crate::manager::Door) -> bool {
+fn start(root: &Path, door: &manager::Door) -> bool {
     let Some(merge_net) = build(root, std::env::current_exe()) else {
         return false;
     };
