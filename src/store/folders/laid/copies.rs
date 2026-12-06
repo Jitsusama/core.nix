@@ -20,6 +20,12 @@ use crate::store::tidy::{KEPT, stamped};
 /// another process is never said to be.
 const CUT_AFTER: i64 = 10 * 60 * 1000;
 
+/// The file, among the claims, that says what other accounts laid in
+/// `messages/` before their files there were judged was taken as it
+/// stood, at an opening not at the strictest
+/// ([`Folders::others_first`]).
+const JUDGED: &str = "messages.first-judged";
+
 impl Folders {
     /// Takes `messages/` as found `closed` or not, as it is opened.
     /// One first found closed is said, since a file a session writes
@@ -37,11 +43,17 @@ impl Folders {
         laid.lingers = None;
         drop(laid);
         if closed {
+            // What an end from before writes, until none answers here.
+            let loose = if self.strict() {
+                "as another account's is"
+            } else {
+                "as its own for now"
+            };
             said!(
                 "other accounts may write in the messages' folder, so a message there \
                  is read from this node's own copy of it, and a file with no copy is \
-                 judged once, one this account's group may write as another \
-                 account's is: on a machine of one account, take the group's leave to \
+                 judged once, one this account's group may write {loose}: on a machine \
+                 of one account, take the group's leave to \
                  write from it, from each day's folder in it and from the mesh's own \
                  folder, having cleared what other accounts laid there, which is read \
                  as it stands from then on"
@@ -92,7 +104,8 @@ impl Folders {
     /// more than [`AHEAD`] ahead: every one was read as it stood until
     /// now, and without this each an end from before wrote for its
     /// group to write, and each a session let go since laid, would be
-    /// refused. A presence is written again and again, so each of this
+    /// refused. Where an opening before this took what other accounts
+    /// laid ([`Self::others_first`]), only this account's own are. A presence is written again and again, so each of this
     /// account's is made its alone to write instead. What another
     /// account wrote into either before now is read as it was. It is
     /// marked among the claims before anything is taken and never done
@@ -101,37 +114,19 @@ impl Folders {
     /// laid is.
     pub(in crate::store::folders) fn first_closed(&self, closed: &Folder, kind: &str, what: &str) {
         let mark = format!("{kind}.first-closed");
-        match std::fs::read(self.claims.join(&mark)) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Ok(marked) => return self.cut_short(&mark, what, &marked),
-            // A marker that can't be read says nothing of never.
-            Err(_) => return,
-        }
-        let began = now();
-        if let Err(error) = write_whole(&self.claims, &mark, &json!({ "began": began })) {
-            said!(
-                "couldn't mark the {what} folder as first opened with other accounts \
-                 able to write in it, so what stands there from before is judged as \
-                 any file laid is until a start that can: {error}"
-            );
+        let Some(began) = self.begins(&mark, what) else {
             return;
-        }
+        };
         said!(
             "taking what stands in the {what} folder from before other accounts' \
              files there were judged, the once: nothing of this node's is read or \
              written in that folder until it is done"
         );
         if kind == "messages" {
-            let (kept, left, unlisted) = Self::takes_standing(closed);
-            if kept + left + unlisted > 0 {
-                said!(
-                    "kept a copy of {kept} of the messages standing in the messages' \
-                     folder before now, so each is read as it stood; {left} it couldn't \
-                     read or keep, one of another account's that holds more than a \
-                     message may among them, and {unlisted} folders it couldn't list, \
-                     which are judged as any file laid is"
-                );
-            }
+            // What other accounts laid went at an opening before the
+            // mark, where one was: what they laid since was judged.
+            let others = std::fs::symlink_metadata(self.claims.join(JUDGED)).is_err();
+            Self::says_taken(Self::takes_standing(closed, others));
         } else {
             let (taken, left) = closed.tightens().unwrap_or((0, 1));
             if taken + left > 0 {
@@ -143,11 +138,86 @@ impl Folders {
                 );
             }
         }
+        self.ends(&mark, what, began);
+    }
+
+    /// Takes what other accounts laid in the closed `messages` before
+    /// this build first judged their files, as it stood, the once:
+    /// asked where the close is not at its strictest. An opening at
+    /// the strictest takes them with this account's own
+    /// ([`Self::first_closed`]), but on a machine whose answering end
+    /// is of a build from before it never comes, and what a session
+    /// let go since laid would be refused there for good. Marked as
+    /// that opening is, under [`JUDGED`], so the one at the strictest
+    /// takes this account's own alone: what another account laid
+    /// between the two was judged, and is not taken after all.
+    /// Nothing where either has begun.
+    pub(in crate::store::folders) fn others_first(&self, closed: &Folder) {
+        if std::fs::symlink_metadata(self.claims.join("messages.first-closed")).is_ok() {
+            return;
+        }
+        let Some(began) = self.begins(JUDGED, "message") else {
+            return;
+        };
+        said!(
+            "taking what other accounts laid in the message folder before their \
+             files there were judged, the once: nothing of this node's is read or \
+             written in that folder until it is done"
+        );
+        let (mut kept, mut left, mut unlisted) = (0, 0, 0);
+        Self::takes_each(closed, false, &mut kept, &mut left, &mut unlisted);
+        Self::says_taken((kept, left, unlisted));
+        self.ends(JUDGED, "message", began);
+    }
+
+    /// Marks, under `mark` among the claims, that a first opening of
+    /// the folder that holds each `what` begins, and says when: none
+    /// where one is marked already, which is said cut short where it
+    /// was ([`Self::cut_short`]), nor where the marker can't be read
+    /// or written, which says nothing of never.
+    fn begins(&self, mark: &str, what: &str) -> Option<i64> {
+        match std::fs::read(self.claims.join(mark)) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Ok(marked) => {
+                self.cut_short(mark, what, &marked);
+                return None;
+            }
+            Err(_) => return None,
+        }
+        let began = now();
+        if let Err(error) = write_whole(&self.claims, mark, &json!({ "began": began })) {
+            said!(
+                "couldn't mark the {what} folder as first opened with other accounts \
+                 able to write in it, so what stands there from before is judged as \
+                 any file laid is until a start that can: {error}"
+            );
+            return None;
+        }
+        Some(began)
+    }
+
+    /// Marks the first opening that `began` under `mark` as done.
+    fn ends(&self, mark: &str, what: &str, began: i64) {
         let done = json!({ "began": began, "done": now() });
-        if let Err(error) = write_whole(&self.claims, &mark, &done) {
+        if let Err(error) = write_whole(&self.claims, mark, &done) {
             said!(
                 "couldn't mark the first opening of the {what} folder as done, so a \
                  later start will say it was cut short, though it wasn't: {error}"
+            );
+        }
+    }
+
+    /// Says how many messages a first opening kept a copy of, how
+    /// many it couldn't and how many folders it couldn't list, where
+    /// any.
+    fn says_taken((kept, left, unlisted): (usize, usize, usize)) {
+        if kept + left + unlisted > 0 {
+            said!(
+                "kept a copy of {kept} of the messages standing in the messages' \
+                 folder before now, so each is read as it stood; {left} it couldn't \
+                 read or keep, one of another account's that holds more than a \
+                 message may among them, and {unlisted} folders it couldn't list, \
+                 which are judged as any file laid is"
             );
         }
     }
@@ -181,9 +251,30 @@ impl Folders {
 
     /// Keeps a copy of each message standing in the closed `messages`,
     /// at the top or in the folder of the day its id says, stamped no
-    /// more than [`AHEAD`] ahead, and says how many it kept, how many
+    /// more than [`AHEAD`] ahead: this account's own, and each other
+    /// account's where `others`. It says how many it kept, how many
     /// it couldn't read or keep and how many folders it couldn't list.
-    fn takes_standing(messages: &Folder) -> (usize, usize, usize) {
+    fn takes_standing(messages: &Folder, others: bool) -> (usize, usize, usize) {
+        let (mut kept, mut left, mut unlisted) = (0, 0, 0);
+        // This account's own first, at the top and in each day, so a
+        // crowd of other accounts' files holds up none of them.
+        Self::takes_each(messages, true, &mut kept, &mut left, &mut unlisted);
+        if others {
+            Self::takes_each(messages, false, &mut kept, &mut left, &mut unlisted);
+        }
+        (kept, left, unlisted)
+    }
+
+    /// Keeps a copy of each message standing in the closed `messages`
+    /// as [`Self::takes_standing`] says, this account's where `ours`
+    /// and every other account's where not, and counts each on.
+    fn takes_each(
+        messages: &Folder,
+        ours: bool,
+        kept: &mut usize,
+        left: &mut usize,
+        unlisted: &mut usize,
+    ) {
         let ahead = now().saturating_add(AHEAD);
         let sent = |name: &str| name.strip_suffix(".json").and_then(sent_at);
         let timely = |name: &str| sent(name).is_some_and(|at| at <= ahead);
@@ -192,31 +283,25 @@ impl Folders {
             let days = days.filter(|(day, kind)| *kind == Kind::Folder && is_day(day));
             days.map(|(day, _)| day).collect::<Vec<_>>()
         });
-        let (mut kept, mut left, mut unlisted) = (0, 0, usize::from(days.is_err()));
-        let days = days.unwrap_or_default();
+        *unlisted += usize::from(days.is_err());
         let mut counts = |counted: io::Result<(usize, usize)>| match counted {
             Ok((more, less)) => {
-                kept += more;
-                left += less;
+                *kept += more;
+                *left += less;
             }
-            Err(_) => unlisted += 1,
+            Err(_) => *unlisted += 1,
         };
         let most = u64::try_from(LAID_MOST).unwrap_or(u64::MAX);
-        // This account's own first, at the top and in each day, so a
-        // crowd of other accounts' files holds up none of them.
-        for ours in [true, false] {
-            counts(messages.takes(ours, most, timely));
-            for day in &days {
-                let its_day =
-                    |name: &str| timely(name) && sent(name).and_then(day_of).as_ref() == Some(day);
-                counts(
-                    messages
-                        .folder_closed(day)
-                        .and_then(|day| day.takes(ours, most, its_day)),
-                );
-            }
+        counts(messages.takes(ours, most, timely));
+        for day in days.unwrap_or_default() {
+            let its_day =
+                |name: &str| timely(name) && sent(name).and_then(day_of).as_ref() == Some(&day);
+            counts(
+                messages
+                    .folder_closed(&day)
+                    .and_then(|day| day.takes(ours, most, its_day)),
+            );
         }
-        (kept, left, unlisted)
     }
 
     /// Says, at most hourly, that the refused message `id`, whose file
@@ -225,7 +310,8 @@ impl Folders {
     /// from before writes, so what mends it is that end's and not a
     /// seat's, which the words of the refusal alone don't tell apart.
     pub(super) fn says_loose(&self, folder: &Folder, id: &str, file: &str) {
-        if folder.ours(file) && due(&mut self.laid().loose, SAID_EVERY) {
+        let loose = self.strict() && folder.loose(file);
+        if loose && due(&mut self.laid().loose, SAID_EVERY) {
             said!(
                 "the message {id}, left unread, is a file of this node's account's own \
                  that its group or any account may write in place, as an end of a build \

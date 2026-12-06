@@ -180,6 +180,10 @@ pub struct Folders {
     /// folder other accounts may write in ([`Folders::closes`]), by
     /// the kind's name, once made: kept for every clone of this store.
     closing: Arc<Mutex<BTreeMap<String, Arc<Folder>>>>,
+    /// Whether an answering end of a build that keeps copies has
+    /// answered here, so the close is at its strictest
+    /// ([`laid::strict`]).
+    strict: Arc<laid::strict::Strict>,
     /// Until when another account's file in a closed leases folder,
     /// which no copy is kept of, reads as its session at work:
     /// [`NOT_KNOWN_FOR`] from this store's opening.
@@ -633,6 +637,7 @@ impl Folders {
             dir: Arc::new(dir.canonicalize()?),
             claims: Arc::new(claims.canonicalize()?),
             closing: Arc::default(),
+            strict: Arc::default(),
             not_known_until: opened() + NOT_KNOWN_FOR,
             laid: Arc::default(),
             ended: Arc::default(),
@@ -1002,10 +1007,11 @@ impl Folders {
         drop(patience);
         *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = Arc::default();
         if closed {
+            let alone = self.alone();
             said!(
                 "other accounts may write in the presence folder, so a presence there is \
                  read only from this node's own copy of it, or from a file of its \
-                 account's alone to write that says what a presence does: on a machine \
+                 account's{alone} that says what a presence does: on a machine \
                  of one account, take the group's leave to write from it and from the \
                  mesh's own folder"
             );
@@ -1033,9 +1039,10 @@ impl Folders {
             // only a name the mesh gives a session is said.
             let session = name.strip_suffix(".json").and_then(|of| safe(of).ok());
             let named = session.map_or("under a name no session bears", |_| name);
+            let alone = self.alone();
             said!(
                 "the presence {named} is no copy of this node's own nor a file of \
-                 its account's alone to write that says what a presence does, so it is \
+                 its account's{alone} that says what a presence does, so it is \
                  read as none, as each such file in the presence folder is from here on"
             );
         }
@@ -1416,6 +1423,13 @@ impl Folders {
     /// ([`presence_marked`]), a holding of leases likewise
     /// ([`holding_marked`]), and a message from its copy, or with
     /// none as [`laid`] says. Any other kind is read as it stands.
+    /// Each is closed at its strictest only where an answering end
+    /// of a build that keeps copies has answered here
+    /// ([`laid::strict`]), which is looked for at each opening until
+    /// it has: what stands there is then taken as it stood, once
+    /// ([`Self::first_closed`]). Until then the log says hourly that
+    /// it hasn't, and only what other accounts laid in `messages/`
+    /// is taken as it stood ([`Self::others_first`]).
     fn closes(&self, shared: Folder, kind: &str) -> io::Result<Folder> {
         let (marked, what): (fn(&str, &[u8]) -> bool, _) = match kind {
             "presence" => (presence_marked, "presence"),
@@ -1425,7 +1439,6 @@ impl Folders {
         };
         let mut closing = self.closing.lock().unwrap_or_else(PoisonError::into_inner);
         let known = closing.get(kind).map(Arc::clone);
-        let first = known.is_none();
         let own = if let Some(own) = known {
             own
         } else {
@@ -1443,8 +1456,14 @@ impl Folders {
             closing.insert(kind.to_owned(), Arc::clone(&own));
             own
         };
-        let closed = shared.closed_by(own, marked);
-        if first {
+        let strict = self.strict();
+        let closed = shared.closed_by(own, marked).strictest(strict);
+        if !strict {
+            self.says_off();
+            if kind == "messages" && self.opens_first("messages, another account's") {
+                self.others_first(&closed);
+            }
+        } else if self.opens_first(kind) {
             // Before any file there is judged by who may write it.
             self.first_closed(&closed, kind, what);
         }
@@ -1613,9 +1632,10 @@ impl Store for Folders {
             .filter(|id| sent_at(id).is_some_and(|at| at >= since))
             .collect();
         // Where the folder is closed its listing holds each copy kept,
-        // whatever became of its file, and a file refused is left out.
+        // whatever became of its file, and a file refused is left out,
+        // as is one an end from before wrote since the stricter close.
         let ids = if closed {
-            self.unrefused(&messages, ids)
+            self.unloose(&messages, self.unrefused(&messages, ids))
         } else {
             ids
         };

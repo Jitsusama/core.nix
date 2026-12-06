@@ -42,6 +42,10 @@ pub(super) struct Closing {
     /// Whether a file with no copy, of the name and words given, bears
     /// the mark of the kind the folder holds.
     marked: fn(&str, &[u8]) -> bool,
+    /// Whether a file of this account's that another account may
+    /// write in place is taken as another's: only once no end here
+    /// writes one so, which whoever closes the folder says.
+    strict: bool,
 }
 
 /// That a file in a closed folder is none this account vouches for.
@@ -123,14 +127,32 @@ impl Folder {
     /// of a name is refused as a file this account may not open is.
     #[must_use]
     pub fn closed_by(self, own: Arc<Self>, marked: fn(&str, &[u8]) -> bool) -> Self {
-        Self(self.0, Some(Closing { own, marked }))
+        let closing = Closing {
+            own,
+            marked,
+            strict: false,
+        };
+        Self(self.0, Some(closing))
+    }
+
+    /// This closed folder, at its strictest where `strict`: a file of
+    /// this account's that another account may write in place is
+    /// then refused as another's is. An end that keeps no copies
+    /// writes such a file, so it is asked only where none answers.
+    /// One that nothing closes is left as it is.
+    #[must_use]
+    pub fn strictest(self, strict: bool) -> Self {
+        let closing = self.1.map(|closing| Closing { strict, ..closing });
+        Self(self.0, closing)
     }
 
     /// The folder `name` in this one, closed as this one is.
     pub fn folder_closed(&self, name: &str) -> io::Result<Self> {
         let folder = self.folder(name)?;
         Ok(match &self.1 {
-            Some(closing) => folder.closed_by(Arc::clone(&closing.own), closing.marked),
+            Some(closing) => folder
+                .closed_by(Arc::clone(&closing.own), closing.marked)
+                .strictest(closing.strict),
             None => folder,
         })
     }
@@ -449,7 +471,8 @@ impl Folder {
     /// The plain file `name` in this closed folder that no copy is
     /// kept of, and what it holds, read once, where this account
     /// vouches for it: it is this account's, one no other account
-    /// may write in place, and bears its kind's mark. None where no
+    /// may write in place where the folder is closed at its
+    /// strictest, and bears its kind's mark. None where no
     /// file is there; any other file of the name
     /// is refused ([`laid`]), and another account's before it is
     /// opened, whatever else it is. One of this account's that is no
@@ -483,7 +506,7 @@ impl Folder {
         // One another account may write in place says nothing of who
         // wrote its words: this account's file, written before, may
         // have been given them since and a name to go with them.
-        if found.mode() & 0o022 != 0 {
+        if closing.strict && found.mode() & 0o022 != 0 {
             return Err(laid(name));
         }
         let bytes = whole(&file, name).map_err(as_laid)?;
@@ -517,6 +540,16 @@ impl Folder {
             Ok(Some(file)) if ours(&file) => file.set_modified(at),
             _ => Ok(()),
         }
+    }
+
+    /// Whether what stands here as `name` is a file of this account's
+    /// that another account may write in place, which a folder closed
+    /// at its strictest takes as another's; nothing there is none.
+    pub fn loose(&self, name: &str) -> bool {
+        rustix::fs::statat(&self.0, name, AtFlags::SYMLINK_NOFOLLOW).is_ok_and(|found| {
+            let mode = wide(found.st_mode);
+            this_accounts(found.st_uid, mode) && mode & 0o022 != 0
+        })
     }
 
     /// Whether what stands here as `name` is this account's; nothing

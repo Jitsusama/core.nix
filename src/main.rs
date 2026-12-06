@@ -5020,14 +5020,17 @@ const _: () = assert!(REALM_AWAITED.0.as_secs() < link::dial::HELLO_WITHIN.as_se
 /// waits as `awaited` says for its node ([`node_awaited`]), since a
 /// room's link can come in before its node has started, and a link
 /// refused before its hello is dialled again as one unheard, up to ten
-/// minutes apart.
+/// minutes apart. The end that opens it keeps a copy of each file it
+/// writes, so it marks that one has answered here, which turns the
+/// stricter close on for this machine ([`Folders::keeps_copies`]); one
+/// that can't mark it serves as it is, and the close stays off.
 fn open_dialled(
     here: Here,
     realm: String,
     awaited: (std::time::Duration, std::time::Duration),
 ) -> io::Result<(Folders, Realm, Places)> {
     let given = here.machine.clone();
-    open_as(here, realm, |state, realm| {
+    let opened = open_as(here, realm, |state, realm| {
         node_awaited(
             awaited,
             || place::joined_realm(state, realm),
@@ -5036,7 +5039,14 @@ fn open_dialled(
                 None => place::recorded_machine(state),
             },
         )
-    })
+    })?;
+    if let Err(error) = opened.0.keeps_copies() {
+        tell!(
+            "couldn't mark that an answering end of a build that keeps copies has \
+             answered here, so the stricter close stays off: {error}"
+        );
+    }
+    Ok(opened)
 }
 
 /// Waits `within` for this machine's node on a dialled link's behalf,

@@ -42,6 +42,7 @@ use crate::store::tidy::{KEPT, stamped};
 
 mod copies;
 mod puts;
+pub(super) mod strict;
 
 /// The most messages kept as refused, the last judged: one judged
 /// before them is judged again when next asked for. A test's build
