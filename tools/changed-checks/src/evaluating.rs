@@ -95,6 +95,8 @@ pub fn evaluated(
     // on the person's own machine (`checks::at_once` says why).
     let at_once = checks::at_once_here(env::var_os(HERE).is_some());
     let shared = SHARED.with_borrow(Clone::clone);
+    // A stand-in for the red: each side has half the workers.
+    let at_once = shared.as_ref().map_or(at_once, |_| (at_once / 2).max(1));
     let shared = shared.as_ref().map(|(slots, first)| (&**slots, *first));
     evaluated_sharing(flake, system, names, evaluation, (at_once, shared))
 }

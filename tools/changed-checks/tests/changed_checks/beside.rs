@@ -611,3 +611,41 @@ fn a_base_whose_chunk_fails_begins_no_further_chunk_that_waited_for_a_place() {
         "the run didn't fail with its base's own failure: {said}"
     );
 }
+
+// What going side by side saves is a side's idle places: a tree goes
+// at the builder's whole width while its base waits on another run's
+// lock, or has few chunks left. Every case gave the two sides as many
+// chunks each, and held only that together they stayed within what one
+// evaluation takes, which a half share for each side meets as well:
+// the tree was then back to half the builder for as long as its base
+// waited. A base of one chunk leaves a tree of ten the rest.
+#[test]
+fn a_side_with_few_chunks_leaves_the_other_more_than_half_the_places() {
+    let stand_in = StandIn::new("base-leaves-places");
+    stand_in.checks("base", ONE_CHUNK[0]);
+    stand_in.checks("working", &many(400, "-moved"));
+    fs::write(stand_in.path("counted"), "").expect("written");
+    let told = on_a_builder(&stand_in, 64, 384);
+
+    let asked = ["--system", "x86_64-linux", "--name-only"];
+    let ran = bounded(&stand_in, &asked, &as_told(&told));
+
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    let under_way = fs::read_to_string(stand_in.path("under-way")).expect("counted");
+    let counted: Vec<usize> = under_way
+        .lines()
+        .map(|line| line.trim().parse().expect("a count"))
+        .collect();
+    // Half of the eight places and the base's one chunk are five under
+    // way at the most. Ten chunks that each take a third of a second
+    // meet in more wherever there is room, on a host under any load.
+    assert!(
+        counted.len() == 11 && counted.iter().any(|at_once| *at_once > 5),
+        "a tree of ten chunks beside a base of one had no more under way than half the \
+         builder's eight places and the base's chunk: {counted:?}"
+    );
+    assert!(
+        counted.iter().all(|at_once| *at_once <= 8),
+        "the two sides had more under way than the eight one evaluation takes: {counted:?}"
+    );
+}
