@@ -572,41 +572,80 @@ QtObject {
                 footed({ takes: "Take It Back" }),
                 [["Tab", "picks a line"], [":take", "take it back"]]);
 
-            // Ctrl+] follows a thread to the cell the void began for it, else to whoever it
-            // gave the line to, where either is still here; a cell named may have ended,
-            // and the void says nothing of that (8GYNJ6 [d7c2c7b0]).
+            // Ctrl+] follows a thread to the cell the void began for it, else to whoever has
+            // the line now, where either is a session Go To reaches, named by its own title;
+            // a cell named may have ended, and the void says nothing of that (8GYNJ6
+            // [d7c2c7b0]).
             const began = (cell, who) => ({ line: "2026-11-13 20:30", event: "spawned", cell,
                 who, at: "20:35" });
             const spawning = threadEvents.concat([began("t1he7s", "Tern's fix"),
                 began("FXLDGN", "Delta deploy"),
                 { line: "2026-11-13 20:29", event: "spawned", cell: "OTHER1", who: "Other" }]);
-            const hereAre = addresses => address => addresses.includes(address);
+            // Go To's reach as Agents answers it: the title of a session here, else nothing.
+            const titles = { T1HE7S: "Tern", FXLDGN: "Delta Deploy", WCJQSG: "Orchestration",
+                OTHER1: "Other", A1: "Alpha", B1: "Beta" };
+            const hereAre = addresses => address => (addresses.includes(address)
+                ? titles[address] : null);
             Expect.same("it goes to the newest cell begun for the line that's still here",
                 [Thread.followed("2026-11-13 20:30", spawning,
                     hereAre(["T1HE7S", "FXLDGN", "WCJQSG", "OTHER1"])),
                 Thread.followed("2026-11-13 20:30", spawning, hereAre(["T1HE7S", "WCJQSG"]))],
-                [{ address: "FXLDGN", who: "Delta deploy" },
-                    { address: "T1HE7S", who: "Tern's fix" }]);
-            Expect.same("with none begun, or none still here, it goes to whoever has the line",
+                [{ address: "FXLDGN", who: "Delta Deploy" },
+                    { address: "T1HE7S", who: "Tern" }]);
+            // A line as the void wrote one on 4 December, word for word.
+            const wroteBegun = { line: "2026-12-04 16:34", event: "spawned", cell: "FXLDGN",
+                who: "Delta deploy", at: "16:15", by: "WCJQSG",
+                note: "backfilled from the owner's reply" };
+            Expect.same("a cell is followed as the void writes its beginning",
+                Thread.followed("2026-12-04 16:34", [wroteBegun], hereAre(["FXLDGN"])),
+                { address: "FXLDGN", who: "Delta Deploy" });
+            // Who has the line now, as the thread says it: the last routing, taking up or
+            // reply names them, and nobody has it once it's let go or taken back.
+            const onLine = (event, owner) => ({ line: "2026-11-13 20:30", event, owner,
+                who: "Somebody" });
+            const holding = events => [
+                Thread.followed("2026-11-13 20:30", events, hereAre(["A1"])),
+                Thread.followed("2026-11-13 20:30", events, hereAre(["A1", "B1"]))];
+            const alpha = { address: "A1", who: "Alpha" };
+            const beta = { address: "B1", who: "Beta" };
+            Expect.same("with none begun still here, it goes to whoever has the line now",
+                [holding([onLine("routed", "a1")]),
+                    holding([onLine("routed", "A1"), onLine("routed", "B1")]),
+                    holding([onLine("routed", "A1"), onLine("taken", "B1")]),
+                    holding([onLine("routed", "A1"), onLine("replied", "B1")]),
+                    holding([onLine("routed", "A1"), onLine("answered", "B1")]),
+                    holding([onLine("routed", "A1"), onLine("let-go", "A1")]),
+                    holding([onLine("routed", "A1"), onLine("undone")]),
+                    holding([onLine("routed", "A1"), onLine("routed")]),
+                    holding([onLine("let-go", "A1"), onLine("routed", "B1")])],
+                [[alpha, alpha], [null, beta], [null, beta], [null, beta], [alpha, alpha],
+                    [null, null], [null, null], [null, null], [null, beta]]);
+            Expect.same("a line let go since is followed only to a cell begun from it",
                 [Thread.followed("2026-11-13 20:30", threadEvents, hereAre(["WCJQSG"])),
-                    Thread.followed("2026-11-13 20:30", spawning, hereAre(["WCJQSG"]))],
-                [0, 1].map(() => ({ address: "WCJQSG", who: "Your orchestrator" })));
-            Expect.same("and with nobody here, or no line, it goes nowhere",
+                    Thread.followed("2026-11-13 20:30", spawning, hereAre(["WCJQSG", "T1HE7S"]))],
+                [null, { address: "T1HE7S", who: "Tern" }]);
+            Expect.same("a cell begun is followed before whoever has the line",
+                Thread.followed("2026-11-13 20:30", [onLine("routed", "A1"),
+                    began("FXLDGN", "Delta deploy"), onLine("taken", "A1")],
+                    hereAre(["A1", "FXLDGN"])),
+                { address: "FXLDGN", who: "Delta Deploy" });
+            Expect.same("and where Go To can't go, or there's no line, it goes nowhere",
                 [Thread.followed("2026-11-13 20:30", spawning, hereAre(["OTHER1"])),
+                    Thread.followed("2026-11-13 20:30", [onLine("routed", "A1")], () => ""),
                     Thread.followed("", spawning.concat([{ line: "", event: "routed",
                         owner: "WCJQSG", who: "Your orchestrator" }]), hereAre(["WCJQSG"])),
                     Thread.followed("2026-11-13 20:30", null, hereAre(["WCJQSG"])),
                     Thread.followed("2026-11-13 20:30", [began("", "Nobody"),
                         { line: "2026-11-13 20:30", event: "spawned", who: "Nobody" }],
-                        () => true)],
-                [null, null, null, null]);
+                        () => "Anyone")],
+                [null, null, null, null, null]);
             // Each asking walks every session, so it's asked once an address however often
             // the line was routed, and with no thread nothing is read at all (0AC8C136
             // [804bd9fc]).
             const askedOf = [];
             const counting = address => {
                 askedOf.push(address);
-                return address === "WCJQSG";
+                return address === "WCJQSG" ? "Orchestration" : null;
             };
             const rerouted = [0, 1, 2].map(() => threadEvents[0])
                 .concat([began("T1HE7S", "Tern's fix"), began("t1he7s", "Tern's fix")]);

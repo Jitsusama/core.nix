@@ -173,32 +173,50 @@ function followKeys(follows, typing, words) {
 }
 
 // Where Ctrl+] goes from the thread `key`, as Vim follows a tag (QueryKeys.js's follow):
-// to the cell the void began for the line, as its newest `spawned` event names it, where
-// that cell is still here; else to whoever the void gave the line to, its newest `routed`
-// event's owner, where that one is; else nowhere. A cell named may have ended since, and
-// the void writes no line saying so, so `here` says whether the launcher can go to an
-// address (Agents' heldAt), as its Go To asks (8GYNJ6 [d7c2c7b0]). With no thread, `key`
-// "", nothing is read; with one, `here` is asked once an address, since each asking walks
-// every session, however often the line was routed (0AC8C136 [804bd9fc]). Gives
-// `{ address, who }`, or null.
-function followed(key, events, here) {
+// to the cell the void began for the line, as its newest `spawned` event naming one still
+// here says; else to whoever has the line now, where they're here; else nowhere. A cell
+// named may have ended since, and the void writes no line saying so (8GYNJ6 [d7c2c7b0]).
+// `reach` gives the name Go To would go to an address by, the session's own title, or null
+// where it can't (the void, or nobody here), so the foot names where the key truly goes
+// and never the void's words for it. With no thread, `key` "", nothing is read; with one,
+// `reach` is asked once an address, since each asking walks every session, however often
+// the line was routed (0AC8C136 [804bd9fc]). Gives `{ address, who }`, or null.
+function followed(key, events, reach) {
     if (key === "") {
         return null;
     }
     const own = (events ?? []).filter(event => event.line === key);
     const asked = {};
-    const isHere = address => {
-        if (!Object.keys(asked).includes(address)) {
-            asked[address] = here(address) === true;
+    const at = address => {
+        if (address === "") {
+            return null;
         }
-        return asked[address];
+        if (!Object.keys(asked).includes(address)) {
+            asked[address] = String(reach(address) ?? "");
+        }
+        return asked[address] === "" ? null : { address, who: asked[address] };
     };
-    const named = (kind, field) => own.filter(event => event.event === kind)
-        .map(event => ({ address: String(event[field] ?? "").toUpperCase(),
-            who: String(event.who ?? "") }))
-        .filter(one => one.address !== "" && isHere(one.address));
-    const newest = list => list.reduce((_, one) => one, null);
-    return newest(named("spawned", "cell")) ?? newest(named("routed", "owner"));
+    const cells = own.filter(event => event.event === "spawned")
+        .map(event => at(addressOf(event.cell))).filter(one => one !== null);
+    return cells.reduce((_, one) => one, null) ?? at(holderOf(own));
+}
+
+// An address as an event names one, in capitals, as Sessions keeps them; "" for none.
+function addressOf(named) {
+    return String(named ?? "").toUpperCase();
+}
+
+// The address of whoever has a line now among its events in the order written, as heldBy
+// names them: its last routing's, taking up's or reply's owner, or none once it was let go
+// or taken back, or where the last of those names no owner.
+const ENDING = ["let-go", "undone"];
+function holderOf(own) {
+    return own.reduce((holder, event) => {
+        if (ENDING.includes(event.event)) {
+            return "";
+        }
+        return HOLDING.includes(event.event) ? addressOf(event.owner) : holder;
+    }, "");
 }
 
 // The line j and k pick, `count` down from `picked` or up where it's less than

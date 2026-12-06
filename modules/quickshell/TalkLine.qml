@@ -427,25 +427,44 @@ Scope {
     }
 
     // Where Ctrl+] goes from the open thread, `{ address, who }`: the cell the void began
-    // for its line, else whoever it gave the line to, where either is still here to go to,
-    // as Agents' Go To finds one; else null, and the foot offers no Ctrl+] (TalkThread.js's
+    // for its line, else whoever has the line now, where either is a session Go To can go
+    // to, named by its own title; else null, and the foot offers no Ctrl+] (TalkThread.js's
     // followed). Joel: "things that spawn from the void that i can track and then dive
-    // into" (2026-12-05 16:11). With no thread open it reads nothing else, so a session
-    // starting or parking remakes nothing here (0AC8C136 [804bd9fc]).
-    readonly property var follows: thread === null ? null : Thread.followed(thread.key, events,
-        address => (root.agents()?.heldAt(address) ?? null) !== null)
+    // into" (2026-12-05 16:11). With the line down, no thread open, or the launcher up,
+    // which Go To would refuse, it reads nothing else, so a session starting or parking
+    // remakes nothing here (0AC8C136 [804bd9fc]).
+    readonly property var follows: !root.up || root.thread === null || root.launcher.open
+        || root.launcher.opening ? null
+        : Thread.followed(root.thread.key, root.events, address => root.reachable(address))
+
+    // The title Go To goes to `address` by, as Agents' goToFor asks (TalkTo.goesTo): never
+    // the void, which has no window to go to, and only a session running or parked; else
+    // null.
+    function reachable(address) {
+        const agents = root.agents() ?? null;
+        if (agents === null || agents.isVoid(address))
+            return null;
+        const session = agents.heldAt(address);
+        return session === null ? null : String(session.title || address);
+    }
 
     // Ctrl+] in the thread: the line is put away, its words kept, and Agents goes to the cell
     // as its Go To does (goToFor), raising its window or opening one on it, woken first where
     // it's parked; one gone since is said as a Go To's is (Launcher.qml's toldGone). Asked
-    // of Agents rather than goToCell, whose journal line counts asks from outside.
+    // of Agents rather than goToCell, whose journal line counts asks from outside. The line
+    // goes first, since every Go To's telling waits while it's up (Launcher.qml's inUse).
     function goFollowed() {
         const address = follows.address;
-        // Only the address, a session's that is here, since the void's words are outside's.
-        console.info(`talk line: went from a thread to ${address}`);
         putAway();
-        if ((root.agents()?.goToFor(address) ?? null) === null)
-            launcher.toldGone();
+        const going = root.agents()?.goToFor(address) ?? null;
+        // Only the address, a session's that was here, since the void's words are outside's;
+        // said once it's known whether it went, so the line counts arrivals alone.
+        if (going?.went === true)
+            console.info(`talk line: went from a thread to ${address}`);
+        else
+            console.info(`talk line: couldn't go from a thread to ${address}`);
+        if (going === null)
+            root.launcher.toldGone();
     }
 
     // :take, while the void can undo what it did with the line.
@@ -785,8 +804,7 @@ Scope {
                     keys: Thread.footKeys({ listed: root.talks.length > 0,
                         opens: Thread.opening(root.picked, root.talks, root.opened) !== 0,
                         threadOpen: root.thread !== null, typing: prompt.mode === "insert",
-                        follows: root.follows === null ? ""
-                            : root.follows.who || root.follows.address,
+                        follows: root.follows?.who ?? "",
                         takes: (root.talk?.undo ?? "") !== "" ? root.takes : "" }, root.said)
                 }
             }
