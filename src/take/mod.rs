@@ -183,6 +183,12 @@ pub struct Take {
     pub kind: Kind,
     /// Its store path.
     pub path: PathBuf,
+    /// Whether whoever asked it asked for the build to go onward: once
+    /// the machine that takes it proves it, its node asks the rooms
+    /// beside it to take it too ([`passed`]). A take that doesn't say
+    /// so is of the one machine.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub onward: bool,
 }
 
 /// How a take ended, as a machine's `taken` fact says it.
@@ -280,7 +286,8 @@ pub struct Given {
     pub taking: Arc<tokio::sync::Notify>,
     /// Told the build this node's own health proved, which the node
     /// then passes on to the rooms beside it ([`passed`]). A trial's
-    /// end tells it nothing ([`passed::proved`]), so none is passed.
+    /// end tells it only of a build whose take asked for it to go
+    /// onward ([`passed::proved`]), so no other is passed.
     pub proved: passed::Proved,
 }
 
@@ -543,7 +550,8 @@ async fn mycelium(given: &Given, take: &Take, passed: bool) -> Result<Value, Str
         .as_millisecond()
         .saturating_sub(silent);
     let linked = (given.linked)(since);
-    pointed::point(&given.links, &take.path, ran.as_deref(), linked).map_err(|error| {
+    let marks = (linked, take.onward);
+    pointed::point(&given.links, &take.path, ran.as_deref(), marks).map_err(|error| {
         // Nothing was taken, so nix holds what it held before.
         were.put_back(&given.links);
         format!(

@@ -94,7 +94,7 @@ fn a_link_let_go_is_said_though_what_nix_held_cant_be_removed_with_it() {
 fn a_build_on_trial_is_let_go_with_its_trial_for_its_units_newer_build() {
     let (tern, path, own) = told_its_own(Some("1000\n"), Some("2000\n"));
     let trial = tern.build("ooo-mycelium", true);
-    pointed::point(&tern.given.links, &trial, None, true).expect("its link is pointed");
+    pointed::point(&tern.given.links, &trial, None, (true, false)).expect("its link is pointed");
     pointed::count(&tern.given.links).expect("its start is counted");
     // What says the build before stands unproved goes with them, and
     // so does the word its take asked a passing with: the next build

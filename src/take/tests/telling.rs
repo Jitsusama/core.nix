@@ -10,6 +10,7 @@ fn harness_at(path: &str) -> Take {
     Take {
         kind: Kind::Harness,
         path: path.into(),
+        onward: false,
     }
 }
 
@@ -220,6 +221,7 @@ async fn what_nix_says_of_its_cache_crosses_without_the_caches_secrets() {
     let take = Take {
         kind: Kind::Harness,
         path: path.clone(),
+        onward: false,
     };
     assert_eq!(
         here(&tern.given, &take).await,

@@ -19,7 +19,7 @@ fn tried_again(name: &str) -> (Stood, PathBuf, pointed::Was) {
     let path = tern.build(name, true);
     std::os::unix::fs::symlink(&path, tern.links().join(pointed::LINK)).expect("its link");
     std::os::unix::fs::symlink(&path, tern.links().join(pointed::TAKEN)).expect("held by nix");
-    pointed::point(&tern.given.links, &path, None, false).expect("its link is pointed");
+    pointed::point(&tern.given.links, &path, None, (false, false)).expect("its link is pointed");
     tern.given.runs = path.join("bin/mycelium");
     let Started::Proving(was) = started::started(&tern.given) else {
         panic!("its start tries it again");
@@ -64,6 +64,7 @@ async fn a_build_that_stands_unproved_is_tried_again_whatever_was_taken_since() 
     let harness = Take {
         kind: Kind::Harness,
         path: tern.path("xxx-harness"),
+        onward: false,
     };
     keep(&tern.given.kept, &Taken::now(&harness, TOOK, None));
 
@@ -201,7 +202,8 @@ async fn a_build_tried_again_that_fails_is_left_as_taken_and_held_by_nix_still()
     let mut tern = stood();
     let path = tern.build("qqq-mycelium", true);
     std::os::unix::fs::symlink(&path, tern.links().join(pointed::TAKEN)).expect("held by nix");
-    pointed::point(&tern.given.links, &path, Some(&path), false).expect("its link is pointed");
+    pointed::point(&tern.given.links, &path, Some(&path), (false, false))
+        .expect("its link is pointed");
     tern.given.runs = path.join("bin/mycelium");
     let Started::Proving(was) = started::started(&tern.given) else {
         panic!("its first start proves it");

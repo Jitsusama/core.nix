@@ -429,8 +429,9 @@ async fn take_clients<S: Store>(
     shared.builds.taking.notify_one();
     // A build this node is told it proved is passed on from here,
     // for no longer than clients are taken: a node asked to stop
-    // lets go of both, so it asks no room after. No proof tells it
-    // of one ([`crate::take::passed::proved`]).
+    // lets go of both, so it asks no room after. A proof tells it
+    // only of a build whose take asked for it to go onward
+    // ([`crate::take::passed::proved`]).
     let mut passing = JoinSet::new();
     passing.spawn(pass_on(shared.clone()));
     loop {
@@ -468,8 +469,8 @@ async fn take_clients<S: Store>(
 /// each and for how long is [`crate::take::passed`]'s to say. A node
 /// told of none waits here for as long as it takes clients
 /// ([`take_clients`]), which holds this and lets it go as the node
-/// stops, as each does now: a trial's end tells a node nothing
-/// ([`crate::take::passed::proved`]).
+/// stops: a trial's end tells a node only of a build whose take asked
+/// for it to go onward ([`crate::take::passed::proved`]).
 async fn pass_on<S: Store>(shared: Shared<S>) {
     let take = shared.builds.proved.told().await;
     let moved = shared.said.machines.subscribe();
@@ -9771,7 +9772,8 @@ impl<S: Store> Shared<S> {
         // A take a link's end hands on names this machine, and the
         // end judged who asked it. Whatever names another is a
         // process's word at this socket, `from` among it.
-        let refused = self.refuses_a_take_of(machine);
+        let refused = crate::take::passed::no_harness_onward(&take)
+            .or_else(|| self.refuses_a_take_of(machine));
         // A room beside this one passed it on, as the end of its
         // link heard it say: a word a process here may write too,
         // which only has less taken.
@@ -18374,8 +18376,9 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
             path,
             from,
             passed,
+            onward,
         }) => {
-            let take = crate::take::Take { kind, path };
+            let take = crate::take::Take { kind, path, onward };
             shared
                 .take_build(&machine, take, (from, passed))
                 .await
@@ -35745,14 +35748,15 @@ exec sleep 30 >/dev/null 2>&1
             path: path.to_owned(),
             from: None,
             passed: false,
+            onward: false,
         }
     }
 
     /// Tells the node that takes builds with `builds` that its own
-    /// health proved `take`. It is told by this test's own hand: a
-    /// trial's end tells a node nothing
-    /// ([`crate::take::passed::proved`]), so what these tests hold is
-    /// what a node told of a proof does, and no node is told one.
+    /// health proved `take`. It is told by this test's own hand, as
+    /// a trial's end tells a node of a build whose take asked for it
+    /// to go onward ([`crate::take::passed::proved`]): what these
+    /// tests hold is what a node told of a proof does.
     fn proved(builds: &crate::take::Given, take: &crate::take::Take) {
         builds.proved.tell(take.clone());
     }
@@ -35772,6 +35776,7 @@ exec sleep 30 >/dev/null 2>&1
         let take = crate::take::Take {
             kind: crate::take::Kind::Mycelium,
             path: socket.with_file_name("store").join(store_entry("mycelium")),
+            onward: false,
         };
         proved(&builds, &take);
         let asked = async {
@@ -35888,6 +35893,7 @@ exec sleep 30 >/dev/null 2>&1
             path: socket.with_file_name("store").join(store_entry("mycelium")),
             from: None,
             passed: false,
+            onward: false,
         };
         assert_eq!(
             ask(socket.clone(), asked).await,
@@ -35904,6 +35910,7 @@ exec sleep 30 >/dev/null 2>&1
         let take = crate::take::Take {
             kind: crate::take::Kind::Mycelium,
             path: socket.with_file_name("store").join(store_entry("proved")),
+            onward: false,
         };
         proved(&builds, &take);
         let first = async {
@@ -35958,6 +35965,7 @@ exec sleep 30 >/dev/null 2>&1
         let take = crate::take::Take {
             kind: crate::take::Kind::Mycelium,
             path: dir.path().join("store").join(store_entry("mycelium")),
+            onward: false,
         };
         assert_eq!(
             never_left(&shared, "tern", &take).await.as_deref(),
@@ -35984,6 +35992,7 @@ exec sleep 30 >/dev/null 2>&1
         let take = crate::take::Take {
             kind: crate::take::Kind::Mycelium,
             path: dir.path().join("store").join(store_entry("mycelium")),
+            onward: false,
         };
         shared.asks.taking_no_ask_as("wren");
         assert_eq!(
@@ -36080,6 +36089,7 @@ exec sleep 30 >/dev/null 2>&1
         let take = crate::take::Take {
             kind: crate::take::Kind::Mycelium,
             path: dir.path().join("store").join(store_entry("mycelium")),
+            onward: false,
         };
         let _passing = passing_on(&shared);
         proved(&shared.builds, &take);
@@ -36133,6 +36143,7 @@ exec sleep 30 >/dev/null 2>&1
         let take = crate::take::Take {
             kind: crate::take::Kind::Mycelium,
             path: dir.path().join("store").join(store_entry("mycelium")),
+            onward: false,
         };
         let fact = |ended: &str, at: &str| {
             json!({"kind": "mycelium", "path": take.path, "ended": ended,
@@ -36227,6 +36238,7 @@ exec sleep 30 >/dev/null 2>&1
             let take = crate::take::Take {
                 kind: crate::take::Kind::Mycelium,
                 path: dir.path().join("store").join(store_entry("mycelium")),
+                onward: false,
             };
             let socket = bind(&dir.path().join("node").join("work.sock")).expect("it binds");
             let mut taking = tokio::spawn(take_clients(
@@ -36297,6 +36309,7 @@ exec sleep 30 >/dev/null 2>&1
         let take = crate::take::Take {
             kind: crate::take::Kind::Mycelium,
             path: dir.path().join("store").join(store_entry("mycelium")),
+            onward: false,
         };
         let _passing = passing_on(&shared);
         proved(&shared.builds, &take);
@@ -36327,6 +36340,7 @@ exec sleep 30 >/dev/null 2>&1
         let take = crate::take::Take {
             kind: crate::take::Kind::Mycelium,
             path: dir.path().join("store").join(store_entry("mycelium")),
+            onward: false,
         };
         let _passing = passing_on(&shared);
         proved(&shared.builds, &take);
@@ -36393,6 +36407,7 @@ exec sleep 30 >/dev/null 2>&1
             path: build.clone(),
             from: None,
             passed: false,
+            onward: false,
         };
         assert_eq!(
             ask(near_socket.clone(), take_of("wren")).await,
@@ -36429,6 +36444,7 @@ exec sleep 30 >/dev/null 2>&1
         let take = crate::take::Take {
             kind: crate::take::Kind::Mycelium,
             path: dir.path().join("store").join(store_entry("mycelium")),
+            onward: false,
         };
         let _passing = passing_on(&shared);
         proved(&shared.builds, &take);
@@ -36476,6 +36492,7 @@ exec sleep 30 >/dev/null 2>&1
             path: path.clone(),
             from: from.map(str::to_owned),
             passed: false,
+            onward: false,
         };
         assert_eq!(
             ask(socket.clone(), take_of("tern", Some("kestrel"))).await,
@@ -36489,13 +36506,10 @@ exec sleep 30 >/dev/null 2>&1
         );
         // A take of skiff itself is its own node's to answer: one
         // spelled as no store path is refused as that.
-        let itself = Request::Take {
-            machine: "skiff".to_owned(),
-            kind: crate::take::Kind::Mycelium,
-            path: PathBuf::from("/tmp/no-store-path"),
-            from: None,
-            passed: false,
-        };
+        let mut itself = take_of("skiff", None);
+        if let Request::Take { path, .. } = &mut itself {
+            *path = PathBuf::from("/tmp/no-store-path");
+        }
         let refused = ask(socket.clone(), itself)
             .await
             .expect_err("no store path is taken");
@@ -36608,6 +36622,7 @@ exec sleep 30 >/dev/null 2>&1
         let take = crate::take::Take {
             kind: crate::take::Kind::Mycelium,
             path: socket.with_file_name("store").join(store_entry("mycelium")),
+            onward: false,
         };
         proved(&builds, &take);
         let said = said_opening("take passed on no further: ").await;
@@ -36638,6 +36653,7 @@ exec sleep 30 >/dev/null 2>&1
         let take = crate::take::Take {
             kind: crate::take::Kind::Mycelium,
             path: dir.path().join("store").join(store_entry("mycelium")),
+            onward: false,
         };
         let _passing = passing_on(&shared);
         proved(&shared.builds, &take);
@@ -36745,6 +36761,7 @@ exec sleep 30 >/dev/null 2>&1
                 path: path.into(),
                 from: None,
                 passed: false,
+                onward: false,
             };
             assert_eq!(
                 ask(near_socket.clone(), asked).await,
@@ -37088,6 +37105,7 @@ exec sleep 30 >/dev/null 2>&1
         let take = crate::take::Take {
             kind: crate::take::Kind::Mycelium,
             path: build.clone(),
+            onward: false,
         };
 
         let asked = take_of_kestrel(take.kind, &build);

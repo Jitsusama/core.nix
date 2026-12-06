@@ -430,9 +430,12 @@ fn one(
         let why = format!("it is asked again {wait} minutes after its last ask");
         return nothing(why, true);
     }
+    // A record asks for no passing: each machine that follows it asks
+    // its own node, so the build is taken by the one machine.
     let take = Take {
         kind: record.kind,
         path: record.path.clone(),
+        onward: false,
     };
     let now = jiff::Timestamp::from_second(given.now.as_second()).unwrap_or(given.now);
     // Kept before the node is asked: an ask that can't be kept would be

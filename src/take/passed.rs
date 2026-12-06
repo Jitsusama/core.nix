@@ -7,11 +7,15 @@
 //! that it reaches to take the same build ([`whom`], [`on`]), as any
 //! take is asked ([`super::asked`]).
 //!
-//! A build goes onward only where its take asked for that, and a take
-//! has no word to ask it with. So a node that proves a build
-//! ([`super::started::settle`]) is told nothing of it, says in its log
-//! that the build stays and why ([`proved`]), and asks no room: what
-//! follows is what a node told of a proof does, and none is told.
+//! A build goes onward only where its take asked for that, with the
+//! word `onward` ([`Take::onward`]), which is kept beside the link
+//! across the restart the take ends in ([`super::pointed`]). So a node
+//! that proves a build ([`super::started::settle`]) is told of it only
+//! where its take said the word, and is told the take as it was said,
+//! so each room it asks is asked a take that goes onward too. Of any
+//! other it says in its log that the build stays and why ([`proved`]),
+//! and asks no room. A harness goes onward to no machine
+//! ([`no_harness_onward`]).
 //!
 //! Who passed a build on decides nothing where it is heard, but for a
 //! build of the very revision the room runs (below). The room
@@ -106,7 +110,8 @@ pub struct Unasked(pub String);
 
 /// What a node hears of the build its own health proved: told once,
 /// and heard by whoever asks after, however late. A proof's end
-/// tells none ([`proved`]), so a node hears of no build.
+/// tells it only of a build whose take asked for it to go onward
+/// ([`proved`]), so a node hears of no other.
 #[derive(Clone)]
 pub struct Proved(Arc<watch::Sender<Option<Take>>>);
 
@@ -123,7 +128,8 @@ impl Proved {
     }
 
     /// The take this node's own health proved, once it is told one:
-    /// a node that is told none, as each is now, waits here for good.
+    /// a node that is told none, as one whose take asked for no
+    /// passing, waits here for good.
     pub async fn told(&self) -> Take {
         let mut told = self.0.subscribe();
         loop {
@@ -141,24 +147,40 @@ impl Proved {
 const UNASKED: &str =
     "its take asked for no passing, and a build goes onward only where its take asks";
 
-/// Says in the log of the node that takes builds with `given` that
-/// `take`, which its own health proved, is passed to no room, and why:
-/// the mark beside its link holds the build to this room ([`alone`]),
-/// or its take asked for no passing ([`UNASKED`]). The mark is read
-/// now, as the proof ends: one laid while the build was on trial is
-/// the reason said.
+/// Tells the node that takes builds with `given` that its own health
+/// proved `take`, where the take asked for the build to go onward and
+/// no mark holds it to this room; or says in its log that the build is
+/// passed to no room, and why: the mark beside its link holds it
+/// ([`alone`]), or its take asked for no passing ([`UNASKED`]). The
+/// mark is read now, as the proof ends: one laid while the build was
+/// on trial is the reason said, and holds a build whatever its take
+/// asked.
 ///
 /// A proof told its node of itself, and the node passed the build on,
 /// so one room's take went on to every room in its reach, whoever asked
 /// it and whatever they meant by it. A take that says nothing of a
-/// passing is a take of the one machine, so a proof tells its node
-/// nothing ([`Proved::tell`]), and a take has no word that asks more.
-/// Whatever comes to tell a node of a proof tells it here, and only
-/// where no mark stands: the mark holds a build whatever its take
-/// asked.
+/// passing is a take of the one machine, so its proof tells its node
+/// nothing. The node is told the take as it was said, the word with
+/// it, so the rooms it asks pass the build on as this one does.
 pub fn proved(given: &Given, take: &Take) {
-    let why = alone(&given.links).unwrap_or_else(|| UNASKED.to_owned());
+    let why = match alone(&given.links) {
+        Some(held) => held,
+        None if take.onward => return given.proved.tell(take.clone()),
+        None => UNASKED.to_owned(),
+    };
     said!("{}", no_further(take, &why));
+}
+
+/// Why `take` is refused where it asks for a harness to go onward: a
+/// harness is proved by nothing a node can tell, so no room passes one
+/// on, and a take of the one machine isn't what was asked.
+#[must_use]
+pub fn no_harness_onward(take: &Take) -> Option<String> {
+    (take.onward && take.kind == Kind::Harness).then(|| {
+        "a harness goes onward to no machine: a room passes on only a build of mycelium, \
+         which its own health proves, so ask each machine to take this one"
+            .to_owned()
+    })
 }
 
 /// Why the mark beside the link in `links` holds a proved build to its

@@ -457,6 +457,12 @@ pub enum Frame {
         /// this never says so.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         passed: bool,
+        /// Whether whoever asked it asked for the build to go onward,
+        /// from the other end's machine to the rooms beside it once it
+        /// proves it there; written only where they did, so an end
+        /// older than the word reads the take it always read.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        onward: bool,
     },
     /// Carry a quest's sessions off the other end's machine, as the
     /// person asked on this one.
@@ -5093,9 +5099,13 @@ impl<S: Store> End<S> {
         // own where its node dialled the link, and the asking room's
         // where that room dialled, whose dial says this end's lines
         // on (our council 000130, F3).
-        if let Frame::Take { path, .. } = take {
+        if let Frame::Take { path, onward, .. } = take {
             let path = path.clone();
-            let take = crate::take::Take { kind, path };
+            let take = crate::take::Take {
+                kind,
+                path,
+                onward: *onward,
+            };
             said!("{}", handed((room, here), &take, Some(said)));
         }
         Some(Refused::Answered(Box::new(Frame::Started {
@@ -8598,6 +8608,7 @@ impl<S: Store> End<S> {
             kind: take.kind,
             path: take.path,
             passed,
+            onward: take.onward,
         }
     }
 
@@ -8613,7 +8624,11 @@ impl<S: Store> End<S> {
                 kind,
                 path,
                 passed,
-            } => self.take_build(ask, &from, crate::take::Take { kind, path }, passed),
+                onward,
+            } => {
+                let take = crate::take::Take { kind, path, onward };
+                self.take_build(ask, &from, take, passed);
+            }
             _ => {}
         }
     }
@@ -12474,6 +12489,7 @@ mod tests {
                 kind: crate::take::Kind::Harness,
                 path: PathBuf::from("/nix/store/harness"),
                 passed: false,
+                onward: false,
             },
             Frame::End {
                 ask: 4,
@@ -20480,6 +20496,7 @@ mod tests {
             let take = crate::take::Take {
                 kind,
                 path: "/nix/store/abc-build".into(),
+                onward: false,
             };
             let between = ("kestrel".to_owned(), "tern".to_owned());
             starts::take(node.to_owned(), between, take, false)
@@ -20792,6 +20809,7 @@ mod tests {
             kind: crate::take::Kind::Mycelium,
             path: path.into(),
             passed: false,
+            onward: false,
         }
     }
 
@@ -20884,6 +20902,7 @@ mod tests {
                 path: a_build().into(),
                 from: Some("tern".to_owned()),
                 passed: false,
+                onward: false,
             }),
             "its node is asked to take it, on this machine, and told which machine asked"
         );
@@ -20974,6 +20993,7 @@ mod tests {
             Asked::Take(crate::take::Take {
                 kind: crate::take::Kind::Harness,
                 path: "/nix/store/abc-harness".into(),
+                onward: false,
             })
         };
         assert_eq!(cannot_carry(&take(), &realm("kestrel").hello()), None);
@@ -35922,6 +35942,7 @@ mod tests {
             kind: crate::take::Kind::Harness,
             path: PathBuf::from("/nix/store/none"),
             passed: false,
+            onward: false,
         });
         asks
     }
@@ -36178,6 +36199,7 @@ mod tests {
             kind,
             path: a_build().into(),
             passed: true,
+            onward: false,
         };
         a_room_asked_to_take(membership, shaped, declaring, take).await
     }
@@ -36220,6 +36242,7 @@ mod tests {
             path: a_build().into(),
             from: Some("tern".to_owned()),
             passed: true,
+            onward: false,
         });
         let tern = ("tern", Mycelium);
 
@@ -39322,6 +39345,7 @@ mod tests {
         let take = || crate::take::Take {
             kind: crate::take::Kind::Mycelium,
             path: a_build().into(),
+            onward: false,
         };
         let takes = |frame: &Frame| matches!(frame, Frame::Take { .. });
         // The word as the frame writes it, which is what crosses.
@@ -40058,6 +40082,7 @@ mod tests {
             kind: crate::take::Kind::Harness,
             path: PathBuf::from("/nix/store/none"),
             passed: false,
+            onward: false,
         });
         says(&mut far_writing, &frames).await;
         let last = |frame: &Frame| matches!(frame, Frame::Started { ask: 7, .. });
