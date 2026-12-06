@@ -352,6 +352,28 @@ mod tests {
         let _ = fs::remove_dir_all(root);
     }
 
+    // Asking whether a way stands takes its file's lock where nobody
+    // holds it. A lock is the open file's, so a run forked in that
+    // moment holds a copy of it until it execs: an ask that let go only
+    // by closing would leave a way its relay left reading as standing to
+    // the next to ask. The copy here stands for that run.
+    #[test]
+    fn a_way_asked_while_unheld_is_left_so_though_a_copy_stays_open() {
+        let root = scratch("asked-unheld");
+        fs::write(root.join("left"), "127.0.0.1:1\n").expect("a way");
+        let asked = fs::File::open(root.join("left")).expect("the way, opened");
+        let copy = asked.try_clone().expect("a copy, as a forked run holds");
+        assert!(!stands(&asked), "a way nobody holds stood");
+        drop(asked);
+        let next = fs::File::open(root.join("left")).expect("the way, opened");
+        assert!(
+            !stands(&next),
+            "an ask of a way left unlocked left it standing to the next"
+        );
+        drop((next, copy));
+        let _ = fs::remove_dir_all(root);
+    }
+
     /// The listing skips a pipe or a link before it's opened, so what's
     /// opened is asked of here, as an entry swapped after the listing
     /// would be.

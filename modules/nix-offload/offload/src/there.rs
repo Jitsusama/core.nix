@@ -8061,6 +8061,31 @@ mod tests {
         drop(beside);
     }
 
+    // A waiter's look at who holds a turn takes a shared lock where
+    // nobody holds it. A lock is the open file's, so a run forked in
+    // that moment holds a copy of it until it execs: a look that let go
+    // only by closing would leave a free turn refused to the next run
+    // that came to take it. The copy here stands for that run.
+    #[test]
+    fn a_turn_looked_at_while_free_is_left_free_though_a_copy_stays_open() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let path = folder.path().join("turn");
+        fs::write(&path, "").expect("a turn");
+        let looked = fs::File::open(&path).expect("the turn's file");
+        let copy = looked.try_clone().expect("a copy, as a forked run holds");
+        assert!(
+            !taken_elsewhere(&looked),
+            "a turn nobody holds was read as held"
+        );
+        drop(looked);
+        let taking = fs::File::open(&path).expect("the turn's file");
+        assert!(
+            !found_held(&taking),
+            "a look at a free turn left it refused to the next to take it"
+        );
+        drop((taking, copy));
+    }
+
     /// How many of the given turns in `folder` are held elsewhere now.
     /// One not made yet is held by none; one there that can't be opened
     /// fails the test, as one that can't be asked does.
