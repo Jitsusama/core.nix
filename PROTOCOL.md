@@ -3088,14 +3088,42 @@ Three seams shape a link:
   and how the command begins as the run is handed on, whatever
   the node then answers. One that misses any of these is
   refused saying which, a record that can't be read said only as
-  that with the fault in the log, and none is run narrower. No
-  node reads `proven` yet. Where no person works, as a node
-  started `--unattended` says, a node runs nothing asked from another
-  machine but the one that made it (frame 15), so there this rule
-  lets nothing run until that node
-  takes the mark; a machine that declares itself a worker where a
-  person works runs it as any run a proven machine asks,
-  strictly fenced. Either end asks a run (frame 15), so each of
+  that with the fault in the log, and none is run narrower. A
+  node that keeps which machine made it takes the mark only of a
+  link's end. Where a person works that is an asker it judges the
+  person's. Where none does, as a node started `--unattended`
+  says, it runs nothing asked from another machine but the one
+  that made it (frame 15) and a run so marked, and believes the
+  mark only of an asker that speaks for a link, where sessions
+  run as an account of their own, as it believes that its maker
+  asked, and on no looser reading of which machine made it,
+  saying which of these held where one did. Either holds the
+  run to more. One that names a folder or no quest, is said
+  asked by the person, needs other of a machine than that it is
+  this one, prefers or tolerates anything of one, or declares a
+  fence runs nothing, and none is mended to fit. Its quest
+  counts on the word of the end that let it, which held the room
+  to its maker's word, where this machine shares that quest
+  itself, not aside and not only as one above another: no
+  exchange writes a room beside into a quest's ledger. It begins
+  in the scratch of that quest, `<scratch>/<quest>/tmp`, which it
+  is told as its temporary folder, and nowhere where the quest
+  doesn't count, keeps no scratch there, or the folder the run
+  entered proves another than that one. Four go at once for one
+  room and eight for all the rooms beside, counted apart from
+  what is asked on that machine, and one past either is refused;
+  a run keeps its place until nothing of the process group its
+  node started is left. And one that says more than 16 MiB on
+  its two outputs together, or goes two hours, is stopped and
+  its asker told which as its end, as it is stopped once its link
+  drops. What it started and left going in that group is killed
+  as the process the node started ends, whether or not it holds
+  the run's outputs still; what left the group is its fence's to
+  end. What of the group the node's account may not signal, as
+  another account's, is not killed: it is waited out, its place
+  kept. The dead no parent reaps keep a place ten seconds past
+  the kill at most, twenty past the word to stop.
+  Either end asks a run (frame 15), so each of
   two rooms asks the other, whichever dialled. One end is taken of
   a sibling: of a start, for the
   cell the asking node's book names its starter (frame 18,
