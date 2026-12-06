@@ -204,9 +204,12 @@ fn out_of_reach(linked: Option<&crate::facts::Machine>) -> bool {
 /// given nothing of the quest, since only such a seat is taken back
 /// where the carry lands nowhere ([`seat_after`]); any other stands
 /// whatever the carry comes to.
-/// No seat is given on a quest this machine doesn't share
-/// ([`unseated`]): the carry is asked all the same, and the log says
-/// that what is written where it lands stays there. On a quest a
+/// No seat is given on a quest no worker's link is served, or one
+/// whose handover here can't be told free of secrets ([`seatable`]):
+/// the carry is asked all the same, and the log says why and that
+/// what is written where it lands stays there. The quest's ledger is
+/// held from that judging until the seat is marked, so no end or
+/// stop of the quest comes between the two. On a quest a
 /// worker began, `to`, given nothing of it, is first marked as
 /// beginning it too ([`Places::begun_beside`]), so the seat reads as
 /// no person's gift: what `to` writes of the record comes home, and
@@ -232,14 +235,18 @@ pub fn seat_for_asked(
     if shares.given_a_seat(to, quest) || shares.given_to_write(to, quest) {
         return Ok(false);
     }
-    if let Some(why) = unseated(shares, quest) {
-        said!(
-            "mycelium: {to} is given no seat on {quest} for the carry there asked of \
-             {}, since {why}; what a session carried there writes of it stays there",
-            crate::declared::controls_escaped(from)
-        );
-        return Ok(false);
-    }
+    let held = match seatable(shares, quest) {
+        Ok(held) => held,
+        Err(why) => {
+            said!(
+                "mycelium: {to} is given no seat on {quest} for the carry there asked \
+                 of {}, since {why}; what a session carried there writes of it stays \
+                 there",
+                crate::declared::controls_escaped(from)
+            );
+            return Ok(false);
+        }
+    };
     let (read, whole) = (shares.given(to, quest), shares.given_attachments(to, quest));
     let begun = match shares.begun_read(quest) {
         Ok(false) => None,
@@ -253,6 +260,7 @@ pub fn seat_for_asked(
         Ok(())
     };
     let seated = marked.and_then(|()| shares.give_a_seat(to, quest));
+    drop(held);
     seated.map_err(|error| {
         format!(
             "{quest} couldn't be given to {to} as a seat, so what a session carried \
@@ -335,17 +343,51 @@ pub fn seat_after(shares: &Places, (quest, from): (&str, &str), to: &str, nowher
     said
 }
 
-/// Why no worker is given a seat on `quest` for a carry this node
-/// asks, or `None` where one may be. A quest this machine doesn't
-/// share, one that ended and stopped among them, is served to no
-/// link, so a seat on it would bring nothing home, and no end of it
-/// would take the seat back ([`Places::take_back_from_all`] runs as
-/// a shared quest's end stops it).
-fn unseated(shares: &Places, quest: &str) -> Option<&'static str> {
-    if !crate::share::ledger::is_quest(quest) || !shares.ledgers().shares(quest) {
-        return Some("this machine doesn't share it");
+/// `quest`'s ledger, held, where a worker may be given a seat on it
+/// for a carry this node asks, or why none is. A quest this machine
+/// doesn't share, one that ended and stopped among them, is served
+/// to no link, so a seat on it would bring nothing home, and no end
+/// of it would take the seat back ([`Places::take_back_from_all`]
+/// runs as a shared quest's end stops it). A ledger's file alone
+/// doesn't say a worker's link is served the quest: one a person
+/// stopped sharing here is served to none, whatever ledger of it is
+/// left, and one shared only for the quests under it is withheld
+/// from every worker. A machine seated on the quest may ask this
+/// one's handover of it by name, so none is seated while a file
+/// there names a secret ([`secrets::first_in`]), as a carry made
+/// from here gives no worker such a handover, nor while that can't
+/// be told. The ledger is held while all that is read, and handed
+/// back held, so it stands until the seat is marked; no lock is
+/// made for a quest that has no ledger.
+fn seatable(shares: &Places, quest: &str) -> Result<crate::share::ledger::Held, String> {
+    let unshared = || "this machine doesn't share it".to_owned();
+    let ledgers = shares.ledgers();
+    if !crate::share::ledger::is_quest(quest) || !ledgers.shares(quest) {
+        return Err(unshared());
     }
-    None
+    let held = match ledgers.hold_shared(quest) {
+        Ok(Some(held)) => held,
+        Ok(None) => return Err(unshared()),
+        Err(error) => return Err(format!("its ledger can't be held: {error}")),
+    };
+    if ledgers.unshared(quest) {
+        return Err("a person stopped sharing it here".to_owned());
+    }
+    if held.ledger.above {
+        return Err("it is shared here only for the quests under it".to_owned());
+    }
+    let handover = shares.scratch.join(quest).join("handover");
+    match secrets::first_in(&handover) {
+        Ok(None) => Ok(held),
+        Ok(Some(secret)) => Err(format!(
+            "{} in its handover here names a secret, which a machine seated on it \
+             could ask for by name",
+            secret.display()
+        )),
+        Err(error) => Err(format!(
+            "its handover here can't be told free of secrets: {error}"
+        )),
+    }
 }
 
 impl Hands for Through {

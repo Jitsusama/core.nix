@@ -4544,8 +4544,16 @@ stays stopped. A seat that can't be marked refuses the carry before
 anything is asked. A machine of the person's own is given nothing,
 nor is one this node doesn't know. No seat is given on a quest this
 machine doesn't share, one that ended among them, since none of it
-is served and no end would take the seat back: the carry
-is asked all the same, and the log says the seat withheld and that
+is served and no end would take the seat back; nor on one a person
+stopped sharing here, whatever ledger of it is left, or one shared
+here only for the quests under it, since a worker's link is served
+neither. Nor is one given while a file of the quest's handover on
+this machine names a secret, or while that can't be told: a machine
+seated on a quest may ask that handover by name, and a carry made
+from here gives no worker such a one. The quest's ledger is held
+from that judging until the seat is marked, so no end or stop of
+the quest comes between the two. Where the seat is withheld the
+carry is asked all the same, and the log says why and that
 what is written where the session lands stays there. A quest a
 worker began is here by a worker's word alone, so a machine given
 nothing of it is seated on it as one that began it too: this node
@@ -4554,8 +4562,11 @@ gives the seat, and refuses the carry where it can't. What that
 machine writes of the record then comes home, and no gate's file
 and no outbox file is taken from it of the quest, nor any gate it
 asks of it answered, as of one it began itself. Whether a worker
-began the quest is read from this machine's `begun` alone, and a
-mark there that can't be looked at counts as one that stands. The
+began the quest is read from this machine's `begun` alone, which
+marks those a worker began through a link to this machine: one a
+worker began through another of the person's machines reads here
+as a quest no worker began, and is seated as such. A mark there
+that can't be looked at counts as one that stands. The
 mark made is for good, whatever becomes of the seat, so a later
 gift of the quest to that machine answers it no gate either, and
 it counts among the 64 of that machine's that stand here. A machine
