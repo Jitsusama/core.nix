@@ -21,9 +21,12 @@
 //! Which hosts carry changes, and which owners are the realm's, are
 //! declared by the machine's config alone, in `SLACK_RECEPTOR_HOSTS` and
 //! `SLACK_RECEPTOR_OWNERS` (home.nix), never read from Slack. Each fails
-//! closed: with no host or no owner nothing is said, a change of an owner
-//! the realm doesn't list is named nowhere, and an owner listed for two
-//! realms is named in neither.
+//! closed: with no host or no owner no change is named, a change of an
+//! owner the realm doesn't list is named nowhere, and an owner listed for
+//! two realms is named in neither. A machine that declares neither says
+//! no receptor at all, unless it has the daemon read Slack for cells
+//! (sense.rs): what reads a source for cells shows on the node's
+//! networks, so there the counts are said and no change is ever named.
 
 use std::cell::Cell;
 use std::collections::HashSet;
@@ -310,14 +313,39 @@ impl Receptor {
         })
     }
 
-    /// The receptor the service's environment declares.
+    /// A receptor that says its counts and names no change, for a
+    /// machine that declares no host and owner whole and yet has the
+    /// daemon read Slack for cells: what reads for cells then says how
+    /// it stands, failing while Slack can't be read.
+    pub fn counting(program: Option<OsString>, realm: Option<OsString>) -> Option<Self> {
+        let realm = realm?.into_string().ok()?;
+        Some(Self {
+            owners: Owners::of("", &realm),
+            speaker: Speaker::named(program, Some(realm.into()))?,
+            hosts: Hosts(Vec::new()),
+            named: Cell::new(false),
+            held: Cell::new(0),
+        })
+    }
+
+    /// The receptor the service's environment declares: one naming
+    /// changes where it declares hosts and owners whole, and otherwise
+    /// one of counts alone where it declares a workspace read for cells
+    /// (`SLACK_SENSE_WORKSPACE`).
     pub fn from_env() -> Option<Self> {
-        Self::named(
+        let (program, realm) = (
             std::env::var_os("MYCELIUM"),
             std::env::var_os("MYCELIUM_REALM"),
+        );
+        Self::named(
+            program.clone(),
+            realm.clone(),
             std::env::var_os("SLACK_RECEPTOR_HOSTS"),
             std::env::var_os("SLACK_RECEPTOR_OWNERS"),
         )
+        .or_else(|| {
+            std::env::var_os("SLACK_SENSE_WORKSPACE").and_then(|_| Self::counting(program, realm))
+        })
     }
 
     /// What mycelium is given for a round that read `said` at `now`, in
@@ -334,11 +362,12 @@ impl Receptor {
     ///
     /// None is said while Slack couldn't be read, since a change then is
     /// missing rather than answered, and clearing it would feed its cell
-    /// again once Slack came back. Nor while `holds`. Past that, a round
-    /// Slack answered only in part still names them, since every message
-    /// held is kept across rounds until it's read.
+    /// again once Slack came back. Nor while `holds`, nor ever by a
+    /// receptor of counts alone, which declares no host. Past that, a
+    /// round Slack answered only in part still names them, since every
+    /// message held is kept across rounds until it's read.
     fn naming(&self, said: &Said, state: State) -> (Vec<OsString>, bool) {
-        if state == State::Failing || self.holds(said) {
+        if state == State::Failing || self.hosts.0.is_empty() || self.holds(said) {
             return (Vec::new(), false);
         }
         let (named, crowded) = reading(said, &self.hosts, &self.owners);

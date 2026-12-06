@@ -92,41 +92,155 @@ onLinux {
       );
   # The daemon reads Slack for cells only where the machine says both a
   # realm and the workspace's word: it is then told its mycelium, the
-  # realm and the word, and not the receptor's hosts and owners, which a
-  # machine declares apart. With the word and no realm, or a realm and no
-  # word, it is told none of them, so it asks no node and reads nothing
-  # for a cell.
+  # realm and the word, each once whether or not the machine says the
+  # receptor's hosts and owners too, which it declares apart, and the
+  # workspace's id only where the machine says one. With the word and no
+  # realm, or a realm and no word, it is told none of them, so it asks no
+  # node and reads nothing for a cell. Where it reads, the machine's table
+  # of senses says Slack as a source in the workspace's word (source.nix),
+  # and nowhere else; and the machine is warned while it opens no unit of
+  # the workspace, or opens one of Slack that nothing here reads. Each
+  # thing held is named by what is wrong where it doesn't, and the check
+  # says every one that failed.
   slack-senses-only-a-workspace-the-machine-says =
     let
-      told =
+      home =
         settings:
-        lib.toList
-          (account (bareNixos [
-            self.nixosModules.workstation
-            {
-              home-manager.sharedModules = [ self.homeModules.slack ];
-              home-manager.users.someone.jitsusama = settings;
-            }
-          ])).systemd.user.services.slack-unreads.Service.Environment;
-      sensing = told {
+        account (bareNixos [
+          self.nixosModules.workstation
+          {
+            home-manager.sharedModules = [ self.homeModules.slack ];
+            home-manager.users.someone.jitsusama = settings;
+          }
+        ]);
+      told = at: lib.toList at.systemd.user.services.slack-unreads.Service.Environment;
+      # What the switch says of Slack's units and what reads them.
+      warned =
+        at:
+        lib.filter (
+          said: lib.hasInfix "opens no unit of slack/" said || lib.hasInfix "which nothing on" said
+        ) at.warnings;
+      source = at: at.jitsusama.mycelium.senses.sources.slack or null;
+      receptor = {
+        receptorHosts = [ "code.example" ];
+        receptorOwners.harbour = [ "acme" ];
+      };
+      opening = units: {
+        realm = "harbour";
+        senses.open = units;
+      };
+      sensing = home {
+        mycelium = opening [ "slack/acme/channels" ];
+        slack.senseWorkspace = "acme";
+      };
+      teamed = home {
+        mycelium = opening [ "slack/acme" ];
+        slack = {
+          senseWorkspace = "acme";
+          senseTeam = "T0ACME";
+        };
+      };
+      both = home {
+        mycelium = opening [ "slack/acme/channels" ];
+        slack = receptor // {
+          senseWorkspace = "acme";
+        };
+      };
+      saying = home {
+        mycelium.realm = "harbour";
+        slack = receptor;
+      };
+      shut = home {
         mycelium.realm = "harbour";
         slack.senseWorkspace = "acme";
       };
-      wordless = told { mycelium.realm = "harbour"; };
-      realmless = told { slack.senseWorkspace = "acme"; };
+      strayed = home {
+        mycelium = opening [
+          "slack/acme/mentions"
+          "slack/other/channels"
+          "slack/acmes"
+        ];
+        slack.senseWorkspace = "acme";
+      };
+      wordless = home {
+        mycelium = opening [ "slack/acme/channels" ];
+        slack.senseTeam = "T0ACME";
+      };
+      realmless = home { slack.senseWorkspace = "acme"; };
       names = prefix: lib.any (lib.hasPrefix prefix);
+      once = prefix: environment: lib.count (lib.hasPrefix prefix) environment == 1;
+      node = environment: once "MYCELIUM=/nix/store/" environment && once "MYCELIUM_REALM=" environment;
       silent = environment: !(names "MYCELIUM" environment) && !(names "SLACK_SENSE_" environment);
+      # Slack as the table says it, in the workspace's word.
+      said = {
+        units = [
+          [
+            [ "acme" ]
+            [ "channels" ]
+            "id"
+          ]
+          [
+            [ "acme" ]
+            [ "channels" ]
+            "id"
+            "stamp"
+          ]
+          [
+            [ "acme" ]
+            [ "mentions" ]
+            "id"
+          ]
+        ];
+        fields = {
+          latest = "stamp";
+          replies = "count";
+          waiting = "count";
+          where = "id";
+        };
+      };
+      held = {
+        "a machine saying a realm and the word doesn't tell slack-unreads the word, or tells it twice" =
+          lib.elem "SLACK_SENSE_WORKSPACE=acme" (told sensing) && once "SLACK_SENSE_" (told sensing);
+        "one saying a realm and the word doesn't tell it the realm and its mycelium once each" =
+          lib.elem "MYCELIUM_REALM=harbour" (told sensing) && node (told sensing);
+        "one saying no host or owner tells it the receptor's" = !(names "SLACK_RECEPTOR_" (told sensing));
+        "one saying the workspace's id doesn't tell it the id beside the word" =
+          lib.elem "SLACK_SENSE_TEAM=T0ACME" (told teamed)
+          && lib.elem "SLACK_SENSE_WORKSPACE=acme" (told teamed);
+        "one saying the receptor's hosts and owners too doesn't tell it both, with the node once" =
+          node (told both)
+          && lib.elem "SLACK_SENSE_WORKSPACE=acme" (told both)
+          && lib.elem "SLACK_RECEPTOR_HOSTS=code.example" (told both)
+          && lib.elem "SLACK_RECEPTOR_OWNERS=harbour=acme" (told both);
+        "one saying the receptor alone isn't told the node once, or is told a workspace" =
+          node (told saying)
+          && names "SLACK_RECEPTOR_HOSTS=" (told saying)
+          && !(names "SLACK_SENSE_" (told saying));
+        "one saying a realm and no word, though it says an id, tells it something of sensing" = silent (
+          told wordless
+        );
+        "one saying the word and no realm tells it something of sensing" = silent (told realmless);
+        "a machine that senses doesn't say Slack in its table of senses as the reader reads it" =
+          source sensing == said && source teamed == said && source both == said;
+        "one that doesn't sense says Slack in its table" =
+          source saying == null && source wordless == null && source realmless == null;
+        "one opening a unit of its workspace, or the workspace whole, is warned" =
+          warned sensing == [ ] && warned teamed == [ ] && warned both == [ ];
+        "one saying the word and opening no unit of the workspace isn't warned of it once" =
+          map (lib.hasInfix "opens no unit of slack/acme,") (warned shut) == [ true ];
+        "one opening units of Slack outside its workspace isn't warned of exactly those" =
+          map (lib.hasInfix "opens slack/other/channels, slack/acmes, which nothing on") (warned strayed)
+          == [ true ];
+        "one opening a unit of Slack and saying no word isn't warned that nothing reads it" =
+          map (lib.hasInfix "opens slack/acme/channels, which nothing on") (warned wordless) == [ true ];
+        "one with no realm, or saying the receptor alone, is warned" =
+          warned realmless == [ ] && warned saying == [ ];
+      };
+      wrong = lib.attrNames (lib.filterAttrs (_: holding: !holding) held);
     in
     holds "slack-senses-only-a-workspace-the-machine-says"
-      "slack-unreads isn't told its workspace, node and realm together, or is told one alone."
-      (
-        lib.elem "SLACK_SENSE_WORKSPACE=acme" sensing
-        && lib.elem "MYCELIUM_REALM=harbour" sensing
-        && names "MYCELIUM=/nix/store/" sensing
-        && !(names "SLACK_RECEPTOR_" sensing)
-        && silent wordless
-        && silent realmless
-      );
+      "Of what a machine says of sensing Slack: ${lib.concatStringsSep "; " wrong}."
+      (wrong == [ ]);
   # A Slack message's one row, held or found, SlackMessage.js's, run in
   # Qt's own engine (tests/slack-message.qml).
   slack-message-is-one-row =

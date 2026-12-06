@@ -46,7 +46,7 @@ rustPlatform.buildRustPackage rec {
   # systemd-socket-activate, handing it the socket it answers on.
   nativeCheckInputs = [ systemd ];
   meta = {
-    description = "Says who Slack knows by an address, what in Slack wants Joel and what cells sense of it, only reading";
+    description = "Reads who Slack knows, what wants Joel there and what cells sense of it";
     license = lib.licenses.mit;
     mainProgram = "slack-people";
     platforms = lib.platforms.linux;

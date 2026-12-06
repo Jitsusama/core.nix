@@ -32,11 +32,12 @@
 //! `receptor`): counts, and each change a waiting message links to.
 //! And where the service declares the workspace's word, it then asks the
 //! node which units of Slack its cells sense, reads those and no others,
-//! and hands the node what each holds now, a stamp, a count and ids
+//! and hands the node what each holds now, stamps, counts and ids
 //! alone (lib's `sense`), so a cell waiting on a thread is told as it
-//! moves and asks Slack nothing itself. While Slack refuses the sign-in
-//! or can't be reached nothing is read for a cell, and the receptor says
-//! itself failing.
+//! moves and asks Slack nothing itself. A service that reads for cells
+//! always says the receptor, of counts alone where it declares no host
+//! and owner, so while Slack refuses the sign-in or can't be reached,
+//! when nothing is read for a cell, the receptor says itself failing.
 //!
 //! Run by systemd, it tells its watchdog after each ask, so one that hangs
 //! is restarted; a count said "ok" never outlives the program that read
@@ -160,8 +161,8 @@ fn serve(
     // Who each person is, shared with the daemon's searches.
     let mut messages = Messages::sharing(daemon.people());
     let mut misses = 0;
-    let mut receptor = Telling::declared();
     let mut sense = Sense::from_env();
+    let mut receptor = Telling::declared();
     if sense.is_none() {
         eprintln!(
             "<5>cells' senses of Slack aren't read: the machine doesn't declare a mycelium, \
@@ -264,8 +265,8 @@ impl Telling {
         let receptor = Receptor::from_env();
         if receptor.is_none() {
             eprintln!(
-                "<5>Slack's receptor is off: the machine doesn't declare a mycelium, a realm, \
-                 hosts and owners whole"
+                "<5>Slack's receptor is off: the machine doesn't declare a mycelium and a realm \
+                 with hosts and owners whole, or with a workspace read for cells"
             );
         }
         receptor.map(|receptor| Self {

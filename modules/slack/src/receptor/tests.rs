@@ -229,6 +229,50 @@ fn with_no_host_or_no_owner_nothing_is_said() {
 }
 
 #[test]
+fn a_receptor_of_counts_alone_says_how_it_stands_and_names_no_change() {
+    let counting = Receptor::counting(Some("/bin/mycelium".into()), Some("work".into()))
+        .expect("a mycelium and a realm are all it needs");
+    let round = said(
+        Asked::Ok,
+        vec![message("1.000100", NOW - 60_000, REVIEW_ASKED)],
+    );
+    let arguments = counting.arguments(&round, NOW, 7);
+    assert_eq!(
+        words(&arguments),
+        [
+            "--realm",
+            "work",
+            "receptors",
+            "say",
+            "slack",
+            "--state",
+            "reading",
+            "--hour",
+            "1",
+            "--today",
+            "1",
+            "--addressed",
+            "1",
+            "--every",
+            "120",
+            "--pid",
+            "7",
+        ],
+        "the counts, and no owner or change though a message links one"
+    );
+    let failing = counting.arguments(&said(Asked::SignedOut, Vec::new()), NOW, 7);
+    assert!(
+        words(&failing).contains(&"failing"),
+        "signed out, what reads for cells says itself failing: {failing:?}"
+    );
+    assert!(
+        Receptor::counting(Some("mycelium".into()), Some("work".into())).is_none()
+            && Receptor::counting(Some("/bin/mycelium".into()), None).is_none(),
+        "with no mycelium by its path, or no realm, there is nowhere to say it"
+    );
+}
+
+#[test]
 fn a_message_done_counts_nowhere_and_names_nothing() {
     let mut done = message("1.000100", NOW, REVIEW_ASKED);
     done.done = Some(Done {
