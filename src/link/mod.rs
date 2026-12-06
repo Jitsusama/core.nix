@@ -1528,14 +1528,19 @@ async fn run_paced(
         };
         let exchange = exchange_with(places, &here, &other, worker, membership.proves());
         // Only the node knows which machines its links reach now, so
-        // only an end it keeps names those first.
+        // only an end it keeps names those first: the machines it
+        // keeps a link to in its own process, and none that another
+        // process carries a link of to its socket.
         let exchange = match starting
             .as_ref()
             .and_then(|starting| starting.asking.as_ref())
         {
             Some(Asking::Kept(asks, _)) => {
                 let asks = asks.clone();
-                exchange.linked_by(Box::new(move || asks.reached().into_iter().collect()))
+                exchange.linked_by(Box::new(move || {
+                    let reached = asks.reached().into_iter();
+                    reached.filter(|machine| asks.keeps(machine)).collect()
+                }))
             }
             _ => exchange,
         };
