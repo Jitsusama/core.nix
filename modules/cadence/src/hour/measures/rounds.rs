@@ -624,7 +624,8 @@ pub fn rounds(
             figures.len()
         ),
         now: median(&figures),
-        target: (!few).then_some(TARGET),
+        // REDMUT: a median of too few is judged
+        target: (few || !few).then_some(TARGET),
         owner: owner.to_owned(),
         behind: each.iter().map(|late| late.line(fixes_read)).collect(),
     };
