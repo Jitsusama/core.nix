@@ -6949,22 +6949,42 @@ impl Exchange {
             return Ok(());
         };
         let quest = self.quest(id, &held.ledger);
-        let mut changed = false;
-        let each = self.held_each(id, files, wants, &mut held, &quest, &mut changed);
+        let mut took = Took::default();
+        let each = self.held_each(id, files, wants, &mut held, &quest, &mut took);
+        // Said where a file failed too, as what was deleted before it is.
+        self.says_deleted(id, took.deleted);
         // Kept once for the whole Holds, rather than once a file: each
         // keep writes the whole ledger, which runs to megabytes for a
         // quest of thousands of files, so keeping once a file held the
         // link for minutes. Kept where a file failed too, so what was
         // taken before it, a deletion included, isn't seen again.
-        if changed {
+        if took.changed {
             held.keep()?;
         }
         each
     }
 
+    /// Says in the log that `deleted` of quest `id`'s files, each held
+    /// here, were deleted here because the other end said it holds
+    /// them deleted, and nothing where none was: one line for all a
+    /// Holds named, so files lost to another machine's word can be
+    /// traced to the machine and the moment without a line a file.
+    fn says_deleted(&self, id: &str, deleted: usize) {
+        if deleted == 0 {
+            return;
+        }
+        let files = if deleted == 1 { "file" } else { "files" };
+        said!(
+            "deleted {deleted} {files} of {id} here at the word of {}, which holds each \
+             deleted",
+            self.other
+        );
+    }
+
     /// Settles each of `files` the other end holds against `held`, as
-    /// [`Self::held_into`] does, saying in `changed` whether the ledger
-    /// holds anything new to keep.
+    /// [`Self::held_into`] does, saying in `took` whether the ledger
+    /// holds anything new to keep and how many files held here were
+    /// deleted at the other end's word.
     fn held_each(
         &mut self,
         id: &str,
@@ -6972,7 +6992,7 @@ impl Exchange {
         wants: &mut Vec<Say>,
         held: &mut Held,
         quest: &Quest,
-        changed: &mut bool,
+        took: &mut Took,
     ) -> io::Result<()> {
         // Each deletion this end takes or holds as the other end does, at
         // the state the two now share, said back so that end knows when
@@ -6988,7 +7008,7 @@ impl Exchange {
             } else {
                 held.ledger.scan_one(quest, &shared, &self.machine)?
             };
-            *changed |= sight.is_new();
+            took.changed |= sight.is_new();
             if sight == Sight::Changed {
                 self.unsay(id, &key);
             }
@@ -7024,12 +7044,12 @@ impl Exchange {
                 Settled::Keep if ours.hash.is_none() && theirs.hash.is_none() => {
                     let before = held.ledger.files.get(&key).cloned();
                     if let Some(state) = held.ledger.deleted_there(&self.other, &key, &theirs) {
-                        *changed |= held.ledger.files.get(&key) != before.as_ref();
+                        took.changed |= held.ledger.files.get(&key) != before.as_ref();
                         deleted.insert(key, state);
                     }
                 }
                 Settled::Keep => {
-                    *changed |= self.held_newer((id, &key), &mut held.ledger, &ours, &theirs);
+                    took.changed |= self.held_newer((id, &key), &mut held.ledger, &ours, &theirs);
                 }
                 Settled::Merge(_) | Settled::Beside if !self.settles() => {}
                 // One under what isn't a hash holds nothing any node
@@ -7045,6 +7065,7 @@ impl Exchange {
                     // shared one, nothing is deleted.
                     if !(held.ledger.aside && shared.place == Place::Record) {
                         quest.write(&shared, None, None)?;
+                        took.deleted += usize::from(ours.hash.is_some());
                     }
                     let entry = Entry {
                         hash: None,
@@ -7053,7 +7074,7 @@ impl Exchange {
                     };
                     deleted.insert(key.clone(), entry.state());
                     held.ledger.enter(key, entry);
-                    *changed = true;
+                    took.changed = true;
                 }
                 _ => match asked {
                     // Said again under the hash a crossing in pieces of it
@@ -8017,6 +8038,8 @@ impl Exchange {
             Whole::As(Settled::Take) => {
                 self.ends_by_worker((id, key), &mut held, body)?;
                 let written = quest.write(&shared, body, mode)?;
+                // A file sent as deleted is one more taken at its word.
+                self.says_deleted(id, usize::from(body.is_none() && ours.hash.is_some()));
                 self.counts(&mut held.ledger, &quest, &shared.path);
                 if is_journey(&shared) {
                     let text = body.map(|body| String::from_utf8_lossy(body).into_owned());
@@ -8832,6 +8855,15 @@ enum Whole {
     /// that adds nothing or a node's that only begins it, so this end's
     /// stands as it is, said newer than the other's, which takes it.
     Stands,
+}
+
+/// What settling a Holds took here ([`Exchange::held_each`]).
+#[derive(Default)]
+struct Took {
+    /// Whether the ledger holds anything new to keep.
+    changed: bool,
+    /// How many files held here were deleted at the other end's word.
+    deleted: usize,
 }
 
 /// Refuses file `key` of quest `id` where `body`, what was sent of it,

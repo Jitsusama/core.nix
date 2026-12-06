@@ -3564,6 +3564,13 @@ that took it and dropped before saying so is waited for too. A machine
 whose link carries the README alone is waited on for the README's
 deletion alone.
 
+An end that deletes files it held because the other end said it holds
+them deleted says so in its log: one line for all a `Holds` named of a
+quest, and one for a file sent as deleted, each naming the quest, the
+machine whose word it was and how many files went, so files lost to
+another machine's word can be traced to it. A deletion both ends hold
+already takes nothing away and is said no more.
+
 Of a deletion forgotten, the ledger keeps the file's key and every
 version it was last known at, joined, as `forgotten`. A copy offered
 later whose version that holds, from a machine sharing through another
