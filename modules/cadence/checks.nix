@@ -182,7 +182,7 @@ onLinux {
   # assertion, and plain lines, one with no address among them, are not;
   # given an orchestrator, the tick's, the day's and the hour's units each
   # carry a plain line whole, as one argument after `--owner`.
-  cadence-refuses-owner-lines-it-would-misread =
+  cadence-refuses-owners-it-would-misread =
     let
       account =
         settings:
@@ -205,7 +205,7 @@ onLinux {
           toString asked.systemd.user.services.${unit}.Service.ExecStart
         );
     in
-    holds "cadence-refuses-owner-lines-it-would-misread"
+    holds "cadence-refuses-owners-it-would-misread"
       "An owner line that is a bare `hour:`, or holds a `%` or `$`, an `=` in its prefix or a newline, isn't refused, or a plain one is, or the tick's, the day's or the hour's unit doesn't carry a plain one as one argument."
       (
         lib.all carries [
