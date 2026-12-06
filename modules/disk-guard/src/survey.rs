@@ -156,7 +156,6 @@ pub struct Offer {
     pub device: u64,
 }
 
-/// What a survey judges by.
 /// What a survey says of one of mycelium's ledgers, or a folder of them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LedgerNote {
@@ -168,6 +167,7 @@ pub struct LedgerNote {
     pub tail: String,
 }
 
+/// What a survey judges by.
 pub struct World<'a> {
     pub processes: &'a [Process],
     /// The guard's own pid, whose opens judge nothing.

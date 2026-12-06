@@ -19,7 +19,6 @@
 
 use serde::Deserialize;
 use serde::de::IgnoredAny;
-use serde_json::{Map, Value};
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::fs;
@@ -167,12 +166,19 @@ impl Shared {
 /// The folders a ledger's `text` names, or why it isn't a ledger. Only an
 /// object is one: a derived reader takes a list as well, its fields by
 /// place, so `[{}]` would read as a ledger naming nothing, and its quest's
-/// folders would go by age.
+/// folders would go by age. The text goes to the derived reader whole,
+/// rather than through a map first, since it alone refuses a key met twice
+/// (a map keeps the last, so a second, empty `scratch` would share
+/// nothing) and skips `files` unread, where a map would build every
+/// file's version.
 fn parsed(text: &[u8]) -> Result<BTreeSet<String>, String> {
-    let said = |error: serde_json::Error| error.to_string();
-    let object = serde_json::from_slice::<Map<String, Value>>(text).map_err(said)?;
-    let ledger = serde_json::from_value::<Ledger>(Value::Object(object)).map_err(said)?;
-    Ok(ledger.scratch)
+    let first = text.iter().find(|byte| !byte.is_ascii_whitespace());
+    if first != Some(&b'{') {
+        return Err("it isn't a JSON object".to_owned());
+    }
+    serde_json::from_slice::<Ledger>(text)
+        .map(|ledger| ledger.scratch)
+        .map_err(|error| error.to_string())
 }
 
 /// Whether `name` is a folder's bare name, as mycelium names what it

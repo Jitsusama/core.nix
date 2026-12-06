@@ -135,6 +135,7 @@ impl Guard {
             unread: (0, None),
             damaged,
             kept: Vec::new(),
+            ledgers_noted: BTreeMap::new(),
             ledgers_said: BTreeMap::new(),
             offered: None,
             sizes: crate::sizes::Sizes::load(state),

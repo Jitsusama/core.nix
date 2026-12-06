@@ -12,7 +12,7 @@ use crate::host::{Elsewhere, FRESH, Scan};
 use crate::journal::Line;
 use crate::pass::{End, Goal, Outcome, Report};
 use crate::plan::Class;
-use crate::survey::{Action, LedgerNote, Offer, World, survey};
+use crate::survey::{Action, Offer, World, survey};
 use crate::{finished, garbage};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -402,7 +402,7 @@ impl Guard {
             return Ok((scan, offers));
         }
         self.kept = kept;
-        self.say_ledgers(ledger_notes);
+        self.ledgers_noted = ledger_notes;
         self.offered = Some(offered(&offers));
         offers.extend(self.generation_offers(tick));
         offers.extend(self.garbage_offers(tick));
@@ -410,11 +410,15 @@ impl Guard {
         Ok((scan, offers))
     }
 
-    /// Says each of `notes`, what a whole survey found of mycelium's
-    /// ledgers, that the survey before it didn't note the same way: a quest
+    /// Says each of what the last whole survey noted of mycelium's ledgers
+    /// that the survey said before it didn't note the same way: a quest
     /// kept whole for a ledger that can't be read stays until someone sees
-    /// why, and nothing but the journal would show it.
-    fn say_ledgers(&mut self, notes: BTreeMap<PathBuf, LedgerNote>) {
+    /// why, and nothing but the journal would show it. Only the daemon's
+    /// own surveys say them; a plan or an explain surveys with a guard of
+    /// its own, which would say every note each run, a level mark and all,
+    /// to a terminal.
+    pub(super) fn say_ledgers(&mut self) {
+        let notes = std::mem::take(&mut self.ledgers_noted);
         for (path, note) in &notes {
             if self.ledgers_said.get(path) != Some(note) {
                 let level = if note.keeps { WARNING_LEVEL } else { "" };

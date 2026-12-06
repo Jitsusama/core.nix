@@ -199,7 +199,14 @@ fn a_ledger_that_cant_be_read_keeps_every_folder_its_quest_left() {
     home.ledger(nested, r#"{"files":{},"scratch":["staging/run"]}"#);
     let mixed = "QEST-20200101-MIXEDN";
     home.quest(mixed, "active", &["staging", "lab"]);
-    home.ledger(mixed, r#"{"files":{},"scratch":["staging","lab/run"]}"#);
+    // A bare name read before the nested one, as the set sorts them, so a
+    // reader asking only the first name of a ledger lets `staging` go.
+    home.ledger(mixed, r#"{"files":{},"scratch":["lab","staging/run"]}"#);
+    // A key met twice isn't a ledger mycelium wrote: read last-wins, it
+    // would share nothing.
+    let twice = "QEST-20200101-DUPKEY";
+    home.quest(twice, "active", &["staging", "lab"]);
+    home.ledger(twice, r#"{"files":{},"scratch":["staging"],"scratch":[]}"#);
     // A list reads as a ledger by place to a derived reader: `[{}]` as
     // files and no scratch, sharing nothing.
     let listed = "QEST-20200101-LISTED";
@@ -232,22 +239,33 @@ fn a_ledger_that_cant_be_read_and_a_folder_of_them_not_there_are_noted() {
     let shared = "QEST-20200101-NOTESH";
     home.quest(shared, "active", &["lab"]);
     home.further_ledger(shared, r#"{"files":{},"scratch":["lab"]}"#);
+    // A name from another machine is said quoted, so a line break in it
+    // can't start a journal line of its own.
+    let named = "QEST-20200101-NOTENM";
+    home.quest(named, "active", &["lab"]);
+    home.ledger(named, r#"{"files":{},"scratch":["a\n<0>b/c"]}"#);
     let gone = home.ledgers.with_file_name("gone");
     let notes = home.noted(&[&home.ledgers, &home.further, &gone]);
-    let unread = &notes[&home.ledgers.join(format!("{torn}.json"))];
-    let tail = unread.tail.as_str();
-    assert!(
-        unread.keeps
-            && tail.starts_with("can't be read (invalid type: sequence")
-            && tail.ends_with("so all its quest left is kept until it can"),
-        "the ledger that can't be read was noted as {unread:?}"
+    let kept = |why: &str| LedgerNote {
+        keeps: true,
+        tail: format!("can't be read ({why}), so all its quest left is kept until it can"),
+    };
+    assert_eq!(
+        notes[&home.ledgers.join(format!("{torn}.json"))],
+        kept("it isn't a JSON object"),
+        "the list wasn't noted as one"
+    );
+    assert_eq!(
+        notes[&home.ledgers.join(format!("{named}.json"))],
+        kept(r#"it names "a\n<0>b/c", not a folder's bare name"#),
+        "the name that isn't bare wasn't noted quoted"
     );
     let missing = LedgerNote {
         keeps: false,
         tail: "isn't there, so no quest is read as shared through it".to_owned(),
     };
     assert_eq!(notes[&gone], missing, "the folder not there wasn't noted");
-    assert_eq!(notes.len(), 2, "a ledger read whole was noted: {notes:?}");
+    assert_eq!(notes.len(), 3, "a ledger read whole was noted: {notes:?}");
 }
 
 // A quest that's over and still shares its scratch is the share's to take
