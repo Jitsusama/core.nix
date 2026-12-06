@@ -10560,7 +10560,10 @@ before its link ends, or can't be asked at all, as one too old to
 lend, is passed over for the next. One that has said nothing of the
 lend when a link reaches the lender again is let go there: no machine
 after it is asked, and the lender is, as it is whenever a link to it
-stands. One let go so, or whose link ended after it took the lend,
+stands. The lender is looked for each quarter second from when the
+machine was asked, never at once, since a link that has ended reads
+as reaching it for a moment after. One let go so, or whose link
+ended after it took the lend,
 may have asked it upstream, so the next asked may ask it again, as
 pi asking again would. A link's end asks a lend only of an end whose
 name a pinned key or a dialled line proved, whatever that end says or
@@ -12317,8 +12320,9 @@ for its cut, so in seconds where that room's tree is warm and in
 minutes where it is cold. A lane no session of which is present by
 then is ended by nothing here: this node sees that room's sessions
 only as its link tells them, so one it can't see may live. The room
-itself watches each lane a sprout's command began on it, whoever
-sprouted it, and ends one where no session of its hold showed there,
+itself, as any machine a sprout is relayed to, watches each lane a
+sprout's command began on it, whoever sprouted it, and ends one
+where no session of its hold showed there,
 in any state, within ten minutes of its start, its journal saying
 once `the lane held as HOLD that MACHINE sprouted here showed no
 session within 600s of its start, so` and what came of ending it. A

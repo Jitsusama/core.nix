@@ -5952,8 +5952,9 @@ fn fences_itself(command: &[String], agent: &str) -> bool {
 /// How long a sprout's lane relayed here has for a session of it to
 /// show before this node ends it ([`Shared::ends_a_lane_never_shown`]):
 /// ten minutes, twice what its asker beside waits before it is refused
-/// ([`worker::sprout`]), so no lane an asker still waits on is ended,
-/// and three times the slowest cut of a tree a room has taken.
+/// ([`worker::sprout`]), so no lane is ended within its asker's first
+/// wait, and three times the slowest cut of a tree a room has taken.
+/// An asker asking again under its name may wait past it.
 #[cfg(not(test))]
 const LANE_SHOWN_WITHIN: Duration = Duration::from_secs(600);
 
@@ -19050,6 +19051,9 @@ async fn borrowed_beside<S: Store>(
             }
         };
         let first = tokio::select! {
+            // In this order, so a first word that has come is taken
+            // before the room is let go.
+            biased;
             first = answers.recv() => first,
             // Dropping what it answers lets the lend go.
             _ = lines.next_line() => return Beside::Ended,
@@ -19090,10 +19094,15 @@ async fn borrowed_beside<S: Store>(
 /// Ends once a link here reaches `lender`, the machine this one
 /// borrows from, looked for as often as that machine is asked again
 /// ([`LENDER_ASKED_EVERY`]), since a link says to no one that it
-/// stands.
+/// stands, and first only that long from now: a link that has ended
+/// reads as there until it is let go, which is the moment a lend goes
+/// beside, and no room is let go for one.
 async fn lender_reached_again<S: Store>(shared: &Shared<S>, lender: &str) {
-    while shared.asks.there(lender).is_none() {
+    loop {
         tokio::time::sleep(LENDER_ASKED_EVERY).await;
+        if shared.asks.there(lender).is_some() {
+            return;
+        }
     }
 }
 
