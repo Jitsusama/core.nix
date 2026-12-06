@@ -378,7 +378,7 @@ in
         # unit holding both has been measured. The ceiling is the producers
         # it runs, Podman's prune among them, which need more than the guard
         # does.
-        MemoryHigh = "256M";
+        MemoryHigh = "512M";
         MemoryMax = "512M";
         # A command that still overruns it is killed and journaled, never
         # the guard.
