@@ -10,7 +10,10 @@ use crate::facts::Attended;
 use crate::placement::FenceKind;
 
 /// The fences a machine's record declares.
-type Fences = std::collections::BTreeMap<Kind, Doors>;
+type Fences = BTreeMap<Kind, Doors>;
+
+/// A change to them, as one record declares them.
+type Change<'a> = &'a dyn Fn(&mut Fences);
 
 /// A quest the machine that made the room gave one beside it.
 const QUEST: &str = "QEST-20261204-3FF1KI";
@@ -261,7 +264,7 @@ async fn a_machine_the_makers_record_names_declares_an_agent_fence_that_opens_no
         ..Accepted::default()
     };
     let (none, opens) = ("declares no agent fence it can launch", "opens a forge");
-    let each: [(&str, &dyn Fn(&mut Fences)); 5] = [
+    let each: [(&str, Change<'_>); 5] = [
         (none, &|fences| {
             fences.remove(&Kind::Fence);
         }),
