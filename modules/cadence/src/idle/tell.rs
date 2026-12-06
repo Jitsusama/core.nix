@@ -454,6 +454,7 @@ mod tests {
             listening: true,
             running: true,
             turned: Some(0),
+            took: 0,
             since: Some(0),
             started: None,
             unstarted: false,

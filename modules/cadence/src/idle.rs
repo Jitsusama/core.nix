@@ -10,7 +10,8 @@
 //! minutes to take. A session is asked once for each step and told of
 //! once for each idle spell, and once a day only for a step it was asked
 //! of or while it is spared its wake, until it is seen naming another
-//! step or spared no longer: each turn begins a spell, so on 6 December
+//! step, on another quest or spared no longer, or its turns since add up
+//! to more than an answer's: each turn begins a spell, so on 6 December
 //! F0BKO3, asked at 16:12 of a step others held, answered at 23:18 that it
 //! held none, and its orchestrator was told at 01:22, the old ask cited,
 //! that it had sat idle two hours. On 18 November OX4WFV sat idle from
@@ -191,6 +192,9 @@ pub struct Quiet {
     /// When its last turn ended, in seconds, as its presence says; none
     /// once the presence's day began again at midnight.
     pub turned: Option<i64>,
+    /// How long that last turn took, in seconds; nothing where its
+    /// presence says none.
+    pub took: i64,
     /// When its idle spell began, as far as what was read says: its last
     /// turn's end, else its log's last write, else its pi's start. A
     /// restart begins no spell, since a session resumed idle is as idle as
@@ -262,6 +266,7 @@ impl Quiet {
             listening: p.state == "listening" && !parked,
             running: this_boot && runs(p),
             turned,
+            took: p.last_turn_took(),
             since: ended.or(started),
             started,
             unstarted: started.is_some() && ended < started,
@@ -364,6 +369,15 @@ impl Woken {
 /// quest spell after spell, still ends at someone.
 pub const HEARD_FOR: i64 = 24 * 3600;
 
+/// How long the turns a session takes after it was heard of may add up
+/// to, in seconds, and still be an answer: five minutes. Past it the
+/// session worked, and its next idleness is news whatever step it names.
+/// A step's name alone can't show that: one that works hours on the step
+/// it was heard of, a spared helper that takes its next piece naming
+/// none, and one naming no step that is given a piece would each sit
+/// unsaid for the rest of the day.
+pub const ANSWERS_WITHIN: i64 = 5 * 60;
+
 /// What a session's orchestrator last heard of it at two hours idle.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Heard {
@@ -375,17 +389,40 @@ pub struct Heard {
     pub by: String,
     /// When, in seconds.
     pub at: i64,
+    /// The quest it was on, so idleness on another is news.
+    #[serde(default)]
+    pub quest: Option<String>,
+    /// The end of its last turn counted since, in seconds.
+    #[serde(default)]
+    pub turn: Option<i64>,
+    /// How long its turns ended since have taken, in seconds, as far as
+    /// each tick saw its last one.
+    #[serde(default)]
+    pub worked: i64,
 }
 
 impl Heard {
-    /// Whether it still stands for `s` as it is seen now: spared still,
-    /// or naming no other step than the one heard of. One that waits on
-    /// an answer names none, and keeps what was heard of it.
+    /// Counts `s`'s last turn by its length, where it ended after this
+    /// was heard and isn't counted yet.
+    fn counts(&mut self, s: &Quiet) {
+        let counted = self.turn.unwrap_or(self.at);
+        if let Some(turned) = s.turned.filter(|turned| *turned > counted) {
+            self.turn = Some(turned);
+            self.worked += s.took;
+        }
+    }
+
+    /// Whether it still stands for `s` as it is seen now: on the quest
+    /// it was heard of on, its turns since no more than an answer's, and
+    /// spared still, or naming no other step than the one heard of. One
+    /// that waits on an answer names none, and keeps what was heard of
+    /// it.
     fn stands(&self, s: &Quiet) -> bool {
-        match &self.step {
+        let same = match &self.step {
             None => s.spared,
             Some(step) => s.named().is_none_or(|named| named == step),
-        }
+        };
+        same && self.quest == s.quest && self.worked < ANSWERS_WITHIN
     }
 }
 
@@ -407,8 +444,8 @@ pub struct Told {
     /// What each session's orchestrator last heard of it, so a session
     /// that takes turns without moving its step, or stays spared, is told
     /// of once, not at each spell those turns begin. Forgotten once the
-    /// session is seen naming another step or spared no longer (`watch`),
-    /// and standing a day at most.
+    /// session is seen naming another step, on another quest, spared no
+    /// longer or having worked (`watch`), and standing a day at most.
     #[serde(default)]
     pub heard: BTreeMap<String, Heard>,
 }
@@ -423,7 +460,7 @@ impl Told {
             && self.heard.get(&s.session).is_some_and(|heard| {
                 heard.step.as_deref() == step
                     && heard.by.eq_ignore_ascii_case(by)
-                    && now - heard.at < HEARD_FOR
+                    && (0..HEARD_FOR).contains(&(now - heard.at))
             })
     }
 
@@ -434,6 +471,9 @@ impl Told {
                 step: step.map(str::to_owned),
                 by: by.to_owned(),
                 at: now,
+                quest: s.quest.clone(),
+                turn: None,
+                worked: 0,
             };
             self.heard.insert(s.session.clone(), heard);
         }
@@ -503,9 +543,10 @@ pub fn unsay(told: &mut Told, tell: &Tell) {
 /// longer seen, since its spell needn't be remembered, so a spell still
 /// reads from its true last turn once the presence names none after
 /// midnight. What an orchestrator heard of one is forgotten as well once
-/// it is seen naming another step, or spared no longer: its work since
-/// makes its next idleness news, where an answer that moved nothing
-/// doesn't. It runs under a pause too, which
+/// it is seen naming another step, on another quest or spared no longer,
+/// or once its turns since add up to more than an answer's
+/// (`ANSWERS_WITHIN`): its work since makes its next idleness news, where
+/// an answer that moved nothing doesn't. It runs under a pause too, which
 /// stops only what is sent: a session woken at 17:50 that works until
 /// 23:50 under the night's pause is otherwise read at 09:00 as idle since
 /// before 18:00.
@@ -514,6 +555,11 @@ pub fn watch(sessions: &[Quiet], told: &mut Told) {
     told.spells.retain(|session, _| seen(session));
     told.woken.retain(|session, _| seen(session));
     told.turns.retain(|session, _| seen(session));
+    for s in sessions {
+        if let Some(heard) = told.heard.get_mut(&s.session) {
+            heard.counts(s);
+        }
+    }
     told.heard.retain(|session, heard| {
         sessions
             .iter()
