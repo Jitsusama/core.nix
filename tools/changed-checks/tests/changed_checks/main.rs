@@ -101,7 +101,10 @@ esac
 /// handed a derivation by its file obtains none where that is no file,
 /// or one `unobtained` lists, as one the store stopped holding: it says
 /// what nix 2.35.6 said of each on 6 December and fails, having built
-/// the rest. A build of a check `throws` lists builds nothing, saying
+/// the rest. One `unobtained-later` lists is obtained by the first
+/// build and by none after it, and one `collected-later` lists is
+/// removed once a build has read its words, as a store that goes on
+/// collecting between two builds does. A build of a check `throws` lists builds nothing, saying
 /// `throws.said`, as a flake that fails as it is evaluated. Asked how many
 /// checks each system has, it answers `systems.json`, or x86_64-linux's
 /// alone. Every evaluation and build must be pure and take no flake's
@@ -147,9 +150,15 @@ case "$1" in
           file=${word%??}
           if [ ! -f "$file" ] || grep -qxF "$file" "$STAND_IN/unobtained" 2>/dev/null; then
             lost="$lost $file"
+          elif [ "$(wc -l < "$STAND_IN/built")" -ge 2 ] &&
+            grep -qxF "$file" "$STAND_IN/unobtained-later" 2>/dev/null; then
+            lost="$lost $file"
           fi ;;
       esac
     done
+    if [ -e "$STAND_IN/collected-later" ]; then
+      while read -r gone; do rm -f "$gone"; done < "$STAND_IN/collected-later"
+    fi
     summed() { echo "error: build of $(printf "'%s^*', " "$@" | sed 's/, $//') failed"; }
     if [ -n "$lost" ]; then
       echo "don't know how to build these paths:" >&2

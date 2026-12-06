@@ -140,7 +140,10 @@ pub fn heard(command: &mut Command) -> io::Result<(ExitStatus, BTreeSet<String>)
     heard_each(command, |_| {})
 }
 
-/// As `heard`, giving `each` line to `read` as it is passed on.
+/// As `heard`, giving each line to `read` once it is passed on: the
+/// line as it was written on, bytes that are no text replaced, without
+/// the newline that ended it, so `read` can match a line to its last
+/// letter.
 pub fn heard_each(
     command: &mut Command,
     mut read: impl FnMut(&str),

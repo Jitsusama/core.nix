@@ -1,6 +1,7 @@
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::process::ExitStatus;
 
+use super::once_more::lost;
 use super::*;
 
 /// The processes a child started in a group of its own, ended when this
@@ -337,6 +338,57 @@ fn only_what_nix_couldnt_obtain_of_the_files_handed_it_is_built_once_more() {
             "read otherwise: {errors:?}"
         );
     }
+}
+
+/// What nix 2.35.6 wrote on standard error on 6 December, byte for
+/// byte, asked to build one derivation by a file the store didn't hold
+/// (`nix build --no-link --keep-going -L '<file>^*'`), and then two.
+const ONE_UNOBTAINED: &str = "\
+don't know how to build these paths:
+  /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-unheld.drv
+error: failed to obtain derivation of '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-unheld.drv'
+";
+const TWO_UNOBTAINED: &str = "\
+don't know how to build these paths:
+  /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-unheld.drv
+  /nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-unheld.drv
+error: failed to obtain derivation of '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-unheld.drv'
+error: failed to obtain derivation of '/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-unheld.drv'
+error: build of '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-unheld.drv^*', \
+'/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-unheld.drv^*' failed
+";
+
+// The stand-in for Nix and the lines the case above reads were typed
+// from one recollection of Nix's words, so they prove only that the
+// two agree. These are Nix's own, as it wrote them, read through the
+// filter a build reads its lines through: a Nix that words them
+// otherwise is met by a capture taken again, which fails here.
+#[test]
+fn what_nix_itself_said_of_files_it_couldnt_obtain_is_read_as_their_loss_alone() {
+    let (a, b) = (
+        "/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-unheld.drv",
+        "/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-unheld.drv",
+    );
+    let handed = BTreeMap::from([(a, vec!["a"]), (b, vec!["b"])]);
+    let read = |said: &str| {
+        let errors: Vec<String> = said
+            .lines()
+            .filter(|line| line.starts_with("error:"))
+            .map(str::to_owned)
+            .collect();
+        let lost = lost(&errors, &handed);
+        (lost.checks.join(" "), lost.alone)
+    };
+    assert_eq!(
+        read(ONE_UNOBTAINED),
+        ("a".to_owned(), true),
+        "Nix's words of one file it couldn't obtain weren't read as that loss alone"
+    );
+    assert_eq!(
+        read(TWO_UNOBTAINED),
+        ("a b".to_owned(), true),
+        "Nix's words of two files it couldn't obtain weren't read as those losses alone"
+    );
 }
 
 #[test]
