@@ -6053,14 +6053,17 @@ before by that name, adding `ZONE`, and prints alone the whole folder
 to begin in; the command then begins there, where the folder ends, not by
 any link on the way. Where it ends non-zero or prints no folder it
 enters, the session's error output says no tree was cut for the zone,
-and the command begins where it would have; but a start held `strict`
-that names no `folder` has nowhere else to begin, so its command isn't
-run and it ends non-zero, that line its last words. A start whose tree
+and the command begins where it would have; but a start whose
+`strict` is set and that is in its home for want of a folder, naming
+no `folder` or one that isn't there, has nowhere else to begin, so
+its command isn't run and it ends non-zero, that line its last words,
+at its first run and at each after a park alike. A start whose tree
 is cut
 needs none of the folders its asker named, strict or not, since the
 cut gives it the one it works in: where its `folder` isn't there, it
-begins in its home, and a cut that fails leaves it there, with the
-cut's line in its error output. So a `cut` finds its checkout by its
+begins in its home, and a cut that fails leaves one whose `strict`
+isn't set there, with the cut's line in its error output.
+So a `cut` finds its checkout by its
 own paths, never by the folder it runs in. What a start's fence needs
 of its folder it still needs: one within the strict fence never begins
 at home (below). A start no launcher runs,
@@ -10060,12 +10063,19 @@ no `on` is refused. It may name `once`, its asker's own name for
 the start, as a `"Start"` carries one and for as long: asked again
 under it by the same cell, the lane that began, landing or landed,
 is answered and the room is asked no second; the same name from
-another cell is another lane. A name of no bytes or past 64, and a
+another cell is another lane. An ask again is judged as any ask is
+before its name is read, so one made while no link reaches the room
+is refused as above and joins once a link reaches it again. A lane
+that landed is answered under its name for an hour, whether or not
+it still runs, so a seat whose lane fell silent learns nothing by
+asking again under it: the lane's last words are on its room.
+A name of no bytes or past 64, and a
 `once` with no `on`, are refused here and no machine is asked.
 `mycelium sprout --on` from a worker's session sends the name
-`--once` gives it, or a fresh one each ask, and says that name
-where the ask is refused or no answer comes, so asking again under
-it begins nothing twice. The node asks that room, through the link
+`--once` gives it, or a fresh one each ask, which it says before it
+asks, and says the name where the ask is refused or no answer
+comes, so asking again under it begins nothing twice.
+The node asks that room, through the link
 reaching it, for the start it would make here: a new `pi` told the
 words as a peer's, that may not cost and carries nothing, with the
 `zone` and no folder, and `made_by` the asking session's address.
@@ -10085,11 +10095,12 @@ start a room beside it asks ([A Link](#a-link)): it keeps the agent
 fence only over a link its key proved, where no person works on it
 and its agent fence opens no forge and no secret, and begins the
 lane there behind the cut of a tree of its own for the zone.
-A room that misses one of these holds the start strict, and a strict
-start naming no folder is refused in a line, since it would begin at
-home. Where that room's cut fails, the lane's command isn't run and
-it ends with the cut's line its last words, as any strict start
-naming no folder does; where it declares none after all, the lane
+A room that misses one of these holds the start in its strict
+fence, which begins nothing at home, so the lane, naming no folder,
+is refused in a line. Where that room's cut fails, the lane's
+command isn't run and it ends with the cut's line its last words, as
+any start whose `strict` is set does at home for want of a folder;
+where it declares none after all, the lane
 would begin in its sessions' home, and its guard ends it there
 before `pi` starts, where that home is the `$HOME` its launcher
 gives the session, its window saying why. The asker is answered
