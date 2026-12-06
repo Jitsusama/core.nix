@@ -5,6 +5,8 @@
 //! once. A unit's own cases are beside it (unit/tests.rs), and what is
 //! held to the machine's table is in grammar.rs.
 
+mod rests;
+
 use super::*;
 use crate::messages::{Done, Raised};
 use crate::unreads::State as Asked;

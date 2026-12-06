@@ -120,3 +120,6 @@ impl Sorts {
         self.learned.retain(|id, _| named(id));
     }
 }
+
+#[cfg(test)]
+mod tests;
