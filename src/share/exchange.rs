@@ -2250,6 +2250,12 @@ pub enum Made {
     ByThisEnd,
     /// The other end made this machine, so what it names so is kept.
     ByTheOther,
+    /// The other end says it made this machine, whose record of that
+    /// names another: neither made the other, as [`Self::Neither`],
+    /// and the record speaks against that end's word
+    /// ([`Exchange::made_by_another`]). No hellos say this: the
+    /// record does ([`Exchange::made`]).
+    ByAnother,
 }
 
 /// Whether `name` can be a machine's, as a hostname is: letters, digits,
@@ -2743,6 +2749,16 @@ impl Exchange {
         matches!(self.made, Made::ByTheOther)
     }
 
+    /// Whether the other end said it made this machine while the
+    /// record of which machine did names another ([`Self::made`]):
+    /// the one reading that speaks against its word. A record that
+    /// names none or can't be read speaks against no end, and nor
+    /// does any record of an end that never said so.
+    #[must_use]
+    pub const fn made_by_another(&self) -> bool {
+        matches!(self.made, Made::ByAnother)
+    }
+
     /// This end's talk where `judge` says which machine reaches which
     /// quest by this machine's marks, as its link answers a quest
     /// asked of it. The end that made a machine says by it which
@@ -2800,7 +2816,7 @@ impl Exchange {
                      machines given its quests, as the first end that said so",
                     self.other
                 );
-                self.made = Made::Neither;
+                self.made = Made::ByAnother;
             }
             Err(error) => {
                 said!(
