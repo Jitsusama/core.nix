@@ -166,6 +166,13 @@ pub(super) enum Asked {
         document: Option<String>,
         by: String,
     },
+    /// Tell this machine, a room, what `units` hold of the outside
+    /// `source` that machine reads, after the count `after`.
+    Senses {
+        source: String,
+        units: Vec<String>,
+        after: u64,
+    },
 }
 
 /// Something asked of another machine, and where its answer goes.
@@ -186,6 +193,8 @@ struct Links {
     /// How a command runs on each machine the node has dialled, kept even
     /// when a link that machine dialled carries what it is asked instead.
     ways: HashMap<String, There>,
+    /// When each machine and source may next be asked.
+    sensed: HashMap<(String, String), tokio::time::Instant>,
 }
 
 struct Reaches {
@@ -451,6 +460,22 @@ impl Asks {
             )),
             Err(why) => Err(why),
         })
+    }
+
+    /// Asks `machine` what `units` hold of `source` after `after`.
+    pub async fn senses(
+        &self,
+        machine: &str,
+        source: &str,
+        units: Vec<String>,
+        after: u64,
+    ) -> Reply {
+        let asked = Asked::Senses {
+            source: source.to_owned(),
+            units,
+            after,
+        };
+        self.send(machine, asked, Some(ANSWERED_WITHIN)).await?
     }
 
     /// Sends `asked` to `machine` through the link reaching it, and waits
@@ -915,5 +940,329 @@ mod tests {
             Err("kestrel didn't answer within 90s".to_owned()),
             "and its asker is told so"
         );
+    }
+
+    /// What kestrel answers a room of what it senses, in `lines` lines.
+    fn sensed(lines: usize) -> Response {
+        Response::RoomSensed {
+            lines: vec![serde_json::json!({"unit": "threads/harbour/rooms/1"}); lines],
+            count: 9,
+            shut: Vec::new(),
+        }
+    }
+
+    /// What kestrel answers a room that moves nothing on but that
+    /// `unit` is shut.
+    fn shutting(unit: &str) -> Response {
+        Response::RoomSensed {
+            lines: Vec::new(),
+            count: 9,
+            shut: vec![unit.to_owned()],
+        }
+    }
+
+    /// The next ask kestrel's link hears, which `asking` waits on.
+    async fn asked_by(
+        asked: &mut mpsc::UnboundedReceiver<Ask>,
+        asking: &mut (impl Future<Output = Reply> + Unpin),
+    ) -> Ask {
+        tokio::select! {
+            biased;
+            heard = asked.recv() => heard.expect("kestrel is asked"),
+            answered = asking => panic!("kestrel was asked nothing: {answered:?}"),
+        }
+    }
+
+    /// Answers the next ask kestrel's link hears with `said`, and says
+    /// how long after `since` it heard it.
+    async fn answers(
+        asked: &mut mpsc::UnboundedReceiver<Ask>,
+        said: Reply,
+        since: tokio::time::Instant,
+    ) -> Duration {
+        let ask = asked.recv().await.expect("kestrel is asked");
+        let heard = since.elapsed();
+        // Its asker waits on it.
+        let _ = ask.answer.send(said);
+        heard
+    }
+
+    // KP0L6A's a74e5f48 and 6b75f718, 5 and 6 December 2026: the end of
+    // a room's home answers what the room asks to be told of a source,
+    // held until something moves, its node's hour and a minute; nothing
+    // let a room's node ask it, and the half minute any other ask is
+    // waited on would give up on every one.
+    #[tokio::test(start_paused = true)]
+    async fn what_a_room_senses_is_waited_on_past_the_hour_its_home_may_hold_it_and_no_longer() {
+        let asks = Asks::default();
+        let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let (mut asked, _reaching) = asks.reach("kestrel", there);
+        let asked_at = tokio::time::Instant::now();
+        let units = vec!["threads/harbour/rooms/1".to_owned()];
+        let mut asking = std::pin::pin!(asks.senses("kestrel", "threads", units.clone(), 7));
+        // Kestrel takes the ask and says nothing, as one nothing moved
+        // for.
+        let kept = tokio::select! {
+            biased;
+            kept = asked.recv() => kept,
+            answered = &mut asking => panic!("kestrel was asked nothing: {answered:?}"),
+        };
+        let Some(Ask {
+            asked:
+                Asked::Senses {
+                    source,
+                    units: named,
+                    after,
+                },
+            ..
+        }) = &kept
+        else {
+            panic!("kestrel is asked what a room senses");
+        };
+        assert_eq!(
+            (source.as_str(), named, *after),
+            ("threads", &units, 7),
+            "the source, the units and the count as its node asked them"
+        );
+        let answered = asking.await;
+        let waited = asked_at.elapsed();
+        let within = Duration::from_secs(62 * 60);
+        assert!(
+            waited >= within && waited < within + Duration::from_secs(1),
+            "the hour and a minute home's end may hold it and one for its crossing, and \
+             no longer: {waited:?}"
+        );
+        assert_eq!(
+            answered,
+            Err("kestrel didn't answer within 3720s".to_owned()),
+            "and its asker is told so"
+        );
+        // It was asked more than a minute ago, so the next goes at once.
+        let gave_up = tokio::time::Instant::now();
+        let again = asks.senses("kestrel", "threads", units, 7);
+        let (again, heard) = tokio::join!(again, answers(&mut asked, Ok(sensed(1)), gave_up));
+        assert_eq!(again, Ok(sensed(1)), "asked again, it is answered");
+        assert!(
+            heard < Duration::from_secs(1),
+            "one waited on that long holds the next back no longer: {heard:?}"
+        );
+    }
+
+    // The same rulings: home's end chooses what it answers, and the
+    // node's asker reads it as what its room senses.
+    #[tokio::test]
+    async fn only_an_answer_of_what_a_room_senses_within_its_bounds_is_taken() {
+        let asks = Asks::default();
+        let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let (mut asked, _reaching) = asks.reach("kestrel", there);
+        let refused: Reply =
+            Err("kestrel senses nothing for skiff: its node refused it".to_owned());
+        let shut_over = Response::RoomSensed {
+            lines: Vec::new(),
+            count: 9,
+            shut: vec!["threads/harbour/rooms/2".to_owned(); 1025],
+        };
+        let shut_most = Response::RoomSensed {
+            lines: Vec::new(),
+            count: 9,
+            shut: vec!["threads/harbour/rooms/2".to_owned(); 1024],
+        };
+        let amiss = "kestrel answered what a room senses as none of it is answered";
+        let over = "kestrel answered more of what a room senses than an answer holds";
+        // Each of a source of its own, so none waits on another's end.
+        let answers_heard = [
+            ("threads", Ok(sensed(1024)), Ok(sensed(1024))),
+            ("changes", refused.clone(), refused),
+            ("sourcea", Ok(Response::Carrying), Err(amiss.to_owned())),
+            ("sourceb", Ok(sensed(1025)), Err(over.to_owned())),
+            ("sourcec", Ok(shut_over), Err(over.to_owned())),
+            ("sourced", Ok(shut_most.clone()), Ok(shut_most)),
+        ];
+        let began = tokio::time::Instant::now();
+        for (source, said, heard) in answers_heard {
+            let asking = asks.senses("kestrel", source, Vec::new(), 0);
+            let (answered, _) = tokio::join!(asking, answers(&mut asked, said, began));
+            assert_eq!(answered, heard, "{source}");
+        }
+    }
+
+    // Our councils' rounds on home's half and on this one (000019,
+    // 000023, 000025), 6 December 2026: a home that refuses at once,
+    // as every node does until one answers, or that answers at once
+    // what moves nothing on, would be asked again at once and without
+    // end; and what moved is the node's to read, by the count it
+    // asked after and the units it asked of, not that end's to say.
+    #[tokio::test(start_paused = true)]
+    async fn a_source_is_asked_again_no_sooner_than_a_minute_after_unless_its_answer_moved() {
+        let asks = Asks::default();
+        let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let (mut asked, _reaching) = asks.reach("kestrel", there);
+        let unit = "threads/harbour/rooms/1";
+        let ask = |source: &'static str, after: u64| {
+            asks.senses("kestrel", source, vec![unit.to_owned()], after)
+        };
+        let refused: Reply =
+            Err("kestrel senses nothing for skiff: its node refused it".to_owned());
+        let minute = Duration::from_secs(60)..Duration::from_secs(61);
+        let at_once = Duration::ZERO..Duration::from_secs(1);
+        let soon = Duration::from_secs(1)..Duration::from_secs(2);
+        let began = tokio::time::Instant::now();
+        let (first, _) = tokio::join!(
+            ask("threads", 9),
+            answers(&mut asked, refused.clone(), began)
+        );
+        assert_eq!(first, refused, "the node is told what kestrel refused");
+        let (_, other) = tokio::join!(
+            ask("changes", 9),
+            answers(&mut asked, refused.clone(), began)
+        );
+        assert!(
+            at_once.contains(&other),
+            "another source is asked at once: {other:?}"
+        );
+        // The count each next ask of the source is after, what kestrel
+        // answers it at once, and how soon after the one before it
+        // it is heard, that one having been answered as said last.
+        let asks_after = [
+            (9, Ok(sensed(1)), &minute, "refused"),
+            (7, Ok(sensed(1)), &minute, "a line and no count past"),
+            (9, Ok(shutting(unit)), &soon, "a count past"),
+            (
+                9,
+                Ok(shutting("threads/harbour/rooms/2")),
+                &soon,
+                "a unit asked of shut",
+            ),
+            (12, Ok(sensed(1)), &minute, "a unit not asked of shut"),
+            (
+                0,
+                Ok(sensed(1025)),
+                &minute,
+                "a count behind the one asked after",
+            ),
+            (
+                9,
+                Ok(Response::Carrying),
+                &minute,
+                "a count past in more than is taken",
+            ),
+            (9, refused.clone(), &minute, "what answers no such ask"),
+        ];
+        let mut since = began;
+        for (after, said, wait, before) in asks_after {
+            let (_, heard) = tokio::join!(ask("threads", after), answers(&mut asked, said, since));
+            assert!(
+                wait.contains(&heard),
+                "one answered {before} is followed {wait:?} after it was sent: {heard:?}"
+            );
+            since = tokio::time::Instant::now();
+        }
+        // One that never left, no link reaching its machine, is
+        // followed as soon as one that moved: its link may be back.
+        let unreached = Err("no link reaches tern now".to_owned());
+        let none = asks.senses("tern", "threads", Vec::new(), 0).await;
+        let again = asks.senses("tern", "threads", Vec::new(), 0).await;
+        assert_eq!(
+            (&none, &again),
+            (&unreached, &unreached),
+            "no link reaches tern"
+        );
+        assert!(
+            soon.contains(&since.elapsed()),
+            "one that never left is followed a second after: {:?}",
+            since.elapsed()
+        );
+        // A mark is let go as its time comes, whatever is asked then.
+        tokio::time::sleep(Duration::from_secs(61)).await;
+        let _ = asks.senses("tern", "changes", Vec::new(), 0).await;
+        assert_eq!(
+            asks.lock().sensed.len(),
+            1,
+            "only the last asked of is marked"
+        );
+    }
+
+    // Our council's rounds on this half (000023, 000025), 6 December
+    // 2026: counted only as its answer came, an ask kestrel still held
+    // or one whose asker had gone held none back, so as many went a
+    // minute as askers asked, and two trading places against a home
+    // that lets the earlier go asked without end. So each counts from
+    // its sending, whatever becomes of it.
+    #[tokio::test(start_paused = true)]
+    async fn however_many_ask_and_whatever_becomes_of_each_a_source_is_asked_once_a_minute() {
+        let asks = Asks::default();
+        let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let (mut asked, _reaching) = asks.reach("kestrel", there);
+        let ask = || asks.senses("kestrel", "threads", Vec::new(), 0);
+        let refused: Reply =
+            Err("kestrel senses nothing for skiff: its node refused it".to_owned());
+        let minute = Duration::from_secs(60)..Duration::from_secs(61);
+        // Three ask at once, and kestrel refuses each as it hears it.
+        let began = tokio::time::Instant::now();
+        let three = async { tokio::join!(ask(), ask(), ask()) };
+        let thrice = async {
+            let mut heard = Vec::new();
+            for _ in 0..3 {
+                heard.push(answers(&mut asked, refused.clone(), began).await.as_secs());
+            }
+            heard
+        };
+        let (_, heard) = tokio::join!(three, thrice);
+        assert_eq!(
+            heard,
+            [0, 60, 120],
+            "three refused at once are heard a minute apart"
+        );
+        // Kestrel holds the next, and its asker goes while it does.
+        tokio::time::sleep(Duration::from_secs(61)).await;
+        let mut gone = Box::pin(ask());
+        let held = asked_by(&mut asked, &mut gone).await;
+        let sent = tokio::time::Instant::now();
+        drop(gone);
+        let (_, heard) = tokio::join!(ask(), answers(&mut asked, refused.clone(), sent));
+        assert!(
+            minute.contains(&heard),
+            "one whose asker went holds the next back as any: {heard:?}"
+        );
+        drop(held);
+        // One its link dropped unanswered was sent all the same, and
+        // holds the next back as any.
+        tokio::time::sleep(Duration::from_secs(61)).await;
+        let mut cut = std::pin::pin!(ask());
+        drop(asked_by(&mut asked, &mut cut).await);
+        let sent = tokio::time::Instant::now();
+        let dropped = Err("the link to kestrel dropped before it answered".to_owned());
+        assert_eq!(cut.await, dropped, "its asker is told its link dropped");
+        let (_, heard) = tokio::join!(ask(), answers(&mut asked, refused.clone(), sent));
+        assert!(
+            minute.contains(&heard),
+            "one its link dropped unanswered holds the next back as any: {heard:?}"
+        );
+        // One held past the minute holds the next back no time; that
+        // next, held still as the first is answered with what moved,
+        // holds a third its whole minute.
+        tokio::time::sleep(Duration::from_secs(61)).await;
+        let mut first = std::pin::pin!(ask());
+        let kept = asked_by(&mut asked, &mut first).await;
+        tokio::time::sleep(Duration::from_secs(61)).await;
+        let sent = tokio::time::Instant::now();
+        let mut second = std::pin::pin!(ask());
+        let later = asked_by(&mut asked, &mut second).await;
+        assert!(
+            sent.elapsed() < Duration::from_secs(1),
+            "one held past the minute holds the next back no time: {:?}",
+            sent.elapsed()
+        );
+        tokio::time::sleep(Duration::from_secs(10)).await;
+        // Its asker waits on it.
+        let _ = kept.answer.send(Ok(sensed(1)));
+        assert_eq!(first.await, Ok(sensed(1)), "the first is answered");
+        let (third, heard) = tokio::join!(ask(), answers(&mut asked, refused.clone(), sent));
+        assert!(
+            minute.contains(&heard),
+            "the third waits a minute from the second's sending, held as it is: {heard:?}"
+        );
+        assert_eq!(third, refused, "and is told what kestrel refused");
+        drop(later);
     }
 }
