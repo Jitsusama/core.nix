@@ -1610,8 +1610,12 @@ The lines are:
     holds its minute. So an ask held there longer than a minute
     holds the next
     back no time at all. No node asks one yet. A link the other
-    machine dialled carries one as it carries each ask of its node
-    (The Socket, below).
+    machine dialled carries one as it carries the other asks its
+    node hands it (The Socket, below). Its end can't tell that its
+    node's asker gave up, so over such a link an ask held as above
+    is let go only as the link or its node's connection ends, and
+    the one telling goes to the first ask whether or not its asker
+    still waits.
     The other end takes it only where the
     asking end is a worker of its machine by its way in, or a machine
     that way in releases, one its node made, as for a lend; where
@@ -5705,9 +5709,10 @@ says `senses` likewise, since one older can't read a `Senses`, and to
 one that doesn't the node answers such an ask itself as
 `<machine>'s link here is too old to carry what a room senses`. The
 link a room holds to the machine that made it is one that machine
-dialled, so it is its image's build, and a room asks what it senses
-only from an image that holds this at its end and at that
-machine's. A link
+dialled, so its end there is its image's build, and a room asks what
+it senses only from an image whose link says `senses`. That
+machine's own end is kept in its node, and takes one where it says
+`senses` in its hello. A link
 that can't read a line ends its connection, and every ask waiting on
 it hears the link dropped, so the node answers such an ask and writes
 the link nothing of it. A run isn't carried, nor a take: each goes
