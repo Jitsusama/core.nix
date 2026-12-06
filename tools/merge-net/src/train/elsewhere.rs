@@ -32,9 +32,13 @@
 //! at its bound the way out asks no more, as the next run waits on
 //! it: the names stay kept, and the next run's push, or the next
 //! ride's beginning, reads what is up and takes them away.
-//! A ref left up for the next run stays up while the train waits
-//! with no run, as where its net is held, though the right of way
-//! lapses meanwhile: the age its name gives is all that bounds it.
+//! A ref left up for the next run comes down where the train waits
+//! with no run: as its net is held, where a turn takes no rider, as
+//! while each waits on GitHub, and while a fall can't be kept. Every
+//! other train reads the ref as a run and yields to it, so a train
+//! that only waits says none, whatever right of way it holds, and
+//! says its run again at its next cut. That reverses what held
+//! while nothing read a ref, when one stayed up through a hold.
 //!
 //! Each name is kept in `runs-up` in the train's folder before it is
 //! pushed. A train that was killed leaves its ref up, and the next
@@ -253,12 +257,40 @@ fn unread(why: &str) -> String {
     format!("whether another checkout's train runs couldn't be read from the remote: {why}")
 }
 
+/// How `other`, a run another train says, lets go, as said at `now`
+/// to whoever waits on it. A ref up proves no run and no train, so
+/// the wait is given its end, and what ends it sooner: the name
+/// says a run only to its age, and a train that still runs replaces
+/// it. The push that takes it away is said last and behind what
+/// tells that its train is gone, as whoever is held acts on these
+/// words, a session among them, and against a running train's ref
+/// that push opens main beside its run. Every ref that holds was
+/// put there by a train, so who put it there tells nothing.
+fn lets_go((began, other): (u64, &str), now: u64) -> String {
+    let until = began.saturating_add(LONGEST_RUN);
+    let left = until.saturating_sub(now).div_ceil(60);
+    format!(
+        "that name says so for at most {left} more minutes, and a train still running puts \
+         up a younger one in its place. Only whoever knows that train was killed, or lost \
+         its state folder, removes the ref sooner: a merge-net ready asked in that train's \
+         checkout takes it back where its unit no longer goes, and where its unit reads \
+         stopped and no such checkout is left, `git push origin :{other}` takes it away"
+    )
+}
+
 /// Why the train under `root` cuts nothing beside `other`, the run
 /// another train says at `now`, its own refs taken back
 /// through `git`: a ref of its own left up would say a run that
 /// isn't cut, and hold that train in turn.
 fn yields(root: &Path, git: Git, other: (u64, &str), now: u64) -> String {
-    let said = says(other, now);
+    let said = format!("{}: {}", says(other, now), lets_go(other, now));
+    and_what_stays(root, git, said)
+}
+
+/// `said`, and beside it what taking back the refs of the train
+/// under `root` through `git` left up: a ref of its own left there
+/// says a run that isn't cut, to every other train.
+fn and_what_stays(root: &Path, git: Git, said: String) -> String {
     match take_back(root, git) {
         Some(left) => format!("{said}; and {left}"),
         None => said,
@@ -301,23 +333,20 @@ fn held_alone(
     let own = kept(root).unwrap_or_default();
     left_up(root, now, git, (&said, &own), goes, tell);
     let other = others(&said, &own, now).into_iter().max()?;
-    Some(boarded(head, &says(other, now), other.1, board()))
+    let lets_go = lets_go(other, now);
+    Some(boarded(head, &says(other, now), &lets_go, board()))
 }
 
 /// What the change at `head` is told while `said` holds it, a run
-/// another train says in the ref `other`, by how boarding the train
-/// of its own state folder `ended`, none where it was asked on no
-/// branch. It rides that train, which reads the same ref and cuts
+/// another train says in a ref that lets go as `lets_go` says, by
+/// how boarding the train of its own state folder `ended`, none
+/// where it was asked on no branch. It rides that train, which reads the same ref and cuts
 /// nothing while it is up, or it is told what kept it off and the
 /// step that ends its wait: it never merges alone beside the run.
 /// Each way it is told how the ref lets go, which is what it or
 /// its train waits on.
-fn boarded(head: &str, said: &str, other: &str, ended: Option<Offered>) -> String {
-    let lets_go = format!(
-        "It says a run only until its name is {} hours old, and where no train put it \
-         there `git push origin :{other}` takes it away",
-        LONGEST_RUN / 3600
-    );
+fn boarded(head: &str, said: &str, lets_go: &str, ended: Option<Offered>) -> String {
+    let lets_go = format!("The ref lets go by itself: {lets_go}");
     match ended {
         Some(Offered::Rides(rides)) => format!(
             "{said}, so {head} rides this checkout's train rather than merge alone and \
@@ -456,8 +485,9 @@ pub(super) enum Said {
 ///
 /// # Errors
 ///
-/// Why the train couldn't say so, for its log: its ref isn't up,
-/// and nothing tells whether another train runs.
+/// Why the train couldn't say so, for its log: nothing tells
+/// whether another train runs, and its ref isn't up, or the reason
+/// names the ref that couldn't be taken back.
 pub(super) fn say(root: &Path, git: Git, base: &str, now: u64) -> Result<Said, String> {
     let read = || up(git).map_err(|why| unread(&why));
     let said = read()?;
@@ -466,8 +496,9 @@ pub(super) fn say(root: &Path, git: Git, base: &str, now: u64) -> Result<Said, S
     }
     let name = put_up(root, git, base, now)?;
     // A listing that fails after the push leaves a ref that says a
-    // run nothing cuts, so it comes back down.
-    let said = read().inspect_err(|_| drop(take_back(root, git)))?;
+    // run nothing cuts, so it comes back down: over a link that just
+    // dropped the listing that push likely fails too, and is said.
+    let said = read().map_err(|why| and_what_stays(root, git, why))?;
     let ours = (now, name.as_str());
     let lesser = others(&said, &kept(root)?, now)
         .into_iter()
