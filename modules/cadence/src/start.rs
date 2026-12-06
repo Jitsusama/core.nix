@@ -261,12 +261,14 @@ fn dying(reviving: &Reviving, s: &Seen, starts: usize) -> (String, Vec<(String, 
 /// whatever watcher is set: a watcher in the host that went down with
 /// it reads nothing, and one beside it may be the only session that
 /// can bring the host back. They hear too of a session `tell` names
-/// nobody for, as on a machine set empty words as its orchestrator;
-/// with none named beside it either, the journal alone is told, and no
-/// line is written to an empty address.
+/// nobody for, or nobody but itself, as on a machine set empty words
+/// as its orchestrator: a line to the session that is down alone is
+/// read by no one while it is. With none named beside it either, the
+/// journal alone is told, and no line is written to an empty address.
 fn tell_of_down(reviving: &Reviving, s: &Seen, line: &str) -> Vec<(String, String)> {
     let mut told = tell(reviving, s, line);
-    if told.is_empty() || s.address == reviving.orchestrator {
+    let itself_alone = told.iter().all(|(to, _)| *to == s.address);
+    if itself_alone || s.address == reviving.orchestrator {
         for to in &reviving.orchestrators {
             let other = !to.trim().is_empty() && *to != s.address;
             if other && !told.iter().any(|(peer, _)| peer == to) {
@@ -1087,15 +1089,21 @@ mod tests {
                 )),
                 to(tell_of_down(&unset(&[], None), &at("ADDR01", None), "down")),
                 to(tell_of_down(&unset(&[], None), &at("", None), "down")),
+                to(tell_of_down(
+                    &unset(&["SELF", "NEXT"], None),
+                    &at("SELF", Some("SELF")),
+                    "down"
+                )),
             ],
             [
                 vec!["LEAD".to_owned(), "WATCH".to_owned()],
                 vec!["TOP".to_owned(), "NEXT".to_owned()],
                 Vec::new(),
                 Vec::new(),
+                vec!["SELF".to_owned(), "NEXT".to_owned()],
             ],
             "with empty words set as the orchestrator, a line went to no address, or one \
-             nobody is named for wasn't told to the orchestrators beside it"
+             nobody but itself is named for wasn't told to the orchestrators beside it"
         );
     }
 

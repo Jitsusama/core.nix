@@ -254,9 +254,10 @@ onLinux {
       );
   # Reviving needs someone to tell. The tick is given its orchestrator
   # only beside a watcher, so a machine set `revive.restart` with either
-  # missing revived nothing and nothing said so. One with no watcher is
-  # refused, by the assertion of reviving's own, and one set all three
-  # is not; a machine each, since each costs the check a whole account.
+  # missing revived nothing and nothing said so. One with no watcher
+  # and one with no orchestrator are each refused, by the assertion of
+  # reviving's own, and one set all three is not; a machine each, since
+  # each costs the check a whole account.
   cadence-refuses-reviving-with-nobody-to-tell =
     let
       refused =
@@ -267,10 +268,14 @@ onLinux {
           }).config.home-manager.users.joel.assertions;
     in
     holds "cadence-refuses-reviving-with-nobody-to-tell"
-      "A machine set to revive sessions with no watcher, which revives none, isn't refused, or one set an orchestrator and a watcher as well is."
+      "A machine set to revive sessions with no watcher, or with no orchestrator, which revives none, isn't refused, or one set an orchestrator and a watcher as well is."
       (
         refused {
           orchestrator = "ABOVE";
+          revive.restart = "pi";
+        }
+        && refused {
+          watcher = "BESIDE";
           revive.restart = "pi";
         }
         && !refused {

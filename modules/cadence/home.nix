@@ -523,7 +523,7 @@ in
         # with nothing saying so.
         {
           assertion = cfg.revive.restart == null || reviving;
-          message = "jitsusama.cadence.revive: `restart` is set, yet no session is revived without both `orchestrator` and `watcher`: set them, or leave `restart` null.";
+          message = "jitsusama.cadence.revive: `restart` is set, yet no session is revived without both `jitsusama.cadence.orchestrator` and `jitsusama.cadence.watcher`: set them, or leave `restart` null.";
         }
       ];
 
