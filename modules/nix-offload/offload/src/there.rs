@@ -1780,6 +1780,29 @@ fn holding(turn: &fs::File, about: &str) {
         .and_then(|()| turn.write_all_at(words.as_bytes(), 0));
 }
 
+/// Whether another holds `file` as its own, as a turn's holder, a
+/// waiting run's mark or a relay's way is held: a shared lock on it, a
+/// look, is refused.
+/// `file` is one opened for this look alone, holding no lock of its own,
+/// since one found free is locked to find it so and unlocked here rather
+/// than left to the close, as [`locked_elsewhere`] does and for its
+/// reason: a run forked meanwhile holds a copy of the open file until it
+/// execs, and a look let go only by closing would refuse the turn to the
+/// next run that came to take it until then. A lock that can't be asked
+/// answers as not held.
+pub fn taken_elsewhere(file: &fs::File) -> bool {
+    match file.try_lock_shared() {
+        Ok(()) => {
+            // Nothing more to do where the unlock fails: the close that
+            // follows lets go as it did before.
+            let _ = file.unlock();
+            false
+        }
+        Err(fs::TryLockError::WouldBlock) => true,
+        Err(fs::TryLockError::Error(_)) => false,
+    }
+}
+
 /// The turn's file at `at`, made where `make` says and it isn't there,
 /// for writing then or reading otherwise; why not when it can't be opened
 /// or isn't a plain file of this account's own, with no other name. A
@@ -1824,7 +1847,7 @@ fn holders(folder: &Path, kind: &str, turns: &[u32]) -> String {
         .iter()
         .filter_map(|turn| {
             let mut file = open_turn(&folder.join(format!("{kind}-{turn}")), false).ok()?;
-            if !matches!(file.try_lock_shared(), Err(fs::TryLockError::WouldBlock)) {
+            if !taken_elsewhere(&file) {
                 return None;
             }
             let mut holder = String::new();
@@ -8051,6 +8074,31 @@ mod tests {
             "a look that found a turn free left it held"
         );
         drop(beside);
+    }
+
+    // A waiter's look at who holds a turn takes a shared lock where
+    // nobody holds it. A lock is the open file's, so a run forked in
+    // that moment holds a copy of it until it execs: a look that let go
+    // only by closing would leave a free turn refused to the next run
+    // that came to take it. The copy here stands for that run.
+    #[test]
+    fn a_turn_looked_at_while_free_is_left_free_though_a_copy_stays_open() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let path = folder.path().join("turn");
+        fs::write(&path, "").expect("a turn");
+        let looked = fs::File::open(&path).expect("the turn's file");
+        let copy = looked.try_clone().expect("a copy, as a forked run holds");
+        assert!(
+            !taken_elsewhere(&looked),
+            "a turn nobody holds was read as held"
+        );
+        drop(looked);
+        let taking = fs::File::open(&path).expect("the turn's file");
+        assert!(
+            !found_held(&taking),
+            "a look at a free turn left it refused to the next to take it"
+        );
+        drop((taking, copy));
     }
 
     /// How many of the given turns in `folder` are held elsewhere now.
