@@ -59,13 +59,17 @@
 //! be asked through the parent where the rest of it holds inactive pages
 //! enough. Once it's removed or made anew, or can't be read, it's what it
 //! read after its ask alone, or what it held before when that couldn't be
-//! read either, which is all it can have kept. A removed cgroup's pages
-//! stay counted in its parent until reclaim, which scrapes a removed
-//! cgroup first, takes them, so the parent may then be asked for less than
-//! it could give until the child's entry lapses; its line, when it's
-//! asked, says how much less, and one left too little for it is unsaid. A
-//! child whose ask the kernel refused takes nothing off, none of its pages
-//! having been tried.
+//! read either, less its ask when the kernel said that was met, since
+//! memory.reclaim counts only pages it took from the cgroup: all it can
+//! have kept. After an ask met in part its parent is then cut by what it
+//! gave back as well, a cost taken for a cgroup gone with its ask, as rare
+//! as that is. A removed
+//! cgroup's pages stay counted in its parent until reclaim, which scrapes
+//! a removed cgroup first, takes them, so the parent may then be asked for
+//! less than it could give until the child's entry lapses; its line, when
+//! it's asked, says how much less, and one left too little for it is
+//! unsaid. A child whose ask the kernel refused takes nothing off, none of
+//! its pages having been tried.
 //! The children are read before the parent, so reclaim taking from them
 //! between the reads makes the parent's ask smaller, never larger, which
 //! no case shows, the stand-ins changing only between looks. Held back
@@ -215,6 +219,14 @@ impl Cold {
         }
     }
 
+    /// These, neither more than `most`.
+    fn at_most(self, most: u64) -> Cold {
+        Cold {
+            inactive: self.inactive.min(most),
+            unmapped: self.unmapped.min(most),
+        }
+    }
+
     /// These and `more`, each figure on its own.
     fn and(self, more: Cold) -> Cold {
         Cold {
@@ -307,7 +319,7 @@ fn walk(slice: &Path) -> Vec<Seen> {
 
 /// When a cgroup was asked, whether it was or was only held off as if,
 /// or refused, its directory's inode, and what it held that may be asked
-/// for just after, or before when that couldn't be read.
+/// for just after, or before, less a met ask, when that couldn't be read.
 struct Asked {
     at: Instant,
     given: bool,
@@ -590,17 +602,24 @@ impl Giver {
         let asked = (self.ask)(cgroup, inactive);
         // A refused ask tried none of its pages, so it takes nothing off
         // what's above it, and one that can't be read after kept no more
-        // than it held before.
+        // than it held before, nor, met, more than its memory less the
+        // ask: memory.reclaim counts only pages it uncharged from the
+        // cgroup, never slab, which it counts for the whole machine alone.
+        // An ask met in part, said as WouldBlock, was given.
+        let most = asked
+            .as_ref()
+            .map_or(u64::MAX, |_| before.saturating_sub(inactive));
+        let kept = cold(cgroup).ok().flatten();
         self.asked.insert(
             cgroup.to_path_buf(),
             Asked {
                 at: now,
                 given: !matches!(&asked, Err(error) if error.kind() != io::ErrorKind::WouldBlock),
                 inode,
-                kept: cold(cgroup).ok().flatten().unwrap_or(unasked.held),
+                kept: kept.unwrap_or(unasked.held.at_most(most)),
             },
         );
-        let name = cut(name, inactive, unasked.fewer);
+        let (name, of_ask) = cut(name, inactive, unasked.fewer);
         let Ok(after) = figure(&cgroup.join("memory.current")) else {
             said.push(format!(
                 "{name} went as it was asked for its {} MiB of inactive cache.",
@@ -616,7 +635,8 @@ impl Giver {
         );
         said.push(match asked {
             Ok(()) => format!(
-                "Gave back {given} MiB of cache ended work left in {name}, keeping {} MiB, {fill}.",
+                "Gave back {given} MiB of cache ended work left in {name}{of_ask}, keeping {} MiB, \
+                 {fill}.",
                 after / MIB
             ),
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => format!(
@@ -635,18 +655,21 @@ impl Giver {
     }
 }
 
-/// `name`, saying beside it what it was asked for and how much fewer that
-/// was for what those under it kept, as last read, when that's any, so a
-/// parent's figures read against theirs, and a cut for pages reclaim has
-/// taken since shows.
-fn cut(name: String, ask: u64, fewer: u64) -> String {
+/// `name`, saying how much fewer its ask of `ask` was for what those under
+/// it held when last read, when that's any, so a parent's figures read
+/// against theirs and a cut for pages reclaim has taken since shows; and
+/// the ask, said beside a cut only on the line that doesn't otherwise
+/// say it.
+fn cut(name: String, ask: u64, fewer: u64) -> (String, String) {
     if fewer < MIB {
-        return name;
+        return (name, String::new());
     }
-    format!(
-        "{name} (asked {} MiB, {} MiB fewer for what those under it were last seen to keep)",
-        ask / MIB,
-        fewer / MIB
+    (
+        format!(
+            "{name} ({} MiB fewer asked for what those under it held when last read)",
+            fewer / MIB
+        ),
+        format!(", of the {} MiB asked", ask / MIB),
     )
 }
 
@@ -793,19 +816,20 @@ mod tests {
     /// at 11 GiB of 12.
     fn tier_gave(given: u64, ask: u64, fewer: u64, kept: u64) -> String {
         format!(
-            "Gave back {given} MiB of cache ended work left in \"jobs-work-tier.slice\" (asked \
-             {ask} MiB, {fewer} MiB fewer for what those under it were last seen to keep), \
-             keeping {kept} MiB, with the slice at 11264 MiB of its 12288 MiB ceiling."
+            "Gave back {given} MiB of cache ended work left in \"jobs-work-tier.slice\" ({fewer} \
+             MiB fewer asked for what those under it held when last read), of the {ask} MiB \
+             asked, keeping {kept} MiB, with the slice at 11264 MiB of its 12288 MiB ceiling."
         )
     }
 
     /// Holds that a [`tier`], under a jobs slice of its own named `name`,
     /// whose ended quest keeps 1 GiB inactive and 2 GiB of file pages of
-    /// what it's asked for, which the tier still counts, then rewritten by
-    /// `at_ask` as the ask ends, and is later changed by `change` (handed
-    /// it and the test's folder), is asked for `ask`, `fewer` MiB less than
-    /// it holds, keeping 3 GiB, and says so; `why` is what went wrong if
-    /// not. Its folder, the giver and its asks, and when it began.
+    /// what it's asked for, which the tier still counts, the kernel saying
+    /// the ask was met in part, then rewritten by `at_ask` as the ask ends,
+    /// and is later changed by `change` (handed it and the test's folder),
+    /// is asked for `ask`, `fewer` MiB less than it holds, keeping 3 GiB,
+    /// and says so; `why` is what went wrong if not. Its folder, the giver
+    /// and its asks, and when it began.
     fn the_tier_is_asked(
         name: &str,
         at_ask: fn(&Path),
@@ -822,6 +846,7 @@ mod tests {
                 cgroup(&e, 2 * GIB, GIB, 30, false);
                 cgroup(&t, 6 * GIB, 4 * GIB, 100, false);
                 at_ask(&e);
+                return Err(io::Error::from_raw_os_error(11));
             } else if asked_of == t.as_path() {
                 cgroup(&t, 3 * GIB, GIB, 100, false);
             }
@@ -1176,7 +1201,8 @@ mod tests {
             |ended, _| stat(ended, 2 * GIB, 0, GIB),
             3 * GIB,
             1024,
-            "a quest unread after its ask and read now took nothing off its tier",
+            "a quest unread after its ask took what it held before, not what it reads now, off \
+             its tier",
         );
     }
 
@@ -1339,13 +1365,15 @@ mod tests {
     fn a_cgroup_never_read_after_its_ask_takes_off_what_it_held_before() {
         let (_own, jobs) = jobs("unread-under");
         let [tier, ended, _] = tier(&jobs);
-        // The quest's stat can't be read after its ask, nor later, so all
-        // it can have kept is the 4 GiB inactive, 5 unmapped, it held.
+        // The quest gives 1 GiB of its 4 asked, and its stat can't be read
+        // after, nor later, so all it can have kept is the 4 GiB inactive,
+        // 5 unmapped, it held.
         let (t, e) = (tier.clone(), ended.clone());
         let (mut giver, asked) = giver(&jobs, move |asked_of, _| {
             if asked_of == e.as_path() {
                 fs::write(e.join("memory.stat"), "garbled\n").expect("its stat can be written");
                 cgroup(&t, 7 * GIB, 6 * GIB, 100, false);
+                return Err(io::Error::from_raw_os_error(11));
             }
             Ok(())
         });
@@ -1357,6 +1385,62 @@ mod tests {
                 ("jobs-work-tier.slice".to_owned(), 2 * GIB)
             ],
             "a quest never read after its ask didn't take what it held before off its tier"
+        );
+    }
+
+    #[test]
+    fn a_cgroup_gone_with_a_met_ask_takes_off_no_more_than_it_held_less_the_ask() {
+        let (_own, jobs) = jobs("gone-under");
+        let [tier, ended, _] = tier(&jobs);
+        // The quest gives all 4 GiB it's asked of its 5 and goes as its ask
+        // ends, leaving the tier the working quest's 3 GiB inactive; all it
+        // can have kept is 1 GiB.
+        let (t, e) = (tier.clone(), ended.clone());
+        let (mut giver, asked) = giver(&jobs, move |asked_of, _| {
+            if asked_of == e.as_path() {
+                fs::remove_dir_all(&e).expect("the quest can be removed");
+                cgroup(&t, 5 * GIB, 3 * GIB, 100, false);
+            }
+            Ok(())
+        });
+        let (_, said) = tier_comes_due(&mut giver, &tier, |_| {});
+        assert_eq!(
+            asks(&asked),
+            vec![
+                ("jobs-work-tier-ended.slice".to_owned(), 4 * GIB),
+                ("jobs-work-tier.slice".to_owned(), 2 * GIB)
+            ],
+            "a quest gone with a met ask didn't take what it held less the ask off its tier"
+        );
+        assert_eq!(
+            said,
+            vec![tier_gave(0, 2048, 1024, 5120)],
+            "the tier's line doesn't say the cut for the quest gone"
+        );
+    }
+
+    #[test]
+    fn a_cgroup_whose_ask_is_met_in_part_takes_what_it_kept_off_its_parent() {
+        let (_own, jobs) = jobs("part-under");
+        let [tier, ended, _] = tier(&jobs);
+        // The quest keeps 1 GiB inactive of the 4 it's asked.
+        let (t, e) = (tier.clone(), ended.clone());
+        let (mut giver, asked) = giver(&jobs, move |asked_of, _| {
+            if asked_of == e.as_path() {
+                cgroup(&e, 2 * GIB, GIB, 30, false);
+                cgroup(&t, 6 * GIB, 4 * GIB, 100, false);
+                return Err(io::Error::from_raw_os_error(11));
+            }
+            Ok(())
+        });
+        tier_comes_due(&mut giver, &tier, |_| {});
+        assert_eq!(
+            asks(&asked),
+            vec![
+                ("jobs-work-tier-ended.slice".to_owned(), 4 * GIB),
+                ("jobs-work-tier.slice".to_owned(), 3 * GIB)
+            ],
+            "a quest whose ask was met in part didn't take what it kept off its tier's ask"
         );
     }
 
@@ -1921,7 +2005,7 @@ mod tests {
     fn a_refused_ask_says_the_kernels_error() {
         let (_own, jobs) = jobs("refused");
         quest(&jobs);
-        let (mut giver, _) = giver(&jobs, |_, _| Err(io::Error::from_raw_os_error(22)));
+        let (mut giver, asked) = giver(&jobs, |_, _| Err(io::Error::from_raw_os_error(22)));
         let began = Instant::now();
         giver.step(began);
         assert_eq!(
@@ -1932,6 +2016,17 @@ mod tests {
                 io::Error::from_raw_os_error(22)
             )],
             "a refused ask didn't say the kernel's error"
+        );
+        // Refused, it still waits AGAIN, so the error isn't sent and said
+        // at every look.
+        assert!(
+            giver.step(began + IDLE_FOR + EVERY).is_empty(),
+            "a refused cgroup said something at the next look"
+        );
+        assert_eq!(
+            asks(&asked).len(),
+            1,
+            "a refused cgroup was asked again inside AGAIN"
         );
     }
 
