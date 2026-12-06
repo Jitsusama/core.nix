@@ -132,13 +132,24 @@ fn heard(runtimes: Option<&str>, here: bool) -> Heard {
     Heard { on, cautions }
 }
 
-/// What's said of each peer and node whose calls went unheard.
+/// What's said of each peer and node whose calls went unheard. Machines
+/// declaring no call probe are named together in one line: cloud
+/// machines nobody calls from declare none, and a line each, at every
+/// ask, buried what an asker said of itself. Every one is still named,
+/// so one that fell back to a core from before the probe stands out.
 #[cfg(target_os = "linux")]
 fn cautions(peers: &calls::elsewhere::Heard) -> Vec<String> {
-    let unseen = peers
-        .unseen
-        .iter()
-        .map(|machine| format!("{machine} declares no call probe, so a call there goes unseen"));
+    let unseen = match peers.unseen.as_slice() {
+        [] => None,
+        [machine] => Some(format!(
+            "{machine} declares no call probe, so a call there goes unseen"
+        )),
+        machines => Some(format!(
+            "{} machines declare no call probe, so a call on any of them goes unseen: {}",
+            machines.len(),
+            machines.join(", ")
+        )),
+    };
     let untold = peers.untold.iter().map(|machine| {
         format!("{machine}'s call probe said nothing lately, so a call there goes unseen")
     });
@@ -163,6 +174,7 @@ fn cautions(peers: &calls::elsewhere::Heard) -> Vec<String> {
         )
     });
     unseen
+        .into_iter()
         .chain(untold)
         .chain(undated)
         .chain(unanswered)

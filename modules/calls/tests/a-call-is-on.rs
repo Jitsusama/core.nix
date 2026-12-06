@@ -5,7 +5,10 @@
 //! which tells one other machine's record. A Mac reads no PipeWire, so
 //! these are Linux's; src/lib.rs's tests say what counts as a call on a
 //! Mac. What this machine's PipeWire alone says is in pipewire.rs; what
-//! the nodes here say of other machines is here.
+//! the nodes here say of other machines is here. Long because the nodes'
+//! cases all ask the one binary through the stand-in world, nodes and
+//! records set up here, which they change for one reason, what the nodes
+//! tell; taking them out would take that set-up with them.
 #![cfg(target_os = "linux")]
 
 use std::fs;
@@ -467,6 +470,38 @@ fn machines_past_the_most_are_said_to_go_unnamed() {
     assert!(
         String::from_utf8_lossy(&told.stderr).contains("so 6 machines past them go unnamed"),
         "the records past the most weren't said to go unnamed: {told:?}"
+    );
+}
+
+#[test]
+fn machines_declaring_no_call_probe_are_each_named_in_one_line() {
+    let world = World::new();
+    world.account("1000", "[]");
+    let skiff = peer(10, false, "{}");
+    // Four, one more than a cut at three would name.
+    let fleet: Vec<String> = ["dinghy", "skiff", "sloop", "yawl"]
+        .iter()
+        .map(|name| skiff.replace("\"skiff\"", &format!("\"{name}\"")))
+        .chain([peer(10, true, "{}").replace("\"skiff\"", "\"ketch\"")])
+        .collect();
+    node(&world, "1000", "work", &fleet.join(","));
+    let told = world.told(&[world.runtimes()]);
+    assert_eq!(told.status.code(), Some(1), "no call was one: {told:?}");
+    let stderr = String::from_utf8_lossy(&told.stderr);
+    let unseen: Vec<&str> = stderr
+        .lines()
+        .filter(|line| line.contains("no call probe"))
+        .collect();
+    assert!(
+        matches!(unseen.as_slice(), [line] if line.ends_with(
+            "4 machines declare no call probe, so a call on any of them goes unseen: dinghy, \
+             skiff, sloop, yawl"
+        )),
+        "the machines declaring no call probe weren't each named in one line: {told:?}"
+    );
+    assert!(
+        stderr.contains("ketch's call probe said nothing lately"),
+        "the machine whose probe said nothing wasn't named on its own: {told:?}"
     );
 }
 
