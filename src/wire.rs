@@ -373,7 +373,10 @@ pub enum Request {
     /// Only the end of the link to that room is to ask it, naming
     /// `room` as its way in pinned it: the request proves nothing of
     /// who asks, so a node is to take it only from a process it reads
-    /// as a link's end.
+    /// as a link's end. `ask` and `opened` tell a later ask of one
+    /// room and source from an earlier one, whichever reaches the
+    /// node first: the later came over the link that opened later,
+    /// or over one link bears the greater number.
     RoomSenses {
         /// The room, as its link's way in names it.
         room: String,
@@ -384,11 +387,18 @@ pub enum Request {
         /// The count the room has read up to, or none for all.
         #[serde(default)]
         after: u64,
-        /// The number the room's end gave the ask.
-        #[serde(skip)]
+        /// The number the room's end gave the ask, which an end that
+        /// asks is to count upward over one link; nought from an end
+        /// built before the word.
+        #[serde(default)]
         ask: u64,
-        /// When the link the ask came over opened.
-        #[serde(skip)]
+        /// When the link the ask came over opened, in milliseconds of
+        /// the wall clock of the machine whose node is asked: a
+        /// link's numbers start over as it opens again, so this
+        /// tells one link's asks from the next's, unless that clock
+        /// was set back between the two. Nought from an end built
+        /// before the word.
+        #[serde(default)]
         opened: i64,
     },
     /// As `Sensed`, held open: answered once a record of the cell's

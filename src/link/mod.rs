@@ -5708,8 +5708,10 @@ impl<S: Store> End<S> {
     /// of an outside source this machine reads, away from the link's
     /// own work: refused where [`Self::lets_senses`] says why, and
     /// else asked of this machine's node under the name the other
-    /// end's way in pinned, never one the frame says, and held until
-    /// the node answers ([`sensed_by_node`]). A later ask of a source
+    /// end's way in pinned, never one the frame says, with the ask's
+    /// number and when this link opened, which tell the node a later
+    /// ask from an earlier one, and held until the node answers
+    /// ([`sensed_by_node`]). A later ask of a source
     /// takes the place of the one held of it, which is answered that
     /// it was let go. An end that never said it carries senses is
     /// answered nothing: it couldn't have asked, and an answer whose
@@ -5751,8 +5753,8 @@ impl<S: Store> End<S> {
             source,
             units,
             after,
-            ask: 0,
-            opened: 0,
+            ask,
+            opened: self.opened,
         };
         tokio::spawn(sensed_by_node(
             (node, here),
