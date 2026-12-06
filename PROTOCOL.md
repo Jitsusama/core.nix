@@ -1193,12 +1193,17 @@ The lines are:
     made both answers none such to an end that only reaches it. The
     record is read
     under this end's name, so the name must be more than its
-    hello's: its link came in by a key pinned to it. A link the
-    answering machine dialled proves an address and no name, so of
-    two rooms the one that dialled answers the other none yet, and
-    says so: between two rooms the larger name dials, so a room
-    with the smaller name is refused by one with a larger, until a
-    dialled line its maker told a room is taken for proof too.
+    hello's: its link came in by a key pinned to it, or the
+    answering machine dialled it by a line of its SSH file, which
+    on a room its maker told it. Between two rooms the larger name
+    dials, so the key alone left that room answering the other
+    none. Such a dial proves a place and no name: the record is
+    read under the name that line's far end first said, which the
+    line is held to after. So a room takes each machine its SSH
+    file names at its own word for its name: a room beside it that
+    says another's name there is answered the quests their maker
+    said that other was given and this room holds. A link neither
+    proved is refused, and says so.
     Nothing under or above such a quest is reached through
     it, a record the answering machine can't look at, or last kept
     with a fault, is no yes, and any other quest is refused in one
@@ -3043,7 +3048,10 @@ which starts after the last judged and goes round, so of n to judge
 each is judged again within n / 4,096 of those looks, rounded up, ten
 looks apart. One that waits reads as it was last judged, and as
 reaching nothing where it never was, and the log says once a link how
-many wait. A link judges anew from its start, so where there are more
+many wait. A look that judged 4,096 took about a third of a second
+where it was measured, on an unoptimised build over a few hundred
+quests three deep, and the looks between judge none. A link judges
+anew from its start, so where there are more
 than 4,096 to judge, a link that opens again first says fewer than
 the last did, and the machine made keeps those alone until the rest
 are judged. What a worker is told so is ids and names alone, of quests
@@ -9237,12 +9245,11 @@ reaches and isn't served, the first 256 by id
 ([A Shared Quest](#a-shared-quest)). So this reads a quest the room
 was given whose files haven't come or can't be read, and a quest
 under one it was given, from the room that holds it. A machine that
-only reaches a quest holds none of it and is never asked. And between
-two rooms the one with the larger name dials, and a room answers one
-beside it only over a link that came in by that room's own key
-([A Link](#a-link), `Hypha`), so a room with the smaller name is
-refused by one with a larger until a dialled line its maker told a
-room is taken for proof too.
+only reaches a quest holds none of it and is never asked. A room
+answers one beside it over a link that came in by that room's own
+key, or one it dialled itself by a line of its SSH file
+([A Link](#a-link), `Hypha`), so of two rooms each answers the other,
+whichever of them dialled.
 
 A quest another machine answered says which:
 `{"Ok": {"Hypha": {"record", "from"}}}`, `from` the machine's name as

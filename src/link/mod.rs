@@ -2536,8 +2536,9 @@ enum Beside {
     /// It would be one beside, once this machine's own node says
     /// what it declares.
     NotYet,
-    /// It would be one beside, had its link come in by its own key:
-    /// its name is its hello's word alone.
+    /// It would be one beside, had its link come in by its own key
+    /// or been this node's dial of a line of its SSH file: its name
+    /// is its hello's word alone.
     Unproven,
     /// It is neither, and is answered no quest.
     Neither,
@@ -2554,7 +2555,8 @@ impl Beside {
             )),
             Self::Unproven => Some(format!(
                 "{here} answers a machine beside it only over a link that came in by that \
-                 machine's own key, and this one with {other} didn't"
+                 machine's own key, or one it dialled by a line of its SSH file, and this \
+                 one with {other} is neither"
             )),
             Self::Neither => Some(format!(
                 "{here} answers a quest only for its workers and the machines it made, and \
@@ -2573,9 +2575,20 @@ impl Beside {
 /// answers one: a lasting machine was made by none, so no record it
 /// holds is its maker's word. The record is read under the asker's
 /// name, so that name must be more than its hello's word: the link
-/// came in by a key pinned to it. A link this machine dialled proves
-/// an address and not a name (20JEF4 85e24afc), so of two rooms the
-/// one that dialled answers the other nothing yet.
+/// came in by a key pinned to it, or this node dialled it by a line
+/// of its SSH file ([`End::proved`]), which on a room its maker told
+/// it. Of two rooms only one dials, so the key alone left the one
+/// that dialled answering the other nothing (KP0L6A 08e261f9).
+///
+/// The dial proves a place and not a name (20JEF4 85e24afc): the
+/// name is the one that line's far end first said, held to the line
+/// after. So a room takes each machine its SSH file names at its own
+/// word for its name: a room beside it that says another's name
+/// there is answered the quests the maker said that other was given
+/// and this room holds, where over the key alone it was refused
+/// (our council 000075; KP0L6A 5eb7aa43 lands it so). What closes it
+/// is a dialled name proven only where the way kept under that name
+/// holds the address dialled.
 const fn stands_beside((here, there): (Here, There), made: bool, proven: bool) -> Beside {
     if made || !matches!(there, There::Worker) {
         return Beside::Neither;
@@ -5413,7 +5426,7 @@ impl<S: Store> End<S> {
         let (here, other) = (&self.here, &self.other);
         let stands = if matches!(self.lender, Lending::NotToIt) {
             let homed = &self.homed;
-            stands_beside((homed.here, homed.there), homed.made, self.proven)
+            stands_beside((homed.here, homed.there), homed.made, self.proved())
         } else {
             Beside::Given
         };
@@ -5633,6 +5646,17 @@ impl<S: Store> End<S> {
         self.worker || self.homed.hears_a_worker()
     }
 
+    /// Whether the other end's name is more than its hello's word:
+    /// the key its link came in by proved it ([`Self::proven`]), or it
+    /// is the machine this node's own dial of a line of its SSH file
+    /// reached ([`Dialled::Line`]). What a sibling's start is let in
+    /// by ([`Self::hears_a_proven_sibling`]) and what a machine beside
+    /// is answered a quest by ([`stands_beside`]), each judging for
+    /// itself who is a sibling.
+    const fn proved(&self) -> bool {
+        self.proven || matches!(self.dialled, Dialled::Line)
+    }
+
     /// Whether the other end is a sibling a pinned key proved: both
     /// machines declare themselves workers, the other neither made this
     /// one nor is its worker by its way in ([`Homed::keeps_few`]), and
@@ -5649,9 +5673,7 @@ impl<S: Store> End<S> {
     /// machine passed on would read the same here, so what first
     /// writes one must hold this to the way kept for that name.
     const fn hears_a_proven_sibling(&self) -> bool {
-        !self.worker
-            && self.homed.keeps_few()
-            && (self.proven || matches!(self.dialled, Dialled::Line))
+        !self.worker && self.homed.keeps_few() && self.proved()
     }
 
     /// Whether a start the other end asks goes whole to this machine's
@@ -32376,19 +32398,45 @@ mod tests {
     }
 
     /// How skiff stands in a test of a machine beside it: what its
-    /// machine declares, if anything, and whether tern's link came in
-    /// by a key of tern's own.
+    /// machine declares, if anything, whether tern's link came in
+    /// by a key of tern's own, and what else its connection is made
+    /// as.
     #[derive(Clone, Copy)]
     struct Stood {
         declares: Option<bool>,
         keyed: bool,
+        shaped: fn(Connection) -> Connection,
     }
 
     /// A room, which tern linked by a key of its own.
     const ROOM: Stood = Stood {
         declares: Some(true),
         keyed: true,
+        shaped: as_it_came,
     };
+
+    /// A connection as it came in, shaped no further.
+    fn as_it_came(connection: Connection) -> Connection {
+        connection
+    }
+
+    /// A connection pinned to a name as a line of the SSH file is,
+    /// but over a way a program keeps, which no such line is.
+    fn pinned_over_a_way(connection: Connection) -> Connection {
+        Connection {
+            way: Some("a provider's".to_owned()),
+            ..dialled_by_a_line(connection)
+        }
+    }
+
+    /// A connection as a provider's program makes one it dialled:
+    /// over a way it keeps, to a machine this one releases.
+    fn dialled_by_a_program(connection: Connection) -> Connection {
+        Connection {
+            releases: true,
+            ..pinned_over_a_way(connection)
+        }
+    }
 
     /// What a link by tern to skiff yields a test: skiff's node as it
     /// hears quests asked, the lines skiff answers, tern's writing
@@ -32419,8 +32467,8 @@ mod tests {
         let (near, far) = tokio::io::duplex(1 << 16);
         let (reading, writing) = tokio::io::split(near);
         let end = tokio::spawn(async move {
-            let (store, way) = (Memory::default(), connection(reading, writing));
-            let (here, starting) = (Some(here), Some(starting));
+            let way = (stood.shaped)(connection(reading, writing));
+            let (store, here, starting) = (Memory::default(), Some(here), Some(starting));
             if stood.keyed {
                 let keyed = Proven {
                     by: member("skiff"),
@@ -32614,15 +32662,14 @@ mod tests {
     // held who is a machine beside: a lasting machine that came to
     // hold a record, the end that made this one, a peer that declares
     // no worker. Only a room, asked over a link that came in by the
-    // asker's own key, answers one beside it. 20JEF4 85e24afc: a link
-    // this machine dialled proves an address and no name.
+    // asker's own key, answers one beside it, or over one it dialled
+    // by a line of its SSH file, which the test under this one
+    // holds: the row here that is refused as unproven is neither.
     #[tokio::test]
     async fn only_a_room_asked_by_a_room_that_came_in_by_its_own_key_answers_as_one_beside() {
         const BOTH: &str = "QEST-20261124-SKIFF1";
         const NEITHER: &str = "skiff answers a quest only for its workers and the machines it \
                                made, and tern is neither";
-        const UNKEYED: &str = "skiff answers a machine beside it only over a link that came in \
-                               by that machine's own key, and this one with tern didn't";
         let dir = tempfile::tempdir().expect("a temporary folder");
         let room = tern_opening(Some(declares(true)));
         let mut maker = room.clone();
@@ -32639,7 +32686,7 @@ mod tests {
         };
         for (name, stood, opening, refused) in [
             ("beside", ROOM, &room, None),
-            ("unkeyed", unkeyed, &room, Some(UNKEYED)),
+            ("neither keyed nor a line", unkeyed, &room, Some(UNKEYED)),
             ("lasting", lasting, &room, Some(NEITHER)),
             ("maker", ROOM, &maker, Some(NEITHER)),
             (
@@ -32665,6 +32712,117 @@ mod tests {
                     assert!(asks.try_recv().is_err(), "{name}: the node hears nothing");
                 }
             }
+        }
+        // A room yet to hear what it declares says so, and one that
+        // is no room answers none beside, whatever proved the link:
+        // no test stands a room so over a link, so the judge is
+        // asked itself (our council 000075).
+        for proven in [false, true] {
+            for here in [Here::Asking, Here::Unsaid] {
+                let stands = stands_beside((here, super::There::Worker), false, proven);
+                let why = stands.refusal("skiff", "tern");
+                assert_eq!(stands, Beside::NotYet, "{here:?}, proven {proven}");
+                assert_eq!(
+                    why.as_deref(),
+                    Some(
+                        "skiff answers tern, a machine beside it, once its own node says \
+                         what it declares; ask again"
+                    )
+                );
+            }
+            for here in [Here::Unjudged, Here::Lasting] {
+                let stands = stands_beside((here, super::There::Worker), false, proven);
+                assert_eq!(stands, Beside::Neither, "{here:?}, proven {proven}");
+            }
+        }
+    }
+
+    /// What skiff tells a room beside it that nothing proved.
+    const UNKEYED: &str = "skiff answers a machine beside it only over a link that came in by \
+                           that machine's own key, or one it dialled by a line of its SSH \
+                           file, and this one with tern is neither";
+
+    // KP0L6A 08e261f9: of two rooms the one with the larger name
+    // dials, so on that room the other's end came in by no key, and
+    // it refused every quest the smaller name asked: half of every
+    // pair read nothing from the other. A line of its SSH file that
+    // this node dialled is proof too, the one word a sibling's start
+    // is let in by (3FF1KI's #1140). The record still bounds what is
+    // answered, and who is a machine beside is judged as over a key:
+    // what the far end says of itself over such a line makes it no
+    // more (our council 000075). The dial proves a place: the name
+    // is the one the far end says first, here tern's.
+    #[tokio::test]
+    async fn a_room_answers_a_room_beside_it_that_it_dialled_over_a_line_of_its_ssh_file() {
+        const BOTH: &str = "QEST-20261124-SKIFF1";
+        const ALONE: &str = "QEST-20261124-ALONE1";
+        const NEITHER: &str = "skiff answers a quest only for its workers and the machines it \
+                               made, and tern is neither";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = tern_opening(Some(declares(true)));
+        let lasting = tern_opening(Some(declares(false)));
+        let mut maker = room.clone();
+        if let Some(Frame::Hello(hello)) = maker.first_mut() {
+            hello.releases = true;
+        }
+        let dialled = Stood {
+            keyed: false,
+            shaped: dialled_by_a_line,
+            ..ROOM
+        };
+        let over_a_way = Stood {
+            shaped: pinned_over_a_way,
+            ..dialled
+        };
+        let a_programs = Stood {
+            shaped: dialled_by_a_program,
+            ..dialled
+        };
+        // Answered, refused in these words, or refused in whatever
+        // words skiff's own marks give a machine it made.
+        for (name, stood, opening, refused) in [
+            ("a line", dialled, &room, None),
+            (
+                "a way a program keeps",
+                over_a_way,
+                &room,
+                Some(Some(UNKEYED)),
+            ),
+            ("a program's dial", a_programs, &room, Some(None)),
+            ("a lasting machine", dialled, &lasting, Some(Some(NEITHER))),
+            ("its maker", dialled, &maker, Some(Some(NEITHER))),
+        ] {
+            let kept = dir.path().join(name);
+            let here = room_holding(&kept, &[BOTH, ALONE]);
+            maker_says(&here, &[BOTH, ALONE], &json!({BOTH: ["tern"]}));
+            let (mut asks, mut lines, mut far_writing, _end) =
+                skiff_linked_by_tern(&kept, here, stood, opening).await;
+            let answer = beside_asked((&mut lines, &mut far_writing), 1, BOTH).await;
+            let Some(why) = refused else {
+                assert!(
+                    matches!(answer, Some(Ok(Response::Hypha(_)))) && asks.try_recv().is_ok(),
+                    "{name}: a room beside, dialled by a line, is answered: {answer:?}"
+                );
+                // Only what its maker said tern was given.
+                assert_eq!(
+                    beside_asked((&mut lines, &mut far_writing), 2, ALONE).await,
+                    Some(Err(BESIDE.to_owned())),
+                    "{name}: a quest tern wasn't given is refused it still"
+                );
+                assert!(asks.try_recv().is_err(), "{name}: the node hears no more");
+                continue;
+            };
+            match (why, answer) {
+                (Some(why), answer) => {
+                    assert_eq!(answer, Some(Err(why.to_owned())), "{name} is refused");
+                }
+                (None, Some(Err(why))) => assert!(
+                    why != UNKEYED && why != BESIDE,
+                    "{name} is judged by skiff's own marks, never as one beside: {why}"
+                ),
+                (None, answer) => panic!("{name} is refused: {answer:?}"),
+            }
+            assert!(asks.try_recv().is_err(), "{name}: the node hears nothing");
         }
     }
 
