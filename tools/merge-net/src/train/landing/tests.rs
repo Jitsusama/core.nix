@@ -350,10 +350,22 @@ fn cut_and_landed(
     hub: impl FnOnce() -> Fake,
 ) -> (Landing, Fake, String) {
     let git = |arguments: &[&str]| git_in(checkout, arguments);
-    let done = cut(&git, base, riding).unwrap();
+    cut_and_landed_asking(&git, checkout, base, riding, hub)
+}
+
+/// As `cut_and_landed`, the cut and the landing asking `git`, which a
+/// case gives to hear or to fail what is asked of it.
+fn cut_and_landed_asking(
+    git: &dyn Fn(&[&str]) -> Result<String, String>,
+    checkout: &Path,
+    base: &str,
+    riding: &[Merging],
+    hub: impl FnOnce() -> Fake,
+) -> (Landing, Fake, String) {
+    let done = cut(git, base, riding).unwrap();
     let candidate = git(&["rev-parse", "HEAD"]).unwrap();
     let hub = hub();
-    let landing = land(checkout, &git, &hub, base, &candidate, riding, &done.merged);
+    let landing = land(checkout, git, &hub, base, &candidate, riding, &done.merged);
     (landing, hub, candidate)
 }
 
@@ -633,22 +645,11 @@ fn a_change_between_the_trains_own_merges_that_cant_be_judged_reverts_them() {
         }
         git_in(&checkout, arguments)
     };
-    let done = cut(&git, &base, &riding).unwrap();
-    let candidate = git(&["rev-parse", "HEAD"]).unwrap();
-    let hub = Fake {
+    let (landing, ..) = cut_and_landed_asking(&git, &checkout, &base, &riding, || Fake {
         moved_before: Some(2),
         apart: true,
         ..Fake::of(&place, &origin)
-    };
-    let landing = land(
-        &checkout,
-        &git,
-        &hub,
-        &base,
-        &candidate,
-        &riding,
-        &done.merged,
-    );
+    });
     assert!(
         matches!(
             &landing,
