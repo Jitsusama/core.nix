@@ -625,7 +625,8 @@ async fn a_room_besides_run_leaves_nothing_going_as_it_ends() {
 // left in the group answer for as long as it lives, and no kill ends
 // the dead. They hold nothing, so a grace on from the kill the run
 // has ended: its asker is told how, and its place is free, not kept
-// for as long as what left goes on.
+// for as long as what left goes on. Until then what answers may be
+// alive, so the run hasn't ended, and its asker isn't told it has.
 #[cfg(target_os = "linux")]
 #[tokio::test]
 async fn a_room_besides_run_has_ended_though_its_dead_are_never_reaped() {
@@ -642,6 +643,11 @@ async fn a_room_besides_run_has_ended_though_its_dead_are_never_reaped() {
         .join("tmp")
         .join("pid");
     let mut said = taken(&link, handed_on(BESIDE, LEAVES)).await;
+    let early = tokio::time::timeout(run::GRACE / 2, said.recv()).await;
+    assert!(
+        early.is_err(),
+        "while its group answers within the grace it hasn't ended: {early:?}"
+    );
     let ended = tokio::time::timeout(run::GRACE * 2, said.recv()).await;
     let ends = rustix::process::kill_process(left(&kept), rustix::process::Signal::KILL);
     assert!(
