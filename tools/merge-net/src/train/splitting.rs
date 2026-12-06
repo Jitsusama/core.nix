@@ -173,7 +173,8 @@ impl Splitting {
     /// from here. Taken off at the next candidate none took, what
     /// the train's own candidate waited after the yield went with it.
     pub(super) fn yield_ends(&mut self, now: u64) {
-        let Some(at) = self.yielded_since.take() else {
+        // A stand-in for the red: a yield that ended is ended again.
+        let Some(at) = self.yielded_since else {
             return;
         };
         let yielded = now.saturating_sub(at);
