@@ -351,6 +351,13 @@ async fn a_read_through_the_worker_socket_keeps_nothing_and_tells_no_more() {
         json!({"Start": {"work": {}, "command": ["pi"]}}),
         json!({"PlaceToStart": {}}),
         json!("Machine"),
+        // What a link's end says of a carry it runs for the person is
+        // the node's own socket's to take, marked or not.
+        json!({"Steer": {
+            "address": "7WRKR1", "proven": true,
+            "steer": {"act": "carry", "to": "kite", "from": "person"},
+        }}),
+        json!({"Takes": {"starts": [], "proven": true}}),
     ];
     let after: Vec<Client> = others.iter().map(|_| client_of(&room)).collect();
     let first: Vec<Client> = others.iter().map(|_| client_of(&room)).collect();

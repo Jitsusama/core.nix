@@ -22,6 +22,7 @@ use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
+use super::aside::{Keeping, Went};
 use super::ledger::{Seen, seen};
 use super::pieces::{PIECE, piece_of};
 use super::settle::theirs_beside;
@@ -200,6 +201,31 @@ impl Quest {
         body: Option<&[u8]>,
         mode: Option<u32>,
     ) -> io::Result<Option<Seen>> {
+        let (written, _) = self.write_over(shared, body, mode, None)?;
+        Ok(written)
+    }
+
+    /// Writes as [`Self::write`] does, answering too what the write took
+    /// from this machine: a file deleted, or one that held bytes cut to
+    /// nothing, which loses just what a deletion does. One told as a
+    /// single byte is a change, as any other content is. What went is
+    /// read as the file goes, under the quest's lock where it is the
+    /// record's (a scratch folder has none), so it is what the write
+    /// itself did and not what a look before it found.
+    ///
+    /// With `keeping`, a file that would go so is kept first, at its
+    /// place and path under the folder named ([`Keeping::keep`]): one
+    /// deleted is moved there, and one cut to nothing copied, so it
+    /// stays whole should the write fail, and its copy is taken away
+    /// again then. Where it can't be kept, nothing is written and the
+    /// file stays; one found gone as it comes to be kept took nothing.
+    pub fn write_over(
+        &self,
+        shared: &Shared,
+        body: Option<&[u8]>,
+        mode: Option<u32>,
+        keeping: Option<&Keeping<'_>>,
+    ) -> io::Result<(Option<Seen>, Went)> {
         let Some(path) = self.unlinked(shared)? else {
             return Err(io::Error::other(format!(
                 "{} is reached through a link here, so nothing is written there",
@@ -213,12 +239,57 @@ impl Quest {
             }
             Place::Scratch => None,
         };
+        let held = fs::symlink_metadata(&path)
+            .ok()
+            .filter(fs::Metadata::is_file);
+        let mut goes = match (&held, body) {
+            (Some(_), None) => true,
+            (Some(held), Some(body)) => body.is_empty() && held.len() > 0,
+            (None, _) => false,
+        };
+        let (mut kept, mut copy) = (false, None);
+        if let Some(keeping) = keeping.filter(|_| goes) {
+            let place = match shared.place {
+                Place::Record => "record",
+                Place::Scratch => "scratch",
+            };
+            let under = keeping.under.join(place).join(&shared.path);
+            match keeping.keep(&path, &under, body.is_some()) {
+                Ok(copied) => (kept, copy) = (true, copied),
+                // Gone since it was looked at, so nothing is here to go.
+                // One still here stays: a folder made for it going
+                // meanwhile reads the same.
+                Err(error)
+                    if error.kind() == io::ErrorKind::NotFound
+                        && fs::symlink_metadata(&path).is_err() =>
+                {
+                    goes = false;
+                }
+                Err(error) => return Err(error),
+            }
+        }
         match body {
-            Some(body) if translates(shared) => staged_write(&path, &local(body, &self.home), mode),
-            Some(body) => staged_write(&path, body, mode),
+            Some(body) => {
+                let went = if goes {
+                    Went::Cut { kept }
+                } else {
+                    Went::Nothing
+                };
+                let written = if translates(shared) {
+                    staged_write(&path, &local(body, &self.home), mode)
+                } else {
+                    staged_write(&path, body, mode)
+                };
+                if let (Err(_), Some(copy)) = (&written, &copy) {
+                    let _ = fs::remove_file(copy);
+                }
+                Ok((written?, went))
+            }
+            None if kept => Ok((None, Went::Deleted { kept })),
             None => match fs::remove_file(&path) {
-                Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-                _ => Ok(None),
+                Ok(()) => Ok((None, Went::Deleted { kept })),
+                Err(error) if error.kind() == io::ErrorKind::NotFound => Ok((None, Went::Nothing)),
+                Err(error) => Err(error),
             },
         }
     }

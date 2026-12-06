@@ -192,7 +192,8 @@ pub struct Trees {
     /// as the session's account, within its launcher, in the folder the
     /// start begins in, it cuts a tree called `NAME` with `ZONE` checked
     /// out and prints the folder to begin in alone; or ends non-zero,
-    /// saying why, and the start begins where it would have.
+    /// saying why, and the start begins where it would have, but for
+    /// a strict one left in its sessions' home, which runs no command.
     pub cut: PathBuf,
 }
 
