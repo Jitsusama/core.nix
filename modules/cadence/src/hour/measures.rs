@@ -423,7 +423,8 @@ pub fn clean(text: &str) -> Vec<Measure> {
                 return Some(Measure::unjudged(
                     &format!("clean:{repo}:{measure}"),
                     Class::Clean,
-                    format!("{measure} in {repo}{CLEAN_UNREAD}{}", one_line(why)),
+                    // REDMUT: why is said on as many lines as it has
+                    format!("{measure} in {repo}{CLEAN_UNREAD}{why}"),
                     owner,
                 ));
             }
