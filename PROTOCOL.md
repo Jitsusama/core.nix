@@ -828,8 +828,10 @@ The lines are:
    end's machine, as a `"Start"` request says it. The other end hands it
    to its own node's socket as `{"Relayed": {"from", "start",
    "proven"}}`, `from` the machine that asked, with a need for its own
-   machine added, and `proven` true only once its link is proven, left
-   out otherwise.
+   machine added, and `proven` true only once its link is proven, or,
+   for a start a room takes of a sibling room, once this node's own
+   dial of a line of its SSH file reached it (below), left out
+   otherwise.
    That node takes `"Relayed"` as a linked node's only from its own
    process or one it judges the person's, as a link's end is: none in
    an agent's unit, below a pi or a session's claim, or barred or
@@ -840,7 +842,9 @@ The lines are:
    a machine made for it, and waits for no room, since the asking node
    stops waiting on its answer within 90 seconds. Where no person
    works, an agent's SSH login can't be told from a link's end, so
-   every relay but its own process's is taken so, and a machine made
+   every relay but its own process's is taken so, and its own
+   process's too where marked `proven`, as a sibling room's start is
+   over a link this node dialled, whose end it holds itself. A machine made
    from a basin still takes the starts placed on it, where its strict
    fence declares `runs` (The Socket). An agent's start relayed there
    starts strict, whatever fence it declares, but for one: where the
@@ -1835,11 +1839,12 @@ Three seams shape a link:
   itself a worker. An end that takes facts says its machine as the
   link opens, ahead of anything it asks, so the machine a worker
   works for is refused nothing by this, and a lasting machine weighs
-  a worker by its way in alone. So no room starts, steers, updates,
-  runs or ends anything on another room, follows its talks, holds
-  its sessions, or speaks as a session it holds no presence for
-  there. One start is taken of such a room all the same, once each
-  machine has said it declares itself a worker: the arrival of a
+  a worker by its way in alone. So no room steers, updates, runs or
+  ends anything on another room, follows its talks, holds its
+  sessions, or speaks as a session it holds no presence for there.
+  A start is the one thing a room is asked by a sibling, and two
+  are taken. One, once each machine has said it declares itself a
+  worker, is the arrival of a
   session carried from it, or of that quest's own trees, where all
   of this holds. Its command is word for word what a carry gives
   an arrival's start (see Carrying a Quest) in this machine's own
@@ -1893,9 +1898,34 @@ Three seams shape a link:
   a node that runs, so with
   the machine that made two rooms asleep no new carry between them
   starts, while one told before it slept still arrives within its
-  hour. Every other start of a room, and each steer, update, run
-  and end, is refused as before. What such an end tells the other
-  still goes by
+  hour. Any other start is taken of a sibling only where a pinned
+  key proved it: the key its link came in by, or, where
+  this room dialled it, the host key SSH held the far end to over a
+  line of this room's SSH file, since of two rooms one dials and the
+  other has no key that came in to go by. Such a start goes whole to
+  the room's node as one relayed from a proven machine, so the fence
+  it declares is weighed there as that machine's word, and never as
+  the person's carry; it is pinned to that room, which makes no
+  machine for it. That node takes it as an agent's start whichever
+  room dialled: stopped where the person stopped agents' starts,
+  counted and limited, and strict but where the room keeps a proven
+  relay's agent fence (above). The dialled half proves a place and
+  not a name: the name is the one that line's far end first said,
+  held to its line after, and SSH holds a far end to a told host key
+  only as the options the node dials with say, which it neither sets
+  nor checks. It rests on that line being the word
+  of whoever made the room, as every line is today, its host key
+  told by the same hand: a line written from a way another machine
+  passed on would read the same, so once a room's lines are written
+  from the ways its node holds, the dialled half holds only by the
+  way kept for that name (Discovery). An end that answers gates for
+  its workers, as only one its node dialled does, answers a sibling
+  by them alone, so a link that came in to a room takes a sibling's
+  start whole whatever gates that room answers. A sibling no
+  pinned key proved is refused its start, told that, and a start
+  that opens as an arrival is weighed as an arrival alone. Each
+  steer, update, run and end is refused as before. What such an end
+  tells the other still goes by
   the way in. All of it goes by what each end says of itself, so it
   holds between two machines that keep to it and binds none that
   says otherwise, as a way in does. An end that says its machine
@@ -1909,8 +1939,9 @@ Three seams shape a link:
   worker and that it didn't make, as a worker's ask is, naming it
   and saying it has yet to say what it declares, whether or not it
   has spoken of a quest since: it may be a worker, and a room is
-  asked nothing by its siblings. A start is refused whole, the gates
-  that machine answers its workers among it. The talks it asks to
+  asked nothing by one that may be a sibling and has yet to say so.
+  A start is refused whole, the gates that machine answers its
+  workers among it. The talks it asks to
   follow, said once as a link opens, wait: they are followed once it
   declares itself no worker, and let go where it declares itself
   one. The end that made a worker is refused nothing by this, nor is
