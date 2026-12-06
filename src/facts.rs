@@ -432,7 +432,7 @@ impl RunsBeside {
 
     /// The word as another machine's node said it, bounded where it
     /// is read: a room with none going, one not named as a machine is
-    /// (letters, digits, `-` and `_`) and any past
+    /// (letters, digits, `-`, `_` and `@`) and any past
     /// [`Self::MOST_ROOMS`] are left out, and a word that doesn't read
     /// as this build's is none, so that a newer node's word costs its
     /// record only this, never the whole machine.
@@ -449,7 +449,7 @@ impl RunsBeside {
             !room.is_empty()
                 && room.len() <= Self::LONGEST_ROOM
                 && (room.bytes())
-                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'@'))
         };
         (heard.going).retain(|room, going| *going > 0 && named(room));
         while heard.going.len() > Self::MOST_ROOMS {
