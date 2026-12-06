@@ -649,6 +649,23 @@ fn a_scratch_the_node_made_for_itself_alone_is_opened_as_its_root_is_shared() {
     assert_eq!(temporary_of(&scratch, QUEST), Ok(tmp.clone()));
     assert_eq!(open_to(&tmp), 0o2770, "kept as the folder above it is");
     assert_eq!(open_to(&scratch), 0o700, "and its scratch as it was");
+    // Only one holding nothing is opened at that name, as one the
+    // node made for a run does, no other account having entered it.
+    // An account of the group may rename what a shared quest's folder
+    // holds, so another of this account's own closed folders can be
+    // stood there; what it holds is then left to this account alone.
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let scratch = a_scratch_kept(dir.path(), 0o2770);
+    let tmp = scratch.join(QUEST).join("tmp");
+    alone.create(&tmp).expect("another of this account's own");
+    keep(&scratch.join(QUEST), 0o2770);
+    keep(&tmp, 0o700);
+    fs::write(tmp.join("kept"), "for this account").expect("it holds something");
+    assert_eq!(temporary_of(&scratch, QUEST), Ok(tmp.clone()));
+    assert_eq!(open_to(&tmp), 0o700, "one holding something is left closed");
+    fs::remove_file(tmp.join("kept")).expect("it is emptied");
+    assert_eq!(temporary_of(&scratch, QUEST), Ok(tmp.clone()));
+    assert_eq!(open_to(&tmp), 0o2770, "and opened once it holds nothing");
 }
 
 // The same row: a room beside's runs are counted apart from what this
