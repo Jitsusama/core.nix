@@ -39528,6 +39528,109 @@ mod tests {
         );
     }
 
+    // Our round on this change (council 000043): each bound held
+    // one past it and never at it, and nothing held that a worker
+    // alone names a path or that the far end's own machine is left
+    // out. A line sent to sixteen names its path; one answered on
+    // seventeen machines names sixteen, the most the far end takes;
+    // a peer's group is read in either spelling; a session of the
+    // far end's own names nothing; and a machine that is no worker
+    // names none.
+    #[tokio::test(start_paused = true)]
+    async fn a_rooms_word_names_its_path_up_to_its_bounds_and_a_worker_alone() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = skiff_among_rooms();
+        for n in 0..17 {
+            let (session, machine) = (format!("many-{n}"), format!("room-{n}"));
+            let body = json!({"session": session, "addresses": ["MANY01"]});
+            (skiff.put_presence(&session, &machine, &body)).expect("a memory store puts");
+        }
+        let sixteen = [&["@N0B0DY"; 15][..], &["@WREN09"]].concat();
+        let aimed = own_to(&skiff, 0, &sixteen);
+        let spelt = own_to(&skiff, 1, &["#peer/wren09"]);
+        let many = own_to(&skiff, 2, &["@MANY01"]);
+        let (_end, mut lines, _writing) =
+            skiff_linking(&skiff, (&dir.path().join("room"), true), HOME).await;
+        let all = |heard: &[Frame]| {
+            [&aimed, &spelt, &many]
+                .iter()
+                .all(|id| times(heard, id) > 0)
+        };
+        let mut heard = Vec::new();
+        for _ in 0..60 {
+            heard.extend(through_keeps(&mut lines, 1).await);
+            if all(&heard) {
+                break;
+            }
+        }
+        let wren = json!(["wren"]);
+        assert_eq!(path_said(&heard, &aimed), wren, "of a word sent to sixteen");
+        assert_eq!(
+            path_said(&heard, &spelt),
+            wren,
+            "of a peer's group so spelt"
+        );
+        assert_eq!(
+            path_said(&heard, &many).as_array().map(Vec::len),
+            Some(16),
+            "a word answered on seventeen machines names sixteen"
+        );
+        // Each on a skiff of its own, which has sent its line nowhere.
+        let wrens = Far {
+            machine: "wren",
+            ..DESK
+        };
+        // One that is no worker sends only what its far end can use,
+        // so its word is to a session there and to wren's beside it.
+        let none = [
+            (wrens, true, &["@WREN09"][..]),
+            (DESK, false, &["@DESK01", "@WREN09"][..]),
+        ];
+        for (far, costs, aims) in none {
+            let why = format!("to {aims:?} over a link to {}", far.machine);
+            let skiff = skiff_among_rooms();
+            let body = json!({"session": "desk-1", "addresses": ["DESK01"]});
+            (skiff.put_presence("desk-1", "osprey", &body)).expect("a memory store puts");
+            let own = own_to(&skiff, 0, aims);
+            let (_end, mut lines, _writing) =
+                skiff_linking(&skiff, (&dir.path().join(far.machine), costs), far).await;
+            let mut heard = Vec::new();
+            for _ in 0..60 {
+                heard.extend(through_keeps(&mut lines, 1).await);
+                if times(&heard, &own) > 0 {
+                    break;
+                }
+            }
+            assert_eq!(path_said(&heard, &own), Value::Null, "{why}");
+        }
+    }
+
+    // Our round on this change (council 000043): what was taken on a
+    // worker's word was said only at a keep, so a link that ended
+    // within its minute, as one that flaps does, took the word and
+    // said nothing of it, in the one log that says why a sender was
+    // never told.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_that_ends_within_its_minute_says_whose_word_it_took() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (end, lines, mut writing) = skiff_hearing_gull(&skiff, dir.path()).await;
+        let (id, body) = line_to(0, "GULL02", "@HERN01");
+        says_pathed(&mut writing, &id, json!({"body": body, "path": ["heron"]})).await;
+        // A frame is taken whole before the next is read, so the
+        // path is noted once a later line is kept.
+        let (after, body) = line_to(1, "GULL02", "@HERN01");
+        says_pathed(&mut writing, &after, json!({"body": body})).await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        drop((lines, writing));
+        let _ = end.await;
+        let log = crate::lines::said().join("\n");
+        assert!(
+            log.contains("skiff takes gull's word that 1 of its lines went on to heron"),
+            "a link that ended before its keep says whose word it took: {log}"
+        );
+    }
+
     /// Gull, a room skiff's node dialled, so reached as a worker.
     const DIALLED: Far = Far {
         machine: "gull",
