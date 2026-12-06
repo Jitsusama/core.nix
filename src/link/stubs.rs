@@ -331,9 +331,10 @@ pub fn told(
 /// Nor is `there` told one of a machine it says it links itself, which
 /// tells it of the session by its own word, the nearer of the two: two
 /// rooms that link each other heard of each other's sessions twice.
-/// A machine with more sessions here than [`MOST_FROM`] keeps its
-/// stubs all the same, since over their own link `there` may be told
-/// fewer of them than this node tells it, and other ones.
+/// A machine with more sessions here than [`MOST_FROM`], in reach or
+/// standing, keeps its stubs all the same, since over their own link
+/// `there` may be told fewer of them than this node tells it, and
+/// other ones.
 ///
 /// One no link carries now, its machine out of reach, is told only
 /// where `told_before` says `there` holds its stub already, and only
@@ -415,9 +416,16 @@ fn chosen(
         lapsed: ended,
         ..Told::default()
     };
+    // Counted over every stub made, told to this link or not: of a
+    // machine out of reach only those told before are told, never
+    // more than a link's most.
     let mut held: HashMap<&str, usize> = HashMap::new();
     if !there.links.is_empty() {
-        for (_, _, machine, _, _) in &sorted {
+        let stubbed = presences
+            .iter()
+            .zip(made)
+            .filter(|(_, stub)| stub.is_some());
+        for machine in stubbed.filter_map(|(presence, _)| presence.elsewhere.as_deref()) {
             *held.entry(machine).or_default() += 1;
         }
     }
@@ -1242,5 +1250,44 @@ mod tests {
         );
         assert_eq!(to_tern.stubs.len(), MOST_FROM, "every one told stays");
         assert!(to_tern.unsaid.contains_key("k000"));
+    }
+
+    #[test]
+    fn a_machine_gone_keeps_the_stubs_its_many_sessions_were_told_by() {
+        // The round on the stubs a room links itself: of a machine out
+        // of reach only the stubs a link was told were counted, never
+        // more than a link is told, so a room that linked it was told
+        // every one had ended the moment this node's own link dropped.
+        let now = crate::link::now();
+        let presences: Vec<Presence> = (0..=MOST_FROM)
+            .map(|n| Presence {
+                unreachable_since: Some(now - 1_000),
+                ..lane(&format!("w{n:03}"), "wren", &[&format!("W{n:03}")])
+            })
+            .collect();
+        let made = KEPT.with_borrow_mut(|kept| make(&presences, &mut kept.stubs, now, |_| None));
+        let links = BTreeSet::from(["wren".to_owned()]);
+        let kestrel = There {
+            name: "kestrel",
+            worker: true,
+            links: &links,
+        };
+        let last = format!("w{MOST_FROM:03}");
+
+        let to_kestrel = chosen(
+            (&presences, &made),
+            kestrel,
+            workers,
+            |session| session != last,
+            |_| None,
+            now,
+        );
+
+        assert_eq!(
+            to_kestrel.stubs.len(),
+            MOST_FROM,
+            "wren has more sessions here than a link is told, in reach or not, so \
+             each stub told stands through the hold"
+        );
     }
 }

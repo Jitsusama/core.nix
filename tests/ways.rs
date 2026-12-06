@@ -3,6 +3,9 @@
 //! its own among them, and none whose way is misshapen, lapsed, said
 //! from a time to come or more than it holds. And its links, which say
 //! those ways to the machines they reach and keep the ways those say.
+//!
+//! Long because each test starts a node of its own and speaks to it as
+//! a link's far end would, over one set of helpers they all share.
 
 use std::ffi::OsStr;
 use std::fs;
@@ -673,6 +676,45 @@ fn a_sibling_passes_on_no_way_to_the_machine_that_made_this_one() {
     );
 }
 
+// A way's file is read within 4,096 bytes, and a line of the longest
+// words a way takes is longer than that. One kept so stood unread: it
+// held its name against every word but its machine's own, was never
+// said on and never lapsed (our council on the ways a link says, 5
+// December 2026).
+#[test]
+fn a_link_keeps_no_way_longer_than_one_is_read_within() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let (_node, ways) = kestrel(home);
+    let mut far = linked(home, "skiff", true);
+    let key = |mark: &str| format!("ssh-{} {}", "x".repeat(1020), mark.repeat(1024));
+    let lengthy = format!("osprey 192.0.2.8 {} {}", key("d"), key("h"));
+
+    let minute = SignedDuration::from_mins(1);
+    far.say(&saying(&[
+        (way("skiff", "192.0.2.1"), minute),
+        (lengthy, minute),
+        (way("tern", "192.0.2.10"), minute),
+    ]));
+
+    // Kept in the order said, so the one before it was judged.
+    assert_eq!(
+        kept(home, &ways.join("tern")),
+        ("skiff".to_owned(), way("tern", "192.0.2.10")),
+        "a way its maker passed on after the long one is kept"
+    );
+    assert!(
+        !ways.join("osprey").exists(),
+        "a way longer than its file is read within is kept all the same"
+    );
+    let log = far.ended();
+    assert!(
+        log.contains("its way to osprey can't be kept"),
+        "its log says nothing of the way let go: {log}"
+    );
+}
+
 // Which machine made this one is known once an end says it did. Until
 // then no way can be refused for naming it, so the log says, once a
 // link, that a way passed on was judged without it: a reading of the
@@ -703,4 +745,83 @@ fn a_link_says_when_a_way_is_passed_on_with_no_maker_kept() {
         .matches("no machine is kept as the one that made this one")
         .count();
     assert_eq!(said, 1, "its log says it other than once: {log}");
+}
+
+// A machine's name is one whatever the case of its letters, to what
+// dials and lets keys in by the ways a node holds. A sibling that said
+// a way under the maker's name in other letters was past the rule that
+// keeps the maker's way its own word (our council, 6 December 2026).
+#[test]
+fn a_sibling_passes_on_no_way_to_its_maker_in_other_letters() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let (_node, ways) = kestrel(home);
+    let maker = linked(home, "skiff", true);
+    assert_eq!(maker.ways(), [way("kestrel", "10.0.0.7")]);
+    let mut far = linked(home, "osprey", false);
+    far.declares_as_it_does("osprey");
+
+    let minute = SignedDuration::from_mins(1);
+    far.say(&saying(&[
+        (way("osprey", "192.0.2.8"), minute),
+        (way("Skiff", "192.0.2.66"), minute),
+        (way("tern", "192.0.2.10"), minute),
+    ]));
+
+    // Kept in the order said, so the one before it was judged.
+    assert_eq!(
+        kept(home, &ways.join("tern")),
+        ("osprey".to_owned(), way("tern", "192.0.2.10")),
+        "a way a sibling passed on after its own is kept"
+    );
+    assert!(
+        !ways.join("Skiff").exists(),
+        "a way to the machine that made this one is kept from a sibling"
+    );
+    let log = far.ended();
+    assert!(
+        log.contains("it is a way to Skiff, the machine that made this one"),
+        "its log says nothing of the way let go: {log}"
+    );
+}
+
+// The record of which machine made this one is written whole by the
+// node, under a name a machine goes by. One that reads and names none,
+// as a hand or a failing disk leaves it, read as a maker no way could
+// name, so the rule was off with nothing said. It is no record of a
+// maker, and every way passed on is let go as where it can't be read
+// (our council, 6 December 2026).
+#[test]
+fn a_record_of_the_maker_that_names_no_machine_keeps_no_way_passed_on() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let (_node, ways) = kestrel(home);
+    fs::write(home.join("s").join("mycelium").join("made-by"), "\n")
+        .expect("a record that names no machine");
+    let mut far = linked(home, "osprey", false);
+    far.declares_as_it_does("osprey");
+
+    let minute = SignedDuration::from_mins(1);
+    far.say(&saying(&[
+        (way("osprey", "192.0.2.8"), minute),
+        (way("tern", "192.0.2.10"), minute),
+    ]));
+
+    // Its own way is its own word, kept whatever the record says.
+    assert_eq!(
+        kept(home, &ways.join("osprey")),
+        ("osprey".to_owned(), way("osprey", "192.0.2.8")),
+        "the far end's own way is kept"
+    );
+    let log = far.ended();
+    assert!(
+        log.contains("it is a way to tern, passed on while the maker's record can't be read"),
+        "its log says nothing of the way let go: {log}"
+    );
+    assert!(
+        !ways.join("tern").exists(),
+        "a way is kept passed on while the record names no machine"
+    );
 }

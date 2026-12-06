@@ -1421,8 +1421,12 @@ The lines are:
     ways cross only where the machine it made declares itself a
     worker, as every machine made does: a frame heard while that
     machine's node has yet to say what it declares waits for its
-    word, the latest 256 ways said, which the log says as the first
-    waits, and is let go where it declares none. Nor does it cross a
+    word, which the log says as the first waits, and is let go where
+    it declares none. What waits is each machine's way as last said,
+    the other end's own first, 256 machines' at most, the longest
+    waiting of the others let go past that; one that is no way, or
+    is longer than a way's file is read within, is let go as it is
+    said, which the log says. Nor does it cross a
     link the other machine dialled by a key pinned to no
     machine, where the far end is whichever machine its hello says.
     An end looks each second whether the folder of ways changed, and
@@ -1441,11 +1445,13 @@ The lines are:
     a machine whose own way is held as its own word, which is why it
     says that first; and then only where none is held for that name,
     as heard from the end that said it, at the time its own machine
-    said it. One naming the machine `made-by` keeps is refused from
+    said it. One naming the machine `made-by` keeps, in whatever
+    case its letters are said, is refused from
     every end but that machine's: a maker that says no way of its own
     leaves its name free, and whatever lets keys in by these ways
     would let in as the maker the key a room said under it. Where
-    `made-by` can't be read every way passed on is refused; where no
+    `made-by` can't be read, or reads and names no machine, every way
+    passed on is refused, as the log says; where no
     end has yet said it made this machine, or its node shares
     nothing, the name is unknown and none can be refused for it,
     which the log says once a link as a way is passed on. One kept so
@@ -1995,7 +2001,9 @@ Three seams shape a link:
   once the end says it links that machine no longer. A machine with
   more than 64 sessions here keeps its stubs all the same, since over
   their own link the end may be told fewer of them than this node
-  tells it, and other ones. What an end says it links only ever
+  tells it, and other ones; each counts while its stub stands, so a
+  machine this node reaches no longer keeps them through the hold
+  as any other does. What an end says it links only ever
   lessens what that end itself is told: no other link's stubs are
   chosen by it, and nothing is told for it. Those of machines that
   are no worker go first, so
@@ -2156,16 +2164,19 @@ Three seams shape a link:
   name's at another address or, the name having none, another
   name's at that one, or the name's way can't be taken, the far end
   is a sibling nothing proved, and the node's log says which, and
-  again where that changes. It is linked on under the name it said,
+  again where that changes, four times a link and once more to say
+  it is said no more. It is linked on under the name it said,
   but no way it says over that link is kept while it is so, since
   its own word of its way would prove it at its next dial. So
   nothing it says can mend the ways, and it is judged again over the
   same link: at each look where the folder of ways has changed, or
-  had within two seconds of the last judging, and once a minute
-  where it hasn't, as a way lapses by its time alone. Once the ways
+  had within two seconds of the last judging or reads changed ahead
+  of the clock, and once a minute where it hasn't, as a way lapses
+  by its time alone. Once the ways
   kept say nothing against it, it is the machine its line reaches
-  from then, as the log says, and ways cross, the latest 256 it said
-  while unheld heard then as if said then: a room given an address
+  from then, as the log says, and ways cross, those it said while
+  unheld, each machine's way as it last said it, its own first,
+  heard then as if said then: a room given an address
   a room gone within the day held is a sibling proven once its own
   way is kept. A far end held is never judged again, so a way passed
   on since proves nothing against it. A sibling that says a wrong
@@ -2177,7 +2188,12 @@ Three seams shape a link:
   none kept, and another name's way
   that can't be taken is passed over as at no address. An address is
   held by its numbers, so a line that names a host by name is at no
-  way's address. An end that answers gates for
+  way's address: one to a machine that says a way of its own names
+  that machine by its numbers, or its far end reads unproven from
+  the dial after that way is kept. Only a line of that file is held
+  so. A dial by a provider's program, as a home's of a room it made,
+  and one by the node's own `--ssh` are held to no way, and ways
+  cross them as they did. An end that answers gates for
   its workers, as only one its node dialled does, answers a sibling
   by them alone but for the arrival of a carry its maker told of
   (above), so a link that came in to a room takes a sibling's
@@ -2469,7 +2485,10 @@ Three seams shape a link:
   removed. One said from more than an hour ahead of this node's
   clock, one that isn't six words of those shapes with one space
   between each, and one naming another machine than its file does are
-  passed over, as the node's log says the once. Told `--ways FILE`,
+  passed over, as the node's log says the once. A way's file is read
+  within 4,096 bytes, so no way longer than that with its line of who
+  it was heard from is written: a link that hears one says in its log
+  that it can't be kept. Told `--ways FILE`,
   the node writes there every way it holds, its own and at most 255
   more, the first by name where more are kept, each under its line of
   who it was heard from: whole, and again only where the ways or who
