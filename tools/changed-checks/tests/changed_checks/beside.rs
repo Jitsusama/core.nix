@@ -525,3 +525,35 @@ fn what_a_tree_waited_for_a_base_beside_it_is_logged_apart_from_its_own_evaluati
         "the run didn't say how long its tree waited for its base: {said}"
     );
 }
+
+// While memory stalls an evaluation keeps one chunk going, its first
+// worker's, and begins no other (`pressure.rs`). Each of two sides had a
+// first worker of its own, so a run with its base beside its tree kept
+// two going through a stall, on a machine with no memory to give. The
+// two share that one chunk as they share the rest.
+#[test]
+fn two_sides_evaluated_side_by_side_keep_one_chunk_going_while_memory_stalls() {
+    let stand_in = StandIn::new("base-shares-a-stall");
+    // A hundred checks are three chunks a side.
+    for (side, moved) in [("base", ""), ("working", "-moved")] {
+        stand_in.checks(side, &many(100, moved));
+    }
+    let stalls = "some avg10=25.10 avg60=18.02 avg300=6.44 total=98123\n";
+    for (file, holds) in [("counted", ""), ("pressure", stalls)] {
+        fs::write(stand_in.path(file), holds).expect("written");
+    }
+
+    let told = on_a_builder(&stand_in, 64, 384);
+    let ran = stand_in.run_told(
+        &["--name-only", "--system", "x86_64-linux"],
+        &as_told(&told),
+    );
+
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    let counted = fs::read_to_string(stand_in.path("under-way")).expect("counted");
+    let most: Vec<&str> = counted.lines().map(str::trim).collect();
+    assert_eq!(
+        most, ["1"; 6],
+        "through a stall the two sides didn't evaluate their six chunks one at a time"
+    );
+}
