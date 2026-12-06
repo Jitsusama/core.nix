@@ -58,7 +58,7 @@ done
 "#;
 
 /// Keeps in `ways` the way of `machine` at `address`, as heard from
-/// osprey a minute ago.
+/// tern a minute ago.
 fn heard(ways: &Path, machine: &str, address: &str) {
     let key = |mark: &str| format!("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI{}", mark.repeat(43));
     let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
@@ -66,7 +66,7 @@ fn heard(ways: &Path, machine: &str, address: &str) {
     let line = format!("{machine} {address} {} {}", key("d"), key("h"));
     fs::write(
         ways.join(machine),
-        format!("# heard from osprey at {at}\n{line}\n"),
+        format!("# heard from tern at {at}\n{line}\n"),
     )
     .expect("a way is kept");
 }
@@ -112,7 +112,6 @@ fn a_room_holds_what_a_line_of_its_ssh_file_reached_to_the_way_it_keeps() {
     fs::create_dir_all(&ways).expect("the folder of ways is made");
     heard(&ways, "tern", "192.0.2.7");
     heard(&ways, "wren", "192.0.2.8");
-    heard(&ways, "skiff", "192.0.2.9");
 
     let bin = home.join("bin");
     fs::create_dir(&bin).expect("a folder of programs");
@@ -121,17 +120,19 @@ fn a_room_holds_what_a_line_of_its_ssh_file_reached_to_the_way_it_keeps() {
     fs::set_permissions(&ssh, fs::Permissions::from_mode(0o755)).expect("it may run");
     // The machine at each address, as it says its name: the one the way
     // kept at that address names, one no way is kept for where a way is
-    // kept at that address, and one kept at another address.
+    // kept at that address, one kept at another address, and one no
+    // way is kept for at an address none is kept at.
     for (address, says) in [
         ("192.0.2.7", "tern"),
-        ("192.0.2.8", "osprey"),
-        ("192.0.2.10", "skiff"),
+        ("192.0.2.8", "skiff"),
+        ("192.0.2.10", "wren"),
+        ("192.0.2.11", "osprey"),
     ] {
         fs::write(bin.join(format!("says-{address}")), says).expect("who is there");
     }
     let lines = home.join("lines");
-    let named = "mycelium@192.0.2.7\nmycelium@192.0.2.8\nmycelium@192.0.2.10\n";
-    fs::write(&lines, named).expect("the file of SSH links");
+    let named = [7, 8, 10, 11].map(|last| format!("mycelium@192.0.2.{last}\n"));
+    fs::write(&lines, named.concat()).expect("the file of SSH links");
     let path = std::env::var_os("PATH").unwrap_or_default();
     let path =
         std::env::join_paths(std::iter::once(bin.clone()).chain(std::env::split_paths(&path)))
@@ -163,5 +164,10 @@ fn a_room_holds_what_a_line_of_its_ssh_file_reached_to_the_way_it_keeps() {
     assert!(
         elsewhere.contains(unproven),
         "nor one saying a name whose way is kept at another address: {elsewhere}"
+    );
+    let unkept = answered(home, "192.0.2.11");
+    assert!(
+        !unkept.contains(unproven),
+        "one no way is kept for, at an address none is kept at, is its line's word: {unkept}"
     );
 }
