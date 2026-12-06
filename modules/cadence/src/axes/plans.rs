@@ -130,7 +130,7 @@ pub fn gather() -> Sources {
     let store = data.join("pi/agentic-harness.pi/quest-workflow/quests");
     let quests = entries(&store)
         .filter_map(|quest| {
-            let readme = fs::read_to_string(quest.join("README.md")).ok()?;
+            let readme = crate::record::readme(&quest)?;
             active(&readme).then(|| Quest {
                 plans: KINDS
                     .iter()

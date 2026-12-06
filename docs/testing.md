@@ -316,7 +316,9 @@ whose own changes merge through our rounds, needs none when GitHub says
 the newer commit is what a pull request into mycelium's own trunk merged
 as, and that each of the at most 100 commits it brings came through such
 a pull request. Its lock must also be what Nix makes of that commit, with
-every other field and node as it was. `ready` says so, and a lock-only
+every other field and node as it was; Nix is asked with an empty fetcher
+cache made for that ask, so each ask downloads the pinned repo. `ready`
+says so, and a lock-only
 head turned down says why and waits for a round, since what it brings in
 no session of ours wrote. So does any other unread head adding, in any
 file, a line that sets a fetch's pin (`url`, `urls`, `rev`, `tag`,

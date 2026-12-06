@@ -21,9 +21,15 @@
 //! Which hosts carry changes, and which owners are the realm's, are
 //! declared by the machine's config alone, in `SLACK_RECEPTOR_HOSTS` and
 //! `SLACK_RECEPTOR_OWNERS` (home.nix), never read from Slack. Each fails
-//! closed: with no host or no owner nothing is said, a change of an owner
-//! the realm doesn't list is named nowhere, and an owner listed for two
-//! realms is named in neither.
+//! closed: with no host or no owner no change is named, a change of an
+//! owner the realm doesn't list is named nowhere, and an owner listed for
+//! two realms is named in neither. A machine that declares neither says
+//! no receptor at all, unless it has the daemon read Slack for cells
+//! (sense.rs): what reads a source for cells shows on the node's
+//! networks, so there the counts are said and no change is ever named.
+//! There it also says how reading for cells went: failing where nothing
+//! a cell wants was read or taken, and reading while something is,
+//! whatever waits on Joel, as every reader of a source says itself.
 
 use std::cell::Cell;
 use std::collections::HashSet;
@@ -33,6 +39,7 @@ use std::time::Duration;
 use receptor_say::{Owners, Source, Speaker, State, Told, named};
 
 use crate::messages::Raised;
+use crate::sense::Went;
 use crate::unreads::{self, Said};
 
 /// How late the node lets the receptor be before reading it failing.
@@ -269,6 +276,19 @@ fn count<T>(items: impl Iterator<Item = T>) -> u64 {
     u64::try_from(items.count()).unwrap_or(u64::MAX)
 }
 
+/// How the receptor stands after a round whose own reading stood as
+/// `read` and whose reading for cells went `cells`: failing where that
+/// failed, since a daemon that reads nothing it was asked to isn't
+/// reading, and reading while a cell's unit is read, though nothing
+/// waits on Joel.
+fn stands(read: State, cells: Went) -> State {
+    match (read, cells) {
+        (State::Failing, _) | (_, Went::Failed) => State::Failing,
+        (_, Went::Read) => State::Reading,
+        (read, Went::Idle) => read,
+    }
+}
+
 /// Where the Slack receptor is said, and which hosts and owners it names
 /// changes of.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -276,6 +296,9 @@ pub struct Receptor {
     speaker: Speaker,
     hosts: Hosts,
     owners: Owners,
+    /// Whether the machine declared a host or an owner and they weren't
+    /// whole, so this names no change where it was meant to name some.
+    amiss: bool,
     /// Whether mycelium has taken a round naming the changes since the
     /// receptor started, after which none is held back.
     named: Cell<bool>,
@@ -305,38 +328,103 @@ impl Receptor {
             speaker: Speaker::named(program, Some(realm.into()))?,
             hosts,
             owners,
+            amiss: false,
             named: Cell::new(false),
             held: Cell::new(0),
         })
     }
 
-    /// The receptor the service's environment declares.
+    /// A receptor that says its counts and names no change, for a
+    /// machine that declares no host and owner whole and yet has the
+    /// daemon read Slack for cells: what reads for cells then says how
+    /// it stands, failing while Slack can't be read.
+    pub fn counting(program: Option<OsString>, realm: Option<OsString>) -> Option<Self> {
+        let realm = realm?.into_string().ok()?;
+        Some(Self {
+            owners: Owners::of("", &realm),
+            speaker: Speaker::named(program, Some(realm.into()))?,
+            hosts: Hosts(Vec::new()),
+            amiss: false,
+            named: Cell::new(false),
+            held: Cell::new(0),
+        })
+    }
+
+    /// The receptor a machine declares: one naming changes where it
+    /// declares `hosts` and `owners` whole, and otherwise one of counts
+    /// alone where it has the daemon read Slack for cells, `senses`.
+    /// That one is [`Self::amiss`] where a host or an owner was declared
+    /// and wasn't whole.
+    pub fn declared(
+        program: Option<OsString>,
+        realm: Option<OsString>,
+        hosts: Option<OsString>,
+        owners: Option<OsString>,
+        senses: bool,
+    ) -> Option<Self> {
+        let amiss = hosts.is_some() || owners.is_some();
+        Self::named(program.clone(), realm.clone(), hosts, owners).or_else(|| {
+            senses
+                .then(|| Self::counting(program, realm))
+                .flatten()
+                .map(|counting| Self { amiss, ..counting })
+        })
+    }
+
+    /// The receptor the service's environment declares, as
+    /// [`Self::declared`] takes it, with `SLACK_SENSE_WORKSPACE` saying
+    /// the daemon reads for cells.
     pub fn from_env() -> Option<Self> {
-        Self::named(
+        Self::declared(
             std::env::var_os("MYCELIUM"),
             std::env::var_os("MYCELIUM_REALM"),
             std::env::var_os("SLACK_RECEPTOR_HOSTS"),
             std::env::var_os("SLACK_RECEPTOR_OWNERS"),
+            std::env::var_os("SLACK_SENSE_WORKSPACE").is_some(),
         )
     }
 
+    /// Whether the machine declared a host or an owner that wasn't
+    /// whole, as a host with no dot or an owner listed for another
+    /// realm or for two, so that no change is named though the machine
+    /// meant some to be: a daemon that reads for cells says its counts
+    /// all the same, and this is how it knows to say why no review
+    /// request feeds a cell.
+    pub fn amiss(&self) -> bool {
+        self.amiss
+    }
+
     /// What mycelium is given for a round that read `said` at `now`, in
-    /// milliseconds, said for the process `pid`.
+    /// milliseconds, said for the process `pid`, nothing being read for
+    /// cells.
     pub fn arguments(&self, said: &Said, now: u64, pid: u32) -> Vec<OsString> {
-        let told = told(said, now);
+        self.arguments_after(said, now, pid, Went::Idle)
+    }
+
+    /// What mycelium is given as [`Self::arguments`] says, after a round
+    /// of reading for cells that went `cells`.
+    pub fn arguments_after(&self, said: &Said, now: u64, pid: u32, cells: Went) -> Vec<OsString> {
+        let read = told(said, now);
+        let told = Told {
+            state: stands(read.state, cells),
+            ..read
+        };
         self.speaker
-            .arguments_with(told, EVERY, pid, self.naming(said, told.state).0)
+            .arguments_with(told, EVERY, pid, self.naming(said, read.state).0)
     }
 
     /// The words naming the changes, after the counts, as `Owners::naming`
     /// words them, and whether more were linked than they name. Without
     /// them mycelium keeps the changes it holds.
     ///
-    /// None is said while Slack couldn't be read, since a change then is
-    /// missing rather than answered, and clearing it would feed its cell
-    /// again once Slack came back. Nor while `holds`. Past that, a round
-    /// Slack answered only in part still names them, since every message
-    /// held is kept across rounds until it's read.
+    /// None is said while Slack couldn't be read, `state` being how its
+    /// own reading stood, since a change then is missing rather than
+    /// answered, and clearing it would feed its cell again once Slack
+    /// came back. Nor while `holds`. A receptor of counts alone never
+    /// says any: it declares no host, so no link is on one it holds,
+    /// and its owners, being none, word nothing. Past that, a round
+    /// Slack answered only in part still names them, since every
+    /// message held is kept across rounds until it's read.
     fn naming(&self, said: &Said, state: State) -> (Vec<OsString>, bool) {
         if state == State::Failing || self.holds(said) {
             return (Vec::new(), false);
@@ -376,20 +464,37 @@ impl Receptor {
         }
     }
 
-    /// Says what a round read at `now`, answering whether it linked more
-    /// changes than it names: never for a round naming none, while Slack
-    /// couldn't be read or the names are held back, so crowding said
-    /// after one is said again.
+    /// Says what a round read at `now`, nothing being read for cells,
+    /// as [`Self::say_after`] does.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::say_after`].
+    pub fn say(&self, said: &Said, now: u64, pid: u32) -> Result<bool, String> {
+        self.say_after(said, now, pid, Went::Idle)
+    }
+
+    /// Says what a round read at `now`, after its reading for cells went
+    /// `cells`, answering whether it linked more changes than it names:
+    /// never for a round naming none, while Slack couldn't be read or
+    /// the names are held back, so crowding said after one is said
+    /// again. The counts and the changes are of what waits on Joel
+    /// however reading for cells went, since a round that read his
+    /// unreads answered them; only how it stands is of both.
     ///
     /// # Errors
     ///
     /// When mycelium can't be run, or refuses what it's told. The round
     /// then counts as not said, so it neither holds nor names.
-    pub fn say(&self, said: &Said, now: u64, pid: u32) -> Result<bool, String> {
-        let told = told(said, now);
-        let (items, crowded) = self.naming(said, told.state);
+    pub fn say_after(&self, said: &Said, now: u64, pid: u32, cells: Went) -> Result<bool, String> {
+        let read = told(said, now);
+        let (items, crowded) = self.naming(said, read.state);
+        let told = Told {
+            state: stands(read.state, cells),
+            ..read
+        };
         self.speaker.say_with(told, EVERY, pid, items)?;
-        self.took(said, told.state);
+        self.took(said, read.state);
         Ok(crowded)
     }
 }

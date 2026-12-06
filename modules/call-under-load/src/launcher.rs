@@ -74,11 +74,12 @@ const GIVES_UP: f64 = 15_000.0;
 const TAG: &str = "launcher: ";
 
 /// The longest an opening is counted as taking, in ms: four times what
-/// the launcher gives up at. A time on screen past it is no opening's.
-/// A wait saying longer, as a thread hung past a minute writes, counts
-/// as this long and is said. A usable time saying longer is said and
-/// left untimed: the launcher gives up long before, so only a clock
-/// stepped between the chord and its frame writes one.
+/// the launcher gives up at. A time on screen past it is said and left
+/// out. A wait saying longer counts as this long and is said: a thread
+/// hung past a minute writes one, and so does a clock stepped between
+/// the chord and its frame, which the line can't tell from a hang. A
+/// usable time saying longer is said and left untimed: the launcher
+/// gives up long before, so it writes none.
 pub const LONGEST: f64 = 4.0 * GIVES_UP;
 
 /// The openings in one span: how many, their median and their p99 in ms.
@@ -120,8 +121,18 @@ pub struct Read {
     /// which tells nothing.
     pub untold: Vec<f64>,
     /// How many lines of when one could be used said a time past
-    /// [`LONGEST`]: a wait read as that, a usable time left untimed.
+    /// [`LONGEST`]: a wait whose least was read as that, a usable time
+    /// left untimed.
     pub over: usize,
+    /// How many times on screen said one past [`LONGEST`], left out.
+    pub shown_over: usize,
+    /// How many lines of an opening not told usable didn't read past
+    /// their wait as the launcher writes one, and so could say no least:
+    /// a line reworded there reads as this, never as a quick pick.
+    pub unshaped: usize,
+    /// How many lines journalctl gave that didn't read as the launcher's
+    /// own, beside those that did.
+    pub passed_over: usize,
     pub unread: Option<String>,
 }
 
@@ -152,9 +163,10 @@ struct Ended {
 /// (Launcher.qml's `feltTicked` and `feltBegin`), and what the wait
 /// holds differs with each:
 ///
-/// - Given up on, past [`GIVES_UP`], at a tick of its own watch with
-///   the launcher still up: it hadn't been calm [`CALM`] ms at that
-///   tick, and nothing but the opening held its thread.
+/// - Given up on, at a tick of its own watch past [`GIVES_UP`] with the
+///   launcher still up: it hadn't been calm [`CALM`] ms at that tick,
+///   and nothing but the opening held its thread. The line rounds its
+///   wait, so one saying [`GIVES_UP`] to the ms is a give-up too.
 /// - Shut first, seen at the next tick, which comes after the closing's
 ///   and the pick's own work on the same thread: a pick 125 ms into an
 ///   opening calm from 30 writes a wait past 200. So the wait's last
@@ -163,17 +175,21 @@ struct Ended {
 ///   longer than the line's longest stall, so it wasn't usable before
 ///   the wait less that stall and [`CALM`]. Where the longest stall
 ///   ended a tick or more before the line, it was the opening's own,
-///   and the opening wasn't usable before it ended.
+///   and the opening wasn't usable before it ended. Two things the
+///   line doesn't say stay in that floor. A row that acts at once runs
+///   his pick with the launcher still up and shuts it a frame later,
+///   so his own work can span two gaps, of which only the longer is
+///   taken off: such a pick can count as an opening some tens of ms
+///   late. And a close pressed while the thread still hangs ends its
+///   stall at the line, as a pick's closing does, and stays untimed.
 /// - Asked again with the launcher still up, written as the next
 ///   opening draws, off any tick and after that opening's own work,
 ///   which the line doesn't measure: it can't say.
 ///
-/// `closed first` is read wherever the line holds it past its stall, so
-/// a name the line carries could say it of an opening given up on, which
-/// only ever counts that opening for less.
+/// A floor is never more than the line's wait, however it is read.
 fn least(waited: f64, ended: Ended) -> Option<f64> {
     if !ended.shut {
-        return (waited > GIVES_UP).then_some(waited - CALM);
+        return (waited >= GIVES_UP).then_some(waited - CALM);
     }
     let (stall, at) = ended.stall?;
     let before_last = (waited - stall.max(TICK) - CALM).max(0.0);
@@ -239,20 +255,28 @@ pub(crate) fn from(code: Option<i32>, stdout: &str, stderr: &str) -> Read {
             "journalctl gave {given} {lines} holding an opening's words, and none read as \
              the launcher's own"
         ));
+    } else {
+        read.passed_over = given - said.len();
     }
     for (at, one) in said {
         match one {
             Said::OnScreen(ms) if ms <= LONGEST => read.opens.push((at, ms)),
-            Said::OnScreen(_) => {}
+            Said::OnScreen(_) => read.shown_over += 1,
             Said::Usable(ms) if ms <= LONGEST => read.usable.push(ms),
-            Said::Usable(_) => read.untold.push(0.0),
-            Said::Untold(waited, ended) => {
-                let floor = least(waited, ended).map_or(0.0, |floor| floor.min(LONGEST));
-                read.untold.push(floor);
+            Said::Usable(_) => {
+                read.untold.push(0.0);
+                read.over += 1;
             }
-        }
-        if matches!(one, Said::Usable(ms) | Said::Untold(ms, _) if ms > LONGEST) {
-            read.over += 1;
+            Said::Untold(waited, ended) => match least(waited, ended) {
+                Some(floor) => {
+                    read.over += usize::from(floor > LONGEST);
+                    read.untold.push(floor.min(LONGEST));
+                }
+                // Its words past the wait aren't the launcher's, so it
+                // is no line that tells nothing: it wasn't read.
+                None if ended.stall.is_none() => read.unshaped += 1,
+                None => read.untold.push(0.0),
+            },
         }
     }
     read
@@ -325,7 +349,11 @@ fn ms_then(text: &str) -> Option<(f64, &str)> {
 /// wait: `from the chord` or `the ask`, then `, its longest stall S ms`
 /// and, where there was one, `, X ms in: ` before the names of what ran
 /// in it. The stall is read only there, straight after the wait and
-/// before any name, so no name the line carries can change it.
+/// before any name, so no name the line carries can change it. The
+/// line says it was shut where `, closed first` ends it, or comes
+/// straight before the `;` that the collector's and the thread's words
+/// open with, as the launcher writes it: a name holding those words
+/// says nothing, short of one holding that mark after them too.
 fn ended(past: &str) -> Ended {
     let stall = past
         .split_once(", its longest stall ")
@@ -336,10 +364,11 @@ fn ended(past: &str) -> Ended {
             let at = at.filter(|(_, past)| past.starts_with(" in: "));
             (stall, at.map(|(at, _)| at))
         });
-    Ended {
-        stall,
-        shut: past.contains(", closed first"),
-    }
+    let shut = past
+        .split(", closed first")
+        .skip(1)
+        .any(|rest| rest.is_empty() || rest.starts_with(';'));
+    Ended { stall, shut }
 }
 
 /// The launcher's own words in a journal line's `text`: what follows its

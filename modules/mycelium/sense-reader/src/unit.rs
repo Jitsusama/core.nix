@@ -55,6 +55,21 @@ impl Unit {
     }
 }
 
+/// The units a node `said` its cells want of `source`, a unit a line, or
+/// why that is no answer: one line that is no unit of the source spoils
+/// it all, so a node that says something else is never read as wanting
+/// less.
+pub fn wanted(said: &[u8], source: &str) -> Result<Vec<Unit>, String> {
+    String::from_utf8_lossy(said)
+        .lines()
+        .map(|line| {
+            Unit::parse(line)
+                .filter(|unit| unit.source() == source)
+                .ok_or_else(|| format!("it named what is no unit of {source}"))
+        })
+        .collect()
+}
+
 /// Whether `word` can name a source: 1 to 16 lowercase letters.
 pub fn is_source(word: &str) -> bool {
     (1..=LONGEST_SOURCE).contains(&word.len()) && word.bytes().all(|each| each.is_ascii_lowercase())

@@ -14,10 +14,11 @@ pages, seven threads in its mark, a thousand cells folded into forty), and
 what Joel said of it and when. The site holds the system to the fungus: where
 the work still runs through a few points, what a mycelium does instead, how
 he would talk to it, the changes in order of importance, and its map redrawn.
-Its readers are Joel, who decides from it, and the owners of each part, who build from it. He said of
-it, "i really love the visuals and style ... they are beautiful and the text
-is pretty nice to read", and asked "how can we make everything default to
-those design and text, and layout concepts?" (2026-12-05). It got there
+Its readers are Joel, who decides from it, and the owners of each part, who
+build from it. He said of it, "i really love the visuals and style ... they
+are beautiful and the text is pretty nice to read", and asked "how can we make
+everything default to those design and text, and layout concepts?"
+(2026-12-05). It got there
 through his corrections as well. After its first two pages, all counts and
 models, he said "what i have looked at so far did not visualize what you are
 talking about" (2026-12-05), and every page after that drew what he would see

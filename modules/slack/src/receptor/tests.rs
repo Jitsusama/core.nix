@@ -71,6 +71,29 @@ fn words(arguments: &[OsString]) -> Vec<&str> {
         .collect()
 }
 
+/// How a round of one review asked a minute ago is counted to the work
+/// realm by process 7: what a receptor says whether or not it names a
+/// change after it.
+const ONE_COUNTED: [&str; 17] = [
+    "--realm",
+    "work",
+    "receptors",
+    "say",
+    "slack",
+    "--state",
+    "reading",
+    "--hour",
+    "1",
+    "--today",
+    "1",
+    "--addressed",
+    "1",
+    "--every",
+    "120",
+    "--pid",
+    "7",
+];
+
 #[test]
 fn a_review_request_in_a_dm_is_fed_to_the_cell_claiming_its_change() {
     let round = said(
@@ -78,33 +101,17 @@ fn a_review_request_in_a_dm_is_fed_to_the_cell_claiming_its_change() {
         vec![message("1.000100", NOW - 60_000, REVIEW_ASKED)],
     );
     let arguments = receptor("/bin/mycelium").arguments(&round, NOW, 7);
+    let named = [
+        "--owner",
+        "Acme",
+        "--owner",
+        "acme",
+        "--item",
+        "acme/world#2533597",
+    ];
     assert_eq!(
         words(&arguments),
-        [
-            "--realm",
-            "work",
-            "receptors",
-            "say",
-            "slack",
-            "--state",
-            "reading",
-            "--hour",
-            "1",
-            "--today",
-            "1",
-            "--addressed",
-            "1",
-            "--every",
-            "120",
-            "--pid",
-            "7",
-            "--owner",
-            "Acme",
-            "--owner",
-            "acme",
-            "--item",
-            "acme/world#2533597",
-        ],
+        [&ONE_COUNTED[..], &named[..]].concat(),
         "the change alone is named, once, with its owner as the link spells it"
     );
 }
@@ -226,6 +233,119 @@ fn with_no_host_or_no_owner_nothing_is_said() {
         declared("code.example", DECLARED).is_some(),
         "a host and this realm's owners weren't taken"
     );
+}
+
+#[test]
+fn a_receptor_of_counts_alone_says_how_it_stands_and_names_no_change() {
+    let counting = Receptor::counting(Some("/bin/mycelium".into()), Some("work".into()))
+        .expect("a mycelium and a realm are all it needs");
+    let round = said(
+        Asked::Ok,
+        vec![message("1.000100", NOW - 60_000, REVIEW_ASKED)],
+    );
+    let arguments = counting.arguments(&round, NOW, 7);
+    assert_eq!(
+        words(&arguments),
+        ONE_COUNTED,
+        "the counts, and no owner or change though a message links one"
+    );
+    let failing = counting.arguments(&said(Asked::SignedOut, Vec::new()), NOW, 7);
+    assert!(
+        words(&failing).contains(&"failing"),
+        "signed out, what reads for cells says itself failing: {failing:?}"
+    );
+    assert!(
+        Receptor::counting(Some("mycelium".into()), Some("work".into())).is_none()
+            && Receptor::counting(Some("/bin/mycelium".into()), None).is_none(),
+        "with no mycelium by its path, or no realm, there is nowhere to say it"
+    );
+}
+
+#[test]
+fn how_reading_for_cells_went_is_how_the_receptor_stands() {
+    let quiet = said(Asked::Ok, Vec::new());
+    let waiting = said(
+        Asked::Ok,
+        vec![message("1.000100", NOW - 60_000, REVIEW_ASKED)],
+    );
+    let receptor = receptor("/bin/mycelium");
+    let state = |round: &Said, cells: Went| {
+        words(&receptor.arguments_after(round, NOW, 7, cells))[6].to_owned()
+    };
+    assert_eq!(
+        (state(&quiet, Went::Idle), state(&waiting, Went::Idle)),
+        ("quiet".to_owned(), "reading".to_owned()),
+        "with nothing read for cells it stands as what waits on Joel does"
+    );
+    assert_eq!(
+        state(&quiet, Went::Read),
+        "reading",
+        "a daemon reading a cell's unit reads, though nothing waits on Joel"
+    );
+    assert_eq!(
+        (state(&quiet, Went::Failed), state(&waiting, Went::Failed)),
+        ("failing".to_owned(), "failing".to_owned()),
+        "one that read nothing it was asked to is failing, whatever waits on him"
+    );
+    let signed_out = said(Asked::SignedOut, Vec::new());
+    assert_eq!(
+        state(&signed_out, Went::Read),
+        "failing",
+        "and Slack unread is failing however the cells' round is said to have gone"
+    );
+    let named = receptor.arguments_after(&waiting, NOW, 7, Went::Failed);
+    let named = words(&named);
+    assert_eq!(
+        (&named[7..17], &named[named.len() - 2..]),
+        (&ONE_COUNTED[7..], &["--item", "acme/world#2533597"][..]),
+        "the counts and the changes are still those of what waits on him, which the \
+         round did read: {named:?}"
+    );
+}
+
+#[test]
+fn hosts_or_owners_declared_and_unusable_are_known_where_only_counts_are_said() {
+    let declared = |hosts: Option<&str>, owners: Option<&str>, senses: bool| {
+        Receptor::declared(
+            Some("/bin/mycelium".into()),
+            Some("work".into()),
+            hosts.map(Into::into),
+            owners.map(Into::into),
+            senses,
+        )
+    };
+    let whole = declared(Some("code.example"), Some(DECLARED), true).expect("declared whole");
+    assert!(!whole.amiss(), "hosts and owners whole name changes");
+    let plain = declared(None, None, true).expect("a receptor of counts alone");
+    assert!(
+        !plain.amiss(),
+        "a machine that declares neither meant no change to be named"
+    );
+    for (hosts, owners) in [
+        (Some("forge"), Some(DECLARED)),
+        (Some("code.example"), Some("personal=jsama")),
+        (Some("code.example"), None),
+        (None, Some(DECLARED)),
+    ] {
+        let counting = declared(hosts, owners, true).expect("a receptor of counts alone");
+        assert!(
+            counting.amiss(),
+            "hosts {hosts:?} and owners {owners:?} were meant to name changes and can't"
+        );
+        let round = said(
+            Asked::Ok,
+            vec![message("1.000100", NOW - 60_000, REVIEW_ASKED)],
+        );
+        assert_eq!(
+            words(&counting.arguments(&round, NOW, 7)),
+            ONE_COUNTED,
+            "and it says its counts all the same, naming nothing"
+        );
+        assert!(
+            declared(hosts, owners, false).is_none(),
+            "where nothing is read for cells, no receptor is said, as before"
+        );
+    }
 }
 
 #[test]
