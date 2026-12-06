@@ -54,7 +54,7 @@ pub(super) fn hanging(dir: &Path, said: &str) -> Shared<Memory> {
 /// Skiff as [`hanging`] has it, an ask past the two its node asks
 /// at once waiting `wait` for a turn, or as long as any node has
 /// one wait where none is given.
-fn hanging_to_wait(dir: &Path, said: &str, wait: Option<Duration>) -> Shared<Memory> {
+pub(super) fn hanging_to_wait(dir: &Path, said: &str, wait: Option<Duration>) -> Shared<Memory> {
     let store = dir.join("quests");
     fs::create_dir_all(store.join(SKIFF)).expect("the quest's folder");
     fs::write(store.join(SKIFF).join("README.md"), README).expect("its README");
