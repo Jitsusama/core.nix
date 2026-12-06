@@ -3049,19 +3049,16 @@ pub(super) mod tests {
             why.ends_with(" while tern takes it though it is cordoned, so being emptied"),
             "and the reason says it is being emptied: {why}"
         );
-        // Round 000084, F16 and F21: one of the person's own that
-        // declares itself cordoned is said so too, and how a machine
-        // stands is said before its cordon, as what the reader needs
-        // first.
+        // Round 000084, F16 and F21, and round 000085, F30: one of the
+        // person's own that declares itself cordoned is said so too,
+        // and how a machine stands, unheard, saturated or over, is
+        // said in its cordon's place, as what the reader needs first.
         let own = vec![machine("skiff", 86.0), cordoned(machine("osprey", 20.0))];
-        let unheard = vec![
-            machine("skiff", 86.0),
-            cordoned(unheard(a_room("tern", 4.6))),
-        ];
-        for (realm, to, stands) in [
-            (own, "osprey", "is cordoned, so being emptied"),
-            (unheard, "tern", "hasn't said its room lately"),
-        ] {
+        let mut realms = vec![(own, "osprey", "is cordoned, so being emptied")];
+        for (room, said) in tainted_rooms() {
+            realms.push((vec![machine("skiff", 86.0), cordoned(room)], "tern", said));
+        }
+        for (realm, to, stands) in realms {
             let Choice::Carry { why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
             else {
                 panic!("expected a carry");
