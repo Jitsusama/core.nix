@@ -16818,7 +16818,8 @@ fn ran(
 /// A run counted against its machine since it was placed `at`
 /// ([`placement::Starts::ran`]), for as long as this is held: let go,
 /// its cores count there no longer. One that counted none lets go of
-/// nothing.
+/// nothing, but for a run counted there at the same instant, as
+/// [`placement::Starts::ended`] says.
 struct Counted {
     inner: Arc<Mutex<Inner>>,
     machine: String,

@@ -807,8 +807,8 @@ pub struct Load {
     /// The starts placed on it that its room doesn't yet show.
     pub placed: u32,
     /// The cores of the runs placed on it that still go on and that
-    /// its room doesn't yet show: read as taken there by a run that
-    /// names cores, where they are more than its room says, and left
+    /// its room doesn't yet show: read as taken there, beside those its
+    /// room says, where a run that names cores is sent first, and left
     /// out of its headroom, which its busy cores weigh once they run.
     #[serde(default, skip_serializing_if = "none_placed")]
     pub cores: u32,
@@ -849,13 +849,14 @@ impl Starts {
     /// Forgets the run kept as placed on `machine` at `at`, which ended,
     /// never began, or whose asker stopped waiting, so its cores count
     /// there no longer. One already forgotten, as its machine's room
-    /// showed it, or that took no cores, is left so, rather than another
-    /// run's cores forgotten in its place.
+    /// showed it, or that took no cores, is left so. Nothing tells
+    /// apart two placed on one machine at one instant, so both are
+    /// forgotten as either ends, rather than the one still going
+    /// forgotten and the one ended left counted: the count errs to more
+    /// cores read free ([`cores_free`]).
     pub fn ended(&mut self, machine: &str, at: jiff::Timestamp) {
-        let this = |(one, _, when): &(String, u32, jiff::Timestamp)| one == machine && *when == at;
-        if let Some(kept) = self.ran.iter().position(this) {
-            self.ran.remove(kept);
-        }
+        self.ran
+            .retain(|(one, _, when)| !(one == machine && *when == at));
     }
 
     /// Forgets the start kept as placed on `machine` at `at`, which it
@@ -926,11 +927,12 @@ impl Starts {
 
 /// The cores a run of `work` placed on `machine`, which carried `load`
 /// as it was weighed at `now`, is counted as taking there
-/// ([`Starts::ran`]): the most it needs, which a machine it was placed
-/// on was read to have, else the most it prefers that the machine was
-/// read to have free, and none where it names none. A preference the
-/// machine didn't meet counts nothing: the run was sent where the cores
-/// weren't, so counting them would read cores taken that nothing takes.
+/// ([`Starts::ran`]): the most it needs, which the room of a machine it
+/// was placed on said free, else the most it prefers that the machine
+/// was read to have free of those counted there too, and none where it
+/// names none. A preference the machine didn't meet counts nothing: the
+/// run was sent where the cores weren't, so counting them would read
+/// cores taken that nothing takes.
 #[must_use]
 pub fn cores_counted(
     work: &Work,
@@ -985,7 +987,9 @@ pub struct Judgement {
     /// before it was judged read as not.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub kept_lively: bool,
-    /// How many of the work's preferences it met.
+    /// How many of the work's preferences it met, each count of cores
+    /// the work needs being one more, met where the machine had them
+    /// free of the runs counted there too ([`Load::cores`]).
     pub preferred: usize,
     /// The room it had for more work, as [`headroom`] weighs it.
     pub headroom: f64,
@@ -1857,7 +1861,9 @@ struct Judged {
     hard: Vec<Because>,
     /// Taints that would rather not have it.
     rather_not: Vec<Taint>,
-    /// Whether it meets each preference, in the work's order.
+    /// Whether it meets each preference, in the work's order, after
+    /// whether it has each count of cores the work needs free of the
+    /// runs counted there too ([`Load::cores`]).
     preferred: Vec<bool>,
     /// The room it has for more work, as [`headroom`] weighs it.
     headroom: f64,
@@ -2064,9 +2070,11 @@ fn judge(
         }
     }
     let away = machine.state != Readiness::Ready;
-    // Cores are free of the runs placed there that its room doesn't yet
-    // show, as well as of those it shows.
-    let fits = |need: &Need| match need {
+    // Whether it has what is asked with its cores free of the runs
+    // placed there that its room doesn't yet show, as well as of those
+    // it shows. That only ranks it: its room may show such a run
+    // already, so a run its room's own word fits is never kept from it.
+    let free = |need: &Need| match need {
         Need::Cores(asked) => cores_free(machine, asked.get(), load.cores, now),
         _ => is(machine, need, now),
     };
@@ -2077,7 +2085,7 @@ fn judge(
         // wait from waiting for it.
         let has = match need {
             Need::Cores(asked) if away => cores_ever(machine, asked.get()),
-            _ => fits(need),
+            _ => is(machine, need, now),
         };
         match has {
             Some(true) => {}
@@ -2130,10 +2138,11 @@ fn judge(
         name: machine.name.clone(),
         hard,
         rather_not,
-        preferred: work
-            .prefers
-            .iter()
-            .map(|need| fits(need) == Some(true))
+        // A need of cores is a preference too, and the first: for a
+        // machine with them free of the runs counted there as well.
+        preferred: (work.needs.iter().filter(|need| names_cores(need)))
+            .chain(&work.prefers)
+            .map(|need| free(need) == Some(true))
             .collect(),
         headroom: headroom(machine, load, weighed, lately, weights),
         over,
@@ -2180,17 +2189,20 @@ fn is(machine: &Machine, need: &Need, now: jiff::Timestamp) -> Option<bool> {
 /// run sent by this is seldom turned away there, and the queue's word
 /// is still the last.
 ///
-/// Taken are the greater of what the machine says and `placed`, the
-/// cores of the runs placed there that its room doesn't yet show
-/// ([`Starts::ran`]), never their sum: its room may already show a run
-/// still counted, and summed the run would be counted twice, so a run
-/// that fits would be kept from the machine. So the count reads more
-/// cores free than there are, where its room says runs besides those
-/// counted, and reads none taken but by its room's word or by a run
-/// placed there that still goes on.
+/// Taken besides are `placed`, the cores of the runs placed there that
+/// its room doesn't yet show ([`Starts::ran`]): none where a need is
+/// judged, which a machine's own word alone refuses, and those counted
+/// where a machine is ranked ([`judge`]). Its room may already show a
+/// run still counted, which is then counted twice, so the count only
+/// ever sends a run elsewhere first and never keeps one from a machine.
 fn cores_free(machine: &Machine, asked: u32, placed: u32, now: jiff::Timestamp) -> Option<bool> {
     let (cores, taken) = cores_taken(machine, now)?;
-    Some(taken.max(f64::from(placed)) + f64::from(asked) <= f64::from(cores))
+    Some(taken + f64::from(placed) + f64::from(asked) <= f64::from(cores))
+}
+
+/// Whether `need` is of cores.
+fn names_cores(need: &Need) -> bool {
+    matches!(need, Need::Cores(_))
 }
 
 /// The cores work on `machine` may use and how many of them are taken
@@ -2199,7 +2211,9 @@ fn cores_free(machine: &Machine, asked: u32, placed: u32, now: jiff::Timestamp) 
 /// [`ROOM_HEARD_WITHIN`], says no heavy runs in hand, or where some of
 /// those runs said no cores and nothing covers them. One count, for
 /// placing a run that names its cores and for weighing whether the
-/// machines that cost money pack ([`crate::balance`]), so the two agree.
+/// machines that cost money pack ([`crate::balance`]), so the two agree
+/// on which machines may take a run; which of them a run is sent to
+/// first also minds the runs just placed ([`cores_free`]).
 ///
 /// Its cores are those it declares work may use, as [`headroom`] counts
 /// them, else those it shows ([`cores_of`]). Taken are the greater of
