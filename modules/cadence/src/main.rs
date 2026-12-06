@@ -311,9 +311,9 @@ fn run(args: &Args) -> io::Result<()> {
         let send = |to: &str, intent: &str, text: String| mesh.send(&message(to, intent, text));
         // Reviving doesn't wait on the card: a fetch that fails mustn't
         // leave a died orchestrator down.
-        match start::revive(&reviving, &mesh, &folder, now, &send) {
-            Ok(said) => said.iter().for_each(|line| println!("{line}")),
-            Err(err) => eprintln!("cadence: reviving: {err}"),
+        // It says what it does in the journal as it does it.
+        if let Err(err) = start::revive(&reviving, &mesh, &folder, now, &send) {
+            eprintln!("cadence: reviving: {err}");
         }
     }
     if args.orchestrator.is_some() {
