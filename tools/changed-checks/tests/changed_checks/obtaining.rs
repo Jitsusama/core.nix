@@ -17,6 +17,14 @@ fn flake(stand_in: &StandIn, rev: Option<&str>) -> String {
     format!("git+file://{}{rev}#checks.x86_64-linux", repo.display())
 }
 
+/// What a run that builds said, having passed.
+fn passed(stand_in: &StandIn) -> String {
+    let ran = stand_in.run(&BUILDING);
+    let said = text(&ran.stderr);
+    assert!(ran.status.success(), "{said}");
+    said
+}
+
 /// The line a build says of the checks it builds once more, `named`,
 /// in a tree with changes no commit holds, as a stand-in's is unless a
 /// case makes it clean.
@@ -43,10 +51,8 @@ fn a_derivation_nix_couldnt_obtain_from_its_file_is_built_once_more_from_the_fla
     )
     .expect("written");
 
-    let ran = stand_in.run(&BUILDING);
+    let said = passed(&stand_in);
 
-    let said = text(&ran.stderr);
-    assert!(ran.status.success(), "{said}");
     let flake = flake(&stand_in, None);
     assert_eq!(
         stand_in.built(),
@@ -82,10 +88,8 @@ fn a_check_built_once_more_in_a_tree_that_was_its_commit_is_built_at_that_commit
     )
     .expect("written");
 
-    let ran = stand_in.run(&BUILDING);
+    let said = passed(&stand_in);
 
-    let said = text(&ran.stderr);
-    assert!(ran.status.success(), "{said}");
     assert_eq!(
         stand_in.built(),
         format!(
@@ -235,10 +239,8 @@ fn a_file_gone_before_the_build_once_more_is_built_from_the_flake_beside_it() {
     )
     .expect("written");
 
-    let ran = stand_in.run(&BUILDING);
+    let said = passed(&stand_in);
 
-    let said = text(&ran.stderr);
-    assert!(ran.status.success(), "{said}");
     let flake = flake(&stand_in, None);
     assert_eq!(
         stand_in.built(),
@@ -312,10 +314,8 @@ fn a_check_built_alone_that_nix_couldnt_obtain_is_built_once_more_and_judged_as_
     fs::write(stand_in.path("unobtained"), format!("{}\n", new.display())).expect("written");
     fs::write(stand_in.path("failing"), "new\n").expect("written");
 
-    let ran = stand_in.run(&BUILDING);
+    let said = passed(&stand_in);
 
-    let said = text(&ran.stderr);
-    assert!(ran.status.success(), "{said}");
     assert_eq!(
         stand_in.built(),
         format!(
