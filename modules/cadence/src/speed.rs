@@ -155,13 +155,14 @@ fn own(line: &str) -> Option<&str> {
 /// The shell's summary lines of keys or changes: each batch's median
 /// beside how many it holds, so the day's median weighs every key alike
 /// and a day of lines costs a line each, and how many were within the
-/// bar. The counts are kept wide: a line holds at most
-/// [`MOST_IN_A_BATCH`], and no journal holds lines enough to pass them.
+/// bar. The two counts stop at the most they can hold: a line holds at
+/// most [`MOST_IN_A_BATCH`], so only a journal of forty thousand such
+/// lines reaches it, and that one is told a share and never a wrap.
 #[derive(Default)]
 struct Batches {
-    medians: Vec<(f64, u64)>,
-    all: u64,
-    within: u64,
+    medians: Vec<(f64, u32)>,
+    all: u32,
+    within: u32,
 }
 
 impl Batches {
@@ -190,16 +191,16 @@ impl Batches {
             clippy::cast_sign_loss,
             reason = "a count the shell wrote as a whole number"
         )]
-        let count = count as u64;
+        let count = count as u32;
         self.medians.push((middle, count));
-        self.all += count;
+        self.all = self.all.saturating_add(count);
         #[expect(
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss,
             reason = "a count the shell wrote as a whole number"
         )]
-        let within = within.map_or(0, |w| w as u64);
-        self.within += within.min(count);
+        let within = within.map_or(0, |w| w as u32);
+        self.within = self.within.saturating_add(within.min(count));
     }
 
     /// The median over every key or change, each holding its batch's
@@ -209,24 +210,23 @@ impl Batches {
     fn middle(&self) -> Option<f64> {
         let mut sorted = self.medians.clone();
         sorted.sort_by(|(a, _), (b, _)| a.total_cmp(b));
+        let all: u64 = sorted.iter().map(|(_, count)| u64::from(*count)).sum();
         // The value held by the key at `place`, counted from nought.
         let held_at = |place: u64| {
             let mut passed = 0;
             sorted.iter().find_map(|(value, count)| {
-                passed += count;
+                passed += u64::from(*count);
                 (place < passed).then_some(*value)
             })
         };
-        let low = held_at(self.all.checked_sub(1)? / 2)?;
-        let high = held_at(self.all / 2)?;
+        let low = held_at(all.checked_sub(1)? / 2)?;
+        let high = held_at(all / 2)?;
         Some(f64::midpoint(low, high))
     }
 
     /// The share of them past the bar, in percent.
     fn late(&self) -> Option<f64> {
-        #[expect(clippy::cast_precision_loss, reason = "a day's count of keys")]
-        let share = 100.0 * (self.all - self.within) as f64 / self.all as f64;
-        (self.all > 0).then_some(share)
+        (self.all > 0).then(|| 100.0 * f64::from(self.all - self.within) / f64::from(self.all))
     }
 }
 
