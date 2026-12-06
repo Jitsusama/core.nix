@@ -601,6 +601,31 @@ impl Held {
         })
     }
 
+    /// Whether the parked presence kept of `session` gives way to
+    /// `said`, the node's own presence of it, as the folders judge
+    /// it: one of this machine's that says parked and names a writer
+    /// that runs no more, whatever was said of its connection, naming
+    /// the wake `said` names, where the node holds no presence of its
+    /// own of the session. Nothing kept here is another machine's and
+    /// not living, or stands by a verdict kept, so those two clauses
+    /// are held by the folders' tests alone; nor is any writer here
+    /// one that can't be asked or is still ending.
+    fn gives_way_to_wake(&self, session: &str, said: &Value) -> bool {
+        let wake = |body: &Value| {
+            let wake = body.get("wake").and_then(Value::as_str);
+            wake.filter(|wake| !wake.is_empty()).map(str::to_owned)
+        };
+        let fresh = !self.own.contains(session);
+        self.presences.get(session).is_some_and(|presence| {
+            fresh
+                && presence.body.get("state").and_then(Value::as_str) == Some("parked")
+                && presence.body.pointer("/owner/pid").is_some()
+                && wake(&presence.body).is_some_and(|its| Some(its) == wake(said))
+                && presence.elsewhere.is_none()
+                && !presence.lives
+        })
+    }
+
     /// Whether what is kept of `session` stands for one, as the folders
     /// judge a file: another machine's, or this machine's living and
     /// not said ended, parked in this boot, or woken.
@@ -1029,6 +1054,7 @@ impl Store for Memory {
         if let Some(was) = held.presences.get(session)
             && was.body.pointer("/owner/pid").and_then(Value::as_i64) != Some(mine)
             && held.stands(session)
+            && !held.gives_way_to_wake(session, body)
         {
             // The node's hold of it ends with this, as the folders' does.
             held.own.remove(session);

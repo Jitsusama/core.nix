@@ -75,6 +75,7 @@ pub mod tally;
 mod usable;
 mod waiting;
 pub mod ways;
+mod ways_passed;
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
@@ -8149,6 +8150,23 @@ impl<S: Store> End<S> {
     /// to be its machine and its node `checked` the person asked, so no
     /// agent there carries a session here, and never as anyone but the
     /// person.
+    ///
+    /// Where the other end is also the machine kept as the one that
+    /// made this one ([`Places::maker`]), the end says of the carry's
+    /// tell and takes, as it puts them to its own node, that a link
+    /// proved them ([`crate::carry::through::for_a_link`]): the word
+    /// by which a node that takes no asker for the person may tell
+    /// this carry from an agent's. A sibling room is refused the
+    /// carry before this, as any worker is, unless its hello says
+    /// its way in releases this machine, and the far end of a line
+    /// this node dialled as one no key proved; any other machine a
+    /// key proved carries as before, with no such word, such a
+    /// sibling among them while the record names another. A record
+    /// of the maker that can't be read, or that names none, vouches
+    /// for none. Where none is kept as a link opens, the first end
+    /// a key proved to say it made this machine is kept, a room
+    /// beside this one as readily as its maker, which writing the
+    /// record as the machine is made closes.
     fn carry(&self, ask: u64, (quest, to): (String, String), checked: bool) {
         let answering = self.answering.clone();
         let hands = if !self.proven {
@@ -8187,13 +8205,17 @@ impl<S: Store> End<S> {
             }
         };
         let asked = format!("carry {quest} to {to}");
-        said!(
-            "{}",
-            asked_said(&self.other, &self.here, &asked, ", for the person")
-        );
+        let made = places.maker().ok().flatten();
+        let vouched = made.is_some_and(|made| made == self.other);
+        let outcome = if vouched {
+            ", for the person, said proven to its node as asked by the machine that made it"
+        } else {
+            ", for the person"
+        };
+        said!("{}", asked_said(&self.other, &self.here, &asked, outcome));
         let here = self.here.clone();
         tokio::spawn(async move {
-            let reply = starts::carry(node, places, here, (quest, to)).await;
+            let reply = starts::carry(node, places, here, (quest, to, vouched)).await;
             // A link that dropped meanwhile has nobody to answer.
             let _ = answering.send((ask, reply));
         });
@@ -18656,6 +18678,301 @@ mod tests {
         );
         drop(far_writing);
         skiff_end.abort();
+    }
+
+    /// A node on `socket` as a carry asks one: it names skiff and wren
+    /// as its machines and no session, passes each `Takes` it is asked
+    /// on to what it returns, and refuses it, so the carry ends there.
+    fn carrying_node(socket: &std::path::Path) -> mpsc::UnboundedReceiver<crate::wire::Taking> {
+        use crate::wire::Request;
+        let listener = tokio::net::UnixListener::bind(socket).expect("the node listens");
+        let (asked, heard) = mpsc::unbounded_channel();
+        let machines: Vec<_> = ["skiff", "wren"]
+            .iter()
+            .map(|name| facts::measure(name, &facts::Sources::nowhere()))
+            .collect();
+        tokio::spawn(async move {
+            while let Ok((stream, _)) = listener.accept().await {
+                let (reading, mut writing) = stream.into_split();
+                let Ok(Some(line)) = BufReader::new(reading).lines().next_line().await else {
+                    continue;
+                };
+                let reply: Reply = match serde_json::from_str(&line) {
+                    Ok(Request::Machines) => Ok(Response::Machines(machines.clone())),
+                    Ok(Request::Sessions) => Ok(Response::Sessions(Vec::new())),
+                    Ok(Request::Takes(taking)) => {
+                        let _ = asked.send(taking);
+                        Err("it takes none now".to_owned())
+                    }
+                    other => Err(format!("asked {other:?}")),
+                };
+                let mut said = serde_json::to_vec(&reply).expect("a reply");
+                said.push(b'\n');
+                writing.write_all(&said).await.expect("the node answers");
+            }
+        });
+        heard
+    }
+
+    /// Who asks skiff, a room kestrel made, to carry a quest away.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum Carrier {
+        /// kestrel, over a link its key proved, its node having said
+        /// it checked the person asked.
+        Maker,
+        /// As `Maker`, its node not saying it checked.
+        Unchecked,
+        /// kestrel by its hello alone, over a link no key proved.
+        Unkeyed,
+        /// kestrel as the far end of a line skiff's own dial reached.
+        Line,
+        /// tern, a room beside skiff, over a link its key proved.
+        Sibling,
+        /// osprey, a machine of the person's that made no room, over
+        /// a link its key proved.
+        Peer,
+        /// tern, a room beside skiff, over a link its key proved,
+        /// its hello saying its way in releases skiff.
+        Claimant,
+        /// kestrel as `Maker`, skiff's record of its maker naming
+        /// osprey.
+        Another,
+        /// kestrel as `Maker`, skiff's record of its maker a folder,
+        /// which can't be read.
+        Unread,
+        /// kestrel over a link its key proved, not saying it made
+        /// skiff, which keeps no record of its maker.
+        Unkept,
+    }
+
+    /// What skiff answers `carrier`'s ask that it carry a quest to
+    /// wren, and whether each `Takes` its node was asked for that
+    /// carry said a link proved it. The node refuses each, so a carry
+    /// that reaches it ends there.
+    async fn carry_asked_of_skiff(carrier: Carrier) -> (String, Vec<bool>) {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("room");
+        std::fs::create_dir_all(&kept).expect("its folder");
+        let declared = serde_json::to_vec(&declares(true)).expect("a declaration");
+        std::fs::write(kept.join("declared.json"), declared).expect("what it declares");
+        let (starting, shares) = (steering(&kept), places_in(&kept));
+        let mut heard = carrying_node(&starting.node);
+        std::fs::create_dir_all(&shares.state).expect("its state");
+        let record = shares.state.join("made-by");
+        match carrier {
+            Carrier::Unkept => {}
+            Carrier::Unread => std::fs::create_dir(&record).expect("a folder in its place"),
+            Carrier::Another => std::fs::write(&record, "osprey").expect("another kept"),
+            _ => std::fs::write(&record, "kestrel").expect("its maker kept"),
+        }
+        let far = match carrier {
+            Carrier::Sibling | Carrier::Claimant => "tern",
+            Carrier::Peer => "osprey",
+            _ => "kestrel",
+        };
+        let (near, far_end) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let _end = tokio::spawn(async move {
+            let end = connection(reading, writing);
+            let (store, shares, starting) = (Memory::default(), Some(shares), Some(starting));
+            match carrier {
+                Carrier::Unkeyed => run(store, &member("skiff"), end, shares, starting).await,
+                Carrier::Line => {
+                    let end = dialled_by_a_line(end);
+                    run(store, &member("skiff"), end, shares, starting).await
+                }
+                _ => {
+                    let keyed = Proven {
+                        by: member("skiff"),
+                        far: far.to_owned(),
+                    };
+                    run(store, &keyed, end, shares, starting).await
+                }
+            }
+        });
+        let (far_reading, mut far_writing) = tokio::io::split(far_end);
+        let mut lines = BufReader::new(far_reading).lines();
+        let opening = if carrier == Carrier::Sibling {
+            tern_opening(Some(declares(true)))
+        } else {
+            // As the machine that made a room says hello over its own
+            // dial, and any of the person's says what it declares; a
+            // room beside skiff that says it made it declares a worker.
+            let unsaid = matches!(carrier, Carrier::Line | Carrier::Peer | Carrier::Unkept);
+            let hello = Hello {
+                releases: !unsaid,
+                ..realm(far).hello()
+            };
+            let have = Frame::Have {
+                messages: Vec::new(),
+                living: Some(Vec::new()),
+            };
+            let mut machine = facts::measure(far, &facts::Sources::nowhere());
+            machine.state = Readiness::Ready;
+            machine.declared = Some(declares(carrier == Carrier::Claimant));
+            vec![Frame::Hello(hello), have, Frame::Machine(Box::new(machine))]
+        };
+        says(&mut far_writing, &opening).await;
+        let carry = Frame::Carry {
+            ask: 1,
+            quest: "QEST-20261115-HARBOR".to_owned(),
+            to: "wren".to_owned(),
+            checked: carrier != Carrier::Unchecked,
+        };
+        says(&mut far_writing, &[carry]).await;
+        let reply = started_for(&mut lines, &[1]).await.remove(&1);
+        let why = reply
+            .expect("answered")
+            .expect_err("no carry here ends well");
+        // A carry is answered only once its node refused its takes,
+        // so all the node was asked of it is heard by now.
+        let marked = std::iter::from_fn(|| heard.try_recv().ok())
+            .map(|taking| taking.proven)
+            .collect();
+        (why, marked)
+    }
+
+    /// What a carry ends saying once skiff's node refused its takes,
+    /// as the node in [`carry_asked_of_skiff`] refuses each.
+    const UNTAKEN: &str = "can't start on wren now: it takes none now";
+
+    // VTE40Q's 321731d6 and KP0L6A's 45a01eb2, 6 December 2026: a room
+    // carried nothing the person ordered at home, since its unattended
+    // node refused what its own link's end asked for them. The end
+    // now says which carry the machine that made the room asked.
+    #[tokio::test]
+    async fn a_carry_the_machine_that_made_this_one_asks_is_said_proven_to_its_node() {
+        let before = crate::lines::said().len();
+        let (why, marked) = carry_asked_of_skiff(Carrier::Maker).await;
+        assert!(why.ends_with(UNTAKEN), "the carry reached the node: {why}");
+        assert_eq!(marked, [true], "and its takes say a link proved them");
+        assert_eq!(
+            carry_said("kestrel", before),
+            [
+                "kestrel asked skiff to carry QEST-20261115-HARBOR to wren, for the person, \
+                 said proven to its node as asked by the machine that made it"
+            ],
+            "and skiff's log says which carry it vouched for"
+        );
+    }
+
+    /// What skiff's log said of `far`'s ask that it carry a quest,
+    /// from its line numbered `before` on.
+    fn carry_said(far: &str, before: usize) -> Vec<String> {
+        let asked = format!("{far} asked skiff to carry ");
+        let said = crate::lines::said().into_iter().skip(before);
+        said.filter(|line| line.starts_with(&asked)).collect()
+    }
+
+    /// Holds that the maker's carry is said proven: what each case
+    /// below differs from.
+    async fn the_makers_is_proven() {
+        let (_, marked) = carry_asked_of_skiff(Carrier::Maker).await;
+        assert_eq!(marked, [true], "the maker's carry is said proven");
+    }
+
+    #[tokio::test]
+    async fn a_carry_a_machine_of_the_persons_that_made_no_room_asks_is_said_unproven() {
+        the_makers_is_proven().await;
+        let before = crate::lines::said().len();
+        let (why, marked) = carry_asked_of_skiff(Carrier::Peer).await;
+        assert!(why.ends_with(UNTAKEN), "the carry reached the node: {why}");
+        assert_eq!(marked, [false], "as before, with no word of a link");
+        assert_eq!(
+            carry_said("osprey", before),
+            ["osprey asked skiff to carry QEST-20261115-HARBOR to wren, for the person"],
+            "and skiff's log says of it what it said before"
+        );
+    }
+
+    // Council 20261206T053303727-000021, 6 December 2026: each case
+    // above keeps a record that reads and names kestrel, and a hello
+    // that says `releases` only as the kept maker's, so an end that
+    // vouched by the hello's word, or for whoever a key proved where
+    // the record names none or can't be read, passed them all.
+    #[tokio::test]
+    async fn a_carry_a_room_beside_asks_saying_it_made_this_one_is_unproven_by_the_record() {
+        the_makers_is_proven().await;
+        let (why, marked) = carry_asked_of_skiff(Carrier::Claimant).await;
+        assert!(
+            why.ends_with(UNTAKEN),
+            "its hello keeps it from a worker's refusal: {why}"
+        );
+        assert_eq!(
+            marked,
+            [false],
+            "the record names kestrel, whatever tern says"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_carry_asked_where_the_record_names_another_machine_is_said_unproven() {
+        the_makers_is_proven().await;
+        let (why, marked) = carry_asked_of_skiff(Carrier::Another).await;
+        assert!(why.ends_with(UNTAKEN), "the carry reached the node: {why}");
+        assert_eq!(
+            marked,
+            [false],
+            "the record names osprey, whatever kestrel says"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_carry_asked_where_the_record_of_the_maker_cant_be_read_is_said_unproven() {
+        the_makers_is_proven().await;
+        let (why, marked) = carry_asked_of_skiff(Carrier::Unread).await;
+        assert!(why.ends_with(UNTAKEN), "the carry reached the node: {why}");
+        assert_eq!(
+            marked,
+            [false],
+            "a record that can't be read vouches for none"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_carry_asked_where_no_maker_is_kept_nor_said_is_said_unproven() {
+        the_makers_is_proven().await;
+        let (why, marked) = carry_asked_of_skiff(Carrier::Unkept).await;
+        assert!(why.ends_with(UNTAKEN), "the carry reached the node: {why}");
+        assert_eq!(marked, [false], "no record vouches for none");
+    }
+
+    #[tokio::test]
+    async fn a_carry_a_sibling_room_asks_reaches_no_node_proven_or_not() {
+        the_makers_is_proven().await;
+        let (why, marked) = carry_asked_of_skiff(Carrier::Sibling).await;
+        assert!(marked.is_empty(), "skiff's node is asked nothing: {why}");
+        assert_eq!(why, "skiff carries nothing for a worker");
+    }
+
+    #[tokio::test]
+    async fn a_carry_asked_from_the_far_end_of_a_line_this_node_dialled_is_never_proven() {
+        the_makers_is_proven().await;
+        let (why, marked) = carry_asked_of_skiff(Carrier::Line).await;
+        assert!(marked.is_empty(), "skiff's node is asked nothing: {why}");
+        assert!(
+            why.contains("only when asked over a link its key proved"),
+            "{why}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_carry_asked_in_the_makers_name_over_a_link_no_key_proved_is_never_proven() {
+        the_makers_is_proven().await;
+        let (why, marked) = carry_asked_of_skiff(Carrier::Unkeyed).await;
+        assert!(marked.is_empty(), "skiff's node is asked nothing: {why}");
+        assert!(
+            why.contains("only when asked over a link its key proved"),
+            "{why}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_carry_the_maker_asks_without_saying_it_checked_is_never_proven() {
+        the_makers_is_proven().await;
+        let (why, marked) = carry_asked_of_skiff(Carrier::Unchecked).await;
+        assert!(marked.is_empty(), "skiff's node is asked nothing: {why}");
+        assert!(why.contains("didn't say it saw the person ask"), "{why}");
     }
 
     /// A node on `socket` that passes each request it is asked on to what

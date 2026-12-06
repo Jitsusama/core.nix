@@ -93,6 +93,85 @@ a message, a presence, a holding or a folder is read as nothing there,
 and a write takes the link's place by rename rather than writing what it
 names.
 
+Inside such a folder a file's name and words say nothing of who put it
+there: the other account can lay a file in `presence/`, write over one
+of the node's own, or take it out of the way and put it back later. So
+where another account may write in `presence/` or in the mesh's root,
+whoever writes a presence as the node's account, the node or the end
+of a link that came in, writes it in `presence/` as before, a plain
+file of one name there, as every build reads one, and as a copy under
+the same name in a folder of that account's alone, `presence-own/`
+beside the claims. What that account reads back of a session is its
+copy, whatever stands in `presence/` under the name since: a file laid
+over it, another of its own given that name, or nothing. The copy goes
+as the presence is let go, and the file in `presence/` with it where
+that is the account's still; another's is left where it lies. Both
+files are staged before either is put in place, so a write that fails
+for want of room in either folder replaces nothing. The copy is put in
+place first, so whoever is told of the change in `presence/` reads the
+copy that goes with it; where the file in `presence/` can't then be
+put in place, the write is told as failed and the copy is put back
+as it stood, with its time, or let go where none stood: no copy says
+what the account was told it didn't write, and the words before it
+are read still.
+
+A file no copy is kept of is read, vouched for and let go only where
+it is a plain file of one name, the node's account's own, and says
+what a presence does: its `session` is the one its name is of, and it
+says no list of `leases`, which a holding says and no presence does,
+since one put with such a list is written without it. A presence's own
+`leases`, an object, is kept and read as before. One of the account's
+own that reads as nothing at all, as a file cut short does, is left
+out of the reading as in any folder. Any other file, one of the
+account's own that was given a second name or written on past what a
+file here holds among them, is read as none
+from the first, whatever else it is, leaves nothing out of the
+reading, and the log says so once, whichever file it is. That
+allowance is for an end from before this rule, which keeps no copy,
+and it stands until no machine runs one. While it stands an account
+that may write in `presence/` can still write such a file in place
+where its mode lets it, can put back under its own name a file the
+node's account wrote and has since let go, and can move in a message
+the node's account wrote in `messages/` for a far end that said a
+`session` at its top: each then reads as that account's word. That is
+open, and closes as the allowance goes and as a message is written
+with no such word. Such an account can also put a folder under a
+session's name, which no write takes the place of: no new word of
+that session is then written here, as before this rule, and the copy
+of its last one is read until one is. An end from before
+this rule also reads and writes `presence/` alone. A presence it puts
+over a session this account keeps a copy of isn't read here, and is
+written over at this account's next word of the session, or goes with
+the copy as this account lets the session go, being a file of the
+account's own. On a worker machine taken while its image runs an older
+build, the end of each link that came in is such an end, run as the
+node's account, and the stub it writes for a session that lived here
+and was carried away is such a presence. A session an older end
+lets go keeps its copy, which is read here until this account lets the
+session go too, as a link does at its next start for what its far end
+no longer says. So a machine that runs an older build again empties
+`presence-own/` first, leaving the folder.
+
+Whether a folder is closed is judged each time it is opened, since an
+account that may write in the mesh's root can put another folder in
+its place at any time: `presence/` is read as it stands only where it
+and the root are both the node's account's alone to write in, and the
+log says each time it is newly found otherwise. Found the account's alone
+again, it is read as it stands, a file another account left there
+before with the rest, and the copies kept of it are let go, so none
+stands again later for a session let go since. Where the account's own
+folder can't be had, as where it or the claims that hold it are
+another account's to write in, `presence/` is read as nothing and
+written by nobody until it can, and the refusal names that folder. So
+a folder closed this way carries no session that writes its own file
+there and nothing else, as a pi host's parked presence is written on a
+worker machine: it reads as none, so it holds no place against a
+presence put for its session, which a park read as it stands does,
+and that presence is written over its file. A
+machine of one account keeps both folders writable by that account
+alone: closed there, a file its own sessions write over a copy isn't
+read. `messages/` and `leases/` are not closed so.
+
 The mesh moves a message out of the top of `messages/` once it is six
 hours old, into `messages/<YYYY-MM-DD>/`, the UTC day its id says it
 was sent on, and lets it go a week after it was sent, with its day's
@@ -1342,8 +1421,12 @@ The lines are:
     ways cross only where the machine it made declares itself a
     worker, as every machine made does: a frame heard while that
     machine's node has yet to say what it declares waits for its
-    word, the latest 256 ways said, which the log says as the first
-    waits, and is let go where it declares none. Nor does it cross a
+    word, which the log says as the first waits, and is let go where
+    it declares none. What waits is each machine's way as last said,
+    the other end's own first, 256 machines' at most, the longest
+    waiting of the others let go past that; one that is no way, or
+    is longer than a way's file is read within, is let go as it is
+    said, which the log says. Nor does it cross a
     link the other machine dialled by a key pinned to no
     machine, where the far end is whichever machine its hello says.
     An end looks each second whether the folder of ways changed, and
@@ -1362,11 +1445,13 @@ The lines are:
     a machine whose own way is held as its own word, which is why it
     says that first; and then only where none is held for that name,
     as heard from the end that said it, at the time its own machine
-    said it. One naming the machine `made-by` keeps is refused from
+    said it. One naming the machine `made-by` keeps, in whatever
+    case its letters are said, is refused from
     every end but that machine's: a maker that says no way of its own
     leaves its name free, and whatever lets keys in by these ways
     would let in as the maker the key a room said under it. Where
-    `made-by` can't be read every way passed on is refused; where no
+    `made-by` can't be read, or reads and names no machine, every way
+    passed on is refused, as the log says; where no
     end has yet said it made this machine, or its node shares
     nothing, the name is unknown and none can be refused for it,
     which the log says once a link as a way is passed on. One kept so
@@ -1916,7 +2001,9 @@ Three seams shape a link:
   once the end says it links that machine no longer. A machine with
   more than 64 sessions here keeps its stubs all the same, since over
   their own link the end may be told fewer of them than this node
-  tells it, and other ones. What an end says it links only ever
+  tells it, and other ones; each counts while its stub stands, so a
+  machine this node reaches no longer keeps them through the hold
+  as any other does. What an end says it links only ever
   lessens what that end itself is told: no other link's stubs are
   chosen by it, and nothing is told for it. Those of machines that
   are no worker go first, so
@@ -2077,16 +2164,19 @@ Three seams shape a link:
   name's at another address or, the name having none, another
   name's at that one, or the name's way can't be taken, the far end
   is a sibling nothing proved, and the node's log says which, and
-  again where that changes. It is linked on under the name it said,
+  again where that changes, four times a link and once more to say
+  it is said no more. It is linked on under the name it said,
   but no way it says over that link is kept while it is so, since
   its own word of its way would prove it at its next dial. So
   nothing it says can mend the ways, and it is judged again over the
   same link: at each look where the folder of ways has changed, or
-  had within two seconds of the last judging, and once a minute
-  where it hasn't, as a way lapses by its time alone. Once the ways
+  had within two seconds of the last judging or reads changed ahead
+  of the clock, and once a minute where it hasn't, as a way lapses
+  by its time alone. Once the ways
   kept say nothing against it, it is the machine its line reaches
-  from then, as the log says, and ways cross, the latest 256 it said
-  while unheld heard then as if said then: a room given an address
+  from then, as the log says, and ways cross, those it said while
+  unheld, each machine's way as it last said it, its own first,
+  heard then as if said then: a room given an address
   a room gone within the day held is a sibling proven once its own
   way is kept. A far end held is never judged again, so a way passed
   on since proves nothing against it. A sibling that says a wrong
@@ -2098,7 +2188,12 @@ Three seams shape a link:
   none kept, and another name's way
   that can't be taken is passed over as at no address. An address is
   held by its numbers, so a line that names a host by name is at no
-  way's address. An end that answers gates for
+  way's address: one to a machine that says a way of its own names
+  that machine by its numbers, or its far end reads unproven from
+  the dial after that way is kept. Only a line of that file is held
+  so. A dial by a provider's program, as a home's of a room it made,
+  and one by the node's own `--ssh` are held to no way, and ways
+  cross them as they did. An end that answers gates for
   its workers, as only one its node dialled does, answers a sibling
   by them alone but for the arrival of a carry its maker told of
   (above), so a link that came in to a room takes a sibling's
@@ -2390,7 +2485,10 @@ Three seams shape a link:
   removed. One said from more than an hour ahead of this node's
   clock, one that isn't six words of those shapes with one space
   between each, and one naming another machine than its file does are
-  passed over, as the node's log says the once. Told `--ways FILE`,
+  passed over, as the node's log says the once. A way's file is read
+  within 4,096 bytes, so no way longer than that with its line of who
+  it was heard from is written: a link that hears one says in its log
+  that it can't be kept. Told `--ways FILE`,
   the node writes there every way it holds, its own and at most 255
   more, the first by name where more are kept, each under its line of
   who it was heard from: whole, and again only where the ways or who
@@ -3261,7 +3359,9 @@ is a hand's mistake, not a power loss: it is written over for no end,
 no end is the maker and nothing is answered or asked by the record
 until it is mended, and the log says so as each link opens that says
 `releases`. The record rules whose `given`, `reaches` and told
-carries are kept, and no more: what a worker shares from a link's
+carries are kept, and whose carry this machine's link says `proven`
+to its own node (The Socket, below), and no more: what a worker
+shares from a link's
 opening goes by the hello of the end that dialled, as above, so a
 machine beside this one that dials in by its own key and says
 `releases` is shared with as the machine that made it is, whatever
@@ -7343,8 +7443,9 @@ read, one said twice among them. `mycelium sessions` prints it with the
 record, and the networks' `cell` record says it from its session's (The
 Daemon Interface, below). It is no kin of `made-by`, the file in which a
 machine keeps the machine that made it: that name is as good as the way
-in that proved it, and `given` and the ways passed on rest on it, where
-`made_by` is an asker's word for one cell and nothing rests on it.
+in that proved it, and `given`, the ways passed on and the `proven` a
+link says of a carry rest on it, where `made_by` is an asker's word for
+one cell and nothing rests on it.
 
 A start may carry `zone`, where within the checkout it was asked in its
 work lies, as `home/someone/dotfiles`: a sprout a `prefers_in` rule
@@ -8309,10 +8410,21 @@ left out unless true, for the word that is to change that: what a
 link's end says of the tell and the takes of a carry it runs for the
 person, where its link's key proved the other end the machine that
 made this one and that machine's node said it checked the person
-asked. No end says it yet and no node reads it, so such a carry is
-refused there still; one written without it reads as before, by a
-node built before it too, and such a node reads one that says it as
-one that doesn't.
+asked. The end says it of no other carry: a room beside this one is
+refused the carry whole unless its hello says `releases`, as is the
+far end of a line this node dialled, and any other machine a key
+proved carries with no such word, as before, a room beside this one
+that says `releases` among them. The machine that made this one is
+the one its `made-by` record names (A Shared Quest, above), so a
+record that can't be read, or that names none, lets the end say it
+of no carry; and where this machine kept none as a room beside it
+first said `releases` over its own key, that room is the one kept
+and its carry the one said so, which writing the record as the
+machine is made closes. The starts a carry asks after say nothing
+of it.
+No node reads it yet, so such a carry is refused there still; one
+written without it reads as before, by a node built before it too,
+and such a node reads one that says it as one that doesn't.
 That a node is unattended is a flag on its command line rather than
 a word declared, since a file can fail to be read, and its node says
 it to its realm as its machine's `attended`. A
@@ -9168,7 +9280,25 @@ holds, so a link that runs apart from the node, as one another
 machine dialled does, sees no hold and may still write that
 machine's presence over it. A file whose owner runs here, a parked
 one, one a pi host here woke and another machine's are each read as
-they stand. A presence refused under one ends the connection's hold
+they stand. A parked one of this machine's gives way all the same,
+where the node holds no presence of the session and the process
+that wrote the park has ended, to a presence said from below the
+hold it names as its `wake`, and the node's log says so. That is
+the rule its store keeps, and no ask reaches it yet: a first
+presence of a session a parked one answers to is refused before
+the store is asked (below), until a node keeps the presence of a
+hold that parked. An empty `wake` is none, and wakes are compared
+as written. The writer
+has ended once the machine says no process has its number, or that
+the one that has it began at another time; one that has exited and
+isn't reaped yet is still ending, one the node's account may
+not signal may run still, and a park that names no process has no
+writer to ask of. Where the machine doesn't tell when a
+process began, a process that took the writer's number keeps the
+park standing until it ends. A park laid over a presence the node
+holds is refused like any other: the presence said then may be its
+own writer's last. A presence refused under a file that stands
+ends the connection's hold
 of the session, as its close would, and the node says so: the file
 says the session is another's, so nothing is kept of it, and the
 connection's next presence is judged as a first one. The hold is

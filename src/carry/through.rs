@@ -64,6 +64,9 @@ pub struct Through {
     /// them.
     handover: PathBuf,
     until: Instant,
+    /// Whether these hands say of the tell and the takes they put to
+    /// the node that a link proved them ([`Self::proven`]).
+    proven: bool,
     /// When the carry began, before any session was told: a refusal
     /// older than this is an earlier carry's.
     began: jiff::Timestamp,
@@ -104,6 +107,7 @@ impl Through {
             quest: quest.to_owned(),
             handover,
             until: Instant::now() + patience,
+            proven: false,
             began: jiff::Timestamp::now(),
             read: BTreeMap::new(),
             strays: BTreeSet::new(),
@@ -133,6 +137,18 @@ impl Through {
     #[must_use]
     pub fn stopping(mut self, stopped: Arc<AtomicBool>) -> Self {
         self.stopped = Some(stopped);
+        self
+    }
+
+    /// These hands, saying of the tell and the takes they put to the
+    /// node that a link proved them, as the two requests have it
+    /// ([`Request::Steer`]'s `proven`): a link's end alone makes them
+    /// so, of a carry the machine that made this one asked for the
+    /// person ([`for_a_link`]). The starts a carry asks after say
+    /// nothing of it.
+    #[must_use]
+    pub fn proven(mut self) -> Self {
+        self.proven = true;
         self
     }
 
@@ -303,7 +319,7 @@ impl Hands for Through {
         let asked = Request::Steer {
             address: address.to_owned(),
             steer,
-            proven: false,
+            proven: self.proven,
         };
         match self.ask(&asked)? {
             Response::Steered {
@@ -489,11 +505,16 @@ impl Hands for Through {
     }
 
     fn takes(&mut self, taking: &Taking) -> Result<(), Untaken> {
+        // Said of these hands, whatever the carry's steps built.
+        let takes = Request::Takes(Taking {
+            proven: self.proven,
+            ..taking.clone()
+        });
         if let Some(asking) = &self.asking {
-            return untaken(asking(&Request::Takes(taking.clone())));
+            return untaken(asking(&takes));
         }
         let answer = Client::connect(&self.socket)
-            .and_then(|mut client| client.ask(&Request::Takes(taking.clone())))
+            .and_then(|mut client| client.ask(&takes))
             .map_err(|error| Untaken::Unasked(format!("it didn't answer: {error}")))?;
         untaken(answer)
     }
@@ -551,9 +572,35 @@ struct Refusal {
 pub fn for_the_person(
     socket: PathBuf,
     shares: Places,
-    (quest, here, to): (&str, &str, &str),
+    names: (&str, &str, &str),
 ) -> Result<Value, String> {
-    let mut hands = Through::new(socket, shares, quest, PATIENCE);
+    carried(Through::new(socket, shares, names.0, PATIENCE), names)
+}
+
+/// Carries a quest as [`for_the_person`] does, as the end of a link
+/// whose other end asked it for the person. Where `vouched`, the hands
+/// say of the tell and the takes they put to this machine's node that
+/// a link proved them ([`Through::proven`]): the end says so only of
+/// the machine that made this one, over a link its key proved, whose
+/// node said it checked the person asked. Where not, it carries as
+/// [`for_the_person`] does.
+///
+/// # Errors
+///
+/// As [`for_the_person`].
+pub fn for_a_link(
+    socket: PathBuf,
+    shares: Places,
+    names: (&str, &str, &str),
+    vouched: bool,
+) -> Result<Value, String> {
+    let hands = Through::new(socket, shares, names.0, PATIENCE);
+    carried(if vouched { hands.proven() } else { hands }, names)
+}
+
+/// Carries a quest from `here` to `to` by `hands`, as the person asks,
+/// answering the carry's last line or why it went no further.
+fn carried(mut hands: Through, (quest, here, to): (&str, &str, &str)) -> Result<Value, String> {
     let mut last = None;
     let asked = super::Asked::Person;
     let carried = super::carry(&mut hands, quest, here, to, asked, &mut |line| {
@@ -1211,6 +1258,7 @@ mod tests {
     use std::os::unix::process::ExitStatusExt;
     use std::path::Path;
     use std::process::ExitStatus;
+    use std::sync::{Arc, Mutex};
     use std::time::{Duration, SystemTime};
 
     use serde_json::{Value, json};
@@ -1246,6 +1294,149 @@ mod tests {
             untaken(Err("nowhere: tern is a Mac".to_owned())),
             Err(Untaken::Refused("nowhere: tern is a Mac".to_owned())),
             "a refusal is the machine's, as said"
+        );
+    }
+
+    // KP0L6A's 45a01eb2, 6 December 2026: an unattended room's node
+    // refuses the tell and the takes its own link's end puts to it for
+    // a carry the person ordered at home, so the end is to say which
+    // of them a link proved, and a node may then tell them apart.
+    #[test]
+    fn hands_say_a_link_proved_their_tell_and_their_takes_only_where_made_so() {
+        use super::{Hands, Places, Through};
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let hands = || {
+            let heard = Arc::clone(&asked);
+            let socket = dir.path().join("work.sock");
+            let within = Duration::from_secs(1);
+            Through::new(socket, places.clone(), "QEST-20261115-HARBOR", within).asking(Box::new(
+                move |request| {
+                    heard.lock().expect("unpoisoned").push(request.clone());
+                    Err("refused".to_owned())
+                },
+            ))
+        };
+        let said = |mut hands: Through, built: bool| {
+            let _ = hands.steer("harbor", json!({"act": "carry", "from": "person"}));
+            let _ = hands.takes(&Taking {
+                starts: Vec::new(),
+                ordered: false,
+                proven: built,
+            });
+            let asked = std::mem::take(&mut *asked.lock().expect("unpoisoned"));
+            let proven = |request| match request {
+                Request::Steer { proven, .. } => ("Steer", proven),
+                Request::Takes(Taking { proven, .. }) => ("Takes", proven),
+                other => panic!("asked {other:?}"),
+            };
+            asked.into_iter().map(proven).collect::<Vec<_>>()
+        };
+        assert_eq!(
+            said(hands().proven(), false),
+            [("Steer", true), ("Takes", true)],
+            "hands a link's end made so say it of both"
+        );
+        assert_eq!(
+            said(hands(), true),
+            [("Steer", false), ("Takes", false)],
+            "the person's own and a node's say it of neither, whatever a step built"
+        );
+        // This build passes over a word it doesn't know on either
+        // ask, which is how a node built before the word reads one
+        // that says it.
+        for later in [
+            r#"{"Steer":{"address":"harbor","steer":{},"a-later-word":true}}"#,
+            r#"{"Takes":{"starts":[],"a-later-word":true}}"#,
+        ] {
+            let read = serde_json::from_str::<Request>(later);
+            assert!(read.is_ok(), "a word unknown here is passed over: {read:?}");
+        }
+    }
+
+    /// A node on `socket` as a carry asks one, answering from a thread
+    /// of its own for as long as the tests run: it names skiff and
+    /// wren as its machines and no session, and refuses each `Takes`,
+    /// passing on whether it said a link proved it.
+    fn carrying_node(socket: &Path) -> std::sync::mpsc::Receiver<bool> {
+        use std::io::{BufRead, BufReader, Write};
+
+        use crate::facts;
+        let listener = std::os::unix::net::UnixListener::bind(socket).expect("the node listens");
+        let (asked, heard) = std::sync::mpsc::channel();
+        let machines: Vec<_> = ["skiff", "wren"]
+            .iter()
+            .map(|name| facts::measure(name, &facts::Sources::nowhere()))
+            .collect();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { return };
+                let mut line = String::new();
+                if BufReader::new(&stream).read_line(&mut line).is_err() {
+                    continue;
+                }
+                let reply: crate::wire::Reply = match serde_json::from_str(&line) {
+                    Ok(Request::Machines) => Ok(Response::Machines(machines.clone())),
+                    Ok(Request::Sessions) => Ok(Response::Sessions(Vec::new())),
+                    Ok(Request::Takes(taking)) => {
+                        let _ = asked.send(taking.proven);
+                        Err("it takes none now".to_owned())
+                    }
+                    other => Err(format!("asked {other:?}")),
+                };
+                let mut said = serde_json::to_vec(&reply).expect("a reply");
+                said.push(b'\n');
+                let _ = stream.write_all(&said);
+            }
+        });
+        heard
+    }
+
+    // The same ruling: a carry the person asks on their own machine,
+    // or its node makes for them, is as it was, and a link's end says
+    // the word only of a carry it vouched for.
+    #[test]
+    fn a_carry_says_a_link_proved_its_takes_only_as_a_links_end_that_vouched() {
+        use super::{Places, for_a_link, for_the_person};
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        let socket = dir.path().join("node").join("work.sock");
+        fs::create_dir_all(dir.path().join("node")).expect("its folder");
+        let heard = carrying_node(&socket);
+        let names = ("QEST-20261115-HARBOR", "skiff", "wren");
+        let said = |carried: Result<Value, String>| {
+            let why = carried.expect_err("the node refuses its takes");
+            assert!(
+                why.ends_with("it takes none now"),
+                "it reached the node: {why}"
+            );
+            heard.try_iter().collect::<Vec<_>>()
+        };
+        assert_eq!(
+            said(for_a_link(socket.clone(), places.clone(), names, true)),
+            [true],
+            "a link's end that vouched for the carry says so"
+        );
+        assert_eq!(
+            said(for_a_link(socket.clone(), places.clone(), names, false)),
+            [false],
+            "one that didn't says nothing of it"
+        );
+        assert_eq!(
+            said(for_the_person(socket, places, names)),
+            [false],
+            "and the person's own carry is as it was"
         );
     }
 

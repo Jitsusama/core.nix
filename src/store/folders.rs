@@ -167,6 +167,10 @@ static STAGED: AtomicU64 = AtomicU64::new(0);
 pub struct Folders {
     dir: Arc<PathBuf>,
     claims: Arc<PathBuf>,
+    /// The folder of this account's alone that closes each kind of
+    /// folder other accounts may write in ([`Folders::closes`]), by
+    /// the kind's name, once made: kept for every clone of this store.
+    closing: Arc<Mutex<BTreeMap<String, Arc<Folder>>>>,
     /// This machine's processes said to have ended as their connections
     /// closed, whose sessions are judged ended whatever their process.
     ended: Arc<Mutex<BTreeSet<i32>>>,
@@ -308,6 +312,12 @@ struct Counted {
 /// What the scans of the presence folder keep of where they fell short.
 #[derive(Debug, Default)]
 struct Patience {
+    /// Whether the folder the last scan read was closed, where one has
+    /// read it: what was read of one kind is never kept for the other.
+    closed: Option<bool>,
+    /// Whether the log was told that a file there is none this node's
+    /// account vouches for: said once, whichever file it is.
+    laid: bool,
     /// Each presence file the last scan couldn't read and found still
     /// there, by its name. Kept apart from the presences read, so it
     /// outlasts a folder that couldn't be opened.
@@ -479,6 +489,7 @@ impl Folders {
         Ok(Self {
             dir: Arc::new(dir.canonicalize()?),
             claims: Arc::new(claims.canonicalize()?),
+            closing: Arc::default(),
             ended: Arc::default(),
             told: Arc::default(),
             kept: Arc::default(),
@@ -576,13 +587,6 @@ impl Folders {
     /// [`Self::presence_records`] as of `now`, which times how long a
     /// file has gone unread and when a scan last said it came up short.
     fn presence_records_at(&self, now: Instant) -> Records {
-        // What was kept is shared, not taken, and the lock let go before
-        // the scan, which looks at every file for as long as a contended
-        // disk takes: held across it, every other reader of presence
-        // waited, the node's one thread among them, and taken, a reader
-        // beside it found none kept and opened every file on that thread.
-        // Two scans that race each keep a whole view; the later stands.
-        let kept = Arc::clone(&self.kept.lock().unwrap_or_else(PoisonError::into_inner));
         let mut seen = BTreeMap::new();
         // A folder that can't be opened, such as a link put in its place,
         // holds no presence, though one that can't for a while may.
@@ -604,6 +608,13 @@ impl Folders {
                 return self.short_of(Vec::new(), now, why);
             }
         };
+        // What was kept is shared, not taken, and the lock let go before
+        // the scan, which looks at every file for as long as a contended
+        // disk takes: held across it, every other reader of presence
+        // waited, the node's one thread among them, and taken, a reader
+        // beside it found none kept and opened every file on that thread.
+        // Two scans that race each keep a whole view; the later stands.
+        let kept = Arc::clone(&self.kept.lock().unwrap_or_else(PoisonError::into_inner));
         #[cfg(test)]
         self.at_scan();
         // Why this scan is short, where it is: the first cause met.
@@ -760,6 +771,20 @@ impl Folders {
         if matches!(folder.stamp(name), Ok(None)) {
             return Tried::Gone;
         }
+        // One the node's account doesn't vouch for, in a closed folder,
+        // says nothing of any session, so it is kept as read and none
+        // until its stamp moves, never as one left unread: said once
+        // whichever it is, since another account may lay as many as
+        // it likes.
+        if error.as_ref().is_some_and(Folder::laid) {
+            self.says_laid(name);
+            let body = Some(Arc::new(Value::Null));
+            return Tried::Kept(Kept {
+                stamp,
+                body,
+                facts: None,
+            });
+        }
         let shut = error
             .as_ref()
             .is_some_and(|error| error.kind() == io::ErrorKind::PermissionDenied);
@@ -814,6 +839,60 @@ impl Folders {
     /// What the scans keep of where they fell short.
     fn patience(&self) -> MutexGuard<'_, Patience> {
         self.patience.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Notes whether the presence folder just opened is `closed`.
+    /// Where the last one opened was the other kind, what
+    /// was read or given up unread then isn't kept: a file read as it
+    /// stood, while no other account could write there, is none the
+    /// node vouches for once one can. A folder found closed is said,
+    /// since a session that writes its own file there reads as none
+    /// from then on.
+    fn turns(&self, closed: bool) {
+        let mut patience = self.patience();
+        if patience.closed.replace(closed) == Some(closed) {
+            return;
+        }
+        patience.unread.clear();
+        drop(patience);
+        *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = Arc::default();
+        if closed {
+            said!(
+                "other accounts may write in the presence folder, so a presence there is \
+                 read only from this node's own copy of it, or from a file of its \
+                 account's that says what a presence does: on a machine of one account, \
+                 take the group's leave to write from it and from the mesh's own folder"
+            );
+        } else if let Ok(own) = Folder::open(&self.claims, &["presence-own"]) {
+            // Its own again, the folder is read as it stands, so a copy
+            // kept while it was closed says nothing more: left, it
+            // stood again for a session let go since, were the folder
+            // shared once more.
+            for (copy, _) in own.names().unwrap_or_default() {
+                if let Err(error) = own.remove(&copy) {
+                    let copy = copy.escape_debug();
+                    said!("couldn't let go the copy kept of the presence {copy}: {error}");
+                }
+            }
+        }
+    }
+
+    /// Says once, of the presence file `name`, that a file in the
+    /// closed presence folder is none this node's account vouches
+    /// for and is read as none; every later one is told so already.
+    fn says_laid(&self, name: &str) {
+        if !std::mem::replace(&mut self.patience().laid, true) {
+            // Its name is another account's to choose, and a link's far
+            // end reads this line for what the machine says of it, so
+            // only a name the mesh gives a session is said.
+            let session = name.strip_suffix(".json").and_then(|of| safe(of).ok());
+            let named = session.map_or("under a name no session bears", |_| name);
+            said!(
+                "the presence {named} is no copy of this node's own nor a file of \
+                 its account's that says what a presence does, so it is read as none, \
+                 as each such file in the presence folder is from here on"
+            );
+        }
     }
 
     /// What a scan at `now` answers where it read no more than `read`
@@ -1058,6 +1137,49 @@ impl Folders {
             || self.own_lives(held, &self.ended_processes().clone(), boot)
     }
 
+    /// Whether the parked presence `held` and `was` were read from
+    /// gives way to `said`, the node's own presence of its session:
+    /// it is this machine's, says its session parked, names a wake,
+    /// and the process that wrote it lives no more; and `said` names
+    /// the same wake. A wake is the node's word alone, the hold the
+    /// process that connected runs below (the worker's socket takes
+    /// none from what a session says), so `said` is of a program
+    /// below the hold the park names: which of them, the hold's own
+    /// or one that started, the store can't tell, and whoever asks it
+    /// judges. A park whose writer lives is that writer's to wake,
+    /// and one naming no owner is a pi host's.
+    ///
+    /// Whether the writer lives is asked of the machine each time
+    /// ([`Owner::ended`]), never of a verdict kept, which would refuse
+    /// a program woken a moment after its writer ended; nor of its
+    /// connection having closed, which says nothing of whether it
+    /// runs. A writer that has exited and isn't reaped yet is still
+    /// ending: what it said last may be on its way still, and a hold
+    /// starts no program anew before it has reaped the last. Where a
+    /// process's start can't be read, as on a Mac or of a park naming
+    /// none, another process that took the writer's number reads as
+    /// the writer, and the park stands until that one ends. A writer
+    /// this account may not signal is taken as running, unless its
+    /// start says the number is another's, and a park naming no
+    /// process has none to ask of, so it stands. One a fence numbers
+    /// is no process this node sees, so it reads as gone while it
+    /// runs: a fence passes its session no wake to name, so its park
+    /// names none and stands. The wakes are compared as written, so a
+    /// node started with its held folder spelled another way matches
+    /// no park an earlier run wrote.
+    fn gives_way_to_wake(
+        (held, was): (&Facts, &Value),
+        said: &serde_json::Map<String, Value>,
+        boot: Option<&str>,
+    ) -> bool {
+        let wake = was.get("wake").and_then(Value::as_str);
+        held.machine.is_none()
+            && held.state.as_deref() == Some("parked")
+            && wake.is_some_and(|wake| !wake.is_empty())
+            && wake == said.get("wake").and_then(Value::as_str)
+            && held.owner.as_ref().is_some_and(|owner| owner.ended(boot))
+    }
+
     /// Whether the file `facts` and `body` were read from gives way to
     /// `mine`, the presence the node holds of its session: another wrote
     /// it, and it stands for no session.
@@ -1113,9 +1235,58 @@ impl Folders {
     }
 
     /// The mesh's folder `name`, opened never through a link inside the
-    /// mesh.
+    /// mesh. One of a kind that is closed ([`Self::closes`]) is judged
+    /// at each opening, since an account that may write in the mesh's
+    /// root can put another in its place at any time: it is read as
+    /// it stands only where it and the mesh's root are both this
+    /// account's alone to write in, or a folder made this account's
+    /// own while put aside, and put back with what it held, would be
+    /// read so.
     fn folder(&self, name: &str) -> io::Result<Folder> {
-        Folder::open(&self.dir, &[name])
+        let root = Folder::open(&self.dir, &[])?;
+        let mut folder = root.folder(name)?;
+        if !(folder.own() && root.own()) {
+            folder = self.closes(folder, name)?;
+        }
+        if name == "presence" {
+            self.turns(folder.closed());
+        }
+        Ok(folder)
+    }
+
+    /// `shared`, a folder of the mesh's other accounts may write in,
+    /// closed where its `kind` is one that is: by a folder of this
+    /// account's alone among the claims, `<kind>-own`, made the first
+    /// time it is asked for and kept, which holds a copy of each file
+    /// this account writes there ([`Folder::closed_by`]). A presence
+    /// is then read only from its copy, or with no copy from a file
+    /// of this account's that says what a presence does
+    /// ([`presence_marked`]). Any other kind is read as it stands.
+    fn closes(&self, shared: Folder, kind: &str) -> io::Result<Folder> {
+        let marked = match kind {
+            "presence" => presence_marked,
+            _ => return Ok(shared),
+        };
+        let mut closing = self.closing.lock().unwrap_or_else(PoisonError::into_inner);
+        let own = if let Some(own) = closing.get(kind) {
+            Arc::clone(own)
+        } else {
+            // Told by its own name, never as the shared folder's fault.
+            let path = self.claims.join(format!("{kind}-own"));
+            let own = Folder::own_at(&path).map_err(|error| {
+                let (kind, path) = (error.kind(), path.display());
+                let why = format!(
+                    "this node's own copy folder {path} can't be had, so no presence is \
+                     read or written: {error}"
+                );
+                io::Error::new(kind, why)
+            })?;
+            let own = Arc::new(own);
+            closing.insert(kind.to_owned(), Arc::clone(&own));
+            own
+        };
+        drop(closing);
+        Ok(shared.closed_by(own, marked))
     }
 
     fn messages(&self) -> PathBuf {
@@ -1150,11 +1321,32 @@ impl Folders {
     }
 }
 
+/// Whether the file `name`, holding `bytes`, which no copy is kept of,
+/// says what a presence does: its `session` is the one its name is of,
+/// so it stands for no other under a name it was given since, and it
+/// says no list of `leases`, as a holding does and no presence written
+/// here does. A presence may say `leases` as an object, as a harness
+/// that keeps a lease for each background run says
+/// `{"background": true}`, and is one all the same. One that reads as
+/// nothing at all, as a file cut short does, says no other kind
+/// either, so it is taken as a presence that doesn't read: left out
+/// of the reading, as where no folder is closed.
+fn presence_marked(name: &str, bytes: &[u8]) -> bool {
+    let Ok(said) = serde_json::from_slice::<Value>(bytes) else {
+        return true;
+    };
+    let session = said.get("session").and_then(Value::as_str);
+    let named = session
+        .and_then(|session| safe(session).ok())
+        .is_some_and(|session| name.strip_suffix(".json") == Some(session));
+    named && !said.get("leases").is_some_and(Value::is_array)
+}
+
 /// Watches the process of each living session of this machine's whose
-/// presence is named among `names` in the mesh at `root`, or of every one
-/// there where none are named, so its end is told.
-fn watch_ends(ends: &Ends, root: &Path, names: Option<Vec<String>>) {
-    let Ok(presence) = Folder::open(root, &["presence"]) else {
+/// presence is named among `names` in the mesh `store` keeps, or of every
+/// one there where none are named, so its end is told.
+fn watch_ends(ends: &Ends, store: &Folders, names: Option<Vec<String>>) {
+    let Ok(presence) = store.folder("presence") else {
         return;
     };
     let names = names.unwrap_or_else(|| records_in(&presence).collect());
@@ -1491,6 +1683,9 @@ impl Store for Folders {
                 format!("the presence of {session:?} names another session"),
             ));
         }
+        // A list of leases is a holding's to say: a presence that did
+        // would read as a holding where no copy is kept of it.
+        fields.retain(|word, said| word != "leases" || !said.is_array());
         // A session of this machine's that ended here and runs on
         // `machine` now, carried there, is that machine's to speak for:
         // the mesh keeps a session's file after it ends, which would
@@ -1501,6 +1696,10 @@ impl Store for Folders {
         // stands here as much, whatever that file says, and so does one
         // it holds with no file that reads: the mesh rewrites these files
         // as it runs, and a claim refused is put again at each change.
+        // In a closed folder each is judged by what this account reads
+        // there, its own copy or a file of its own: one another
+        // account wrote, as a pi host's park is on a worker machine,
+        // reads as none and holds nothing here.
         let presence = self.folder("presence")?;
         let boot = boot_id();
         let mine = self.own_presences().get(session).cloned();
@@ -1657,11 +1856,19 @@ impl Store for Folders {
                 format!("the presence of {session:?} names another session"),
             ));
         }
+        // As where another machine's is put: no list of leases.
+        fields.retain(|word, said| word != "leases" || !said.is_array());
         let presence = self.folder("presence")?;
         let mine = Owner::mine();
-        if let Some((held, was)) = read_facts(&presence, &file)
-            && held.owner.as_ref() != Some(&mine)
-            && self.stands(&held, &was, mine.boot_id.as_deref())
+        // What stands there for a session that isn't the node's own.
+        let stood = read_facts(&presence, &file).filter(|(held, was)| {
+            held.owner.as_ref() != Some(&mine) && self.stands(held, was, mine.boot_id.as_deref())
+        });
+        // A park laid over a presence the node holds is no wake's to
+        // take: who says this one may be the park's own writer, ending.
+        let fresh = !self.own_presences().contains_key(session);
+        if let Some((held, was)) = &stood
+            && !(fresh && Self::gives_way_to_wake((held, was), fields, mine.boot_id.as_deref()))
         {
             // What the node wrote before is no longer its word of the
             // session, so it never stands in once this file stands no
@@ -1705,6 +1912,13 @@ impl Store for Folders {
         if written.is_ok() {
             self.own_presences()
                 .insert(session.to_owned(), (Arc::new(facts), Arc::new(body)));
+            // Said once a wake: written over, the file is the node's.
+            if stood.is_some() {
+                said!(
+                    "the parked presence of {session:?} gave way to a program below the \
+                     hold it names, the process that wrote it gone"
+                );
+            }
         }
         self.wrote(&file);
         written
@@ -1829,7 +2043,16 @@ impl Store for Folders {
         let Some((mine, _)) = self.own_presences().get(session).cloned() else {
             return Err(super::not_the_nodes(session));
         };
+        // In a closed folder a file the node's account doesn't vouch
+        // for is no presence, so it takes nothing either.
         let over = (presence.read(&file))
+            .or_else(|error| {
+                if Folder::laid(&error) {
+                    Ok(None)
+                } else {
+                    Err(error)
+                }
+            })
             .map_err(|error| super::presence_unread(session, &error))?
             .and_then(|bytes| {
                 let body: Value = serde_json::from_slice(&bytes).ok()?;
@@ -2069,9 +2292,9 @@ impl Store for Folders {
         let claims = Arc::clone(&self.claims);
         let ends = Arc::new(Ends::new(sender.clone(), Arc::clone(&self.judged.ends))?);
         let watching = {
-            let root = Arc::clone(&self.dir);
+            let store = self.clone();
             let ends = Arc::clone(&ends);
-            move |only: Option<Vec<String>>| watch_ends(&ends, &root, only)
+            move |only: Option<Vec<String>>| watch_ends(&ends, &store, only)
         };
         watching(None);
         let (reading, crossing) = (Arc::clone(&self.reading), Arc::clone(&self.leased));
@@ -2270,6 +2493,32 @@ impl Owner {
             (Some(written), Some(now)) => written == now.start_ticks,
             _ => true,
         }
+    }
+
+    /// Whether the process that wrote the presence is known to run no
+    /// more: it wrote in another boot, the process that has its number
+    /// started at another time, or the machine says none has it. One
+    /// that has exited and isn't reaped yet is still ending, and one
+    /// this account may not signal says nothing of whether it runs,
+    /// so neither has ended; nor has one that names no process, of
+    /// which nothing can be asked, a number below one being a group
+    /// of processes to the machine and never a writer.
+    fn ended(&self, boot: Option<&str>) -> bool {
+        if let (Some(written), Some(now)) = (self.boot_id.as_deref(), boot)
+            && written != now
+        {
+            return true;
+        }
+        if self.pid <= 0 {
+            return false;
+        }
+        let Some(pid) = rustix::process::Pid::from_raw(self.pid) else {
+            return false;
+        };
+        let anothers = stat(self.pid)
+            .zip(self.start_ticks)
+            .is_some_and(|(now, written)| now.start_ticks != written);
+        anothers || rustix::process::test_kill_process(pid) == Err(rustix::io::Errno::SRCH)
     }
 }
 
@@ -2828,9 +3077,18 @@ mod tests {
     }
 
     fn store() -> (tempfile::TempDir, Folders) {
+        use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let folders = Folders::open(&dir.path().join("mesh"), &dir.path().join("claims"))
-            .expect("the folders open");
+        // This account's alone to write in, whatever this run's mask:
+        // one its group may write in is another kind of folder.
+        let (mesh, claims) = (dir.path().join("mesh"), dir.path().join("claims"));
+        let presence = mesh.join("presence");
+        fs::create_dir_all(&presence).expect("the presence folder");
+        fs::create_dir_all(&claims).expect("the claims");
+        for own in [&presence, &mesh, &claims] {
+            fs::set_permissions(own, fs::Permissions::from_mode(0o755)).expect("its own");
+        }
+        let folders = Folders::open(&mesh, &claims).expect("the folders open");
         (dir, folders)
     }
 
@@ -2955,6 +3213,272 @@ mod tests {
 
         folders.remove_own_presence("s-w").expect("let go");
         assert!(!presence.join("s-w.json").exists(), "its own is let go");
+    }
+
+    /// Lays a park of `s-p` as `file`, written by process `pid` in
+    /// this boot, saying `more` over that.
+    fn parked_at(file: &Path, pid: i32, more: &Value) {
+        let mut body = json!({"session": "s-p", "state": "parked", "owner": {
+            "pid": pid, "bootId": boot_id(), "startTicks": start_ticks(pid),
+        }});
+        for (name, said) in more.as_object().expect("fields") {
+            body[name.as_str()] = said.clone();
+        }
+        fs::write(file, body.to_string()).expect("written");
+    }
+
+    // A presence that says its session parked in this boot stands
+    // against every presence said of that session, so the node's own
+    // of the program its hold wakes was refused wherever the process
+    // that wrote the park is gone: a node that kept the presence of a
+    // parked hold and started again could never take its session back
+    // (read on 6 December 2026, before any node kept one). A wake is
+    // the node's word alone, the hold of the process that connected,
+    // so a presence naming the wake the park names is that program's.
+    // This holds the store's rule alone, over a park written here by
+    // hand: that a node which kept one and started again takes its
+    // session back is proved through the worker, where one is kept.
+    #[test]
+    fn a_parked_presence_gives_way_to_the_program_its_wake_wakes() {
+        let (dir, folders) = store();
+        let file = dir.path().join("mesh/presence/s-p.json");
+        let parent = rustix::process::getppid().map_or(1, |pid| pid.as_raw_nonzero().get());
+        // Past any machine's highest process id, so never running.
+        let gone = 0x3fff_fff0;
+        let park = |pid: i32, more: Value| parked_at(&file, pid, &more);
+        let woken = |wake: Option<&str>| {
+            folders.put_own_presence("s-p", &json!({"session": "s-p", "wake": wake}))
+        };
+        // Refused as another's, which is what the node ends its hold on.
+        let refused =
+            |wake: Option<&str>| woken(wake).is_err_and(|error| crate::store::anothers(&error));
+        let held = "/held/a.wake";
+        park(gone, json!({"wake": held}));
+        for other in [None, Some("/held/b.wake"), Some("")] {
+            assert!(refused(other), "{other:?} took a parked presence");
+        }
+        park(gone, json!({}));
+        assert!(refused(None), "a park naming no wake is given up");
+        park(gone, json!({"wake": ""}));
+        assert!(refused(Some("")), "an empty wake is none");
+        park(parent, json!({"wake": held}));
+        assert!(refused(Some(held)), "a park its writer still holds");
+        // One naming no start is its writer's while any process has
+        // its number, where the machine tells when each began too.
+        let unstarted = json!({"pid": parent, "bootId": boot_id()});
+        park(parent, json!({"wake": held, "owner": unstarted}));
+        assert!(refused(Some(held)), "a park naming no start gave way");
+        // And one naming no process has no writer to ask of.
+        for none in [0, -1] {
+            let nobody = json!({"pid": none, "bootId": boot_id()});
+            park(gone, json!({"wake": held, "owner": nobody}));
+            assert!(refused(Some(held)), "a park of no process ({none})");
+        }
+        park(parent, json!({"wake": held}));
+        folders.ended(parent);
+        assert!(refused(Some(held)), "a writer only said ended still runs");
+        park(gone, json!({"wake": held, "machine": "tern"}));
+        assert!(refused(Some(held)), "another machine's session");
+        park(gone, json!({"wake": held, "owner": null}));
+        assert!(refused(Some(held)), "a pi host's park, of no owner");
+        let told = || {
+            let said = crate::lines::said();
+            let gave = |line: &&String| line.contains("gave way") && line.contains("s-p");
+            said.iter().filter(gave).count()
+        };
+        assert_eq!(told(), 0, "a park that stands says nothing");
+
+        let found = || folders.presences().into_iter().find(|p| p.session == "s-p");
+        park(gone, json!({"wake": held}));
+        let parked = found().expect("the park is read");
+        assert!(!parked.lives, "a park whose writer is gone reads as living");
+        let before = told();
+        // One that isn't written takes nothing, and says nothing.
+        let unread = json!({"session": "s-p", "wake": held, "state": 5});
+        let failed = (folders.put_own_presence("s-p", &unread)).expect_err("unread");
+        assert!(!crate::store::anothers(&failed), "one unread is no other's");
+        assert_eq!(found().map(|p| p.lives), Some(false), "the park stays");
+        // Nor one whose facts read and whose write then fails.
+        let wide = json!({"session": "s-p", "wake": held, "title": "t".repeat(1 << 21)});
+        (folders.put_own_presence("s-p", &wide)).expect_err("too large to write");
+        let after = (told(), found().map(|p| p.lives));
+        assert_eq!(
+            after,
+            (before, Some(false)),
+            "a write that fails says nothing"
+        );
+        woken(Some(held)).expect("the program its wake wakes is the session");
+        assert_eq!(told(), before + 1, "the log says once, as it gives way");
+        woken(Some(held)).expect("its own, written again");
+        assert_eq!(told(), before + 1, "and nothing of its own file");
+        let read: Value =
+            serde_json::from_slice(&fs::read(&file).expect("its file")).expect("JSON");
+        assert_eq!(read["owner"]["pid"], json!(me().pid), "the node owns it");
+        assert_eq!(read.get("state"), None, "and it says what was said");
+        let taken = found().expect("it stands");
+        assert!(taken.lives, "the session woken reads as ended");
+        assert_eq!(taken.body["wake"], json!(held), "by the wake said");
+        // A park laid over a presence the node holds is no wake's to
+        // take: who says a presence then may be the park's own writer,
+        // whose last words reach the node as it ends. It is refused as
+        // any other, which ends the node's hold, and the program woken
+        // after is the session.
+        park(gone, json!({"wake": held}));
+        let kept = refused(Some(held));
+        assert!(kept, "a park over a session the node holds gave way");
+        assert_eq!(told(), before + 1, "a park that stands says nothing");
+        woken(Some(held)).expect("held no more, it is the woken program's");
+        assert_eq!(told(), before + 2, "the log says so each time one does");
+    }
+
+    // Whether a park's writer runs is asked of the machine as the wake
+    // is said, by the process alone: its number and when it began. A
+    // verdict kept from a moment before would refuse a program woken
+    // just after its writer ended. One that has exited and isn't
+    // reaped yet is still ending, so what it said last, read by the
+    // node as it ends, takes no park of its own; and one this account
+    // may not signal may run still.
+    #[test]
+    fn a_parks_writer_is_asked_of_the_machine_as_its_wake_is_said() {
+        let (dir, folders) = store();
+        let file = dir.path().join("mesh/presence/s-p.json");
+        let held = "/held/a.wake";
+        let woken = |wake: Option<&str>| {
+            folders.put_own_presence("s-p", &json!({"session": "s-p", "wake": wake}))
+        };
+        let refused =
+            |wake: Option<&str>| woken(wake).is_err_and(|error| crate::store::anothers(&error));
+        // A writer whose number another process took since is gone,
+        // where the machine tells when each began, whether or not this
+        // account may signal the one that took it.
+        if let Some(began) = start_ticks(1) {
+            let took = json!({"pid": 1, "bootId": boot_id(), "startTicks": began + 1});
+            parked_at(&file, 1, &json!({"wake": held, "owner": took}));
+            woken(Some(held)).expect("its number is another's now");
+            folders.remove_own_presence("s-p").expect("let go");
+        }
+        // The first process runs. Where this account may not signal
+        // it, as on any machine but inside a build's own sandbox, that
+        // it can't be asked says nothing of whether it does.
+        parked_at(&file, 1, &json!({"wake": held}));
+        assert!(refused(Some(held)), "a writer that runs or can't be asked");
+
+        // One read as living a moment ago, and ended since, is gone at
+        // once: no verdict kept of it stands in the way.
+        let found = || folders.presences().into_iter().find(|p| p.session == "s-p");
+        let quiet = std::process::Stdio::null;
+        let mut child = std::process::Command::new("sleep")
+            .arg("30")
+            .stdout(quiet())
+            .stderr(quiet())
+            .spawn()
+            .expect("a child starts");
+        let writer = child.id().cast_signed();
+        // Named as it was while it ran, so each park is of the very
+        // owner the verdict is kept of.
+        let owner = json!({
+            "pid": writer, "bootId": boot_id(), "startTicks": start_ticks(writer),
+        });
+        let park = |state: Value| {
+            parked_at(
+                &file,
+                writer,
+                &json!({"wake": held, "owner": owner, "state": state}),
+            );
+        };
+        park(json!("parked"));
+        let stood = found().is_some() && refused(Some(held));
+        // One that never parked, read as its writer runs, stands by
+        // the verdict kept of it.
+        park(Value::Null);
+        let read = found().is_some();
+        let _ = child.kill();
+        // Exited and not yet reaped, where the machine says which.
+        let exited = || stat(writer).is_none_or(|now| now.exited);
+        let until = Instant::now() + PATIENCE;
+        while !exited() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        let reached = exited();
+        park(json!("parked"));
+        let ending = refused(Some(held));
+        park(Value::Null);
+        let _ = child.wait();
+        assert!(reached, "the writer never read as exited and unreaped");
+        assert!(
+            stood && read,
+            "a park its writer still holds, read as it runs"
+        );
+        assert!(ending, "a writer not yet reaped gave its park up");
+        assert!(refused(Some(held)), "one that says no park gave way");
+        park(json!("parked"));
+        woken(Some(held)).expect("its writer ended a moment ago");
+    }
+
+    // The fake keeps the same rule, or a test of the node over it
+    // would trust what nothing held it to, as one of a carried
+    // holding did before (our round on #915).
+    #[test]
+    fn the_fake_gives_a_parked_presence_way_by_the_same_rule() {
+        use crate::store::memory::Memory;
+        let held = "/held/a.wake";
+        let park = |more: Value| {
+            let mut body = json!({
+                "session": "s-p", "state": "parked", "owner": {"pid": 1}, "wake": held,
+            });
+            for (name, said) in more.as_object().expect("fields") {
+                body[name.as_str()] = said.clone();
+            }
+            body
+        };
+        let gone = |more: Value| {
+            let fake = Memory::default();
+            fake.start_here("s-p", park(more), false);
+            fake
+        };
+        let woken = |fake: &Memory, wake: Option<&str>| {
+            fake.put_own_presence("s-p", &json!({"session": "s-p", "wake": wake}))
+        };
+        let refused = |fake: &Memory, wake: Option<&str>| {
+            woken(fake, wake).is_err_and(|error| crate::store::anothers(&error))
+        };
+        for other in [None, Some("/held/b.wake"), Some("")] {
+            let took = !refused(&gone(json!({})), other);
+            assert!(!took, "{other:?} took a parked presence");
+        }
+        let none = gone(json!({"wake": null}));
+        assert!(refused(&none, None), "a park naming no wake is given up");
+        let empty = gone(json!({"wake": ""}));
+        assert!(refused(&empty, Some("")), "an empty wake is none");
+        let living = Memory::default();
+        living.start_here("s-p", park(json!({})), true);
+        assert!(
+            refused(&living, Some(held)),
+            "a park its writer still holds"
+        );
+        living.ended(1);
+        let stands = refused(&living, Some(held));
+        assert!(stands, "a writer only said ended still runs");
+        let far = Memory::default();
+        // Held here by its living alone: the fake keeps no presence
+        // of another machine's that doesn't live.
+        far.start_elsewhere("s-p", "tern", park(json!({})));
+        assert!(refused(&far, Some(held)), "another machine's session");
+        let hosts = gone(json!({"owner": null}));
+        assert!(refused(&hosts, Some(held)), "a pi host's park, of no owner");
+
+        let fake = gone(json!({}));
+        woken(&fake, Some(held)).expect("the program its wake wakes is the session");
+        let taken = (fake.presences().into_iter()).find(|one| one.session == "s-p");
+        let taken = taken.expect("it stands");
+        assert!(taken.lives, "the session woken reads as ended");
+        assert_eq!(taken.body["wake"], json!(held), "by the wake said");
+        // Laid over a presence the node holds, a park is refused, and
+        // the program woken after takes it.
+        fake.start_here("s-p", park(json!({})), false);
+        let kept = refused(&fake, Some(held));
+        assert!(kept, "a park over a session the node holds gave way");
+        woken(&fake, Some(held)).expect("held no more, it is the woken program's");
     }
 
     // On a machine whose sessions run fenced, a session's harness writes
@@ -6489,5 +7013,578 @@ mod tests {
             (tern.state, tern.stopped),
             "and read back the same"
         );
+    }
+
+    /// A store whose presence folder its group may write in, as a worker
+    /// machine's is, with that folder and the one of the account's own
+    /// that keeps a copy of each presence it writes there.
+    fn shared() -> (tempfile::TempDir, Folders, PathBuf, PathBuf) {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let presence = dir.path().join("mesh").join("presence");
+        fs::create_dir_all(&presence).expect("the presence folder");
+        fs::set_permissions(&presence, fs::Permissions::from_mode(0o770)).expect("shared");
+        // The claims are the account's alone, whatever this run's mask:
+        // what closes the folder is reached through none another
+        // account may write in.
+        let claims = dir.path().join("claims");
+        fs::create_dir_all(&claims).expect("the claims");
+        fs::set_permissions(&claims, fs::Permissions::from_mode(0o700)).expect("its own");
+        let folders = Folders::open(&dir.path().join("mesh"), &claims).expect("the folders open");
+        (dir, folders, presence, claims.join("presence-own"))
+    }
+
+    /// The sessions `store` reads a presence of, in order.
+    fn read_of_store(store: &Folders) -> Vec<String> {
+        let mut sessions: Vec<String> = (store.presences().into_iter())
+            .map(|one| one.session)
+            .collect();
+        sessions.sort();
+        sessions
+    }
+
+    /// Lays `body` as the presence file of `session` in the `presence`
+    /// folder, staged and renamed in, with no copy kept of it: as the
+    /// node's account's own, the way an end from before the copies
+    /// writes one, or as `anothers`. A test runs as one account, so
+    /// another's is a file any may execute, which no presence is and
+    /// a test's build reads so.
+    fn lay(presence: &Path, session: &str, body: &Value, anothers: bool) {
+        use std::os::unix::fs::PermissionsExt;
+        let staged = presence.join(format!(".{session}.json.tmp"));
+        fs::write(&staged, body.to_string()).expect("staged");
+        let mode = if anothers { 0o645 } else { 0o644 };
+        fs::set_permissions(&staged, fs::Permissions::from_mode(mode)).expect("its mode");
+        fs::rename(&staged, presence.join(format!("{session}.json"))).expect("laid");
+    }
+
+    /// A time long gone, which no write here gives a file.
+    fn aged() -> SystemTime {
+        SystemTime::UNIX_EPOCH + Duration::from_secs(86_400)
+    }
+
+    /// Sets when `file` was last written back to [`aged`].
+    fn age(file: &Path) {
+        (fs::File::options().append(true).open(file))
+            .and_then(|file| file.set_modified(aged()))
+            .expect("its time is set back");
+    }
+
+    /// When `file` was last written, where it is there.
+    fn time(file: &Path) -> Option<SystemTime> {
+        fs::metadata(file).and_then(|meta| meta.modified()).ok()
+    }
+
+    // The security desk's row of 5 December 2026: a worker machine's
+    // presence folder is one every seat's account may write in, so a
+    // seat could lay a file there, give one of the node's own another
+    // session's name or write over it, and the node read it as its own
+    // word of that session: who holds it, where it is held, whether it
+    // parked. Every build to date reads a file of one name only, and
+    // older ends stay on rooms, so the folder's files stay as they
+    // are: whoever writes a presence as the node's account keeps a
+    // copy in a folder of the account's alone and reads that back (the
+    // owner's ruling of 6 December 2026).
+    #[test]
+    fn a_presence_in_a_shared_folder_is_read_from_the_nodes_own_copy() {
+        let (_dir, store, presence, own) = shared();
+        let put = |session: &str| {
+            store
+                .put_presence(session, "tern", &json!({"session": session}))
+                .expect("kept");
+        };
+        put("s-near");
+        put("s-far");
+        assert_eq!(read_of_store(&store), ["s-far", "s-near"], "its own read");
+        let copy = |session: &str| own.join(format!("{session}.json")).exists();
+        assert!(copy("s-near") && copy("s-far"), "each with a copy");
+
+        // A seat lays one, saying what the node's own would.
+        let says = json!({"session": "s-laid", "machine": "tern", "heldAs": "5e551011"});
+        lay(&presence, "s-laid", &says, true);
+        let read = store.reading();
+        let held: Vec<&str> = (read.presences.iter().map(|one| one.session.as_str())).collect();
+        assert!(!held.contains(&"s-laid"), "a laid file is no presence");
+        assert!(read.whole, "and the reading without it is whole");
+        assert!(!read.left_out, "with nothing left out of it");
+        assert_eq!(said_with("s-laid.json"), 1, "it is said by its file");
+        // Kept as read and none, so no reading after opens it again.
+        let kept = store.kept.lock().expect("what was read");
+        assert!(kept.contains_key("s-laid.json"), "it is kept as read");
+        drop(kept);
+        // Nor is another, whatever else it is: one of two names.
+        let more = json!({"session": "s-more", "machine": "tern"});
+        lay(&presence, "s-more", &more, true);
+        let twin = presence.join("s-twin.json");
+        fs::hard_link(presence.join("s-more.json"), twin).expect("its second name");
+        assert_eq!(read_of_store(&store), ["s-far", "s-near"]);
+        assert!(!store.reading().left_out, "nor is one of two names");
+        assert_eq!(said_with("s-more.json"), 0, "once, whichever it is");
+        assert_eq!(said_with("s-twin.json"), 0, "or whatever it is");
+        let closed = said_with("read only from this node's own copy");
+        assert_eq!(closed, 1, "as is, once, that the folder is closed");
+        // Nor does the node vouch for it: its time stands as laid.
+        age(&presence.join("s-laid.json"));
+        store.keep_presence("s-laid", "tern").expect("nothing kept");
+        let laid = time(&presence.join("s-laid.json"));
+        assert_eq!(laid, Some(aged()), "a laid file is never touched");
+        // Its own is, where an end that keeps no copies reads the time.
+        age(&presence.join("s-near.json"));
+        store.keep_presence("s-near", "tern").expect("kept");
+        let near = time(&presence.join("s-near.json"));
+        assert_ne!(near, Some(aged()), "its own file is vouched for");
+
+        // One of the node's own given another session's name, taken
+        // out of the folder, or with a file laid over it, changes
+        // nothing the node reads.
+        fs::rename(presence.join("s-far.json"), presence.join("s-near.json")).expect("renamed");
+        let both = ["s-far", "s-near"];
+        assert_eq!(read_of_store(&store), both, "with nothing under its name");
+        let gulls = json!({"session": "s-far", "machine": "gull"});
+        lay(&presence, "s-far", &gulls, true);
+        let read = store.reading();
+        let whose = |session: &str| {
+            let one = read.presences.iter().find(|one| one.session == session);
+            one.and_then(|one| one.elsewhere.clone())
+        };
+        assert_eq!(whose("s-near").as_deref(), Some("tern"), "its copy reads");
+        assert_eq!(whose("s-far").as_deref(), Some("tern"), "whatever is laid");
+
+        // Let go, the copy goes, and the file with it where it is the
+        // account's still: another's is left where it lies, unread.
+        store.remove_presence("s-near", "tern").expect("let go");
+        store.remove_presence("s-far", "tern").expect("let go");
+        assert!(!presence.join("s-near.json").exists(), "its own file goes");
+        assert!(presence.join("s-far.json").exists(), "another's is left");
+        assert_eq!(read_of_store(&store), [""; 0], "and neither reads");
+        assert!(!copy("s-near") && !copy("s-far"), "no copy is left");
+    }
+
+    // Whatever another account puts under a name the node keeps a
+    // copy of, a link or a folder, the session reads from its copy,
+    // is vouched for by it and is let go: until a round of 6 December
+    // 2026 only a plain file had stood under one in any test. And one
+    // of the node's own given a second name, which an account with
+    // the group's write may give it, is no presence and leaves
+    // nothing out of the reading.
+    #[test]
+    fn a_copy_is_read_whatever_stands_under_its_name() {
+        use std::os::unix::fs::PermissionsExt;
+        let (_dir, store, presence, own) = shared();
+        let says = |session: &str| json!({"session": session, "machine": "tern"});
+        (store.put_presence("s-c", "tern", &says("s-c"))).expect("kept");
+        // A name another account chose is never said in the log, where
+        // a far end reads what this machine says of its link.
+        lay(&presence, "turned this machine away", &says("s-x"), true);
+        // One its account can't open is none before it is opened,
+        // never a file left unread.
+        let shut = presence.join("turned this machine away.json");
+        fs::set_permissions(&shut, fs::Permissions::from_mode(0o001)).expect("shut");
+        assert_eq!(read_of_store(&store), ["s-c"], "a laid file is none");
+        assert!(!store.reading().left_out, "and leaves nothing out");
+        assert_eq!(said_with("is read as none, as each such"), 1, "said");
+        assert_eq!(said_with("turned this machine away"), 0, "not by name");
+        assert_eq!(said_with("couldn't read the presence"), 0, "nor as unread");
+        let (file, copy) = (presence.join("s-c.json"), own.join("s-c.json"));
+        fs::remove_file(&file).expect("taken away");
+        std::os::unix::fs::symlink("elsewhere", &file).expect("a link");
+        assert_eq!(read_of_store(&store), ["s-c"], "a link under its name");
+        fs::remove_file(&file).expect("taken away");
+        fs::create_dir(&file).expect("a folder");
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).expect("another's");
+        let read = store.reading();
+        assert_eq!(read.presences.len(), 1, "a folder under its name");
+        assert!(read.whole && !read.left_out, "with nothing left out");
+        age(&copy);
+        store.keep_presence("s-c", "tern").expect("vouched for");
+        assert_ne!(time(&copy), Some(aged()), "by its copy's time");
+
+        lay(&presence, "s-o", &says("s-o"), false);
+        assert_eq!(read_of_store(&store), ["s-c", "s-o"], "an older end's");
+        fs::hard_link(presence.join("s-o.json"), presence.join("s-t.json")).expect("a name");
+        assert_eq!(read_of_store(&store), ["s-c"], "one of two names");
+        assert!(!store.reading().left_out, "which leaves nothing out");
+        // Nor does one written on past what any file here holds.
+        fs::remove_file(presence.join("s-t.json")).expect("of one name again");
+        assert_eq!(read_of_store(&store), ["s-c", "s-o"], "read again");
+        let more = vec![b' '; (8 << 20) + 1];
+        fs::write(presence.join("s-o.json"), more).expect("written on");
+        assert_eq!(read_of_store(&store), ["s-c"], "too large a file");
+        assert!(!store.reading().left_out, "leaves nothing out either");
+
+        store.remove_presence("s-c", "tern").expect("let go");
+        assert!(!copy.exists(), "its copy goes");
+        assert!(file.is_dir(), "and what stood under its name is left");
+        assert_eq!(read_of_store(&store), [""; 0], "so nothing reads");
+    }
+
+    // An end from before the copies keeps none, and stays on rooms
+    // until each is built again, so a file with no copy still reads
+    // where it is the node's account's and says what a presence does:
+    // its session is its name's, and it says no list of leases, as a
+    // holding does. What a harness says of its background runs under
+    // that word is an object, and a presence's own. Another account's
+    // never reads, whatever it says.
+    #[test]
+    fn a_file_with_no_copy_reads_only_as_the_accounts_own_presence() {
+        let (_dir, store, presence, own) = shared();
+        let says = |session: &str| json!({"session": session, "machine": "tern"});
+        lay(&presence, "s-old", &says("s-old"), false);
+        assert_eq!(read_of_store(&store), ["s-old"], "an older end's reads");
+        let mut holding = says("s-held");
+        holding["leases"] = json!([]);
+        lay(&presence, "s-held", &holding, false);
+        lay(&presence, "s-other", &says("s-old"), false);
+        lay(&presence, "s-seat", &says("s-seat"), true);
+        assert_eq!(read_of_store(&store), ["s-old"], "and no other does");
+        let said = said_with("is read as none, as each such file");
+        assert_eq!(said, 1, "said once for them all");
+        let mut eased = says("s-eased");
+        eased["leases"] = json!({"background": true});
+        lay(&presence, "s-eased", &eased, false);
+        let reads = ["s-eased", "s-old"];
+        assert_eq!(read_of_store(&store), reads, "a presence's own word");
+        // One of its own cut short is left out, as in any folder.
+        let cut = presence.join("s-cut.json");
+        fs::write(&cut, "{").expect("cut short");
+        assert!(store.reading().left_out, "its own cut short is left out");
+        fs::remove_file(&cut).expect("taken away");
+        // Vouched for as its own, where every end reads the time.
+        let old = presence.join("s-old.json");
+        age(&old);
+        store.keep_presence("s-old", "tern").expect("kept");
+        assert_ne!(time(&old), Some(aged()), "one it reads is vouched for");
+
+        // Written again by this build, one has a copy and reads; and a
+        // presence put with a list of leases says none.
+        (store.put_presence("s-held", "tern", &holding)).expect("written again");
+        assert!(own.join("s-held.json").exists(), "with a copy");
+        let read = store.reading();
+        let held = (read.presences.iter()).find(|one| one.session == "s-held");
+        let held = held.expect("written again, it stands");
+        assert_eq!(held.body.get("leases"), None, "written with no list");
+        // Let go, an older end's file goes as the account's own.
+        store.remove_presence("s-old", "tern").expect("let go");
+        assert!(!old.exists(), "its file goes");
+        // A park of the account's own stands as it reads, with no
+        // copy: no machine speaks for its session.
+        let parked = json!({"session": "s-park", "state": "parked"});
+        lay(&presence, "s-park", &parked, false);
+        let refused = store.put_presence("s-park", "tern", &says("s-park"));
+        assert!(refused.is_err(), "a park of its own holds its place");
+        assert!(!own.join("s-park.json").exists(), "and no copy is written");
+    }
+
+    // A list of leases is a holding's to say, so no presence is
+    // written with one, whoever writes it and wherever: it would read
+    // as a holding where no copy is kept of it. What a harness says
+    // of its background runs under the same word is an object, which
+    // the easing of a machine reads from the presence, and is kept.
+    #[test]
+    fn a_presence_is_written_with_no_list_of_leases() {
+        let (_dir, store) = store();
+        let said = json!({"session": "s-own", "leases": [{"kind": "change"}]});
+        store.put_own_presence("s-own", &said).expect("kept");
+        let runs = json!({"background": true});
+        let eased = |session: &str| json!({"session": session, "leases": runs});
+        (store.put_own_presence("s-run", &eased("s-run"))).expect("kept");
+        (store.put_presence("s-far", "tern", &eased("s-far"))).expect("kept");
+        let read = store.presences();
+        let leases = |session: &str| {
+            let one = read.iter().find(|one| one.session == session);
+            one.expect("it stands").body.get("leases").cloned()
+        };
+        assert_eq!(leases("s-own"), None, "a holding's list is left out");
+        assert_eq!(leases("s-run"), Some(runs.clone()), "its own word is kept");
+        assert_eq!(leases("s-far"), Some(runs.clone()), "whoever writes it");
+    }
+
+    // Whether the folder is one other accounts may write in is judged
+    // each time it is opened: an account that may write in the mesh's
+    // root can put another folder in its place, and a hand can give a
+    // group leave to write, under a store that opened it as its own.
+    // What was read as it stood is not kept once it is closed, and a
+    // presence folder of the account's own under a shared root is
+    // closed too, or one put aside while the node made its own, and
+    // put back after, would be read as it stands.
+    #[test]
+    fn a_folder_found_shared_after_the_store_opened_is_closed() {
+        use std::os::unix::fs::PermissionsExt;
+        let (dir, store) = store();
+        let (root, presence) = (dir.path().join("mesh"), dir.path().join("mesh/presence"));
+        let mode = |path: &Path, mode: u32| {
+            fs::set_permissions(path, fs::Permissions::from_mode(mode)).expect("its mode");
+        };
+        let seats = json!({"session": "s-seat", "machine": "tern"});
+        lay(&presence, "s-seat", &seats, true);
+        assert_eq!(
+            read_of_store(&store),
+            ["s-seat"],
+            "its own, read as it stands"
+        );
+        mode(&presence, 0o775);
+        assert_eq!(read_of_store(&store), [""; 0], "shared, it isn't kept");
+        let closed = || said_with("read only from this node's own copy");
+        assert_eq!(closed(), 1, "and the log says it is closed");
+        mode(&presence, 0o755);
+        assert_eq!(read_of_store(&store), ["s-seat"], "its own again, it reads");
+        mode(&root, 0o775);
+        assert_eq!(read_of_store(&store), [""; 0], "a shared root closes it");
+        assert_eq!(closed(), 2, "said each time it turns");
+
+        // What the node wrote while the folder was its own has no
+        // copy, and reads on as its account's; written again, it has.
+        mode(&root, 0o755);
+        (store.put_presence("s-near", "tern", &json!({"session": "s-near"}))).expect("kept");
+        mode(&root, 0o775);
+        assert_eq!(read_of_store(&store), ["s-near"], "its own reads on");
+        (store.put_presence("s-near", "tern", &json!({"session": "s-near"}))).expect("kept");
+        let own = dir.path().join("claims/presence-own");
+        assert!(own.join("s-near.json").exists(), "with a copy now");
+        let kept = fs::metadata(&own).expect("its folder").permissions().mode();
+        assert_eq!(kept & 0o777, 0o700, "in a folder of the account's alone");
+
+        // Its own again, the copies go: one left would stand again,
+        // were the folder shared once more, for a session let go since.
+        mode(&root, 0o755);
+        assert_eq!(read_of_store(&store), ["s-near", "s-seat"], "as it stands");
+        assert!(!own.join("s-near.json").exists(), "its copy is let go");
+        store.remove_presence("s-near", "tern").expect("let go");
+        mode(&root, 0o775);
+        assert_eq!(read_of_store(&store), [""; 0], "and none stands again");
+    }
+
+    // With a copy kept, what stands in the shared folder under its
+    // name is vouched for only where it is the account's still. A
+    // file laid over it is another's, and its time stands as laid:
+    // an end that reads the time there would else take the node's
+    // word for a file the node never wrote.
+    #[test]
+    fn a_file_laid_over_a_copy_is_never_vouched_for() {
+        let (_dir, store, presence, own) = shared();
+        (store.put_presence("s-far", "tern", &json!({"session": "s-far"}))).expect("kept");
+        let laid = json!({"session": "s-far", "machine": "tern", "heldAs": "5e551011"});
+        lay(&presence, "s-far", &laid, true);
+        let (file, copy) = (presence.join("s-far.json"), own.join("s-far.json"));
+        age(&file);
+        age(&copy);
+        store
+            .keep_presence("s-far", "tern")
+            .expect("its copy is kept");
+        assert_eq!(time(&file), Some(aged()), "a laid file is never touched");
+        assert_ne!(time(&copy), Some(aged()), "and its copy is");
+    }
+
+    // When a carried session was last vouched for is its copy's time:
+    // a mark of out of reach written over the presence keeps that
+    // time, never the time of a file laid over it, which is another
+    // account's to choose.
+    #[test]
+    fn a_mark_written_over_a_copy_keeps_the_copys_time() {
+        let (_dir, store, presence, own) = shared();
+        (store.put_presence("s-far", "tern", &json!({"session": "s-far"}))).expect("kept");
+        let (file, copy) = (presence.join("s-far.json"), own.join("s-far.json"));
+        assert!(copy.exists(), "a copy is kept");
+        age(&copy);
+        // Laid now, so its time is none the copy has.
+        let laid = json!({"session": "s-far", "machine": "tern"});
+        lay(&presence, "s-far", &laid, true);
+        (store.mark_unreachable("s-far", "tern", 1_796_000_000, None)).expect("marked");
+        assert_eq!(time(&copy), Some(aged()), "its copy's time is kept");
+        assert_eq!(time(&file), Some(aged()), "and given the file written");
+        let read = store.presences();
+        let far = read.iter().find(|one| one.session == "s-far");
+        let since = far.and_then(|one| one.body.get("unreachableSince").cloned());
+        assert_eq!(since, Some(json!(1_796_000_000)), "with its mark");
+    }
+
+    // A node started again reads the copies the last one kept, and a
+    // store that first finds the folder its account's alone lets them
+    // go, as one that saw it turn does: left, one stood again for a
+    // session let go since, were the folder shared once more.
+    #[test]
+    fn copies_kept_are_read_by_a_store_opened_after() {
+        use std::os::unix::fs::PermissionsExt;
+        let (dir, store, presence, own) = shared();
+        (store.put_presence("s-far", "tern", &json!({"session": "s-far"}))).expect("kept");
+        // One of the account's own, taken out of the way and put back
+        // once the copy says more, is a file it would vouch for with
+        // no copy: the copy is read all the same.
+        let (file, aside) = (presence.join("s-far.json"), presence.join("aside"));
+        fs::rename(&file, &aside).expect("taken out of the way");
+        let newer = json!({"session": "s-far", "title": "b"});
+        (store.put_presence("s-far", "tern", &newer)).expect("said again");
+        fs::rename(&aside, &file).expect("put back");
+        drop(store);
+        let (mesh, claims) = (dir.path().join("mesh"), dir.path().join("claims"));
+        let after = Folders::open(&mesh, &claims).expect("opened after");
+        let read = after.reading();
+        let far = read.presences.iter().find(|one| one.session == "s-far");
+        let title = far.and_then(|one| one.body.get("title").cloned());
+        assert_eq!(title, Some(json!("b")), "the copy's words, not the file's");
+        drop(after);
+        fs::remove_file(&file).expect("taken out by a seat");
+        let again = Folders::open(&mesh, &claims).expect("opened again");
+        assert_eq!(read_of_store(&again), ["s-far"], "its copy is read");
+        drop(again);
+        for folder in [&mesh, &presence] {
+            fs::set_permissions(folder, fs::Permissions::from_mode(0o755)).expect("its own");
+        }
+        let alone = Folders::open(&mesh, &claims).expect("opened as its own");
+        assert_eq!(read_of_store(&alone), [""; 0], "read as it stands");
+        let copies = fs::read_dir(&own).expect("its folder").count();
+        assert_eq!(copies, 0, "and the copies are let go");
+    }
+
+    // Where the folder of the account's own can't be had, nothing
+    // closes the shared one, so it is read as nothing and written by
+    // nobody: never as it stands. One made before with more than the
+    // account's own bits is given its own alone.
+    #[test]
+    fn a_shared_folder_nothing_closes_is_neither_read_nor_written() {
+        use std::os::unix::fs::PermissionsExt;
+        let (_dir, store, presence, own) = shared();
+        fs::write(&own, "").expect("a file in its place");
+        let olds = json!({"session": "s-old", "machine": "tern"});
+        lay(&presence, "s-old", &olds, false);
+        let read = store.reading();
+        assert_eq!(read.presences.len(), 0, "nothing is read unclosed");
+        assert!(!read.whole, "and the reading says it fell short");
+        let refused = store.put_presence("s-near", "tern", &json!({"session": "s-near"}));
+        assert!(refused.is_err(), "nor is one written there");
+        assert!(!presence.join("s-near.json").exists(), "by any name");
+        // Nor does another account's folder close it.
+        fs::remove_file(&own).expect("out of the way");
+        fs::create_dir(&own).expect("made by a hand");
+        fs::set_permissions(&own, fs::Permissions::from_mode(0o701)).expect("as another's");
+        let refused = store.put_presence("s-near", "tern", &json!({"session": "s-near"}));
+        let why = refused.expect_err("another's closes nothing").to_string();
+        let named = why.contains("own copy folder") && why.contains("presence-own");
+        assert!(named, "told as the copy folder's, by its name: {why}");
+        fs::set_permissions(&own, fs::Permissions::from_mode(0o750)).expect("too wide");
+        (store.put_presence("s-near", "tern", &json!({"session": "s-near"}))).expect("kept");
+        assert_eq!(
+            read_of_store(&store),
+            ["s-near", "s-old"],
+            "closed, it reads"
+        );
+        let kept = fs::metadata(&own).expect("its folder").permissions().mode();
+        assert_eq!(kept & 0o777, 0o700, "and its folder is its own alone");
+    }
+
+    // No copy stands for a presence the node was told it didn't
+    // write: one would read as a living session that no hold keeps
+    // and nothing lets go. Both files are staged before either is
+    // placed, so a write that fails for the copy replaces nothing in
+    // the shared folder, and one the shared folder refuses puts the
+    // copy back as it stood, or lets it go where none stood: whoever
+    // puts a folder under a name takes no session's copy away.
+    #[test]
+    fn a_write_the_shared_folder_refuses_leaves_the_copy_as_it_stood() {
+        use std::os::unix::fs::PermissionsExt;
+        let (_dir, store, presence, own) = shared();
+        let put = |session: &str, title: &str| {
+            let said = json!({"session": session, "title": title});
+            store.put_presence(session, "tern", &said)
+        };
+        let title = || {
+            let read = store.presences();
+            let near = read.iter().find(|one| one.session == "s-near");
+            near.and_then(|one| one.body.get("title").cloned())
+        };
+        // A folder under the name, which no write takes the place of.
+        let (file, copy) = (presence.join("s-near.json"), own.join("s-near.json"));
+        fs::create_dir_all(file.join("kept")).expect("in the way");
+        assert!(put("s-near", "a").is_err(), "a write that fails is told");
+        let copies = || fs::read_dir(&own).expect("its folder").count();
+        assert_eq!(copies(), 0, "and keeps no copy, nor one staged");
+        assert_eq!(read_of_store(&store), [""; 0], "so none is read");
+        fs::remove_dir_all(&file).expect("out of the way");
+        put("s-near", "a").expect("kept");
+        assert!(copy.exists(), "landed, it has its copy");
+        assert_eq!(title(), Some(json!("a")), "which is read");
+        // In the way again, the copy is put back as it stood, with
+        // its time: the words before are read, never those refused.
+        fs::remove_file(&file).expect("taken out");
+        fs::create_dir_all(file.join("kept")).expect("in the way again");
+        age(&copy);
+        assert!(put("s-near", "b").is_err(), "told again");
+        assert_eq!(copies(), 1, "the copy before stands, none staged");
+        assert_eq!(title(), Some(json!("a")), "and is what is read");
+        assert_eq!(time(&copy), Some(aged()), "with the time it bore");
+        // Nor is a copy left staged where the shared folder takes no
+        // new file at all. Root writes past a mode, so can't see it.
+        if !rustix::process::geteuid().is_root() {
+            let mode = |mode| fs::Permissions::from_mode(mode);
+            fs::set_permissions(&presence, mode(0o570)).expect("shut to its owner");
+            let why = put("s-near", "c").expect_err("told").to_string();
+            fs::set_permissions(&presence, mode(0o770)).expect("shared again");
+            assert!(!why.contains("own copy"), "as the folder's: {why}");
+            assert_eq!(copies(), 1, "nothing is left staged");
+            assert_eq!(title(), Some(json!("a")), "nor anything replaced");
+            fs::set_permissions(&own, mode(0o500)).expect("shut to its owner");
+            let why = put("s-near", "d").expect_err("told").to_string();
+            fs::set_permissions(&own, mode(0o700)).expect("its own again");
+            assert!(why.contains("own copy"), "as the copy's: {why}");
+            // Nor is a copy that can't be opened to be put back let
+            // go: the write fails with nothing placed.
+            fs::set_permissions(&copy, mode(0o000)).expect("shut to its owner");
+            let why = put("s-near", "e").expect_err("told").to_string();
+            fs::set_permissions(&copy, mode(0o644)).expect("its own again");
+            assert!(why.contains("own copy"), "as the copy's: {why}");
+            assert_eq!(copies(), 1, "with nothing left staged");
+            assert_eq!(title(), Some(json!("a")), "and the copy as it stood");
+        }
+        // A copy that can't be placed replaces nothing in the shared
+        // folder: what an older end wrote there still says its word.
+        let olds = json!({"session": "s-old", "machine": "tern", "title": "a"});
+        lay(&presence, "s-old", &olds, false);
+        fs::create_dir_all(own.join("s-old.json").join("kept")).expect("in the copy's way");
+        let why = put("s-old", "b").expect_err("told as failed").to_string();
+        assert!(
+            why.contains("own copy of s-old.json"),
+            "as the copy's: {why}"
+        );
+        let stands = fs::read_to_string(presence.join("s-old.json")).expect("left");
+        assert!(stands.contains(r#""title":"a""#), "as it stood: {stands}");
+        let staged = fs::read_dir(&presence).expect("listed").count();
+        assert_eq!(staged, 2, "with nothing left staged beside it");
+    }
+
+    // A file laid over a session the node holds takes nothing from it:
+    // the node's hold says whose the session is, and in a closed
+    // folder a file its account doesn't vouch for is no presence. It
+    // says so even of one the node wrote while the folder was its own.
+    #[test]
+    fn a_file_laid_over_a_session_the_node_holds_takes_no_lease_from_it() {
+        use std::os::unix::fs::PermissionsExt;
+        let (dir, store) = store();
+        let presence = dir.path().join("mesh/presence");
+        (store.put_own_presence("s-l", &json!({"session": "s-l"}))).expect("kept");
+        fs::set_permissions(&presence, fs::Permissions::from_mode(0o775)).expect("shared");
+        // A park of this boot stands for its session where it is read.
+        let parked = json!({"session": "s-l", "state": "parked"});
+        lay(&presence, "s-l", &parked, true);
+        let change = json!({"kind": "change", "subject": "a"});
+        let change = std::slice::from_ref(&change);
+        (store.put_own_leases("s-l", change)).expect("its hold keeps its leases");
+        let holding = dir.path().join("mesh/leases/s-l.json");
+        assert!(holding.exists(), "written as its holding");
+        // Nor does it end the node's hold, which a park of another
+        // process's does where the folder is read as it stands: the
+        // node's next word is written over it, with a copy.
+        (store.put_own_presence("s-l", &json!({"session": "s-l"}))).expect("its hold stands");
+        let copy = dir.path().join("claims/presence-own/s-l.json");
+        assert!(copy.exists(), "written again with its copy");
+        // Nor does one keep a session from being the node's at all
+        // (the owner's reading of 6 December 2026): a park of another
+        // account's, under a name the node holds nothing of, is
+        // written over by the node's first word of that session, and
+        // its leases are kept after.
+        let first = json!({"session": "s-f", "state": "parked"});
+        lay(&presence, "s-f", &first, true);
+        (store.put_own_presence("s-f", &json!({"session": "s-f"}))).expect("its first word");
+        (store.put_own_leases("s-f", change)).expect("and its leases after");
+        assert!(dir.path().join("mesh/leases/s-f.json").exists(), "kept");
     }
 }
