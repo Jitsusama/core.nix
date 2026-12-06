@@ -2175,7 +2175,7 @@ mod tests {
         let refused = io::Error::from(io::ErrorKind::NotFound);
         // Met, all it can have kept is its 5 GiB less the 4 asked; met in
         // part, all it held; and gone between its stat's read and its
-        // memory's, what its stat said after, fewer than either.
+        // memory's, what its stat said after, between the two and uncapped.
         for (case, whole, answer, ending) in [
             (
                 "gone-met",
@@ -2203,8 +2203,8 @@ mod tests {
                 "gone-after-its-stat",
                 false,
                 None,
-                "which the kernel said it gave, keeping no more than 512 MiB inactive and \
-                 768 MiB unmapped."
+                "which the kernel said it gave, keeping no more than 2048 MiB inactive and \
+                 3072 MiB unmapped."
                     .to_owned(),
             ),
         ] {
@@ -2214,7 +2214,7 @@ mod tests {
                 if whole {
                     fs::remove_dir_all(cgroup)?;
                 } else {
-                    stat(cgroup, 3 * GIB / 4, 0, GIB / 2);
+                    stat(cgroup, 3 * GIB, 0, 2 * GIB);
                     fs::remove_file(cgroup.join("memory.current"))?;
                 }
                 answer.map_or(Ok(()), |kind| Err(kind.into()))

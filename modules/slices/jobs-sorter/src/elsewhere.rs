@@ -57,6 +57,12 @@ impl Elsewhere {
         // The node's answer holds this machine's own record too, whose call
         // the sorter already hears from the sound server.
         let here = own_name(fs::read("/proc/sys/kernel/hostname"));
+        if here.is_empty() {
+            eprintln!(
+                "jobs-sorter: this machine's name can't be read, so its own call record brakes \
+                 builds as a call elsewhere would"
+            );
+        }
         let followed = thread::Builder::new()
             .name("calls-elsewhere".into())
             .spawn(move || follow(&sockets, &mycelium, &here, &hearing));
@@ -116,22 +122,30 @@ fn own_name(hostname: io::Result<Vec<u8>>) -> String {
 
 /// Whether a node's answer to `mycelium machines` says a call is on on any
 /// machine but `here` whose record was measured within [`FRESH`] of `now`,
-/// in seconds since the epoch; an empty `here` is no machine, as when this
-/// one's name can't be read. Only a literal `true` under `reached.call`
+/// in seconds since the epoch. Only a literal `true` under `reached.call`
 /// counts. The answer is a JSON document a line, its machines' and then
 /// its builders', read up to the first that isn't JSON.
+///
+/// This machine's record is passed over as calls' `judge` passes it: when
+/// it is the one record in its list written as `here`, of any age. A node
+/// lists its own machine once and drops any other of its name, so a second
+/// is a peer that can't be told from it, whose call brakes all the same.
+/// An empty `here` is no machine, as when this one's name can't be read.
 pub fn a_call_in(answer: &str, now: i64, here: &str) -> bool {
-    let mut machines = serde_json::Deserializer::from_str(answer)
+    let as_here = |machine: &Value| !here.is_empty() && machine["name"].as_str() == Some(here);
+    serde_json::Deserializer::from_str(answer)
         .into_iter::<Value>()
         .map_while(Result::ok)
         .filter_map(|document| document["Ok"]["Machines"].as_array().cloned())
-        .flatten();
-    machines.any(|machine| {
-        let measured = machine["measured_at"].as_str().and_then(seconds_of);
-        let fresh = measured.is_some_and(|at| (now - FRESH..=now + 60).contains(&at));
-        let elsewhere = here.is_empty() || machine["name"].as_str() != Some(here);
-        elsewhere && fresh && machine["reached"]["call"] == Value::Bool(true)
-    })
+        .any(|machines| {
+            let passed_over = machines.iter().filter(|machine| as_here(machine)).count() == 1;
+            machines.iter().any(|machine| {
+                let measured = machine["measured_at"].as_str().and_then(seconds_of);
+                let fresh = measured.is_some_and(|at| (now - FRESH..=now + 60).contains(&at));
+                let elsewhere = !(passed_over && as_here(machine));
+                elsewhere && fresh && machine["reached"]["call"] == Value::Bool(true)
+            })
+        })
 }
 
 /// The seconds since the epoch of an RFC 3339 time in UTC, as mycelium
@@ -261,13 +275,21 @@ mod tests {
         format!("{{\"Ok\":{{\"Machines\":[{here},{machine}]}}}}\n{builders}\n")
     }
 
+    /// One machine's record, `name`'s, measured at `measured_at` and saying
+    /// whether a `call` is on.
+    fn record(name: &str, measured_at: &str, call: bool) -> String {
+        format!(r#"{{"name":"{name}","measured_at":"{measured_at}","reached":{{"call":{call}}}}}"#)
+    }
+
+    /// A node's answer listing `records`.
+    fn listed(records: &[String]) -> String {
+        format!("{{\"Ok\":{{\"Machines\":[{}]}}}}", records.join(","))
+    }
+
     /// A node's answer listing one machine, `name`, saying at 14:16 that a
     /// call is on.
     fn on_a_call(name: &str) -> String {
-        let machine = format!(
-            r#"{{"name":"{name}","measured_at":"2026-11-17T14:16:00Z","reached":{{"call":true}}}}"#
-        );
-        format!("{{\"Ok\":{{\"Machines\":[{machine}]}}}}")
+        listed(&[record(name, "2026-11-17T14:16:00Z", true)])
     }
 
     /// 2026-11-17T14:16:00Z, in seconds since the epoch.
@@ -328,6 +350,30 @@ mod tests {
         assert!(
             !a_call_in(&on_a_call(HERE), AT_0916 + 30, &here),
             "a dotted host's own record was heard as a call elsewhere"
+        );
+    }
+
+    #[test]
+    fn a_peer_written_as_this_machine_beside_its_own_record_is_heard() {
+        let now = AT_0916 + 30;
+        let at = |call| record(HERE, "2026-11-17T14:16:00Z", call);
+        let stale = record(HERE, "2026-11-17T14:00:00Z", false);
+        for (records, why) in [
+            ([at(true), at(true)], "its own call beside a peer's"),
+            ([at(false), at(true)], "its own no beside a peer's call"),
+            ([at(true), at(false)], "a call beside a no"),
+            ([stale, at(true)], "a call beside a stale record"),
+        ] {
+            assert!(
+                a_call_in(&listed(&records), now, HERE),
+                "{why}, both written as this machine, wasn't heard"
+            );
+        }
+        // Each realm's node lists it once, so two answers hold no peer.
+        let twice = format!("{}\n{}", on_a_call(HERE), on_a_call(HERE));
+        assert!(
+            !a_call_in(&twice, now, HERE),
+            "this machine, listed once by each of two nodes, was heard as a peer"
         );
     }
 
