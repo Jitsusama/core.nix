@@ -341,11 +341,11 @@ struct Telling {
 impl Told {
     /// Reads each line told later than `at`, as before the clock was
     /// stepped back, as told at `at`, as the carrier reads its failures.
-    /// It runs at every look, whether or not anything fails in it, so a
-    /// failure tried only hourly is told again an hour from the step, not
-    /// an hour from its next try, and at each telling too. A clock that
-    /// comes forward again then tells each such line once more, as the
-    /// carrier then tries each machine once more.
+    /// It runs at every look, whether or not anything fails in it, and at
+    /// each telling too, so a failure tried only hourly is told again an
+    /// hour from the step, not an hour from its next try. A clock that
+    /// comes forward again then shortens each such hour by the step, so
+    /// each line the step outlasts is told once more at its next try.
     fn read_as_now(&mut self, at: u64) {
         for telling in self.last.values_mut() {
             for (_, when) in &mut telling.said {
@@ -1049,31 +1049,38 @@ mod tests {
 
     #[test]
     fn a_failure_told_while_the_clock_ran_ahead_is_told_again_an_hour_from_now() {
-        let mut told = Told::default();
         let nowhere = one(pause::carry::Gift::Stop, Some("nowhere (exit status: 255)"));
+
+        // A telling alone reads the line as now, should the look's own
+        // reading ever be lost.
+        let mut told = Told::default();
         assert!(
             told.tells(&nowhere, 3 * TELL_AGAIN_MS),
             "a failure is told while the clock reads three hours ahead"
         );
-        // The clock is stepped back, and the next try of it, as of a
-        // resume backed off to the hour, comes an hour after the look.
-        told.read_as_now(5_000);
         assert!(
             !told.tells(&nowhere, 5_000),
-            "it isn't told again in the look after the step"
+            "it isn't told again in the first try after the step"
         );
         assert!(
             told.tells(&nowhere, 5_000 + TELL_AGAIN_MS),
-            "it is read as told at the look after the step, so it is told again an hour \
-             from then, not three hours on nor an hour from its next try"
+            "a try after the step reads it as told then, so it is told again an hour on, \
+             not three hours on"
         );
 
+        // A look alone, with no try between, reads it as now too, so a
+        // resume backed off to the hour is told at its next try.
         let mut told = Told::default();
         told.tells(&nowhere, 3 * TELL_AGAIN_MS);
         told.read_as_now(5_000);
         assert!(
             !told.tells(&nowhere, 5_000 + TELL_AGAIN_MS - 1),
-            "but not within that hour"
+            "it isn't told again within the hour from the look after the step"
+        );
+        assert!(
+            told.tells(&nowhere, 5_000 + TELL_AGAIN_MS),
+            "the look after the step reads it as told then, so it is told again an hour \
+             from the look, not an hour from its next try"
         );
     }
 
