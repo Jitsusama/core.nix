@@ -8420,7 +8420,9 @@ impl<S: Store> Shared<S> {
     /// carried it, held for agents where this node names it a room
     /// ([`made::Book::agent_rooms`]), reaching and refusing as its maker
     /// marked it ([`demand::Demand::mark`]), and refusing too what the
-    /// taints file gives it ([`demand::Demand::tainted`]). One stopped
+    /// taints file gives it ([`demand::Demand::tainted`]). The one the
+    /// cordon file names would rather not take new work
+    /// ([`demand::Demand::cordoned`]). One stopped
     /// reads so only where [`Shared::stop_stands`], else out of reach, so
     /// placement and a start waiting for a redial judge a stop as health
     /// does.
@@ -8429,6 +8431,7 @@ impl<S: Store> Shared<S> {
         let rooms = self.book.agent_rooms();
         let doubt = self.book.ends().doubt;
         let tainted = self.demand.tainted();
+        let cordoned = self.demand.cordoned(now);
         self.store
             .machines()
             .into_iter()
@@ -8451,6 +8454,7 @@ impl<S: Store> Shared<S> {
                 // joins those the marks keep till the machine is let go:
                 // the file's taints last only while it names them.
                 demand::taint(&mut one, &tainted);
+                cordoned.give(&mut one);
                 one
             })
             .collect()

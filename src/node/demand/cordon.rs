@@ -2,49 +2,240 @@
 //! empty, which new work goes to only where no other machine takes it.
 //! It is the packer's own file and never the person's taints file
 //! (`taints.rs`), which it doesn't read, write or change.
+//!
+//! Every bound on what the file gives is kept here, whatever wrote it,
+//! and the node only holds the file's name and passes on what this
+//! answers. Its taint only prefers not, so work that only the machine
+//! fits still goes there, and none is made in its place. A file naming
+//! more than one machine gives nothing. One that says it was written
+//! more than [`STANDS_FOR`] ago, or more than [`AHEAD_BY_MOST`] past
+//! now, gives nothing, so a packer that stopped leaves no machine
+//! cordoned. One of another `v`, longer than [`MOST_BYTES`], no plain
+//! file, another user's, or one its group or anyone may write gives
+//! nothing. And a machine that said nothing of itself is passed over,
+//! never held out of reach as the taints file holds it. A file
+//! refused, gone or unread fails toward work going on as before:
+//! nothing is held between reads but what the journal was last told,
+//! since a cordon lost for one placement costs one start on a machine
+//! that still takes work. Why a file gives nothing is said in this
+//! module's own words, with none of the file's.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
+use serde::Deserialize;
+
+use crate::declared::{Effect, Taint, controls_escaped};
 use crate::facts;
+use crate::link::discovery;
+use crate::placement::CORDONED;
 
 /// How long ago a cordon file may say it was written and still stand.
 pub const STANDS_FOR: jiff::SignedDuration = jiff::SignedDuration::from_mins(5);
 
 /// How far past now a cordon file may say it was written and still
-/// stand.
+/// stand: its writer and the node read one clock, so only a clock set
+/// back between the writing and the read puts it ahead.
 pub const AHEAD_BY_MOST: jiff::SignedDuration = jiff::SignedDuration::from_secs(30);
+
+/// The most bytes a cordon file holds: one naming a machine is a line.
+const MOST_BYTES: u64 = 4096;
+
+/// The version a cordon file says its shape is of, read before the
+/// rest so one of another shape is told from one that is broken.
+#[derive(Deserialize)]
+struct Shape {
+    v: u32,
+}
+
+/// What a cordon file of `v` 1 says: the moment it was written, and
+/// the machines it names. What else it holds is passed over.
+#[derive(Deserialize)]
+struct Said {
+    at: jiff::Timestamp,
+    cordoned: Vec<String>,
+}
 
 /// The machine the cordon file names now, if it names one.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Cordoned(Option<String>);
 
 impl Cordoned {
-    /// Stands in till the reader is written: gives `machine` nothing.
+    /// Gives `machine` the cordon's taint beside its own where the file
+    /// names it, unless it carries one by that key already, which is
+    /// its own word and stands. One that said nothing of itself is
+    /// passed over, as a taint rides on what a machine says and a
+    /// cordon keeps no machine from work.
     pub fn give(&self, machine: &mut facts::Machine) {
-        let _ = (&self.0, machine);
+        if self.0.as_deref() != Some(machine.name.as_str()) {
+            return;
+        }
+        let Some(declared) = machine.declared.as_mut() else {
+            return;
+        };
+        if !declared.taints.iter().any(|taint| taint.key == CORDONED) {
+            declared.taints.push(Taint {
+                key: CORDONED.to_owned(),
+                effect: Effect::PreferNot,
+                why: "the cordon file names it".to_owned(),
+            });
+        }
     }
 }
 
-/// The file `--cordon` names, if any.
+/// What `said`, a cordon file's text, names as of `now`.
+///
+/// # Errors
+///
+/// Why it names nothing, in words that hold none of the file's: it
+/// doesn't read as a cordon, is of another `v`, says it was written
+/// more than [`STANDS_FOR`] before `now` or more than
+/// [`AHEAD_BY_MOST`] past it, or names more than one machine.
+fn cordon_said(said: &str, now: jiff::Timestamp) -> Result<Cordoned, String> {
+    // Where it stops reading, never what stood there.
+    let unread = |error: serde_json::Error| {
+        format!(
+            "doesn't read as a cordon at line {} column {}",
+            error.line(),
+            error.column()
+        )
+    };
+    let shape: Shape = serde_json::from_str(said).map_err(unread)?;
+    if shape.v != 1 {
+        return Err(format!(
+            "is of a shape this node doesn't read, v {}",
+            shape.v
+        ));
+    }
+    let said: Said = serde_json::from_str(said).map_err(unread)?;
+    let age = now.duration_since(said.at);
+    if age > STANDS_FOR {
+        return Err("says it was written more than five minutes ago".to_owned());
+    }
+    if age < -AHEAD_BY_MOST {
+        return Err("says it was written more than 30 seconds past now".to_owned());
+    }
+    match said.cordoned.as_slice() {
+        [] => Ok(Cordoned(None)),
+        [one] => Ok(Cordoned(Some(one.clone()))),
+        many => Err(format!(
+            "names {} machines, where a cordon holds one",
+            many.len()
+        )),
+    }
+}
+
+/// What the cordon file at `file` names as of `now`, read as the user
+/// `me`: refused as the taints file is, where it isn't a plain file, a
+/// user other than `me` or root owns it, or its group or anyone may
+/// write it, and unread where it holds more than [`MOST_BYTES`].
+///
+/// # Errors
+///
+/// Why it names nothing: it isn't there, is refused or can't be read,
+/// or says nothing a cordon may ([`cordon_said`]).
+fn taken(file: &Path, now: jiff::Timestamp, me: u32) -> Result<Cordoned, String> {
+    // A link pointing nowhere is no file gone, so it is read, and
+    // refused as one that can't be.
+    let gone = matches!(
+        std::fs::symlink_metadata(file),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound
+    );
+    if gone {
+        return Err("isn't there".to_owned());
+    }
+    let said =
+        discovery::read_as(file, MOST_BYTES, me).map_err(|why| format!("can't be read: {why}"))?;
+    cordon_said(&said, now)
+}
+
+/// What the journal was last told of the cordon file.
+#[derive(Default, PartialEq, Eq)]
+struct Told {
+    /// Why its last read gave nothing, where one did.
+    unread: Option<String>,
+    /// The machine its last read named, where it named one.
+    named: Option<String>,
+}
+
+impl Told {
+    /// Says in the node's journal what a read of `file` found, where
+    /// `before` was what it was last told: why it cordons none, the
+    /// machine it names, or that it names none now. A file read from
+    /// the first that names none is nothing to say, so this is called
+    /// only where the two differ.
+    fn say(&self, file: &Path, before: &Self) {
+        let file = file.display();
+        let again = if before.unread.is_some() {
+            "is read again and "
+        } else {
+            ""
+        };
+        match (&self.unread, &self.named) {
+            (Some(why), _) => said!("the cordon file {file} {why}, so it cordons no machine"),
+            (None, Some(named)) => said!(
+                "the cordon file {file} {again}names {}, so new work goes there only \
+                 where no other machine takes it",
+                controls_escaped(named)
+            ),
+            (None, None) if before.unread.is_some() => {
+                said!("the cordon file {file} is read again and names no machine");
+            }
+            (None, None) => {
+                said!("the cordon file {file} names no machine now, so none is cordoned");
+            }
+        }
+    }
+}
+
+/// The file `--cordon` names, if any, and what the journal was last
+/// told of it.
 pub(super) struct Cordon {
     file: Option<PathBuf>,
+    told: Mutex<Told>,
 }
 
 impl Cordon {
     /// What is held of `file`, before any read of it.
     pub(super) fn at(file: Option<PathBuf>) -> Self {
-        Self { file }
+        Self {
+            file,
+            told: Mutex::default(),
+        }
     }
 
-    /// Stands in till the reader is written: names no machine.
+    /// The machine the file names as of `now` ([`taken`]), read at each
+    /// ask as this process's user; none where no file is given. One
+    /// refused, gone, unread or naming nothing by its bounds cordons no
+    /// machine, and nothing a read before gave is held. Each change in
+    /// why it gives nothing, and in the machine it names, is said in
+    /// the node's journal once.
     pub(super) fn read(&self, now: jiff::Timestamp) -> Cordoned {
         self.read_as(now, rustix::process::getuid().as_raw())
     }
 
-    /// Stands in till the reader is written: names no machine.
+    /// As [`Self::read`], read as the user `me`.
     fn read_as(&self, now: jiff::Timestamp, me: u32) -> Cordoned {
-        let _ = (&self.file, now, me);
-        Cordoned::default()
+        let Some(file) = &self.file else {
+            return Cordoned::default();
+        };
+        // Read under the lock, so what the journal is told follows the
+        // reads in the order they were made. A panic while holding it
+        // leaves what was last told, so carrying on with it is sound.
+        let mut told = self.told.lock().unwrap_or_else(PoisonError::into_inner);
+        let (cordoned, unread) = match taken(file, now, me) {
+            Ok(cordoned) => (cordoned, None),
+            Err(why) => (Cordoned::default(), Some(why)),
+        };
+        let found = Told {
+            unread,
+            named: cordoned.0.clone(),
+        };
+        if *told != found {
+            found.say(file, &told);
+            *told = found;
+        }
+        cordoned
     }
 }
 
