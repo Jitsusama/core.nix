@@ -12981,10 +12981,18 @@ mod tests {
                 .cloned()
                 .collect::<Vec<_>>()
         };
+        // By hand: with every file taken whole said, this leg fails.
+        skiff.write("attachments/notes.md", "kept\nand changed\n");
+        talk(&mut near, &mut far);
+        assert_eq!(
+            kestrel.read("attachments/notes.md").as_deref(),
+            Some("kept\nand changed\n"),
+            "a change crossed too"
+        );
         let before = crate::lines::said().len();
         assert!(
             taken(0).is_empty(),
-            "nothing was deleted yet: {:?}",
+            "nothing was deleted yet, so nothing is said: {:?}",
             taken(0)
         );
 
