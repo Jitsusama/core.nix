@@ -236,8 +236,9 @@ fn a_restart_takes_up_each_machines_wait_where_it_stood() {
         Carrier::kept(&state, failed - 1)
             .expect("the waits are read")
             .again_at("mac", Gift::Resume, C1),
-        None,
-        "a wait kept from later than the clock reads now, as after it stepped back, is let go"
+        Some(failed - 1 + AGAIN_MOST_MS),
+        "a wait kept from later than the clock reads now, as after it stepped back, counts \
+         from now and keeps its hour"
     );
     assert_eq!(
         Carrier::kept(&scratch("carry-no-waits"), failed)
@@ -426,6 +427,37 @@ fn a_stop_a_machine_cant_take_leaves_a_grown_resume_wait_as_it_was() {
         (Some(stopped + 9 * AGAIN_MS), Some(stopped + 9 * AGAIN_MS)),
         "and, never run, joins the machine's one wait, which keeps its eight minutes and \
          counts them from this failure"
+    );
+}
+
+#[test]
+fn a_machine_that_failed_while_the_clock_ran_ahead_is_given_a_stop_a_minute_on() {
+    let state = scratch("carry-clock-ahead");
+    keep(&state, C1, &heard("slack:C1:1.000000"));
+    // The Mac is out of reach as the clock reads ten minutes ahead; then
+    // the clock is stepped back and the Mac comes back.
+    let mut here = Machine {
+        unreached: Some("machine=mac"),
+        clock: Some(10 * AGAIN_MS),
+        ..machine()
+    };
+    let mut carrier = Carrier::default();
+    carry(&mut carrier, &state, 0, &mut here);
+    here.unreached = None;
+    here.clock = None;
+
+    let asked = runs_on_mac(&here);
+    carry(&mut carrier, &state, 5_000, &mut here);
+    assert_eq!(
+        (runs_on_mac(&here), carrier.again_at("mac", Gift::Stop, C1)),
+        (asked, Some(5_000 + AGAIN_MS)),
+        "its failure is read as failing at the look after, so it waits the minute from then"
+    );
+    let given = carry(&mut carrier, &state, 5_000 + AGAIN_MS, &mut here);
+    assert_eq!(
+        given,
+        vec![gave(C1, "mac", Gift::Stop)],
+        "and is given the stop a minute on, not ten"
     );
 }
 

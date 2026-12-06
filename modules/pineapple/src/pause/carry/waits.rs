@@ -65,9 +65,10 @@ impl Waiting {
 impl Carrier {
     /// A carrier taking up the waits [`Carrier::keep`] left under `state`,
     /// so a restart doesn't try every machine gone at once and begin its
-    /// wait again from a minute. A machine whose wait can't be read whole,
-    /// or whose last failure reads later than `at`, as after the clock
-    /// stepped back, waits on nothing, as it would with nothing kept.
+    /// wait again from a minute. A machine whose wait can't be read whole
+    /// waits on nothing, as it would with nothing kept, and one whose last
+    /// failure reads later than `at`, as after the clock stepped back, is
+    /// read as failing at `at`, keeping how long its wait had grown.
     ///
     /// # Errors
     ///
@@ -88,13 +89,14 @@ impl Carrier {
             .into_iter()
             .flatten()
             .filter_map(|(machine, waiting)| Some((machine.clone(), Waiting::read(waiting)?)))
-            .filter(|(_, waiting)| waiting.failed_at <= at && waiting.backed_from <= at)
             .collect();
-        Ok(Self {
+        let mut carrier = Self {
             on_disk: again.clone(),
             again,
             ..Self::default()
-        })
+        };
+        carrier.read_as_now(at);
+        Ok(carrier)
     }
 
     /// Keeps how long each machine waits under `state`, for
