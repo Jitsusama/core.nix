@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
 
@@ -158,7 +158,7 @@ pub fn file(verdicts: &BTreeMap<String, Verdict>) -> String {
 }
 
 /// The name the verdicts go by in the folder the daemon alone writes.
-const KEPT: &str = "verdicts.json";
+pub const KEPT: &str = "verdicts.json";
 
 /// Makes `own`, the folder the daemon alone writes, and holds it to a
 /// folder that is no link, since a link leads where whatever made it
@@ -262,7 +262,7 @@ pub fn write_beside(beside: &Path, text: &str) -> io::Result<()> {
 /// A failure names what it was about, since the daemon writes two
 /// files: the name it writes by until the rename, the file after.
 fn write_whole(path: &Path, text: &str) -> io::Result<()> {
-    let writing = path.with_extension("json.writing");
+    let writing = writing(path);
     let written = || {
         match fs::remove_file(&writing) {
             Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
@@ -276,6 +276,11 @@ fn write_whole(path: &Path, text: &str) -> io::Result<()> {
     };
     written().map_err(|error| naming(&writing, &error))?;
     fs::rename(&writing, path).map_err(|error| naming(path, &error))
+}
+
+/// The name `path` is written through, beside it.
+pub fn writing(path: &Path) -> PathBuf {
+    path.with_extension("json.writing")
 }
 
 /// `error`, saying which path it was about.
