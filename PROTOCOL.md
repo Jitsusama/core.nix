@@ -93,6 +93,80 @@ a message, a presence, a holding or a folder is read as nothing there,
 and a write takes the link's place by rename rather than writing what it
 names.
 
+Inside such a folder a file's name and words say nothing of who put it
+there: the other account can lay a file in `presence/`, write over one
+of the node's own, or take it out of the way and put it back later. So
+where another account may write in `presence/` or in the mesh's root,
+whoever writes a presence as the node's account, the node or the end
+of a link that came in, writes it in `presence/` as before, a plain
+file of one name there, as every build reads one, and as a copy under
+the same name in a folder of that account's alone, `presence-own/`
+beside the claims. What that account reads back of a session is its
+copy, whatever stands in `presence/` under the name since: a file laid
+over it, another of its own given that name, or nothing. The copy goes
+as the presence is let go, and the file in `presence/` with it where
+that is the account's still; another's is left where it lies. Both
+files are staged before either is put in place, so a write that fails
+for want of room in either folder replaces nothing. The copy is put in
+place first, so whoever is told of the change in `presence/` reads the
+copy that goes with it; where the file in `presence/` can't then be
+put in place, the write is told as failed and the copy is put back
+as it stood, with its time, or let go where none stood: no copy says
+what the account was told it didn't write, and the words before it
+are read still.
+
+A file no copy is kept of is read, vouched for and let go only where
+it is a plain file of one name, the node's account's own, and says
+what a presence does: its `session` is the one its name is of, and it
+says no list of `leases`, which a holding says and no presence does,
+since one put with such a list is written without it. A presence's own
+`leases`, an object, is kept and read as before. One of the account's
+own that reads as nothing at all, as a file cut short does, is left
+out of the reading as in any folder. Any other file, one of the
+account's own that was given a second name or written on past what a
+file here holds among them, is read as none
+from the first, whatever else it is, leaves nothing out of the
+reading, and the log says so once, whichever file it is. That
+allowance is for an end from before this rule, which keeps no copy,
+and it stands until no machine runs one. While it stands an account
+that may write in `presence/` can still write such a file in place
+where its mode lets it, can put back under its own name a file the
+node's account wrote and has since let go, and can move in a message
+the node's account wrote in `messages/` for a far end that said a
+`session` at its top: each then reads as that account's word. That is
+open, and closes as the allowance goes and as a message is written
+with no such word. Such an account can also put a folder under a
+session's name, which no write takes the place of: no new word of
+that session is then written here, as before this rule, and the copy
+of its last one is read until one is. An end from before
+this rule also reads and writes `presence/` alone. A presence it puts
+over a session this account keeps a copy of isn't read here, and is
+written over at this account's next word of the session; a session it
+lets go keeps its copy, which is read here until this account lets the
+session go too, as a link does at its next start for what its far end
+no longer says. So a machine that runs an older build again empties
+`presence-own/` first, leaving the folder.
+
+Whether a folder is closed is judged each time it is opened, since an
+account that may write in the mesh's root can put another folder in
+its place at any time: `presence/` is read as it stands only where it
+and the root are both the node's account's alone to write in, and the
+log says each time it is newly found otherwise. Found the account's alone
+again, it is read as it stands, a file another account left there
+before with the rest, and the copies kept of it are let go, so none
+stands again later for a session let go since. Where the account's own
+folder can't be had, as where it or the claims that hold it are
+another account's to write in, `presence/` is read as nothing and
+written by nobody until it can, and the refusal names that folder. So
+a folder closed this way carries no session that writes its own file
+there and nothing else, as a pi host's parked presence is written on a
+worker machine: it reads as none, so it holds no place against a
+presence put for its session, which a park read as it stands does,
+and that presence is written over its file. A
+machine of one account keeps both folders writable by that account
+alone: closed there, a file its own sessions write over a copy isn't
+read. `messages/` and `leases/` are not closed so.
+
 The mesh moves a message out of the top of `messages/` once it is six
 hours old, into `messages/<YYYY-MM-DD>/`, the UTC day its id says it
 was sent on, and lets it go a week after it was sent, with its day's

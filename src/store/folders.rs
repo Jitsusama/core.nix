@@ -167,6 +167,10 @@ static STAGED: AtomicU64 = AtomicU64::new(0);
 pub struct Folders {
     dir: Arc<PathBuf>,
     claims: Arc<PathBuf>,
+    /// The folder of this account's alone that closes each kind of
+    /// folder other accounts may write in ([`Folders::closes`]), by
+    /// the kind's name, once made: kept for every clone of this store.
+    closing: Arc<Mutex<BTreeMap<String, Arc<Folder>>>>,
     /// This machine's processes said to have ended as their connections
     /// closed, whose sessions are judged ended whatever their process.
     ended: Arc<Mutex<BTreeSet<i32>>>,
@@ -308,6 +312,12 @@ struct Counted {
 /// What the scans of the presence folder keep of where they fell short.
 #[derive(Debug, Default)]
 struct Patience {
+    /// Whether the folder the last scan read was closed, where one has
+    /// read it: what was read of one kind is never kept for the other.
+    closed: Option<bool>,
+    /// Whether the log was told that a file there is none this node's
+    /// account vouches for: said once, whichever file it is.
+    laid: bool,
     /// Each presence file the last scan couldn't read and found still
     /// there, by its name. Kept apart from the presences read, so it
     /// outlasts a folder that couldn't be opened.
@@ -479,6 +489,7 @@ impl Folders {
         Ok(Self {
             dir: Arc::new(dir.canonicalize()?),
             claims: Arc::new(claims.canonicalize()?),
+            closing: Arc::default(),
             ended: Arc::default(),
             told: Arc::default(),
             kept: Arc::default(),
@@ -576,13 +587,6 @@ impl Folders {
     /// [`Self::presence_records`] as of `now`, which times how long a
     /// file has gone unread and when a scan last said it came up short.
     fn presence_records_at(&self, now: Instant) -> Records {
-        // What was kept is shared, not taken, and the lock let go before
-        // the scan, which looks at every file for as long as a contended
-        // disk takes: held across it, every other reader of presence
-        // waited, the node's one thread among them, and taken, a reader
-        // beside it found none kept and opened every file on that thread.
-        // Two scans that race each keep a whole view; the later stands.
-        let kept = Arc::clone(&self.kept.lock().unwrap_or_else(PoisonError::into_inner));
         let mut seen = BTreeMap::new();
         // A folder that can't be opened, such as a link put in its place,
         // holds no presence, though one that can't for a while may.
@@ -604,6 +608,13 @@ impl Folders {
                 return self.short_of(Vec::new(), now, why);
             }
         };
+        // What was kept is shared, not taken, and the lock let go before
+        // the scan, which looks at every file for as long as a contended
+        // disk takes: held across it, every other reader of presence
+        // waited, the node's one thread among them, and taken, a reader
+        // beside it found none kept and opened every file on that thread.
+        // Two scans that race each keep a whole view; the later stands.
+        let kept = Arc::clone(&self.kept.lock().unwrap_or_else(PoisonError::into_inner));
         #[cfg(test)]
         self.at_scan();
         // Why this scan is short, where it is: the first cause met.
@@ -760,6 +771,20 @@ impl Folders {
         if matches!(folder.stamp(name), Ok(None)) {
             return Tried::Gone;
         }
+        // One the node's account doesn't vouch for, in a closed folder,
+        // says nothing of any session, so it is kept as read and none
+        // until its stamp moves, never as one left unread: said once
+        // whichever it is, since another account may lay as many as
+        // it likes.
+        if error.as_ref().is_some_and(Folder::laid) {
+            self.says_laid(name);
+            let body = Some(Arc::new(Value::Null));
+            return Tried::Kept(Kept {
+                stamp,
+                body,
+                facts: None,
+            });
+        }
         let shut = error
             .as_ref()
             .is_some_and(|error| error.kind() == io::ErrorKind::PermissionDenied);
@@ -814,6 +839,60 @@ impl Folders {
     /// What the scans keep of where they fell short.
     fn patience(&self) -> MutexGuard<'_, Patience> {
         self.patience.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Notes whether the presence folder just opened is `closed`.
+    /// Where the last one opened was the other kind, what
+    /// was read or given up unread then isn't kept: a file read as it
+    /// stood, while no other account could write there, is none the
+    /// node vouches for once one can. A folder found closed is said,
+    /// since a session that writes its own file there reads as none
+    /// from then on.
+    fn turns(&self, closed: bool) {
+        let mut patience = self.patience();
+        if patience.closed.replace(closed) == Some(closed) {
+            return;
+        }
+        patience.unread.clear();
+        drop(patience);
+        *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = Arc::default();
+        if closed {
+            said!(
+                "other accounts may write in the presence folder, so a presence there is \
+                 read only from this node's own copy of it, or from a file of its \
+                 account's that says what a presence does: on a machine of one account, \
+                 take the group's leave to write from it and from the mesh's own folder"
+            );
+        } else if let Ok(own) = Folder::open(&self.claims, &["presence-own"]) {
+            // Its own again, the folder is read as it stands, so a copy
+            // kept while it was closed says nothing more: left, it
+            // stood again for a session let go since, were the folder
+            // shared once more.
+            for (copy, _) in own.names().unwrap_or_default() {
+                if let Err(error) = own.remove(&copy) {
+                    let copy = copy.escape_debug();
+                    said!("couldn't let go the copy kept of the presence {copy}: {error}");
+                }
+            }
+        }
+    }
+
+    /// Says once, of the presence file `name`, that a file in the
+    /// closed presence folder is none this node's account vouches
+    /// for and is read as none; every later one is told so already.
+    fn says_laid(&self, name: &str) {
+        if !std::mem::replace(&mut self.patience().laid, true) {
+            // Its name is another account's to choose, and a link's far
+            // end reads this line for what the machine says of it, so
+            // only a name the mesh gives a session is said.
+            let session = name.strip_suffix(".json").and_then(|of| safe(of).ok());
+            let named = session.map_or("under a name no session bears", |_| name);
+            said!(
+                "the presence {named} is no copy of this node's own nor a file of \
+                 its account's that says what a presence does, so it is read as none, \
+                 as each such file in the presence folder is from here on"
+            );
+        }
     }
 
     /// What a scan at `now` answers where it read no more than `read`
@@ -1113,9 +1192,58 @@ impl Folders {
     }
 
     /// The mesh's folder `name`, opened never through a link inside the
-    /// mesh.
+    /// mesh. One of a kind that is closed ([`Self::closes`]) is judged
+    /// at each opening, since an account that may write in the mesh's
+    /// root can put another in its place at any time: it is read as
+    /// it stands only where it and the mesh's root are both this
+    /// account's alone to write in, or a folder made this account's
+    /// own while put aside, and put back with what it held, would be
+    /// read so.
     fn folder(&self, name: &str) -> io::Result<Folder> {
-        Folder::open(&self.dir, &[name])
+        let root = Folder::open(&self.dir, &[])?;
+        let mut folder = root.folder(name)?;
+        if !(folder.own() && root.own()) {
+            folder = self.closes(folder, name)?;
+        }
+        if name == "presence" {
+            self.turns(folder.closed());
+        }
+        Ok(folder)
+    }
+
+    /// `shared`, a folder of the mesh's other accounts may write in,
+    /// closed where its `kind` is one that is: by a folder of this
+    /// account's alone among the claims, `<kind>-own`, made the first
+    /// time it is asked for and kept, which holds a copy of each file
+    /// this account writes there ([`Folder::closed_by`]). A presence
+    /// is then read only from its copy, or with no copy from a file
+    /// of this account's that says what a presence does
+    /// ([`presence_marked`]). Any other kind is read as it stands.
+    fn closes(&self, shared: Folder, kind: &str) -> io::Result<Folder> {
+        let marked = match kind {
+            "presence" => presence_marked,
+            _ => return Ok(shared),
+        };
+        let mut closing = self.closing.lock().unwrap_or_else(PoisonError::into_inner);
+        let own = if let Some(own) = closing.get(kind) {
+            Arc::clone(own)
+        } else {
+            // Told by its own name, never as the shared folder's fault.
+            let path = self.claims.join(format!("{kind}-own"));
+            let own = Folder::own_at(&path).map_err(|error| {
+                let (kind, path) = (error.kind(), path.display());
+                let why = format!(
+                    "this node's own copy folder {path} can't be had, so no presence is \
+                     read or written: {error}"
+                );
+                io::Error::new(kind, why)
+            })?;
+            let own = Arc::new(own);
+            closing.insert(kind.to_owned(), Arc::clone(&own));
+            own
+        };
+        drop(closing);
+        Ok(shared.closed_by(own, marked))
     }
 
     fn messages(&self) -> PathBuf {
@@ -1150,11 +1278,32 @@ impl Folders {
     }
 }
 
+/// Whether the file `name`, holding `bytes`, which no copy is kept of,
+/// says what a presence does: its `session` is the one its name is of,
+/// so it stands for no other under a name it was given since, and it
+/// says no list of `leases`, as a holding does and no presence written
+/// here does. A presence may say `leases` as an object, as a harness
+/// that keeps a lease for each background run says
+/// `{"background": true}`, and is one all the same. One that reads as
+/// nothing at all, as a file cut short does, says no other kind
+/// either, so it is taken as a presence that doesn't read: left out
+/// of the reading, as where no folder is closed.
+fn presence_marked(name: &str, bytes: &[u8]) -> bool {
+    let Ok(said) = serde_json::from_slice::<Value>(bytes) else {
+        return true;
+    };
+    let session = said.get("session").and_then(Value::as_str);
+    let named = session
+        .and_then(|session| safe(session).ok())
+        .is_some_and(|session| name.strip_suffix(".json") == Some(session));
+    named && !said.get("leases").is_some_and(Value::is_array)
+}
+
 /// Watches the process of each living session of this machine's whose
-/// presence is named among `names` in the mesh at `root`, or of every one
-/// there where none are named, so its end is told.
-fn watch_ends(ends: &Ends, root: &Path, names: Option<Vec<String>>) {
-    let Ok(presence) = Folder::open(root, &["presence"]) else {
+/// presence is named among `names` in the mesh `store` keeps, or of every
+/// one there where none are named, so its end is told.
+fn watch_ends(ends: &Ends, store: &Folders, names: Option<Vec<String>>) {
+    let Ok(presence) = store.folder("presence") else {
         return;
     };
     let names = names.unwrap_or_else(|| records_in(&presence).collect());
@@ -1491,6 +1640,9 @@ impl Store for Folders {
                 format!("the presence of {session:?} names another session"),
             ));
         }
+        // A list of leases is a holding's to say: a presence that did
+        // would read as a holding where no copy is kept of it.
+        fields.retain(|word, said| word != "leases" || !said.is_array());
         // A session of this machine's that ended here and runs on
         // `machine` now, carried there, is that machine's to speak for:
         // the mesh keeps a session's file after it ends, which would
@@ -1501,6 +1653,10 @@ impl Store for Folders {
         // stands here as much, whatever that file says, and so does one
         // it holds with no file that reads: the mesh rewrites these files
         // as it runs, and a claim refused is put again at each change.
+        // In a closed folder each is judged by what this account reads
+        // there, its own copy or a file of its own: one another
+        // account wrote, as a pi host's park is on a worker machine,
+        // reads as none and holds nothing here.
         let presence = self.folder("presence")?;
         let boot = boot_id();
         let mine = self.own_presences().get(session).cloned();
@@ -1657,6 +1813,8 @@ impl Store for Folders {
                 format!("the presence of {session:?} names another session"),
             ));
         }
+        // As where another machine's is put: no list of leases.
+        fields.retain(|word, said| word != "leases" || !said.is_array());
         let presence = self.folder("presence")?;
         let mine = Owner::mine();
         if let Some((held, was)) = read_facts(&presence, &file)
@@ -1829,7 +1987,16 @@ impl Store for Folders {
         let Some((mine, _)) = self.own_presences().get(session).cloned() else {
             return Err(super::not_the_nodes(session));
         };
+        // In a closed folder a file the node's account doesn't vouch
+        // for is no presence, so it takes nothing either.
         let over = (presence.read(&file))
+            .or_else(|error| {
+                if Folder::laid(&error) {
+                    Ok(None)
+                } else {
+                    Err(error)
+                }
+            })
             .map_err(|error| super::presence_unread(session, &error))?
             .and_then(|bytes| {
                 let body: Value = serde_json::from_slice(&bytes).ok()?;
@@ -2069,9 +2236,9 @@ impl Store for Folders {
         let claims = Arc::clone(&self.claims);
         let ends = Arc::new(Ends::new(sender.clone(), Arc::clone(&self.judged.ends))?);
         let watching = {
-            let root = Arc::clone(&self.dir);
+            let store = self.clone();
             let ends = Arc::clone(&ends);
-            move |only: Option<Vec<String>>| watch_ends(&ends, &root, only)
+            move |only: Option<Vec<String>>| watch_ends(&ends, &store, only)
         };
         watching(None);
         let (reading, crossing) = (Arc::clone(&self.reading), Arc::clone(&self.leased));
