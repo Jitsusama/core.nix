@@ -46,7 +46,9 @@ impl Drop for Running {
 /// it asks one more start and one more quest once the node says that
 /// way to it, and keeps what the node answers each: what it is taken
 /// for by then. And where a file beside it holds ways it says for that
-/// address, it says them once answered and stays on the link.
+/// address, it says them once answered, asks a start so as to know
+/// they were read, keeps what the node answers it and stays on the
+/// link.
 const STAND_IN: &str = r#"#!/bin/sh
 while [ "$1" != -- ]; do shift; done
 at=${2#*@}
@@ -84,6 +86,10 @@ while IFS= read -r line; do
         printf '%s\n' "$line" > "$dir/asking-quest-$at"
         mv "$dir/asking-quest-$at" "$dir/quest-$at"
         ;;
+    *'"Started":{"ask":6,'*)
+        printf '%s\n' "$line" > "$dir/asking-told-$at"
+        mv "$dir/asking-told-$at" "$dir/told-$at"
+        ;;
     *'"Ways"'*)
         if [ -n "$mark" ]; then
             case $line in
@@ -104,6 +110,7 @@ while IFS= read -r line; do
         fi
         if [ "$into" = answered ] && [ -e "$dir/own-$at" ]; then
             cat "$dir/own-$at"
+            printf '%s\n' '{"Start":{"ask":6,"start":{"work":{},"command":["/none"]}}}'
         fi
         ;;
     esac
@@ -149,6 +156,13 @@ fn later(home: &Path, address: &str) -> String {
 /// `address` reached asked once the node said ways to it.
 fn quested(home: &Path, address: &str) -> String {
     answered_in(home, &format!("quest-{address}"), 5)
+}
+
+/// What kestrel answered the start that the machine its line to
+/// `address` reached asked once it had said the ways it says: frames
+/// are heard in the order said, so those ways were heard by then.
+fn told(home: &Path, address: &str) -> String {
+    answered_in(home, &format!("told-{address}"), 6)
 }
 
 /// What kestrel answered the quest asked by the machine its line to
@@ -527,11 +541,13 @@ fn a_room_keeps_what_a_far_end_said_unheld_once_it_is_held() {
     furnished(home, &[("wren", "192.0.2.8")], &[("192.0.2.8", "skiff")]);
     let bin = home.join("bin");
     fs::write(bin.join("asks-192.0.2.8"), "wren 192.0.2.8 ").expect("what it waits for");
-    // Its own way as its own word, and one it passes on.
+    // Its own way as its own word, one it passes on, and one it
+    // passes on under the name of the machine that made this one.
     let at = now().to_string();
     let says = json!({"Ways": {"ways": [
         {"way": way("skiff", "192.0.2.8"), "at": at},
         {"way": way("osprey", "192.0.2.30"), "at": at},
+        {"way": way("tern", "192.0.2.40"), "at": at},
     ]}});
     fs::write(bin.join("own-192.0.2.8"), format!("{says}\n")).expect("the ways it says");
     let _node = started(home);
@@ -543,9 +559,20 @@ fn a_room_keeps_what_a_far_end_said_unheld_once_it_is_held() {
         first.contains(unproven),
         "one at an address another name's way holds is a sibling proven: {first}"
     );
+    // Our council on this (000035: F2, F11, F16, F19, F25): the ways
+    // are looked for once the node has heard them, not before.
+    let after = told(home, "192.0.2.8");
+    assert!(after.contains(unproven), "it is held unasked: {after}");
+    for name in ["skiff", "osprey", "tern"] {
+        assert!(
+            !ways.join(name).exists(),
+            "a way an unheld end said is kept under {name}"
+        );
+    }
+    let quest = beside(home, "192.0.2.8");
     assert!(
-        !ways.join("osprey").exists(),
-        "a way an unheld end passed on is kept"
+        quest.contains("only over a link that came in by"),
+        "one unheld is answered a quest: {quest}"
     );
 
     let mut maker = Maker::linked(home);
@@ -561,6 +588,54 @@ fn a_room_keeps_what_a_far_end_said_unheld_once_it_is_held() {
     assert!(
         passed.starts_with("# heard from skiff at ") && passed.contains("osprey 192.0.2.30 "),
         "a way it passed on while unheld is lost once it is held: {passed}"
+    );
+    // Our council on this (000035: F3, F12): who made this machine is
+    // read for what waited too.
+    assert!(
+        !ways.join("tern").exists(),
+        "a way to the machine that made this one is kept from a sibling that said it unheld"
+    );
+}
+
+// What waited was heard as a history, oldest first. A far end unheld
+// for hours says a way again as its machine moves, and the way it
+// first said was the one kept, the later let go as differing from
+// the one held for as long as the first stood: up to a day (our
+// council on this, 000035: F8, F21 and F24).
+#[test]
+fn a_room_keeps_the_way_a_far_end_last_said_of_a_machine_while_unheld() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    furnished(home, &[("wren", "192.0.2.8")], &[("192.0.2.8", "skiff")]);
+    let bin = home.join("bin");
+    fs::write(bin.join("asks-192.0.2.8"), "wren 192.0.2.8 ").expect("what it waits for");
+    // Its own way and one it passes on, and then that one again as
+    // its machine said it a minute after, from another address.
+    let at = now();
+    let before = (at - SignedDuration::from_mins(1)).to_string();
+    let first = json!({"Ways": {"ways": [
+        {"way": way("skiff", "192.0.2.8"), "at": before},
+        {"way": way("osprey", "192.0.2.30"), "at": before},
+    ]}});
+    let moved = json!({"Ways": {"ways": [
+        {"way": way("osprey", "192.0.2.31"), "at": at.to_string()},
+    ]}});
+    fs::write(bin.join("own-192.0.2.8"), format!("{first}\n{moved}\n")).expect("the ways it says");
+    let _node = started(home);
+    let ways = home.join("s").join("mycelium").join("ways");
+
+    let unproven = "a worker no pinned key proved to it";
+    let after = told(home, "192.0.2.8");
+    assert!(after.contains(unproven), "it is held unasked: {after}");
+
+    let mut maker = Maker::linked(home);
+    maker.says(&[way("skiff", "192.0.2.8")]);
+    let held = later(home, "192.0.2.8");
+    assert!(!held.contains(unproven), "it stays unproven: {held}");
+    let passed = fs::read_to_string(ways.join("osprey")).unwrap_or_default();
+    assert!(
+        passed.contains("osprey 192.0.2.31 "),
+        "the way it said first is kept, not the one it said last: {passed}"
     );
 }
 
