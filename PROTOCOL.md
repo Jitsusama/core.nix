@@ -4376,7 +4376,8 @@ there writes the quest's record where it lands, and this node takes
 nothing a worker says of a quest it never gave it. Whether that
 worker takes carries is the asked node's to judge, so one this node
 reads as taking none is seated all the same. A seat or a gift to
-write that stands is left; a gift to read becomes the seat. The log says the gift, and that it stays until the quest
+write that stands is left; a gift to read becomes the seat. The log
+says the gift, and that it stays until the quest
 ends or `mycelium unshare QEST-... --from MACHINE`: it stands though
 the carry is refused or its answer never comes. Nothing is shared
 with this node's links again for it, so a sharing the person stopped
