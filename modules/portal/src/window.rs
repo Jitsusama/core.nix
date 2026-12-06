@@ -1160,6 +1160,10 @@ mod tests {
         let asked = Instant::now();
         opened.type_in(" n");
         assert_eq!(opened.asked(), ["join MIRROR"]);
+        // Typed ahead of the node's answer, the keys that would give
+        // the cell left its keys and a line reach neither cell.
+        opened.type_in("iz");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
         let let_go = KeyEvent::new_with_kind(
             KeyCode::Char('n'),
             KeyModifiers::NONE,
@@ -1250,7 +1254,9 @@ mod tests {
         let goes = |opened: &mut Opened, next: &str| {
             opened.leads('n');
             assert_eq!(opened.asked(), [format!("join {next}")]);
-            opened.hears_joined(next, &format!("echo at {next}; sleep 30"));
+            // Each cell asks to hear of its terminal's focus.
+            let script = format!("printf '\\033[?1004h'; echo at {next}; sleep 30");
+            opened.hears_joined(next, &script);
             opened.until(&format!("at {next}"));
         };
         goes(&mut opened, "NEARBY");
@@ -1267,21 +1273,27 @@ mod tests {
             &mut opened,
             json!([says("NEARBY", "lanes Are Woven", "needs-you")]),
         );
-        // Pressed again before the node has answered, next asks for
-        // the same cell: nothing refused it, so it isn't gone on from.
+        // Pressed again before the node has answered, next asks
+        // nothing new and goes on from nothing: the lanes still open.
         opened.leads('n');
         assert_eq!(opened.asked(), ["join NEARBY"]);
         opened.type_in(" n");
-        assert_eq!(opened.asked(), ["join NEARBY"]);
+        assert_eq!(opened.asked(), [""; 0], "next again asked anew");
+        said_in_normal(&opened, "opening lanes Are Woven");
         opened.hears_refused("NEARBY");
         // Once he does anything else, a scroll here, next is counted
         // from the cell shown again, and asks for the lanes once more.
         opened.press(KeyCode::Char('e'), KeyModifiers::CONTROL);
         opened.type_in(" n");
         assert_eq!(opened.asked(), ["join NEARBY"]);
-        opened.hears_refused("NEARBY");
+        // This time its join can't start, which is gone on from too.
+        let lanes = cells::at(&opened.window.held, "NEARBY").expect("it's held");
+        let words = vec!["no-such-program-for-a-portal".to_owned()];
+        let unjoined = Told::Reach(Answered::Words(Box::new(lanes), Ok(words)));
+        opened.window.hear(unjoined).expect("it hears");
         // Pressed again with nothing of his between, whatever the
-        // terminal says of its focus, it goes on to the mirror.
+        // terminal says of its focus, which the cell shown hears of,
+        // it goes on to the mirror.
         let focus = Told::Terminal(Event::FocusGained, Instant::now());
         opened.window.hear(focus).expect("it hears");
         goes(&mut opened, "MIRROR");
@@ -1292,20 +1304,31 @@ mod tests {
             json!([says("LISTS1", "Lists Are Edited", "needs-you")]),
         );
         goes(&mut opened, "GATE01");
-        // A node gone silent may hold cells that need him unheard, so
-        // with none to go to next says that, as the line's counts do.
+        // Only next goes on from a cell refused: back to the mirror,
+        // refused, leaves next counting from the cell shown, to the
+        // lanes and not to the zones after the mirror.
         hears(
             &mut opened,
-            json!([
-                says("NEARBY", "lanes Are Woven", "quiet"),
-                says("MIRROR", "The Mirror Builds", "quiet"),
-                says("LISTS1", "Lists Are Edited", "quiet"),
-            ]),
+            json!([says("ZONES1", "Zones Open", "needs-you")]),
         );
+        opened.type_in(" b");
+        assert_eq!(opened.asked(), ["join MIRROR"]);
+        opened.hears_refused("MIRROR");
+        opened.type_in(" n");
+        assert_eq!(opened.asked(), ["join NEARBY"]);
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // A node gone silent may hold cells that need him unheard, so
+        // with none to go to next says that, as the line's counts do.
+        let quiet = ["NEARBY", "MIRROR", "LISTS1", "ZONES1"].map(|cell| says(cell, cell, "quiet"));
+        hears(&mut opened, json!(quiet));
         let silent = Told::Node(Heard::Silent);
         opened.window.hear(silent).expect("it hears");
         opened.type_in(" n");
-        said_in_normal(&opened, "the node isn't answering");
+        let line = &opened.rows()[13];
+        assert!(
+            line.starts_with(" NOR ") && line.contains("no word on who needs you"),
+            "{line:?}"
+        );
         assert_eq!(opened.asked(), [""; 0], "next asked a silent node");
     }
 
@@ -1381,8 +1404,18 @@ mod tests {
             "Return held gave the cell left its keys: {:?}",
             opened.rows()[13]
         );
-        // He goes back to the cell he was in and types; the node's
-        // answer comes after.
+        // What he types ahead of the node's answer reaches neither
+        // cell and leaves it opening.
+        opened.type_in("ix");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert!(
+            opened.rows()[13].ends_with("opening The Mirror Builds"),
+            "a key typed ahead left it unopened: {:?}",
+            opened.rows()[13]
+        );
+        // Escape leaves it unopened. He goes back to the cell he was
+        // in and types; the node's answer comes after.
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.type_in("ix");
         let joined = joins(&opened, "MIRROR", "echo the mirror; sleep 30");
         opened.window.hear(joined).expect("it hears");
@@ -1396,6 +1429,7 @@ mod tests {
         opened.finds();
         opened.type_in("mirror");
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.press(KeyCode::Char('i'), KeyModifiers::NONE);
         let refused = refuses(&opened, "MIRROR");
         opened.window.hear(refused).expect("it hears");

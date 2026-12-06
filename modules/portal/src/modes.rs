@@ -239,23 +239,21 @@ impl Modes {
         unseen || repeats
     }
 
-    /// Whether a key is the one that asked for a cell, or Return,
-    /// pressed, which the window takes for nothing while that cell is
-    /// being opened: it asks nothing new, and it may be held as the
-    /// first was.
-    pub fn asked_again(&mut self, event: &Event, now: Instant) -> bool {
+    /// Notes a key heard while a cell is being opened, which the
+    /// window takes for nothing: it asks nothing new and reaches
+    /// neither cell. Pressed, it's the key that may still be held as
+    /// the cell appears, as the one that asked may be; let go, it's
+    /// held no more.
+    pub fn waited(&mut self, event: &Event, now: Instant) {
         let Event::Key(key) = event else {
-            return false;
+            return;
         };
-        let pressed = key.kind != KeyEventKind::Release;
-        let enter = key.code == KeyCode::Enter;
-        // Return pressed while a letter's cell opens leaves the letter
-        // the key that asked, so it pressed after still asks nothing;
-        // with no key held as the one that asked, Return is.
-        if pressed && (self.asker(key) || (enter && self.asked.is_none())) {
+        let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
+        if key.kind == KeyEventKind::Release {
+            self.still_held(event, now);
+        } else if plain || key.code == KeyCode::Enter {
             self.asked = Some((key.code, now, Pressed::Once));
         }
-        pressed && (enter || self.asker(key))
     }
 
     /// Whether a key is the one that asked: Return under any modifier,
@@ -778,24 +776,13 @@ mod tests {
                 at += Duration::from_millis(wait);
                 assert!(modes.still_held(&letter(verb), at), "{verb} held was typed");
             }
-            // Pressed again while its cell opens, it asks nothing new;
-            // another letter is that letter.
+            // Pressed again while its cell opens, and held, it's still
+            // nobody's.
             let late = at + Duration::from_secs(2);
+            modes.waited(&letter(verb), late);
             assert!(
-                !modes.asked_again(&letter('x'), late),
-                "x was taken for {verb}"
-            );
-            assert!(
-                modes.asked_again(&letter(verb), late),
-                "{verb} again asked anew"
-            );
-            // Return pressed as it opens asks nothing new either, and
-            // leaves the letter the key that asked.
-            let enter = key(KeyCode::Enter, NONE);
-            assert!(modes.asked_again(&enter, late), "Return asked anew");
-            assert!(
-                modes.asked_again(&letter(verb), late),
-                "{verb} after Return was no longer the key that asked"
+                modes.still_held(&letter(verb), late + Duration::from_millis(200)),
+                "{verb} pressed again as its cell opened repeated"
             );
             // Read just after the node's answer, long after it was last
             // pressed, it's nobody's, as Return is there.
@@ -824,12 +811,6 @@ mod tests {
         let mut at = now;
         for wait in [100, 200, 25] {
             at += Duration::from_millis(wait);
-            // Asked of in the window's order while a cell opens: b is
-            // still the key that asked when Ctrl+B is first heard.
-            assert!(
-                !modes.asked_again(&back, at),
-                "Ctrl+B was taken for b again"
-            );
             assert!(!modes.still_held(&back, at), "Ctrl+B was taken for b held");
             assert_eq!(
                 modes.take(&back, pi(), at),
@@ -860,16 +841,12 @@ mod tests {
         let let_go = released(KeyCode::Char('n'), NONE);
         let soon = now + Duration::from_millis(80);
         assert!(modes.still_held(&let_go, soon), "the release was heard");
-        // Tapped again while its cell opens, it asks nothing new,
-        // however soon: it was let go, so it's no repeat.
+        // Pressed again while its cell opens and let go once more,
+        // both are heard as nothing; pressed anew once the cell is
+        // open, it's a new press, however soon after.
         let again = now + Duration::from_millis(160);
-        assert!(
-            modes.asked_again(&letter('n'), again),
-            "n let go and pressed again wasn't the key that asked"
-        );
-        // Let go, and pressed anew once nothing is being opened, it's
-        // a new press, however soon after.
-        assert!(modes.still_held(&let_go, again), "the release was heard");
+        modes.waited(&letter('n'), again);
+        modes.waited(&let_go, again);
         let anew = again + Duration::from_millis(100);
         assert!(
             !modes.still_held(&letter('n'), anew),
@@ -1124,22 +1101,21 @@ mod tests {
             !modes.still_held(&enter, late),
             "a Return long after was held"
         );
+        // A release heard while the cell opens is no press.
+        modes.waited(&released(KeyCode::Enter, NONE), late);
         assert!(
-            !modes.asked_again(&released(KeyCode::Enter, NONE), late),
+            !modes.still_held(&enter, late + Duration::from_millis(200)),
             "a release was taken for a press"
         );
-        assert!(
-            !modes.asked_again(&letter('x'), late),
-            "x was taken for Return"
-        );
-        assert!(
-            modes.asked_again(&enter, late),
-            "Return wasn't taken for one"
-        );
-        assert!(
-            modes.still_held(&enter, late + Duration::from_millis(200)),
-            "the Return pressed again repeated into the cell"
-        );
+        // Whatever key is pressed while it opens may be held as the
+        // cell appears: Return, or a letter typed ahead.
+        for held in [enter.clone(), letter('x')] {
+            modes.waited(&held, late);
+            assert!(
+                modes.still_held(&held, late + Duration::from_millis(200)),
+                "{held:?} pressed as the cell opened repeated into it"
+            );
+        }
         // And every Return read in the half second after the node's
         // answer is, however long before that the cell was chosen and
         // whether or not the Return that chose it was let go.

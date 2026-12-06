@@ -119,21 +119,30 @@ impl<Out: Write> Window<Out> {
         }
     }
 
-    /// Whether a key is nobody's: the key that asked for a cell, or
-    /// Return, pressed again while that cell is being opened, which
-    /// asks nothing new and may be held as well; or the key that gave
-    /// a cell the keys or asked for one, still held. The first is
-    /// asked first, since a key pressed again long after is no held
-    /// key, and is still the one that asked.
+    /// Whether a key is nobody's. While a cell is being opened every
+    /// key is but Escape: what's typed ahead of the node's answer was
+    /// meant for neither the cell being left nor one not yet read, so
+    /// it reaches neither, and asks nothing new. Otherwise it's the
+    /// key that gave a cell the keys or asked for one, or the last
+    /// pressed while one opened, still held.
     pub(super) fn nobody_s(&mut self, event: &Event, at: Instant) -> bool {
-        (self.opening.is_some() && self.modes.asked_again(event, at))
-            || self.modes.still_held(event, at)
+        if self.opening.is_none() {
+            return self.modes.still_held(event, at);
+        }
+        let Event::Key(key) = event else {
+            return false;
+        };
+        if key.code == KeyCode::Esc && key.kind != KeyEventKind::Release {
+            return false;
+        }
+        self.modes.waited(event, at);
+        true
     }
 
-    /// Leaves a cell that is being opened unopened once another key is
-    /// pressed, which says Joel has moved on; the key does what it
-    /// would. A key let go says nothing of the kind, nor does anything
-    /// else the terminal says.
+    /// Leaves a cell that is being opened unopened once a key is
+    /// pressed that isn't nobody's, which while one opens is Escape
+    /// alone: it cancels, as it does everywhere. A key let go says
+    /// nothing of the kind, nor does anything else the terminal says.
     pub(super) fn moved_on(&mut self, event: &Event) {
         if let Event::Key(key) = event
             && key.kind != KeyEventKind::Release
@@ -222,7 +231,10 @@ impl<Out: Write> Window<Out> {
             Some(cell) => self.ask_to_open(cell, By::Next),
             // What a silent node last said is no word on who needs him
             // now, as the line's counts have it.
-            None if !self.answering => self.modes.stand(&["the node isn't answering"]),
+            None if !self.answering => {
+                let silent = ["no word on who needs you", "the node isn't answering"];
+                self.modes.stand(&silent);
+            }
             None => self.modes.stand(&["no other cell needs you"]),
         }
     }
