@@ -6184,8 +6184,8 @@ onLinux {
       "--event"
       "6kq3ehb1c4p0bt2oq1i5u4tq4c_20261118T150000Z"
     ];
-    # Each call to mycelium in core's tree that no other check asks of the
-    # lock: its file, the text that makes it as written there (`marks`),
+    # The calls to mycelium callers.nix lists, not yet every one in core's
+    # tree: its file, the text that makes it as written there (`marks`),
     # the command it means, and its words, a stand-in for each value.
     calls = import ./callers.nix {
       inherit
@@ -6197,11 +6197,11 @@ onLinux {
     };
     # Whether `text` holds `mark`, by splitting at it, since lib.hasInfix's
     # regex over a whole source file overflows Nix's stack.
-    holds = mark: text: builtins.length (builtins.split (lib.escapeRegex mark) text) > 1;
+    marked = mark: text: builtins.length (builtins.split (lib.escapeRegex mark) text) > 1;
     unmarked = lib.concatMap (
       call:
       map (mark: "${named call.file} holds no ${mark}") (
-        lib.filter (mark: !holds mark (builtins.readFile call.file)) call.marks
+        lib.filter (mark: !marked mark (builtins.readFile call.file)) call.marks
       )
     ) calls;
     # A table for each caller's file, a line a call, as the script reads it.
@@ -6250,7 +6250,10 @@ onLinux {
   {
     # The words core's own programs hand mycelium, beyond the node's
     # flags, the link key's, the changes reader's and omni's routes, which
-    # the checks above and omni's hold: each call callers.nix lists is asked
+    # the checks above and omni's hold, so far as callers.nix lists them:
+    # calls with no row yet (elsewhere's and nix-offload's share, nix-offload's
+    # start, pain-points' sessions and send, system's machines and health)
+    # aren't asked. Each call callers.nix lists is asked
     # of the locked mycelium for its help, each caller's apart. Help shows
     # what mycelium's parser refuses (a command, a flag or a value of a
     # kind it lacks) and no more: a flag the lock newly requires, what

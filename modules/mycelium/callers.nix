@@ -1,10 +1,14 @@
-# Each call to mycelium in core's tree that no other check asks of the
-# locked program, for checks.nix's mycelium-takes-its-callers-words: the
+# Calls to mycelium in core's tree that no other check asks of the locked
+# program, for checks.nix's mycelium-takes-its-callers-words. Not yet every
+# one: elsewhere's and nix-offload's share, nix-offload's start,
+# pain-points' sessions and send, and system's machines and health have no
+# row, so a lock that refuses their words passes. Each row gives the
 # file it's in, its marks (its text, each as that file writes it, so a call
 # that changes fails until its row does), the command it means, and its
 # words as it hands them over, a stand-in for each value. omni's routes,
 # the node's own flags, the link key's and the changes reader's are held
-# by their own checks, and quickshell's `cells` by omni's.
+# by their own checks, and quickshell's bare `cells` by omni's, though not
+# the launcher's `-o json` after it.
 {
   realm,
   says,
