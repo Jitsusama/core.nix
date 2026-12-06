@@ -903,7 +903,10 @@ mod tests {
         let held = now + language::which_key() / 2;
         assert_eq!(modes.take(&letter(' '), pi(), held), []);
         assert_eq!(modes.wakes(), Some(now + language::which_key()));
-        modes.woke(now + language::which_key() - Duration::from_millis(1));
+        let short = language::which_key()
+            .checked_sub(Duration::from_millis(1))
+            .expect("the language's wait is no shorter than a millisecond");
+        modes.woke(now + short);
         assert!(!modes.lists(), "the verbs were named before their wait");
         modes.woke(now + language::which_key());
         assert!(modes.lists(), "the verbs weren't named after their wait");

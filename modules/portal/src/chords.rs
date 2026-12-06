@@ -487,13 +487,14 @@ mod tests {
         }
     }
 
+    /// A line as it's opened, what's typed on it, and where the file
+    /// says a key works there.
+    type Line = (fn() -> Modes, &'static str, [&'static str; 2]);
+
     #[test]
     fn a_line_takes_no_key_the_key_map_doesn_t_list_for_it_but_to_type_it() {
         let chords = chords();
         let cancels = one("Escape");
-        // A line as it's opened, what's typed on it, and where the file
-        // says a key works there.
-        type Line = (fn() -> Modes, &'static str, [&'static str; 2]);
         let lines: [Line; 2] = [
             (finder, SOUGHT, [FINDER, LINES]),
             (command_line, ASKED, [COMMAND, LINES]),
