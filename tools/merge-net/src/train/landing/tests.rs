@@ -55,8 +55,9 @@ pub(super) struct Fake {
     /// lands on main too, apart from every rider.
     also_lands: Option<(u64, &'static str)>,
     /// The pull request GitHub merges otherwise than git does, its
-    /// merge holding a file no rider wrote.
-    merges_otherwise: Option<u64>,
+    /// merge holding words of GitHub's own in this file, which no
+    /// rider wrote.
+    merges_otherwise: Option<(u64, &'static str)>,
     /// The pull request whose revert GitHub opens but won't merge.
     revert_fails: Option<u64>,
     /// The pull request GitHub opens no revert of.
@@ -126,11 +127,20 @@ impl Fake {
     }
 
     /// `file` written and committed in the clone, with whatever else
-    /// is staged there, and pushed as main.
+    /// is staged there, on a branch of its own, and that merged and
+    /// pushed as main: GitHub lands every change as a merge, whose
+    /// files all came through its second parent.
     fn written(&self, file: &str) -> Result<(), String> {
+        git_in(&self.clone, &["checkout", "--quiet", "-B", "other"])?;
         fs::write(self.clone.join(file), "theirs\n").unwrap();
         git_in(&self.clone, &["add", file])?;
-        git_in(&self.clone, &["commit", "--quiet", "-m", file])?;
+        git_in(
+            &self.clone,
+            &["commit", "--quiet", "-m", "another's change"],
+        )?;
+        git_in(&self.clone, &["checkout", "--quiet", "main"])?;
+        let merge = ["merge", "--quiet", "--no-ff", "-m", file, "other"];
+        git_in(&self.clone, &merge)?;
         self.push()
     }
 
@@ -173,9 +183,11 @@ impl Fake {
                 &merging.head,
             ],
         )?;
-        if self.merges_otherwise == Some(merging.number) {
-            fs::write(self.clone.join("otherwise"), "GitHub's\n").unwrap();
-            git_in(&self.clone, &["add", "otherwise"])?;
+        if let Some((otherwise, file)) = self.merges_otherwise
+            && otherwise == merging.number
+        {
+            fs::write(self.clone.join(file), "GitHub's\n").unwrap();
+            git_in(&self.clone, &["add", file])?;
             git_in(&self.clone, &["commit", "--quiet", "--amend", "--no-edit"])?;
         }
         self.push()?;
@@ -518,7 +530,7 @@ fn a_passed_candidate_lands_through_githubs_merges() {
 // the second names, no run speaks for the two together, and each
 // merge the train made is reverted, told what was shared.
 #[test]
-fn githubs_merges_onto_a_main_that_moved_are_reverted() {
+fn merges_around_a_change_that_shares_with_a_rider_are_each_reverted() {
     let landed = landed_by("github-moved", |place, origin| Fake {
         moved_before: Some(2),
         ..Fake::of(place, origin)
@@ -636,58 +648,85 @@ fn a_change_that_shares_beside_one_apart_between_the_trains_own_merges_reverts_t
 
 // What moved main between the train's merges is fetched to be judged,
 // and where it can't be had nothing says it stands apart: the merges
-// are reverted, as they were before any was judged.
+// are reverted, as they were before any was judged. A fetch may fail,
+// and one may answer short of the merge GitHub just made, as its git
+// side may trail what it answers: that one reverted them too, told in
+// git's own words of a commit it didn't know.
 #[test]
 fn a_change_between_the_trains_own_merges_that_cant_be_judged_reverts_them() {
-    let (place, origin, checkout, base) = hubbed("github-moved-unjudged");
-    let one = proposed(&checkout, &base, "one", 1);
-    let two = proposed(&checkout, &base, "two", 2);
-    let riding = [merging(&one, 1), merging(&two, 2)];
-    // The landing's first look at main is heard, and no fetch after it.
-    let fetches = Cell::new(0);
-    let git = |arguments: &[&str]| {
-        if arguments.first() == Some(&"fetch") {
-            fetches.set(fetches.get() + 1);
-            if fetches.get() > 1 {
-                return Err("fatal: unable to access origin".to_owned());
-            }
-        }
-        git_in(&checkout, arguments)
-    };
-    let (landing, ..) = cut_and_landed_asking(&git, &checkout, &base, &riding, || Fake {
-        moved_before: Some(2),
-        apart: true,
-        ..Fake::of(&place, &origin)
-    });
-    assert!(
-        matches!(
-            &landing,
-            Landing::Reverted { reverted, kept, why, .. }
-                if *reverted == [(two.clone(), 102), (one.clone(), 101)]
-                    && kept.is_empty()
-                    && why.contains("couldn't be fetched to judge")
+    for (name, fetched, told) in [
+        (
+            "github-moved-unjudged",
+            Err("fatal: unable to access origin".to_owned()),
+            "couldn't be fetched to judge",
         ),
-        "merges around a change that couldn't be judged weren't each reverted, told so: \
-         {landing:?}"
-    );
-    fs::remove_dir_all(&place).unwrap();
+        (
+            "github-moved-unreached",
+            Ok(String::new()),
+            "hadn't reached a fetch of main",
+        ),
+    ] {
+        let (place, origin, checkout, base) = hubbed(name);
+        let one = proposed(&checkout, &base, "one", 1);
+        let two = proposed(&checkout, &base, "two", 2);
+        let riding = [merging(&one, 1), merging(&two, 2)];
+        // The landing's first look at main is heard, and every fetch
+        // after it answers as `fetched`, bringing nothing.
+        let fetches = Cell::new(0);
+        let git = |arguments: &[&str]| {
+            if arguments.first() == Some(&"fetch") {
+                fetches.set(fetches.get() + 1);
+                if fetches.get() > 1 {
+                    return fetched.clone();
+                }
+            }
+            git_in(&checkout, arguments)
+        };
+        let (landing, ..) = cut_and_landed_asking(&git, &checkout, &base, &riding, || Fake {
+            moved_before: Some(2),
+            apart: true,
+            ..Fake::of(&place, &origin)
+        });
+        assert!(
+            matches!(
+                &landing,
+                Landing::Reverted { reverted, kept, why, .. }
+                    if *reverted == [(two.clone(), 102), (one.clone(), 101)]
+                        && kept.is_empty()
+                        && why.contains(told)
+            ),
+            "merges around a change that couldn't be judged weren't each reverted, told \
+             that it {told}: {landing:?}"
+        );
+        fs::remove_dir_all(&place).unwrap();
+    }
 }
 
-// A change apart from every rider excuses only what it changed. A
-// merge GitHub works out otherwise than git gives main a tree no run
-// saw whatever else moved it, and is reverted: alone, where nothing
-// but the train's own merges moved main, and beside a change apart,
-// which didn't write the file that differs.
+// A change apart from every rider excuses only what it changed, as
+// it left it. A merge GitHub works out otherwise than git gives main
+// a tree no run saw whatever else moved it, and is reverted: alone,
+// where nothing but the train's own merges moved main; beside a
+// change apart, which didn't write the file that differs; and in the
+// very file that change wrote. Held by the file's name alone, any
+// words in such a file were excused whoever put them there, and that
+// merge stood, on a tree no judged commit made.
 #[test]
 fn a_merge_github_works_out_otherwise_than_git_is_reverted_beside_a_change_apart_too() {
     let alone = "nothing but the train's own merges moved main";
     let beside = "differs from the tree it tested in otherwise";
-    for (name, moved_before, told) in [
-        ("github-otherwise", None, alone),
-        ("github-otherwise-moved-apart", Some(2), beside),
+    let in_theirs = "holds elsewhere otherwise than";
+    for (name, moved_before, file, told) in [
+        ("github-otherwise", None, "otherwise", alone),
+        ("github-otherwise-moved-apart", Some(2), "otherwise", beside),
+        (
+            "github-otherwise-in-theirs",
+            Some(2),
+            "elsewhere",
+            in_theirs,
+        ),
     ] {
         let landed = landed_by(name, |place, origin| Fake {
-            merges_otherwise: Some(2),
+            merges_otherwise: Some((2, file)),
             moved_before,
             apart: true,
             ..Fake::of(place, origin)
@@ -835,10 +874,14 @@ fn a_rider_main_already_held_before_a_refusal_stays_landed() {
     fs::remove_dir_all(&place).unwrap();
 }
 
-// What GitHub merged before a refusal is still held to the tree the
-// candidate had there, as a whole landing is to the candidate's.
+// What GitHub merged before a refusal is held to the tree the
+// candidate had there, but for a change apart from every rider of the
+// run. The change here shares with the second rider alone, the one
+// refused, which main never took: the merge made is reverted all the
+// same, as the run spoke for the riders together and every one of
+// them is judged.
 #[test]
-fn a_merge_before_a_refusal_onto_a_main_that_moved_is_reverted() {
+fn a_change_that_shares_with_the_refused_rider_reverts_the_merge_made_before_it() {
     let landed = landed_by("github-partly-moved", |place, origin| Fake {
         refuses: Some(2),
         moved_before: Some(1),
@@ -847,10 +890,13 @@ fn a_merge_before_a_refusal_onto_a_main_that_moved_is_reverted() {
     assert!(
         matches!(
             &landed.landing,
-            Landing::Reverted { reverted, kept, .. }
-                if *reverted == [(landed.one.clone(), 101)] && kept.is_empty()
+            Landing::Reverted { reverted, kept, why, .. }
+                if *reverted == [(landed.one.clone(), 101)]
+                    && kept.is_empty()
+                    && why.contains("shares two with the rider")
         ),
-        "a merge onto a main the train didn't test stayed when the next was refused: {:?}",
+        "a merge around a change that shares with the refused rider stayed, or wasn't told \
+         what it shares: {:?}",
         landed.landing
     );
     assert_eq!(
