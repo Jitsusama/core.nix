@@ -430,6 +430,34 @@ mod tests {
         );
     }
 
+    // KP0L6A 42c233e0: "say in `hyphae list` on a room which machine
+    // each quest it doesn't hold was heard of from." A room that held
+    // nothing was told its node lists no quest while its page carried
+    // those it read elsewhere (our council 000065), and their rows
+    // stand in columns of their own, a machine's name the first.
+    #[test]
+    fn a_room_that_holds_no_quest_lists_those_it_read_elsewhere() {
+        let of = |id: &str, status: &str| json!({"id": id, "status": status, "title": "Dives"});
+        let read = json!([
+            {"from": "tern", "record": of("QEST-A", "active")},
+            {"from": "osprey", "record": of("QEST-B", "paused")},
+        ]);
+        let only = json!({"records": [], "more": 0, "elsewhere": read});
+        assert_eq!(
+            listed(&only, None),
+            "Read from other machines, each as it was last read:\n\
+             tern    QEST-A  active  -  Dives\n\
+             osprey  QEST-B  paused  -  Dives\n",
+            "only what it read elsewhere, each column as wide as its widest word"
+        );
+        let none = json!({"records": [], "more": 0});
+        assert_eq!(listed(&none, None), "The node lists no quest.\n");
+        // One its own index answered names no machine.
+        let own = json!({"record": of("QEST-A", "active")});
+        let shown = shown(&own, None).expect("a quest shown");
+        assert_eq!(shown, "QEST-A  Dives\nstatus active\n", "and says none");
+    }
+
     // PROTOCOL.md, The Worker Socket: "A reader waits on such an ask
     // longer than on one its own node answers: past the ten seconds
     // and the ninety the node waits." The command gave every read
