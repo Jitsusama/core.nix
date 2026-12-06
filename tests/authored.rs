@@ -124,6 +124,10 @@ fn github_says_who_wrote_a_change_and_only_a_login_is_kept() {
             words.contains("is no GitHub login"),
             "{planted:?} wasn't refused as naming no login: {words}"
         );
+        assert!(
+            words.contains("jsama/kestrel#12: "),
+            "the refusal of {planted:?} doesn't say which change it was said of: {words}"
+        );
     }
     assert_eq!(
         kept(dir.path()),
@@ -218,6 +222,68 @@ fn a_say_at_odds_with_itself_is_refused_and_a_wrong_change_keeps_its_own_words()
         stood,
         "each say refused left the items as they stood"
     );
+}
+
+#[test]
+fn a_say_past_what_the_writer_keeps_is_a_failure_and_no_wrong_ask() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let said = reading(
+        dir.path(),
+        "github",
+        &["--owner", "jsama", "--item", "jsama/kestrel#12@osprey-dev"],
+    );
+    assert!(
+        said.status.success(),
+        "{}",
+        String::from_utf8_lossy(&said.stderr)
+    );
+    let stood = [("jsama/kestrel#12".to_owned(), Some("osprey-dev".to_owned()))];
+
+    // Each author is a login and each change is said once, so nothing
+    // was asked wrongly: the writer keeps no more than a node reads.
+    let owner = "o".repeat(100);
+    let name = "n".repeat(100);
+    let login = "a".repeat(39);
+    let many = |count: u64, owner: &str, name: &str| -> Vec<String> {
+        (1..=count)
+            .map(|number| format!("{owner}/{name}#{}@{login}", 10_u64.pow(18) + number))
+            .collect()
+    };
+    for (why, owner, items, expected) in [
+        (
+            "more changes than a file holds",
+            "jsama",
+            many(201, "jsama", "kestrel"),
+            "at most 200 items",
+        ),
+        (
+            "changes of the longest names, each with its author",
+            owner.as_str(),
+            many(200, &owner, &name),
+            "more than the 65536 a node reads",
+        ),
+    ] {
+        let mut more = vec!["--owner", owner];
+        for item in &items {
+            more.extend(["--item", item.as_str()]);
+        }
+        let said = reading(dir.path(), "github", &more);
+        let words = String::from_utf8_lossy(&said.stderr);
+        assert_eq!(
+            said.status.code(),
+            Some(1),
+            "a say of {why} didn't end as a failure: {words}"
+        );
+        assert!(
+            words.contains(expected),
+            "a say of {why} wasn't refused for that: {words}"
+        );
+        assert_eq!(
+            kept(dir.path()),
+            stood,
+            "a say of {why} left the items as they stood"
+        );
+    }
 }
 
 #[test]

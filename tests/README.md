@@ -21,8 +21,11 @@ reader.
   where stderr is the journal's
 - `authored.rs`: `mycelium receptors say github` keeping the login
   said to have written a change, a say of what is no login ending 64
-  with the items as they stood, and Slack's receptor saying one
-  ending 64 with nothing written
+  with the items as they stood, one naming a change twice and not by
+  one author ending 64 too, a wrong change told what is wrong with it
+  whatever follows its number, a say past what the writer keeps
+  ending 1, and Slack's receptor saying a login ending 64 with
+  nothing written
 - `cordoned.rs`: a node given `--cordon` reading the file it names as
   it weighs its machines, its journal saying why one naming two
   machines cordons none

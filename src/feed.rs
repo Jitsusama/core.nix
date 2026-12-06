@@ -1583,7 +1583,7 @@ mod tests {
             ("a dash after its letters", json!("osprey-")),
             ("two dashes together", json!("osprey--dev")),
             ("only a dash", json!("-")),
-            ("a bot's brackets", json!("dependabot[bot]")),
+            ("a bot's brackets", json!("osprey[bot]")),
             ("no word at all", Value::Null),
             ("a number", json!(7)),
             ("a list", json!(["osprey"])),
@@ -1619,8 +1619,9 @@ mod tests {
             "github: your person's review is asked on jsama/tern#12",
             "the cell is told the change as it was, and nothing of who wrote it"
         );
-        let served = serde_json::to_string(&feeder.records(Source::Github, "kestrel", at(NOW)))
-            .expect("json");
+        let records = feeder.records(Source::Github, "kestrel", at(NOW));
+        assert_eq!(records.len(), 1, "its feeding is served");
+        let served = serde_json::to_string(&records).expect("json");
         assert!(
             !served.to_ascii_lowercase().contains("osprey"),
             "a feeding's record names who wrote its change: {served}"
