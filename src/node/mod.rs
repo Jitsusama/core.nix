@@ -27177,6 +27177,19 @@ esac
             !shares.given("wren", quest),
             "one of the person's own is served every quest, so it is given none: {answered}"
         );
+
+        // No folder can be made under a file, so no mark can be. By
+        // hand: given once kestrel has answered, or with its failure
+        // passed over, this leg fails.
+        fs::remove_dir_all(shares.state.join("given")).expect("the gifts taken away");
+        fs::write(shares.state.join("given"), "").expect("a file where the gifts go");
+        let answered = carried(4, "tern").await;
+        let refused = answered["error"]["message"].as_str().unwrap_or_default();
+        assert!(
+            refused.contains("couldn't be given to tern as a seat")
+                && refused.contains("nothing is asked of kestrel"),
+            "a seat that can't be marked refuses the carry before kestrel is asked: {answered}"
+        );
         drop(client);
         stop(nodes).await;
     }

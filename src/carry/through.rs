@@ -2314,17 +2314,17 @@ mod tests {
             "one of the person's own is served every quest, so it is given none"
         );
 
-        // By hand: with one that takes no carries seated as any worker
-        // is, this leg fails.
+        // By hand: with one that takes no carries here given none,
+        // this leg fails.
         let takes_none = facts::Machine {
             worker: true,
             ..named("crane")
         };
-        seat_for_asked(&places, asked, &takes_none).expect("nothing to give");
+        seat_for_asked(&places, asked, &takes_none).expect("seated");
         assert!(
-            !places.given("crane", quest),
-            "a worker that takes no carries is refused the carry by the node asked, \
-             so no seat is left with it"
+            places.given_a_seat("crane", quest),
+            "whether a worker takes carries is the asked node's to judge, by its own \
+             word of it, so one this node reads as taking none is seated all the same"
         );
 
         places.give("heron", quest).expect("given to read");
