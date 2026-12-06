@@ -3121,7 +3121,21 @@ Three seams shape a link:
   in the scratch of that quest, `<scratch>/<quest>/tmp`, which it
   is told as its temporary folder, and nowhere where the quest
   doesn't count, keeps no scratch there, or the folder the run
-  entered proves another than that one. Four go at once for one
+  entered proves another than that one. The node makes that folder
+  where it isn't yet, as for any agent's run, for its own account
+  alone. Where the folder above it hands its group down and lets
+  that group write, as a machine whose launcher runs a command as
+  another account keeps its scratch for the two, the node opens
+  what it made there to that group, by the folder it opened and
+  never by its path, and to no other account, so the launcher's
+  account enters it; a folder another account owns is left as it
+  is. A room beside's run starts no session: a session on a room
+  starts by a start or an arrival alone, and a launcher that would
+  make one of a run's command is that machine's to mend. It asks
+  no cores of that room, since it may need nothing of a machine
+  but that it is that one: what such a run takes there is that
+  room's own to bound, as its door bounds a build.
+  Four go at once for one
   room and eight for all the rooms beside, counted apart from
   what is asked on that machine, and one past either is refused;
   a run keeps its place until nothing of the process group its

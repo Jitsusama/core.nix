@@ -39,7 +39,8 @@ module of its `tests` that shares its helpers:
 - `runs_beside.rs`: a run a room beside asks of a machine that keeps
   which one made it. It is taken on the word of its link's end alone,
   where no person works too, strictly fenced, begun in the scratch of
-  the quest it names and nowhere else, counted apart from what is
+  the quest it names and nowhere else, which the node opens to the
+  group that scratch is shared with, counted apart from what is
   asked here until nothing it started is left, and stopped once it
   says too much or runs too long. Its quest counts on the word of the link's
   end, where the room shares it itself.
