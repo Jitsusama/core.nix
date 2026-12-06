@@ -7414,42 +7414,55 @@ own asker the same way. Each node names a session's `owner` and
 machine names neither. A node older than `owner` passes over it.
 
 A start may carry `made_by`, who asked for its cell: `{"cell": ADDRESS}`
-or `"person"`. It is apart from `started_by`, the hand the node found
-asking, since a cell that starts cells for others is the hand of each
-and the maker of none. It is the asker's word alone, so it proves
-nothing, and nothing weighs it: no start is taken, counted or ended by
-it, and it is only drawn. A start that is relayed carries it as said,
-and each node that books the start, the one asked and the one it lands
-on, keeps it on its line as `"made_by"`, a refused start's too, for as
-long as its book holds the line; a start the node makes itself, as a
-carry's arrival, names none, and a sibling room's arrival that names one
-says more than a carry does and is refused as such. A `made_by` that
-isn't one of the two shapes as written here, one that says `cell` twice
-among them, or whose cell could be no address, is read as none, on a
-start and on a line alike, where an owner that could be no address is
-refused: a start that didn't read would end the link it came over, for a
-word nothing rests on. Only one a line's read holds as nothing at all is
-a start that doesn't read: said twice, nested deeper than a line is read
-to, a number past any kept, or a string that is no text. One left out
-names none, and a node older than `made_by` passes over it, and writes a
-book it keeps without it. Each node names a session's `made_by` from its
-own book as it names its `owner`, in the shape the start said it, and
-from nothing a presence says: the newest line for a hold says, so a
-hold started again by a start naming none names none, and a third
-machine names none, as the link carries none. So does a session
-carried, whose arrival is a start naming none, and one whose line the
-book has let go. A record naming none says only that this node's book
-names none now, never that nobody asked. A record's `made_by` that a
-reader can't read is read as none, as a line's is, and only what a
-line's read holds as nothing at all is a record that doesn't read, one
-said twice among them. `mycelium sessions` prints it with the record,
-and the networks' `cell` record says it from its session's (The
-Daemon Interface, below). No command gives a start one yet. It is no
-kin of `made-by`, the file in which a machine keeps the machine that
-made it: that name is as good as the way in that proved it, and
-`given`, the ways passed on and the `proven` a link says of a carry
-rest on it, where `made_by` is an
-asker's word for one cell and nothing rests on it.
+or `"person"`, as `mycelium start --made-by ADDRESS` or `mycelium start
+--made-by-person` gives it; the command refuses a cell that is no
+address, and one start saying both, and `--made-by person` names a cell
+of that name. `mycelium fork` gives a start none yet, and `mycelium
+sprout` none but where a worker's session sprouts onto a sibling room
+(`--on ROOM --in ZONE`): the node gives that start the asking session's
+address itself, as it found it. A line does not say which of the two
+gave its `made_by`, so a reader trusts neither further than a word. A
+start joined to an earlier one of its name, as `--once` joins it, keeps
+what that one said wherever the earlier one landed or is landing. Where
+the earlier ask went to another machine that answered nothing, and the
+name is asked again there, the node asked books the later ask's line
+with the later ask's word, or none, while the machine it landed on keeps
+the first's: the two may then name one session's maker differently, and
+no answer says so. It is apart from `started_by`, the hand
+the node found asking, since a cell that starts cells for others is the
+hand of each and the maker of none. It is the asker's word alone, so it
+proves nothing, and nothing weighs it: no start is taken, counted or
+ended by it, and it is only drawn. A start that is relayed carries it as
+said, and each node that books the start, the one asked and the one it
+lands on, keeps it on its line as `"made_by"`, a refused start's too,
+for as long as its book holds the line; a start the node makes itself,
+as a carry's arrival, names none, and a sibling room's arrival that
+names one says more than a carry does and is refused as such. A
+`made_by` that isn't one of the two shapes as written here, one that
+says `cell` twice among them, or whose cell could be no address, is read
+as none, on a start and on a line alike, where an owner that could be no
+address is refused: a start that didn't read would end the link it came
+over, for a word nothing rests on. Only one a line's read holds as
+nothing at all is a start that doesn't read: said twice, nested deeper
+than a line is read to, a number past any kept, or a string that is no
+text. One left out names none, and a node older than `made_by` passes
+over it, and writes a book it keeps without it. Each node names a
+session's `made_by` from its own book as it names its `owner`, in the
+shape the start said it, and from nothing a presence says: the newest
+line for a hold says, so a hold started again by a start naming none
+names none, and a third machine names none, as the link carries none. So
+does a session carried, whose arrival is a start naming none, and one
+whose line the book has let go. A record naming none says only that this
+node's book names none now, never that nobody asked. A record's
+`made_by` that a reader can't read is read as none, as a line's is, and
+only what a line's read holds as nothing at all is a record that doesn't
+read, one said twice among them. `mycelium sessions` prints it with the
+record, and the networks' `cell` record says it from its session's (The
+Daemon Interface, below). It is no kin of `made-by`, the file in which a
+machine keeps the machine that made it: that name is as good as the way
+in that proved it, and `given`, the ways passed on and the `proven` a
+link says of a carry rest on it, where `made_by` is an asker's word for
+one cell and nothing rests on it.
 
 A start may carry `zone`, where within the checkout it was asked in its
 work lies, as `home/someone/dotfiles`: a sprout a `prefers_in` rule
