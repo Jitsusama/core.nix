@@ -24,9 +24,9 @@
 //! waits twice as long each time it fails so again, up to an hour, until
 //! the machine takes something: so a machine out of reach costs a run an
 //! hour, however many resumes and ends it is owed, not a run a minute
-//! forever. The resumes and ends it has failed share that one wait, and
-//! the first of them in name order is tried when it ends, the rest
-//! following at the next look once that one lands. One it has never
+//! forever. The resumes and ends it has failed share that one wait: when
+//! it ends, the resumes are tried before the ends, each in name order,
+//! and once one lands the rest follow in the same look. One it has never
 //! failed waits only the minute, once, so a resume Joel says now reaches
 //! a laptop that wakes within a minute though an older one waits out its
 //! hour; failing, it joins the wait. A failure counts from when the give
@@ -46,9 +46,13 @@
 //! the minute after a failure of any kind, so a stop whose run was killed
 //! here but may still land there is never followed by its own resume or
 //! end sooner than it would have been before. A run that couldn't start
-//! here holds nothing back, since nothing was sent and nothing can land:
-//! a stop whose record is too long to pass to `sh -c` fails so for every
-//! machine, and holding them would keep every later stop from them too.
+//! here holds only that stop back from each machine, for the minute,
+//! since nothing was sent and nothing can land: a stop whose record is
+//! too long to pass to `sh -c` fails so for every machine, and holding
+//! the machines would keep every later stop from them too. A give that
+//! landed but couldn't be noted, as on a full disk, is held back the
+//! same way, that stop alone for that machine, so it isn't given again
+//! at every look and the stops after it still reach the machine.
 //! A failure here, or of a run that began there, waits a minute and
 //! shortens the shared wait back to it: mycelium's client ends 1, not the
 //! 255 of a run that never ran, when it can't reach this machine's node (a
@@ -158,6 +162,11 @@ pub struct Carrier {
     /// The waits as the state folder last kept them, so an unchanged one
     /// isn't written again at each look.
     on_disk: BTreeMap<String, Waiting>,
+    /// Until when each stop, by machine and name, is held back from that
+    /// machine alone, in milliseconds: one that couldn't start here, or
+    /// that landed but couldn't be noted. Kept in memory only, since a
+    /// restart trying each once more costs a run a machine.
+    alone: BTreeMap<(String, String), u64>,
 }
 
 /// A machine that couldn't take what it was given, waiting to be tried
@@ -257,6 +266,7 @@ impl Carrier {
         Ok(Self {
             on_disk: again.clone(),
             again,
+            alone: BTreeMap::new(),
         })
     }
 
@@ -319,6 +329,9 @@ impl Carrier {
         // lateness leaves agents running.
         let mut stops = stops;
         stops.sort_by_key(|(_, record)| !stands(record));
+        // A stop held back from one machine alone is let go once its
+        // minute is out.
+        self.alone.retain(|_, until| at < *until);
         let mut carried = Vec::new();
         for (name, record) in &stops {
             carried.extend(self.give_each(here, runs, name, record, &machines));
@@ -357,12 +370,26 @@ impl Carrier {
     }
 
     /// Whether `machine` couldn't take what it was given and is still
-    /// waiting out how long it waits for `gift` of `name`. Every gift
-    /// waits at least the minute after its last failure, so a machine
-    /// that failed in this look is given nothing more in it.
+    /// waiting out how long it waits for `gift` of `name`, or `name`
+    /// alone is held back from it. Every gift waits at least the minute
+    /// after its last failure, so a machine that failed in this look is
+    /// given nothing more in it.
     fn waits(&self, machine: &str, at: u64, gift: Gift, name: &str) -> bool {
         self.again_at(machine, gift, name)
             .is_some_and(|until| at < until)
+            || self
+                .alone
+                .get(&(machine.to_owned(), name.to_owned()))
+                .is_some_and(|until| at < *until)
+    }
+
+    /// Holds the stop kept under `name` back from `machine` alone for the
+    /// minute after `at`, leaving every other stop free to reach it.
+    fn hold_alone(&mut self, machine: &str, name: &str, at: u64) {
+        self.alone.insert(
+            (machine.to_owned(), name.to_owned()),
+            at.saturating_add(AGAIN_MS),
+        );
     }
 
     /// Notes whether `machine` took `gift` of the stop kept under `name`,
@@ -374,14 +401,16 @@ impl Carrier {
     /// stop it couldn't take leaves the wait as it was, since a stop is
     /// tried each minute and would double it sixty times an hour. One
     /// that took anything is in reach, so it waits on nothing, and one
-    /// that couldn't start here waits on nothing new. A stamp never moves
-    /// back, so a clock read earlier than the last can't cut a wait short.
+    /// that couldn't start here holds back only this stop from it, for
+    /// the minute. A stamp never moves back, so a clock read earlier than
+    /// the last can't cut a wait short.
     fn took(&mut self, machine: &str, at: u64, gift: Gift, name: &str, failed: Option<&Failed>) {
         let Some(failed) = failed else {
             self.again.remove(machine);
             return;
         };
         if failed.unsent {
+            self.hold_alone(machine, name, at);
             return;
         }
         let waiting = self.held(machine, at);
@@ -415,13 +444,14 @@ impl Carrier {
         waiting
     }
 
-    /// Holds each machine `carried` says took what it was given the
-    /// minute after `at`, when what each holds couldn't be noted: it is
-    /// given again once the minute is out, not at every look while the
-    /// state folder can't be written.
+    /// Holds the stop each machine `carried` says took back from it alone
+    /// the minute after `at`, when what each holds couldn't be noted: it
+    /// is given again once the minute is out, not at every look while the
+    /// state folder can't be written, and every other stop still reaches
+    /// it.
     fn hold_unnoted(&mut self, carried: &[Carried], at: u64) {
         for one in carried.iter().filter(|one| one.failed.is_none()) {
-            self.held(&one.machine, at);
+            self.hold_alone(&one.machine, &one.name, at);
         }
     }
 
