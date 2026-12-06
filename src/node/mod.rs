@@ -35276,9 +35276,6 @@ exec sleep 30 >/dev/null 2>&1
         let declared = fs::read(&declaration).expect("what skiff declares");
         fs::remove_file(&declaration).expect("it is taken away");
         fs::create_dir(&declaration).expect("a folder stands in its place");
-        let unread = ask(socket.clone(), take_of("wren", None))
-            .await
-            .expect_err("wren is asked nothing");
         // Our councils 000122 and 000124 (F3, F11, F13, F17, F19): it
         // says which file and why the read failed, in the words of
         // the read, and tells nobody to mend a file that may be whole
@@ -35291,8 +35288,8 @@ exec sleep 30 >/dev/null 2>&1
             no_worker_of_skiffs("wren").replacen("skiff declares itself a worker", &held, 1)
         };
         assert_eq!(
-            unread,
-            unread_as("Is a directory (os error 21)"),
+            ask(socket.clone(), take_of("wren", None)).await,
+            Err(unread_as("Is a directory (os error 21)")),
             "a declaration that can't be read holds, and says why it can't"
         );
         fs::remove_dir(&declaration).expect("the folder is taken away");
@@ -35324,12 +35321,9 @@ exec sleep 30 >/dev/null 2>&1
             "a machine that declares itself no worker asks as before"
         );
         fs::write(&declaration, "no declaration").expect("it is written");
-        let unread = ask(socket.clone(), take_of("wren", None))
-            .await
-            .expect_err("wren is asked nothing");
         assert_eq!(
-            unread,
-            unread_as("it stands, and a read of it gave no declaration"),
+            ask(socket.clone(), take_of("wren", None)).await,
+            Err(unread_as("it stands, and a read of it gave no declaration")),
             "a declaration in no shape this build reads holds, and isn't said to be unreadable"
         );
         fs::write(&declaration, declared).expect("what skiff declares is written again");
