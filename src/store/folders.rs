@@ -1424,7 +1424,14 @@ impl Folders {
     fn folder(&self, name: &str) -> io::Result<Folder> {
         self.asks_again();
         let root = Folder::open(&self.dir, &[])?;
-        let mut folder = root.folder(name)?;
+        let folder = root.folder(name)?;
+        self.opened_as(&root, folder, name)
+    }
+
+    /// `folder`, opened as `name` in the mesh's `root`, judged as
+    /// [`Self::folder`] says, for a caller that must tell a fault of
+    /// opening it from every other.
+    fn opened_as(&self, root: &Folder, mut folder: Folder, name: &str) -> io::Result<Folder> {
         if !(folder.own() && root.own()) {
             folder = self.closes(folder, name)?;
         }

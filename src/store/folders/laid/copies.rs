@@ -162,28 +162,46 @@ impl Folders {
     /// stands then ([`Self::first_closed`]). Of the messages that
     /// marker may be all that says other accounts' files were judged
     /// since ([`Self::others_first`]), so [`JUDGED`] is laid first
-    /// where it doesn't stand, and says so still. Nothing where no
-    /// marker stands; the fault where one can't be laid or taken
-    /// away.
-    pub(in crate::store::folders) fn untaken(&self, kind: &str) -> io::Result<()> {
+    /// where it doesn't stand, and says so still. The log says a
+    /// marker went. Nothing where no marker stands; the fault, in
+    /// its own words, where one can't be laid or taken away.
+    pub(in crate::store::folders) fn untaken(&self, kind: &str, what: &str) -> io::Result<()> {
         let stands = |mark: &str| std::fs::symlink_metadata(self.claims.join(mark)).is_ok();
         let mark = format!("{kind}.first-closed");
         if !stands(&mark) {
             return Ok(());
         }
+        let stays = |error: io::Error| {
+            let why = format!(
+                "the marker an end before left of a taking of the {what} folder \
+                 couldn't be taken away: {error}"
+            );
+            io::Error::new(error.kind(), why)
+        };
         if kind == "messages" && !stands(JUDGED) {
             let judged = json!({ "began": now(), "done": now() });
-            write_whole(&self.claims, JUDGED, &judged)?;
+            write_whole(&self.claims, JUDGED, &judged).map_err(stays)?;
         }
-        std::fs::remove_file(self.claims.join(mark))
+        std::fs::remove_file(self.claims.join(mark)).map_err(stays)?;
+        said!(
+            "the {what} folder is this node's account's alone to write in now, so \
+             the marker an end before left of a taking of it is taken away: its \
+             first closed opening takes what stands then"
+        );
+        Ok(())
     }
 
     /// Marks the folder of `kind`, which an answering end couldn't
-    /// open, as taken with nothing taken: no later opening takes
-    /// what stands there as it stands, and it is judged as any file
-    /// laid is.
-    pub(in crate::store::folders) fn taken_unopened(&self, kind: &str) -> io::Result<()> {
-        let done = json!({ "began": now(), "done": now() });
+    /// open for `why`, as taken with nothing taken, the marker
+    /// holding why beside the machine it happened on: no later
+    /// opening takes what stands there as it stands, and it is
+    /// judged as any file laid is.
+    pub(in crate::store::folders) fn taken_unopened(
+        &self,
+        kind: &str,
+        why: &io::Error,
+    ) -> io::Result<()> {
+        let done = json!({ "began": now(), "done": now(), "unopened": why.to_string() });
         write_whole(&self.claims, &format!("{kind}.first-closed"), &done)
     }
 

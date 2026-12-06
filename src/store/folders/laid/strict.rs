@@ -76,6 +76,21 @@ pub(in crate::store::folders) struct Strict {
     pub(super) off: Mutex<Option<Instant>>,
 }
 
+/// Whether `error`, of opening a closed folder in the mesh's own,
+/// says that what stands in its place can't be opened as one:
+/// nothing, a link or something else that is no folder, or a folder
+/// this account may not open. Each is what an account that may write
+/// the mesh's own folder can put there, and none passes by itself.
+/// Any other fault may.
+fn stands_unopenable(error: &io::Error) -> bool {
+    use rustix::io::Errno;
+    let said = error.raw_os_error().map(Errno::from_raw_os_error);
+    matches!(
+        said,
+        Some(Errno::NOTDIR | Errno::LOOP | Errno::NOENT | Errno::ACCESS)
+    )
+}
+
 impl Folders {
     /// Says that an answering end of this build has answered here, as
     /// the end of a link that came in does before it serves. What
@@ -139,7 +154,7 @@ impl Folders {
         let opened = rustix::fs::open(self.claims.join(LAYING), flags, Mode::from_raw_mode(0o600))
             .map_err(|error| named("opened", error.into()))?;
         let laying = std::fs::File::from(opened);
-        let found = laying.metadata()?;
+        let found = (laying.metadata()).map_err(|error| named("looked at", error))?;
         if !found.is_file() {
             let why = format!("{LAYING} is no plain file");
             return Err(io::Error::new(io::ErrorKind::InvalidData, why));
@@ -164,7 +179,7 @@ impl Folders {
                     );
                     return Err(io::Error::new(io::ErrorKind::WouldBlock, why));
                 }
-                Err(error) => return Err(error.into()),
+                Err(error) => return Err(named("locked", error.into())),
             }
         }
     }
@@ -177,46 +192,65 @@ impl Folders {
     /// an end before left of it goes ([`Self::untaken`]): where it
     /// is given to others later, its first closed opening takes
     /// what stands then, as on a machine no end marked, and this
-    /// end's own opening of it is one it hasn't made. A folder that
-    /// can't be opened is marked as taken with nothing taken, so no
-    /// store takes it after the mark and what stands there is
-    /// judged: a fault would hold the mark off for every folder
+    /// end's own opening of it is one it hasn't made. A folder
+    /// whose place holds what can't be opened as one
+    /// ([`stands_unopenable`]) is marked as taken with nothing
+    /// taken, so no store takes it after the mark and what stands
+    /// there is judged, what other accounts laid in the messages
+    /// too: a fault would hold the mark off for every folder
     /// wherever an account that may write the mesh's own folder
-    /// puts something unopenable in one's place. The fault where a
-    /// taking can't be marked, and where what other accounts laid
-    /// in the messages isn't marked as taken, since the account's
-    /// own waits with theirs ([`Self::others_first`]): the folders
+    /// puts a link or a folder of its own in one's place. The fault
+    /// where a folder can't be opened for any other cause, as where
+    /// the account's own copies can't be had, which may pass and
+    /// marks nothing; where a taking can't be marked or a marker
+    /// taken away; and where what other accounts laid in the
+    /// messages isn't marked as taken, since the account's own
+    /// waits with theirs ([`Self::others_first`]): the folders
     /// after it are opened by nobody yet.
     fn takes_again(&self) -> io::Result<()> {
         for (kind, what) in KINDS {
             // This opening is the end's to do, marked or not.
             self.opens_first(kind);
-            let taken = match self.folder(kind) {
-                Ok(closed) if !closed.closed() => {
-                    // Its first closed opening is still to come.
-                    let mut opened =
-                        (self.strict.opened.lock()).unwrap_or_else(PoisonError::into_inner);
-                    opened.remove(kind);
-                    self.untaken(kind)
-                }
-                Ok(_) if kind == "messages" && !self.others_judged() => Err(io::Error::other(
-                    "what other accounts laid there isn't marked as taken",
-                )),
-                Ok(closed) => self.taken_again(&closed, kind, what),
-                Err(error) => {
+            let unmarked = |error: io::Error| {
+                let why =
+                    format!("what stood in the {what} folder couldn't be marked as taken: {error}");
+                io::Error::new(error.kind(), why)
+            };
+            let unopened = |error: io::Error| {
+                let why = format!(
+                    "the {what} folder couldn't be opened, for a cause that may pass, \
+                     so nothing of it is marked and the next end tries again: {error}"
+                );
+                io::Error::new(error.kind(), why)
+            };
+            self.asks_again();
+            let root = Folder::open(&self.dir, &[]).map_err(unopened)?;
+            let closed = match root.folder(kind) {
+                Ok(folder) => self.opened_as(&root, folder, kind).map_err(unopened)?,
+                Err(error) if stands_unopenable(&error) => {
                     said!(
                         "the {what} folder couldn't be opened, so nothing in it is \
                          taken as it stood, and what stands there is judged from now \
                          as any file laid is: {error}"
                     );
-                    self.taken_unopened(kind)
+                    self.taken_unopened(kind, &error).map_err(unmarked)?;
+                    continue;
                 }
+                Err(error) => return Err(unopened(error)),
             };
-            taken.map_err(|error| {
-                let why =
-                    format!("what stood in the {what} folder couldn't be marked as taken: {error}");
-                io::Error::new(error.kind(), why)
-            })?;
+            if !closed.closed() {
+                // Its first closed opening is still to come.
+                let mut opened =
+                    (self.strict.opened.lock()).unwrap_or_else(PoisonError::into_inner);
+                opened.remove(kind);
+                drop(opened);
+                self.untaken(kind, what)?;
+            } else if kind == "messages" && !self.others_judged() {
+                let theirs = "what other accounts laid there isn't marked as taken";
+                return Err(unmarked(io::Error::other(theirs)));
+            } else {
+                self.taken_again(&closed, kind, what).map_err(unmarked)?;
+            }
         }
         Ok(())
     }

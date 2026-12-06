@@ -303,60 +303,63 @@ beside the claims locked, one end after another, and one that waited
 finds the mark laid. The lock is the account's alone to open, since an
 account that may open a file may hold its lock: it is made so, made so
 again where it stands looser, and opened without waiting and never
-through a link. An end waits for it no longer than is left of the
-twenty seconds it gives its node to settle the realm, which fit within
-what its dialler waits on a hello, and two seconds at most; past that
-it lays no mark and serves as it is, and holds the stricter rule from
-the opening that first sees another end's mark. The end that holds the
-lock takes whether or not a
-taking is marked: no mark stands, so an end before it took and laid
-none, or stopped part-way, and what the account wrote meanwhile was read
-as its own all along. It writes that taking's marker over and never
-takes it away. A folder that is the account's alone holds nothing to
-take and gets no marker, and one an end before left of it is taken
-away, `messages.first-judged` laid first where that marker alone said
-other accounts' files were judged: given to others later, its first
-closed opening takes what stands then, as on a machine no end marked.
-A folder the end can't open is marked as taken with nothing taken, and
-the log says so: what stands there is judged as any file laid is, so
-an account that may put something unopenable in a folder's place holds
-no mark off. The end lays the mark only where each closed folder is
-marked so. A file a taking couldn't read or keep, or a folder it
-couldn't list, is counted in the taking's line and judged from the
-mark on as any file laid is. Where a taking couldn't be marked, or
-what other accounts laid in `messages/` isn't marked as taken, the end
-lays none, the log says why, and the stricter close stays off until an
-end can. The mark is never
-taken away but by a machine that runs an older build again. Each of the
-account's
-processes looks for the mark as it opens a closed folder, until it sees
-it, and holds the stricter rule from that opening on, with no start.
-Until the mark stands, a file of the account's own that its group or any
-other account may write in place is read as its own where it bears its
-kind's mark, as before this rule, only what other accounts laid in
-`messages/` is taken as it stood, as below, and the log says at most
-hourly that the stricter close is off; it says once, in each process
-that held it off, when the rule comes on. The cause is an end from
-before: on a worker machine made before its image let the answering end
-follow what the node took, that end is the image's own build at every
-dial, whatever the node took. It runs as the node's account and writes
-each message and presence a far machine sends for its group to write,
-with no copy, and nothing in the folder tells such a file from one
-another account wrote in place: taken as another's, every line from a
-sender held elsewhere would be left unread there, and every presence
-would read as none. All else of this rule holds on such a machine:
-another account's file is judged as below, a copy is kept of each file
-the account writes, and its files are opened for it alone to write. So
-there an account that may write in the folder can still write a file of
-the node's account's in place where its mode lets it, as before this
-rule: that is open, and closes on each machine as an end of a build that
-keeps copies first answers it. A machine no link ever comes in to lays
-no mark, and stays so. The mark says only that an end of such a build
-has answered here: on a machine whose links are answered by builds of
-both kinds, as where one far machine's key names another program, what
-the end from before writes after the mark is left unread until an end
-that keeps copies is sent it, which from that far machine may be never.
-That is open too.
+through a link. An end waits for it no longer than is left of the twenty
+seconds it gives its node to settle the realm, which fit within what its
+dialler waits on a hello, and two seconds at most; past that it lays no
+mark and serves as it is, and holds the stricter rule from the opening
+that first sees another end's mark. The end that holds the lock takes
+whether or not a taking is marked: no mark stands, so an end before it
+took and laid none, or stopped part-way, and what the account wrote
+meanwhile was read as its own all along. It writes that taking's marker
+over and never takes it away. A folder that is the account's alone holds
+nothing to take and gets no marker, and one an end before left of it is
+taken away, which the log says, `messages.first-judged` laid first where
+that marker alone said other accounts' files were judged: given to
+others later, its first closed opening takes what stands then, as on a
+machine no end marked. A folder in whose place stands what the end can't
+open as one, a link or something else that is no folder, a folder it may
+not open, or nothing, is marked as taken with nothing taken, the marker
+holding why, and the log says so: what stands there after is judged as
+any file laid is, what other accounts laid in `messages/` before theirs
+were judged too, so an account that may put a link or a folder of its
+own in a folder's place holds no mark off. A folder that can't be opened
+for any other cause, as where the account's own copies can't be had, may
+be opened yet: the end marks nothing of it and lays no mark, and the
+next end tries again. The end lays the mark only where each closed
+folder is marked so. A file a taking couldn't read or keep, or a folder
+it couldn't list, is counted in the taking's line and judged from the
+mark on as any file laid is. Where a taking couldn't be marked, a marker
+couldn't be taken away, or what other accounts laid in `messages/` isn't
+marked as taken, the end lays none, the log says why, and the stricter
+close stays off until an end can. The mark is never taken away but by a
+machine that runs an older build again. Each of the account's processes
+looks for the mark as it opens a closed folder, until it sees it, and
+holds the stricter rule from that opening on, with no start. Until the
+mark stands, a file of the account's own that its group or any other
+account may write in place is read as its own where it bears its kind's
+mark, as before this rule, only what other accounts laid in `messages/`
+is taken as it stood, as below, and the log says at most hourly that the
+stricter close is off; it says once, in each process that held it off,
+when the rule comes on. The cause is an end from before: on a worker
+machine made before its image let the answering end follow what the node
+took, that end is the image's own build at every dial, whatever the node
+took. It runs as the node's account and writes each message and presence
+a far machine sends for its group to write, with no copy, and nothing in
+the folder tells such a file from one another account wrote in place:
+taken as another's, every line from a sender held elsewhere would be
+left unread there, and every presence would read as none. All else of
+this rule holds on such a machine: another account's file is judged as
+below, a copy is kept of each file the account writes, and its files are
+opened for it alone to write. So there an account that may write in the
+folder can still write a file of the node's account's in place where its
+mode lets it, as before this rule: that is open, and closes on each
+machine as an end of a build that keeps copies first answers it. A
+machine no link ever comes in to lays no mark, and stays so. The mark
+says only that an end of such a build has answered here: on a machine
+whose links are answered by builds of both kinds, as where one far
+machine's key names another program, what the end from before writes
+after the mark is left unread until an end that keeps copies is sent it,
+which from that far machine may be never. That is open too.
 
 An end from before can answer after the mark stands, as where a machine
 falls back to its image's build for a while. What it writes for a sender
