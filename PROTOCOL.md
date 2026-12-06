@@ -204,7 +204,10 @@ refused. Each file read as no holding is named once in the log by
 each store, the first sixty-four of them, and refuses the node
 nothing: what the node keeps under the name is written over it,
 and a session's word that it holds nothing takes it away, written
-over first where it is another account's.
+over first where it is another account's. A folder laid under a
+session's name is no file: no write takes its place, as in
+`presence/`, so that session's holding is not written while it
+stands, and what is read of it is its copy as last written, or none.
 
 What that leaves open stands until the allowance for an end from
 before this rule goes. An account that may write in `leases/` can
@@ -216,14 +219,18 @@ own name a holding the node's account wrote and has since let go:
 each reads as the node's word. An end from before this rule reads
 and writes `leases/` alone, so a holding it writes over or lets go
 under a name this account keeps a copy of reads here as the copy until
-this account's next word of the session. A session whose harness only
+this account's next word of the session. So does the copy of a
+session that ended while its node was down: it is read until this
+account next lets that session's holding go, and taking its file out
+of `leases/` no longer does. A session whose harness only
 writes its own file reads as holding none on such a machine from ten
 minutes after its node starts; and a hand's holding, which the hand's
 own process lays, is none there until its session says the hand's
 leases within its own list, so a hand's change leases cross no link
 from such a machine until then. Where the account's own folder can't
 be had, every session reads as holding none and no holding is written,
-the log saying so once, until it can. `messages/` is not closed so.
+until it can; the log says so once, as one of the sixty-four lines it
+says of that folder. `messages/` is not closed so.
 
 The mesh moves a message out of the top of `messages/` once it is six
 hours old, into `messages/<YYYY-MM-DD>/`, the UTC day its id says it
