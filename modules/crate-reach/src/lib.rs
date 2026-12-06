@@ -31,32 +31,39 @@ pub struct Crates {
 /// has, and each path it names.
 const ASKED: [&str; 4] = ["-e", r"^\[package\]", "-e", r#"path *= *""#];
 
-/// What git's search of every manifest at `commit` of the git tree
-/// `top` gave, or why git couldn't be run.
-fn searched(top: &Path, commit: &str) -> std::io::Result<Output> {
+/// What git's search of every manifest at `commit` gave, of the git
+/// tree the folder `within` is in, or why git couldn't be run. The
+/// whole tree is searched and each manifest named from its top,
+/// wherever in it `within` is: a search from that folder down names
+/// each manifest from there, so the crate there loses its name and
+/// every other goes unseen. Each manifest is read as text whatever
+/// bytes it holds, as git says of one it takes for binary only that
+/// it matched.
+fn searched(within: &Path, commit: &str) -> std::io::Result<Output> {
     Command::new("git")
         .arg("-C")
-        .arg(top)
-        .args(["grep", "-n"])
+        .arg(within)
+        .args(["grep", "-n", "--full-name", "--text"])
         .args(ASKED)
-        .args([commit, "--", "*Cargo.toml"])
+        .args([commit, "--", ":(top)*Cargo.toml"])
         .stdin(Stdio::null())
         .output()
 }
 
 impl Crates {
-    /// The crates at `commit` of the git tree `top`, or none when git
-    /// can't say.
+    /// The crates at `commit` of the git tree the folder `within` is
+    /// in, or none when git can't say.
     #[must_use]
-    pub fn at(top: &Path, commit: &str) -> Self {
-        searched(top, commit)
+    pub fn at(within: &Path, commit: &str) -> Self {
+        searched(within, commit)
             .map(|grep| Self::of(&String::from_utf8_lossy(&grep.stdout)))
             .unwrap_or_default()
     }
 
-    /// The crates at `commit` of the git tree `top`, for a reader that
-    /// must not take a tree git couldn't read for one with no crates:
-    /// the train keeps a merge on main by what these say stands apart.
+    /// The crates at `commit` of the git tree the folder `within` is
+    /// in, for a reader that must not take a tree git couldn't read
+    /// for one with no crates: the train keeps a merge on main by
+    /// what these say stands apart.
     ///
     /// # Errors
     ///
@@ -65,8 +72,8 @@ impl Crates {
     /// and no word of complaint. A manifest git couldn't read ends
     /// the search 1 too, as no match does, and only its complaint
     /// tells the two apart.
-    pub fn read(top: &Path, commit: &str) -> Result<Self, String> {
-        let grep = searched(top, commit).map_err(|error| {
+    pub fn read(within: &Path, commit: &str) -> Result<Self, String> {
+        let grep = searched(within, commit).map_err(|error| {
             format!("git couldn't be run to read the crates at {commit}: {error}")
         })?;
         Self::answered(commit, grep.status.code(), &grep.stdout, &grep.stderr)
