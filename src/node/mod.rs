@@ -17497,6 +17497,9 @@ mod tests {
     /// five seconds failed a dial and a start on a Mac building its system
     /// beside the tests, so it's the link tests' thirty.
     const PATIENCE: Duration = Duration::from_secs(30);
+    // A test that waits for a start to have its session judged again is
+    // passed by the node's own minute where its patience outlasts one.
+    const _: () = assert!(PATIENCE.as_secs() < LEAVING_EVERY.as_secs());
 
     #[test]
     fn logs_that_cant_be_read_continue_nothing_and_say_so_once() {
@@ -30598,6 +30601,100 @@ esac
             record.get("made_by"),
             Some(&json!({"cell": "7WRKR1"})),
             "and who its start said asked for it: {record}"
+        );
+    }
+
+    // The council on the record's maker (6 December 2026): a start
+    // relayed here as the person's kept its book's line and asked for
+    // no judgement, so a session whose presence was judged before its
+    // holder answered went without the title, the owner and the maker
+    // its line names until the node's next minute, or until another
+    // session moved. Its holder is given ten seconds to answer, so all
+    // that is done before the gate is little and waits on nothing slow.
+    // The wait for its title must end before that minute does, or the
+    // minute's own judgement would pass this with no start asking for
+    // one: the tests' patience is held under the minute at build.
+    #[tokio::test]
+    async fn a_session_judged_before_its_relayed_start_landed_is_judged_again_once_booked() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let mut given = given_beside(&socket, None, None);
+        let (held, gate) = (given.held.clone(), dir.path().join("gate"));
+        // A holder that keeps its hold's record and socket at once, and
+        // says it holds only once the gate is there.
+        let script = r#"#!/bin/sh
+while [ $# -gt 1 ] && [ "$1" != --id ]; do shift; done
+printf '{"id":"%s","command":["pi"],"folder":"/","holder":HOLDER,"pid":5151,"since":"2026-12-04T06:00:00Z"}' "$2" > HELD/."$2".json.tmp
+mv HELD/."$2".json.tmp HELD/"$2".json
+: > HELD/"$2".sock
+n=0
+while [ ! -e GATE ] && [ "$n" -lt 2000 ]; do sleep 0.01; n=$((n + 1)); done
+[ -e GATE ] || exit 1
+echo held
+exec sleep 30 >/dev/null 2>&1
+"#;
+        let holder = dir.path().join("slow-holder");
+        crate::stand_in::program(
+            &holder,
+            &script
+                .replace("HOLDER", &std::process::id().to_string())
+                .replace("HELD", &held.display().to_string())
+                .replace("GATE", &gate.display().to_string()),
+        );
+        given.starter = Some(Starter {
+            program: holder,
+            scope: start::Scope::None,
+            kit: None,
+            worker_socket: None,
+        });
+        let store = Memory::default();
+        let (_stop, _node) = alone_with(&store, &socket, given);
+        let start: Start = serde_json::from_value(json!({
+            "work": {}, "command": ["pi"], "title": "Draws the lane",
+            "made_by": {"cell": "OAR002"},
+        }))
+        .expect("a start with a title and a maker");
+        let relayed = Request::Relayed {
+            from: "tern".to_owned(),
+            proven: true,
+            start,
+        };
+        let asking = tokio::spawn(ask(socket.clone(), relayed));
+        // Nothing tells a test when a holder has written its record, so
+        // it looks again every few milliseconds until its socket stands,
+        // which the holder makes last and a hold is judged held by.
+        let recorded = || {
+            let mut records = fs::read_dir(&held).into_iter().flatten().flatten();
+            records.any(|entry| entry.path().extension().is_some_and(|kind| kind == "sock"))
+        };
+        tokio::time::timeout(PATIENCE, async {
+            while !recorded() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("the holder keeps its record and its socket");
+        let presence = json!({
+            "session": "0e50", "addresses": ["SAK9FZ"],
+            "at": "2026-12-04T06:00:00Z", "owner": {"pid": 5151},
+        });
+        store.start_here("0e50", presence, true);
+        let before = listed_as(socket.clone(), "0e50", |one| one.held.is_some()).await;
+        assert_eq!(before.title, None, "no line is kept of it yet: {before:?}");
+
+        fs::write(&gate, "").expect("the start may land");
+        let landed = held_by(&asking.await.expect("the start is answered"));
+        assert_eq!(
+            before.held.as_deref(),
+            Some(landed.as_str()),
+            "the one hold"
+        );
+        let after = listed_as(socket, "0e50", |one| one.title.is_some()).await;
+        assert_eq!(after.title.as_deref(), Some("Draws the lane"), "{after:?}");
+        assert_eq!(
+            json_of(&after.made_by),
+            json!({"cell": "OAR002"}),
+            "and its maker, as the line names it: {after:?}"
         );
     }
 
