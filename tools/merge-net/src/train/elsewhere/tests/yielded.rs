@@ -185,9 +185,13 @@ fn a_train_that_yielded_asks_of_each_rider_again_before_its_next_cut_and_once() 
          asked {:?}, cut {cut:?}",
         asks.borrow()
     );
+    let record = fs::read_to_string(folder(&state).join("landed.jsonl")).unwrap_or_default();
     assert!(
-        why.contains(finding) && why.contains("waited on a run said in another checkout"),
-        "a rider held as its train asked again didn't fall told why: {why:?}"
+        why.contains(finding)
+            && why.contains("waited on a run said in another checkout")
+            && record.contains("\"pulls\":[1]"),
+        "a rider held as its train asked again didn't fall told why, its pull request \
+         kept though its cut left it out: {why:?}, kept {record}"
     );
     let turn = turn_of(&[&second]);
     let cut = cut_for_a_run(&state, &git, &turn, &mut started_again, &mut splitting);

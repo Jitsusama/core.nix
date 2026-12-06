@@ -217,7 +217,8 @@ fn a_rider_that_boards_after_its_train_yielded_is_asked_nothing() {
 // What a train kept of a yield outlived it: a ride that ended with
 // nobody aboard left the file, and the next change to board was
 // told its train waited on a run it never yielded to. A ride that
-// ends so forgets the yield, and that it owed anyone an ask.
+// ends so forgets the yield, and that it owed anyone an ask. One
+// that rides on, as a rider is aboard, forgets neither.
 #[test]
 fn a_ride_that_ends_with_nobody_aboard_forgets_what_its_train_yielded_to() {
     let (remote, state, riders) = cloned_with_riders("elsewhere-asks-ended");
@@ -233,17 +234,112 @@ fn a_ride_that_ends_with_nobody_aboard_forgets_what_its_train_yielded_to() {
         matches!(yielded, Ok(None)) && kept.iter().all(|file| file.exists()),
         "the case's train kept nothing of its yield: {yielded:?}"
     );
-    // Each rider leaves, as one whose asker takes it off does.
-    for rider in &riders {
-        let file = folder(&state).join("riders").join(format!("{rider}.json"));
-        fs::remove_file(file).unwrap();
-    }
-    let ridden = ride_out(&state, || Ok(ExitCode::SUCCESS), &git);
+    // The first ride ends with both aboard, so the train rides on, and
+    // as the second begins each leaves, as one its asker takes off does.
+    let (begun, stood) = (Cell::new(0), Cell::new(false));
+    let ride = || {
+        if begun.replace(begun.get() + 1) == 1 {
+            stood.set(kept.iter().all(|file| file.exists()));
+            for rider in &riders {
+                let file = folder(&state).join("riders").join(format!("{rider}.json"));
+                fs::remove_file(file).unwrap();
+            }
+        }
+        Ok(ExitCode::SUCCESS)
+    };
+    let ridden = ride_out(&state, ride, &git);
     assert!(
-        ridden.is_ok() && !kept.iter().any(|file| file.exists()),
+        ridden.is_ok() && begun.get() == 2 && stood.get(),
+        "a ride that ended with riders aboard forgot what its train kept of a yield, or \
+         the case's train didn't ride on: {ridden:?}, {} rides",
+        begun.get()
+    );
+    assert!(
+        !kept.iter().any(|file| file.exists()),
         "a ride that ended with nobody aboard left what its train had kept of a yield: \
-         {ridden:?}, {:?}",
+         {:?}",
         kept.iter().filter(|file| file.exists()).collect::<Vec<_>>()
+    );
+    for folder in [&remote, &state] {
+        fs::remove_dir_all(folder).unwrap();
+    }
+}
+
+// A listing that fails says nothing of the run the train yielded
+// to, so its riders stay told of it. Once that has lasted as long
+// as candidates may go untaken the riders the turn knows fall, told
+// why, and the train waits on that run no more: one left aboard is
+// told of it no longer.
+#[test]
+fn a_fall_for_a_remote_that_cant_be_read_forgets_the_run_the_train_yielded_to() {
+    let (remote, state, [head, _]) = cloned_with_riders("elsewhere-asks-fall");
+    let other = another_runs(&remote);
+    let clock = Cell::new(NOW);
+    let (now, pause) = (|| clock.get(), |_: Duration| ());
+    let asked = RefCell::new(Vec::new());
+    let takes = asking(&state, &asked, |_| false);
+    let unread = asking(&state, &asked, |arguments| arguments[0] == "ls-remote");
+    let (turn, mut splitting) = (turn_of(&[&head]), Splitting::default());
+    let mut unsaid = Unsaid::by(&now, &pause, &yielded::clear);
+    let yielded = cut_for_a_run(&state, &takes, &turn, &mut unsaid, &mut splitting);
+    let first = cut_for_a_run(&state, &unread, &turn, &mut unsaid, &mut splitting);
+    let told = waits_on(&state, NOW).unwrap_or_default();
+    assert!(
+        matches!(yielded, Ok(None)) && matches!(first, Ok(None)) && told.contains(&other),
+        "a listing that failed once ended what a rider is told of the run its train \
+         yielded to: {yielded:?}, {first:?}, {told:?}"
+    );
+    clock.set(NOW + UNTAKEN_FOR);
+    let last = cut_for_a_run(&state, &unread, &turn, &mut unsaid, &mut splitting);
+    assert!(
+        matches!(last, Ok(None))
+            && fell(&state, &head).is_some()
+            && waits_on(&state, NOW).is_none()
+            && !yields_file(&state).exists(),
+        "riders that fell as their train couldn't read the remote left it telling of \
+         the run it had yielded to: {last:?}, fell as {:?}, told {:?}",
+        fell(&state, &head),
+        waits_on(&state, NOW)
+    );
+    for folder in [&remote, &state] {
+        fs::remove_dir_all(folder).unwrap();
+    }
+}
+
+// A train that can't write in its folder as it yields keeps neither
+// file, and reads no rider as owed an ask. It knows itself which it
+// owes, so it still asks of each before its cut.
+#[test]
+fn a_train_that_cant_keep_which_riders_it_owes_an_ask_still_asks_of_them_itself() {
+    use std::os::unix::fs::PermissionsExt;
+    let (remote, state, [head, _]) = cloned_with_riders("elsewhere-asks-unkept");
+    let (turn, mut splitting) = (turn_of(&[&head]), Splitting::default());
+    let (asks, asked) = (RefCell::new(Vec::new()), RefCell::new(Vec::new()));
+    let git = asking(&state, &asked, |_| false);
+    let again = |rider: &Merging| {
+        asks.borrow_mut().push(rider.head.clone());
+        None
+    };
+    let (now, pause) = (|| NOW, |_: Duration| ());
+    let other = another_runs(&remote);
+    let mut unsaid = Unsaid::by(&now, &pause, &again);
+    let train = folder(&state);
+    fs::set_permissions(&train, fs::Permissions::from_mode(0o555)).unwrap();
+    let yielded = cut_for_a_run(&state, &git, &turn, &mut unsaid, &mut splitting);
+    fs::set_permissions(&train, fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(
+        matches!(yielded, Ok(None)) && !owed_file(&state).exists() && asks.borrow().is_empty(),
+        "the case's train kept which riders it owes an ask in a folder it can't write \
+         in, or didn't yield: {yielded:?}, {:?}",
+        owed_kept(&state)
+    );
+    git_in(&remote, &["update-ref", "-d", &other]).unwrap();
+    let cut = cut_for_a_run(&state, &git, &turn, &mut unsaid, &mut splitting);
+    assert!(
+        merged_by(&cut).iter().eq([&head]) && asks.borrow().iter().eq([&head]),
+        "a train that couldn't keep which riders it owes an ask cut one unasked: asked \
+         {:?}, cut {cut:?}",
+        asks.borrow()
     );
     for folder in [&remote, &state] {
         fs::remove_dir_all(folder).unwrap();

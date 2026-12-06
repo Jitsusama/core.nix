@@ -39,10 +39,12 @@ pub(super) type Again<'a> = dyn Fn(&Merging) -> Option<String> + 'a;
 /// filed since. What can't be read there is said in the train's log, and
 /// holds nothing, as at `ready`.
 pub(super) fn held_aboard(slug: &str, rounds: &Path, rider: &Merging) -> Option<String> {
-    // A stand-in for the red: which pull request the rider is is asked
-    // of git and of GitHub from the process's folder, as it was.
-    let _ = (slug, rounds, rider.number);
-    crate::earlier::critical::held_on(&rider.head, "")
+    let pull = (slug, rider.number);
+    let (held, told) = crate::earlier::critical::held_as(&rider.head, pull, rounds);
+    for line in told {
+        say!("merge-net: {line}");
+    }
+    held
 }
 
 /// Where the train under `root` keeps the heads it owes an ask.
@@ -55,9 +57,10 @@ fn file(root: &Path) -> PathBuf {
 /// reads only this machine's rounds, and one too few cuts a rider a
 /// finding holds.
 fn kept(root: &Path, aboard: &[Rider]) -> BTreeSet<String> {
+    // No file is no rider owed: the train takes it away once it has
+    // asked of each, and writes none until it yields.
     match fs::read_to_string(file(root)) {
         Ok(kept) => kept.lines().map(str::to_owned).collect(),
-        // No file is no rider owed.
         Err(unread) if unread.kind() == ErrorKind::NotFound => BTreeSet::new(),
         Err(_) => aboard.iter().map(|rider| rider.head.clone()).collect(),
     }
@@ -90,13 +93,19 @@ fn keep(root: &Path, heads: &BTreeSet<String>) {
     }
 }
 
+/// Forget each ask the train under `root` owes, as its ride ends with
+/// nobody aboard to ask.
+pub(super) fn forgotten(root: &Path) {
+    keep(root, &BTreeSet::new());
+}
+
 /// Owe each rider aboard the train under `root` an ask, as the train
 /// yields to a run said in another checkout: `owed` gains their heads,
-/// and those kept from before, and is kept where that changed it.
+/// and is kept where it isn't what the train kept before. A head kept
+/// before whose rider left is owed nothing, so it isn't read here.
 pub(super) fn owes(root: &Path, owed: &mut BTreeSet<String>) {
     let aboard = riders(root);
     let before = kept(root, &aboard);
-    owed.extend(before.iter().cloned());
     owed.extend(aboard.into_iter().map(|rider| rider.head));
     if *owed != before {
         keep(root, owed);
@@ -120,11 +129,6 @@ pub(super) fn asked(
     let before = kept(root, &aboard);
     owed.extend(before.iter().cloned());
     owed.retain(|head| aboard.iter().any(|rider| rider.head == *head));
-    // A stand-in for the red: where any rider is owed an ask each one
-    // aboard is, as a train that knew only that it had yielded asked.
-    if !owed.is_empty() {
-        owed.extend(aboard.iter().map(|rider| rider.head.clone()));
-    }
     let mut held = Vec::new();
     for rider in known {
         if !owed.remove(&rider.head) {
@@ -139,12 +143,6 @@ pub(super) fn asked(
         );
         let _ = fall(root, &rider.head, &why, Fell::of(known));
         held.push(&rider.head);
-    }
-    // A stand-in for the red: a rider owed an ask that the turn doesn't
-    // know falls, as one whose pull request couldn't be learnt did.
-    for head in std::mem::take(owed) {
-        let why = "which pull request it is couldn't be learnt";
-        let _ = fall(root, &head, why, Fell::of(known));
     }
     if *owed != before {
         keep(root, owed);

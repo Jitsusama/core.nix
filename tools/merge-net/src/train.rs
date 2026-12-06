@@ -727,6 +727,11 @@ fn ride_out(
         right_of_way::run_ends(root);
         way_by(root, &Ended::Otherwise, git);
         let left = riders(root).len();
+        if left == 0 {
+            // Nobody is left to tell of a yield, or to ask before a cut.
+            elsewhere::yields_no_more(root);
+            owed::forgotten(root);
+        }
         if ridden.is_ok() && left > 0 {
             say!("merge-net: a change boarded as the ride ended, so the train rides on");
             continue;
@@ -1226,8 +1231,7 @@ enum OnMain {
 /// as one begun `now`, for every other checkout (`elsewhere`), and a
 /// train that can't say so cuts nothing. One that can cuts those of
 /// them `asked` leaves, which asks of each rider owed an ask and
-/// lets one held fall (`owed::asked`). What the train kept of a
-/// yield for its riders is forgotten here, as it cuts.
+/// lets one held fall (`owed::asked`).
 fn cut_on_main(
     root: &Path,
     git: &dyn Fn(&[&str]) -> Result<String, String>,
@@ -1242,7 +1246,6 @@ fn cut_on_main(
         Ok(elsewhere::Said::Yields(why)) => return Ok(OnMain::Yields(why)),
         Err(why) => return Ok(OnMain::Unsaid(why)),
     }
-    elsewhere::yields_no_more(root);
     let mergings = &asked(mergings);
     let done = cut(git, &base, mergings)?;
     fall_conflicting(root, git, mergings, &done.conflicted, &base);
