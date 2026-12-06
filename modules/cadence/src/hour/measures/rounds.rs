@@ -47,6 +47,16 @@ pub const TARGET: f64 = 3.0;
 /// nothing, before the change it names.
 pub const FRUITLESS: &str = "rounds-past-five-fixed-nothing:";
 
+/// The fewest of the day's merges, one in this many, that must have a
+/// review record for their median to be judged: on 6 December two of
+/// 213 had one, once councils ran on machines whose records never came
+/// here, and the median of those two asked the orchestrator about rounds
+/// no change had taken (WCJQSG).
+const ONE_IN: usize = 10;
+
+/// What the median says when too few merges have a record to judge by.
+const TOO_FEW: &str = ", too few with a record to judge the day by";
+
 /// What the median says when this machine's record of rounds, or of
 /// fixes, couldn't be read, so it can't tell which merges' rounds past
 /// five caught nothing. A record with no round in the day is read, quiet.
@@ -67,15 +77,28 @@ pub fn read_whole(median: &Measure) -> bool {
 }
 
 /// What the median says it read: how many merges had a review record,
-/// then which records it couldn't read, each `true` when it could.
-fn read_said(unrecorded: usize, runs: bool, fixes: bool, mirrors: bool) -> String {
+/// then which records it couldn't read, each `true` when it could. And
+/// whether so few of the day's merges had a record, `recorded` beside
+/// `unrecorded`, that their median isn't judged (see `ONE_IN`), which
+/// it says last.
+fn read_said(
+    recorded: usize,
+    unrecorded: usize,
+    runs: bool,
+    fixes: bool,
+    mirrors: bool,
+) -> (String, bool) {
     let mut read = format!(" with a review record, {unrecorded} with none");
     for (whole, no) in [(runs, NO_RUNS), (fixes, NO_FIXES), (mirrors, NO_MIRROR)] {
         if !whole {
             read = format!("{read}, {no}");
         }
     }
-    read
+    let few = recorded * ONE_IN < recorded + unrecorded;
+    if few {
+        read.push_str(TOO_FEW);
+    }
+    (read, few)
 }
 
 /// The rounds one machine's records hold, each the text of one file, and
@@ -487,7 +510,10 @@ impl Late {
 /// trouble says it couldn't be read, or that names no change, here or
 /// mirrored, is said on the median whatever the others hold, and while
 /// one is, nothing is filed; one with no round in the day is read, and
-/// quiet.
+/// quiet. While fewer than one in `ONE_IN` of the day's merges has a
+/// record, the median is unjudged and says so: it is the median of the
+/// few the matching saw, not of the day. A merge's own line is still
+/// filed, since its rounds are its own.
 #[must_use]
 pub fn rounds(
     mains: &[Main],
@@ -570,7 +596,13 @@ pub fn rounds(
     // as one that isn't, since its rounds would be left out unsaid.
     let local_read = records.trouble.is_empty() && here.len() == records.runs.len();
     let mirrors_read = mirrored.trouble.is_empty() && there.len() == mirrored.runs.len();
-    let read = read_said(unrecorded, local_read, fixes_read, mirrors_read);
+    let (read, few) = read_said(
+        figures.len(),
+        unrecorded,
+        local_read,
+        fixes_read,
+        mirrors_read,
+    );
     let median = Measure {
         key: KEY.to_owned(),
         class: Class::Ship,
@@ -579,7 +611,7 @@ pub fn rounds(
             figures.len()
         ),
         now: median(&figures),
-        target: Some(TARGET),
+        target: (!few).then_some(TARGET),
         owner: owner.to_owned(),
         behind: each.iter().map(|late| late.line(fixes_read)).collect(),
     };
@@ -979,19 +1011,81 @@ mod tests {
         assert!(
             all[0].says.ends_with(
                 "of 0 with a review record, 1 with none, this machine's review \
-                 records unread"
+                 records unread, too few with a record to judge the day by"
             ) && !read_whole(&all[0]),
             "{}",
             all[0].says
         );
         let all = rounds(&mains, &quiet, &quiet, &quiet, BTreeMap::new, NOW, "ORCH");
         assert!(
-            all[0]
-                .says
-                .ends_with("of 0 with a review record, 1 with none")
-                && read_whole(&all[0]),
+            all[0].says.ends_with(
+                "of 0 with a review record, 1 with none, too few with a record to judge the \
+                 day by"
+            ) && read_whole(&all[0]),
             "a day with no round here or in a mirror read as unread: {}",
             all[0].says
+        );
+    }
+
+    /// The median of the few merges the matching saw says nothing of a
+    /// day whose others have no record, so it is judged only once one in
+    /// ten has one; a day nothing merged in is judged, and quiet.
+    #[test]
+    fn a_day_with_a_record_for_under_a_tenth_of_its_merges_is_unjudged() {
+        let recorded = |n: usize| {
+            record(
+                "github",
+                CORE,
+                &n.to_string(),
+                &format!("change-{n}"),
+                &[
+                    started(&format!("a-{n}"), 600),
+                    started(&format!("b-{n}"), 500),
+                    started(&format!("c-{n}"), 400),
+                    started(&format!("d-{n}"), 300),
+                ],
+            )
+        };
+        let day = |merges: usize, with_record: usize| {
+            let log: String = (0..merges)
+                .map(|n| {
+                    let at = NOW - 60;
+                    format!("aaaa{n} {at} Merge pull request #{n} from Jitsusama/change-{n}\n")
+                })
+                .collect();
+            let mains = [Main {
+                repo: CORE,
+                log: &log,
+                moved: &|_, _| None,
+            }];
+            let records: Vec<String> = (0..with_record).map(recorded).collect();
+            let (records, quiet) = (kept(&records), Records::default());
+            let mut all = rounds(&mains, &records, &quiet, &quiet, BTreeMap::new, NOW, "O");
+            assert_eq!(all.len(), 1, "a merge within five rounds was filed");
+            all.remove(0)
+        };
+        let (few, enough, none) = (day(21, 2), day(20, 2), day(0, 0));
+        assert_eq!(
+            (few.target, few.past(), few.says.ends_with(TOO_FEW)),
+            (None, None, true),
+            "two of twenty-one merges with a record, at four rounds each, were judged: {}",
+            few.says
+        );
+        assert_eq!(
+            (
+                enough.target,
+                enough.past().is_some(),
+                enough.says.contains(TOO_FEW)
+            ),
+            (Some(TARGET), true, false),
+            "two of twenty with a record weren't judged by their four rounds: {}",
+            enough.says
+        );
+        assert_eq!(
+            (none.target, none.says.contains(TOO_FEW)),
+            (Some(TARGET), false),
+            "a day nothing merged in was said too few to judge: {}",
+            none.says
         );
     }
 
