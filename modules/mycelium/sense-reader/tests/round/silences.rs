@@ -204,6 +204,9 @@ fn the_words_of_no_answer_count_only_after_the_socket_and_from_a_plain_failure()
         // something else, whatever it had written.
         "64 mycelium: no node answers at /run/work.sock: refused",
         "70 mycelium: the node at /run/work.sock didn't answer within 4s",
+        // A socket is read up to its first space, so one whose path
+        // holds a space is read as said of something else.
+        "1 mycelium: the node at /run/my node/work.sock hung up unanswered: reset",
     ] {
         let machine = told_every(60);
         fs::write(machine.at("fails-wants-work"), other).expect("how mycelium fails");
@@ -460,7 +463,10 @@ fn a_count_that_cant_be_read_is_put_right_though_every_node_answers() {
 
 #[test]
 fn a_silence_that_cant_be_kept_is_given_no_time() {
-    let machine = told_every(60);
+    let mut machine = told_every(60);
+    // The round runs a second, so its end would hold a count had
+    // its start handed it one, and would say so where it couldn't.
+    machine.ran = Duration::from_secs(1);
     fs::create_dir(machine.at("state/silent.json.new")).expect("a folder where the draft goes");
 
     for now in [1000, 1060] {

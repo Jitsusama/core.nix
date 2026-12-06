@@ -219,22 +219,30 @@ mod tests {
         silent.met("work", 1060);
         let as_met = silent.clone();
         assert!(
-            !silent.until(1060, 1060) && !silent.until(1060, 1000),
-            "a round that ended as it began, or before by a clock set back, moves none on"
+            !silent.until(1060, 1060),
+            "a round that ended as it began moves none on"
         );
-        assert_eq!(silent, as_met, "and leaves each as it was met");
+        assert!(
+            !silent.until(1060, 1000),
+            "nor does an end said before its start, which no round's is"
+        );
+        assert_eq!(silent, as_met, "and each leaves all as it was met");
 
         assert!(
             silent.until(1060, 1090),
             "a round that ran moves on what it met"
         );
 
-        silent.turn(1361, 60);
+        // Rounds 60 s apart let go what was last met more than 360 s
+        // ago: 1421 is 331 s past 1090, 361 s past 1060 and 421 s
+        // past 1000.
+        silent.turn(1421, 60);
         assert_eq!(
-            (silent.met("home", 1361), silent.met("work", 1361)),
-            (0, 301),
-            "the one it met is held as met at its end, at 1090, and the one an earlier \
-             round met stays as last met at 1000, so it is let go 361 s on"
+            (silent.met("home", 1421), silent.met("work", 1421)),
+            (0, 361),
+            "the one it met is held as met at its end, at 1090 and not at 1060, so it \
+             stands, silent since 1060; the one an earlier round met stays as last met \
+             at 1000, so it is let go and met anew"
         );
     }
 
