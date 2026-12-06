@@ -37,6 +37,7 @@
 //! was read by a round of ours, which the repo's own merge gate keeps,
 //! not this one.
 
+use std::env;
 use std::path::Path;
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -131,12 +132,31 @@ impl Asks for Live {
     }
 
     fn prefetched(&self, repo: &str, rev: &str, within: Duration) -> Result<Value, String> {
-        let mut nix = Command::new("timeout");
-        nix.arg(seconds(within))
-            .args(["nix", "flake", "prefetch", "--json"])
-            .arg(format!("github:{repo}/{rev}"));
-        json(&answer(nix)?)
+        let said = with_its_own_cache(&env::temp_dir(), |cache| {
+            answer(prefetch(repo, rev, within, cache))
+        })?;
+        json(&said)
     }
+}
+
+/// Nix asked to prefetch `rev` of `repo` `within`, as it was asked
+/// before its cache was told apart.
+fn prefetch(repo: &str, rev: &str, within: Duration, cache: &Path) -> Command {
+    // A stand-in that gives Nix no cache, so it answers from the user's.
+    let _ = cache;
+    let mut nix = Command::new("timeout");
+    nix.arg(seconds(within))
+        .args(["nix", "flake", "prefetch", "--json"])
+        .arg(format!("github:{repo}/{rev}"));
+    nix
+}
+
+/// What `ask` says, a stand-in that makes no folder for it.
+fn with_its_own_cache(
+    parent: &Path,
+    ask: impl FnOnce(&Path) -> Result<String, String>,
+) -> Result<String, String> {
+    ask(parent)
 }
 
 /// `within` as `timeout` takes it, in whole seconds, at least one.
