@@ -184,7 +184,8 @@ fn out_of_reach(linked: Option<&crate::facts::Machine>) -> bool {
     linked.is_some_and(|one| one.state != crate::facts::Readiness::Ready && one.heard.is_unheard())
 }
 
-/// Gives machine `to` a seat on `quest` ([`Places::give_a_seat`]) for
+/// Gives machine `to` a seat on `quest`, marked as the carry's own
+/// ([`Places::seat_for_a_carry`]), for
 /// a carry of it this node is about to ask `from`'s node to make,
 /// where `to` is one this node's links serve as a worker
 /// ([`ground::kept_as_lent`]) or a room it names for agents, whose
@@ -197,13 +198,16 @@ fn out_of_reach(linked: Option<&crate::facts::Machine>) -> bool {
 /// nothing. A worker this node reads as taking no carries is seated
 /// all the same, since whether it takes one is `from`'s node's to
 /// judge, by its own word of it. A seat or a gift to write that
-/// stands is left as it is; a gift to read becomes the seat, which
-/// the log says with how it is taken back. Nothing here shares the quest
+/// stands is left as it is; a gift to read becomes the seat, marked
+/// as the person's own as the gift was ([`Places::give_a_seat`]),
+/// which the log says with how it is taken back. Nothing here shares the quest
 /// with this machine's links again, so a sharing the person stopped
 /// stays stopped. Answers whether it gave the seat where `to` was
 /// given nothing of the quest, since only such a seat is taken back
 /// where the carry lands nowhere ([`seat_after`]); any other stands
-/// whatever the carry comes to.
+/// whatever the carry comes to, and so does the carry's own once a
+/// person gives `to` the quest by any word, which rewrites its mark
+/// ([`Places::seated_for_a_carry`]).
 /// No seat is given on a quest no worker's link is served, or one
 /// whose handover here can't be told free of secrets ([`seatable`]):
 /// the carry is asked all the same, and the log says why and that
@@ -269,7 +273,15 @@ pub fn seat_for_asked(
     } else {
         Ok(())
     };
-    let seated = marked.and_then(|()| shares.give_a_seat(to, quest));
+    // A gift to read is the person's, so the seat it becomes is too;
+    // one given where nothing stood is the carry's, and marked so.
+    let seated = marked.and_then(|()| {
+        if read {
+            shares.give_a_seat(to, quest)
+        } else {
+            shares.seat_for_a_carry(to, quest)
+        }
+    });
     drop(held);
     seated.map_err(|error| {
         format!(
@@ -346,17 +358,27 @@ pub enum Owed {
 /// to it; left where one may have, since taking it back would leave
 /// what that session writes of the quest's record there; and left to
 /// another ask of the carry that is still out. The mark is read again
-/// before it is taken back, minutes after it was made: one given anew
-/// since, as a person's gift to write is, is no seat of this carry's
-/// and is left. Nothing holds the mark between that look and the
-/// taking, so a gift made in that moment goes. Says which in the log,
-/// and answers it for the person, with how the seat is taken back by
-/// hand where it stands.
+/// first, minutes after it was made, whatever is owed: only one that
+/// still reads as the carry's own ([`Places::seated_for_a_carry`]) is
+/// this carry's to speak of. One a person gave anew since, by hand,
+/// to write, to read or by sharing the quest with `to` again, is
+/// theirs and is left, and the answer says only that, naming no way
+/// to take back what they gave. Nothing holds the mark between that
+/// look and the taking, so a gift made in that moment goes. Says
+/// which in the log, and answers it for the person, with how the
+/// seat is taken back by hand where the carry's own stands.
 #[must_use]
 pub fn seat_after(shares: &Places, (quest, from): (&str, &str), to: &str, owed: Owed) -> String {
     let by_hand = format!("`mycelium unshare {quest} --from {to}`");
     let seat = format!("{to}'s seat on {quest}, given for this carry,");
     let said = match owed {
+        _ if !shares.seated_for_a_carry(to, quest) => {
+            if shares.given(to, quest) {
+                format!("{seat} was given anew since, so it is left")
+            } else {
+                format!("{seat} stands no more, so there is none to take away")
+            }
+        }
         Owed::Beside => format!(
             "{seat} is left while another carry of it there is asked, which settles it \
              once it is answered"
@@ -365,13 +387,6 @@ pub fn seat_after(shares: &Places, (quest, from): (&str, &str), to: &str, owed: 
             "{to} keeps the seat on {quest} given for this carry, since a session may \
              have started there; if none did, take it back with {by_hand}"
         ),
-        Owed::Nowhere if !shares.given_a_seat(to, quest) => {
-            if shares.given(to, quest) {
-                format!("{seat} was given anew since, so it is left")
-            } else {
-                format!("{seat} stands no more, so there is none to take away")
-            }
-        }
         Owed::Nowhere => match shares.take_back(to, quest) {
             Ok(()) => format!("{seat} is taken back, since no session started there"),
             Err(error) => format!(

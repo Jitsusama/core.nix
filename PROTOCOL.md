@@ -2844,12 +2844,16 @@ since that end says nothing twice; what it says it holds between the
 mark and that look is kept for it the same way. Where its shares
 were said again first, what is kept of a marked quest is heard
 with that end's next word of the quest, under it, or at the next
-look, whichever comes first. What is kept of a quest is never let
-go unheard: where a look can't hear it, as where the quest's ledger
+look, whichever comes first. While its mark stands, what is kept of
+a quest is never let go unheard: where a look can't hear it, as
+where the quest's ledger
 can't be read, the quest is refused as any whose Holds can't be
 heard is, with what was kept of it held for the next try, a minute
 on and then as refused quests wait, and the log says each refusal.
 The rest are heard all the same, and no look between hears again.
+What was kept so of a quest whose mark is taken back before that
+try goes with the mark: a mark made again finds none of it, and
+that end's handover waits for the link made again.
 An ask is answered
 only for a file under
 the asked end's own folder of the handover of a quest given to the
@@ -3586,8 +3590,9 @@ share answers, as `writing`, where there is any to speak of: `given`
 where the machine's mark says then that it writes the quest whole,
 whether this share gave it so, one before it did, a carry did, or
 another gave it again while this one waited; `seat` where the mark
-says then that it is given a seat, by this share's `--seat` or one
-before it; and `taken-back` where this
+says then that it is given a seat, by this share's `--seat`, one
+before it, or a carry asked of another machine; and `taken-back`
+where this
 share's `--read` took its writing back and the mark says no writing
 since. Both are said of a share refused or held up as of any other.
 One held up that asked `--write` or `--attachments` ends as it
@@ -4547,12 +4552,21 @@ the refusal, since they are there. Asks of one carry that are out at
 once share its seat: one refused while another is out leaves the seat
 to that one, and the last of them answered takes it back only where
 none of them can have started a session, whichever gave it. An ask
-dropped with no answer counts as one that may have. The mark is read
-again before it is taken back, and one given anew since, as a
-person's gift to write is, is left. The refusal the
+dropped with no answer counts as one that may have. The seat given
+so is marked as the carry's own: its mark in `given` holds the one
+line `seat for a carry`, ended as a line is, and it is served as
+any seat is. A person's word that gives the machine the quest
+writes the mark as their gift from then, whether `--seat`,
+`--write`, `--read`, `--attachments` or a share that only names the
+machine, and the log says so where it stays a seat. The mark is
+read again once the carry is refused, whatever the asks found, and
+one that reads as the carry's own no more is left: the refusal says
+that it was given anew since, or stands no more, and names no way
+to take back what a person gave. Of the carry's own the refusal the
 person is answered ends with which it was, and how a seat left is
 taken back; the log says the same. A seat an earlier ask gave, and
-one raised from a gift to read, stand whatever comes. Nothing is shared
+one raised from a gift to read, marked as the person's as that gift
+was, stand whatever comes. Nothing is shared
 with this node's links again for it, so a sharing the person stopped
 stays stopped. A seat that can't be marked refuses the carry before
 anything is asked. A machine of the person's own is given nothing,
