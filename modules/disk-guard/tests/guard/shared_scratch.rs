@@ -391,7 +391,7 @@ fn a_ledger_that_keeps_a_quest_is_said_whole_as_a_warning() {
     let quest = "QEST-20200101-WARNED";
     home.quest(quest, "active", &["lab"]);
     home.ledger(quest, r#"{"other":1}"#);
-    let gone = home.root.join("gone");
+    let gone = home.ledgers.with_file_name("gone");
     let notes = home.noted(&[&home.ledgers, &gone]);
     let ledger = home.ledgers.join(format!("{quest}.json"));
     let line = notes.noted.get(&ledger).map(|note| note.line(&ledger));
