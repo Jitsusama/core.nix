@@ -11712,6 +11712,30 @@ mod tests {
         assert!(!lends(dir.path()), "a lender that let go was taken to run");
     }
 
+    // Asking whether a lender runs takes its file's lock where nobody
+    // holds it. A lock is the open file's, so a run forked in that moment
+    // holds a copy of it until it execs: an ask that let go only by
+    // closing would leave a stopped lender reading as running to the
+    // next to ask. The copy here stands for that run.
+    #[test]
+    fn a_lenders_file_asked_while_free_is_left_free_though_a_copy_stays_open() {
+        let dir = tempfile::tempdir().unwrap();
+        let lender = dir.path().join("lender");
+        fs::write(&lender, "999999999\n").unwrap();
+        let asked = fs::File::open(&lender).unwrap();
+        let copy = asked.try_clone().expect("a copy, as a forked run holds");
+        assert!(
+            !locked_elsewhere(&asked),
+            "a file nobody holds was read as held"
+        );
+        drop(asked);
+        assert!(
+            !lends(dir.path()),
+            "an ask of a stopped lender left it reading as running"
+        );
+        drop(copy);
+    }
+
     #[test]
     fn a_github_remote_names_its_repository() {
         for url in [
