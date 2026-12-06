@@ -205,8 +205,15 @@ static WRITTEN: AtomicUsize = AtomicUsize::new(0);
 
 /// Keeps `heard` in `file`, the account's alone, written beside it and
 /// then put in its place, in a folder made the account's alone where
-/// there is none.
+/// there is none. One longer than a way's file is read within is
+/// refused and nothing written: it would stand unread, hold its name
+/// against every word but its machine's own and never lapse.
 pub(super) fn keep_one(file: &Path, heard: &Heard) -> io::Result<()> {
+    let said = heard.to_string();
+    if !u64::try_from(said.len()).is_ok_and(|bytes| bytes <= MOST_SAID) {
+        let why = format!("it is longer than the {MOST_SAID} bytes a way's file is read within");
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, why));
+    }
     let folder = file.parent().unwrap_or(Path::new("."));
     fs::DirBuilder::new()
         .recursive(true)
@@ -227,7 +234,7 @@ pub(super) fn keep_one(file: &Path, heard: &Heard) -> io::Result<()> {
         .truncate(true)
         .mode(0o600)
         .open(&staged)
-        .and_then(|mut staged| staged.write_all(heard.to_string().as_bytes()))
+        .and_then(|mut staged| staged.write_all(said.as_bytes()))
         .and_then(|()| fs::rename(&staged, file));
     if written.is_err() {
         let _ = fs::remove_file(&staged);

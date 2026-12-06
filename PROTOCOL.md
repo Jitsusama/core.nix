@@ -2347,7 +2347,10 @@ Three seams shape a link:
   removed. One said from more than an hour ahead of this node's
   clock, one that isn't six words of those shapes with one space
   between each, and one naming another machine than its file does are
-  passed over, as the node's log says the once. Told `--ways FILE`,
+  passed over, as the node's log says the once. A way's file is read
+  within 4,096 bytes, so no way longer than that with its line of who
+  it was heard from is written: a link that hears one says in its log
+  that it can't be kept. Told `--ways FILE`,
   the node writes there every way it holds, its own and at most 255
   more, the first by name where more are kept, each under its line of
   who it was heard from: whole, and again only where the ways or who
