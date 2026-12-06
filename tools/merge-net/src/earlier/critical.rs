@@ -92,6 +92,12 @@ pub fn held(commit: &str) -> Option<String> {
     held_on(commit, &branch)
 }
 
+/// Where this machine keeps its review rounds, for the train, which
+/// reads them as it asks of a rider again.
+pub fn rounds() -> PathBuf {
+    super::seen::rounds_folder()
+}
+
 /// As `held`, of `commit` as the head of `branch`: what the train
 /// asks of a rider, which rides from the branch its boarding kept
 /// and in no tree of its own.
@@ -412,4 +418,4 @@ pub fn refusal(short: &str, found: &Found) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

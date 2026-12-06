@@ -323,12 +323,6 @@ fn keeps_yield(root: &Path, other: &str, said: String) -> String {
     }
 }
 
-/// Whether the train under `root` keeps that it yielded to another's
-/// run, as it does until its next cut.
-pub(super) fn yielded(root: &Path) -> bool {
-    fs::metadata(yields_file(root)).is_ok_and(|kept| kept.is_file())
-}
-
 /// Forget which run the train under `root` yielded to, as it cuts
 /// or its riders fall: it waits on that run no more.
 pub(super) fn yields_no_more(root: &Path) {

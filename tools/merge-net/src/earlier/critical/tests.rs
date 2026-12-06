@@ -8,7 +8,7 @@ const PUSHED: &str = "cccccccccccccccccccccccccccccccccccccccc";
 const OURS: &str = "owner/name";
 
 /// A review state folder under the tests' temporary one, cleared.
-fn state(name: &str) -> PathBuf {
+pub(crate) fn state(name: &str) -> PathBuf {
     let root =
         std::env::temp_dir().join(format!("merge-net-critical-{name}-{}", std::process::id()));
     // A folder left by an earlier run is cleared; none is the usual case.
@@ -19,7 +19,7 @@ fn state(name: &str) -> PathBuf {
     root
 }
 
-fn keep(root: &Path, folder: &str, change: &str, value: &Value) {
+pub(crate) fn keep(root: &Path, folder: &str, change: &str, value: &Value) {
     fs::write(
         root.join(folder).join(format!("{change}.json")),
         value.to_string(),
@@ -28,7 +28,7 @@ fn keep(root: &Path, folder: &str, change: &str, value: &Value) {
 }
 
 /// A rounds file's words for pull request `id`, with its `rounds`.
-fn rounds_of(id: &str, rounds: &Value) -> Value {
+pub(crate) fn rounds_of(id: &str, rounds: &Value) -> Value {
     json!({
         "change": {
             "provider": "github",
@@ -48,7 +48,7 @@ fn decide(root: &Path, id: &str, decided: &Value) {
         .expect("the decisions weren't written");
 }
 
-fn finding(id: u64, severity: &str) -> Value {
+pub(crate) fn finding(id: u64, severity: &str) -> Value {
     json!({
         "id": id,
         "severity": severity,

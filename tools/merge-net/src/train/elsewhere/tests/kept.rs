@@ -133,7 +133,7 @@ fn a_second_push_the_remote_refuses_cuts_nothing_and_keeps_no_name() {
         // each push that fails is followed by a listing.
         let reached = ["ls-remote"].repeat(pushes + 1).join(" push ");
         asked.borrow_mut().clear();
-        let cut = cut_on_main(&state, &refuses, &[], NOW, None);
+        let cut = cut_on_main(&state, &refuses, &[], NOW, &mut yielded::unasked);
         let asks = asked.borrow();
         let verbs: Vec<&str> = asks
             .iter()
