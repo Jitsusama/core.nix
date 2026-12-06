@@ -21,6 +21,7 @@
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 /// The file a quest's folder keeps its front matter in.
@@ -60,15 +61,36 @@ struct Kept {
 
 /// The README of the quest in `folder` as every reader here takes it:
 /// its own text, its sessions read with each machine's laid over. None
-/// where the README can't be read, as each reader already took that.
+/// where it has no README, which is no quest, or one that can't be read.
 #[must_use]
 pub fn readme(folder: &Path) -> Option<String> {
-    let readme = fs::read_to_string(folder.join(README)).ok()?;
+    let readme = read(&folder.join(README))?;
     let kept: Vec<String> = beside(folder)
         .iter()
-        .filter_map(|path| fs::read_to_string(path).ok())
+        .filter_map(|path| read(path))
         .collect();
     Some(laid_over(&readme, &kept))
+}
+
+/// The text of the file at `path`. None where it isn't there, which
+/// holds nothing: a folder with no README is no quest, and a machine's
+/// file gone since it was listed keeps nothing. One that is there and
+/// can't be read is said, since a quest read without it passes for one
+/// that isn't, or for one no session of that machine is attached to.
+fn read(path: &Path) -> Option<String> {
+    match fs::read_to_string(path) {
+        Ok(text) => Some(text),
+        Err(err) => {
+            if !matches!(err.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) {
+                eprintln!(
+                    "cadence: {} couldn't be read, so what it holds of its quest is left out: \
+                     {err}",
+                    path.display()
+                );
+            }
+            None
+        }
+    }
 }
 
 /// The files of the record in `folder` whose writing changes who is

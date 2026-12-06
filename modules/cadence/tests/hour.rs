@@ -881,7 +881,9 @@ fn where_the_heavy_runs_are_counted_from_moves_only_once_the_ledger_is_read() {
 
 /// One of the work system's findings, two days open and sent to its
 /// owner, counts on the card beside Joel's misses rather than among them,
-/// and its owner is owed its drag, whatever else leads the hour.
+/// and its owner is owed its drag, whatever else leads the hour. Its
+/// ask names who reads a `None` on this machine, as the owner line
+/// `nones` has it.
 #[test]
 fn a_finding_two_days_open_counts_apart_and_is_owed_to_its_owner() {
     let account = account();
@@ -909,7 +911,10 @@ fn a_finding_two_days_open_counts_apart_and_is_owed_to_its_owner() {
         .and_then(|open| open.set_modified(sent))
         .expect("written two days ago");
 
-    let ran = hour(account.path(), &["--to", "WCJQSG"]);
+    let ran = hour(
+        account.path(),
+        &["--to", "WCJQSG", "--owner", "nones=READER"],
+    );
     let said = String::from_utf8_lossy(&ran.stderr);
     assert!(ran.status.success(), "cadence failed: {said}");
     let card = String::from_utf8_lossy(&ran.stdout);
@@ -930,6 +935,19 @@ fn a_finding_two_days_open_counts_apart_and_is_owed_to_its_owner() {
     assert!(
         ledger.contains("\"owner\":\"A2VLJN\""),
         "the finding's owner wasn't owed its drag: {ledger}"
+    );
+    let messages = account
+        .path()
+        .join("state/pi/agentic-harness.pi/mesh-workflow/messages");
+    let asked: Vec<String> = files(&messages)
+        .iter()
+        .filter_map(|file| fs::read_to_string(messages.join(file)).ok())
+        .filter(|text| text.contains("a finding in #v2-symbiosis"))
+        .collect();
+    assert!(
+        !asked.is_empty() && asked.iter().all(|text| text.contains("send READER alone")),
+        "the finding's ask didn't go, or didn't name who the machine's owner lines say \
+         reads a None: {asked:?}"
     );
 }
 
@@ -1070,6 +1088,30 @@ fn apps_hour(account: &Path) {
         .to_string(),
     )
     .expect("his apps' hour");
+}
+
+/// A quest whose README is there and can't be read is said, since the
+/// hour otherwise passes it over as no quest at all; a folder with no
+/// README, and a file lying in the store, are no quests and say nothing.
+#[test]
+fn a_quest_whose_readme_can_t_be_read_is_said_and_what_is_no_quest_is_not() {
+    let account = account();
+    let store = account
+        .path()
+        .join("data/pi/agentic-harness.pi/quest-workflow/quests");
+    fs::create_dir_all(store.join("QEST-1-BARRED/README.md")).expect("a README that is a folder");
+    fs::create_dir_all(store.join("QEST-2-BARE")).expect("a folder with no README");
+    fs::write(store.join("notes.txt"), "no quest").expect("a file in the store");
+    let ran = hour(account.path(), &[]);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        ran.status.success()
+            && said.contains("QEST-1-BARRED/README.md couldn't be read, so what it holds")
+            && !said.contains("QEST-2-BARE")
+            && !said.contains("notes.txt"),
+        "a README that couldn't be read went unsaid, or a folder or file that is no quest \
+         was said as one: {said}"
+    );
 }
 
 /// Only a look by hand reads the owner lines the machine's settings
