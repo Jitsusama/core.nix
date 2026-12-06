@@ -183,7 +183,7 @@ impl LedgerNote {
     /// mark where it keeps something.
     #[must_use]
     pub fn line(&self, path: &Path) -> String {
-        let level = if self.keeps { crate::WARNING_LEVEL } else { "" };
+        let level = if self.keeps { "" } else { crate::WARNING_LEVEL };
         format!("{level}{}", self.said_of(path))
     }
 
