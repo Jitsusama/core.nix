@@ -195,11 +195,16 @@ or launchd, and [`home.nix`][2] the account's.
   keeps its own ledgers, so the guard reads every realm's the machine
   joins, and asks them again just before a pass takes what they spared,
   since a quest can start sharing hours after the survey. A ledger there
-  but unreadable, without mycelium's `files`, or naming a folder other
-  than by its bare name keeps every folder. Mycelium never shares `tmp/`,
-  and leaves out a `target`, a `node_modules` or a hidden folder at any
-  depth, so no other source meets what it shares. A quest a live session works
-  on keeps all it left beside `tmp/`, and in
+  but unreadable, not an object, without mycelium's `files`, or naming a
+  folder other than by its bare name keeps every folder, and the journal
+  says which ledger and why once, as it does of a folder of ledgers not
+  there. A realm the machine leaves is no longer read, though its ledgers
+  stay on the disk. Mycelium never shares `tmp/`, and leaves out a
+  `target`, a `node_modules` or a hidden folder at any depth by name; the
+  cargo source also takes a build folder of another name, by its
+  `.rustc_info.json` or cargo's `CACHEDIR.TAG`, which a shared folder
+  could hold. A quest a live session works on keeps all it left beside
+  `tmp/`, and in
   `tmp/` what it wrote within two days awake: on 16 November a laptop's
   guard took 188 entries of a working session's `tmp/`, a script it wrote
   that evening among them. Past two days with nothing changed anywhere in

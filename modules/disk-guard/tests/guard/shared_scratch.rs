@@ -3,10 +3,15 @@
 //! leaves too once the quest has shared it since.
 
 use crate::discover::{dir, file};
-use crate::survey::{DAY, config, offers, real, written_ago};
+use crate::survey::{DAY, config, now, offers, real, surveyed_asking, written_ago};
+use disk_guard::clock::Awake;
+use disk_guard::config::Config;
 use disk_guard::plan::Class;
-use disk_guard::survey::Offer;
-use std::path::PathBuf;
+use disk_guard::replaced::Uses;
+use disk_guard::sizes::Sizes;
+use disk_guard::survey::{LedgerNote, Offer};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 
 /// A home holding quests, their workspaces, and the ledgers of the home
 /// realm's node and of a further realm's.
@@ -58,21 +63,45 @@ impl Home {
         file(&self.further.join(format!("{id}.json")), text);
     }
 
+    /// The workspaces as a source, its quests sharing through each folder
+    /// of ledgers in `shared`.
+    fn config(&self, shared: &[&Path]) -> Config {
+        let shared: Vec<_> = shared
+            .iter()
+            .map(|folder| folder.display().to_string())
+            .collect();
+        config(&format!(
+            r#""workspaces": {{ "kind": "workspaces", "path": "{}", "quests": "{}",
+                "shared": {shared:?} }}"#,
+            self.workspaces.display(),
+            self.quests.display(),
+        ))
+    }
+
     /// Every offer a survey makes of the workspaces but for what's in a
     /// `tmp/`, with no session at work on any quest.
     fn offers(&self) -> Vec<Offer> {
-        let config = config(&format!(
-            r#""workspaces": {{ "kind": "workspaces", "path": "{}", "quests": "{}",
-                "shared": ["{}", "{}"] }}"#,
-            self.workspaces.display(),
-            self.quests.display(),
-            self.ledgers.display(),
-            self.further.display()
-        ));
+        let config = self.config(&[&self.ledgers, &self.further]);
         offers(&config, &[], &|_| false)
             .into_iter()
             .filter(|offer| offer.candidate.class != Class::QuestTemp)
             .collect()
+    }
+
+    /// What a survey of the workspaces, their quests sharing through each
+    /// folder of ledgers in `shared`, notes of the ledgers.
+    fn noted(&self, shared: &[&Path]) -> BTreeMap<PathBuf, LedgerNote> {
+        let none = BTreeMap::new();
+        let (.., notes) = surveyed_asking(
+            &self.config(shared),
+            &[],
+            &|_| false,
+            &|_| false,
+            &none,
+            &Uses::default(),
+            (now(), Sizes::default(), &Awake::default(), &|| false, None),
+        );
+        notes
     }
 
     /// What a survey offers of the workspaces, as `offers` does, in the
@@ -168,6 +197,21 @@ fn a_ledger_that_cant_be_read_keeps_every_folder_its_quest_left() {
     let nested = "QEST-20200101-NESTED";
     home.quest(nested, "active", &["staging", "lab"]);
     home.ledger(nested, r#"{"files":{},"scratch":["staging/run"]}"#);
+    let mixed = "QEST-20200101-MIXEDN";
+    home.quest(mixed, "active", &["staging", "lab"]);
+    // A bare name read before the nested one, as the set sorts them, so a
+    // reader asking only the first name of a ledger lets `staging` go.
+    home.ledger(mixed, r#"{"files":{},"scratch":["lab","staging/run"]}"#);
+    // A key met twice isn't a ledger mycelium wrote: read last-wins, it
+    // would share nothing.
+    let twice = "QEST-20200101-DUPKEY";
+    home.quest(twice, "active", &["staging", "lab"]);
+    home.ledger(twice, r#"{"files":{},"scratch":["staging"],"scratch":[]}"#);
+    // A list reads as a ledger by place to a derived reader: `[{}]` as
+    // files and no scratch, sharing nothing.
+    let listed = "QEST-20200101-LISTED";
+    home.quest(listed, "active", &["staging", "lab"]);
+    home.ledger(listed, "[{}]");
     let unshared = home.quest("QEST-20200101-UNSHAR", "active", &["lab"]);
     let empty = "QEST-20200101-EMPTYS";
     let nothing = home.quest(empty, "active", &["lab"]);
@@ -180,6 +224,48 @@ fn a_ledger_that_cant_be_read_keeps_every_folder_its_quest_left() {
         ],
         "a ledger the guard can't read gave something up, or one sharing nothing kept it"
     );
+}
+
+// A quest kept whole for a ledger the guard can't read stays until someone
+// mends it, and a node keeping its ledgers elsewhere than the guard reads
+// lets what it shares go by age: neither shows on the disk, so the survey
+// notes each, with why, for the daemon to say.
+#[test]
+fn a_ledger_that_cant_be_read_and_a_folder_of_them_not_there_are_noted() {
+    let home = Home::new();
+    let torn = "QEST-20200101-NOTETN";
+    home.quest(torn, "active", &["lab"]);
+    home.ledger(torn, "[{}]");
+    let shared = "QEST-20200101-NOTESH";
+    home.quest(shared, "active", &["lab"]);
+    home.further_ledger(shared, r#"{"files":{},"scratch":["lab"]}"#);
+    // A name from another machine is said quoted, so a line break in it
+    // can't start a journal line of its own.
+    let named = "QEST-20200101-NOTENM";
+    home.quest(named, "active", &["lab"]);
+    home.ledger(named, r#"{"files":{},"scratch":["a\n<0>b/c"]}"#);
+    let gone = home.ledgers.with_file_name("gone");
+    let notes = home.noted(&[&home.ledgers, &home.further, &gone]);
+    let kept = |why: &str| LedgerNote {
+        keeps: true,
+        tail: format!("can't be read ({why}), so all its quest left is kept until it can"),
+    };
+    assert_eq!(
+        notes[&home.ledgers.join(format!("{torn}.json"))],
+        kept("it isn't a JSON object"),
+        "the list wasn't noted as one"
+    );
+    assert_eq!(
+        notes[&home.ledgers.join(format!("{named}.json"))],
+        kept(r#"it names "a\n<0>b/c", not a folder's bare name"#),
+        "the name that isn't bare wasn't noted quoted"
+    );
+    let missing = LedgerNote {
+        keeps: false,
+        tail: "isn't there, so no quest is read as shared through it".to_owned(),
+    };
+    assert_eq!(notes[&gone], missing, "the folder not there wasn't noted");
+    assert_eq!(notes.len(), 3, "a ledger read whole was noted: {notes:?}");
 }
 
 // A quest that's over and still shares its scratch is the share's to take

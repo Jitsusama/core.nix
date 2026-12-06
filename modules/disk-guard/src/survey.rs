@@ -156,6 +156,17 @@ pub struct Offer {
     pub device: u64,
 }
 
+/// What a survey says of one of mycelium's ledgers, or a folder of them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LedgerNote {
+    /// Whether it keeps what the guard would otherwise take, which is
+    /// worth a warning; a folder not there is ordinary on a machine that
+    /// never shared anything.
+    pub keeps: bool,
+    /// The rest of the sentence after the path.
+    pub tail: String,
+}
+
 /// What a survey judges by.
 pub struct World<'a> {
     pub processes: &'a [Process],
@@ -184,6 +195,12 @@ pub struct World<'a> {
     /// The trees found and kept for their use without being offered, as
     /// the survey goes, so a plan or explanation can say why.
     pub kept: Vec<(PathBuf, Use)>,
+    /// What the survey found of mycelium's ledgers that changes what it
+    /// can take, by the ledger or folder of them, for the daemon to say: a
+    /// ledger that can't be read keeps its quest whole, and a folder of
+    /// them that isn't there lets what its node shares go by age, and
+    /// neither shows otherwise.
+    pub ledger_notes: RefCell<BTreeMap<PathBuf, LedgerNote>>,
     /// What the survey's sizes have counted, so blocks several candidates
     /// share, as trees cloned with their builds inside do, count once:
     /// deleting them all frees those once.

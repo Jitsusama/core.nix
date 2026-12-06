@@ -51,6 +51,7 @@
 
 use std::ffi::OsString;
 use std::fmt;
+use std::io;
 use std::os::unix::fs::MetadataExt;
 use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
@@ -109,43 +110,51 @@ const SAID_AT_MOST: usize = 300;
 const CARRIED: [&str; 3] = ["NIX_REMOTE", "GIT_CONFIG_GLOBAL", "TMPDIR"];
 
 /// How an ask or a start of the manager that didn't end well ended,
-/// with what is said of it. The two are kept apart because they mean
+/// with what is said of it. They are kept apart because they mean
 /// different things of the unit asked of: a refusal is the manager's
 /// or the door's own answer, and silence is no answer at all, after
-/// which a start may yet be taken and a unit may well go.
+/// which a start may yet be taken and a unit may well go. A unit
+/// still stopping is an answer that passes by itself: no start of it
+/// is taken until it has gone, and one is then.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Failed {
     /// It was refused, or couldn't be made.
     Refused(String),
-    /// It was stopped at its bound, having given no answer.
+    /// It gave no answer: stopped at its bound, or never asked at
+    /// all, its program kept from running by a want that passes.
     Silent(String),
+    /// The unit was shown still stopping, so no start of it was made
+    /// or taken.
+    Stopping(String),
 }
 
 impl Failed {
     /// What it says of the manager, for an asker that then knows
-    /// nothing of a unit: silence is the manager's, and may pass, where
-    /// a refusal by every door is the asker's shell's, and stands for
-    /// as long as that shell is the one asking.
+    /// nothing of a unit: silence is the manager's, and may pass, as
+    /// a unit's stopping does, where a refusal by every door is the
+    /// asker's shell's, and stands for as long as that shell is the
+    /// one asking.
     pub fn of_the_manager(&self) -> &'static str {
         match self {
             Self::Refused(_) => "no door reached the user's manager from this shell",
             Self::Silent(_) => "the user's manager gave no answer",
+            Self::Stopping(_) => "the user's manager showed the unit still stopping",
         }
     }
 
-    /// What its asker does about it: asking again ends a silence, and
-    /// never a refusal.
+    /// What its asker does about it: asking again ends a silence and
+    /// finds a unit that was stopping gone, and never ends a refusal.
     pub fn step(&self) -> &'static str {
         match self {
             Self::Refused(_) => "ask merge-net ready from a shell that reaches the user's manager",
-            Self::Silent(_) => "ask merge-net ready again",
+            Self::Silent(_) | Self::Stopping(_) => "ask merge-net ready again",
         }
     }
 }
 
 impl fmt::Display for Failed {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let (Self::Refused(said) | Self::Silent(said)) = self;
+        let (Self::Refused(said) | Self::Silent(said) | Self::Stopping(said)) = self;
         f.write_str(said)
     }
 }
@@ -262,7 +271,7 @@ impl Manager<'_> {
                 "{asked} gave no answer in time and was stopped"
             ))),
             Ok(_) => Err(Failed::Refused(format!("{asked} was refused"))),
-            Err(why) => Err(Failed::Refused(format!("{asked} couldn't be run: {why}"))),
+            Err(why) => Err(unrun(&asked, &why)),
         }
     }
 }
@@ -314,7 +323,7 @@ impl Door {
             .args(self.words())
             .args(arguments)
             .output()
-            .map_err(|why| Failed::Refused(format!("{asked} couldn't be run: {why}")))?;
+            .map_err(|why| unrun(&asked, &why))?;
         if said.status.success() {
             Ok(String::from_utf8_lossy(&said.stdout).into_owned())
         } else {
@@ -353,6 +362,22 @@ fn refusal(asked: &str, said: &Output) -> Failed {
     let stderr = String::from_utf8_lossy(&said.stderr);
     let last = stderr.lines().rev().find(|line| !line.trim().is_empty());
     Failed::Refused(last.map_or_else(|| format!("{asked} ended badly and said nothing"), said_on))
+}
+
+/// How an ask or a start failed whose program, `asked`, couldn't be
+/// run, for `why`. Nothing was asked of any door, so it is no door's
+/// refusal. A program that isn't there, or that the asker may not
+/// run, stands for as long as that shell is the one asking, and is
+/// told as its refusal. Any other want passes, as a fork that fails
+/// on a loaded machine does: told as the shell's standing state, it
+/// sent a head behind main to rebase and a rider to another shell,
+/// where asking again would have ended it. That is a silence.
+fn unrun(asked: &str, why: &io::Error) -> Failed {
+    let said = format!("{asked} couldn't be run: {why}");
+    match why.kind() {
+        io::ErrorKind::NotFound | io::ErrorKind::PermissionDenied => Failed::Refused(said),
+        _ => Failed::Silent(said),
+    }
 }
 
 /// Whether what ended so was stopped by `timeout` at its bound.

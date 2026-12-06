@@ -9,7 +9,7 @@ use disk_guard::replaced::Uses;
 use disk_guard::shared::Ledgers;
 use disk_guard::sizes::Sizes;
 use disk_guard::snapshots::Boot;
-use disk_guard::survey::{Action, Offer, World, survey};
+use disk_guard::survey::{Action, LedgerNote, Offer, World, survey};
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fs;
@@ -139,7 +139,7 @@ pub fn surveyed_pinned(
     uses: &Uses,
     (at, sizes, awake): (f64, Sizes, &Awake),
 ) -> (Vec<Offer>, usize, Sizes) {
-    surveyed_asking(
+    let (found, walked, sizes, _) = surveyed_asking(
         config,
         processes,
         finished,
@@ -147,7 +147,8 @@ pub fn surveyed_pinned(
         ran,
         uses,
         (at, sizes, awake, &|| false, None),
-    )
+    );
+    (found, walked, sizes)
 }
 
 /// What a survey at `at` offers after earlier ones sized what `sizes`
@@ -159,7 +160,7 @@ pub fn offers_stopping(
     stop: &dyn Fn() -> bool,
 ) -> (Vec<Offer>, Sizes) {
     let none = BTreeMap::new();
-    let (found, _, sizes) = surveyed_asking(
+    let (found, _, sizes, _) = surveyed_asking(
         config,
         &[],
         &|_| false,
@@ -192,9 +193,9 @@ pub fn offers_within(config: &Config, only: &[PathBuf]) -> Vec<Offer> {
     found
 }
 
-/// As `surveyed_pinned`, asking `stop` as the survey walks, and walking
-/// each root within `only` when it's given.
-fn surveyed_asking(
+/// As `surveyed_pinned`, asking `stop` as it walks, within `only` when
+/// given, with what the survey noted of mycelium's ledgers.
+pub fn surveyed_asking(
     config: &Config,
     processes: &[Process],
     finished: &dyn Fn(&Path) -> bool,
@@ -202,7 +203,7 @@ fn surveyed_asking(
     ran: &BTreeMap<String, f64>,
     uses: &Uses,
     (at, sizes, awake, stop, only): (f64, Sizes, &Awake, &dyn Fn() -> bool, Option<&[PathBuf]>),
-) -> (Vec<Offer>, usize, Sizes) {
+) -> (Vec<Offer>, usize, Sizes, BTreeMap<PathBuf, LedgerNote>) {
     // As the daemon does before each survey.
     let mut sizes = sizes;
     sizes.began(at);
@@ -222,6 +223,7 @@ fn surveyed_asking(
         said: &said,
         uses,
         kept: Vec::new(),
+        ledger_notes: std::cell::RefCell::default(),
         counted: std::cell::RefCell::default(),
         sizes: std::cell::RefCell::new(sizes),
         walked: 0,
@@ -231,13 +233,13 @@ fn surveyed_asking(
     };
     let mut found = survey(config, &mut world);
     found.sort_by(|a, b| a.candidate.path.cmp(&b.candidate.path));
-    let walked = world.walked;
+    let (walked, notes) = (world.walked, world.ledger_notes.take());
     // As the daemon does after each whole survey a stop didn't cut short.
     let mut sizes = world.sizes.take();
     if !stop() {
         sizes.ended();
     }
-    (found, walked, sizes)
+    (found, walked, sizes, notes)
 }
 
 pub fn find<'a>(offers: &'a [Offer], path: &Path) -> &'a Offer {

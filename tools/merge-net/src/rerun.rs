@@ -353,7 +353,10 @@ fn offer_with(asked: &Asked, manager: &Manager) -> Option<String> {
             eprintln!("merge-net: {why}");
             None
         }
-        Err(Failed::Silent(said)) => Some(unheard(&unit, &said)),
+        // `begun` says a unit of its own still stopping as the
+        // refusal it gets. Were it ever given as itself, the asker
+        // starts no run beside it, as under a silence.
+        Err(Failed::Silent(said) | Failed::Stopping(said)) => Some(unheard(&unit, &said)),
     }
 }
 

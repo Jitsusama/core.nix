@@ -13,11 +13,17 @@ use crate::signals::{WRITES_WITHIN, ended_within};
 use crate::source::tests::marks_of;
 
 #[test]
-fn an_end_stuck_past_its_kill_holds_health_only_its_bound() {
+fn an_end_stuck_past_its_kill_holds_health_by_its_own_bound() {
     // As a follower stuck on a stalled disk outlives its kill when health
     // ends by a fault, so health still exits and says why. On a thread of
-    // its own, so an end that holds for good fails here.
-    let within = Duration::from_millis(100);
+    // its own, so an end that holds for good fails here. Its bound is a
+    // second past the one health's own end waits by, so an end held by
+    // that bound in place of its own returns too soon: a loaded builder
+    // only ever makes it later, where a bound under health's own, read
+    // against it on the wall, failed once at 5 s on a builder at load 41.
+    // How long past its bound an end may hold health is held where
+    // health's own followers won't end (`source/tests/followers.rs`).
+    let within = WRITES_WITHIN + Duration::from_secs(1);
     let (ended, waited) = mpsc::channel();
     thread::spawn(move || {
         let since = Instant::now();
@@ -32,22 +38,27 @@ fn an_end_stuck_past_its_kill_holds_health_only_its_bound() {
     // Only a guard against a hang, long enough for a loaded builder: a
     // whole system's build at load 55 left this thread unscheduled past a
     // second. How long the end held health is the thread's own measure.
-    let took = waited.recv_timeout(within + Duration::from_secs(30));
+    let guard = within + Duration::from_secs(30);
+    let took = waited.recv_timeout(guard);
     assert!(
-        took.as_ref()
-            .is_ok_and(|(returned, took)| !returned && *took >= within),
-        "an end that never returns held health {took:?}, its bound {within:?}"
+        took.is_ok(),
+        "an end that never returns still held health {guard:?} on, its bound {within:?}"
     );
-    // Short of the bound health's own end waits by, so an end held by that
-    // bound in place of its own fails here.
     assert!(
-        took.as_ref().is_ok_and(|(_, took)| *took < WRITES_WITHIN),
-        "an end bound by {within:?} held health {took:?}, as long as health's own {WRITES_WITHIN:?}"
+        took.as_ref().is_ok_and(|(returned, _)| !returned),
+        "an end that never returns was said to have returned: {took:?}"
     );
+    assert!(
+        took.as_ref().is_ok_and(|(_, took)| *took >= within),
+        "an end bound by {within:?} held health only {took:?}, as if by health's own \
+         {WRITES_WITHIN:?}"
+    );
+    let said = format!("hadn't returned {within:?} on");
     crate::source::tests::assert_marked(
         "a follower left running",
-        // Its own bound names its line among the others' heard.
-        &["ending them hadn't returned", "100ms on"],
+        // Its own bound names its line among the others' heard, whole from
+        // the word before it, so no longer bound's line ends as it does.
+        &[&said],
         1,
         crate::source::ERROR,
     );
@@ -56,7 +67,8 @@ fn an_end_stuck_past_its_kill_holds_health_only_its_bound() {
 #[test]
 fn an_end_in_time_is_waited_for_and_unsaid() {
     // As each follower ends on its kill in milliseconds. Its bound of 5s is
-    // this test's alone, naming its line among the others heard.
+    // this test's alone, naming its line among the others heard, whole
+    // from the word before it: a bound of 3.5s ends in the same letters.
     let (ended, waited) = mpsc::channel();
     assert!(
         ended_within(
@@ -70,7 +82,7 @@ fn an_end_in_time_is_waited_for_and_unsaid() {
         "an end that returned in time wasn't waited for"
     );
     assert!(
-        marks_of(&["ending them hadn't returned", "5s on"]).is_empty(),
+        marks_of(&["hadn't returned 5s on"]).is_empty(),
         "an end that returned in time was said to have left a follower running"
     );
 }
