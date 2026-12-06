@@ -20,8 +20,10 @@ against the reading's own, `health.test.ts` how each cell and machine stands
 and why, `doing.test.ts` what each is doing and how much of the talk asked
 something, `spend.test.ts` what each spent today and how the drawer lists it,
 `waits.test.ts` what waits on each cell and what holds stand, `lines.test.ts`
-how wide a line is drawn at each zoom, `motion.test.ts` how the map's motion is
-timed, `layout.test.ts` where everything stands and that it stays there,
+how wide a line is drawn at each zoom, `strands.test.ts` which talk gathers
+into one strand between two grounds and how wide it is drawn,
+`motion.test.ts` how the map's motion is timed, `layout.test.ts` where
+everything stands and that it stays there,
 `canvas.test.ts` what the ground layer says and which line a pointer touches,
 `shape.test.ts` when a reading draws the whole map again, and `sprout.test.ts`
 the link new work hands the Launcher and the cell and machine its line offers,
