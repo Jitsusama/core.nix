@@ -41620,6 +41620,47 @@ mod tests {
         );
     }
 
+    // KP0L6A's go on this change (4a9b518a), 6 December 2026: two
+    // hand mutants lived, one that read every word as taken and one
+    // that took out the mark an end makes at its keep, since the
+    // mark it makes as a word isn't taken hid both. A node that
+    // never answers tells them apart: the end marks again at its
+    // keep, while the word it says then is still unanswered.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_whose_node_takes_no_word_marks_at_its_keep_that_it_stands_apart() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (_noting, noted) = watch::channel(Noting::Silent);
+        let (hearing, mut heard) = mpsc::unbounded_channel();
+        noting_node(dir.path(), noted, hearing);
+        let kestrel = kestrel_knowing_wren();
+        let (_end, _lines, _writing) = kestrel_apart(&kestrel, dir.path(), &[]).await;
+        let first = fared_next(&mut heard).await;
+        assert!(first.is_empty(), "it says it is there: {first:?}");
+        // A mark no end makes, so one made since is told from it.
+        let unmarked = |store: &Memory| store.apart_until() == Some(1);
+        kestrel.mark_apart(1).expect("a memory store marks");
+        tokio::time::timeout(PATIENCE, async {
+            while unmarked(&kestrel) {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .expect("an end whose word went unanswered marks that it stands apart");
+
+        kestrel.mark_apart(1).expect("a memory store marks");
+        let next = tokio::time::timeout(3 * KEEP_EVERY, heard.recv())
+            .await
+            .expect("the end says a word at its keep")
+            .expect("the node hears on");
+        assert_eq!(next["lines"], json!([]), "it names no line: {next}");
+        // Less than the node is given to answer that word.
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        assert!(
+            !unmarked(&kestrel),
+            "it marks at its keep, with the word it said then unanswered still"
+        );
+    }
+
     // The second: a line sent longer ago than a node notes of, as a
     // catch-up's are, is named in no word, since the node would judge
     // nothing by it.
