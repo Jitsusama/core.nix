@@ -1418,7 +1418,11 @@ async fn run_paced(
     .map_err(turned_away)?;
     pinned(&store, named.as_deref(), way.as_deref(), &other.machine).map_err(turned_away)?;
     let mut dialled = dialled_over(named.as_deref(), way.as_deref(), releases);
-    if dialled == Dialled::Line && !reached::holds(&other.machine, reached.as_deref()).await {
+    // Whether the ways kept leave the far end the machine it said: one
+    // they speak against is no sibling proven, and no way it says is
+    // kept, since its own word of its way would prove it next time.
+    let held = dialled != Dialled::Line || reached::holds(&other.machine, reached.as_deref()).await;
+    if !held {
         dialled = Dialled::Unpinned;
     }
     if worker {
@@ -1519,7 +1523,7 @@ async fn run_paced(
         ),
         lender: lends_to(starting.as_ref(), worker || releases),
         hyphae: hyphae::Answering::new(),
-        ways: ways_of(starting.as_ref(), membership, &other, releases),
+        ways: ways_of(starting.as_ref(), membership, &other, releases).filter(|_| held),
         housed: if matches!(
             starting
                 .as_ref()
@@ -2622,7 +2626,9 @@ enum Lending {
 /// machine or doesn't, and the `other`, where both say they pass them.
 /// None over a link the other machine dialled by a key pinned to no
 /// machine: a way is kept by who said it, and such an end is whichever
-/// machine its hello says.
+/// machine its hello says. So is the far end of a dialled line that
+/// the ways kept speak against ([`reached::holds`]), which the link's
+/// opening leaves out.
 fn ways_of(
     starting: Option<&Starting>,
     membership: &impl Membership,
