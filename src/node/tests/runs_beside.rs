@@ -844,10 +844,10 @@ fn strict_runs(link: &Shared<Memory>) -> Vec<String> {
 }
 
 /// Declares on `link` the words a strictly fenced run a room beside
-/// asks goes through.
-fn declares_beside(link: &Shared<Memory>, beside: &[String]) {
+/// asks goes through; none of them where `beside` is null.
+fn declares_beside(link: &Shared<Memory>, beside: &Value) {
     let mut said = declared(link);
-    said["fence"]["strict"]["runs_beside"] = json!(beside);
+    said["fence"]["strict"]["runs_beside"] = beside.clone();
     fs::write(
         &link.declared,
         serde_json::to_vec(&said).expect("it is JSON"),
@@ -870,7 +870,7 @@ async fn a_room_besides_run_goes_through_the_words_declared_for_one() {
     // a run is a room beside's knows it.
     let mut told = runs.clone();
     told[2].insert_str(0, "export BESIDE=told; ");
-    declares_beside(&link, &told);
+    declares_beside(&link, &json!(told));
     let says = "echo ${FENCED:-unfenced} ${BESIDE:-untold}";
     let strict = By::Agent(crate::declared::Kind::Strict);
     for by in [Some(strict), None, Some(By::Person)] {
@@ -907,23 +907,43 @@ async fn a_room_besides_run_goes_through_the_words_declared_for_one() {
     let outside = outside.display().to_string();
     let (ended, unended) = runs.split_last().expect("they end");
     let spares = [unended, &["--shared-tree".to_owned(), ended.clone()]].concat();
+    // Words declared as none at all are unfit as any are. Each
+    // refusal names the words that were read, which aren't the ones
+    // every other run goes through.
     let unfit = [
         (unended.to_vec(), "doesn't end with --"),
         (vec![outside, ended.clone()], "isn't in the Nix store"),
         (spares, "spares a tree"),
+        (Vec::new(), "declares no way to run"),
     ];
     for (words, why) in unfit {
-        declares_beside(&link, &words);
+        declares_beside(&link, &json!(words));
         let refused = refused(&link, handed_on(BESIDE, says)).await;
-        assert!(refused.contains(why), "{why}: {refused}");
+        assert!(
+            refused.contains(why) && refused.contains("`runs_beside`"),
+            "{why}: {refused}"
+        );
     }
     // One that declares none for it runs it as before.
-    declares_beside(&link, &[]);
+    declares_beside(&link, &Value::Null);
     let (_, said) = (link.run(handed_on(BESIDE, says)).await).expect("it is taken");
     let (out, _) = heard(said).await;
     assert_eq!(
         String::from_utf8_lossy(&out),
         "strict untold\n",
         "through the words every strictly fenced run goes through"
+    );
+    // A room a person works on puts one through the same words.
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let link = a_room_sharing_where(dir.path(), true);
+    let mut told = strict_runs(&link);
+    told[2].insert_str(0, "export BESIDE=told; ");
+    declares_beside(&link, &json!(told));
+    let (_, said) = (link.run(handed_on(BESIDE, says)).await).expect("it is taken");
+    let (out, _) = heard(said).await;
+    assert_eq!(
+        String::from_utf8_lossy(&out),
+        "strict told\n",
+        "where a person works too"
     );
 }
