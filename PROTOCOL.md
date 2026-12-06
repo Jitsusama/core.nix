@@ -2677,7 +2677,14 @@ Three seams shape a link:
   writes the time the hold ends, to the second as RFC 3339 says it
   and N at most 30, to the file `held-off/MACHINE` in the folder its
   machine's node says it keeps as its own (`Keeps`, The Socket), and
-  says it: `osprey is held off until 2026-12-05T20:25:03Z`. Until
+  says it: `osprey is held off until 2026-12-05T20:25:03Z`. Where
+  that node doesn't say it reads its holds in that very folder
+  (`holds`, in the same answer), as one started before any hold was
+  read says none, a second line says so: `this machine's node doesn't
+  say it reads holds, as one started before any was read doesn't: the
+  links it runs itself stand and are admitted until it is started
+  again`. The hold is kept all the same, and only a dialled end, a
+  process of its own that keeps the same folder, reads it. Until
   then every membership on that machine, its node's and each dialled
   end's, refuses that machine's hello as `osprey is held off until
   TIME by a word said on kestrel (mycelium hold-off)`, kept and given
@@ -5688,7 +5695,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Takes": {"starts", "ordered", "proven"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
 | `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs"}}` | `{"Started": {"machine", "held", "folder", "attach"}}`, as for `"Start"`, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut"}]}`, where work can begin, as the asker sees the disk |
-| `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares"}}`, the folders the node was started with |
+| `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds"}}`, the folders the node was started with |
 | `{"Hypha": {"quest", "document"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](#hyphae)) |
 | `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened"}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24); every node refuses it yet |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
@@ -8069,10 +8076,13 @@ the quests' waiting files (`--waiting`); `parked`, where the harness
 marks each session it parks; `held`, its realm's folder of held
 sessions; `mesh`, the mesh's own store (`--mesh`); `state`,
 mycelium's own folder (`--state`), where its realm, claims and
-ledgers are kept; and `shares`, where it keeps the quests it shares,
+ledgers are kept; `shares`, where it keeps the quests it shares,
 as `{"quests", "scratch", "home"}`: the quest store, the quests'
 scratch folders and the account's home, left out by a node sharing
-none. A folder the node was told from where it stands is said from
+none; and `holds`, where its own links read which machines they
+hold off (`mycelium hold-off`, A Link), left out by a node
+started before any hold was read. A folder the node was told from
+where it stands is said from
 the root, as the node reads it, with no link followed, since its
 asker stands elsewhere; one that can't be, or whose name isn't UTF-8,
 which no line holds, refuses the ask in a line naming it and what it

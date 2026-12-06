@@ -4328,6 +4328,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         held: told.held,
         mesh: told.mesh,
         state: state.clone(),
+        holds: Some(state.join(HELD_OFF)),
         processes,
         carries: state.join("carries.jsonl"),
         runs: mycelium::run::Given::at(&state).knowing(place::trees()),
@@ -4858,13 +4859,15 @@ const HELD_OFF: &str = "held-off";
 /// no longer where they are none, saying what stood and what stands.
 /// The hold is kept where this machine's node at `socket` says it
 /// keeps its own folder, unless `here` names one, since only a node's
-/// links read it.
+/// links read it; and where that node doesn't say it reads its holds
+/// there, a second line says so ([`unread_by`]).
 fn hold_off(here: Here, socket: &Path, machine: &str, minutes: u32) -> io::Result<()> {
     let kept =
         kept_by_node(socket, (std::time::Duration::ZERO, HEALTH_WITHIN)).map_err(|error| {
             let why = format!("nothing is held off, as this machine's node wasn't asked: {error}");
             io::Error::new(error.kind(), why)
         })?;
+    let read = kept.as_ref().and_then(|keeps| keeps.holds.clone());
     let state = here
         .state
         .or_else(|| kept.map(|keeps| keeps.state))
@@ -4884,7 +4887,35 @@ fn hold_off(here: Here, socket: &Path, machine: &str, minutes: u32) -> io::Resul
             (None, until) => format!("{machine} is held off until {until}"),
         }
     };
-    writeln!(io::stdout().lock(), "{said}")
+    let mut out = io::stdout().lock();
+    writeln!(out, "{said}")?;
+    match unread_by(read.as_deref(), &holds.0) {
+        Some(unread) => writeln!(out, "{unread}"),
+        None => Ok(()),
+    }
+}
+
+/// What the word that holds a machine off says of a node that reads no
+/// hold in `kept`, where the word keeps it: one that says it reads
+/// them in `read`, another folder, or that says none, as a node
+/// started before any hold was read does. The links such a node runs
+/// itself stand and are admitted as before; only a dialled end, a
+/// process of its own that keeps the same folder, reads the hold.
+fn unread_by(read: Option<&Path>, kept: &Path) -> Option<String> {
+    let runs = "the links it runs itself stand and are admitted";
+    match read {
+        Some(read) if std::path::absolute(kept).is_ok_and(|kept| kept == read) => None,
+        Some(read) => Some(format!(
+            "this machine's node reads its holds in {}, not in {} where this one is kept: \
+             {runs} as before",
+            read.display(),
+            kept.display()
+        )),
+        None => Some(format!(
+            "this machine's node doesn't say it reads holds, as one started before any was \
+             read doesn't: {runs} until it is started again"
+        )),
+    }
 }
 
 /// Raises this process's limit on open files as far as it goes, saying
