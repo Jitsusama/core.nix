@@ -57,6 +57,9 @@ pub struct Pack {
     /// How many machines are weighed: those that cost money and take
     /// work, but for one that runs within another.
     pub machines: usize,
+    /// Their names, in order: what a watch holds of the verdict, it
+    /// holds of these.
+    pub weighed: Vec<String>,
     /// How many of them have room by the reading's own lines.
     pub roomy: usize,
     /// The cores kept free between them, none where one of them shows
@@ -91,8 +94,12 @@ pub struct Pack {
 
 /// What a watch holds of the verdict, said in every line a follower
 /// keeps: so whatever acts on it moves on no one minute's word, and
-/// tells a watch that holds nothing from no watch at all.
+/// tells a watch that holds nothing from no watch at all. One with a
+/// part this build doesn't know isn't read, so reads as none held: a
+/// later build may have said more of what it holds than this one
+/// would act on rightly.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct VerdictHeld {
     /// The verdict held, none where none is: the one its reading says
     /// ([`Verdicts::take`]).
@@ -105,13 +112,14 @@ pub struct VerdictHeld {
     pub readings: usize,
 }
 
-/// How far back the last readings go, in seconds: ten minutes, since a
-/// follower reads each minute.
+/// How far back the last readings go, in seconds, and no further: ten
+/// minutes, so ten readings of a follower that reads each minute and
+/// never an eleventh.
 const LAST_SECONDS: i64 = 600;
 
-/// What a reading said of the pack: its verdict, of how many machines
+/// What a reading said of the pack: its verdict, of which machines
 /// and, where it is one fewer, the machine that would go first.
-type Said = (Verdict, usize, Option<String>);
+type Said = (Verdict, Vec<String>, Option<String>);
 
 /// What each of the last [`WINDOW`] readings said of the pack, with
 /// when it was read: none where it said no verdict.
@@ -122,18 +130,22 @@ impl Verdicts {
     /// Takes in what a reading's `pack` says, read `at`, answering what
     /// is held now: the verdict it says, where at least [`HELD_FROM`]
     /// of the last [`WINDOW`] readings, this one among them and none
-    /// from more than ten minutes before it, said the same of as many
+    /// from ten minutes before it or more, said the same of the same
     /// machines and, where it is one fewer, named the same machine to
-    /// go first. So a verdict is held over no gap in the readings, nor
-    /// on what was said of other machines, as before one was made or
-    /// let go. One fewer isn't held while any of them said one more:
-    /// the two are opposite, and a machine drained in error is the
-    /// dearer. A reading that says no verdict, as one with a machine
-    /// unsaid or with no machine that costs money, counts for none, so
-    /// nothing is held on a guess; one read at no time it says is of no
-    /// minute, and nothing is held over it. Nothing lingers as a flag
-    /// does: a verdict the newest reading doesn't say isn't held, so
-    /// this says when to begin, never whether to go on.
+    /// go first. So a verdict is held with at most two of its ten
+    /// minutes unread, and never on what was said of other machines,
+    /// as before one was made or let go. One fewer isn't held while
+    /// any of them said one more, and one more is held whatever they
+    /// said: the two are opposite, and a machine drained in error is
+    /// the dearer. A reading that says no verdict, as one with a
+    /// machine unsaid or with no machine that costs money, counts for
+    /// none, so nothing is held on a guess. The times are the
+    /// follower's clock's, so one read at no time it says, or before
+    /// the reading it follows, as by a clock set back, is of no minute
+    /// these can be counted beside: the count begins again with it.
+    /// Nothing lingers as a flag does: a verdict the newest reading
+    /// doesn't say isn't held, so this says when to begin, never
+    /// whether to go on.
     pub fn take(&mut self, pack: Option<&Pack>, at: Option<jiff::Timestamp>) -> VerdictHeld {
         let Some(at) = at else {
             self.0.clear();
@@ -147,12 +159,14 @@ impl Verdicts {
             let verdict = pack.verdict?;
             let goes = pack.emptiest.as_ref().map(|one| one.machine.clone());
             let goes = goes.filter(|_| verdict == Verdict::OneFewer);
-            Some((verdict, pack.machines, goes))
+            Some((verdict, pack.weighed.clone(), goes))
         });
+        if self.0.back().is_some_and(|(last, _)| at < *last) {
+            self.0.clear();
+        }
         self.0.push_back((at, said.clone()));
-        // Those read after this one, as by a clock set back, go too.
         self.0
-            .retain(|(then, _)| (0..=LAST_SECONDS).contains(&at.duration_since(*then).as_secs()));
+            .retain(|(then, _)| at.duration_since(*then).as_secs() < LAST_SECONDS);
         while self.0.len() > WINDOW {
             self.0.pop_front();
         }
@@ -294,8 +308,11 @@ pub(super) fn read(
     };
     let shown: Option<Vec<u32>> = counted.iter().map(|one| cores_of(one)).collect();
     let largest = shown.and_then(|cores| cores.into_iter().max());
+    let mut names: Vec<String> = counted.iter().map(|one| one.name.clone()).collect();
+    names.sort();
     let mut pack = Pack {
         machines: counted.len(),
+        weighed: names,
         roomy: counted.iter().filter(|one| roomy(one)).count(),
         overhead_cores: largest,
         ..Pack::default()

@@ -163,23 +163,30 @@ The harness mesh's messages and presence, carried between machines:
   memory stay lacking until its node says them. Runs in hand stay
   lacking for good where no queue's record is read there or its node
   is too old to pass them on, and otherwise until its room is heard
-  again or a run in hand that named no cores is done. Nothing acts on
+  again or a run in hand that named no cores is done. Its `weighed`
+  names the machines it is of, in order. Nothing acts on
   it here, and a verdict is one minute's word, which one run starting
   or ending turns. So in each line `--follow` writes, the pack's
   `held` says what the follower's watch holds of it, as `{"verdict":
   "one_fewer", "machine": "skiff", "readings": 9}`. Its `readings` is
   in how many of the last ten readings, the line's own among them and
-  none from more than ten minutes before it, the line's verdict was
-  said of as many machines and, where it is `one_fewer`, of the same
+  none from ten minutes before it or more, the line's verdict was
+  said of the same machines and, where it is `one_fewer`, of the same
   emptiest; its `verdict` is that verdict where that is eight or more,
   and null otherwise; its `machine` is the emptiest, said only where
   `one_fewer` is held. `one_fewer` isn't held while any of those
-  readings said `one_more`. A minute that says no verdict counts for
-  none, and a minute nobody read is no minute that said it, so nothing
-  is held on a guess or over a gap, and a verdict said of other
-  machines, as before one was made or let go, earns its eight again.
+  readings said `one_more`; `one_more` is held whatever they said. A
+  minute that says no verdict counts for none, and so does a minute
+  nobody read, since only readings of the last ten minutes count: so
+  nothing is held on a guess, nor with more than two of those minutes
+  unread or saying otherwise, and a verdict said of other machines,
+  as before one was made or let go, earns its eight again. The
+  minutes are the follower's clock's, as each line's `at` says them:
+  a reading dated before the one it follows, as by a clock set back,
+  begins the count again, and so does one that says no time.
   A `pack` with no `held` was written with no watch that holds one: a
-  reading that isn't followed, or a follower of an older build.
+  reading that isn't followed, or a follower of an older build; and a
+  `held` with a part this build doesn't know reads as none.
   Whatever drains a machine or has one made begins only on a
   `verdict` held in a line whose `at` is within two minutes of now,
   since the latest line outlives a follower that stopped, and from

@@ -412,7 +412,8 @@ enum Action {
     /// `balance`, one file a day, and the latest kept whole in its
     /// `now.json`; a line kept says too, in its `pack`, whether those
     /// that cost money could do with one fewer or want one more, and
-    /// which of the two the last ten minutes held to. With `--hours`,
+    /// what its watch holds of that over the last ten readings. With
+    /// `--hours`,
     /// what the machines that cost money
     /// carried over that many hours, from the lines kept: the mean of
     /// what each said, the share of their cores busy, and the reading
