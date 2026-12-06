@@ -2335,8 +2335,21 @@ fn listing(listed: &str) -> HashMap<i32, (String, i32)> {
         .collect()
 }
 
+/// Whether `claim` names `process` as its session's own, so whatever
+/// runs below that process runs below the session: never where the
+/// process is this node's own. A room's node writes each seat's
+/// presence itself, as the seat reaches it by its worker socket, and
+/// names its own process the owner, so read as the seat's claim that
+/// would put the seat above every process the node starts, each link it
+/// dials among them, though the seat started none of them.
+fn claims_as_its_own(claim: &Claim, process: i32) -> bool {
+    claim.pid == Some(process)
+        && u32::try_from(process).is_ok_and(|process| process != std::process::id())
+}
+
 /// The sessions of `claims` whose process is the asker or one of its
-/// forebears, nearest first. Nothing is proved: a claim here can only
+/// forebears, nearest first, this node's own process apart
+/// ([`claims_as_its_own`]). Nothing is proved: a claim here can only
 /// limit what the asker may do, so one forged or stale costs the asker,
 /// not the machine.
 #[must_use]
@@ -2350,7 +2363,7 @@ pub fn claimed_above(asker: Option<i32>, processes: &Processes, claims: &[Claim]
         .flat_map(|process| {
             claims
                 .iter()
-                .filter(move |claim| claim.pid == Some(process))
+                .filter(move |claim| claims_as_its_own(claim, process))
                 .map(|claim| claim.session.clone())
         })
         .collect()
@@ -2358,8 +2371,9 @@ pub fn claimed_above(asker: Option<i32>, processes: &Processes, claims: &[Claim]
 
 /// The session whose cell a start `asker` asks counts toward: the one
 /// claiming the nearest of the asker and its forebears that any claim
-/// names, where only one does. A pi host's sessions all claim its one
-/// process, so there the one the asker names its own (`PI_SESSION_ID`)
+/// names as its own ([`claims_as_its_own`]), where only one does. A pi
+/// host's sessions all claim its one process, so there the one the
+/// asker names its own (`PI_SESSION_ID`)
 /// counts, if it is among them, and otherwise none. An agent sets its own
 /// environment, so one there may name another of the host's sessions and
 /// charge that cell rather than its own; the node's number still bounds
@@ -2371,7 +2385,7 @@ pub fn charged(asker: Option<i32>, processes: &Processes, claims: &[Claim]) -> O
     let mut nearest: Vec<&str> = processes.lineage(pid).into_iter().find_map(|process| {
         let named: Vec<&str> = claims
             .iter()
-            .filter(|claim| claim.pid == Some(process))
+            .filter(|claim| claims_as_its_own(claim, process))
             .map(|claim| claim.session.as_str())
             .collect();
         (!named.is_empty()).then_some(named)
