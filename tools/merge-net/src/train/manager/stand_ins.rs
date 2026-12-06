@@ -5,7 +5,8 @@
 //! of whether it can be started asks, each keeps nothing, so a try
 //! that outran its kill leaves no ask or start a case would count.
 //! One made slow hangs when asked so, as a program that hangs when
-//! tried, and keeps that it was waited out if it ever is.
+//! tried, and keeps that it was waited out if it ever is, each in a
+//! mark of its own.
 
 use std::fs;
 use std::path::PathBuf;
@@ -44,7 +45,7 @@ impl StandIns {
         let at = folder.display();
         let systemctl = format!(
             "case \"$*\" in --version) [ ! -e '{at}/slow' ] || \
-             {{ sleep 5; : > '{at}/waited-out'; }}; exit 0 ;; esac\n\
+             {{ sleep 5 && : > '{at}/waited-out-systemctl'; }}; exit 0 ;; esac\n\
              printf '%s\\n' \"$*\" | tee -a '{at}/order' >> '{at}/asked'\n\
              [ ! -e '{at}/slow' ] || exec sleep 5\n\
              [ ! -e '{at}/deaf' ] || {{ trap '' TERM; sleep 5; }}\n\
@@ -69,7 +70,7 @@ impl StandIns {
         );
         let systemd_run = format!(
             "case \"$*\" in --version) [ ! -e '{at}/starts-slowly' ] || \
-             {{ sleep 5; : > '{at}/waited-out'; }}; exit 0 ;; esac\n\
+             {{ sleep 5 && : > '{at}/waited-out-systemd-run'; }}; exit 0 ;; esac\n\
              n=$(ls '{at}' | grep -c '^heard-')\n\
              printf '%s\\n' \"$@\" > '{at}/heard-'\"$n\"\n\
              echo systemd-run >> '{at}/order'\n\
@@ -203,10 +204,13 @@ impl StandIns {
             .collect()
     }
 
-    /// Whether a stand-in made slow, asked its version, was waited on
-    /// until it had hung its five seconds out.
-    pub fn waited_out(&self) -> bool {
-        self.folder.join("waited-out").exists()
+    /// The stand-ins that, made slow and asked their version, were
+    /// waited on until they had hung their five seconds out.
+    pub fn waited_out(&self) -> Vec<&'static str> {
+        ["systemctl", "systemd-run"]
+            .into_iter()
+            .filter(|stand_in| self.folder.join(format!("waited-out-{stand_in}")).exists())
+            .collect()
     }
 
     /// The starts tried, each as the words it was given.

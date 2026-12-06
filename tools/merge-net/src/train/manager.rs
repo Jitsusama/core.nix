@@ -481,9 +481,9 @@ fn trial(program: &[&str]) -> Option<Command> {
 /// # Errors
 ///
 /// Where it couldn't be started, with why.
-fn tried(program: &[&str]) -> io::Result<()> {
+fn tried(program: &[&str]) -> io::Result<Option<ExitStatus>> {
     let Some(mut asked) = trial(program) else {
-        return Ok(());
+        return Ok(None);
     };
     let mut started = asked.spawn()?;
     // It started, which is the answer. The kill fails only where
@@ -492,7 +492,8 @@ fn tried(program: &[&str]) -> io::Result<()> {
     // behind, is then as long as that program runs.
     let _ = started.kill();
     let _ = started.wait();
-    Ok(())
+    // A stand-in for the red: how the try ended isn't given yet.
+    Ok(None)
 }
 
 /// How an ask or a start failed whose program, `asked`, couldn't be
