@@ -19,14 +19,38 @@ fn jobs(named: &[&str]) -> BTreeSet<String> {
 }
 
 /// Reads `told` back from what a tick would have written of it, as
-/// the next tick does: cadence starts anew at each, holding only what
-/// its file kept. The notes, which a tick prints and never keeps, are
-/// carried over to be asked of.
+/// the next tick does, by the reader it uses: cadence starts anew at
+/// each, holding only what its file kept, and never counts what it
+/// wrote itself as something it couldn't read. The notes, which a tick
+/// prints and never keeps, are carried over to be asked of.
 fn reread(told: &mut Told) {
     let notes = std::mem::take(&mut told.notes);
     let kept = serde_json::to_string(told).expect("what was kept, written");
-    *told = serde_json::from_str(&kept).expect("what was kept, read back");
+    *told = Told::kept(kept.as_bytes());
+    assert!(
+        told.notes.is_empty() && !told.lost,
+        "cadence couldn't read back what it kept itself: {:?}",
+        told.notes
+    );
     told.notes = notes;
+}
+
+/// Another session, at work and led by nobody, for a tick that reads
+/// no presence of the one a case is about: a tick that reads none at
+/// all counts nobody unread (see `Told::gone`). It names no turn, so
+/// nothing is kept of it.
+fn other() -> Quiet {
+    Quiet {
+        address: "0THER0".into(),
+        session: "s-0".into(),
+        quest: None,
+        orchestrated_by: None,
+        listening: false,
+        turned: None,
+        busy: true,
+        since: None,
+        ..quiet(0)
+    }
 }
 
 /// What the ticks at each of `at` say of `sessions` as they stand,
@@ -875,9 +899,9 @@ fn an_orchestrator_hears_once_of_a_step_that_turns_dont_move() {
     );
     // A presence unread at one tick may be one being written: only the
     // second tick running that reads none forgets what was heard.
-    seen(&mut told, &[], asked + WAKE_AFTER);
+    seen(&mut told, &[other()], asked + WAKE_AFTER);
     let flickered = told.heard.len();
-    seen(&mut told, &[], asked + WAKE_AFTER + 300);
+    seen(&mut told, &[other()], asked + WAKE_AFTER + 300);
     assert_eq!(
         (flickered, told.heard.len()),
         (1, 0),
@@ -1256,7 +1280,7 @@ fn a_spared_session_is_heard_of_once_while_it_stays_spared() {
     seen(&mut told, &[spared(again)], again + IDLE_FOR + 1200);
     // Its presence unread for a tick and it unspared at the next are
     // two flickers, each one tick's, and no one thing found twice.
-    seen(&mut told, &[], again + IDLE_FOR + 1500);
+    seen(&mut told, &[other()], again + IDLE_FOR + 1500);
     seen(&mut told, &[attached(again)], again + IDLE_FOR + 1800);
     let back = again + IDLE_FOR + 2100;
     let tells = ticks(&mut told, &[spared(back)], &[back + IDLE_FOR]);

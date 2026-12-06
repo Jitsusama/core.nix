@@ -829,7 +829,12 @@ in
         # Two minutes past each fifth, so it never starts with the hour at
         # ten past: on 27 November about 25 units started at 16:10:00, the
         # hour and the tick the two largest, and Joel's apps were held up
-        # most in the five minutes after.
+        # most in the five minutes after. The five minutes are counted on
+        # by the idle watch (`ANSWERS_WITHIN` and `ONE_STRETCH` in
+        # src/idle/told.rs), which reads two ticks running that both see
+        # a session under way as one stretch of work, and thirteen
+        # minutes as two ticks and their lateness: a timer set to another
+        # period has both set again.
         OnCalendar = "*:02/5";
         AccuracySec = "30s";
       };
