@@ -43,6 +43,13 @@ pub(in crate::store::folders) const KEEPS: &str = "ends.keep-copies";
 /// it takes what stood and lays [`KEEPS`].
 const LAYING: &str = "ends.keep-copies.lock";
 
+/// The longest an answering end waits for [`LAYING`], whatever it
+/// has left: one that gives up serves with the close off and holds
+/// the stricter rule from the opening that first sees the mark, so
+/// a longer wait would buy it nothing and spend what its dialler
+/// waits on a hello.
+const LAYS_WITHIN: Duration = Duration::from_secs(2);
+
 /// How often an answering end that waits for [`LAYING`] looks again.
 const LOOKS_AGAIN: Duration = Duration::from_millis(20);
 
@@ -81,18 +88,18 @@ impl Folders {
     /// stands, so an end before this one took and laid none, or
     /// stopped part-way, and what the account wrote since was read
     /// as its own all along. The mark is laid only where each
-    /// closed folder was opened and its taking ran to its end and
-    /// was marked so: a file a taking couldn't read or keep is
-    /// counted in the taking's line and judged from the mark on as
-    /// any file laid is. Where one wasn't, or the lock isn't had
-    /// `within` what the end has left to wait, the fault, and this
-    /// end serves with the stricter close off. Nothing where the
-    /// mark stands.
+    /// closed folder's taking ran to its end and was marked so: a
+    /// file a taking couldn't read or keep, or a folder it couldn't
+    /// list, is counted in the taking's line and judged from the
+    /// mark on as any file laid is. Where one wasn't, or the lock
+    /// isn't had `within` what the end has left to wait and
+    /// [`LAYS_WITHIN`] at most, the fault, and this end serves with
+    /// the stricter close off. Nothing where the mark stands.
     pub fn keeps_copies(&self, within: Duration) -> io::Result<()> {
         if self.strict() {
             return Ok(());
         }
-        let _laying = self.lays_alone(within)?;
+        let _laying = self.lays_alone(within.min(LAYS_WITHIN))?;
         if self.strict() {
             return Ok(());
         }
@@ -112,20 +119,35 @@ impl Folders {
     /// claim's lock is, without waiting and never through a link, so
     /// a FIFO or a link in its place fails the end's mark and holds
     /// up nothing, and it is made for this account alone to open,
-    /// since any account that may open a file may hold its lock.
+    /// and made so again where it stands looser, since any account
+    /// that may open a file may hold its lock.
     fn lays_alone(&self, within: Duration) -> io::Result<std::fs::File> {
         use rustix::fs::{FlockOperation, Mode, OFlags};
+        use std::os::unix::fs::PermissionsExt as _;
+        let named = |what: &str, error: io::Error| {
+            io::Error::new(
+                error.kind(),
+                format!("{LAYING} couldn't be {what}: {error}"),
+            )
+        };
         let flags = OFlags::WRONLY
             | OFlags::CREATE
             | OFlags::NONBLOCK
             | OFlags::NOCTTY
             | OFlags::NOFOLLOW
             | OFlags::CLOEXEC;
-        let opened = rustix::fs::open(self.claims.join(LAYING), flags, Mode::from_raw_mode(0o600))?;
+        let opened = rustix::fs::open(self.claims.join(LAYING), flags, Mode::from_raw_mode(0o600))
+            .map_err(|error| named("opened", error.into()))?;
         let laying = std::fs::File::from(opened);
-        if !laying.metadata()?.is_file() {
+        let found = laying.metadata()?;
+        if !found.is_file() {
             let why = format!("{LAYING} is no plain file");
             return Err(io::Error::new(io::ErrorKind::InvalidData, why));
+        }
+        if found.permissions().mode() & 0o077 != 0 {
+            let alone = std::fs::Permissions::from_mode(0o600);
+            (laying.set_permissions(alone))
+                .map_err(|error| named("made this account's alone to open", error))?;
         }
         let since = Instant::now();
         loop {
@@ -136,8 +158,8 @@ impl Folders {
                 }
                 Err(rustix::io::Errno::WOULDBLOCK) => {
                     let why = format!(
-                        "another answering end, which `lslocks` names, held {LAYING} for \
-                         the {} ms this end could wait",
+                        "another answering end holds {LAYING}, which this end could \
+                         wait {} ms for: on Linux `lslocks` names the holder",
                         within.as_millis()
                     );
                     return Err(io::Error::new(io::ErrorKind::WouldBlock, why));
@@ -151,38 +173,44 @@ impl Folders {
     /// or not a taking of it is marked, as the end that holds
     /// [`LAYING`] does before it lays the mark
     /// ([`Self::taken_again`]). A folder of the account's alone
-    /// holds nothing to take and is marked by nobody: where it is
-    /// given to others later, its first closed opening takes what
-    /// stands then, as on a machine no end marked. The fault where
-    /// a folder can't be opened, since the next store to open it
-    /// would take it after the mark; where a taking can't be
-    /// marked; and where what other accounts laid in the messages
-    /// isn't marked as taken, since the account's own waits with
-    /// theirs ([`Self::others_first`]).
+    /// holds nothing to take and is marked by nobody, and a marker
+    /// an end before left of it goes ([`Self::untaken`]): where it
+    /// is given to others later, its first closed opening takes
+    /// what stands then, as on a machine no end marked, and this
+    /// end's own opening of it is one it hasn't made. A folder that
+    /// can't be opened is marked as taken with nothing taken, so no
+    /// store takes it after the mark and what stands there is
+    /// judged: a fault would hold the mark off for every folder
+    /// wherever an account that may write the mesh's own folder
+    /// puts something unopenable in one's place. The fault where a
+    /// taking can't be marked, and where what other accounts laid
+    /// in the messages isn't marked as taken, since the account's
+    /// own waits with theirs ([`Self::others_first`]): the folders
+    /// after it are opened by nobody yet.
     fn takes_again(&self) -> io::Result<()> {
-        {
-            // Each opening below is this end's to do, marked or not.
-            let mut opened = (self.strict.opened.lock()).unwrap_or_else(PoisonError::into_inner);
-            opened.extend(KINDS.map(|(kind, _)| kind.to_owned()));
-        }
         for (kind, what) in KINDS {
-            let closed = self.folder(kind).map_err(|error| {
-                let why = format!("the {what} folder couldn't be opened: {error}");
-                io::Error::new(error.kind(), why)
-            })?;
-            if !closed.closed() {
-                // Its first closed opening is still to come.
-                let mut opened =
-                    (self.strict.opened.lock()).unwrap_or_else(PoisonError::into_inner);
-                opened.remove(kind);
-                continue;
-            }
-            let taken = if kind == "messages" && !self.others_judged() {
-                Err(io::Error::other(
+            // This opening is the end's to do, marked or not.
+            self.opens_first(kind);
+            let taken = match self.folder(kind) {
+                Ok(closed) if !closed.closed() => {
+                    // Its first closed opening is still to come.
+                    let mut opened =
+                        (self.strict.opened.lock()).unwrap_or_else(PoisonError::into_inner);
+                    opened.remove(kind);
+                    self.untaken(kind)
+                }
+                Ok(_) if kind == "messages" && !self.others_judged() => Err(io::Error::other(
                     "what other accounts laid there isn't marked as taken",
-                ))
-            } else {
-                self.taken_again(&closed, kind, what)
+                )),
+                Ok(closed) => self.taken_again(&closed, kind, what),
+                Err(error) => {
+                    said!(
+                        "the {what} folder couldn't be opened, so nothing in it is \
+                         taken as it stood, and what stands there is judged from now \
+                         as any file laid is: {error}"
+                    );
+                    self.taken_unopened(kind)
+                }
             };
             taken.map_err(|error| {
                 let why =

@@ -301,23 +301,32 @@ each closed folder as below. Ends answer several at once, each in a
 process of its own, so an end does both with `ends.keep-copies.lock`
 beside the claims locked, one end after another, and one that waited
 finds the mark laid. The lock is the account's alone to open, since an
-account that may open a file may hold its lock, and it is opened without
-waiting and never through a link. An end waits for it no longer than is
-left of the twenty seconds it gives its node to settle the realm, which
-fit within what its dialler waits on a hello; past that it lays no mark
-and serves as it is. The end that holds the lock takes whether or not a
+account that may open a file may hold its lock: it is made so, made so
+again where it stands looser, and opened without waiting and never
+through a link. An end waits for it no longer than is left of the
+twenty seconds it gives its node to settle the realm, which fit within
+what its dialler waits on a hello, and two seconds at most; past that
+it lays no mark and serves as it is, and holds the stricter rule from
+the opening that first sees another end's mark. The end that holds the
+lock takes whether or not a
 taking is marked: no mark stands, so an end before it took and laid
 none, or stopped part-way, and what the account wrote meanwhile was read
 as its own all along. It writes that taking's marker over and never
 takes it away. A folder that is the account's alone holds nothing to
-take and gets no marker: given to others later, its first closed opening
-takes what stands then. The end lays the mark only where each closed
-folder was opened and its taking ran to its end and was marked so. A
-file a taking couldn't read or keep is counted in the taking's line and
-judged from the mark on as any file laid is. Where a folder couldn't be
-opened, a taking couldn't be marked, or what other accounts laid in
-`messages/` isn't marked as taken, the end lays none, the log says why,
-and the stricter close stays off until an end can. The mark is never
+take and gets no marker, and one an end before left of it is taken
+away, `messages.first-judged` laid first where that marker alone said
+other accounts' files were judged: given to others later, its first
+closed opening takes what stands then, as on a machine no end marked.
+A folder the end can't open is marked as taken with nothing taken, and
+the log says so: what stands there is judged as any file laid is, so
+an account that may put something unopenable in a folder's place holds
+no mark off. The end lays the mark only where each closed folder is
+marked so. A file a taking couldn't read or keep, or a folder it
+couldn't list, is counted in the taking's line and judged from the
+mark on as any file laid is. Where a taking couldn't be marked, or
+what other accounts laid in `messages/` isn't marked as taken, the end
+lays none, the log says why, and the stricter close stays off until an
+end can. The mark is never
 taken away but by a machine that runs an older build again. Each of the
 account's
 processes looks for the mark as it opens a closed folder, until it sees
