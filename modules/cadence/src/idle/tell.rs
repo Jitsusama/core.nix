@@ -73,7 +73,7 @@ fn quests_read(quests: &Path) -> BTreeMap<String, String> {
     folders
         .flatten()
         .filter_map(|entry| {
-            let readme = fs::read_to_string(entry.path().join("README.md")).ok()?;
+            let readme = crate::record::readme(&entry.path())?;
             let front = crate::axes::plans::front(&readme);
             let id = crate::axes::plans::field(front, "id")?.to_owned();
             (entry.file_name().to_str() == Some(id.as_str())).then_some((id, readme))

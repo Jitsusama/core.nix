@@ -1270,17 +1270,19 @@ fn quest_folders() -> Option<Vec<PathBuf>> {
     )
 }
 
-/// Every quest the harness keeps on this machine, from its README, with
-/// when that was last written; none where the store can't be read, so it
-/// doesn't read as no quests.
+/// Every quest the harness keeps on this machine, from its README and
+/// what each machine keeps of its sessions beside it, with when the
+/// latest of those was written, since a room attaching writes only its
+/// own; none where the store can't be read, so it doesn't read as no
+/// quests.
 fn quests() -> Option<Vec<measures::Quest>> {
     Some(
         quest_folders()?
             .iter()
             .filter_map(|folder| {
-                let readme = folder.join("README.md");
-                let mut quest = measures::quest(&fs::read_to_string(&readme).ok()?)?;
-                quest.written = written(&readme);
+                let mut quest = measures::quest(&crate::record::readme(folder)?)?;
+                let files = crate::record::files(folder);
+                quest.written = files.iter().filter_map(|file| written(file)).max();
                 Some(quest)
             })
             .collect(),
