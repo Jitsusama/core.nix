@@ -610,11 +610,19 @@ mod tests {
     fn the_direct_messages_are_those_slack_lists_as_one_persons_or_a_groups() {
         let counts = counted(&counts()).unwrap();
         let direct: Vec<&str> = counts.direct.iter().map(String::as_str).collect();
-        assert_eq!(
-            direct,
-            ["D1", "D2", "G1"],
-            "by the list each is in, never by its id's letters"
-        );
+        assert_eq!(direct, ["D1", "D2", "G1"], "by the list each is in");
+        // A group's lettered as a channel is, and a channel lettered as
+        // a group's: only the list tells them apart.
+        let alike = json!({
+            "ok": true,
+            "ims": [{"id": "D1"}],
+            "mpims": [{"id": "C8"}],
+            "channels": [{"id": "G2"}, {"id": "C1"}],
+            "threads": {"has_unreads": false, "mention_count": 0}
+        });
+        let counts = counted(&alike).unwrap();
+        let direct: Vec<&str> = counts.direct.iter().map(String::as_str).collect();
+        assert_eq!(direct, ["C8", "D1"], "never by its id's letters");
     }
 
     #[test]

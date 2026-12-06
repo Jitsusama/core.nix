@@ -127,6 +127,20 @@ fn slack_s_answer_says_a_channel_only_where_it_says_no_direct_message() {
 }
 
 #[test]
+fn an_id_is_no_longer_than_mycelium_takes_one() {
+    assert!(is_id("C0123ABCD"), "as Slack gives one");
+    assert!(is_id(&"C".repeat(32)), "thirty-two bytes are an id");
+    assert!(
+        !is_id(&"C".repeat(33)),
+        "thirty-three are not: the check that hands the locked node this reader's \
+         longest id says thirty-two of its own, so this is what holds the two alike"
+    );
+    for odd in ["", "c0123abcd", "C0123-ABCD", "C0123 ABCD", "C0123/ABCD"] {
+        assert!(!is_id(odd), "{odd:?} is no id");
+    }
+}
+
+#[test]
 fn a_stamp_is_no_longer_than_mycelium_takes_one() {
     assert!(is_stamp("1796497200.000200"), "as Slack gives one");
     assert!(
@@ -135,7 +149,8 @@ fn a_stamp_is_no_longer_than_mycelium_takes_one() {
     );
     assert!(
         !is_stamp(&format!("{}.000200", "1".repeat(24))),
-        "thirty-one are not, since mycelium would refuse the line"
+        "thirty-one are not, since mycelium would refuse the line; the locked node's \
+         check says thirty of its own"
     );
 }
 
