@@ -3449,7 +3449,9 @@ mod tests {
         let there = places.clone();
         let waits = std::thread::spawn(move || {
             crate::share::exchange::gifts_wait_here(Duration::from_millis(50));
+            let began = std::time::Instant::now();
             let said = seat_after(&there, (harbour, "tern"), "osprey", Owed::Nowhere);
+            let waited = began.elapsed();
             let by_hand = [
                 there.give_a_seat("osprey", harbour).is_err(),
                 there.give_to_write("osprey", harbour).is_err(),
@@ -3459,14 +3461,20 @@ mod tests {
                 there.offer_to("osprey", harbour, &[]).is_err(),
                 there.seat_for_a_carry("plover", harbour).is_err(),
             ];
-            let _ = tell.send((said, by_hand));
+            let _ = tell.send((said, by_hand, waited));
         });
         // By hand: with the gifts waited on without bound, this leg
         // fails.
-        let (said, by_hand) = told
+        let (said, by_hand, waited) = told
             .recv_timeout(Duration::from_secs(20))
             .expect("each gives up in a while where another holds the gifts");
         waits.join().expect("it ends");
+        // By hand: with gifts another holds given up on at the first
+        // look, this leg fails.
+        assert!(
+            waited >= Duration::from_millis(50),
+            "gifts another holds are waited on for the while set: {waited:?}"
+        );
         // By hand: with the lock opened and never held, these legs
         // fail.
         assert!(
@@ -3532,6 +3540,20 @@ mod tests {
             left().len(),
             1,
             "one that stood before the ask isn't spoken of"
+        );
+
+        // By hand: with the carry's mark said to stay though it is
+        // gone, this leg fails.
+        places.take_back("osprey", harbour).expect("taken back");
+        places.began_no_more("osprey", harbour).expect("taken away");
+        assert_eq!(seat_for_asked(&places, (harbour, "tern"), &room), Ok(true));
+        assert!(places.began("osprey", harbour), "the carry marks it again");
+        places.began_no_more("osprey", harbour).expect("taken away");
+        asked_as_stopped(&places);
+        assert_eq!(
+            left().len(),
+            1,
+            "a mark since taken away isn't said to stay"
         );
     }
 

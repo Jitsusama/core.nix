@@ -18786,10 +18786,22 @@ mod tests {
             .places
             .seat_for_a_carry("tern", QUEST)
             .expect("seated for a carry");
+        let refusals = || {
+            let said = crate::lines::said().into_iter();
+            said.filter(|line| line.contains("names a secret")).count()
+        };
+        let before = refusals();
         assert!(
             !sent(&mut near) && !named(&mut near) && !sent(&mut near),
             "a name kept from that gift is judged at each ask and each send, so \
              the carry's own seat is sent no file naming a secret"
+        );
+        // By hand: with a name answered once refused unsaid, this
+        // leg fails.
+        assert_eq!(
+            refusals() - before,
+            1,
+            "and the log says why, though the name was answered before"
         );
 
         // By hand: with a mark that can't be read judged as a
