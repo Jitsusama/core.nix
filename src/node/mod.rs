@@ -27173,12 +27173,14 @@ esac
         let own = facts::measure("wren", &facts::Sources::nowhere());
         store.put_machine(&room).expect("the room is known");
         store.put_machine(&own).expect("the person's own is known");
+        let quest = "QEST-20261115-HARBOR";
+        fs::create_dir_all(shares.record(quest)).expect("its record on skiff");
+        shares.offer(quest, &[]).expect("shared from skiff");
         let near = (store, Some(shares.clone()));
         let (near_socket, _, _, nodes) = harbour_on_kestrel_linked_to(dir.path(), near).await;
         let mut client = Speaking::to(&near_socket).await;
         client.ask(json!({"id": 1, "ask": "hello"})).await;
         client.next().await;
-        let quest = "QEST-20261115-HARBOR";
         let mut carried = async |id: u32, to: &str| {
             let carry = json!({"id": id, "ask": "carry", "quest": quest, "to": to});
             client.ask(carry).await;

@@ -2326,6 +2326,8 @@ mod tests {
             state: dir.path().join("state"),
         };
         let quest = "QEST-20261115-HARBOR";
+        fs::create_dir_all(places.record(quest)).expect("its record");
+        places.offer(quest, &[]).expect("shared from here");
         let named = |name: &str| facts::measure(name, &facts::Sources::nowhere());
         // Lent by a provider's link, as a room is, and named by its node.
         let room = |name: &str| facts::Machine {
@@ -2394,6 +2396,82 @@ mod tests {
                  carry again once it can be: "
             )),
             "said before anything is asked, with what to do: {refused}"
+        );
+    }
+
+    // Council 000001 of 6 December: a seat on a quest this machine
+    // doesn't share brings nothing home and no end of it takes the seat
+    // back, one on a quest a worker began lets another worker ask its
+    // gates, and a room read as no worker until its link comes back was
+    // given none.
+    #[test]
+    fn a_carry_asked_seats_only_on_a_quest_shared_here_that_no_worker_began() {
+        use super::{Places, seat_for_asked};
+        use crate::facts;
+        let dir = tempfile::tempdir().expect("places");
+        let places = Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        let named = |name: &str| facts::measure(name, &facts::Sources::nowhere());
+        let room = facts::Machine {
+            worker: true,
+            held_for: facts::HeldFor::Agents,
+            ..named("osprey")
+        };
+        let shared = |quest: &str| {
+            fs::create_dir_all(places.record(quest)).expect("its record");
+            places.offer(quest, &[]).expect("shared from here");
+        };
+        let anchor = "QEST-20261115-ANCHOR";
+        let beacon = "QEST-20261115-BEACON";
+        let harbour = "QEST-20261115-HARBOR";
+
+        seat_for_asked(&places, (anchor, "tern"), &room).expect("nothing to give");
+        assert!(
+            !places.given("osprey", anchor),
+            "a quest this machine doesn't share is served to no link, so a seat on it \
+             would bring nothing home and no end of it would take the seat back"
+        );
+
+        shared(beacon);
+        let begun = places.state.join("begun").join("plover");
+        fs::create_dir_all(&begun).expect("what a worker began");
+        fs::write(begun.join(beacon), "").expect("its mark");
+        seat_for_asked(&places, (beacon, "tern"), &room).expect("nothing to give");
+        assert!(
+            !places.given("osprey", beacon),
+            "a quest a worker began is here by that worker's word alone, so no other \
+             worker is given it unasked, which would let it ask the quest's gates"
+        );
+
+        shared(harbour);
+        let unlinked = facts::Machine {
+            held_for: facts::HeldFor::Agents,
+            ..named("ibis")
+        };
+        seat_for_asked(&places, (harbour, "tern"), &unlinked).expect("seated");
+        assert!(
+            places.given_a_seat("ibis", harbour),
+            "a room this node names for agents links as a worker whenever it links, so \
+             it is seated though its link has yet to come back since this node started"
+        );
+
+        let said = crate::lines::said();
+        let says = |all: [&str; 2]| {
+            said.iter()
+                .any(|line| all.iter().all(|part| line.contains(part)))
+        };
+        // By hand: with the line of the gift dropped, this leg fails.
+        assert!(
+            says(["ibis is given a seat on", "unshare"]),
+            "the log says the gift and how it is taken back: {said:?}"
+        );
+        assert!(
+            says(["osprey is given no seat on", anchor]) && says(["no seat on", beacon]),
+            "and each seat withheld, so a record left on a room can be traced: {said:?}"
         );
     }
 
