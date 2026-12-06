@@ -396,7 +396,7 @@ mod tests {
     }
 
     #[test]
-    fn this_machines_own_name_is_held_as_a_peers_is_before_it_is_matched() {
+    fn this_machines_own_record_is_known_under_a_name_no_host_name_holds() {
         let heard = judge(
             &[answer(&[record(
                 "joel's-box",
