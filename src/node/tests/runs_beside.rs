@@ -519,6 +519,100 @@ async fn a_room_besides_run_begins_in_no_work_tree() {
     );
 }
 
+/// What `folder` is kept open to: its mode, the bit that hands its
+/// group down among them.
+fn open_to(folder: &Path) -> u32 {
+    use std::os::unix::fs::PermissionsExt;
+    let kept = fs::metadata(folder).expect("it is there");
+    kept.permissions().mode() & 0o7777
+}
+
+/// A quests' scratch under `dir` kept open as `mode` says.
+fn a_scratch_kept(dir: &Path, mode: u32) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let scratch = dir.join("scratch");
+    fs::create_dir_all(&scratch).expect("the scratch");
+    fs::set_permissions(&scratch, fs::Permissions::from_mode(mode)).expect("kept so");
+    scratch
+}
+
+// A made room keeps its quests' scratch for two accounts: its node's
+// and the one its launcher runs a session's or a run's command as,
+// which share a group the scratch is kept open to and hands down (read
+// on a made room, 6 December 2026: the scratch `2770` with that group,
+// each folder a session made in it the same, and one the node made
+// `2700`, which the launcher's account can't enter). So the first run
+// a room beside asks for a quest with no seat there, which is the
+// build its own door turned away, was refused: the node made the
+// scratch of that quest for its own account alone. It is made open to
+// that group where the scratch is, and to no other account ever; a
+// scratch that doesn't hand its group down, or keeps it from writing,
+// shares nothing, so there it is this account's alone as before.
+#[tokio::test]
+async fn a_room_besides_run_begins_in_a_scratch_open_as_the_quests_scratch_is_shared() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let link = a_room_sharing(dir.path());
+    let scratch = a_scratch_kept(dir.path(), 0o2770);
+    let (_, said) = (link.run(handed_on(BESIDE, "pwd -P")).await).expect("it is taken");
+    let (_, ended) = heard(said).await;
+    assert_eq!(ended, Ran::Exited(0), "it ran");
+    for made in [scratch.join(QUEST), scratch.join(QUEST).join("tmp")] {
+        assert_eq!(
+            open_to(&made),
+            0o2770,
+            "{} is open to the group its scratch is shared with, and no wider",
+            made.display()
+        );
+    }
+    for unshared in [0o770, 0o2750, 0o2700, 0o755] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let link = a_room_sharing(dir.path());
+        let scratch = a_scratch_kept(dir.path(), unshared);
+        let (_, said) = (link.run(handed_on(BESIDE, "pwd -P")).await).expect("it is taken");
+        let (_, ended) = heard(said).await;
+        assert_eq!(ended, Ran::Exited(0), "it ran");
+        for made in [scratch.join(QUEST), scratch.join(QUEST).join("tmp")] {
+            assert_eq!(
+                open_to(&made) & 0o777,
+                0o700,
+                "under a scratch kept {unshared:o}, {} is this account's alone",
+                made.display()
+            );
+        }
+    }
+}
+
+// The same reading: a room that ran a quest's command before this
+// keeps a scratch of it the node made for its own account alone, and
+// one folder of the two may be a session's making. What this account
+// made is opened as the scratch is shared the next time it is told,
+// so a quest whose scratch stood before is no worse off than one with
+// none; what is open already is left as it is.
+#[test]
+fn a_scratch_the_node_made_for_itself_alone_is_opened_as_its_root_is_shared() {
+    use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let scratch = a_scratch_kept(dir.path(), 0o2770);
+    let tmp = scratch.join(QUEST).join("tmp");
+    let mut alone = fs::DirBuilder::new();
+    alone.recursive(true).mode(0o700);
+    alone
+        .create(&tmp)
+        .expect("made before, for this account alone");
+    for made in [scratch.join(QUEST), tmp.clone()] {
+        fs::set_permissions(&made, fs::Permissions::from_mode(0o700)).expect("kept so");
+    }
+    assert_eq!(temporary_of(&scratch, QUEST), Ok(tmp.clone()));
+    for made in [scratch.join(QUEST), tmp] {
+        assert_eq!(
+            open_to(&made),
+            0o2770,
+            "{} is opened to the group its scratch is shared with",
+            made.display()
+        );
+    }
+}
+
 // The same row: a room beside's runs are counted apart from what this
 // room's own seats ask, four at once for one room and eight for all of
 // them, so no sibling fills a room its own seats work on, and a place
