@@ -26,8 +26,9 @@
 //! look finds its `cpu.stat` `usage_usec` moved or its directory a new one
 //! under the old name. The processor time counts everything that ran in or
 //! under it, so a command that started and ended between two looks is seen
-//! at the next; on optimus a scope that came and went between two reads
-//! moved its slice's figure, and an idle slice's stayed the same. A command
+//! at the next; on a machine watched, a scope that came and went between
+//! two reads moved its slice's figure, and an idle slice's stayed the same.
+//! A command
 //! too short to be given a scope of its own runs in jobs.service and never
 //! enters a quest's slice, so it isn't seen: a quest that runs only such
 //! commands for ten minutes reads as idle, and gives up the cache its
