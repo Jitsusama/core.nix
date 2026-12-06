@@ -32201,6 +32201,69 @@ mod tests {
         );
     }
 
+    /// The machines `frame` says its end links itself, where it says
+    /// its machine.
+    fn links_said(frame: &Frame) -> Option<Vec<String>> {
+        match frame {
+            Frame::Machine(machine) => Some(machine.links.clone()),
+            _ => None,
+        }
+    }
+
+    /// Starts `session` on skiff, and gives what its end says up to
+    /// its presence: all it said of what came before.
+    async fn said_before(store: &Memory, lines: &mut FarLines, session: &str) -> Vec<Frame> {
+        let lane = json!({"session": session, "addresses": [], "groups": []});
+        store.start_here(session, lane, true);
+        heard_until(lines, |frame| presence_of(frame, session)).await
+    }
+
+    // A sibling room's end on an older build says its one session
+    // ended and says it again 40 ms on. The room carried the end out
+    // and put the session back, so the machines it links itself moved
+    // twice and it said its machine twice: its home, told the sibling
+    // was linked no longer, sent it a stub of the session, and told it
+    // was linked again, ended the stub. K205V7 counted home sending
+    // 3,393 presences and 3,304 ends in ten minutes of 6 December 2026
+    // to the seven rooms that say their links, a pair for each such
+    // return. So a machine that leaves those a room links, its link
+    // standing, is said gone only once it has stayed out as long as an
+    // end is held.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_says_it_links_a_sibling_still_whose_session_ends_and_comes_back() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        store.mark_worker("wren", true);
+        store
+            .mark_admitted("wren", now() - 1_000)
+            .expect("wren's link let in");
+        let seat = json!({"session": "wren01", "addresses": [], "groups": []});
+        store
+            .put_presence("wren01", "wren", &seat)
+            .expect("wren's session kept");
+        let (mut lines, mut far, _ended) =
+            skiff_kept_by(&store, dir.path(), &declares(true), (None, false));
+        says(&mut far, &opening("tern")).await;
+        let wren = Some(vec!["wren".to_owned()]);
+        heard_until(&mut lines, |frame| links_said(frame) == wren).await;
+
+        store
+            .remove_presence("wren01", "wren")
+            .expect("wren's session ended");
+        let mut heard = said_before(&store, &mut lines, "tide01").await;
+        store
+            .put_presence("wren01", "wren", &seat)
+            .expect("wren's session kept again");
+        heard.extend(said_before(&store, &mut lines, "tide02").await);
+
+        let moved: Vec<_> = heard.iter().filter_map(links_said).collect();
+        assert!(
+            moved.is_empty(),
+            "wren's link stands and its session came back within the time an end is \
+             held, so skiff says to tern no machine it links moved: {moved:?}"
+        );
+    }
+
     /// Whether skiff, a leaving room whose record names kestrel as the
     /// machine that made it, says it has handed over to tern, which a
     /// pinned key let in, says in its hello that it made skiff and
