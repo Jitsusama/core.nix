@@ -269,6 +269,10 @@ fn a_change_merges_beside_a_run_the_train_says_one_may_and_no_other() {
     }
     right_of_way::run_ends(&root);
     assert!(!mark.exists(), "the end of a run left its mark behind");
+    assert!(
+        closes(&root).is_ok() && !mark.exists(),
+        "a run with no mark wasn't closed as it stood, or was left an empty one"
+    );
     fs::create_dir(&mark).unwrap();
     right_of_way::run_begins(&root, 200, &log);
     assert_eq!(
@@ -349,7 +353,7 @@ fn a_mark_that_cant_be_taken_away_is_emptied_and_names_no_run() {
 // place. The landing went ahead with a line in the train's own log,
 // and a change merged between its merges had every one reverted. It
 // lands nothing now, and says why. A mark no reader can read, as a
-// folder in its place, names no run and keeps no landing.
+// folder in its place, or one that names no run, keeps no landing.
 #[test]
 fn a_run_that_cant_be_closed_to_a_change_beside_it_isnt_landed() {
     use std::os::unix::fs::PermissionsExt;
@@ -383,7 +387,18 @@ fn a_run_that_cant_be_closed_to_a_change_beside_it_isnt_landed() {
     assert_eq!(
         landing(&root, |_| true),
         Ok(true),
-        "a mark that names no run to any reader kept the train from landing"
+        "a mark that no reader can read kept the train from landing"
+    );
+    fs::remove_dir(&mark).unwrap();
+    right_of_way::run_begins(&root, 300, &log);
+    fs::write(&mark, "the run\n").unwrap();
+    modes(0o444, 0o555);
+    let landed = landing(&root, |_| true);
+    modes(0o644, 0o755);
+    assert_eq!(
+        landed,
+        Ok(true),
+        "a mark that names no run, left as it stood, kept the train from landing"
     );
     fs::remove_dir_all(&root).unwrap();
 }

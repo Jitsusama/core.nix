@@ -106,9 +106,7 @@ fn decided(
     // each, and the train goes on meanwhile: a run that closed to
     // land, or took aboard a rider nothing here judged, isn't the run
     // the head was judged beside.
-    // A stand-in for the red: the mark isn't read again once the
-    // judging is done.
-    if judged.is_ok() && runs_beside(root, now).is_none() && riders.is_empty() {
+    if judged.is_ok() && runs_beside(root, now).as_ref() != Some(&riders) {
         tell(format!(
             "{said} doesn't merge beside the merge train's run, as that run ended, began to \
              land or took a rider aboard while it was judged"
@@ -201,15 +199,14 @@ impl Closed {
 /// Where the run couldn't be closed, with why: nothing is landed, as
 /// a change may still be told to merge between the train's merges.
 pub(super) fn landing<T>(root: &Path, land: impl FnOnce(&Closed) -> T) -> Result<T, String> {
-    // A stand-in for the red: a run that couldn't be closed is said
-    // in the train's log, and landed all the same.
-    if let Err(why) = closes(root) {
-        say!(
-            "merge-net: the train couldn't take back that a change may merge beside its \
-             run ({why}), so one may merge between its own merges as it lands"
-        );
-    }
-    let landed = Ok(land(&Closed(())));
+    let landed = match closes(root) {
+        Ok(()) => Ok(land(&Closed(()))),
+        Err(why) => Err(format!(
+            "what says a change may merge beside its run could be neither taken away nor \
+             emptied ({why}), and a change merged between the train's own merges leaves \
+             main untested, so it landed nothing"
+        )),
+    };
     right_of_way::run_ends(root);
     landed
 }
