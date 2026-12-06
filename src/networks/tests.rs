@@ -3385,6 +3385,96 @@ fn a_network_of_ties_holds_only_live_sessions_and_two_of_them() {
     );
 }
 
+// For the map (Joel, 2026-12-05): a cell says the network of ties it is
+// woven in, so a page groups cells by it from their own records. It is
+// the weaving's word, by the name its `woven` record is keyed with,
+// whether or not a network of ties formed of it among the cells held
+// here.
+#[test]
+fn a_session_says_the_network_the_weaving_names_it_in() {
+    let mycelium = tied_sessions().with_ties(&[
+        // Named in lower case, as a tie never names one, still found.
+        woven("kite01", &["KITE01", "wren01"], &[]),
+        // Its other cells are a machine and one gone, so no network
+        // forms here, and Tern is woven there all the same.
+        woven("gone09", &["GONE09", "TERN01", "skiff"], &[]),
+        // A second weaving naming Kite again changes nothing.
+        woven("late", &["KITE01", "GULL01"], &[]),
+    ]);
+    let woven_in = |name: &str| {
+        let cell = mycelium.cell(name).expect("a cell held");
+        serde_json::to_value(cell).expect("a cell as JSON")["woven"].clone()
+    };
+    assert_eq!(
+        (woven_in("KITE01"), woven_in("WREN01")),
+        (json!("kite01"), json!("kite01")),
+        "each session by the name its network's record is keyed with"
+    );
+    assert_eq!(
+        woven_in("TERN01"),
+        json!("gone09"),
+        "though no network of ties formed of it here"
+    );
+    assert_eq!(
+        woven_in("GULL01"),
+        json!("late"),
+        "and one named once is in the network that names it"
+    );
+    assert_eq!(woven_in("skiff"), Value::Null, "a machine is woven in none");
+    // Nor is one named as a session a weaving names is: it says none,
+    // and is told of no network of ties.
+    let sessions = [
+        session("WREN01", 1, "Wren", "idle", &[]),
+        session("KITE01", 2, "Kite", "idle", &[]),
+    ];
+    let machines = [json!({"name": "WREN01", "state": "ready"})];
+    let alike = Mycelium::of("work", &[], &sessions, &machines).with_ties(&[woven(
+        "kite01",
+        &["KITE01", "WREN01"],
+        &[],
+    )]);
+    let said: Vec<Value> = (alike.cells.iter())
+        .filter(|cell| cell.name == "WREN01")
+        .map(|cell| serde_json::to_value(cell).expect("a cell as JSON"))
+        .collect();
+    let tied = |cell: &Value| {
+        let networks = cell["networks"].as_array().cloned().unwrap_or_default();
+        networks.contains(&json!("ties.kite01"))
+    };
+    let woven_and_tied: Vec<(Value, bool)> = (said.iter())
+        .map(|cell| (cell["woven"].clone(), tied(cell)))
+        .collect();
+    assert_eq!(said.len(), 2, "a session and a machine of one name");
+    assert!(
+        woven_and_tied.contains(&(json!("kite01"), true))
+            && woven_and_tied.contains(&(Value::Null, false)),
+        "the session is woven and tied, the machine named as it neither: {woven_and_tied:?}"
+    );
+    // Kite is named by two weavings, so it is in the first alone: its
+    // networks say the one its `woven` does, and the second, left with
+    // Gull only, forms none.
+    let kite = mycelium.cell("KITE01").expect("Kite");
+    let tied: Vec<&str> = (kite.networks.iter())
+        .filter(|network| network.starts_with("ties."))
+        .map(String::as_str)
+        .collect();
+    assert_eq!(
+        tied,
+        ["ties.kite01"],
+        "its networks and its `woven` say one"
+    );
+    assert!(
+        (mycelium.networks.iter()).all(|network| network.name != "ties.late"),
+        "and no network forms of a cell another already holds"
+    );
+    let apart = tied_sessions().with_ties(&[woven("kite01", &["KITE01", "WREN01"], &[])]);
+    let gull = serde_json::to_value(apart.cell("GULL01").expect("Gull")).expect("a cell as JSON");
+    assert!(
+        gull.get("woven").is_none(),
+        "a session tied closely to nobody says none: {gull}"
+    );
+}
+
 #[test]
 fn a_record_read_before_its_answers_id_keeps_all_any_ask_does() {
     let early = paths(&EARLY);
@@ -3571,6 +3661,33 @@ fn a_network_of_ties_half_on_a_quest_is_titled_by_it_over_their_repository() {
             .and_then(|tied| tied.title.as_deref()),
         Some("Tides"),
         "a quest holding half comes before the repository holding all"
+    );
+
+    // A session that says its quest's group twice is held by it once:
+    // of these four, one is on tides, so their repository titles them.
+    let harbour = ["repo.harbour"];
+    let twice = ["quest.tides", "quest.tides", "repo.harbour"];
+    let tides = |made: Value| on_quest(made, "tides", "Tides");
+    let sessions = [
+        tides(session("WREN01", 1, "Wren", "idle", &twice)),
+        session("KITE01", 2, "Kite", "idle", &harbour),
+        session("GULL01", 3, "Gull", "idle", &harbour),
+        session("TERN01", 4, "Tern", "idle", &harbour),
+        // A second on tides, tied to none of them, so its quest is a
+        // network.
+        tides(session("SWAN01", 5, "Swan", "idle", &["quest.tides"])),
+    ];
+    let mycelium = Mycelium::of("work", &[], &sessions, &[]).with_ties(&[woven(
+        "wren01",
+        &["WREN01", "KITE01", "GULL01", "TERN01"],
+        &[],
+    )]);
+    assert_eq!(
+        mycelium
+            .network("ties.wren01")
+            .and_then(|tied| tied.title.as_deref()),
+        Some("harbour"),
+        "a quest said twice by one of four holds one, not half"
     );
 }
 

@@ -8,8 +8,9 @@
 //! A session's record is mostly what the networks never read, so each is
 //! made for them lean, with only that of its presence, and let go once
 //! its cell is made, and the cells are let go before the records are
-//! made: ten thousand cells build within 30 MB, in time that grows with
-//! them, as `tests/networks.rs` shows.
+//! made: ten thousand cells build within 32 MB with every session woven
+//! in a network of ties, in time that grows with them, as
+//! `tests/networks.rs` shows.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -175,7 +176,7 @@ pub(super) fn record(
 /// read of it, with whether it runs `here`, as the node's own session
 /// records say. Made from the fields themselves rather than the record
 /// whole, which at thousands of cells took most of the build.
-fn lean(session: &Session, machine: &str, standing: Option<&str>) -> Value {
+pub(super) fn lean(session: &Session, machine: &str, standing: Option<&str>) -> Value {
     let mut fields = Map::new();
     let mut put = |key: &str, value: Value| {
         if !value.is_null() {

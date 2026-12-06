@@ -85,6 +85,12 @@ enum Carried {
         document: Option<String>,
         by: String,
     },
+    Senses {
+        source: String,
+        units: Vec<String>,
+        #[serde(default)]
+        after: u64,
+    },
 }
 
 impl Carried {
@@ -117,6 +123,15 @@ impl Carried {
                             machine dialled"
                     .to_owned());
             }
+            Asked::Senses {
+                source,
+                units,
+                after,
+            } => Self::Senses {
+                source,
+                units,
+                after,
+            },
             // A link the other machine dialled may be older than the node
             // handing it this, and couldn't read it.
             Asked::Take(_) => {
@@ -155,6 +170,15 @@ impl Carried {
                 document,
                 by,
             },
+            Self::Senses {
+                source,
+                units,
+                after,
+            } => Asked::Senses {
+                source,
+                units,
+                after,
+            },
             Self::Lend(lend) => {
                 let (sending, answers) = mpsc::channel(BACKLOG);
                 return (Asked::Lend(lend, sending), Some(answers));
@@ -188,6 +212,8 @@ pub struct Carries {
     pub reopens: bool,
     /// A quest's ask.
     pub hyphae: bool,
+    /// An ask of what a room senses.
+    pub senses: bool,
 }
 
 impl Carries {
@@ -197,6 +223,7 @@ impl Carries {
         let unread = match carried.0 {
             Carried::Reopen(_) if !self.reopens => "a reopening",
             Carried::Hypha { .. } if !self.hyphae => "a quest's ask",
+            Carried::Senses { .. } if !self.senses => "what a room senses",
             // Each named, so a kind added later says here whether a
             // link older than it is handed one.
             Carried::Start(_)
@@ -206,7 +233,8 @@ impl Carries {
             | Carried::Carry { .. }
             | Carried::End { .. }
             | Carried::Lend(_)
-            | Carried::Hypha { .. } => return Ok(carried),
+            | Carried::Hypha { .. }
+            | Carried::Senses { .. } => return Ok(carried),
         };
         Err(format!(
             "{machine}'s link here is too old to carry {unread}"
@@ -247,10 +275,10 @@ enum FromLink {
 /// takes its place. An ask still waiting then hears that the link dropped,
 /// and a lend still answering ends short.
 ///
-/// A link that doesn't say it carries a reopening or a quest's ask
-/// (`said`) is older than that ask and couldn't read one, so each is
-/// answered here instead, before a line is written, rather than handed
-/// to it.
+/// A link that doesn't say it carries a reopening, a quest's ask or
+/// an ask of what a room senses (`said`) is older than that ask and
+/// couldn't read one, so each is answered here instead, before a line
+/// is written, rather than handed to it.
 ///
 /// What the link says `machine` handed this one goes to `taking`, which
 /// takes it only where `machine` is the machine this one borrows from;
@@ -469,6 +497,7 @@ async fn carry(
         machine: machine.to_owned(),
         reopens: true,
         hyphae: true,
+        senses: true,
     };
     write(&mut writing, &carry).await?;
     let first = tokio::time::timeout(ANSWERED_WITHIN, lines.next_line())
@@ -679,6 +708,7 @@ mod tests {
             machine: "kestrel".to_owned(),
             reopens: true,
             hyphae: true,
+            senses: true,
         })
         .expect("a carry is said")
         .replace(",\"reopens\":true", "");
@@ -695,6 +725,7 @@ mod tests {
         let older = Carries {
             reopens: false,
             hyphae: true,
+            senses: true,
         };
         let carrying = tokio::spawn({
             let asks = asks.clone();
@@ -774,6 +805,7 @@ mod tests {
             let newest = Carries {
                 reopens: true,
                 hyphae: true,
+                senses: true,
             };
             tokio::spawn(async move {
                 to_link(
@@ -1119,6 +1151,192 @@ mod tests {
             "the node hears what the other machine answered: {line}"
         );
         linking.abort();
+    }
+
+    /// What a room asks to be told of a source as a node hands it to a
+    /// link, and its answer.
+    fn senses_handed() -> (Value, Reply) {
+        let asked = json!({"source": "threads", "units": ["threads/harbour/rooms/1"], "after": 7});
+        let answer = Response::RoomSensed {
+            lines: vec![json!({"unit": "threads/harbour/rooms/1"})],
+            count: 9,
+            shut: Vec::new(),
+        };
+        (json!({"ask": 0, "asked": {"Senses": asked}}), Ok(answer))
+    }
+
+    // KP0L6A's 6b75f718, 6 December 2026: a room's link is one the
+    // machine that made it dialled, so what the room's node asks that
+    // machine to tell it of a source crosses the node's socket to the
+    // link, as each ask it carries does; until it did, a room's node
+    // could ask that machine only over a link the room dialled, and a
+    // room dials none to it.
+    #[tokio::test]
+    async fn what_a_rooms_node_asks_of_a_source_crosses_to_a_dialled_link_and_is_answered() {
+        let asks = Asks::default();
+        let mut link = Link::carried_by(&asks).await;
+        let (handed, answer) = senses_handed();
+        let units = vec!["threads/harbour/rooms/1".to_owned()];
+        let mut asking = std::pin::pin!(asks.senses("tern", "threads", units, 7));
+        let crossed = tokio::select! {
+            biased;
+            crossed = link.heard() => crossed,
+            reply = &mut asking => panic!("the link was handed nothing: {reply:?}"),
+        };
+        assert_eq!(
+            serde_json::from_str::<Value>(&crossed).ok(),
+            Some(handed),
+            "the source, the units and the count cross as they were asked"
+        );
+        let reply = answer.clone();
+        link.say(&FromLink::Answered(Answered { ask: 0, reply }))
+            .await;
+        assert_eq!(
+            tokio::time::timeout(PATIENCE, asking).await,
+            Ok(answer),
+            "what the link answers is the node's answer"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_dialled_link_says_it_carries_senses_and_asks_what_its_node_hands_it() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let path = folder.path().join("node.sock");
+        let listener = tokio::net::UnixListener::bind(&path).expect("the node binds");
+        let (asks, mut asked) = mpsc::unbounded_channel();
+        let linking = tokio::spawn(async move {
+            let (taken, _first_taken) = oneshot::channel();
+            carry(
+                &path,
+                "tern",
+                &asks,
+                &mut Some(taken),
+                &mut watch::channel(None).1,
+            )
+            .await
+        });
+        let (stream, _) = listener.accept().await.expect("the link asks its node");
+        let (reading, mut writing) = stream.into_split();
+        let mut node = BufReader::new(reading).lines();
+        let first = node.next_line().await.expect("it asks").expect("a line");
+        let said: Value = serde_json::from_str(&first).expect("a line of JSON");
+        assert_eq!(
+            (&said["Carry"]["machine"], &said["Carry"]["senses"]),
+            (&json!("tern"), &json!(true)),
+            "the link says it carries what a room senses for tern: {first}"
+        );
+        write(&mut writing, &Reply::Ok(Response::Carrying))
+            .await
+            .expect("the node answers");
+        let (handed, answer) = senses_handed();
+        write(&mut writing, &handed)
+            .await
+            .expect("the node hands it");
+        let Some(Ask { asked, answer: to }) = tokio::time::timeout(PATIENCE, asked.recv())
+            .await
+            .expect("the link is asked in time")
+        else {
+            panic!("the link couldn't read an ask of what a room senses");
+        };
+        assert!(
+            matches!(
+                &asked,
+                Asked::Senses { source, units, after: 7 }
+                    if source == "threads" && units == &["threads/harbour/rooms/1"]
+            ),
+            "the link is asked what its node handed it, word for word"
+        );
+        to.send(answer.clone()).expect("the link answers");
+        let line = tokio::time::timeout(PATIENCE, node.next_line())
+            .await
+            .expect("the link says it in time")
+            .expect("its connection holds")
+            .expect("a line");
+        assert!(
+            matches!(
+                serde_json::from_str::<FromLink>(&line),
+                Ok(FromLink::Answered(Answered { ask: 0, reply })) if reply == answer
+            ),
+            "the node hears what the other machine answered: {line}"
+        );
+        linking.abort();
+    }
+
+    // A link process older than the ask can't read one and would end
+    // its connection on it, with every ask and lend it carries, so
+    // its node hands one only to a link that says it carries them.
+    #[tokio::test]
+    async fn a_link_that_doesnt_say_it_carries_what_a_room_senses_is_handed_none() {
+        let said = serde_json::to_string(&Request::Carry {
+            machine: "kestrel".to_owned(),
+            reopens: true,
+            hyphae: true,
+            senses: true,
+        })
+        .expect("a carry is said");
+        assert!(
+            said.contains(",\"senses\":true"),
+            "a link that carries one says so: {said}"
+        );
+        let said = said.replace(",\"senses\":true", "");
+        assert!(
+            matches!(
+                serde_json::from_str::<Request>(&said),
+                Ok(Request::Carry { senses: false, .. })
+            ),
+            "a link that doesn't say it carries one carries none: {said}"
+        );
+        let asks = Asks::default();
+        let (node_end, link_end) = tokio::io::duplex(4096);
+        let (reading, writing) = tokio::io::split(node_end);
+        let older = Carries {
+            reopens: true,
+            hyphae: true,
+            senses: false,
+        };
+        let carrying = tokio::spawn({
+            let asks = asks.clone();
+            async move {
+                to_link(
+                    &asks,
+                    ("kestrel", older),
+                    BufReader::new(reading).lines(),
+                    writing,
+                    |_| Err("this node takes nothing handed".to_owned()),
+                )
+                .await;
+            }
+        });
+        let mut link = BufReader::new(link_end).lines();
+        assert!(
+            link.next_line().await.is_ok_and(|said| said.is_some()),
+            "the link is told it carries"
+        );
+        let asking = asks.senses("kestrel", "threads", Vec::new(), 0);
+        assert_eq!(
+            tokio::time::timeout(PATIENCE, asking).await,
+            Ok(Err(
+                "kestrel's link here is too old to carry what a room senses".to_owned()
+            )),
+            "an ask of what a room senses is answered here, in time"
+        );
+        // The next line the link reads is the start handed after it,
+        // under the first number: nothing of the ask was written.
+        let started = tokio::spawn({
+            let asks = asks.clone();
+            async move { asks.ask("kestrel", reopening()).await }
+        });
+        let handed = tokio::time::timeout(PATIENCE, link.next_line())
+            .await
+            .expect("the link is handed the start in time")
+            .expect("the link reads on")
+            .expect("a start is handed on");
+        assert!(
+            handed.contains("\"ask\":0") && handed.contains("\"Start\""),
+            "what a room senses was never handed on: {handed}"
+        );
+        started.abort();
+        carrying.abort();
     }
 
     /// A node that takes the link's call and never answers is hung up on,

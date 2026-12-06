@@ -18,6 +18,11 @@ module of its `tests` that shares its helpers:
   cells run there and let go once it stands empty a while, makes are held
   to a budget, starts pack onto a room before any make, and a machine's
   world marks come from its maker, never from the machine.
+- `makers.rs`: a machine that keeps which one made it. What its link's
+  end says that maker relayed or asked is the person's, whatever its
+  node says of who works there; any other machine's relay is an
+  agent's, its declared fence kept only over a link a key proved, and
+  its run strictly fenced; and a machine keeping none is untouched.
 - `nowhere.rs`: a line that reached nobody. Its sender is told a minute
   after the node kept it, and which it is; one that reached a session
   here or a far end, a group's and the node's own are never told; a

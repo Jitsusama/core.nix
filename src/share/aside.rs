@@ -10,7 +10,12 @@
 //! deleted moves there, or is copied there where the folder is on another
 //! filesystem ([`aside_file`]), and one cut to nothing is copied
 //! ([`copy_aside`]). What is kept so of a quest is held to a size, the
-//! oldest going first ([`held_to`]).
+//! oldest going first, and what an hour kept to four times it
+//! ([`held_to`]).
+//!
+//! Long because its tests, half of it, lay out lots of files by the
+//! times their names read as against the one pass that holds them to
+//! a size, and read best beside it.
 
 use std::fs;
 use std::io;
@@ -196,19 +201,29 @@ fn unheld(kept: &Path) -> PathBuf {
 }
 
 /// How many seconds before the lot just made another is kept with
-/// it, whatever the size ([`held_to`]).
+/// it, past the size ([`held_to`]).
 const KEPT_WITH: i64 = 60 * 60;
+
+/// The lots kept with the one just made may come, with it, to this
+/// many times the size a quest's kept files are held to
+/// ([`held_to`]).
+pub const KEPT_WITH_TIMES: u8 = 4;
+
+/// The second the lot named `stamp` was made, where its name reads
+/// as a time. It may under more spellings than the one a lot is
+/// given, a year with its sign among them, so two names don't sort
+/// as the times they read as.
+fn made(stamp: &str) -> Option<i64> {
+    let at = jiff::civil::DateTime::strptime("%Y%m%dT%H%M%SZ", stamp).ok()?;
+    let at = at.to_zoned(jiff::tz::TimeZone::UTC).ok()?;
+    Some(at.timestamp().as_second())
+}
 
 /// Whether the lot named `stamp` is kept with the one named
 /// `newest`, just made: itself, one made less than [`KEPT_WITH`]
 /// before it, or one made after it, as another link makes one
 /// meanwhile. One whose name says no time is kept with none.
 fn kept_with(stamp: &str, newest: &str) -> bool {
-    let made = |stamp: &str| {
-        let at = jiff::civil::DateTime::strptime("%Y%m%dT%H%M%SZ", stamp).ok()?;
-        let at = at.to_zoned(jiff::tz::TimeZone::UTC).ok()?;
-        Some(at.timestamp().as_second())
-    };
     stamp == newest
         || matches!(
             (made(stamp), made(newest)),
@@ -221,12 +236,23 @@ fn kept_with(stamp: &str, newest: &str) -> bool {
 /// `quest` is named by the stamp of when its files went, and the
 /// oldest are taken away, whole, until the rest is within both; never
 /// `newest`, the one just made, so what went last is kept whatever its
-/// size, nor one made within the hour before it ([`kept_with`]): a
-/// sweep that takes more than a second is heard as several words and
-/// kept as several lots, and held to size by the last alone, the
-/// first of them went as it was made. So within that hour what is
-/// kept is held to no size. Answers each stamp taken away with how
-/// many files it held.
+/// size, nor one made after it, as another link makes one meanwhile.
+/// One made within the hour before it ([`kept_with`]) goes only once
+/// all older has gone and what is left, every lot counted, is past
+/// [`KEPT_WITH_TIMES`] times `files` or `bytes`, the oldest of the
+/// hour first, as their names read as times ([`made`]): a sweep
+/// that takes more than a second is heard as several words and kept
+/// as several lots, and held to size by the last alone, the first of
+/// them went as it was made; held to no size, a file cut and written
+/// again each second kept a copy each time, for as long as the disk
+/// had room. A lot that can't be taken away is left and counted
+/// still, which the log says, and the rest are held all the same:
+/// one such lot ending the pass, nothing after it was ever held.
+/// Answers each stamp taken away with how many files it held.
+///
+/// # Errors
+///
+/// When what is kept of the quest can't be listed or counted.
 pub fn held_to(
     quest: &Path,
     newest: &str,
@@ -241,19 +267,39 @@ pub fn held_to(
     stamps.sort();
     let mut all = stamps.iter().map(|(_, held, _)| held).sum::<usize>();
     let mut sized = (stamps.iter()).fold(0_u64, |sized, (_, _, size)| sized.saturating_add(*size));
+    let wide = (
+        files.saturating_mul(usize::from(KEPT_WITH_TIMES)),
+        bytes.saturating_mul(u64::from(KEPT_WITH_TIMES)),
+    );
+    let (mut with, older): (Vec<_>, Vec<_>) = stamps
+        .into_iter()
+        .partition(|(stamp, ..)| kept_with(stamp, newest));
+    // Those made before the newest, earliest first, by the times
+    // their names read as. Each of these reads as a time or is the
+    // newest, so none is before a newest that reads as none.
+    let before = made(newest);
+    with.retain(|(stamp, ..)| made(stamp) < before);
+    with.sort_by_key(|(stamp, ..)| made(stamp));
+    let older = older.into_iter().map(|lot| (lot, (files, bytes)));
+    let with = with.into_iter().map(|lot| (lot, wide));
     let mut taken = Vec::new();
-    for (stamp, held, size) in stamps {
+    for ((stamp, held, size), (files, bytes)) in older.chain(with) {
         if all <= files && sized <= bytes {
             break;
         }
-        if kept_with(&stamp, newest) {
-            continue;
-        }
         let at = quest.join(&stamp);
-        if at.is_dir() {
-            fs::remove_dir_all(at)?;
+        let gone = if at.is_dir() {
+            fs::remove_dir_all(at)
         } else {
-            fs::remove_file(at)?;
+            fs::remove_file(at)
+        };
+        if let Err(error) = gone {
+            said!(
+                "what was kept since {stamp} under {} couldn't be taken away, so what \
+                 is left of it stays, counted still: {error}",
+                quest.display()
+            );
+            continue;
         }
         all -= held;
         sized = sized.saturating_sub(size);
@@ -431,8 +477,11 @@ mod tests {
     // kept files are held to: held to that size by the last lot alone,
     // the lots kept seconds before it of the same sweep went as it was
     // made (council 000006 of 6 December). So a lot kept within the
-    // hour before the one just made stays with it, as one made after
-    // it by another link does, whatever the size.
+    // hour before the one just made stays with it, up to four times
+    // the size, as the next case holds; one made after it by another
+    // link stays whatever the size. What is older than the hour is
+    // held to the size itself, which this case holds and the next
+    // doesn't: its older lots go under either.
     #[test]
     fn a_lot_kept_within_the_hour_before_the_one_just_kept_stays_with_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -466,6 +515,146 @@ mod tests {
             ),
             "what was kept an hour before or more goes, as does a lot whose name \
              says no time; one kept within the hour stays, as does one made after"
+        );
+    }
+
+    // KP0L6A's ruling of 6 December on #1186: a lot kept within the
+    // hour before the one just made was held to no size, so a file cut
+    // and written again each second kept a copy each time, and an hour
+    // of that could fill a room's disk. What is kept within the hour
+    // is held to four times the size, the oldest of it going first, so
+    // a sweep heard as several words still stays whole up to that.
+    #[test]
+    fn what_is_kept_within_the_hour_is_held_to_four_times_the_size() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("before-share/deleted");
+        let put = |quest: &Path, stamp: &str, files: usize| {
+            let folder = quest.join(stamp).join("scratch/notes");
+            fs::create_dir_all(&folder).expect("made");
+            for nth in 0..files {
+                fs::write(folder.join(format!("{nth}.md")), "a\n").expect("written");
+            }
+        };
+        let lot = |stamp: &str, files: usize| (stamp.to_owned(), files);
+        let (old, unread) = ("20261231T100000Z", "kept");
+        let (first, second, third) = ("20261231T233000Z", "20261231T234000Z", "20261231T235000Z");
+        let (new, after) = ("20270101T000000Z", "20270101T000001Z");
+        // A name reads as a time under more spellings than the one a
+        // lot is given, a year with its sign among them, and such a
+        // one sorts before every lot named as they are: the last of
+        // the hour, and one made after the lot just made.
+        let (signed, signed_after) = ("+20261231T235500Z", "+20270101T000002Z");
+        let quest = kept.join(QUEST);
+        let left = |stamp: &str| quest.join(stamp).exists();
+        let lots = [(old, 1), (unread, 1), (first, 3), (second, 2), (third, 2)];
+        let rest = [(signed, 1), (new, 3), (after, 3), (signed_after, 1)];
+        for (stamp, files) in lots.into_iter().chain(rest) {
+            put(&quest, stamp, files);
+        }
+
+        // By hand: with what is kept within the hour held to no size,
+        // this fails; so it does held to three times the size or to
+        // five, with a lot of the hour going before one older than it
+        // or one whose name says no time, and with the lots of the
+        // hour going as their names sort.
+        let taken = held_to(&quest, new, (2, u64::MAX)).expect("held");
+        assert_eq!(
+            (taken, left(signed), left(new), left(after)),
+            (
+                lots.map(|(stamp, files)| lot(stamp, files)).to_vec(),
+                true,
+                true,
+                true
+            ),
+            "what is older than the hour goes first, then the oldest of the hour, \
+             until what is left is within four times the files"
+        );
+
+        // By hand: with the lot just made, or one made after it, going
+        // as one of the hour before it does, this fails; so it does
+        // with a lot read as made before it where its name sorts so.
+        let taken = held_to(&quest, new, (1, u64::MAX)).expect("held");
+        assert_eq!(
+            (taken, left(new), left(after), left(signed_after)),
+            (vec![lot(signed, 1)], true, true, true),
+            "the one just made and those made after it stay, though they alone \
+             are past four times the files"
+        );
+
+        // By hand: with the bytes of the hour held to no size, to
+        // three times the size or to five, this fails.
+        let sized = kept.join("QEST-20261026-IZH11J");
+        for (stamp, files) in [(first, 1), (second, 2), (new, 2)] {
+            put(&sized, stamp, files);
+        }
+        let taken = held_to(&sized, new, (usize::MAX, 2)).expect("held");
+        assert_eq!(
+            (taken, sized.join(second).exists()),
+            (vec![lot(first, 1)], true),
+            "and the oldest of the hour goes until what is left is within four \
+             times the bytes"
+        );
+    }
+
+    // Council 000008 of 6 December: one lot that couldn't be taken
+    // away ended the whole pass, so with an older lot a person had
+    // left unwritable nothing of the hour was ever held to a size,
+    // and the log named no lot.
+    #[test]
+    fn a_lot_that_cant_be_taken_away_is_left_and_the_rest_held_all_the_same() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let quest = dir.path().join("before-share/deleted").join(QUEST);
+        let (stuck, old) = ("20261231T100000Z", "20261231T110000Z");
+        let (first, second, third) = ("20261231T233000Z", "20261231T234000Z", "20261231T235000Z");
+        let new = "20270101T000000Z";
+        let lots = [(stuck, 2), (old, 1), (first, 2), (second, 2), (third, 1)];
+        for (stamp, files) in lots.into_iter().chain([(new, 1)]) {
+            let folder = quest.join(stamp).join("scratch/notes");
+            fs::create_dir_all(&folder).expect("made");
+            for nth in 0..files {
+                fs::write(folder.join(format!("{nth}.md")), "a\n").expect("written");
+            }
+        }
+        // No file leaves a folder that may not be written.
+        let held = quest.join(stuck).join("scratch/notes");
+        let mode = |mode| fs::set_permissions(&held, fs::Permissions::from_mode(mode));
+        mode(0o555).expect("held");
+        if fs::remove_file(held.join("0.md")).is_ok() {
+            eprintln!("skipped: a file leaves a folder held 0o555 here, as it does for root");
+            return;
+        }
+
+        let taken = held_to(&quest, new, (1, u64::MAX));
+
+        mode(0o755).expect("let go");
+        let said = crate::lines::said();
+        let told = |line: &String| {
+            line.contains(stuck)
+                && line.contains(&quest.display().to_string())
+                && line.contains("couldn't be taken away")
+        };
+        // By hand: with the pass ended at the lot that can't go, this
+        // fails; so it does with that lot answered as taken away,
+        // with it counted no more, and with nothing said of it.
+        let went = [(old, 1), (first, 2), (second, 2)];
+        assert_eq!(
+            (
+                taken.map_err(|error| error.to_string()),
+                held.join("0.md").exists(),
+                quest.join(third).exists(),
+                said.iter().filter(|line| told(line)).count(),
+            ),
+            (
+                Ok(went
+                    .map(|(stamp, files)| (stamp.to_owned(), files))
+                    .to_vec()),
+                true,
+                true,
+                1
+            ),
+            "the lot that can't go is left, which the log says, and the older and \
+             the hour's are held to their sizes with it counted: {said:?}"
         );
     }
 
