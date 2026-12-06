@@ -1299,6 +1299,21 @@ mod tests {
         fs::remove_file(file(folder, Source::of(name).expect("a source"))).expect("gone");
     }
 
+    /// The sources `names` name.
+    fn sources(names: &[&str]) -> Vec<Source> {
+        (names.iter())
+            .map(|name| Source::of(name).expect("a source"))
+            .collect()
+    }
+
+    /// A receptor of each of `names`, as a judging holds them.
+    fn held_of(names: &[String]) -> BTreeMap<Source, Record> {
+        (names.iter())
+            .map(|name| of(name))
+            .map(|record| (record.source, record))
+            .collect()
+    }
+
     /// Has an hour go by on the keeper's clock, with no waiting. The
     /// keeper then makes at once the rounds that fell due in it, so a
     /// case says nothing of which judging says a line after.
@@ -1407,6 +1422,107 @@ mod tests {
              files there adds this line no oftener"
         );
         keeping.abort();
+    }
+
+    #[test]
+    fn a_cut_that_stands_is_said_once_and_one_that_comes_again_is_said_again() {
+        let (names, most) = pigeons();
+        let (held, cut) = (held_of(&names[..most]), sources(&["pigeonr", "pigeons"]));
+        let (mut cuts, began) = (Cuts::default(), tokio::time::Instant::now());
+        let line = cuts.due(&held, &cut, began);
+        assert_eq!(
+            line.as_deref(),
+            Some(
+                "mycelium: 19 receptors of changes and of sources a table could say are \
+                 written here, more than the 17 a node holds, so 2 the table doesn't say \
+                 are left out with no line of their own: pigeonr, pigeons"
+            ),
+            "the first cut a judging makes is said"
+        );
+        let later = began + CUT_SAID_EVERY;
+        assert_eq!(
+            cuts.due(&held, &cut, later),
+            None,
+            "a cut that stands is said once, however long it stands"
+        );
+        assert_eq!(
+            cuts.due(&held, &[], later),
+            None,
+            "a judging that cut none says nothing"
+        );
+        assert_eq!(
+            cuts.due(&held, &cut, later),
+            line,
+            "the same cut come again once a judging cut none is said again, as it was"
+        );
+    }
+
+    #[test]
+    fn no_line_is_said_within_an_hour_of_the_last_and_one_kept_back_is_said_after() {
+        let (names, most) = pigeons();
+        let held = held_of(&names[..most]);
+        let cut = sources(&["pigeonr", "pigeons", "pigeont"]);
+        let (mut cuts, began) = (Cuts::default(), tokio::time::Instant::now());
+        let (hour, short) = (CUT_SAID_EVERY, Duration::from_millis(1));
+        let mut said = |many: usize, at| cuts.due(&held, &cut[..many], at).is_some();
+        assert!(said(1, began), "the first cut is said");
+        assert!(
+            !said(2, began + hour - short),
+            "a cut that moved isn't said within an hour of the last line"
+        );
+        assert!(
+            said(2, began + hour),
+            "the line kept back is said by the first judging an hour on"
+        );
+        assert!(
+            !said(3, began + hour + short),
+            "the hour runs from the line last said, so a third isn't said just after it"
+        );
+        assert!(
+            !said(3, began + hour + hour - short),
+            "nor at any time within an hour of the second"
+        );
+        assert!(
+            said(3, began + hour + hour),
+            "and is said an hour after the second"
+        );
+    }
+
+    #[test]
+    fn the_line_counts_receptors_of_changes_and_of_table_sources_and_no_other() {
+        let mut held = held_of(&["changes".to_owned(), "pigeona".to_owned()]);
+        for source in [Source::Mail, Source::Slack] {
+            held.insert(source, Record { source, ..slack() });
+        }
+        assert_eq!(
+            cut_said(&held, &sources(&["pigeonq"])),
+            "mycelium: 3 receptors of changes and of sources a table could say are written \
+             here, more than the 17 a node holds, so 1 the table doesn't say is left out \
+             with no line of its own: pigeonq",
+            "the one of changes and the one a table could say are counted with the one \
+             cut, and those of mail and of Slack aren't"
+        );
+    }
+
+    #[test]
+    fn a_folder_that_isnt_there_is_judged_unread_and_one_within_the_bound_cuts_none() {
+        let state = tempfile::tempdir().expect("a folder");
+        let folder = folder(state.path());
+        let cut = || {
+            let now = at("2026-11-15T19:11:00Z");
+            judged_and_cut(&folder, "work", now, &Lives(true), &|_| false).1
+        };
+        assert_eq!(
+            cut(),
+            None,
+            "a folder that can't be opened says nothing of what is cut"
+        );
+        write(&folder, "work", of("pigeona")).expect("written");
+        assert_eq!(
+            cut(),
+            Some(Vec::new()),
+            "one read whole and within the bound cuts none"
+        );
     }
 
     #[tokio::test]
