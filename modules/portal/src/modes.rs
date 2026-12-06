@@ -22,6 +22,7 @@ use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use terminal_kit::layout;
 
 use crate::keys;
+use crate::verbs;
 
 /// How long a key that could begin a pair waits for its second: his
 /// Neovim's `timeoutlen`.
@@ -107,9 +108,6 @@ enum Pressed {
     LetGo,
 }
 
-/// The leader's verbs, each by its letter and its name.
-const VERBS: [&str; 4] = ["b back", "f find", "n next", "w close"];
-
 /// The commands the command line knows, each with what it does.
 const COMMANDS: [(&str, &str); 2] = [("q", "closes"), ("quit", "closes")];
 
@@ -149,6 +147,9 @@ pub struct Modes {
     /// two that leave a cell, read while the window had the keys: its
     /// second, read once the cell has them, takes them back.
     leaving: bool,
+    /// Whether the leader has waited long enough that its verbs are
+    /// named, until a key ends its wait.
+    lists: bool,
 }
 
 impl Default for Modes {
@@ -164,6 +165,7 @@ impl Default for Modes {
             unseen: None,
             ahead: None,
             leaving: false,
+            lists: false,
         }
     }
 }
@@ -362,7 +364,32 @@ impl Modes {
     pub fn keep(&mut self) {
         self.mode = Mode::Normal;
         self.note = None;
+        self.unled();
+    }
+
+    /// Ends a leader's wait, and the naming of its verbs with it.
+    fn unled(&mut self) {
         self.pair = None;
+        self.lists = false;
+    }
+
+    /// When the window is to be woken with nothing else heard: once
+    /// the leader has waited as long as its verbs wait to be named.
+    pub fn wakes(&self) -> Option<Instant> {
+        match self.pair {
+            Some((' ', pressed)) if !self.lists => Some(pressed + verbs::WAITS),
+            _ => None,
+        }
+    }
+
+    /// Names the leader's verbs where it has waited that long by `now`.
+    pub fn woke(&mut self, now: Instant) {
+        self.lists |= self.wakes().is_some_and(|at| now >= at);
+    }
+
+    /// Whether the leader's verbs are named now.
+    pub fn lists(&self) -> bool {
+        self.lists
     }
 
     /// Gives the keys back to the cell, by a key where one did it, whose
@@ -372,7 +399,7 @@ impl Modes {
         self.gave = by;
         self.note = None;
         // A leader left waiting was for the keys as they were.
-        self.pair = None;
+        self.unled();
     }
 
     /// Stands on the cell with a note to say, as a finder that couldn't
@@ -382,7 +409,7 @@ impl Modes {
         self.note = Some(parts(note));
         // A leader left waiting was for the keys as they were, and so
         // was a way out of the cell half pressed.
-        self.pair = None;
+        self.unled();
         self.held.clear();
     }
 
@@ -429,6 +456,10 @@ impl Modes {
 
     fn normal(&mut self, key: &KeyEvent, now: Instant) -> Vec<Does> {
         self.note = None;
+        // A key ends the leader's wait and the naming of its verbs,
+        // but for the leader itself, held or pressed again.
+        let led = self.pair.filter(|(first, _)| *first == ' ');
+        let listed = std::mem::take(&mut self.lists);
         let first = self
             .pair
             .take()
@@ -455,14 +486,15 @@ impl Modes {
             }
             (Some(' '), code) if code != KeyCode::Char(' ') || !plain => {
                 let not_here = format!("Space {} not here", named(code, control, plain));
-                let said: Vec<&str> = [not_here.as_str()].into_iter().chain(VERBS).collect();
-                self.note = Some(parts(&said));
+                self.note = Some([not_here].into_iter().chain(verbs::on_a_line()).collect());
                 vec![]
             }
             // Space held, or pressed again, is the leader waiting still.
             (_, KeyCode::Char(' ')) if plain => {
-                self.pair = Some((' ', now));
-                self.note = Some(parts(&VERBS));
+                // Its verbs are named once it has waited, counted from
+                // its first press, so held it's waiting all the same.
+                self.pair = Some((' ', led.map_or(now, |(_, pressed)| pressed)));
+                self.lists = listed;
                 vec![]
             }
             (Some('g'), KeyCode::Char('g')) if plain => vec![Does::Scroll(Move::Top)],
@@ -815,13 +847,28 @@ mod tests {
     }
 
     #[test]
-    fn the_leader_waits_for_its_verb_and_says_each_by_name() {
+    fn the_leader_waits_for_its_verb_and_names_each_once_it_has_waited() {
         let mut modes = normal();
         let now = Instant::now();
         assert_eq!(modes.take(&letter(' '), pi(), now), []);
-        let verbs = ["b back", "f find", "n next", "w close"];
-        assert_eq!(modes.note, Some(parts(&verbs)));
-        // Long past a pair's wait, the leader still takes its verb.
+        // Nothing is named at once: a verb pressed straight after the
+        // leader is done before anything could be read.
+        assert_eq!((modes.note.as_ref(), modes.lists()), (None, false));
+        assert_eq!(modes.wakes(), Some(now + verbs::WAITS));
+        // Held, the leader waits from its first press.
+        let held = now + Duration::from_millis(150);
+        assert_eq!(modes.take(&letter(' '), pi(), held), []);
+        assert_eq!(modes.wakes(), Some(now + verbs::WAITS));
+        modes.woke(now + Duration::from_millis(199));
+        assert!(!modes.lists(), "the verbs were named before their wait");
+        modes.woke(now + verbs::WAITS);
+        assert!(modes.lists(), "the verbs weren't named after their wait");
+        assert_eq!(modes.wakes(), None, "it asked to be woken once named");
+        // Named, they stay so while the leader is held or pressed again.
+        assert_eq!(modes.take(&letter(' '), pi(), held), []);
+        assert!(modes.lists(), "the leader pressed again unnamed its verbs");
+        // Long past a pair's wait, the leader still takes its verb,
+        // which ends the naming.
         let later = now + Duration::from_secs(60);
         assert_eq!(
             modes.take(&letter('f'), pi(), later),
@@ -829,9 +876,19 @@ mod tests {
         );
         assert_eq!(modes.mode, Mode::Find(String::new()));
         assert_eq!(
-            modes.note, None,
-            "the verbs are still said under the finder"
+            (modes.note.as_ref(), modes.lists()),
+            (None, false),
+            "the verbs are still named under the finder"
         );
+        // Escape cancels the leader, named or not, and a time that
+        // comes with no leader waiting names nothing.
+        let mut modes = normal();
+        assert_eq!(modes.take(&letter(' '), pi(), now), []);
+        modes.woke(now + verbs::WAITS);
+        assert_eq!(modes.take(&key(KeyCode::Esc, NONE), pi(), later), []);
+        assert_eq!((modes.lists(), modes.wakes()), (false, None));
+        modes.woke(later);
+        assert!(!modes.lists(), "the verbs were named with no leader");
     }
 
     /// Modes whose leader took its verb at `now`, and what that did.

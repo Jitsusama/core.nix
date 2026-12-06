@@ -14,7 +14,7 @@ use std::io::{self, Stdout, Write, stdout};
 use std::panic::{self, PanicHookInfo};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, Sender};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -47,6 +47,7 @@ use crate::modes::{Does, Mode, Modes, Move};
 use crate::node::Heard;
 use crate::reach::{self, Answered, Asked, Reach};
 use crate::theme::Theme;
+use crate::verbs;
 
 mod finding;
 
@@ -75,6 +76,9 @@ pub enum Told {
     Node(Heard),
     /// The node's answer about one cell.
     Reach(Answered),
+    /// The time came that the window asked to be woken at, with
+    /// nothing else heard first.
+    Woke(Instant),
     /// A signal asked the window to close.
     Stop,
     /// The window's terminal can no longer be read.
@@ -273,6 +277,7 @@ impl<Out: Write> Window<Out> {
             // A join the window left says nothing it still hears.
             Told::Cell(..) => {}
             Told::Reach(answered) => self.answered(answered)?,
+            Told::Woke(at) => self.modes.woke(at),
             Told::Node(Heard::Answer(answer)) => {
                 self.held.took(&answer);
                 self.answering = true;
@@ -394,14 +399,18 @@ impl<Out: Write> Window<Out> {
             Mode::Normal => line::Mode::Normal,
             Mode::Command(typed) => line::Mode::Command(typed),
         };
+        let row = self.rows - 1;
+        // The leader's verbs are named in a float once it has waited,
+        // and on the line where the window has no room for one.
+        let unfloated = self.modes.lists() && !verbs::draw(&mut frame, row, &self.theme);
+        let verbs = unfloated.then(verbs::on_a_line);
         let says = Says {
             mode,
             cell: &self.cell,
             back: self.joined.back(),
             wanting: self.answering.then(|| cells::wanting(&self.held)),
-            note: self.modes.note.as_deref(),
+            note: verbs.as_deref().or(self.modes.note.as_deref()),
         };
-        let row = self.rows - 1;
         let typing = line::draw(&mut frame, row, &says, &self.theme);
         frame.caret = match self.modes.mode {
             Mode::Cell => cursor,
@@ -580,6 +589,20 @@ pub fn run(
     (shown, ended)
 }
 
+/// The next thing the window hears: that its time came, where it asked
+/// to be woken at one and nothing else came first. None once nobody is
+/// left to tell it anything.
+fn heard_next(told: &Receiver<Told>, wakes: Option<Instant>) -> Option<Told> {
+    let Some(at) = wakes else {
+        return told.recv().ok();
+    };
+    match told.recv_timeout(at.saturating_duration_since(Instant::now())) {
+        Ok(told) => Some(told),
+        Err(RecvTimeoutError::Timeout) => Some(Told::Woke(Instant::now())),
+        Err(RecvTimeoutError::Disconnected) => None,
+    }
+}
+
 /// Holds the window to its end, keeping `shown` the address of the cell
 /// it shows.
 fn hold(
@@ -617,7 +640,7 @@ fn hold(
         // and a frame waits out its pace for what follows close behind.
         // With nobody left to tell it anything the window is done, rather
         // than drawing for ever.
-        let Ok(first) = told.recv() else {
+        let Some(first) = heard_next(told, window.modes.wakes()) else {
             return Ok(Ended::Left);
         };
         let mut next = Some(first);
@@ -864,12 +887,29 @@ mod tests {
         let mut opened = opened_in("echo ready; sleep 30", (60, 14));
         opened.until("ready");
         opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
-        opened.press(KeyCode::Char(' '), KeyModifiers::NONE);
-        assert!(
-            opened.rows()[13].ends_with("b back \u{b7} f find \u{b7} n next \u{b7} w close"),
-            "the leader's verbs aren't said by name: {:?}",
-            opened.rows()[13]
+        let led = Instant::now();
+        opened.pressed_at(KeyCode::Char(' '), led);
+        // Nothing is named until the leader has waited; then a float
+        // in the window's middle names each key, over the cell, and
+        // the line holds still.
+        let rested = opened.rows();
+        assert_eq!(rested[1..13], [""; 12], "the leader drew at once");
+        opened
+            .window
+            .hear(Told::Woke(led + verbs::WAITS))
+            .expect("it hears");
+        let rows = opened.rows();
+        let named: Vec<&str> = rows[4..8].iter().map(|row| row.trim()).collect();
+        assert_eq!(
+            named,
+            [
+                "b  back   the cell shown before",
+                "f  find   any cell, by name",
+                "n  next   the next cell that needs you",
+                "w  close  leaves the cell running",
+            ]
         );
+        assert_eq!((&rows[0], &rows[13]), (&rested[0], &rested[13]));
         opened.press(KeyCode::Char('f'), KeyModifiers::NONE);
         let rows = opened.rows();
         assert_eq!(rows[0], "ready", "the cell doesn't show over the float");
@@ -1206,6 +1246,54 @@ mod tests {
         opened.hears_joined("MIRROR", TWICE);
         opened.struck_at(second.0, second.1, now + Duration::from_millis(100));
         said_in_normal(&opened, "The Mirror Builds \u{b7} needs you");
+    }
+
+    #[test]
+    fn a_window_too_small_for_the_float_says_the_leader_s_verbs_on_its_line() {
+        let mut opened = opened("echo ready; sleep 30");
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        let led = Instant::now();
+        opened.pressed_at(KeyCode::Char(' '), led);
+        let verbs = "b back \u{b7} f find \u{b7} n next \u{b7} w close";
+        assert!(
+            !opened.rows()[7].ends_with(verbs),
+            "the line said them at once"
+        );
+        opened
+            .window
+            .hear(Told::Woke(led + verbs::WAITS))
+            .expect("it hears");
+        let rows = opened.rows();
+        assert!(rows[7].ends_with(verbs), "{:?}", rows[7]);
+        assert_eq!(rows[1..7], [""; 6], "a float was drawn with no room");
+        // A verb ends it, and the line says what it did.
+        opened.press(KeyCode::Char('b'), KeyModifiers::NONE);
+        let line = &opened.rows()[7];
+        assert!(line.ends_with("no cell before this one"), "{line:?}");
+    }
+
+    #[test]
+    fn the_window_is_woken_at_the_time_it_asked_for_where_nothing_else_comes_first() {
+        let (tell, told) = mpsc::channel();
+        let soon = Instant::now() + Duration::from_millis(20);
+        let woke = heard_next(&told, Some(soon));
+        let Some(Told::Woke(at)) = woke else {
+            panic!("it wasn't woken");
+        };
+        assert!(at >= soon, "it was woken early");
+        // What comes first is heard first, and with no time asked for
+        // it waits for it; with nobody left to tell it, it's done.
+        tell.send(Told::Stop).expect("the window listens");
+        let later = Instant::now() + Duration::from_secs(60);
+        let first = heard_next(&told, Some(later));
+        assert!(matches!(first, Some(Told::Stop)), "it waited out its time");
+        tell.send(Told::Deaf).expect("the window listens");
+        let only = heard_next(&told, None);
+        assert!(matches!(only, Some(Told::Deaf)), "it heard nothing");
+        drop(tell);
+        assert!(heard_next(&told, Some(later)).is_none(), "it waited on");
+        assert!(heard_next(&told, None).is_none(), "it waited on nobody");
     }
 
     #[test]
