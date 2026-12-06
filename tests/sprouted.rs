@@ -733,3 +733,68 @@ fn a_folder_said_from_where_it_stands_that_isnt_there_is_refused_and_nothing_ask
         asks[1]
     );
 }
+
+/// On a room a seat ends the lane its cell sprouted beside by the id
+/// its sprout was answered: no node's own socket is there, so the end
+/// goes to the worker socket its shell was told, which judges whose
+/// lane it is. What a tree holds is said only of a hold an ended
+/// starter left, which that socket ends none of, so it is refused here
+/// and nothing is asked.
+#[test]
+fn a_seats_end_of_a_hold_asks_the_worker_socket_to_end_what_its_cell_sprouted_beside() {
+    let (home, rows) = checkout_on_tern();
+    let worker = home.path().join("worker.sock");
+    let ended = serde_json::json!({"Ok": {"Ended": {"machine": "wren", "held": "3e3e3e3e",
+                                                    "ending": "gently"}}});
+    let refusing = always(serde_json::json!({"Err": "asked of the worker socket"}));
+    let asked = node_answering(&worker, vec![always(ended.clone()), refusing]);
+    let end = |named: &[&str]| {
+        let ran = Command::new(env!("CARGO_BIN_EXE_mycelium"))
+            .args(["--realm", "work", "holds"])
+            .args(named)
+            .current_dir(&rows)
+            .env("HOME", home.path())
+            .env("XDG_RUNTIME_DIR", home.path().join("r"))
+            .env("XDG_STATE_HOME", home.path().join("s"))
+            .env("MYCELIUM_WORKER_SOCKET", &worker)
+            .env("MYCELIUM_REALM", "work")
+            .env_remove("AGENTS_RUNTIME_DIR")
+            .output()
+            .expect("mycelium runs");
+        let said = String::from_utf8_lossy(&ran.stderr).into_owned();
+        let printed = String::from_utf8_lossy(&ran.stdout).into_owned();
+        (ran.status.success(), printed, said)
+    };
+
+    let (ran, printed, said) = end(&["3e3e3e3e", "end"]);
+    assert!(ran, "the worker socket's answer ends it well: {said}");
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&printed).expect("its answer is JSON"),
+        ended,
+        "printed as the node answered"
+    );
+    let (ran, _, said) = end(&["0a0a0a0a", "end"]);
+    assert!(
+        !ran && said.contains("asked of the worker socket"),
+        "a refusal is the node's, and fails: {said}"
+    );
+    let (ran, _, said) = end(&["3e3e3e3e", "end", "--tree", "clean"]);
+    assert!(
+        !ran && said.contains("with no --tree"),
+        "what a tree holds is refused here: {said}"
+    );
+    let asks: Vec<serde_json::Value> = asked
+        .lock()
+        .expect("the asks kept")
+        .iter()
+        .map(|line| serde_json::from_str(line).expect("an ask is JSON"))
+        .collect();
+    assert_eq!(
+        asks,
+        [
+            serde_json::json!({"EndStarted": {"held": "3e3e3e3e"}}),
+            serde_json::json!({"EndStarted": {"held": "0a0a0a0a"}}),
+        ],
+        "each names its hold and nothing else, and the third asks nothing"
+    );
+}
