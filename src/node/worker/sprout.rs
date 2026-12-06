@@ -61,6 +61,12 @@ pub(super) struct Sprouting {
     /// begins: named with `on`, and only with it.
     #[serde(default)]
     zone: Option<PathBuf>,
+    /// Its asker's own name for the start asked of that room, as a
+    /// [`Start`]'s `once` is: asked again under it, the lane that
+    /// began is answered and no second is begun. Named with `on`, and
+    /// only with it.
+    #[serde(default)]
+    once: Option<String>,
 }
 
 /// Starts the lane `asked` sprouts below the hold the process `client`
@@ -74,7 +80,9 @@ pub(super) struct Sprouting {
 /// one line. It waits for no room: one refused now is refused. One that
 /// names a room beside this one ([`begins`]) is placed there by the
 /// same start, which asks it of that room through the link reaching
-/// it, saying which cell asked and declaring the agent fence; it is
+/// it, saying which cell asked and declaring the agent fence, under
+/// the name its asker gave it, if any, so an ask again under that
+/// name joins it; it is
 /// kept as no sprout of the hold here, since that room's sweep knows
 /// nothing of this one's holds.
 pub(super) async fn sprout<S: Store>(
@@ -142,7 +150,7 @@ pub(super) async fn sprout<S: Store>(
         command,
         may_cost: false,
         carries: false,
-        once: None,
+        once: asked.once.clone(),
         title: None,
         owner: None,
         zone,

@@ -398,7 +398,16 @@ fn a_sprout_below_names_a_room_beside_and_its_zone_to_the_worker_socket() {
         let lines = asked.lock().expect("the asks kept").clone();
         lines
             .iter()
-            .map(|line| serde_json::from_str(line).expect("an ask is JSON"))
+            .map(|line| {
+                let mut ask: serde_json::Value =
+                    serde_json::from_str(line).expect("an ask is JSON");
+                // Each goes under a fresh name, which the test after
+                // this one holds.
+                if let Some(sprout) = ask["Sprout"].as_object_mut() {
+                    sprout.remove("once");
+                }
+                ask
+            })
             .collect()
     };
     let beside = |zone: serde_json::Value| serde_json::json!({"Sprout": {"words": ["make", "tea"], "on": "wren", "zone": zone}});

@@ -141,8 +141,8 @@ pub(super) fn fenced_as<S: Store>(
 /// the zone it names, since the hold's tree isn't there and a folder
 /// named there could be another session's. Refused in a line where it
 /// names a machine that is no such room, saying which it could be; a
-/// folder with one; a zone with none; or no zone a cut may be given
-/// ([`cut::is_a_zone`]).
+/// folder with one; a zone, or a name for its start, with none; or no
+/// zone a cut may be given ([`cut::is_a_zone`]).
 pub(super) fn begins<S: Store>(
     shared: &Shared<S>,
     hold: &str,
@@ -153,6 +153,13 @@ pub(super) fn begins<S: Store>(
             return Err(format!(
                 "a sprout names a zone only on a room beside {}, which cuts a tree for it, \
                  so {hold} sprouts nothing: here it begins within its own tree",
+                shared.machine
+            ));
+        }
+        if asked.once.is_some() {
+            return Err(format!(
+                "a sprout names its start only on a room beside {}, where an ask again may \
+                 find it landing, so {hold} sprouts nothing: here it begins at once",
                 shared.machine
             ));
         }
