@@ -279,8 +279,15 @@ impl<Out: Write> Window<Out> {
             Told::Reach(answered) => self.answered(answered)?,
             Told::Woke(at) => self.modes.woke(at),
             Told::Node(Heard::Answer(answer)) => {
+                let counted = cells::wanting(&self.held);
                 self.held.took(&answer);
                 self.answering = true;
+                // A note stands in the counts' place until the next
+                // key. Once the counts change they're the news and it
+                // is old, but for the note of a cell being opened.
+                if self.opening.is_none() && cells::wanting(&self.held) != counted {
+                    self.modes.note = None;
+                }
                 match cells::at(&self.held, &self.cell.address) {
                     Some(cell) => self.cell = cell,
                     // A cell the node no longer holds stands as nothing
@@ -1246,6 +1253,33 @@ mod tests {
         opened.hears_joined("MIRROR", TWICE);
         opened.struck_at(second.0, second.1, now + Duration::from_millis(100));
         said_in_normal(&opened, "The Mirror Builds \u{b7} needs you");
+    }
+
+    #[test]
+    fn a_note_gives_way_once_the_counts_it_stands_in_the_place_of_change() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        opened.leads('b');
+        said_in_normal(&opened, "no cell before this one");
+        let hears = |opened: &mut Opened, address: &str, name: &str, standing: &str| {
+            let changed = json!({"changed": [says(address, name, standing)]});
+            let heard = Told::Node(Heard::Answer(changed));
+            opened.window.hear(heard).expect("it hears");
+        };
+        // A cell that only moves changes no count, and the note stays.
+        hears(&mut opened, "MOVING", "Trains Move", "moving");
+        said_in_normal(&opened, "no cell before this one");
+        // One more comes to need him: that's said, and the note goes.
+        hears(&mut opened, "NEARBY", "lanes Are Woven", "needs-you");
+        said_in_normal(&opened, "2 need you");
+        // What's said of a cell being opened stays whatever changes.
+        opened.type_in(" n");
+        hears(&mut opened, "LISTS1", "Lists Are Edited", "needs-you");
+        let note = opened.window.modes.note.clone().unwrap_or_default();
+        assert_eq!(
+            note.first().map(String::as_str),
+            Some("opening lanes Are Woven")
+        );
     }
 
     #[test]
