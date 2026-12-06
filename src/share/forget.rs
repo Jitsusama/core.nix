@@ -166,20 +166,39 @@ impl Ledger {
         }
     }
 
+    /// Whether the ledger names one of `machines`: as sharing the quest
+    /// or reading it, or by a copy it was sent ([`Ledger::sent`]), one
+    /// it said it held ([`Ledger::held_by`]) or bytes it wrote
+    /// ([`Ledger::written`]).
+    #[must_use]
+    pub fn names_one_of(&self, machines: &BTreeSet<String>) -> bool {
+        let named = self.theirs.keys().chain(self.read.keys());
+        let named = named.chain(self.sent.keys()).chain(self.held_by.keys());
+        named
+            .chain(self.written.keys())
+            .any(|machine| machines.contains(machine))
+    }
+
     /// Lets go of `machines`, which the realm has let go of for good, as
     /// sharing the quest or reading it, with the copies each was sent
-    /// ([`Ledger::sent`]), then forgets each file deleted that every
-    /// machine left holds deleted. Answers whether any was named.
+    /// ([`Ledger::sent`]), those each said it held ([`Ledger::held_by`])
+    /// and the bytes each wrote ([`Ledger::written`]), so a machine that
+    /// takes a name let go starts with none of them, then forgets each
+    /// file deleted that every machine left holds deleted. Answers
+    /// whether any was named ([`Self::names_one_of`]).
     pub fn let_go(&mut self, machines: &BTreeSet<String>) -> bool {
-        let named = self.theirs.len() + self.read.len() + self.sent.len();
+        if !self.names_one_of(machines) {
+            return false;
+        }
         self.theirs.retain(|machine, _| !machines.contains(machine));
         self.read.retain(|machine, _| !machines.contains(machine));
         self.sent.retain(|machine, _| !machines.contains(machine));
+        self.held_by
+            .retain(|machine, _| !machines.contains(machine));
+        self.written
+            .retain(|machine, _| !machines.contains(machine));
         self.readme_alone
             .retain(|machine| !machines.contains(machine));
-        if self.theirs.len() + self.read.len() + self.sent.len() == named {
-            return false;
-        }
         let deleted: Vec<String> = self
             .files
             .iter()
