@@ -75,9 +75,13 @@ fn text<'a>(record: &'a Value, field: &str) -> &'a str {
 
 /// A record as a session's cell; none for a machine's or a receptor's.
 fn cell(record: &Value) -> Option<Cell> {
+    let address = text(record, "name");
     (text(record, "type") == "session").then(|| Cell {
-        address: text(record, "name").to_owned(),
-        name: named(text(record, "title")).to_owned(),
+        address: address.to_owned(),
+        name: Some(named(text(record, "title")))
+            .filter(|name| !name.is_empty())
+            .unwrap_or(address)
+            .to_owned(),
         session: text(record, "id").to_owned(),
         standing: Standing::of(record.get("standing").and_then(Value::as_str)),
     })
@@ -153,20 +157,38 @@ pub fn found(held: &Held, asked: &str) -> Result<Cell, Failure> {
     )
 }
 
-/// The program whose words the node gives to join a session by.
-const JOINER: &str = "mycelium";
+/// Whether a word from a session's record can be said to `mycelium`
+/// as a value: letters, figures, `.`, `_` and `-`, and never led by a
+/// dash, which would pass for a flag.
+fn plain(word: &str) -> bool {
+    let figure = |c: char| c.is_ascii_alphanumeric();
+    word.starts_with(figure) && word.chars().all(|c| figure(c) || "._-".contains(c))
+}
+
+/// The host and conversation of a session a pi host runs, as the node
+/// says them of it, or as its presence says them where the node says
+/// neither (mycelium's PROTOCOL.md, Sessions: `hosted`).
+fn hosted(session: &Value) -> (&str, &str) {
+    let said = |field: &str| {
+        Some(text(session, field))
+            .filter(|said| !said.is_empty())
+            .unwrap_or_else(|| text(&session["presence"]["hosted"], field))
+    };
+    (said("host"), said("conversation"))
+}
 
 /// The words that join a session, read from its record as the node holds
-/// it: the node's own `attach` words for a held session and for any on
-/// another machine, and for one a pi host holds on this machine the join
-/// by its host and conversation, since there `attach` is words the
-/// session wrote about itself and nothing to run (VTE40Q, 2026-12-05).
-///
-/// Words from a record are run only on a sign the node gives: a hold's
-/// name, or `here` said false. A record that says neither is read as a
-/// session here that nothing holds, as the other readers of `here` read
-/// one, and words that don't open with the node's own program are never
-/// run, so a session can't have its own words run by what it leaves out.
+/// it. The node gives `attach`, "to be run as given", for a session a
+/// holder keeps and for any it reaches on another machine (mycelium's
+/// PROTOCOL.md, Sessions), and those are run as given, a provider's own
+/// words to dial a machine among them, only where the record carries the
+/// node's sign of either: a hold's name, or `here` said false. A record
+/// with neither is read as a session here that nothing holds, as the
+/// other readers of `here` read one, so no session has words run by
+/// what its record leaves out. Without the node's words a session held
+/// here is joined by its hold's name, and one a pi host runs here by its
+/// host and conversation, each held to what can't pass for a flag, since
+/// a session writes its own presence.
 ///
 /// # Errors
 ///
@@ -174,7 +196,7 @@ const JOINER: &str = "mycelium";
 /// or one no holder and no host keeps.
 pub fn joining(session: &Value, realm: Option<&str>, cell: &Cell) -> Result<Vec<String>, Failure> {
     let here = session.get("here").and_then(Value::as_bool) != Some(false);
-    let held = !text(session, "held").is_empty();
+    let held = text(session, "held");
     let attach: Vec<String> = session
         .get("attach")
         .and_then(Value::as_array)
@@ -182,21 +204,36 @@ pub fn joining(session: &Value, realm: Option<&str>, cell: &Cell) -> Result<Vec<
         .flatten()
         .filter_map(|word| word.as_str().map(str::to_owned))
         .collect();
-    let node_s = attach.first().is_some_and(|program| program == JOINER);
-    if node_s && (held || !here) {
+    if !attach.is_empty() && (!held.is_empty() || !here) {
         return Ok(attach);
     }
-    let (host, conversation) = (text(session, "host"), text(session, "conversation"));
-    if here && !host.is_empty() && !conversation.is_empty() {
-        let mut words = vec!["mycelium".to_owned()];
-        if let Some(realm) = realm {
-            words.extend(["--realm".to_owned(), realm.to_owned()]);
-        }
-        words.extend(["attach", "--host", host, "--session", conversation].map(str::to_owned));
-        return Ok(words);
+    let mycelium = |rest: &[&str]| {
+        let realm = realm.map(|realm| ["--realm", realm]);
+        ["mycelium"]
+            .into_iter()
+            .chain(realm.into_iter().flatten())
+            .chain(rest.iter().copied())
+            .map(str::to_owned)
+            .collect::<Vec<String>>()
+    };
+    if here && plain(held) {
+        return Ok(mycelium(&["attach", held]));
+    }
+    let (host, conversation) = hosted(session);
+    if here && plain(host) && plain(conversation) {
+        return Ok(mycelium(&[
+            "attach",
+            "--host",
+            host,
+            "--session",
+            conversation,
+        ]));
     }
     let why = if text(session, "state") == "ended" {
         "its session has ended"
+    } else if !attach.is_empty() {
+        "its record gives words to join it with no sign they're the node's own: \
+         it names no hold and doesn't say the session is elsewhere"
     } else {
         "no holder and no pi host keeps its session, so nothing joins it"
     };
@@ -342,7 +379,7 @@ mod tests {
 
     #[test]
     fn words_a_record_gives_are_run_only_on_the_node_s_own_sign() {
-        let written = ["mycelium", "attach", "anything"];
+        let written = ["sh", "-c", "anything"];
         for unsigned in [
             json!({"attach": written}),
             json!({"attach": written, "here": null, "held": ""}),
@@ -352,19 +389,72 @@ mod tests {
             let failure = joining(&unsigned, None, &gate())
                 .expect_err("words were run on no sign that the node wrote them");
             assert_eq!(failure.code(), Exit::NotFound.code(), "{unsigned}");
+            let said = failure.json(false).to_string();
+            assert!(
+                said.contains("no sign they're the node's own"),
+                "the words were refused as if there were none: {said}"
+            );
         }
     }
 
     #[test]
-    fn words_that_aren_t_the_node_s_own_program_are_never_run() {
-        for record in [
-            json!({"here": false, "attach": ["sh", "-c", "anything"]}),
-            json!({"held": "fc4a5671", "here": true, "attach": ["sh", "-c", "anything"]}),
+    fn the_node_s_words_are_run_as_given_whatever_dials_the_machine() {
+        // As the node at core's pin and on main gives them: mycelium's
+        // own over SSH, and a provider's as they are.
+        for words in [
+            vec![
+                "mycelium", "--realm", "work", "attach", "--on", "kestrel", "fc4a5671",
+            ],
+            vec!["dial", "kestrel", "--", "mycelium", "attach", "fc4a5671"],
         ] {
-            let failure =
-                joining(&record, None, &gate()).expect_err("another program's words were run");
+            let record = json!({"here": false, "held": "fc4a5671", "attach": words});
+            assert_eq!(
+                joining(&record, Some("work"), &gate()).expect("the node says how"),
+                words
+            );
+        }
+    }
+
+    #[test]
+    fn a_session_held_here_with_no_words_is_joined_by_its_hold_s_name() {
+        let record = json!({"here": true, "held": "h1", "attach": null});
+        assert_eq!(
+            joining(&record, Some("work"), &gate()).expect("its hold's name joins it"),
+            ["mycelium", "--realm", "work", "attach", "h1"]
+        );
+    }
+
+    #[test]
+    fn a_pi_host_s_session_is_found_where_its_presence_says_it_s_hosted() {
+        let record = json!({"here": true, "held": null,
+            "presence": {"hosted": {"host": "work-attended", "conversation": "c1"}}});
+        assert_eq!(
+            joining(&record, None, &gate()).expect("its host holds it")[1..],
+            ["attach", "--host", "work-attended", "--session", "c1"]
+        );
+    }
+
+    #[test]
+    fn a_word_a_session_wrote_is_never_said_where_it_could_pass_for_a_flag() {
+        for record in [
+            json!({"here": true, "host": "--realm", "conversation": "c1"}),
+            json!({"here": true, "host": "work-attended", "conversation": "-c1"}),
+            json!({"here": true, "host": "work attended", "conversation": "c1"}),
+            json!({"here": true, "held": "--on"}),
+        ] {
+            let failure = joining(&record, None, &gate())
+                .expect_err("a word that could pass for a flag was said to mycelium");
             assert_eq!(failure.code(), Exit::NotFound.code(), "{record}");
         }
+    }
+
+    #[test]
+    fn a_cell_with_no_title_is_named_by_its_address() {
+        let untitled = held(&json!([session("GATE01", "", "quiet")]));
+        assert_eq!(
+            found(&untitled, "gate01").expect("it's there").name,
+            "GATE01"
+        );
     }
 
     #[test]

@@ -13,7 +13,7 @@
 //! running: its holder keeps it.
 
 use std::path::PathBuf;
-use std::process::ExitCode;
+use std::process::{Command, ExitCode};
 use std::sync::mpsc;
 
 use portal::cells;
@@ -106,11 +106,30 @@ fn asked(args: &[String]) -> Result<Asked, Failure> {
         named: Named {
             socket,
             realm: realm.or_else(|| std::env::var("MYCELIUM_REALM").ok()),
-            runtime: folder("AGENTS_RUNTIME_DIR").or_else(|| folder("XDG_RUNTIME_DIR")),
+            runtime: folder("AGENTS_RUNTIME_DIR")
+                .or_else(|| folder("XDG_RUNTIME_DIR"))
+                .or_else(cache_folder),
             state: folder("XDG_STATE_HOME")
                 .or_else(|| folder("HOME").map(|home| home.join(".local/state"))),
         },
     })
+}
+
+/// The account's cache folder as a Mac names it, which is the runtime
+/// folder there, where no variable names one (mycelium's PROTOCOL.md,
+/// The Socket); none anywhere else, where `getconf` knows no such name.
+fn cache_folder() -> Option<PathBuf> {
+    // No answer is no folder: the failure then says nothing names one.
+    let said = Command::new("getconf")
+        .arg("DARWIN_USER_CACHE_DIR")
+        .output()
+        .ok()
+        .filter(|said| said.status.success())?;
+    // A folder that isn't text names nothing a socket could be under.
+    let folder = String::from_utf8(said.stdout).ok()?;
+    Some(folder.trim())
+        .filter(|folder| !folder.is_empty())
+        .map(PathBuf::from)
 }
 
 /// Opens the window on the cell asked for, and holds it until it ends.

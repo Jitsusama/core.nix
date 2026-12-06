@@ -133,26 +133,32 @@ fn key_typed(mut key: KeyEvent, mode: TermMode) -> Option<Vec<u8>> {
 /// held too. The window's terminal says the key itself, since it's asked
 /// to tell such keys apart, and the byte is worked out here because the
 /// encoder knows it for letters and digits only, which would leave a
-/// shell deaf to Ctrl+\ and Ctrl+].
+/// shell deaf to Ctrl+\ and Ctrl+]. With Shift held the terminal names
+/// the key under the symbol, as `-` for Ctrl+_, and the symbol is read
+/// as an American keyboard has it, the one layout that can be known
+/// here; a letter's byte is the same with Shift or without.
 fn controlled(key: &KeyEvent) -> Option<Vec<u8>> {
     let KeyCode::Char(pressed) = key.code else {
         return None;
     };
-    let alt = key.modifiers == KeyModifiers::CONTROL | KeyModifiers::ALT;
-    if key.modifiers != KeyModifiers::CONTROL && !alt {
+    let held = key.modifiers;
+    let others = held.difference(KeyModifiers::CONTROL | KeyModifiers::ALT | KeyModifiers::SHIFT);
+    if !held.contains(KeyModifiers::CONTROL) || !others.is_empty() {
         return None;
     }
-    let byte = match pressed.to_ascii_lowercase() {
-        ' ' | '@' | '2' => 0x00,
-        letter @ 'a'..='z' => u8::try_from(letter).ok()? - b'a' + 1,
-        '[' | '3' => 0x1b,
-        '\\' | '4' => 0x1c,
-        ']' | '5' => 0x1d,
-        '^' | '6' => 0x1e,
-        '_' | '/' | '-' | '7' => 0x1f,
-        '?' | '8' => 0x7f,
+    let shifted = held.contains(KeyModifiers::SHIFT);
+    let byte = match (pressed.to_ascii_lowercase(), shifted) {
+        (' ' | '@' | '2', _) => 0x00,
+        (letter @ 'a'..='z', _) => u8::try_from(letter).ok()? - b'a' + 1,
+        ('[' | '3', false) => 0x1b,
+        ('\\' | '4', false) => 0x1c,
+        (']' | '5', false) => 0x1d,
+        ('^' | '6', _) => 0x1e,
+        ('_' | '-', _) | ('/' | '7', false) => 0x1f,
+        ('?', _) | ('8', false) | ('/', true) => 0x7f,
         _ => return None,
     };
+    let alt = held.contains(KeyModifiers::ALT);
     Some(if alt { vec![ESCAPE, byte] } else { vec![byte] })
 }
 
@@ -333,6 +339,25 @@ mod tests {
                 "Ctrl+{pressed}"
             );
         }
+        // A symbol over another key comes named by the key under it,
+        // with Shift.
+        for (under, byte, symbol) in [('-', 0x1f, '_'), ('6', 0x1e, '^'), ('2', 0x00, '@')] {
+            assert_eq!(
+                sent(KeyCode::Char(under), CONTROL | SHIFT),
+                Some(vec![byte]),
+                "Ctrl+{symbol}"
+            );
+        }
+        assert_eq!(
+            sent(KeyCode::Char('/'), CONTROL | SHIFT),
+            Some(vec![0x7f]),
+            "Ctrl+?"
+        );
+        assert_eq!(
+            sent(KeyCode::Char('\\'), CONTROL | ALT),
+            Some(vec![ESCAPE, 0x1c]),
+            "Ctrl+Alt+\\"
+        );
     }
 
     #[test]

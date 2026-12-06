@@ -4,7 +4,6 @@
 
 mod support;
 
-use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
@@ -38,35 +37,21 @@ struct Running {
     _home: Folder,
 }
 
-/// A shell on `PATH`, as the file it is.
-fn shell() -> PathBuf {
-    let path = std::env::var_os("PATH").expect("a PATH to find a shell on");
-    std::env::split_paths(&path)
-        .flat_map(|folder| ["bash", "sh"].map(|name| folder.join(name)))
-        .find_map(|shell| shell.canonicalize().ok())
-        .expect("a shell on PATH")
-}
-
 /// Runs `portal gate room` against a node whose one session's cell is
-/// joined by a shell running `script`. The node's words to join it open
-/// with `mycelium`, the only program the portal runs a record's words
-/// by, which here is a shell under that name in a folder put first on
-/// `PATH`.
+/// held, and joined by a shell running `script`.
 fn running(script: &str) -> Running {
     let node = start(
         json!([
             cell("GATE01", "π - Gate on a Room - core.nix", "moving"),
             cell("MIRROR", "π - The Mirror Builds - world", "quiet"),
         ]),
-        json!({"held": "h1", "here": true, "attach": ["mycelium", "-c", script]}),
+        json!({"key": "session:id-GATE01", "held": "h1", "here": true,
+            "attach": ["sh", "-c", script]}),
     );
     let home = Folder::new();
-    std::os::unix::fs::symlink(shell(), home.0.join("mycelium")).expect("a stand-in to join by");
-    let path = std::env::var("PATH").expect("a PATH to find a shell on");
     let words: Vec<String> = [
         "env",
         &format!("HOME={}", home.0.display()),
-        &format!("PATH={}:{path}", home.0.display()),
         "XDG_CONFIG_HOME=",
         PORTAL,
         "--socket",
@@ -266,7 +251,11 @@ fn a_join_s_own_ends_are_each_the_command_s_as_the_help_says() {
 fn a_signal_ends_it_as_interrupted_with_the_terminal_given_back() {
     // The join's parent is the portal, so the cell here is what sends
     // the portal the signal.
-    let running = running("echo signalling; kill -TERM $PPID; sleep 300");
+    let running = running("echo ready; read -r go; kill -TERM $PPID; sleep 300");
+    running.until("the window open on the cell", |rows| {
+        rows[0] == "ready" && rows[23].contains("Gate on a Room")
+    });
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
     assert_eq!(running.ended(), Some(130));
     assert_eq!(
         running.kept(),

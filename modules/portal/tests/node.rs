@@ -139,9 +139,11 @@ fn a_node_that_takes_the_connection_and_says_nothing_isn_t_waited_on_for_ever() 
 
 #[test]
 fn a_session_is_got_by_its_id() {
-    let stand_in = start(json!([]), json!({"held": "h1"}));
+    let stand_in = start(json!([]), json!({"key": "session:s1", "held": "h1"}));
     let session = node::session(&node_of(&stand_in), "s1").expect("the stand-in holds it");
     assert_eq!(session["held"], "h1");
+    let other = node::session(&node_of(&stand_in), "s2").expect_err("no session is s2");
+    assert_eq!(other.code(), Exit::NotFound.code());
 }
 
 #[test]

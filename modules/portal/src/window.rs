@@ -52,6 +52,9 @@ const PACE: Duration = Duration::from_millis(8);
 /// waiting, so a cell that never pauses can't hold the window still.
 const HEARD: usize = 512;
 
+/// The most lines of a join's last words a failure says.
+const SAID: usize = 3;
+
 /// One thing the window hears.
 pub enum Told {
     Terminal(Event),
@@ -257,17 +260,22 @@ impl<Out: Write> Window<Out> {
         Ok(None)
     }
 
-    /// The last line the cell's screen holds anything on.
+    /// The last words on the cell's screen at its newest: its last few
+    /// lines that hold anything, as one, since a failure is often said
+    /// in more than one.
     fn last_said(&self) -> String {
+        self.joined.scroll(Scroll::Bottom);
         let size = self.joined.size();
         let mut frame = Frame::new(size.columns, size.rows);
         self.joined.draw(&mut frame);
-        (0..size.rows)
+        let mut said: Vec<String> = (0..size.rows)
             .rev()
-            .map(|row| frame.row_text(row))
-            .find(|row| !row.trim().is_empty())
-            .map(|row| row.trim().to_owned())
-            .unwrap_or_default()
+            .map(|row| frame.row_text(row).trim().to_owned())
+            .filter(|row| !row.is_empty())
+            .take(SAID)
+            .collect();
+        said.reverse();
+        said.join("; ")
     }
 
     /// The colour the cell is told a place holds: the one it set there
@@ -403,6 +411,17 @@ impl Terminal {
 impl Drop for Terminal {
     fn drop(&mut self) {
         Self::give_back();
+        // A panic on another thread gave the terminal back while this
+        // one might still have been drawing a frame, so what a frame
+        // leaves set is put right again here, which costs nothing where
+        // it already was.
+        let _ = execute!(
+            stdout(),
+            EndSynchronizedUpdate,
+            ResetColor,
+            SetCursorStyle::DefaultUserShape,
+            Show
+        );
     }
 }
 
@@ -433,6 +452,13 @@ impl Hooked {
 
 impl Drop for Hooked {
     fn drop(&mut self) {
+        // A thread that is panicking may not change the hook, and would
+        // end the process trying, with what broke never said. The hook
+        // is left as it is then: the terminal is already given back, and
+        // the window it tells has gone.
+        if thread::panicking() {
+            return;
+        }
         let said = Arc::clone(&self.0);
         panic::set_hook(Box::new(move |broke| said(broke)));
     }
@@ -728,7 +754,7 @@ mod tests {
                     ended,
                     Ended::Went {
                         code: Some(3),
-                        said: "going".to_owned()
+                        said: "first; going".to_owned()
                     }
                 );
                 break;
@@ -754,6 +780,13 @@ mod tests {
                 .contains(KeyboardEnhancementFlags::REPORT_EVENT_TYPES),
             "the window's terminal wasn't asked for releases"
         );
+        // Telling keys apart and a key's release, as kitty's protocol
+        // numbers the two: 1 and 2.
+        let written = String::from_utf8_lossy(&opened.window.out).into_owned();
+        assert!(
+            written.contains("\u{1b}[>3u"),
+            "the ask never reached the terminal: {written:?}"
+        );
         assert_eq!(opened.window.cell.standing, Standing::Moving);
     }
 
@@ -777,6 +810,72 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_cell_that_asked_for_kitty_s_keys_is_typed_to_in_them() {
+        // It asks to be told keys apart, then says the seven bytes it
+        // reads after the escape's own.
+        let script = "printf '\\033[>1u'; printf asked; IFS= read -r -s -n 7 key; \
+            printf ' got%s' \"${key#?}\"; sleep 30";
+        let mut opened = opened(script);
+        opened.until("asked");
+        opened.press(KeyCode::Enter, KeyModifiers::SHIFT);
+        let (rows, _) = opened.until("got");
+        assert_eq!(
+            rows[0], "asked got[13;2u",
+            "Shift+Return wasn't spelt apart"
+        );
+    }
+
+    #[test]
+    fn normal_scrolls_back_through_what_the_cell_said_and_g_returns_to_its_newest() {
+        let script = "i=1; while [ $i -le 30 ]; do echo line $i; i=$((i+1)); done; sleep 30";
+        let mut opened = opened(script);
+        let (rows, _) = opened.until("line 30");
+        assert_eq!(rows[5], "line 30", "the cell's newest isn't at its foot");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened.press(KeyCode::Char('u'), KeyModifiers::CONTROL);
+        let frame = opened.window.frame();
+        assert_eq!(
+            frame.row_text(5),
+            "line 27",
+            "half a screen back is 3 of 7 rows"
+        );
+        assert!(
+            frame.row_text(7).contains("3 lines back"),
+            "the line doesn't say how far back: {:?}",
+            frame.row_text(7)
+        );
+        opened.press(KeyCode::Char('e'), KeyModifiers::CONTROL);
+        assert_eq!(
+            opened.window.frame().row_text(5),
+            "line 28",
+            "Ctrl+E goes on a line"
+        );
+        opened.press(KeyCode::Char('g'), KeyModifiers::NONE);
+        opened.press(KeyCode::Char('g'), KeyModifiers::NONE);
+        assert_eq!(opened.window.frame().row_text(0), "line 1", "gg is the top");
+        opened.press(KeyCode::Char('G'), KeyModifiers::SHIFT);
+        assert_eq!(
+            opened.window.frame().row_text(5),
+            "line 30",
+            "G is the newest"
+        );
+    }
+
+    #[test]
+    fn a_panic_on_the_window_s_own_thread_is_said_and_doesn_t_end_the_process() {
+        let (tell, told) = mpsc::channel();
+        let broke = panic::catch_unwind(|| {
+            let _hooked = Hooked::set(tell);
+            panic!("the window's thread broke, as this test means it to");
+        });
+        assert!(broke.is_err(), "the panic went unsaid");
+        assert!(
+            matches!(told.try_recv(), Ok(Told::Broke)),
+            "the window wasn't told a thread broke"
+        );
     }
 
     #[test]

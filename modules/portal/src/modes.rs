@@ -70,6 +70,9 @@ pub struct Modes {
     /// way out of the cell or was the cell's own, and its release after
     /// it where the window's terminal says one.
     held: Vec<Event>,
+    /// The key that gave the keys back to the cell, until it's let go:
+    /// its press was the portal's, so the cell hears nothing more of it.
+    gave: Option<KeyCode>,
     /// The first key of a pair, and when it was pressed.
     pair: Option<(char, Instant)>,
 }
@@ -81,6 +84,7 @@ impl Default for Modes {
             mode: Mode::Cell,
             note: None,
             held: Vec::new(),
+            gave: None,
             pair: None,
         }
     }
@@ -111,6 +115,17 @@ impl Modes {
 
     fn typing(&mut self, event: &Event, key: &KeyEvent, cell: TermMode) -> Vec<Does> {
         let send = |event: &Event| keys::typed(event, cell).map(Does::Send);
+        if self.gave == Some(key.code) {
+            match key.kind {
+                // Pressed anew, it's the cell's own key.
+                KeyEventKind::Press => self.gave = None,
+                KeyEventKind::Repeat => return vec![],
+                KeyEventKind::Release => {
+                    self.gave = None;
+                    return vec![];
+                }
+            }
+        }
         if keys::stops_typing(key) {
             self.held.clear();
             self.mode = Mode::Normal;
@@ -157,6 +172,7 @@ impl Modes {
             }
             (_, KeyCode::Char('i' | 'a') | KeyCode::Enter) if plain => {
                 self.mode = Mode::Cell;
+                self.gave = Some(key.code);
                 vec![Does::Scroll(Move::Bottom)]
             }
             (_, KeyCode::Char(':')) if plain => {
@@ -360,6 +376,34 @@ mod tests {
             .collect();
         assert_eq!(did, [], "the way out of the cell sent the cell something");
         assert_eq!(modes.mode, Mode::Normal);
+    }
+
+    #[test]
+    fn the_key_that_gives_the_keys_back_is_never_said_let_go_to_the_cell() {
+        for back in [KeyCode::Char('i'), KeyCode::Char('a'), KeyCode::Enter] {
+            let mut modes = normal();
+            let now = Instant::now();
+            let typed = [
+                key(back, NONE),
+                released(back, NONE),
+                letter('x'),
+                released(KeyCode::Char('x'), NONE),
+            ];
+            let did: Vec<Does> = typed
+                .iter()
+                .flat_map(|key| modes.take(key, pi(), now))
+                .collect();
+            let sequence = |rest: &str| Does::Send([&[0x1b, b'['], rest.as_bytes()].concat());
+            assert_eq!(
+                did,
+                [
+                    Does::Scroll(Move::Bottom),
+                    Does::Send(b"x".to_vec()),
+                    sequence("120;1:3u")
+                ],
+                "{back:?} gave the keys back and was then said to the cell"
+            );
+        }
     }
 
     #[test]

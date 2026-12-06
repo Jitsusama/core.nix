@@ -195,6 +195,11 @@ pub fn session(node: &Node, id: &str) -> Result<Value, Failure> {
                 continue;
             };
             if answer.get("id") == Some(&json!(2)) {
+                if let Some(refused) = answer.get("error") {
+                    return Err(io::Error::other(format!(
+                        "it refused to say the session: {refused}"
+                    )));
+                }
                 return Ok(answer["records"].get(0).cloned());
             }
         }

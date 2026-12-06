@@ -63,7 +63,12 @@ fn answer(
                 watched = true;
                 json!({"id": id, "records": *cells.lock().expect("the cells held")})
             }
-            Some("get") => json!({"id": id, "records": [session]}),
+            // The session is got only by its own key, where it has one.
+            Some("get") => {
+                let asked = asked["keys"].as_array().cloned().unwrap_or_default();
+                let held = session.get("key").is_none_or(|key| asked.contains(key));
+                json!({"id": id, "records": if held { vec![session.clone()] } else { vec![] }})
+            }
             _ => json!({"id": id, "error": "not here"}),
         };
         if writeln!(stream, "{answer}").is_err() || watched {

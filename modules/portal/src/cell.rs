@@ -446,6 +446,76 @@ mod tests {
         }
     }
 
+    // Linux alone lists a process where this looks for the join's.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn what_a_join_said_last_is_kept_though_it_went_while_the_screen_was_in_use() {
+        let folder = std::env::temp_dir().join(format!("portal-last-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("a folder for the join to say its process in");
+        let said = folder.join("pid");
+        let script = format!(
+            "echo $$ > {}; read -r go; printf 'last words'; exit 7",
+            said.display()
+        );
+        let (tell, told) = mpsc::channel();
+        let joined = Joined::start(
+            &["sh".to_owned(), "-c".to_owned(), script],
+            SIZE,
+            move |event| {
+                let _ = tell.send(event);
+            },
+        )
+        .expect("a shell joins");
+        let started = Timed::start();
+        let waited = |what: &str| {
+            assert!(
+                started.within(PATIENCE),
+                "{what}: it {}",
+                started.said(PATIENCE)
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        };
+        let process = loop {
+            // The join hasn't written its process yet while this fails.
+            let written = std::fs::read_to_string(&said).unwrap_or_default();
+            if let Some(process) = written.strip_suffix('\n') {
+                break process.to_owned();
+            }
+            waited("the join never said its process");
+        };
+        // The screen is held as the window holds it to draw, from before
+        // the join says its last until after it has gone: its thread has
+        // then read the words, can't draw them, and reads the hang-up.
+        let screen = joined.screen.lock();
+        joined.write(b"\n".to_vec());
+        loop {
+            // A process the system no longer lists has gone as well.
+            let state =
+                std::fs::read_to_string(format!("/proc/{process}/stat")).unwrap_or_default();
+            let gone = state
+                .rsplit_once(") ")
+                .is_none_or(|(_, rest)| rest.starts_with('Z'));
+            if gone {
+                break;
+            }
+            waited("the join never went");
+        }
+        // Long enough for the thread to have read past the join's end.
+        std::thread::sleep(Duration::from_millis(50));
+        drop(screen);
+        loop {
+            let mut frame = Frame::new(SIZE.columns, SIZE.rows);
+            joined.draw(&mut frame);
+            if (0..SIZE.rows).any(|row| frame.row_text(row).contains("last words")) {
+                break;
+            }
+            waited("the join's last words were lost as it hung up");
+            let _ = told.recv_timeout(Duration::from_millis(50));
+        }
+        // The folder is scratch: one left behind costs nothing.
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
     #[test]
     fn words_that_can_t_be_run_are_an_error() {
         let words = ["no-such-program-for-a-portal".to_owned()];
