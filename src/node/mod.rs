@@ -23587,7 +23587,7 @@ esac
                 "/nix/store/0000-fence/bin/fence".to_owned(),
                 "--".to_owned(),
             ],
-            runs_beside: Vec::new(),
+            runs_beside: None,
             accepts: BTreeMap::new(),
             holds_no_agent: false,
         };

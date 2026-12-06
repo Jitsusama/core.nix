@@ -7526,8 +7526,10 @@ sessions, such as its launcher and the fence's rules. With
 through in that fence, held to all `runs` is, so its launcher is told
 of every such run and refuses what no room beside starts, a session
 of the realm's agent among them. A machine saying none puts such a
-run through `runs`; one whose `runs_beside` is unfit refuses the run
-and never puts it through `runs`. With
+run through `runs`; one whose `runs_beside` is unfit, an empty list
+among them, refuses the run, naming those words, and never puts it
+through `runs`. A machine is still weighed for such a run by its
+`runs`, so those are to be fit as well. With
 `accepts`, `{"<machine>": {"secrets": [...]}}`, it names the doors
 another machine may open beyond these for a session in that fence
 carried from here, or run or started there by an agent here, each
