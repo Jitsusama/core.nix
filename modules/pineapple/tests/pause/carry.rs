@@ -232,22 +232,44 @@ fn a_machine_that_cant_take_a_stop_is_tried_again_after_a_minute() {
     );
 }
 
+/// Gives the Mac each stop named at 0 and resumes them all at 5, so the
+/// Mac is owed their resumes.
+fn resumes_owed(state: &Path, names: &[&str], carrier: &mut Carrier, here: &mut Machine) {
+    for name in names {
+        let id = name.replacen("slack-", "slack:", 1).replacen('-', ":", 1);
+        keep(state, name, &heard(&id));
+    }
+    let given = carry(carrier, state, 0, here);
+    assert_eq!(
+        given.len(),
+        names.len(),
+        "the Mac takes each stop: {given:?}"
+    );
+    pineapple::resume::resume(&state.join("stops"), "all", 5, "joel").expect("resumed");
+}
+
 #[test]
-fn a_machine_that_keeps_failing_waits_twice_as_long_each_time_up_to_an_hour() {
+fn a_resume_a_machine_never_runs_waits_twice_as_long_each_time_up_to_an_hour() {
     let state = scratch("carry-backoff");
-    keep(&state, "slack-C1-1.000000", &heard("slack:C1:1.000000"));
-    let mut here = Machine {
-        refusing: Some("machine=mac"),
-        ..machine()
-    };
+    let mut here = machine();
     let mut carrier = Carrier::default();
-    let mut at = 0;
+    let names = ["slack-C1-1.000000", "slack-C2-2.000000"];
+    resumes_owed(&state, &names, &mut carrier, &mut here);
+    here.unreached = Some("machine=mac");
+    let asked = runs_on_mac(&here);
+    let mut at = 10;
     let mut waits = Vec::new();
 
     for _ in 0..8 {
         let tried = carry(&mut carrier, &state, at, &mut here);
-        assert_eq!(tried.len(), 1, "it's tried once its wait is out: {tried:?}");
-        let until = carrier.again_at("mac").expect("it waits to be tried again");
+        assert_eq!(
+            tried.len(),
+            1,
+            "it's tried once a look, for one of the two resumes it's owed: {tried:?}"
+        );
+        let until = carrier
+            .again_at("mac", Gift::Resume)
+            .expect("it waits to be tried again");
         waits.push(until - at);
         let early = carry(&mut carrier, &state, until - 1, &mut here);
         assert!(early.is_empty(), "it's never tried sooner: {early:?}");
@@ -261,36 +283,96 @@ fn a_machine_that_keeps_failing_waits_twice_as_long_each_time_up_to_an_hour() {
             .into_iter()
             .chain([AGAIN_MOST_MS, AGAIN_MOST_MS])
             .collect::<Vec<u64>>(),
-        "each failure doubles its wait, up to an hour, so a machine gone costs a run an hour"
+        "each run that never ran doubles its wait once, up to an hour, so a machine gone \
+         costs a run an hour"
     );
     assert_eq!(
-        runs_on_mac(&here),
+        runs_on_mac(&here) - asked,
         8,
         "it's asked once a wait: {:?}",
         here.asked
     );
 
-    here.refusing = None;
+    here.unreached = None;
     let taken = carry(&mut carrier, &state, at, &mut here);
     assert_eq!(
         taken,
-        vec![gave("slack-C1-1.000000", "mac", Gift::Stop)],
-        "back in reach, it's given the stop at its next try"
+        vec![
+            gave(names[0], "mac", Gift::Resume),
+            gave(names[1], "mac", Gift::Resume),
+        ],
+        "back in reach, it's given both resumes at its next try"
     );
     assert_eq!(
-        carrier.again_at("mac"),
+        carrier.again_at("mac", Gift::Resume),
         None,
-        "and waits on nothing once it takes it"
+        "and waits on nothing once it takes them"
     );
+}
 
+#[test]
+fn a_machine_backed_off_for_an_hour_is_given_a_standing_stop_within_a_minute() {
+    let state = scratch("carry-stop-within");
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    resumes_owed(&state, &["slack-C1-1.000000"], &mut carrier, &mut here);
+    here.unreached = Some("machine=mac");
+    let mut at = 10;
+    for _ in 0..8 {
+        carry(&mut carrier, &state, at, &mut here);
+        at = carrier
+            .again_at("mac", Gift::Resume)
+            .expect("it waits to be tried again");
+    }
+    let failed = at - AGAIN_MOST_MS;
+
+    // Back in reach a minute into its hour, with a stop said there.
+    here.unreached = None;
     keep(&state, "slack-C2-2.000000", &heard("slack:C2:2.000000"));
-    here.refusing = Some("machine=mac");
-    carry(&mut carrier, &state, at + 1, &mut here);
+    let early = carry(&mut carrier, &state, failed + AGAIN_MS - 1, &mut here);
+    assert!(early.is_empty(), "not within the minute: {early:?}");
     assert_eq!(
-        carrier.again_at("mac"),
-        Some(at + 1 + AGAIN_MS),
-        "failing after it took one, it waits a minute again, not an hour"
+        unreached(&state, "slack-C2-2.000000"),
+        ["mac"],
+        "the new stop names it as not yet there, for Joel's row"
     );
+    let stopped = carry(&mut carrier, &state, failed + AGAIN_MS, &mut here);
+    assert_eq!(
+        stopped,
+        vec![gave("slack-C2-2.000000", "mac", Gift::Stop)],
+        "a minute after it last failed, it's given the standing stop, not an hour after"
+    );
+    let resumed = carry(&mut carrier, &state, failed + AGAIN_MS + 1, &mut here);
+    assert_eq!(
+        resumed,
+        vec![gave("slack-C1-1.000000", "mac", Gift::Resume)],
+        "and the resume it's owed follows at the next look, as it took the stop"
+    );
+}
+
+#[test]
+fn a_run_that_failed_here_or_once_it_began_waits_a_minute_each_time() {
+    let state = scratch("carry-no-backoff");
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    resumes_owed(&state, &["slack-C1-1.000000"], &mut carrier, &mut here);
+    here.refusing = Some("machine=mac");
+    let mut at = 10;
+
+    for _ in 0..4 {
+        let tried = carry(&mut carrier, &state, at, &mut here);
+        assert_eq!(tried.len(), 1, "it's tried each minute: {tried:?}");
+        let until = carrier
+            .again_at("mac", Gift::Resume)
+            .expect("it waits to be tried again");
+        assert_eq!(
+            until - at,
+            AGAIN_MS,
+            "a failure mycelium didn't say never ran there doubles nothing, so an outage \
+             here holds no machine back an hour once it ends"
+        );
+        at = until;
+    }
 }
 
 #[test]

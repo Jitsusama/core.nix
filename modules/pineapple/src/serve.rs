@@ -118,9 +118,11 @@ const STEP: Duration = Duration::from_secs(6);
 /// How often the other machines are given the stops they lack: a stop
 /// heard reaches them within this and a [`CARRY_STEP`] for each sixteen
 /// lacking it, since they're given it sixteen at a time, each lot waiting
-/// for the one before, and one that hangs then waits a minute; for a mesh
-/// of tens of machines, well inside the five minutes a stop has to land
-/// in.
+/// for the one before, and one that hangs then waits a minute before it's
+/// given a standing stop again, however long it has failed; for a mesh of
+/// tens of machines, well inside the five minutes a stop has to land in.
+/// Only a resume or an end waits longer, up to an hour, for a machine
+/// mycelium keeps saying it never ran on (src/pause/carry.rs).
 const CARRY_EVERY: Duration = Duration::from_secs(5);
 
 /// How long each machine is given to take a stop, longer than a pause's
@@ -271,13 +273,16 @@ fn carry_each(plan: &pause::Plan, state: &Path, host: &str) {
                 }
                 Some(why) => {
                     let wait = carrier
-                        .again_at(&one.machine)
+                        .again_at(&one.machine, one.gift)
                         .map_or(0, |until| until.saturating_sub(at));
+                    // On one line, so what the machine said there can't
+                    // write journal lines of its own here.
                     eprintln!(
-                        "<4>couldn't give {} {what} {}, tried again in {}: {why}",
+                        "<4>couldn't give {} {what} {}, tried again in {}: {}",
                         one.machine,
                         one.name,
-                        waited(wait)
+                        waited(wait),
+                        why.replace('\n', "; ")
                     );
                 }
             }
@@ -290,9 +295,12 @@ fn carry_each(plan: &pause::Plan, state: &Path, host: &str) {
 /// rounded up, as a journal line says it: "a minute", "8 minutes" or
 /// "an hour".
 fn waited(ms: u64) -> String {
-    match ms.div_ceil(60_000).max(1) {
+    let minute = pause::carry::AGAIN_MS;
+    match ms.div_ceil(minute).max(1) {
         1 => "a minute".to_owned(),
-        60 => "an hour".to_owned(),
+        minutes if minutes.saturating_mul(minute) == pause::carry::AGAIN_MOST_MS => {
+            "an hour".to_owned()
+        }
         minutes => format!("{minutes} minutes"),
     }
 }
@@ -720,6 +728,26 @@ fn dm(row: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_wait_is_said_in_whole_minutes_rounded_up() {
+        let said: Vec<String> = [0, 60_000, 60_001, 480_000, 1_920_000, 3_600_000]
+            .into_iter()
+            .map(waited)
+            .collect();
+        assert_eq!(
+            said,
+            [
+                "a minute",
+                "a minute",
+                "2 minutes",
+                "8 minutes",
+                "32 minutes",
+                "an hour"
+            ],
+            "as the journal says how long a machine waits to be tried again"
+        );
+    }
 
     #[test]
     fn a_notice_that_cant_be_sent_is_tried_again_then_told_unknocked() {

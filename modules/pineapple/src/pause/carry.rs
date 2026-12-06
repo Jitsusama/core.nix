@@ -18,14 +18,24 @@
 //! (src/pause/system.rs), so one that doesn't answer holds none of its
 //! lot up past their limit, and a later lot up by that limit at most. A
 //! machine that couldn't take what it was given is tried again after a
-//! minute, never sooner, for every stop at once, and each time it fails
-//! again it waits twice as long, up to an hour, until it takes one. So a
-//! machine out of reach costs a run an hour, not a run a minute forever:
-//! on 5 Dec, 38 cloud rooms gone for a week cost 38 runs a minute, each
-//! one a run mycelium's node had to answer. A machine is never given up
-//! on, since mycelium says a laptop asleep is nowhere just as it says a
-//! room gone is, and a laptop that wakes still holds the stop until it's
-//! given the resume.
+//! minute, never sooner, for every stop at once.
+//!
+//! A resume or an end it couldn't take because the run never ran there
+//! waits twice as long each time it fails so again, up to an hour, until
+//! it takes something: so a machine out of reach costs a run an hour for
+//! them, not a run a minute forever. On 5 Dec, the resumes of three stops
+//! owed to 38 cloud rooms gone for a week cost 38 runs a minute, each one
+//! a run mycelium's node had to answer. A standing stop never waits past
+//! the minute, however long a machine has failed: a machine back in reach
+//! that lacks one runs agents its guard doesn't stop, which is the harm
+//! pineapple is for, where one that lacks a resume only stays stopped. A
+//! failure here, or of a run that began there, waits a minute too, so an
+//! outage of this machine's own mycelium doesn't hold every machine back
+//! for an hour once it ends. A machine is never given up on, since
+//! mycelium says a laptop asleep is nowhere just as it says a room gone
+//! is, and a laptop that wakes still holds the stop until it's given the
+//! resume. How long each waits is kept only while pineapple serves, so a
+//! restart tries each at once and starts again from a minute.
 //!
 //! A stop is kept there under the same file name as here, never its id:
 //! a stop read from an answer that couldn't be read is kept apart from
@@ -52,12 +62,14 @@ use super::{Plan, Runs, quoted};
 pub const CARRIED: &str = "carried";
 
 /// How long a machine that couldn't take a stop waits to be tried again
-/// the first time, in milliseconds; each failure after doubles it.
+/// the first time, in milliseconds, and the longest it waits to be given
+/// a standing stop; each time a run never runs there after, it waits
+/// twice as long for a resume or an end.
 pub const AGAIN_MS: u64 = 60_000;
 
-/// The longest a machine that keeps failing waits to be tried again, an
-/// hour, in milliseconds: a laptop back from sleep is given its resume
-/// within the hour, and a machine gone costs a run an hour.
+/// The longest a machine that keeps failing waits to be given a resume or
+/// an end, an hour, in milliseconds: a laptop back from sleep is given its
+/// resume within the hour, and a machine gone costs a run an hour.
 pub const AGAIN_MOST_MS: u64 = 3_600_000;
 
 /// The ids Joel's stop on everything goes by (src/pause/mod.rs), which
@@ -112,11 +124,19 @@ pub struct Carrier {
 /// A machine that couldn't take a stop, waiting to be tried again.
 #[derive(Clone, Copy, Debug)]
 struct Waiting {
-    /// When it may be tried again, in milliseconds.
-    until: u64,
-    /// How long it was told to wait, in milliseconds, doubled when it
-    /// fails again.
+    /// When it last failed, in milliseconds.
+    failed_at: u64,
+    /// How long it waits from then for a resume or an end, in
+    /// milliseconds, doubled each time a run never runs there again.
     wait: u64,
+}
+
+/// Why a machine couldn't take what it was given: said plainly, and
+/// whether mycelium never ran it there at all, as on a machine out of
+/// reach, rather than failing here or once it began.
+struct Failed {
+    why: String,
+    never_ran: bool,
 }
 
 /// Where a look of the carrier stands: the plan, the state folder, this
@@ -170,35 +190,47 @@ impl Carrier {
         (carried, listing)
     }
 
-    /// When `machine`, which couldn't take a stop, may be tried again, in
-    /// milliseconds; none once it has taken one, or before it ever failed.
+    /// When `machine`, which couldn't take a stop, may be tried again with
+    /// `gift`, in milliseconds: a minute after it last failed for a
+    /// standing stop, and after its whole wait for a resume or an end;
+    /// none once it has taken one, or before it ever failed.
     #[must_use]
-    pub fn again_at(&self, machine: &str) -> Option<u64> {
-        self.again.get(machine).map(|waiting| waiting.until)
+    pub fn again_at(&self, machine: &str, gift: Gift) -> Option<u64> {
+        self.again.get(machine).map(|waiting| {
+            let wait = match gift {
+                Gift::Stop => AGAIN_MS,
+                Gift::Resume | Gift::Removal => waiting.wait,
+            };
+            waiting.failed_at.saturating_add(wait)
+        })
     }
 
     /// Whether `machine` couldn't take a stop and is still waiting out how
-    /// long it was told to wait.
-    fn waits(&self, machine: &str, at: u64) -> bool {
-        self.again_at(machine).is_some_and(|until| at < until)
+    /// long it waits for `gift`.
+    fn waits(&self, machine: &str, at: u64, gift: Gift) -> bool {
+        self.again_at(machine, gift).is_some_and(|until| at < until)
     }
 
     /// Notes whether `machine` took what it was given at `at`: one that
-    /// didn't waits a minute, or twice as long as it waited last, up to
-    /// an hour.
-    fn took(&mut self, machine: &str, at: u64, failed: bool) {
-        if failed {
-            let wait = self
-                .again
-                .get(machine)
-                .map_or(AGAIN_MS, |last| last.wait.saturating_mul(2))
-                .min(AGAIN_MOST_MS);
-            let until = at.saturating_add(wait);
-            self.again
-                .insert(machine.to_owned(), Waiting { until, wait });
-        } else {
+    /// didn't waits a minute, or, where the run never ran there, twice as
+    /// long as it waited last, up to an hour.
+    fn took(&mut self, machine: &str, at: u64, failed: Option<&Failed>) {
+        let Some(failed) = failed else {
             self.again.remove(machine);
-        }
+            return;
+        };
+        let last = self.again.get(machine).map(|waiting| waiting.wait);
+        let wait = match last {
+            Some(last) if failed.never_ran => last.saturating_mul(2).min(AGAIN_MOST_MS),
+            _ => AGAIN_MS,
+        };
+        self.again.insert(
+            machine.to_owned(),
+            Waiting {
+                failed_at: at,
+                wait,
+            },
+        );
     }
 
     /// Gives the stop `record`, kept here under `name`, to each machine
@@ -229,7 +261,7 @@ impl Carrier {
                     .iter()
                     .find(|(reached, _)| reached.machine == target.machine)
                     .map(|(_, holds)| holds);
-                holds != Some(record) && !self.waits(&target.machine, here.at)
+                holds != Some(record) && !self.waits(&target.machine, here.at, gift)
             })
             .collect();
         let answers = give(here.plan, runs, &lacking, &script(name, record, here.host));
@@ -239,9 +271,9 @@ impl Carrier {
             let unheld = !held
                 .iter()
                 .any(|(reached, _)| reached.machine == target.machine);
-            if unheld && self.waits(&target.machine, here.at) {
-                // A machine waiting out its minute after another stop is
-                // noted as lacking this one too, so Joel's row names it
+            if unheld && self.waits(&target.machine, here.at, gift) {
+                // A machine waiting to be tried again after another stop
+                // is noted as lacking this one too, so Joel's row names it
                 // until it takes it.
                 held.push((target.clone(), Value::Null));
                 waiting = true;
@@ -249,7 +281,8 @@ impl Carrier {
         }
         for (target, answer) in lacking.into_iter().zip(answers) {
             let failed = answer.err();
-            self.took(&target.machine, here.at, failed.is_some());
+            self.took(&target.machine, here.at, failed.as_ref());
+            let failed = failed.map(|failed| failed.why);
             // One that answered it couldn't may still have written it, so it
             // is noted as holding something no record equals, given again
             // and given whatever follows.
@@ -281,13 +314,14 @@ impl Carrier {
     fn take_away(&mut self, here: Here<'_>, runs: &mut dyn Runs, name: &str) -> Vec<Carried> {
         let (mut kept, taking): (Vec<_>, Vec<_>) = given(here.state, name)
             .into_iter()
-            .partition(|(target, _)| self.waits(&target.machine, here.at));
+            .partition(|(target, _)| self.waits(&target.machine, here.at, Gift::Removal));
         let targets: Vec<Reached> = taking.iter().map(|(target, _)| target.clone()).collect();
         let answers = give(here.plan, runs, &targets, &taken_away(name));
         let mut carried = Vec::new();
         for ((target, holds), answer) in taking.into_iter().zip(answers) {
             let failed = answer.err();
-            self.took(&target.machine, here.at, failed.is_some());
+            self.took(&target.machine, here.at, failed.as_ref());
+            let failed = failed.map(|failed| failed.why);
             if failed.is_some() {
                 kept.push((target.clone(), holds));
             }
@@ -350,13 +384,17 @@ pub fn taken_away(name: &str) -> String {
 /// Asks mycelium to run `script` on each machine `at` names, sixteen at
 /// a time, so one out of reach holds the others up by a run's limit at
 /// most; answers each in the order named.
-fn give(plan: &Plan, runs: &mut dyn Runs, at: &[Reached], script: &str) -> Vec<Result<(), String>> {
+fn give(plan: &Plan, runs: &mut dyn Runs, at: &[Reached], script: &str) -> Vec<Result<(), Failed>> {
     if at.is_empty() {
         return Vec::new();
     }
     let Some(mycelium) = &plan.mycelium else {
         let unnamed = "this machine names no mycelium to reach it";
-        return at.iter().map(|_| Err(unnamed.to_owned())).collect();
+        let failed = || Failed {
+            why: unnamed.to_owned(),
+            never_ran: false,
+        };
+        return at.iter().map(|_| Err(failed())).collect();
     };
     let asked: Vec<Vec<String>> = at
         .iter()
@@ -368,7 +406,12 @@ fn give(plan: &Plan, runs: &mut dyn Runs, at: &[Reached], script: &str) -> Vec<R
         .collect();
     runs.run_all(&each)
         .into_iter()
-        .map(|answer| answer.map(|_| ()).map_err(|why| reach::without_begun(&why)))
+        .map(|answer| {
+            answer.map(|_| ()).map_err(|why| Failed {
+                why: reach::without_begun(&why),
+                never_ran: reach::didnt_run(&why),
+            })
+        })
         .collect()
 }
 
