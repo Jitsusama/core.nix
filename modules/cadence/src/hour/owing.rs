@@ -1328,7 +1328,8 @@ const UNHELD: [&str; 1] = [WORLD_HERE];
 fn unheld(key: &str, measures: &[Measure]) -> bool {
     let held_to_nothing = |m: &Measure| m.key == key && m.target.is_none();
     (UNHELD.contains(&key) && measures.iter().any(held_to_nothing))
-        || (key == rounds::KEY && measures.iter().any(rounds::too_few))
+        // REDMUT: only a merge's own key closes on a thin day
+        || (key == rounds::FRUITLESS && measures.iter().any(rounds::too_few))
 }
 
 /// Whether `key`, filed without its `hour:`, asks of the routed measure
