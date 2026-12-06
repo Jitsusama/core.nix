@@ -234,9 +234,9 @@ impl<Out: Write> Window<Out> {
             // now, as the line's counts have it.
             None if !self.answering => {
                 let silent = ["no word on who needs you", "the node isn't answering"];
-                self.modes.stand(&silent);
+                self.modes.stand_on_the_counts(&silent);
             }
-            None => self.modes.stand(&["no other cell needs you"]),
+            None => self.modes.stand_on_the_counts(&["no other cell needs you"]),
         }
     }
 
@@ -342,7 +342,10 @@ impl<Out: Write> Window<Out> {
                 self.went = None;
                 self.last = None;
                 self.passed = None;
-                if self.by == By::Return {
+                // The keys that take the keys from a cell, both read
+                // before this one had them, keep them from it.
+                let took = self.modes.took_ahead();
+                if self.by == By::Return && !took {
                     // Return, held past here, is still that Return.
                     self.modes.give_back(Some(KeyCode::Enter));
                 } else {

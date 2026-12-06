@@ -230,7 +230,7 @@ impl<'a> Kept<'a> {
     /// build asked what it built is held to (`compared`), letter for
     /// letter: Nix names a derivation as its evaluation wrote it,
     /// wherever the store's folder is.
-    fn compared<'t>(&self, targets: &[&'t str]) -> BTreeMap<&'t str, &'a str> {
+    fn compared<'t>(&self, targets: &[&'t str]) -> Vec<(&'t str, &'a str)> {
         let compared = |name: &&'t str| Some((*name, self.after.get(*name)?.as_deref()?));
         targets.iter().filter_map(compared).collect()
     }
@@ -320,8 +320,8 @@ fn from_the_flake(flake: &str, commit: Option<&str>, system: &str, name: &str) -
 }
 
 /// The line saying `what` of `checks`, `NAMED_AT_MOST` of them named
-/// and how many more. Their names are held to a name's letters; their
-/// derivations' words are never said.
+/// and how many more. Their names are held to a name's letters; a
+/// derivation is said by `compared` alone, cleaned and cut short.
 fn named(what: &str, checks: &[&str]) -> String {
     let named = &checks[..checks.len().min(NAMED_AT_MOST)];
     let and_more = match checks.len() - named.len() {
@@ -370,11 +370,14 @@ fn build(flake: &str, system: &str, targets: &[&str], kept: &Kept) -> Result<Sen
     let unpinned = kept.commit.is_none() && words.iter().any(|word| !word.ends_with("^*"));
     let first = nix(&words, unpinned)?;
     let (mut passed, mut failed) = (first.passed, first.failed);
+    let mut unmet = false;
     if passed && unpinned {
-        let checks = kept.compared(targets).into_iter().collect();
-        let how = compared::AS_IT_STANDS;
-        passed = compared::Compared { how, checks }.met(&first.named);
+        let (how, checks) = (compared::AS_IT_STANDS, kept.compared(targets));
+        unmet = !compared::Compared { how, checks }.met(&first.named);
     } else if !passed {
+        if unpinned {
+            compared::unheld(targets, &words);
+        }
         // What Nix couldn't obtain from a file handed it is built once
         // more, and no more than once, and that build is asked which
         // derivations it built (`once_more`).
@@ -388,9 +391,17 @@ fn build(flake: &str, system: &str, targets: &[&str], kept: &Kept) -> Result<Sen
         };
         if let Some(again) = lost.again(&first.errors) {
             let second = nix(&again.words, true)?;
-            passed = again.passed(second.passed, &second.errors, &second.named);
+            unmet = second.passed && !again.met(&second.named);
+            passed = !unmet && again.passed(second.passed, &second.errors);
             failed.extend(second.failed);
         }
+    }
+    // The log of a build that isn't met is of a derivation the run
+    // never compared: a test it names as failed is no failure of the
+    // check compared, so none is left for a quarantine entry to excuse.
+    if unmet {
+        passed = false;
+        failed.clear();
     }
     Ok(Sent {
         passed,

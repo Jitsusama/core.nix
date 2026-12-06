@@ -70,6 +70,17 @@ fn a_first_build_of_a_tree_that_moved_since_it_was_compared_fails_the_run() {
         "the first build wasn't asked what it built, or something was built once more: {said}"
     );
     assert_eq!(stand_in.runs()[0]["built"]["passed"], false);
+    // Both derivations are said, so a reader tells a tree that moved
+    // from a Nix that spells a derivation another way.
+    let both = format!(
+        "changed-checks: new was compared as {}, and Nix named {}\n",
+        stand_in.path("n.drv").display(),
+        stand_in.path("moved-new.drv").display()
+    );
+    assert!(
+        said.contains(&both),
+        "the derivation compared for new and the one Nix named weren't said: {said}"
+    );
 }
 
 // A derivation not written as a path in the store's folder is built
@@ -135,6 +146,57 @@ fn a_build_alone_of_a_tree_that_moved_is_a_failure_its_quarantine_entry_judges()
         "a moved check whose entry names subtests was excused, or wasn't said to have moved \
          and to block: {said}"
     );
+
+    // The log of a build that isn't met is of a derivation the run
+    // never compared, so a subtest it names as failed is no failure
+    // of the check compared, and the entry that lists it excuses
+    // nothing: the moved build's log named only `test_q`, the entry
+    // excused it, and the run passed with the compared derivation
+    // never built.
+    let names_a_listed_subtest = |moved: &StandIn| {
+        fs::write(
+            moved.path("quarantine.json"),
+            r#"[{"test": "new", "reason": "r", "owner_pr": 7, "subtests": ["test_q"]}]"#,
+        )
+        .expect("written");
+        fs::write(moved.path("moved"), "new\n").expect("written");
+        fs::write(
+            moved.path("passing.said"),
+            "vm-test-run-new> FAILED new/new-vm-test.py::test_q - e\n",
+        )
+        .expect("written");
+    };
+    let listed = new_from_the_flake("holding-moved-alone-listed", &[]);
+    names_a_listed_subtest(&listed);
+
+    let ran = listed.run(&GATING);
+
+    let said = text(&ran.stderr);
+    assert!(
+        !ran.status.success()
+            && said.contains(&moved_as_it_stands("new"))
+            && said.contains("new failed in no test its log names"),
+        "a moved check was excused by a subtest the moved build's own log named: {said}"
+    );
+
+    // A build once more that isn't met is no other: Nix couldn't
+    // obtain the check's file, and the tree it was then built from
+    // had moved.
+    let again = kept_as_files("holding-moved-once-more-listed", &[]);
+    names_a_listed_subtest(&again);
+    let lost = format!("{}\n", again.path("n.drv").display());
+    fs::write(again.path("unobtained"), lost).expect("written");
+
+    let ran = again.run(&GATING);
+
+    let said = text(&ran.stderr);
+    assert!(
+        !ran.status.success()
+            && said.contains("changed-checks: built once more, they came to other derivations")
+            && said.contains("new failed in no test its log names"),
+        "a check that moved before it was built once more was excused by a subtest that \
+         build's own log named: {said}"
+    );
 }
 
 // Two checks may be compared as one derivation. Where the tree moves
@@ -199,8 +261,43 @@ fn a_first_build_nix_didnt_name_the_derivations_of_fails_the_run() {
         said.contains(&format!(
             "changed-checks: built from the tree as it stands, Nix didn't say as which \
              derivations, so whether they are the ones this run compared isn't known, and \
-             {TAKEN}: a, new\n"
+             {TAKEN}: new, a\n"
         )),
         "that Nix named no derivation the first build built wasn't said: {said}"
+    );
+}
+
+// Nix names nothing of a build that failed, so one that read the tree
+// as it stands is held to nothing, and what failed may be a file
+// saved since the run compared the tree. Its reader was told only
+// that the check failed, and went looking in the change compared. It
+// is said of the checks built so, and of none built at a commit.
+#[test]
+fn a_failed_build_of_the_tree_as_it_stands_says_what_it_read() {
+    let read = "changed-checks: built from the tree as it stands in a build that failed, \
+                which Nix names nothing of, so a file saved since this run compared the tree \
+                may be what failed and running again tells: new\n";
+    let stand_in = new_from_the_flake("holding-failed-first", &[]);
+    fs::write(stand_in.path("failing"), "new\n").expect("written");
+
+    let ran = stand_in.run(&GATING);
+
+    let said = text(&ran.stderr);
+    assert!(
+        !ran.status.success() && said.matches(read).count() == 1 && !said.contains(TAKEN),
+        "a failed build of the tree as it stands didn't say once what it read, or was said \
+         to have passed: {said}"
+    );
+
+    let pinned = new_from_the_flake("holding-failed-pinned", &[]);
+    fs::write(pinned.path("failing"), "new\n").expect("written");
+    fs::write(pinned.path("clean"), "").expect("written");
+
+    let ran = pinned.run(&GATING);
+
+    let said = text(&ran.stderr);
+    assert!(
+        !ran.status.success() && !said.contains("as it stands"),
+        "a failed build at the tree's commit was said to have read the tree: {said}"
     );
 }

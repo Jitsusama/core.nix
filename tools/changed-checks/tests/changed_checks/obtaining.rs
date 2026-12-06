@@ -172,6 +172,10 @@ fn a_build_that_failed_beside_one_nix_couldnt_obtain_still_fails_the_run_and_say
         ),
         "why the run stayed failed once a was built wasn't said: {said}"
     );
+    assert!(
+        !said.contains("taken as failed though it passed"),
+        "a first build that failed was held as one that passed: {said}"
+    );
 }
 
 // A flake evaluated beside a derivation handed over by its file can
