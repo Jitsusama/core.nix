@@ -337,7 +337,17 @@ Past that opening these stay open:
   holds it;
 - an end from before that runs on past it, as a command of the node's
   account left running may, writes files for its group to write, which
-  read as another account's from then on;
+  read as another account's from then on. On a worker machine made
+  before its image carried a way for the answering end to follow what
+  the node took, that end is the image's own build at every dial,
+  whatever the node took, until the line in the machine's key file
+  that starts it names the build as taken. Until then every message
+  and presence a far machine sends there is such a file: a message
+  from a sender held elsewhere is left unread and a presence reads as
+  none, so the sessions there hear nothing from the far machine. Such
+  a machine must not take this rule before its answering end follows
+  the take; the log's hourly line for such a message names the end to
+  start again;
 - a folder found the account's alone and closed again later is not
   opened as for a first time, so what its sessions wrote there meanwhile
   for their group to write reads as another account's;
