@@ -18437,6 +18437,8 @@ mod tests {
     // Kept apart for the same reason: a machine that keeps which one
     // made it.
     mod makers;
+    // And a room's hand lent a room beside it.
+    mod lends_beside;
     // And a line that reached nobody.
     mod nowhere;
 

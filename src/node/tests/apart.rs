@@ -14,7 +14,7 @@ use super::*;
 const USED: &str = r#"{"usage":{"input_tokens":10,"output_tokens":20}}"#;
 
 /// A relay at `socket`, answering each request whole with [`USED`].
-fn relay_at(socket: &Path) {
+pub(super) fn relay_at(socket: &Path) {
     let listener = UnixListener::bind(socket).expect("the stand-in relay binds");
     tokio::spawn(async move {
         while let Ok((stream, _)) = listener.accept().await {
@@ -51,7 +51,7 @@ fn relay_at(socket: &Path) {
 
 /// What osprey hands skiff: `requests` requests a day of `a-model`
 /// through the relay in `dir`.
-fn hands(dir: &Path, requests: u64) -> crate::lend::Hands {
+pub(super) fn hands(dir: &Path, requests: u64) -> crate::lend::Hands {
     crate::lend::Hands {
         lend: json!({
             "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": requests,
@@ -101,7 +101,7 @@ fn apart(dir: &Path, requests: u64) -> Shared<Memory> {
 }
 
 /// A model call, as pi's shim hands it on.
-fn call() -> Lend {
+pub(super) fn call() -> Lend {
     Lend {
         budget: None,
         method: "POST".to_owned(),
@@ -122,7 +122,7 @@ async fn lent(shared: &Shared<Memory>) {
 }
 
 /// The lines the log holds that say `words`.
-fn said(words: &str) -> Vec<String> {
+pub(super) fn said(words: &str) -> Vec<String> {
     crate::lines::said()
         .into_iter()
         .filter(|line| line.contains(words))
