@@ -1,4 +1,5 @@
 .pragma library
+.import "Reopening.js" as Reopening
 // Where the viewers of sessions pi's host runs open (Sessions.qml), and
 // when such a session counts as back: tests/places.qml holds it to the
 // cases there. A hosted session's conversation outlives its window, as its
@@ -234,13 +235,69 @@ function controlCharacter(c) {
 // Words from outside quoted for a journal line, with no character left
 // whole that a terminal or a reader could take for more than a letter:
 // JSON escapes the controls under a space, and here DEL and the C1
-// controls (as controlCharacter counts them), the Unicode line ends and
-// the marks that turn text's direction are escaped too.
+// controls (as controlCharacter counts them), the Unicode line ends, the
+// marks that turn text's direction or switch how it's shaped, those that
+// draw as nothing (the zero-width ones, the joiners, the soft hyphen, the
+// Hangul fillers, the Mongolian selectors, the musical and shorthand
+// format marks, the unassigned specials, and the whole of plane 14: the
+// tags, the later selectors and the rest, unassigned, which can carry
+// any bytes after one letter for a model to read), and a half of a pair
+// left alone are escaped too, each unit of a character as its own. A
+// character past the first plane is judged whole, as charactersOf pairs
+// it, never by a class of units: Qt's engine reads even a u-marked class
+// by unit, where the standard reads it by code point, and this reads the
+// same in either, so a pair drawn as a letter stays whole. The classes
+// hold only characters of the first plane, and a half left alone, which
+// both read alike. A selector that picks an
+// emoji's or a letter's form stays whole after the one it changes, but
+// one opening the words or following another is escaped, as a run of
+// them could carry bytes behind one letter too; lookalike letters stay
+// whole, being letters.
+const UNSEEN = /[\u007f-\u009f\u00ad\u061c\u115f\u1160\u17b4\u17b5\u180e\u3164\uffa0]/gu;
+// Those that combine with the one before, kept out of a class, where
+// they'd read as joined to the mark beside them.
+const UNSEEN_MARK = /\u034f|\u180b|\u180c|\u180d|\u180f/gu;
+const UNSEEN_FORMAT = /[\u200b-\u200f\u2028-\u202e\u2060-\u206f]/gu;
+// A unit of its own: a half of a pair left alone, the byte order mark
+// and the unassigned specials.
+const UNSEEN_UNIT = /^[\ud800-\udfff\ufeff\ufff0-\ufffb]$/u;
+// Past the first plane, from and to: the whole of plane 14, the musical
+// format marks and the shorthand format marks. A pair is compared as
+// text, unit by unit, which orders pairs as their code points.
+const UNSEEN_PAST_THE_FIRST_PLANE = [
+    ["\udb40\udc00", "\udb7f\udfff"],
+    ["\ud834\udd73", "\ud834\udd7a"],
+    ["\ud82f\udca0", "\ud82f\udca3"],
+];
+function unseenCharacter(character) {
+    if (character.length === 1) {
+        return UNSEEN_UNIT.test(character);
+    }
+    return UNSEEN_PAST_THE_FIRST_PLANE.some(([from, to]) => character >= from && character <= to);
+}
+const SELECTORS = /[\ufe00-\ufe0f]+/gu;
+// The opening quote JSON puts before the words.
+const OPENING = 1;
 function quoted(words) {
-    return JSON.stringify(words).replace(
-        /[\u007f-\u009f\u2028\u2029\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu,
-        mark => `\\u${mark.charCodeAt(0).toString(16).padStart(4, "0")}`,
-    );
+    const json = JSON.stringify(words)
+        .replace(SELECTORS, (run, at) =>
+            at === OPENING ? unitsEscaped(run) : run[0] + unitsEscaped(run.slice(1)),
+        )
+        .replace(UNSEEN, unitsEscaped)
+        .replace(UNSEEN_MARK, unitsEscaped)
+        .replace(UNSEEN_FORMAT, unitsEscaped);
+    return charactersOf(json)
+        .map(character => (unseenCharacter(character) ? unitsEscaped(character) : character))
+        .join("");
+}
+// A unit as JSON escapes it: four hexadecimal digits.
+const HEX = 16;
+const UNIT_DIGITS = 4;
+function unitsEscaped(mark) {
+    return mark
+        .split("")
+        .map(unit => `\\u${unit.charCodeAt(0).toString(HEX).padStart(UNIT_DIGITS, "0")}`)
+        .join("");
 }
 
 // Words from outside said in a journal line, a hand-over's folder or
@@ -251,19 +308,32 @@ function quoted(words) {
 // two, and a folder keeps the end that names it. Words that are no text,
 // a hand-over's list or object where a name belongs, are said as their
 // JSON, which keeps their shape and never calls their own toString, as
-// String() would and throw on one that's no function.
+// String() would and throw on one that's no function. A character is at
+// most two units, so words past twice `shown` units are cut from as many
+// units at each end as could hold their characters, and the cost of a
+// long one doesn't grow with it. A `shown` too small for a tail keeps
+// none, since a slice from -0 would keep everything. The head is a
+// quarter of what's shown, as a folder's end names it.
+const HEAD_SHARE = 4;
+const CUT = "...";
 function wordsSaid(words, shown) {
     const text = typeof words === "string" ? words : shapeSaid(words);
-    // Each character whole, a surrogate pair as one: Qt's engine splits a
-    // string by UTF-16 unit in Array.from, and in a regular expression
-    // marked u, so a cut there could halve one; this pairs them either way.
-    const chars = text.match(/[\ud800-\udbff][\udc00-\udfff]|[\s\S]/gu) ?? [];
-    if (chars.length <= shown) {
-        return quoted(chars.join(""));
+    if (text.length <= 2 * shown && charactersOf(text).length <= shown) {
+        return quoted(text);
     }
-    const head = Math.floor(shown / 4);
-    const tail = chars.slice(chars.length - (shown - head - 3)).join("");
-    return `${quoted(chars.slice(0, head).join(""))}...${quoted(tail)}`;
+    const head = Math.max(Math.floor(shown / HEAD_SHARE), 0);
+    const tail = Math.max(shown - head - CUT.length, 0);
+    const front = charactersOf(text.slice(0, 2 * head)).slice(0, head);
+    const back = tail === 0 ? [] : charactersOf(text.slice(-2 * tail)).slice(-tail);
+    return `${quoted(front.join(""))}${CUT}${quoted(back.join(""))}`;
+}
+
+// Each character of `text` whole, a surrogate pair as one: Qt's engine
+// splits a string by UTF-16 unit in Array.from, and in a regular
+// expression marked u, so a cut there could halve one; this pairs them
+// either way. A half left alone, as a slice's end may leave, is its own.
+function charactersOf(text) {
+    return text.match(/[\ud800-\udbff][\udc00-\udfff]|[\s\S]/gu) ?? [];
 }
 
 // A value that is no text, as JSON, or its kind where JSON can't say it.
@@ -271,8 +341,90 @@ function shapeSaid(value) {
     try {
         return JSON.stringify(value) ?? `${typeof value}`;
     } catch (error) {
-        return `${typeof value} with no JSON (${error.name})`;
+        return `${typeof value} with no JSON (${error?.name ?? "thrown"})`;
     }
+}
+
+// An id as a journal line says it: bare where it's a plain word
+// (Reopening.plainId) no longer than `shown`, as the line's own words
+// are, and quoted otherwise, cut as any words are, so no id makes a line
+// past what the journal takes whole.
+function idSaid(id, shown) {
+    return Reopening.plainId(id) && id.length <= shown ? id : wordsSaid(id, shown);
+}
+
+// Outside words handed on as text: a string as it came, and anything
+// else as its JSON, never through its own toString (Sessions's resume).
+function asText(value) {
+    return typeof value === "string" ? value : shapeSaid(value);
+}
+
+// The app id of the viewer of session `id`, or "" for an id no app id
+// could carry, or one beginning with a dash, which mycelium's
+// `--session` could take for a flag; and whether a name is one of those
+// whole, so a name given from outside says nothing it doesn't carry.
+const VIEWER_WORD = /^[A-Za-z0-9][A-Za-z0-9-]*$/u;
+const VIEWER = "pi-hosted.";
+function viewerNamed(id) {
+    return typeof id === "string" && VIEWER_WORD.test(id) ? `${VIEWER}${id}` : "";
+}
+function aViewersName(named) {
+    return (
+        typeof named === "string" &&
+        named.startsWith(VIEWER) &&
+        viewerNamed(named.slice(VIEWER.length)) === named
+    );
+}
+
+// A hand-over's id as text: a number as its digits, as main took one,
+// and anything else as it came, never through its own toString, so one
+// that isn't a plain word is only left out (Sessions's handedOver).
+function handedId(id) {
+    return typeof id === "number" ? String(id) : (id ?? "");
+}
+
+// The line saying that `left` of a hand-over's `total` sessions are left
+// out, with what the first gave for what it fell short in: its id where
+// that's no plain word, else its folder.
+function leftOutSaid(left, total, shown) {
+    const first = left[0] !== null && typeof left[0] === "object" ? left[0] : {};
+    const plain = Reopening.plainId(handedId(first.id));
+    const gave = (plain ? first.cwd : first.id) ?? null;
+    return (
+        `sessions: ${left.length} of ${total} handed over are left out, the first as its ` +
+        `${plain ? "folder is no whole path" : "id is no plain word"}: ` +
+        (gave === null ? "none" : wordsSaid(gave, shown))
+    );
+}
+
+// The line a fresh session's decider settles with (Sessions's deciding):
+// started in pi's host, with its last words, or opened in a window, since
+// it kept it out of a host with `why`, said nothing in time, or failed.
+function decidedSaid(id, way, words, shown) {
+    if (way === "hosted") {
+        return `sessions: ${idSaid(id, shown)} started in pi's host, ${wordsSaid(words, shown)}`;
+    }
+    const since = { stayed: `kept it out of a host: ${wordsSaid(words, shown)}`,
+        late: "said nothing in time" }[way] ?? "failed";
+    return `sessions: ${idSaid(id, shown)} opens in a window, since its decider ${since}`;
+}
+
+// The lines Joel's own start of `quest` settles with (Sessions's begun):
+// started by a host it can't view with the host and id the decider
+// said, or put in a window since its last words.
+function unviewedSaid(quest, host, id, shown) {
+    return (
+        `sessions: started ${idSaid(quest, shown)} in pi's host ` +
+        `${host === undefined ? "unnamed" : idSaid(host, shown)}, ` +
+        `as ${id === undefined ? "no id" : idSaid(id, shown)}, ` +
+        "but it can't be viewed by that host and id"
+    );
+}
+function windowStartSaid(quest, words, shown) {
+    return (
+        `sessions: ${idSaid(quest, shown)} starts in a window, ` +
+        `since ${wordsSaid(words, shown)}`
+    );
 }
 
 // What of a session's record's `env` it's started with again (Sessions's
@@ -280,13 +432,19 @@ function shapeSaid(value) {
 // NAME=value, and the journal line saying what was left out, or "" when
 // nothing was. The names left out come from the record as the harness
 // wrote it, so the line says them quoted (wordsSaid), cut at `shown`.
+// Those `passed` names, a fence among them, are always said, first, so
+// one that didn't survive is never hidden; of the rest, the first
+// NAMES_SAID and how many more, so a record of many can't make one line
+// past what the journal takes whole. An env that's no object names only
+// itself, said as its JSON, never its toString.
 const PLAIN_VALUE = /^[A-Za-z0-9._-]+$/u;
+const NAMES_SAID = 5;
 function startedAgain(id, given, passed, shown) {
     if (given === undefined || given === null) {
         return { kept: [], said: "" };
     }
     const names =
-        typeof given === "object" && !Array.isArray(given) ? Object.keys(given) : [String(given)];
+        typeof given === "object" && !Array.isArray(given) ? Object.keys(given) : [given];
     const kept = passed.filter(
         name =>
             names.includes(name) &&
@@ -294,12 +452,18 @@ function startedAgain(id, given, passed, shown) {
             PLAIN_VALUE.test(given[name]),
     );
     const left = names.filter(name => !kept.includes(name));
+    const others = left.filter(name => !passed.includes(name));
+    const named = left
+        .filter(name => passed.includes(name))
+        .concat(others.slice(0, NAMES_SAID))
+        .map(name => wordsSaid(name, shown));
+    const more = others.length > NAMES_SAID ? ` and ${others.length - NAMES_SAID} more` : "";
     const said =
         left.length === 0
             ? ""
-            : `sessions: ${id} started without ` +
-              `${left.map(name => wordsSaid(name, shown)).join(", ")} from its record, ` +
-              `since only ${passed.join(" and ")}, each a plain word, are passed on`;
+            : `sessions: ${idSaid(id, shown)} started without ${named.join(", ")}${more} ` +
+              `from its record, since only ${passed.join(" and ")}, each a plain word, ` +
+              "are passed on";
     return { kept: kept.map(name => `${name}=${given[name]}`), said };
 }
 

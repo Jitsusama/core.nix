@@ -31,6 +31,7 @@ which leaves this note behind.
 | `sprout.ts`    | new work handed to the Launcher: link, words, offer, Return |
 | `acts.ts`      | what a cell's drawer offers, in order, and what it asks     |
 | `lines.ts`     | how wide a line is drawn as the map steps in and out        |
+| `strands.ts`   | which talk gathers into one strand between two grounds      |
 | `motion.ts`    | how the map's motion is timed, the legend's samples' too    |
 | `map-check.sh` | `mycelium-map-check`, asking the page this machine serves   |
 | `index.html`   | the page, and `site.css` its styles                         |
@@ -52,7 +53,8 @@ no network gathers, when.ts how a time is said, health.ts how each
 thing stands, doing.ts what each is doing, spend.ts what each spent,
 waits.ts what waits and what holds, sprout.ts what new work hands the
 Launcher, from where, and what Return on its line does, acts.ts what a
-cell's drawer offers and asks, lines.ts how wide a line is drawn and
+cell's drawer offers and asks, lines.ts how wide a line is drawn,
+strands.ts which talk gathers between two grounds and how wide, and
 motion.ts how the map's motion is timed, so
 those decisions are typed and unit-tested while the drawing carries them out. They come under
 the linters as the drawing is rewritten in TypeScript on the kit, and

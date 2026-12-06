@@ -50,6 +50,7 @@ each file a copy of that realm's serving.
 
 import copy
 import json
+import math
 import os
 import re
 import time
@@ -89,9 +90,10 @@ REDRAWN_MS = 2500
 COUNTED = "8 cells, 2 moving, 1 stuck"
 CELLS = 8
 # What the map may cost to open, drawn from the stand-in's cells: its
-# measured cost when this line was last set, 38 files, 741.5 KB and 626
-# elements, once the map is laid out by its cells with the layout by quest
-# still carried beside it for the older cases. The files and kilobytes are
+# measured cost when this line was last set, 40 files, 750.0 KB and 626
+# elements, once the talk between two rings is gathered into strands by a
+# module of its own (strands.ts), with the layout by quest still carried
+# beside the layout by cells for the older cases. The files and kilobytes are
 # what any visit loads; the elements are counted on the layout by quest
 # (?by=quests), not the one a visit gets, whose count is the next change's
 # to measure and hold. To that is added room for four
@@ -104,7 +106,7 @@ CELLS = 8
 # neither moves this file, so a change that grows the map runs this test again
 # at its head over main once main's moves have changed this check's derivation
 # since (local-sites/AGENTS.md).
-BUDGET = Budget(files=42, kilobytes=750, elements=642)
+BUDGET = Budget(files=44, kilobytes=758, elements=642)
 # The twin's size, past which the map once misdrew, and its orchestrations.
 TWIN_CELLS = 10_000
 TWIN_NETWORKS = 200
@@ -5081,10 +5083,18 @@ def seated(tmp_path: Path) -> Iterator[tuple[str, str, StandIn]]:
         late.leave()
 
 
-def laid_out(page: Page, talk: int = len(TALKING)) -> dict[str, list[int]]:
-    """Say where the map puts each cell, once it has drawn who made whom and `talk` arcs."""
+def laid_out(
+    page: Page, talk: int = len(TALKING), lines: int | None = None
+) -> dict[str, list[int]]:
+    """Say where the map puts each cell, once it has drawn who made whom and who talks.
+
+    It holds `talk` ties by then and draws them as `lines`, which is one
+    for each unless some gather into a strand.
+    """
+    drawn = talk if lines is None else lines
     page.wait_for_function(
-        f"(p => p.made === {len(MADE_BY)} && p.talk === {talk})({PAINTED})", timeout=PACE_MS
+        f"(p => p.made === {len(MADE_BY)} && p.said === {talk} && p.talk === {drawn})({PAINTED})",
+        timeout=PACE_MS,
     )
     page.wait_for_timeout(REDRAWN_MS)
     where: dict[str, list[int]] = page.evaluate(EACH_CELL_PLACED)
@@ -5454,7 +5464,10 @@ def test_a_little_more_talk_elsewhere_moves_no_cell(
         the_map_stands(page, "live")
         before = laid_out(page)
         made_node.tell("tie", changed=[tie("HERON2", "TERN02", 3)])
-        assert laid_out(page, len(TALKING) + 1) == before, "one tie more moved a cell"
+        # The tie is the second between the same two rings, so the two
+        # are drawn as one strand and the lines stay as many.
+        moved = laid_out(page, len(TALKING) + 1, len(TALKING))
+        assert moved == before, "one tie more moved a cell"
         cell_opens(page, "HERON2")
         body = page.locator("#panel-body")
         expect(
@@ -5475,7 +5488,7 @@ def test_a_little_more_talk_elsewhere_moves_no_cell(
     fresh = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
     try:
         the_map_stands(fresh.page, "live")
-        laid_out(fresh.page, len(TALKING) + 1)
+        laid_out(fresh.page, len(TALKING) + 1, len(TALKING))
         heads = fresh.page.locator("#world g.hub.family").evaluate_all(
             "marks => marks.map((mark) => mark.dataset.head).sort()"
         )
@@ -5531,6 +5544,214 @@ def test_the_map_lays_cells_out_by_who_made_whom_and_who_talks(
         others = painted["across"] + painted["fed"] + painted["cords"] + painted["hyphae"]
         assert others == 0, f"a line ran to a machine, which places no cell: {painted}"
         assert painted["made"] == len(MADE_BY), f"showing the machines lost a making: {painted}"
+    finally:
+        opened.close()
+
+
+# Two cells of one ring that each talk with a cell of another make one way
+# between the two rings, drawn as one strand from ring to ring and as wide
+# as all it carries (strands.ts), so the busiest way reads first. Chosen, it
+# opens its strongest pair and draws each pair it stood for cell to cell.
+# The strand carries 6.4, a step warmer than its strongest pair alone, 5.4,
+# so a strand as warm as its strongest pair reads apart from one as warm as
+# all it carries.
+# A tie of 5.4 also trades the ring's head: HERON2 then carries more than
+# twice what HERON1 does, so HERON1 stands by it and the ring is keyed by
+# HERON2 in the reading the strand first appears in. The ring holds the
+# same cells, so what is read of the strand holds either way; the case
+# before this one tells the tie at 3, where nothing moves.
+STRAND = {("HERON2", "TERN02"): 5.4}
+STRAND_PX = 2 + 1.5 * math.log2(1 + 5.4 + 1)
+STRAND_ENDS = 2
+# Talk that stands HERON1's ring by TERN02, a cell of another ring, with two
+# more ties between the two rings: GULL01 and HERON2 stand by HERON1 and each
+# talks with TERN02 too.
+# TERN02, with a ring standing by it, heads a ring of one, so both
+# gathered pairs end at that one cell: no case here sees a strand beside
+# a stem whose pairs end at different cells of the far ring.
+STOOD_BY_TALK = {
+    ("HERON1", "TERN02"): 5,
+    ("HERON1", "HERON2"): 2,
+    ("HERON2", "TERN02"): 1,
+    ("TERN01", "TERN02"): 4,
+    ("GULL01", "HERON1"): 1,
+    ("GULL01", "TERN02"): 0.5,
+}
+STOOD_BY_STRAND_PX = 2 + 1.5 * math.log2(1 + 1 + 0.5)
+
+
+def talk_drawn(page: Page, said: int, lines: int) -> dict[str, Any]:
+    """Say what the map painted once it holds `said` ties and draws them as `lines`."""
+    page.wait_for_function(
+        f"(p => p.made === {len(MADE_BY)} && p.said === {said} && p.talk === {lines})({PAINTED})",
+        timeout=PACE_MS,
+    )
+    painted: dict[str, Any] = page.evaluate(PAINTED)
+    return painted
+
+
+def lines_by_pair(painted: Mapping[str, Any]) -> dict[str, tuple[str, list[str]]]:
+    """Say each talk line's ink and two ends by the pair it opens."""
+    ends: list[str] = painted["talkEnds"]
+    each = [ends[at : at + 2] for at in range(0, len(ends), 2)]
+    return dict(zip(painted["talkOpens"], zip(painted["talks"], each, strict=True), strict=True))
+
+
+def inks(painted: Mapping[str, Any]) -> list[str]:
+    """Say how each talk line is drawn but for its warmth, in order.
+
+    A tie fades from the moment it is heard, so one told at a strength a
+    step of warmth begins at is a step cooler a moment later.
+    """
+    return sorted(re.sub(r" warm\d", "", ink) for ink in painted["talks"])
+
+
+def test_talk_between_two_rings_is_one_strand_as_wide_as_all_it_carries(
+    browser: Browser, made_served: Served, made_node: StandIn
+) -> None:
+    root, _ = made_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        the_map_stands(page, "live")
+        painted = talk_drawn(page, len(TALKING), len(TALKING))
+        assert painted["strands"] == [], f"one tie between two rings was a strand: {painted}"
+        assert all(end.startswith("c:") for end in painted["talkEnds"]), (
+            f"a tie alone between two rings ran to {painted['talkEnds']}, not its two cells"
+        )
+        made_node.tell("tie", changed=[tie(*ends, n) for ends, n in STRAND.items()])
+        painted = talk_drawn(page, len(TALKING) + len(STRAND), len(TALKING))
+        assert inks(painted) == ["m-talk", "m-talk m-strand"], (
+            f"two ties between the same two rings were drawn as {painted['talks']}"
+        )
+        assert "m-talk m-strand warm3" in painted["talks"], (
+            f"a strand carrying 6.4 was drawn as {painted['talks']}, not as warm as all it carries"
+        )
+        # A tie fades from the moment it is heard, so the width is a little
+        # under what its strengths as told would carry.
+        assert painted["strands"] == [pytest.approx(STRAND_PX, abs=0.05)], (
+            f"a strand carrying 6.4 was drawn {painted['strands']} px wide"
+        )
+        rings = sorted(end for end in painted["talkEnds"] if end.startswith("g:"))
+        assert len(rings) == len(set(rings)) == STRAND_ENDS, (
+            f"the strand ran to {painted['talkEnds']}, not from one ring to another"
+        )
+        # Where the line is drawn, not what its ends are called: each end
+        # on its ring's edge, which a line to the ring's head is not.
+        assert painted["talkReach"] == [pytest.approx(1, abs=0.01)] * STRAND_ENDS, (
+            f"the strand's ends were drawn {painted['talkReach']} of the way to their rings' edges"
+        )
+        found = page.evaluate((HERE / "site-checks.js").read_text())
+        assert found == [], f"site-checks.js on a map with a strand found {found}"
+        # What the strand opens when chosen is its strongest pair: the map
+        # says so of the line itself. Opened by that address, the pair is
+        # lit and the other pair the strand stood for is drawn beside it,
+        # each from cell to cell.
+        opens = [pair for pair, (ink, _) in lines_by_pair(painted).items() if "m-strand" in ink]
+        assert opens == ["c:HERON2|c:TERN02"], f"the strand opens {opens}, not its strongest pair"
+        pair = "encodeURIComponent('c:HERON2|c:TERN02')"
+        page.evaluate(f"location.hash = '#talk=' + {pair}")
+        page.wait_for_function(f"{PAINTED}.talk === {len(TALKING) + len(STRAND)}", timeout=PACE_MS)
+        painted = page.evaluate(PAINTED)
+        assert inks(painted) == ["m-talk", "m-talk far", "m-talk lit"], (
+            f"a strand chosen drew {painted['talks']}"
+        )
+        assert "m-talk warm2 lit" in painted["talks"], (
+            f"the strand's strongest pair was drawn as {painted['talks']}, not lit and as warm"
+        )
+        assert painted["strands"] == [], f"a strand chosen was still drawn: {painted}"
+        assert all(end.startswith("c:") for end in painted["talkEnds"]), (
+            f"a strand chosen drew lines to {painted['talkEnds']}"
+        )
+    finally:
+        opened.close()
+
+
+@pytest.fixture
+def stood_by_talk_served(tmp_path: Path) -> Iterator[Served]:
+    stand_in = StandIn(tmp_path / "stood.sock", "node", made_and_talking(talk=STOOD_BY_TALK))
+    stand_in.start()
+    try:
+        yield from serve(tmp_path, stand_in)
+    finally:
+        stand_in.leave()
+
+
+# The tie a ring's head stands by says why the ring is where it is, as a
+# made line does, so it keeps its own arc from cell to cell beside the
+# strand that gathers the rest of the talk between the two rings.
+def test_the_tie_a_ring_stands_by_keeps_its_own_arc_beside_the_strand(
+    browser: Browser, stood_by_talk_served: Served
+) -> None:
+    root, _ = stood_by_talk_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        the_map_stands(page, "live")
+        painted = talk_drawn(page, len(STOOD_BY_TALK), len(STOOD_BY_TALK) - 1)
+        lines = lines_by_pair(painted)
+        ink, ends = lines["c:HERON1|c:TERN02"]
+        assert "m-strand" not in ink, f"the tie HERON1 stands by was gathered: {painted}"
+        assert sorted(ends) == ["c:HERON1", "c:TERN02"], (
+            f"the tie HERON1 stands by ran to {ends}, not its two cells"
+        )
+        ink, ends = lines["c:HERON2|c:TERN02"]
+        assert "m-strand" in ink, f"the rest of the two rings' talk was no strand: {painted}"
+        assert all(end.startswith("g:") for end in ends), (
+            f"the strand ran to {ends}, not from one ring to another"
+        )
+        assert painted["strands"] == [pytest.approx(STOOD_BY_STRAND_PX, abs=0.05)], (
+            f"a strand of 1.5 beside the tie its ring stands by was drawn {painted['strands']}"
+        )
+        # A cell opened draws its own talk from cell to cell: the strand
+        # it was part of gives up its pair and, one pair left, is an arc.
+        cell_opens(page, "HERON2")
+        page.wait_for_function(f"{PAINTED}.strands.length === 0", timeout=PACE_MS)
+        painted = page.evaluate(PAINTED)
+        assert all(end.startswith("c:") for end in painted["talkEnds"]), (
+            f"a cell opened beside a strand drew lines to {painted['talkEnds']}"
+        )
+        # Each of the two opens without the other: the tie stood by, lit,
+        # leaves the strand whole and stepped back, and the strand opened
+        # draws its own pairs and steps the tie back.
+        stem = "encodeURIComponent('c:HERON1|c:TERN02')"
+        page.evaluate(f"location.hash = '#talk=' + {stem}")
+        page.wait_for_function(f"{PAINTED}.strands.length === 1", timeout=PACE_MS)
+        lines = lines_by_pair(page.evaluate(PAINTED))
+        assert lines["c:HERON1|c:TERN02"][0].endswith(" lit"), (
+            f"the tie opened was drawn as {lines}"
+        )
+        ink, ends = lines["c:HERON2|c:TERN02"]
+        assert "m-strand" in ink, f"the strand beside the tie opened was drawn as {ink} to {ends}"
+        assert ink.endswith(" far"), (
+            f"opening the tie a ring stands by drew the strand beside it as {ink} to {ends}"
+        )
+        strand = "encodeURIComponent('c:HERON2|c:TERN02')"
+        page.evaluate(f"location.hash = '#talk=' + {strand}")
+        page.wait_for_function(f"{PAINTED}.strands.length === 0", timeout=PACE_MS)
+        lines = lines_by_pair(page.evaluate(PAINTED))
+        assert lines["c:HERON1|c:TERN02"][0].endswith(" far"), (
+            f"opening the strand drew the tie its ring stands by as {lines['c:HERON1|c:TERN02']}"
+        )
+        assert lines["c:HERON2|c:TERN02"][0].endswith(" lit"), f"the strand opened drew {lines}"
+        assert not lines["c:GULL01|c:TERN02"][0].endswith(" far"), (
+            f"a pair the strand stood for was stepped back: {lines}"
+        )
+        # A cell opened that the strand doesn't touch steps the strand back:
+        # the canvas draws it half as wide, which no stylesheet rule does
+        # for a line whose width the view works out.
+        page.evaluate("location.hash = '#cell=TERN01'")
+        page.wait_for_function(
+            f"{PAINTED}.strands.length === 1 && {PAINTED}.strands[0] < {STOOD_BY_STRAND_PX * 0.75}",
+            timeout=PACE_MS,
+        )
+        painted = page.evaluate(PAINTED)
+        assert painted["strands"] == [pytest.approx(STOOD_BY_STRAND_PX / 2, abs=0.05)], (
+            f"a strand the cell opened doesn't touch was drawn {painted['strands']} wide"
+        )
+        ink, _ = lines_by_pair(painted)["c:HERON2|c:TERN02"]
+        assert "m-strand" in ink, f"the strand beside the cell opened was drawn as {ink}"
+        assert ink.endswith(" faint"), f"a strand the cell opened doesn't touch was drawn as {ink}"
     finally:
         opened.close()
 
