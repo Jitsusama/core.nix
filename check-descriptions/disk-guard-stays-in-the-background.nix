@@ -1,3 +1,4 @@
 ''
-  the disk guard yields to the account, and a command overrunning its memory never stops it
+  the disk guard yields to the account within its memory marks, and a command overrunning
+  its memory never stops it
 ''
