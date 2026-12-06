@@ -11,11 +11,15 @@
 //! cell whose quest claims it (mycelium's PROTOCOL.md, Feeding). Who
 //! wrote a change follows it, as `owner/name#N@login`, so the node can
 //! feed one no cell claims to the desk Joel's own table names for its
-//! author; only where GitHub's word for the author has the shape of a
-//! person's login ([`is_login`]), and otherwise the change is named
-//! alone. No title, branch or anything else a change says of itself is
-//! ever an argument. mycelium is run by its store path, by the speaker
-//! every daemon's receptors share (../receptor-say).
+//! author; only where GitHub says a person's account wrote it and its
+//! word for the author has the shape of a person's login
+//! ([`is_login`]), and otherwise the change is named alone. The node
+//! takes that form from mycelium #1257 on, and a node from before it
+//! can't read a file of changes holding an author, so its feeding
+//! stands still until it is started again on a newer build. No title,
+//! branch or anything else a change says of itself is ever an
+//! argument. mycelium is run by its store path, by the speaker every
+//! daemon's receptors share (../receptor-say).
 //!
 //! Whose review counts, and which owners are the realm's, are declared by
 //! the machine's config alone, in `REPOS_RECEPTOR_LOGIN` and
@@ -56,8 +60,10 @@ const LONGEST_LOGIN: usize = 39;
 /// Whether `login` is one GitHub gives a person's account, as mycelium
 /// holds one: letters and digits, with single `-` between them and none
 /// first or last, at most [`LONGEST_LOGIN`] characters. Any other, as a
-/// bot's `name[bot]` or a managed account's `name_org`, would make
-/// mycelium refuse the counts it's said beside, so it goes unsaid.
+/// managed account's `name_org`, would make mycelium refuse the counts
+/// it's said beside, so it goes unsaid. The shape doesn't say whose the
+/// account is: an App's slug has it too, so [`asked`] also wants
+/// GitHub's word that a person's account wrote the change.
 fn is_login(login: &str) -> bool {
     login.len() <= LONGEST_LOGIN
         && login
@@ -136,8 +142,9 @@ pub fn told(seen: &Seen, owners: &Owners, login: &Declared, now: u64) -> Told {
 /// realm's, or whose owner or name holds more than mycelium takes in one
 /// (letters, digits, `-`, `_` and `.`), is left out, so it can't make
 /// mycelium refuse the counts it's said beside. Each is followed by who
-/// wrote it, as `owner/name#N@login`, where that is a person's login
-/// ([`is_login`]), the newest copy's where two clones read one change.
+/// wrote it, as `owner/name#N@login`, where GitHub says a person's
+/// account wrote it and that is a person's login ([`is_login`]), the
+/// newest copy's where two clones read one change.
 pub fn asked(seen: &Seen, owners: &Owners, login: &Declared) -> Vec<String> {
     let mut asked: Vec<(u64, String, Option<&str>)> = seen
         .changes
@@ -148,7 +155,10 @@ pub fn asked(seen: &Seen, owners: &Owners, login: &Declared) -> Vec<String> {
         .filter_map(|change| {
             let github = change.github.as_ref()?;
             let item = spelled(&github.url, github.number)?;
-            let by = change.author.as_deref().filter(|by| is_login(by));
+            let by = change
+                .author
+                .as_deref()
+                .filter(|by| change.author_is_person && is_login(by));
             holds(owners, &format!("github:{item}")).then_some((change.updated_at, item, by))
         })
         .collect();

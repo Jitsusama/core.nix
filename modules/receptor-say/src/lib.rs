@@ -555,7 +555,8 @@ impl Owners {
         self.0.iter().any(|one| one.eq_ignore_ascii_case(owner))
     }
 
-    /// The words naming `items`, each `owner/name#N`, after a receptor's
+    /// The words naming `items`, each `owner/name#N` or, from GitHub's
+    /// receptor, `owner/name#N@login`, after a receptor's
     /// counts: the declared owners mycelium takes, and those the given
     /// items spell, each once as `--owner` in byte order, then each item
     /// as `--item` in the order given. The
