@@ -17072,11 +17072,16 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             machine,
             reopens,
             hyphae,
+            senses,
         }) = request
         {
             let carrier = shared.carries_hands().await;
             let taking = |hands| shared.take_hands_carried(&machine, hands, &carrier);
-            let said = link::carried::Carries { reopens, hyphae };
+            let said = link::carried::Carries {
+                reopens,
+                hyphae,
+                senses,
+            };
             link::carried::to_link(&shared.asks, (&machine, said), lines, writing, taking).await;
             return;
         }
