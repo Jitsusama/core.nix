@@ -182,8 +182,7 @@ holding a space, as one broken across two lines does, is counted too.
 ## Landings With Nothing to See
 
 - Measures: `landings-nothing-to-see`
-- Target: 2 landings in a row, by one session in one repository in the last day, that gave him
-  nothing to see.
+- Target: 2 landings in a row, by one session in the last day, that gave him nothing to see.
 - Joel, 6 Dec 16:10: "we need to mix delivering plubming with delivering stuff i can seea nd
   work with."
 - Over costs him: work landing change after change that he can't see, try or steer, with

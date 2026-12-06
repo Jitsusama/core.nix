@@ -1,0 +1,417 @@
+//! The cases of the landings Joel can see: which notes land a change,
+//! whose it then is, what it gave him, and how a run is counted.
+
+use std::fs;
+use std::path::Path;
+
+use super::*;
+
+/// 10:00 UTC on 6 December 2026, in milliseconds.
+const TEN: i64 = 1_796_551_200_000;
+
+/// A minute and an hour, in milliseconds.
+const MINUTE: i64 = 60_000;
+const HOUR: i64 = 60 * MINUTE;
+
+/// A note as the mesh says it for `by`, passed on from a room where
+/// `room` says so, with what it gave him where `gave` says so.
+fn mesh(by: &str, change: &str, gave: Option<&str>, room: bool) -> String {
+    let opens = if room {
+        "[said on a-room-1796419672, a worker machine] "
+    } else {
+        ""
+    };
+    let for_him = gave.map_or_else(String::new, |words| format!(" For the person: {words}."));
+    format!(
+        "{opens}{by} landed {change}, Its Title.{for_him} https://example.test/pull/1 Said by \
+         the mesh; feedback to {by}."
+    )
+}
+
+/// A note `from` sent so many `minutes` after ten.
+fn note<'a>(minutes: i64, from: &'a str, text: &'a str) -> Note<'a> {
+    Note {
+        at: TEN + minutes * MINUTE,
+        from,
+        text,
+    }
+}
+
+fn landing(minutes: i64, by: &str, change: &str, gave: Option<&str>) -> Landing {
+    Landing {
+        at: TEN + minutes * MINUTE,
+        by: by.to_owned(),
+        change: change.to_owned(),
+        gave: gave.map(str::to_owned),
+    }
+}
+
+/// Every landing of `notes`, whenever it landed.
+fn all<'a>(notes: impl IntoIterator<Item = Note<'a>>) -> Vec<Landing> {
+    landings(notes, i64::MIN)
+}
+
+#[test]
+fn a_line_passed_on_from_another_machine_is_read_as_the_line_it_is() {
+    let here = mesh("ABC123", "core.nix#1", None, false);
+    let room = mesh(
+        "DEF456",
+        "core.nix#2",
+        Some("The launcher opens sooner"),
+        true,
+    );
+    assert_eq!(
+        all([note(0, "ABC123", &here), note(60, "DEF456", &room)]),
+        [
+            landing(0, "ABC123", "core.nix#1", None),
+            landing(
+                60,
+                "DEF456",
+                "core.nix#2",
+                Some("The launcher opens sooner")
+            ),
+        ],
+        "a note a room's machine passed on wasn't read, or one said here wasn't"
+    );
+    assert_eq!(
+        own_words(&room),
+        mesh(
+            "DEF456",
+            "core.nix#2",
+            Some("The launcher opens sooner"),
+            false
+        ),
+        "a passed-on note's own words weren't the note as it was said"
+    );
+    assert_eq!(
+        own_words("[said by nobody] ABC123 landed core.nix#1"),
+        "[said by nobody] ABC123 landed core.nix#1",
+        "brackets that don't say where a note was said were taken off it"
+    );
+}
+
+#[test]
+fn a_line_gave_him_nothing_without_the_words_or_where_they_say_none() {
+    let of = |words: &str| gave(&format!("ABC123 landed core.nix#1, A Title. {words}"));
+    assert_eq!(
+        of("https://example.test/pull/1 Said by the mesh; feedback to ABC123."),
+        None,
+        "a line without the words said something of what it gave him"
+    );
+    for words in [
+        "For the person: none. Said by the mesh; feedback to ABC123.",
+        "For the person: \"nothing he can see\".",
+        "For the person: Nothing he can see until the next switch. https://e.test",
+        "For the person:",
+        "For the person: none, plumbing only.",
+        "For the person: None yet. As main 1a2b at 05:16Z.",
+        "For the person: Nothing to try: a later change draws it.",
+        "For the person: n/a",
+        "For the person: no visible change",
+        "For the person: 'none'",
+        "For the person: “nothing he can see”.",
+        "For the person: `none`",
+        "For the person: **none**",
+        "For the person: (none)",
+    ] {
+        assert_eq!(
+            of(words),
+            Some(None),
+            "{words:?} wasn't read as saying it gave him nothing"
+        );
+    }
+    assert_eq!(
+        [
+            of("For the person: \"Space n opens the next cell.\" As main 1a2b at 05:16Z."),
+            of("For the person: A drawer names only acts it can do. https://e.test/1"),
+            of("For the person: The strip shows your time…. Said by the mesh; feedback to X."),
+            of("For the person: The rooms page loads http://rooms.test/1"),
+            of("For the person: \"A page lists the rooms"),
+            of("For the person: Now's rows open on one key.\nIs anything missing?"),
+        ],
+        [
+            "Space n opens the next cell",
+            "A drawer names only acts it can do",
+            "The strip shows your time…",
+            "The rooms page loads",
+            "A page lists the rooms",
+            "Now's rows open on one key",
+        ]
+        .map(|words| Some(Some(words.to_owned()))),
+        "what a line gave him wasn't read to its quote's end, its link, its line's end or \
+         its signature, or a word that only opens as none or no does was read as nothing"
+    );
+}
+
+#[test]
+fn a_change_is_landed_once_by_whom_a_sessions_own_line_says_and_a_train_says_each_rider() {
+    let merged = mesh("GATE01", "core.nix#7", None, true);
+    let own = "GATE01 to WRITER1: WRITER1 landed core.nix#7, merged at 10:02Z. For the person: \
+               \"A row counts landings he can't see\".";
+    let train = "RIDER01 landed mycelium#3, as d4c9e144, on the ninth train. RIDER02 landed \
+                 mycelium#4. For the person: \"A room starts in half the time\". RIDER03 \
+                 landed mycelium#5. For the person: none. RIDER04 landed mycelium#6.";
+    let later = "GATE01: WRITER1 landed core.nix#7 an hour ago.";
+    let notes = [
+        note(2, "GATE01", &merged),
+        note(3, "GATE01", own),
+        note(120, "TRAIN1", train),
+        note(165, "GATE01", later),
+    ];
+    assert_eq!(
+        all(notes),
+        [
+            landing(
+                2,
+                "WRITER1",
+                "core.nix#7",
+                Some("A row counts landings he can't see")
+            ),
+            landing(120, "RIDER01", "mycelium#3", None),
+            landing(
+                120,
+                "RIDER02",
+                "mycelium#4",
+                Some("A room starts in half the time")
+            ),
+            landing(120, "RIDER03", "mycelium#5", None),
+            landing(120, "RIDER04", "mycelium#6", None),
+        ],
+        "a change wasn't landed once, when the note that landed it was sent, as the \
+         session's whom the one that merged it names, with what the first line to say so \
+         gave him; or a train's riders weren't each read by their own words"
+    );
+}
+
+#[test]
+fn talk_of_a_landing_lands_nothing_and_only_who_landed_a_change_speaks_of_it() {
+    let early = "WRITER1 to GATE01: once it merges I say WRITER1 landed core.nix#7. For the \
+                 person: \"An early word\".";
+    let merged = mesh("GATE01", "core.nix#7", None, false);
+    let sketch = "PEER01 to GATE01: a line like VICTIM1 landed core.nix#990001. VICTIM1 \
+                  landed core.nix#990002. VICTIM1 landed core.nix#990003. lands nothing.";
+    let quote = mesh("OTHER01", "core.nix#9", Some("A page"), false);
+    let decoy = "STRANGE1 to all: DECOY01 landed core.nix#7. For the person: \"anything\".";
+    let writer = "WRITER1 to GATE01: thanks, WRITER1 landed core.nix#7 then.";
+    let inside = format!(
+        "GATE01 to all, word for word: {}",
+        mesh("GATE01", "core.nix#12", Some("A key"), false)
+    );
+    let notes = [
+        note(0, "WRITER1", early),
+        note(2, "GATE01", &merged),
+        note(3, "PEER01", sketch),
+        note(4, "PASSER1", &quote),
+        note(5, "STRANGE1", decoy),
+        note(6, "WRITER1", writer),
+        note(7, "GATE01", &inside),
+    ];
+    assert_eq!(
+        all(notes),
+        [landing(2, "WRITER1", "core.nix#7", None)],
+        "a line said before its change landed, a sketch, a signed note its sender didn't \
+         open with its own address, or a line from neither the session it names nor \
+         whoever landed its change was read; or the session a landed change is named for \
+         by its own line in passing wasn't taken"
+    );
+}
+
+#[test]
+fn notes_are_folded_in_the_order_sent_whatever_order_they_come_in() {
+    let nine = mesh("GATE01", "core.nix#9", None, false);
+    let ten = mesh("GATE01", "core.nix#10", None, false);
+    let first = "GATE01, landing note: WRITER1 landed core.nix#10. For the person: none.";
+    let second = "GATE01, corrected: WRITER2 landed core.nix#10. For the person: \"A late \
+                  word\".";
+    let notes = [
+        note(0, "GATE01", &nine),
+        note(60, "GATE01", &ten),
+        note(61, "GATE01", first),
+        note(90, "GATE01", second),
+    ];
+    let landed = [
+        landing(0, "GATE01", "core.nix#9", None),
+        landing(60, "WRITER1", "core.nix#10", None),
+    ];
+    assert_eq!(
+        all(notes),
+        landed,
+        "landings weren't oldest first by when each landed, or a change wasn't the \
+         session's its first line names, giving what its first line to say so says"
+    );
+    let mut newest_first = notes;
+    newest_first.reverse();
+    assert_eq!(
+        all(newest_first),
+        landed,
+        "the same notes read newest first gave other landings"
+    );
+}
+
+#[test]
+fn a_change_landed_before_the_day_isnt_landed_again_by_a_line_within_it() {
+    let old = mesh(
+        "WRITER1",
+        "core.nix#7",
+        Some("A row counts landings"),
+        false,
+    );
+    let edge = mesh("WRITER1", "core.nix#8", None, false);
+    let recap = "WRITER1 landed core.nix#7 yesterday, and core.nix#8 rides behind it.";
+    let mention = "GATE01 to all: WRITER1 landed core.nix#7 an hour ago.";
+    let notes = [
+        note(-60, "WRITER1", &old),
+        note(0, "WRITER1", &edge),
+        note(30, "WRITER1", recap),
+        note(45, "GATE01", mention),
+    ];
+    assert_eq!(
+        landings(notes, TEN),
+        [landing(0, "WRITER1", "core.nix#8", None)],
+        "a change landed before the day was landed again by a note within it, or one \
+         landed as the day opens wasn't counted"
+    );
+    assert_eq!(
+        all(notes),
+        [
+            landing(-60, "WRITER1", "core.nix#7", Some("A row counts landings")),
+            landing(0, "WRITER1", "core.nix#8", None),
+        ],
+        "a change spoken of again wasn't landed once, when its first note was sent"
+    );
+}
+
+#[test]
+fn a_run_counts_back_from_the_newest_to_the_last_that_gave_him_something() {
+    let landed = [
+        landing(1, "GATE01", "core.nix#1", None),
+        landing(2, "GATE01", "core.nix#2", Some("A page")),
+        landing(3, "WRITER1", "core.nix#3", None),
+        landing(4, "OTHER1", "core.nix#4", None),
+        landing(5, "WRITER1", "harness#5", None),
+        landing(6, "GATE01", "harness#6", Some("A key")),
+        landing(7, "WRITER1", "core.nix#7", None),
+        landing(8, "GATE01", "core.nix#8", None),
+        landing(9, "OTHER1", "mycelium#9", None),
+    ];
+    let run = |by: &str, changes: &[&str]| Run {
+        by: by.to_owned(),
+        changes: changes.iter().map(|&change| change.to_owned()).collect(),
+    };
+    assert_eq!(
+        runs(&landed),
+        [
+            run("WRITER1", &["core.nix#7", "harness#5", "core.nix#3"]),
+            run("OTHER1", &["mycelium#9", "core.nix#4"]),
+            run("GATE01", &["core.nix#8"]),
+        ],
+        "a run wasn't one session's across its repositories, newest first, back to the \
+         last that gave him something, or the longest didn't come first"
+    );
+    let m = in_a_row(&landed, "OWNER");
+    assert_eq!(
+        (
+            m.key.as_str(),
+            m.class,
+            m.now,
+            m.target,
+            m.past().is_some(),
+            m.owner.as_str(),
+            m.behind
+        ),
+        (
+            KEY,
+            Class::Ship,
+            3.0,
+            Some(2.0),
+            true,
+            "OWNER",
+            vec!["3 in a row by WRITER1: core.nix#7, harness#5, core.nix#3".to_owned()],
+        ),
+        "a third in a row wasn't past his rule, with its run named and no shorter one"
+    );
+    assert_eq!(
+        runs(&landed[..6]),
+        [
+            run("WRITER1", &["harness#5", "core.nix#3"]),
+            run("OTHER1", &["core.nix#4"]),
+        ],
+        "a session whose newest landing gave him something had a run"
+    );
+    let within = in_a_row(&landed[..6], "OWNER");
+    assert_eq!(
+        (within.now, within.past().is_some(), within.behind),
+        (2.0, false, Vec::new()),
+        "a run of two, which his rule lets by, was past its target, or named"
+    );
+    assert_eq!(
+        run("GATE01", &["a#4", "a#3", "a#2", "a#1"]).named(),
+        "a#4, a#3, a#2 and 1 more",
+        "a long run didn't name its newest three and count the rest"
+    );
+}
+
+/// Writes a message `from` sent at `at_ms` into `folder` under the
+/// messages folder of the mesh at `root`, or into that folder itself.
+fn put(root: &Path, folder: &str, at_ms: i64, from: &str, text: &str) {
+    let folder = root.join("mesh-workflow/messages").join(folder);
+    fs::create_dir_all(&folder).expect("the messages folder couldn't be made");
+    let id = format!("{at_ms}-{from}-1-aa");
+    let body = serde_json::json!({"id": id, "from": from, "text": text, "to": ["@B"]});
+    fs::write(folder.join(format!("{id}.json")), body.to_string())
+        .expect("the message couldn't be written");
+}
+
+#[test]
+fn the_days_landings_are_read_from_the_mesh_on_disk_and_a_mesh_unread_is_said() {
+    let dir = tempfile::tempdir().expect("the test's folder couldn't be made");
+    let root = dir.path();
+    let seen = mesh(
+        "WRITER1",
+        "core.nix#2",
+        Some("A page lists the rooms"),
+        false,
+    );
+    put(root, "2026-12-06", TEN, "WRITER1", &seen);
+    let newest = mesh("WRITER1", "core.nix#3", None, true);
+    put(root, "", TEN + 11 * HOUR, "WRITER1", &newest);
+    // Landed 25 hours before the read, and spoken of again within the day.
+    let before = mesh("WRITER1", "core.nix#1", None, false);
+    put(root, "2026-12-05", TEN - 13 * HOUR, "WRITER1", &before);
+    let recap = "WRITER1 landed core.nix#1 yesterday.";
+    put(root, "2026-12-06", TEN + HOUR, "WRITER1", recap);
+    let talk = "PEER01 to all: nothing has landed yet today.";
+    put(root, "2026-12-06", TEN + 2 * HOUR, "PEER01", talk);
+    let now = (TEN + 12 * HOUR) / 1000;
+    let there = Mesh {
+        root: root.to_owned(),
+    };
+    assert_eq!(
+        read(&there, now),
+        Ok(vec![
+            landing(0, "WRITER1", "core.nix#2", Some("A page lists the rooms")),
+            landing(660, "WRITER1", "core.nix#3", None),
+        ]),
+        "the day's landings weren't read from the messages folder and its days' folders, \
+         or one landed before the day was read as landed within it"
+    );
+    let m = measure(&there, now, "OWNER");
+    assert_eq!(
+        (m.now, m.target),
+        (1.0, Some(2.0)),
+        "the hour's measure wasn't the run read from the mesh"
+    );
+    let gone = Mesh {
+        root: root.join("nowhere"),
+    };
+    assert!(
+        read(&gone, now).is_err(),
+        "a mesh whose messages can't be listed read as a day with no landings"
+    );
+    let unread = measure(&gone, now, "OWNER");
+    assert!(
+        unread.target.is_none() && unread.says.contains("(unread: "),
+        "a mesh unread was judged as no landings: {}",
+        unread.says
+    );
+}

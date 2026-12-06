@@ -183,7 +183,7 @@ fn landed() -> Help {
     .exit(Exit::Usage, "a word it doesn't take")
     .exit(
         Exit::Failed,
-        "the account's state couldn't be found, or the answer said",
+        "the mesh's messages couldn't be read, or the answer said",
     )
 }
 
@@ -369,7 +369,9 @@ mod tests {
             (&["units", "--at", "soon"], "cadence units --help"),
             (&["axes", "speed", "again"], "cadence axes"),
             (&["review", "--watcher", "W"], "cadence review --help"),
-            (&["landed", "again"], "cadence landed --help"),
+            // A flag another command declares reaches the command itself,
+            // where a word alone is refused by the kit before it.
+            (&["landed", "--to", "O"], "cadence landed --help"),
             (&["owe", "K", "--axis"], "cadence owe --help"),
             (&["owe", "--done"], "cadence owe --help"),
         ] {

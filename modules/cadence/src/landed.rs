@@ -29,7 +29,28 @@ pub fn run(context: &Context, mut args: impl Iterator<Item = String>) -> Result<
         root: state_home.join("pi/agentic-harness.pi"),
     };
     let now = now_ms() / 1000;
-    let landed = to_see::read(&mesh, now);
+    // The mesh holds tens of thousands of messages a day and each is
+    // opened, so the wait is said, but for the JSON form, whose stderr
+    // carries only an error.
+    let reading = (!context.format().is_json())
+        .then(|| context.wait("reading two days of the mesh's messages"))
+        .and_then(Result::ok);
+    let landed = match to_see::read(&mesh, now) {
+        Ok(landed) => {
+            if let Some(reading) = reading {
+                let _ = reading.done(&format!("read {}", changes(landed.len())));
+            }
+            landed
+        }
+        Err(why) => {
+            if let Some(reading) = reading {
+                let _ = reading.failed("the mesh's messages weren't read");
+            }
+            return Err(
+                Failure::new(Exit::Failed, "the mesh's messages couldn't be read").because(why),
+            );
+        }
+    };
     let answer = Answer {
         runs: to_see::runs(&landed),
         landed: &landed,
@@ -46,11 +67,17 @@ pub fn run(context: &Context, mut args: impl Iterator<Item = String>) -> Result<
 }
 
 /// What the look answers with: the landings, oldest first, each
-/// session's run, longest first, and when it was read, in seconds.
+/// session's run of one or more, longest first, and when it was read, in
+/// seconds.
 struct Answer<'a> {
     landed: &'a [Landing],
     runs: Vec<Run>,
     now: i64,
+}
+
+/// A moment at so many milliseconds, as RFC 3339 says it, in UTC.
+fn stamp(at_ms: i64) -> String {
+    Timestamp::from_millisecond(at_ms).map_or_else(|_| String::new(), |at| at.to_string())
 }
 
 /// So many changes, as a person counts them.
@@ -63,20 +90,24 @@ fn changes(count: usize) -> String {
 }
 
 impl Answer<'_> {
-    /// The landings and runs for a script, as they were read.
+    /// The landings and runs for a script, as they were read: when, each
+    /// landing with when the note that landed it was sent, and each run.
     fn json(&self) -> Value {
         let landings: Vec<Value> = self
             .landed
             .iter()
-            .map(|one| json!({"change": one.change, "by": one.by, "at": one.at, "gave": one.gave}))
+            .map(|one| {
+                json!({"change": one.change, "by": one.by, "at": stamp(one.at), "gave": one.gave})
+            })
             .collect();
         let runs: Vec<Value> = self
             .runs
             .iter()
-            .map(|run| json!({"by": run.by, "repository": run.repository, "changes": run.changes}))
+            .map(|run| json!({"by": run.by, "changes": run.changes}))
             .collect();
         json!({
             "schema": "cadence.landed/1",
+            "at": stamp(self.now * 1000),
             "since_s": to_see::SINCE,
             "in_a_row_at_most": IN_A_ROW,
             "landings": landings,
@@ -84,12 +115,11 @@ impl Answer<'_> {
         })
     }
 
-    /// How long ago a landing's line was sent, or nothing where its time
-    /// can't be read.
-    fn ago(&self, at: &str) -> String {
-        at.parse::<Timestamp>()
-            .ok()
-            .and_then(|sent| u64::try_from(self.now - sent.as_second()).ok())
+    /// How long ago the note that landed a change was sent, at so many
+    /// milliseconds, or nothing for one stamped after the read, as by a
+    /// clock a little ahead.
+    fn ago(&self, at: i64) -> String {
+        u64::try_from(self.now - at / 1000)
             .map(terminal_kit::time::span)
             .unwrap_or_default()
     }
@@ -111,7 +141,7 @@ impl Answer<'_> {
                 let words = one.gave.clone()?;
                 Some(vec![
                     one.change.clone(),
-                    self.ago(&one.at),
+                    self.ago(one.at),
                     one.by.clone(),
                     words,
                 ])
@@ -140,22 +170,13 @@ impl Answer<'_> {
         let unseen: Vec<Vec<String>> = self
             .runs
             .iter()
-            .filter(|run| !run.changes.is_empty())
-            .map(|run| {
-                vec![
-                    run.by.clone(),
-                    run.repository.clone(),
-                    run.changes.len().to_string(),
-                    run.named(),
-                ]
-            })
+            .map(|run| vec![run.by.clone(), run.changes.len().to_string(), run.named()])
             .collect();
         let rows = if unseen.is_empty() {
             Vec::new()
         } else {
             let columns = [
                 ("Session", Align::Left),
-                ("Repository", Align::Left),
                 ("In a row", Align::Right),
                 ("Changes", Align::Left),
             ];
@@ -166,124 +187,4 @@ impl Answer<'_> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const NOON: &str = "2026-12-06T12:00:00Z";
-
-    fn landing(at: &str, change: &str, gave: Option<&str>) -> Landing {
-        Landing {
-            at: at.to_owned(),
-            by: "GATE01".to_owned(),
-            change: change.to_owned(),
-            gave: gave.map(str::to_owned),
-        }
-    }
-
-    /// The answer read at noon over `landed`, as text for a pipe.
-    fn said(landed: &[Landing]) -> String {
-        let now = NOON
-            .parse::<Timestamp>()
-            .expect("noon reads as a time")
-            .as_second();
-        let answer = Answer {
-            runs: to_see::runs(landed),
-            landed,
-            now,
-        };
-        answer.said(&Pen::plain(), Room::Unbounded)
-    }
-
-    #[test]
-    fn the_look_lists_what_gave_him_something_then_each_run_that_gave_him_nothing() {
-        let landed = [
-            landing(
-                "2026-12-06T10:00:00.000Z",
-                "core.nix#1",
-                Some("A page shows the rooms"),
-            ),
-            landing("2026-12-06T11:30:00.000Z", "core.nix#2", None),
-            landing("2026-12-06T11:45:00.000Z", "core.nix#3", None),
-            landing(
-                "2026-12-06T11:50:00.000Z",
-                "harness#9",
-                Some("A key opens the list"),
-            ),
-        ];
-        let lines = [
-            "Landed in the last day".to_owned(),
-            "4 changes, 2 with something for you to see; at most 2 in a row may give you none"
-                .to_owned(),
-            String::new(),
-            format!("CHANGE{}AGO  BY      FOR YOU", " ".repeat(7)),
-            "harness#9   10 m  GATE01  A key opens the list".to_owned(),
-            "core.nix#1   2 h  GATE01  A page shows the rooms".to_owned(),
-            String::new(),
-            "SESSION  REPOSITORY  IN A ROW  CHANGES".to_owned(),
-            format!("GATE01   core.nix  {}2  #3, #2", " ".repeat(9)),
-            String::new(),
-        ];
-        assert_eq!(
-            said(&landed),
-            lines.join("\n"),
-            "the look didn't say how many landed and gave him something, list those newest \
-             first with what each gave and how long ago, or name each run that gave him \
-             nothing and no run of none"
-        );
-    }
-
-    #[test]
-    fn the_look_says_so_where_nothing_landed_or_nothing_gave_him_anything() {
-        assert_eq!(
-            said(&[]),
-            "Landed in the last day\nnothing landed in the last day\n",
-            "a day with no landing wasn't said as one"
-        );
-        let one = [landing("2026-12-06T11:59:30.000Z", "core.nix#2", None)];
-        let run = format!("GATE01   core.nix  {}1  #2", " ".repeat(9));
-        let lines = [
-            "Landed in the last day",
-            "1 change, 0 with something for you to see; at most 2 in a row may give you none",
-            "",
-            "none of them gave you something to see",
-            "",
-            "SESSION  REPOSITORY  IN A ROW  CHANGES",
-            run.as_str(),
-            "",
-        ];
-        assert_eq!(
-            said(&one),
-            lines.join("\n"),
-            "a day whose landings gave him nothing wasn't said as one, or its run not named"
-        );
-    }
-
-    #[test]
-    fn the_look_as_json_names_its_schema_each_landing_and_each_run() {
-        let landed = [
-            landing("2026-12-06T10:00:00.000Z", "core.nix#1", Some("A page")),
-            landing("2026-12-06T11:30:00.000Z", "core.nix#2", None),
-        ];
-        let answer = Answer {
-            runs: to_see::runs(&landed),
-            landed: &landed,
-            now: 0,
-        };
-        assert_eq!(
-            answer.json(),
-            json!({
-                "schema": "cadence.landed/1",
-                "since_s": 86_400,
-                "in_a_row_at_most": 2,
-                "landings": [
-                    {"change": "core.nix#1", "by": "GATE01", "at": "2026-12-06T10:00:00.000Z",
-                     "gave": "A page"},
-                    {"change": "core.nix#2", "by": "GATE01", "at": "2026-12-06T11:30:00.000Z",
-                     "gave": null},
-                ],
-                "runs": [{"by": "GATE01", "repository": "core.nix", "changes": ["core.nix#2"]}],
-            }),
-            "the JSON form lost its schema, a landing or a run, or a field of one"
-        );
-    }
-}
+mod tests;
