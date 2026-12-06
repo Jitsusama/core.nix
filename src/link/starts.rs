@@ -11,7 +11,7 @@
 //! Long because it holds both halves of an ask, what this machine's node
 //! asks and what the other end's is answered, beside the tests of each.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
@@ -210,6 +210,24 @@ pub(super) struct Ask {
     pub(super) answer: oneshot::Sender<Reply>,
 }
 
+/// How long a machine counts as one the node keeps a link to after
+/// the last such link went ([`Asks::kept_or_lately`]): two minutes
+/// and a half. A node dials a machine again after waits that double
+/// to a minute, so one down half a minute is dialled next a minute
+/// after its link went, and one whose link stands a moment each time
+/// is dialled every minute: this is past two such waits, with 28
+/// seconds over for the dials between them, which is enough where
+/// those fail fast. A room's node that starts again on a new build,
+/// or a link that drops and is dialled anew, is so back within it,
+/// and its place among the machines an end names first
+/// ([`crate::share::exchange::Exchange::linked_by`]) isn't given to
+/// one that answers nothing and then taken back; and a node that
+/// stops, its links going one by one, names to no room the fewer it
+/// had left. It is counted from when the link went, by the node, so
+/// a link made or dialled anew meanwhile counts the machine the
+/// same; a node that starts again knows of none that went before.
+pub const LINKED_STAYS: Duration = Duration::from_secs(150);
+
 /// The links this machine's node asks starts through, by the machine
 /// each reaches.
 #[derive(Clone, Default)]
@@ -224,6 +242,11 @@ struct Links {
     /// `by_machine` is the last to take those, which the end of a
     /// link another process runs may be.
     kept: HashMap<String, usize>,
+    /// When the last link the node kept in its own process to each
+    /// machine went ([`Keeping`]), for those that went within
+    /// [`LINKED_STAYS`] of the last to go: the rest are let go as
+    /// one goes.
+    dropped: HashMap<String, tokio::time::Instant>,
     /// How a command runs on each machine the node has dialled, kept even
     /// when a link that machine dialled carries what it is asked instead.
     ways: HashMap<String, There>,
@@ -793,13 +816,18 @@ impl Asks {
     }
 
     /// The machines a link the node keeps in its own process reaches
-    /// now, by name, whoever carries the node's asks of each: none
-    /// that only a link another process carries reaches.
+    /// now, by name, whoever carries the node's asks of each, with
+    /// those the last such link to went within [`LINKED_STAYS`]:
+    /// none that only a link another process carries reaches. The
+    /// node keeps when each went, so every link of it counts a
+    /// machine from then, whenever the link that asks was made.
     #[must_use]
-    pub fn kept(&self) -> Vec<String> {
-        let mut kept: Vec<String> = self.lock().kept.keys().cloned().collect();
-        kept.sort_unstable();
-        kept
+    pub fn kept_or_lately(&self) -> BTreeSet<String> {
+        let links = self.lock();
+        let lately = links.dropped.iter();
+        let lately = lately.filter(|(_, went)| went.elapsed() <= LINKED_STAYS);
+        let lately = lately.map(|(machine, _)| machine);
+        links.kept.keys().chain(lately).cloned().collect()
     }
 
     /// Stands in, for a test, for a link the node keeps reaching
@@ -873,6 +901,11 @@ impl Drop for Keeping {
             *kept = kept.saturating_sub(1);
             if *kept == 0 {
                 links.kept.remove(&self.machine);
+                // Let go here, where one is added, so no more are
+                // held than went within that time of the last.
+                let went = tokio::time::Instant::now();
+                (links.dropped).retain(|_, before| went.duration_since(*before) <= LINKED_STAYS);
+                links.dropped.insert(self.machine.clone(), went);
             }
         }
     }
