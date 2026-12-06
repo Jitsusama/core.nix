@@ -419,7 +419,9 @@ fn a_stop_at_the_sort_of_one_that_rested_rests_it_though_its_asker_rested_too() 
         "slack/harbour/channels/C4",
         "slack/harbour/channels/C4/1796497200.000100",
     ]);
-    // Slack keeps faulting when asked what C4 is, asked for its own unit.
+    // Its own unit rested before, for what it holds, its rest over.
+    sense.refused.insert(read[0].0.clone(), 0);
+    // Slack keeps faulting when asked what C4 is, asked for that unit.
     for _ in 0..2 {
         stops_at(&mut sense, channel);
     }
@@ -431,12 +433,70 @@ fn a_stop_at_the_sort_of_one_that_rested_rests_it_though_its_asker_rested_too() 
     for _ in 0..=RESTS_UNREAD {
         sense.due(&read, false);
     }
+    assert!(!sense.sorts.rests(channel), "that rest runs out");
     stops_at(&mut sense, channel);
     assert!(
-        at_rest(&sense, thread),
+        sense.sorts.rests(channel),
         "its rest over, one stop at the asking of what it is rests the conversation \
          again, though the unit it was asked for rested before: that unit's own rest \
          is for a stop at what it holds, and this was at none"
+    );
+    sense.resting = 0;
+    assert_eq!(
+        asked(&mut sense, &read),
+        Vec::<String>::new(),
+        "so the round after asks nothing of it, its thread neither"
+    );
+}
+
+#[test]
+fn a_unit_asked_for_as_its_conversation_came_to_rest_holds_no_rest_of_its_own() {
+    let mut sense = sense();
+    let thread = "C4/1796497200.000100";
+    let read = shaped(&["slack/harbour/channels/C4/1796497200.000100"]);
+    // Slack twice faults when asked what C4 is, asked for its thread.
+    for _ in 0..2 {
+        stops_at(&mut sense, thread);
+    }
+    assert!(
+        at_rest(&sense, thread) && !sense.refused.contains_key(&read[0].0),
+        "two stops at the asking of what a conversation is rest its units with it and \
+         none for itself: Slack stopped at what none of them holds"
+    );
+    sense.resting = 0;
+    for _ in 0..=RESTS_UNREAD {
+        sense.due(&read, false);
+    }
+    // The rest over, Slack says what C4 is, and faults on the thread.
+    let channel = json!({"ok": true, "channel": {"id": "C4", "is_channel": true}});
+    assert_eq!(sense.sorts.took("C4", Some(&channel)), Ok(Sort::Channel));
+    stops_at(&mut sense, thread);
+    assert!(
+        !at_rest(&sense, thread),
+        "so its first stop at what it holds is held and rests nothing, as any unit's \
+         first: it never rested for a stop of its own"
+    );
+    stops_at(&mut sense, thread);
+    assert!(at_rest(&sense, thread), "and its second rests it");
+}
+
+#[test]
+fn a_stop_that_rests_a_unit_again_forgets_no_stop_at_its_sibling() {
+    let mut sense = sense();
+    // The channel's own unit rested before, its rest over.
+    sense.refused.insert(unit("slack/harbour/channels/C4"), 0);
+    let (channel, thread) = (["C4".to_owned()], ["C4/1796497200.000100".to_owned()]);
+    answer(&mut sense, &thread, Some(Short::Stop));
+    answer(&mut sense, &channel, Some(Short::Stop));
+    answer(&mut sense, &thread, Some(Short::Stop));
+    assert!(
+        at_rest(&sense, &thread[0]),
+        "the stop held at a thread is its first still once its channel's own unit, \
+         which rested before, rests again at one stop: the thread's second rests it"
+    );
+    assert!(
+        !at_rest(&sense, "C4/1796497200.000300"),
+        "and it alone, the channel's other threads keeping their turns"
     );
 }
 
