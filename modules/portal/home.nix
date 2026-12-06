@@ -13,14 +13,38 @@
 # btop, as one more program in the terminal, though it takes two chords
 # from whatever runs in its cell (keys.toml says which); and over a portal
 # the launcher lists the portal's keys, not those of the cell's program.
-{ pkgs, ... }:
+#
+# It is a program in the launcher too, Portal, which opens a terminal on
+# `portal` with no cell named: the first cell that needs Joel, or the
+# finder where none does (src/main.rs).
+{ lib, pkgs, ... }:
 let
   inherit (builtins.fromTOML (builtins.readFile ./keys.toml)) key;
+  portal = pkgs.callPackage ./package.nix { };
+
+  # What the launcher's row runs: the portal, with a failure held in its
+  # window until Return (opens.sh says why).
+  opens = pkgs.writeShellScript "portal-opens" ''
+    exec ${lib.getExe pkgs.bash} ${./opens.sh} ${lib.getExe portal} "$@"
+  '';
 in
 {
   imports = [ ../keys/home.nix ];
 
-  home.packages = [ (pkgs.callPackage ./package.nix { }) ];
+  home.packages = [ portal ];
+
+  # Its row among the launcher's programs, where a desktop holds them. It
+  # asks for a terminal, which the launcher gives it, and wears the mark
+  # the title of a terminal it runs in does (quickshell's ProgramGlyphs.js).
+  xdg.desktopEntries = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+    portal = {
+      name = "Portal";
+      comment = "The cell of the mycelium that needs you";
+      exec = "${opens}";
+      terminal = true;
+      categories = [ "Utility" ];
+    };
+  };
 
   # What the map takes of each: the float's words for a verb are the
   # portal's alone.

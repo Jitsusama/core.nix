@@ -44,7 +44,7 @@ use crate::cells::{self, Cell, Standing};
 use crate::frame::{Caret, Frame, Shape};
 use crate::keys;
 use crate::line::{self, Says};
-use crate::modes::{Does, Mode, Modes, Move};
+use crate::modes::{Does, Mode, Modes, Move, Step};
 use crate::node::Heard;
 use crate::reach::{self, Answered, Asked, Reach};
 use crate::theme::Theme;
@@ -99,6 +99,9 @@ pub struct Opens {
     /// The node the cells are read from, asked again for each cell the
     /// finder looks at or opens.
     pub reach: Reach,
+    /// Whether the finder floats over the cell from the start, as it
+    /// does where no cell was asked for and none needs Joel.
+    pub finds: bool,
 }
 
 /// How a window ended.
@@ -206,7 +209,7 @@ impl<Out: Write> Window<Out> {
         let asks = reach::asking(opens.reach, move |answered| {
             let _ = answers.send(Told::Reach(answered));
         });
-        Ok(Self {
+        let mut window = Self {
             out,
             theme: opens.theme,
             cell: opens.cell,
@@ -227,7 +230,14 @@ impl<Out: Write> Window<Out> {
             by: By::Back,
             before: None,
             passed: None,
-        })
+        };
+        if opens.finds {
+            // As the leader's f leaves it: the keys the finder's, its
+            // choice on the first cell listed.
+            window.modes.mode = Mode::Find(String::new());
+            window.choose(Step::First);
+        }
+        Ok(window)
     }
 
     /// Takes one thing heard, and says how the window ended if that
@@ -869,6 +879,7 @@ mod tests {
                 ],
             ),
             reach: nowhere(),
+            finds: false,
         };
         let mut window =
             Window::open(Vec::new(), opens, size, (0, 0), tell).expect("a shell joins");
@@ -2101,12 +2112,41 @@ mod tests {
             held,
             theme: Theme::of(&[], &[]),
             reach: nowhere(),
+            finds: false,
         };
         let window = Window::open(Vec::new(), opens, (60, 1), (0, 0), tell).expect("a shell joins");
         assert_eq!(window.joined.size().rows, 1, "the cell was given no row");
         let frame = window.frame();
         assert_eq!(frame.rows, 1);
         assert_eq!(frame.row_text(0), "", "the portal's line took the only row");
+    }
+
+    #[test]
+    fn a_window_opened_to_find_has_the_finder_over_its_cell_from_the_start() {
+        let held = held("moving");
+        let (tell, _told) = mpsc::channel();
+        let opens = Opens {
+            cell: cells::at(&held, "GATE01").expect("it's held"),
+            words: ["sh".to_owned(), "-c".to_owned(), "sleep 30".to_owned()].to_vec(),
+            held,
+            theme: Theme::of(&[], &[]),
+            reach: nowhere(),
+            finds: true,
+        };
+        let window =
+            Window::open(Vec::new(), opens, (60, 14), (0, 0), tell).expect("a shell joins");
+        assert_eq!(window.modes.mode, Mode::Find(String::new()));
+        let frame = window.frame();
+        let rows: Vec<String> = (0..frame.rows).map(|row| frame.row_text(row)).collect();
+        // Both cells the node holds are listed, though nothing was typed
+        // to list them by.
+        assert!(
+            rows.iter().any(|row| {
+                let row = row.trim();
+                row.starts_with("Cells ") && row.ends_with("2 of 2")
+            }),
+            "no finder lists the cells over the one opened: {rows:?}"
+        );
     }
 
     #[test]

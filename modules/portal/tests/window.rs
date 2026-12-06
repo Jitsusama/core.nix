@@ -69,13 +69,22 @@ fn opened(session: serde_json::Value) -> Running {
 
 /// Runs it in a home whose theme is `theme`, where it's given one.
 fn opened_in(session: serde_json::Value, theme: Option<&serde_json::Value>) -> Running {
-    let node = start(
-        json!([
-            cell("GATE01", "π - Gate on a Room - core.nix", "moving"),
-            cell("MIRROR", "π - The Mirror Builds - world", "quiet"),
-        ]),
-        session,
-    );
+    let cells = json!([
+        cell("GATE01", "π - Gate on a Room - core.nix", "moving"),
+        cell("MIRROR", "π - The Mirror Builds - world", "quiet"),
+    ]);
+    asked(&["gate", "room"], cells, session, theme)
+}
+
+/// Runs `portal` with `named` for the cell it's to open, against a node
+/// that holds `cells` and says `session` of each one's session.
+fn asked(
+    named: &[&str],
+    cells: serde_json::Value,
+    session: serde_json::Value,
+    theme: Option<&serde_json::Value>,
+) -> Running {
+    let node = start(cells, session);
     let home = Folder::new();
     if let Some(theme) = theme {
         let account = home.0.join(".config/jitsusama");
@@ -121,11 +130,11 @@ fn opened_in(session: serde_json::Value, theme: Option<&serde_json::Value>) -> R
         PORTAL,
         "--socket",
         &node.socket.display().to_string(),
-        "gate",
-        "room",
     ]
+    .into_iter()
+    .chain(named.iter().copied())
     .map(str::to_owned)
-    .to_vec();
+    .collect();
     let (tell, said) = mpsc::channel();
     let terminal = Joined::start(&words, SIZE, move |event| {
         let _ = tell.send(event);
@@ -465,6 +474,68 @@ fn the_finder_opens_another_cell_in_the_window_and_its_end_is_said_of_that_cell(
     assert!(!said.contains("GATE01"), "the cell left was named: {said}");
 }
 
+/// The two sessions a node says of its cells, each joined by a shell
+/// that says which it is.
+fn two_sessions() -> serde_json::Value {
+    json!([
+        {"key": "session:id-GATE01", "held": "h1", "here": true,
+            "attach": ["sh", "-c", "echo the gate; sleep 300"]},
+        {"key": "session:id-MIRROR", "held": "h2", "here": true,
+            "attach": ["sh", "-c", "echo the mirror; sleep 300"]},
+    ])
+}
+
+#[test]
+fn with_no_cell_named_it_opens_the_one_that_needs_him_with_the_keys_the_cell_s() {
+    let cells = json!([
+        cell("GATE01", "π - Gate on a Room - core.nix", "moving"),
+        cell("MIRROR", "π - The Mirror Builds - world", "needs-you"),
+    ]);
+    let running = asked(&[], cells, two_sessions(), None);
+    let rows = running.until("the cell that needs him", |rows| {
+        rows[0] == "the mirror" && rows[23].contains("The Mirror Builds")
+    });
+    assert!(
+        !rows
+            .iter()
+            .any(|row| row.trim_start().starts_with("Cells ")),
+        "a finder floats over the cell that needs him: {rows:?}"
+    );
+}
+
+#[test]
+fn with_no_cell_named_and_none_that_needs_him_the_finder_floats_over_the_first() {
+    let cells = json!([
+        cell("MIRROR", "π - The Mirror Builds - world", "quiet"),
+        cell("GATE01", "π - Gate on a Room - core.nix", "moving"),
+    ]);
+    let running = asked(&[], cells, two_sessions(), None);
+    // The moving cell is listed before the quiet one, so it's the one
+    // under the finder, and the finder's keys are live: what's typed
+    // narrows the list to the other, which Enter opens.
+    running.until("the finder over the first cell listed", |rows| {
+        rows[0] == "the gate"
+            && rows
+                .iter()
+                .any(|row| row.trim_start().starts_with("Cells "))
+    });
+    running.type_in("mirror");
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    running.until("the cell chosen, in the window", |rows| {
+        rows[0] == "the mirror" && rows[23].contains("The Mirror Builds")
+    });
+}
+
+#[test]
+fn with_no_cell_named_a_node_that_holds_none_is_said_as_nothing_found() {
+    let running = asked(&[], json!([]), json!([]), None);
+    assert_eq!(running.ended(), Some(66), "no cell to open ended otherwise");
+    let said = running.rows().join("\n");
+    for part in ["the node holds no cell to open", "mycelium cells"] {
+        assert!(said.contains(part), "{part:?} wasn't said: {said}");
+    }
+}
+
 #[test]
 fn a_signal_ends_it_as_interrupted_with_the_terminal_given_back() {
     // The join's parent is the portal, so the cell here is what sends
@@ -535,7 +606,7 @@ fn typed_blind(words: &[&str]) -> (Option<i32>, String) {
 #[test]
 fn it_refuses_a_line_it_can_t_open_a_window_for() {
     for (words, why) in [
-        (&[][..], "portal takes a cell to open"),
+        (&[][..], "draws on a terminal"),
         (&["--sideways", "gate"][..], "--sideways"),
         (&["gate", "--realm"][..], "--realm takes a value"),
         (

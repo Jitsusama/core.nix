@@ -15,6 +15,7 @@
 use crossterm::style::Color;
 use serde_json::Value;
 use terminal_kit::layout::{cut, one_line, width};
+use terminal_kit::{Exit, Failure};
 
 use crate::cells::{Cell, Standing};
 use crate::frame::{Caret, Float, Frame, Looks, Shape, Style};
@@ -92,6 +93,39 @@ pub fn matching(all: &[Cell], typed: &str) -> Vec<Cell> {
 /// whatever its case, and then its address.
 pub fn place(cell: &Cell) -> (String, &str) {
     (cell.name.to_lowercase(), &cell.address)
+}
+
+/// The cell a window opens on where none was asked for, with what
+/// `joins` gave to join it, and whether the finder floats over it. That
+/// is the first cell that needs Joel, in the order the list shows, and
+/// where none does the first of any standing with the finder over it,
+/// since nothing says that one is the cell he came for. A cell that
+/// can't be joined is passed over for the next, so a machine out of
+/// reach keeps him from none of the cells listed after its own.
+///
+/// # Errors
+///
+/// Not found, 66, where the node holds no cell; where it holds some and
+/// none can be joined, what the first said of why.
+pub fn opening<Joins>(
+    all: &[Cell],
+    joins: impl Fn(&Cell) -> Result<Joins, Failure>,
+) -> Result<(Cell, Joins, bool), Failure> {
+    let mut refused = None;
+    for cell in matching(all, "") {
+        match joins(&cell) {
+            Ok(joined) => {
+                let chooses = cell.standing != Standing::NeedsYou;
+                return Ok((cell, joined, chooses));
+            }
+            Err(why) => refused = refused.or(Some(why)),
+        }
+    }
+    Err(refused.unwrap_or_else(|| {
+        Failure::new(Exit::NotFound, "the node holds no cell to open")
+            .because("with no cell named, portal opens the first that needs you")
+            .try_this("mycelium cells")
+    }))
 }
 
 /// Which of the cells found is chosen. It follows its cell as the node's
@@ -484,6 +518,58 @@ mod tests {
 
     fn addresses(found: &[Cell]) -> Vec<&str> {
         found.iter().map(|cell| cell.address.as_str()).collect()
+    }
+
+    /// What a window with no cell asked for opens on, as its address
+    /// and whether the finder floats, where `joins` says which cells
+    /// can be joined.
+    fn opens(all: &[Cell], joins: impl Fn(&str) -> bool) -> Result<(String, bool), String> {
+        opening(all, |cell| {
+            if joins(&cell.address) {
+                Ok(())
+            } else {
+                let why = format!("{} has nothing to join", cell.address);
+                Err(Failure::new(Exit::NotFound, why))
+            }
+        })
+        .map(|(cell, (), chooses)| (cell.address, chooses))
+        .map_err(|why| why.to_string())
+    }
+
+    #[test]
+    fn no_cell_asked_for_opens_the_first_that_needs_him_and_floats_no_finder() {
+        // By name, Keys for Rooms comes before The Mirror Builds.
+        assert_eq!(opens(&some(), |_| true), Ok(("ROOMS2".to_owned(), false)));
+    }
+
+    #[test]
+    fn a_cell_that_can_t_be_joined_is_passed_over_for_the_next_listed() {
+        let opened = opens(&some(), |address| address != "ROOMS2");
+        assert_eq!(opened, Ok(("MIRROR".to_owned(), false)));
+        // Past the last that needs him, the next listed is one he
+        // chooses from, the stuck before the moving.
+        let opened = opens(&some(), |address| !matches!(address, "ROOMS2" | "MIRROR"));
+        assert_eq!(opened, Ok(("ROOMS1".to_owned(), true)));
+    }
+
+    #[test]
+    fn where_no_cell_needs_him_the_first_listed_opens_under_the_finder() {
+        let quiet: Vec<Cell> = some()
+            .into_iter()
+            .filter(|cell| cell.standing != Standing::NeedsYou)
+            .collect();
+        assert_eq!(opens(&quiet, |_| true), Ok(("ROOMS1".to_owned(), true)));
+    }
+
+    #[test]
+    fn no_cell_to_open_says_so_and_none_that_joins_says_why_of_the_first() {
+        let none = opens(&[], |_| true).expect_err("nothing was there to open");
+        assert!(none.contains("the node holds no cell to open"), "{none}");
+        let unjoined = opens(&some(), |_| false).expect_err("nothing joined");
+        assert!(
+            unjoined.contains("ROOMS2 has nothing to join"),
+            "{unjoined}"
+        );
     }
 
     fn theme() -> Theme {

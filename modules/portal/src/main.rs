@@ -1,8 +1,11 @@
-//! portal [--realm REALM] [--socket PATH] CELL...
+//! portal [--realm REALM] [--socket PATH] [CELL...]
 //!
 //! Opens one cell of the mycelium in this terminal: the cell's own
 //! terminal the full width, and one line under it (lib.rs says what the
 //! window is). CELL is a cell's address, or words only its name holds.
+//! With no cell named it opens the first that needs Joel, and where
+//! none does the first the finder lists, with the finder over it, so
+//! the launcher's row for it (home.nix) opens on something to do.
 //! The node is asked which cell that is and what joins it, over its
 //! socket, and watched for as long as the window is open, so the line's
 //! counts are the node's own and nothing is polled.
@@ -18,6 +21,7 @@ use std::process::{Command, ExitCode};
 use std::sync::mpsc;
 
 use portal::cells;
+use portal::finder;
 use portal::node::{self, Named};
 use portal::reach::Reach;
 use portal::theme::Theme;
@@ -31,13 +35,17 @@ const OPTIONS: [&str; 2] = ["--realm", "--socket"];
 /// What `portal --help` says.
 fn help() -> Help {
     Help::new("portal", "opens one cell of the mycelium in this terminal")
+        .example(
+            "portal",
+            "the first cell that needs you, or the finder where none does",
+        )
         .example("portal U30BT9", "the cell of that address")
         .example(
             "portal gate room",
             "the one cell whose name holds both words",
         )
         .argument(
-            "<cell>...",
+            "[<cell>...]",
             "a cell's address, or words only its name holds",
         )
         .option(
@@ -67,7 +75,9 @@ fn help() -> Help {
 
 /// What the line asks for.
 struct Asked {
-    cell: String,
+    /// The cell it names, or none where it leaves the choice to what
+    /// needs Joel.
+    cell: Option<String>,
     named: Named,
 }
 
@@ -75,8 +85,8 @@ struct Asked {
 ///
 /// # Errors
 ///
-/// Asked wrongly, 64, for an option it doesn't take, one with no value,
-/// or no cell at all.
+/// Asked wrongly, 64, for an option it doesn't take or one with no
+/// value.
 fn asked(args: &[String]) -> Result<Asked, Failure> {
     let mut words = Vec::new();
     let (mut realm, mut socket) = (None, None);
@@ -97,14 +107,9 @@ fn asked(args: &[String]) -> Result<Asked, Failure> {
             _ => words.push(arg.clone()),
         }
     }
-    if words.is_empty() {
-        return Err(Failure::new(Exit::Usage, "portal takes a cell to open")
-            .because("it opens one cell, named by its address or by words of its name")
-            .try_this("mycelium cells"));
-    }
     let folder = |name: &str| named(std::env::var_os(name));
     Ok(Asked {
-        cell: words.join(" "),
+        cell: (!words.is_empty()).then(|| words.join(" ")),
         named: Named {
             socket,
             realm: realm.or_else(|| std::env::var("MYCELIUM_REALM").ok()),
@@ -169,15 +174,22 @@ fn open(context: &Context) -> Result<(), Failure> {
         // A window that has closed hears nothing more.
         let _ = watch.send(Told::Node(heard));
     })?;
-    let cell = cells::found(&held, &asked.cell)?;
     let reach = Reach { node, socket };
-    let words = reach.words(&cell)?;
+    let (cell, words, finds) = match &asked.cell {
+        Some(named) => {
+            let cell = cells::found(&held, named)?;
+            let words = reach.words(&cell)?;
+            (cell, words, false)
+        }
+        None => finder::opening(&cells::sessions(&held), |cell| reach.words(cell))?,
+    };
     let opens = Opens {
         cell,
         words,
         held,
         theme: Theme::read(ink::theme(&context.environment).as_ref(), &context.out),
         reach,
+        finds,
     };
     // The cell the window showed last is the one its end is said of.
     let (address, ended) = window::run(opens, &tell, &told);
