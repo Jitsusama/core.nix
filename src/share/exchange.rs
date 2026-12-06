@@ -2033,10 +2033,11 @@ pub struct Exchange {
     reached: BTreeMap<String, BTreeSet<String>>,
     /// Whether the log was told that not every machine that reaches
     /// a quest was said or kept, that not every quest reached was,
-    /// that not every machine given a quest reached was said, and
-    /// that not every judgement was made in one look, each once a
-    /// link.
-    reaches_said: (bool, bool, bool, bool),
+    /// that not every machine given a quest reached was said, that
+    /// not every judgement was made in one look, and that not every
+    /// judgement there is to make is held ([`MOST_WANTED`]), each
+    /// once a link.
+    reaches_said: (bool, bool, bool, bool, bool),
     /// Each machine and quest judged, and whether that machine
     /// reaches that quest, as it was last judged: what a look that
     /// judges no more than [`MOST_JUDGED`] reads the rest by.
@@ -2094,6 +2095,15 @@ const MOST_REACHED: usize = 256;
 /// each is judged again within as many of those looks as hold them
 /// all.
 const MOST_JUDGED: usize = 4096;
+
+/// The most judgements, each of one machine and one quest, an end
+/// holds for one link, made or waiting: there is one to make for
+/// every machine with a mark and every quest said, the marks grow
+/// with every machine ever given a quest, and each held is two names
+/// kept while the link stands. Four looks' worth
+/// ([`MOST_JUDGED`]), the other end's own first and then each
+/// machine's by name; the rest are never judged, and the log says so.
+const MOST_WANTED: usize = 4 * MOST_JUDGED;
 
 /// How many looks pass between two at which machines were given each
 /// quest an end shares to a machine it made: every folder of marks
@@ -2532,7 +2542,7 @@ impl Exchange {
             given_said: (false, false),
             judge: None,
             reached: BTreeMap::new(),
-            reaches_said: (false, false, false, false),
+            reaches_said: (false, false, false, false, false),
             judged: BTreeMap::new(),
             judged_to: None,
         }
@@ -2753,7 +2763,11 @@ impl Exchange {
     /// it wasn't given, and the other end for every quest given to
     /// another that it isn't served: a walk up the quests' READMEs
     /// each, on the looks the marks are looked at, and no more than
-    /// [`MOST_JUDGED`] a look ([`Self::judge_some`]).
+    /// [`MOST_JUDGED`] a look ([`Self::judge_some`]). No more than
+    /// [`MOST_WANTED`] are held to judge at all: the other end's
+    /// own, then each machine's in the order of their names, and
+    /// one past that is never judged and reaches nothing, which the
+    /// log says once a link with how many.
     fn name_reaches(
         &mut self,
         shares: &mut BTreeMap<String, Told>,
@@ -2765,16 +2779,27 @@ impl Exchange {
         let unserved: BTreeSet<&String> = beside.values().flatten().collect();
         let unserved = unserved.into_iter().filter(|id| !shares.contains_key(*id));
         let unserved: Vec<&String> = unserved.collect();
-        let mut wanted = BTreeSet::new();
-        for id in shares.keys() {
-            let ungiven = beside.iter().filter(|(_, given)| !given.contains(id));
-            wanted.extend(ungiven.map(|(name, _)| (name.clone(), id.clone())));
+        let (mut wanted, mut past) = (BTreeSet::new(), 0_usize);
+        let own = unserved.iter().map(|id| (&self.other, *id));
+        let theirs = beside.iter().flat_map(|(name, given)| {
+            let ungiven = shares.keys().filter(|id| !given.contains(*id));
+            ungiven.map(move |id| (name, id))
+        });
+        for (name, id) in own.chain(theirs) {
+            if wanted.len() < MOST_WANTED {
+                wanted.insert((name.clone(), id.clone()));
+            } else {
+                past += 1;
+            }
         }
-        wanted.extend(
-            unserved
-                .iter()
-                .map(|id| (self.other.clone(), (*id).clone())),
-        );
+        if past > 0 && !std::mem::replace(&mut self.reaches_said.4, true) {
+            said!(
+                "whether a machine reaches a quest is held to judge {MOST_WANTED} times for \
+                 {}, and {past} more are never judged: those of the machines last by name, \
+                 which read as reaching nothing",
+                self.other
+            );
+        }
         self.judge_some(judge, &wanted);
         let judged = &self.judged;
         let yes = |name: &str, id: &str| {
