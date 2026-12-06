@@ -5039,14 +5039,17 @@ const _: () = assert!(REALM_AWAITED.0.as_secs() < link::dial::HELLO_WITHIN.as_se
 /// refused before its hello is dialled again as one unheard, up to ten
 /// minutes apart. The end that opens it keeps a copy of each file it
 /// writes, so it marks that one has answered here, which turns the
-/// stricter close on for this machine ([`Folders::keeps_copies`]); one
-/// that can't mark it serves as it is, and the close stays off.
+/// stricter close on for this machine ([`Folders::keeps_copies`]),
+/// waiting for another end that is marking it no longer than is left
+/// of `awaited`; one that can't mark it serves as it is, and the
+/// close stays off.
 fn open_dialled(
     here: Here,
     realm: String,
     awaited: (std::time::Duration, std::time::Duration),
 ) -> io::Result<(Folders, Realm, Places)> {
     let given = here.machine.clone();
+    let began = std::time::Instant::now();
     let opened = open_as(here, realm, |state, realm| {
         node_awaited(
             awaited,
@@ -5057,7 +5060,10 @@ fn open_dialled(
             },
         )
     })?;
-    if let Err(error) = opened.0.keeps_copies() {
+    // Within what is left of the wait, which the dialler's wait on a
+    // hello was sized for: none of its own on top.
+    let left = awaited.0.saturating_sub(began.elapsed());
+    if let Err(error) = opened.0.keeps_copies(left) {
         tell!(
             "couldn't mark that an answering end of a build that keeps copies has \
              answered here, so the stricter close stays off until an end can: \

@@ -29,7 +29,7 @@ fn unmarked() -> (tempfile::TempDir, PathBuf, PathBuf) {
 /// one place these tests say it, so they stand on the code from
 /// before an end said so.
 fn end_answers(mesh: &Path, claims: &Path) -> std::io::Result<()> {
-    Folders::open(mesh, claims)?.keeps_copies()
+    Folders::open(mesh, claims)?.keeps_copies(WAIT)
 }
 
 /// The name of the file of the message `id`.
@@ -42,7 +42,7 @@ fn file(id: &str) -> String {
 /// through the end's own store, or to see what it says.
 fn end_serves(mesh: &Path, claims: &Path) -> (Folders, std::io::Result<()>) {
     let store = Folders::open(mesh, claims).expect("the end's folders open");
-    let laid = store.keeps_copies();
+    let laid = store.keeps_copies(WAIT);
     (store, laid)
 }
 
@@ -65,6 +65,10 @@ fn relayed(messages: &Path, tail: &str) -> (String, Value) {
 /// The lock's name among the claims.
 const LOCK: &str = "ends.keep-copies.lock";
 
+/// How long an end of these tests waits for the laying of the mark
+/// where a test gives it no wait of its own.
+const WAIT: std::time::Duration = std::time::Duration::from_secs(5);
+
 /// The end [`end_serves`] says, given `within` to wait for another
 /// that holds the laying of the mark: told here alone, so these
 /// tests stand on the code from before an end was given a wait.
@@ -73,15 +77,15 @@ fn end_waits(
     claims: &Path,
     within: std::time::Duration,
 ) -> (Folders, std::io::Result<()>) {
-    _ = within;
-    end_serves(mesh, claims)
+    let store = Folders::open(mesh, claims).expect("the end's folders open");
+    let laid = store.keeps_copies(within);
+    (store, laid)
 }
 
 /// The end whose store `store` is answers a link, as [`end_answers`]
 /// says one does: told here alone, as that is.
 fn end_marks(store: &Folders) -> std::io::Result<()> {
-    _ = store;
-    Ok(())
+    store.keeps_copies(WAIT)
 }
 
 /// The twin of the pin beside it in `modes.rs`, for a room made

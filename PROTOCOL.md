@@ -300,17 +300,26 @@ it first serves, holding when it did, having first taken what stands in
 each closed folder as below. Ends answer several at once, each in a
 process of its own, so an end does both with `ends.keep-copies.lock`
 beside the claims locked, one end after another, and one that waited
-finds the mark laid; one that waits over twenty seconds lays none and
-serves as it is. The end that holds the lock takes whether or not a
+finds the mark laid. The lock is the account's alone to open, since an
+account that may open a file may hold its lock, and it is opened without
+waiting and never through a link. An end waits for it no longer than is
+left of the twenty seconds it gives its node to settle the realm, which
+fit within what its dialler waits on a hello; past that it lays no mark
+and serves as it is. The end that holds the lock takes whether or not a
 taking is marked: no mark stands, so an end before it took and laid
 none, or stopped part-way, and what the account wrote meanwhile was read
 as its own all along. It writes that taking's marker over and never
-takes it away. It lays the mark only where each taking was marked done,
-so the mark is never laid over files left untaken: where one couldn't
-be, or what other accounts laid in `messages/` isn't marked as taken, it
-lays none, the log says why, and the stricter close stays off until an
-end can. The mark is never taken away but by a machine that runs an
-older build again. Each of the account's
+takes it away. A folder that is the account's alone holds nothing to
+take and gets no marker: given to others later, its first closed opening
+takes what stands then. The end lays the mark only where each closed
+folder was opened and its taking ran to its end and was marked so. A
+file a taking couldn't read or keep is counted in the taking's line and
+judged from the mark on as any file laid is. Where a folder couldn't be
+opened, a taking couldn't be marked, or what other accounts laid in
+`messages/` isn't marked as taken, the end lays none, the log says why,
+and the stricter close stays off until an end can. The mark is never
+taken away but by a machine that runs an older build again. Each of the
+account's
 processes looks for the mark as it opens a closed folder, until it sees
 it, and holds the stricter rule from that opening on, with no start.
 Until the mark stands, a file of the account's own that its group or any
