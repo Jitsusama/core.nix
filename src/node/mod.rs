@@ -5958,11 +5958,10 @@ fn fences_itself(command: &[String], agent: &str) -> bool {
 #[cfg(not(test))]
 const LANE_SHOWN_WITHIN: Duration = Duration::from_secs(600);
 
-/// Fifteen seconds in the node's tests, which hold a lane for real
-/// within them: five failed a start on a machine building beside the
-/// tests, as the tests' own patience says.
+/// Five seconds in the node's tests, which hold a lane for real within
+/// them.
 #[cfg(test)]
-const LANE_SHOWN_WITHIN: Duration = Duration::from_secs(15);
+const LANE_SHOWN_WITHIN: Duration = Duration::from_secs(5);
 
 /// Whether a session is one `started` shows: busy or idle on its machine
 /// in its hold. One parked or gone lives no more, though its hold is the
