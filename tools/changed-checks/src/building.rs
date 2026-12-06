@@ -300,6 +300,18 @@ fn answered(ran: io::Result<Output>) -> Result<BTreeSet<String>, String> {
     ))
 }
 
+/// A stand-in: `command` run and waited on however long it takes.
+fn within(mut command: Command, limit: Duration) -> io::Result<Output> {
+    let _ = limit;
+    command.output()
+}
+
+/// A stand-in: whatever was named is taken as asked of.
+fn asked_only(named: BTreeSet<String>, asked: &[&str]) -> Result<BTreeSet<String>, String> {
+    let _ = asked;
+    Ok(named)
+}
+
 /// What a build here asks for: the standing builders, where the machine
 /// has them. Those are never offered to every build, since they may be
 /// machines only public code may reach; core.nix's checks are public code

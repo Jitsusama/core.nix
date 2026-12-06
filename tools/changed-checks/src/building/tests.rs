@@ -66,6 +66,73 @@ fn a_nix_store_that_ended_badly_is_a_store_that_couldnt_be_asked_and_says_why() 
         matches!(&silent, Err(why) if why.starts_with("nix-store ended")),
         "a nix-store that failed saying nothing was read as {silent:?}"
     );
+    // Its reason is found past what it says first, and past an "error:"
+    // that only heads a trace, as Nix lays out an error that has one.
+    assert_eq!(
+        read(1, "", "warning: said first\nerror: cannot connect\n"),
+        Err("nix-store said: cannot connect".to_owned())
+    );
+    assert_eq!(
+        read(
+            1,
+            "",
+            "error:\n       ... while asking\n\n       error: cannot connect\n"
+        ),
+        Err("nix-store said: cannot connect".to_owned()),
+        "an error laid out with a trace gave no reason"
+    );
+    let bare = read(1, "", "error:\n");
+    assert!(
+        matches!(&bare, Err(why) if why.starts_with("nix-store ended")),
+        "an error with no words was said as a reason: {bare:?}"
+    );
+}
+
+// A store that takes the connection and never answers would hold the
+// run before any build, with nothing said: the file test this ask took
+// the place of could never wait on a daemon.
+#[test]
+fn a_nix_store_that_doesnt_answer_in_time_is_ended_and_wasnt_asked() {
+    let mut slow = Command::new("sh");
+    slow.args(["-c", "sleep 3; echo /nix/store/a-x.drv"]);
+    let began = Instant::now();
+    let unanswered = answered(within(slow, Duration::from_millis(200)));
+    assert_eq!(
+        unanswered,
+        Err("nix-store didn't answer within 0.2 s".to_owned()),
+        "a nix-store that didn't answer in time was read otherwise"
+    );
+    assert!(
+        began.elapsed() < Duration::from_secs(2),
+        "a nix-store that didn't answer was waited on past its time"
+    );
+    // One that answers in time is heard whole, however much it says.
+    let mut wordy = Command::new("sh");
+    wordy.args([
+        "-c",
+        "head -c 300000 /dev/zero | tr '\\0' x; echo; echo said >&2",
+    ]);
+    let whole = within(wordy, Duration::from_secs(20)).expect("it ran");
+    assert!(
+        whole.status.success() && whole.stdout.len() == 300_001 && whole.stderr == b"said\n",
+        "a nix-store that answered in time wasn't heard whole"
+    );
+}
+
+// nix-store 2.35.6 names a path as the store spells it, whatever was
+// asked: asked of `/nix/store//x.drv` it named `/nix/store/x.drv`. A
+// name that wasn't asked of answers for none of those that were.
+#[test]
+fn an_answer_naming_a_path_that_wasnt_asked_of_is_no_answer() {
+    let asked = ["/nix/store/a-x.drv", "/nix/store/b-y.drv"];
+    let named = BTreeSet::from(["/nix/store/b-y.drv".to_owned()]);
+    assert_eq!(asked_only(named.clone(), &asked), Ok(named));
+    assert_eq!(asked_only(BTreeSet::new(), &asked), Ok(BTreeSet::new()));
+    let other = BTreeSet::from(["/nix/store/c-z.drv".to_owned()]);
+    assert_eq!(
+        asked_only(other, &asked),
+        Err("nix-store named a path it wasn't asked of".to_owned())
+    );
 }
 
 // Where nix-store isn't on the path, or can't be run, nothing was asked.
@@ -101,6 +168,14 @@ fn only_a_word_written_as_a_stores_path_is_taken_for_a_derivations_file() {
         "/nix/store/a\nerror: planted.drv",
         "/nix/store/a b.drv",
         "/nix/store/a\u{1b}[2J.drv",
+        // Letters that end a derivation's path where it is built from.
+        "/nix/store/a^out.drv",
+        "/nix/store/a#b.drv",
+        "/nix/store/a'b.drv",
+        // Spellings the store answers of under another.
+        "/nix/store/../store/x.drv",
+        "/nix/store//x.drv",
+        "/nix/store/./x.drv",
         "",
     ] {
         assert!(
