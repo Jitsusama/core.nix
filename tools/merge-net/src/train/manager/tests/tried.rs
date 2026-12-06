@@ -22,7 +22,7 @@ fn an_ask_that_ended_125_or_126_in_its_programs_own_words_is_refused_and_goes_on
              echo 'shim: what it wraps is not invocable' >&2; exit {code}"
         );
         let manager = Manager {
-            within: &["timeout", "-k", "1", "3"],
+            within: &WITHIN,
             stops_within: &[],
             systemctl: &["/bin/sh", "-c", &wraps, "systemctl"],
             systemd_run: &SYSTEMD_RUN,
@@ -149,11 +149,13 @@ fn a_slow_stand_in_tried_to_its_end_keeps_that_it_was_waited_out() {
 // where each is, as it also would for one that is this case's own:
 // so the read half proves nothing in a build whose own standard
 // input is that device, as the one that gates a merge is, and holds
-// only run from a terminal or a pipe. It ends 2 where it can't tell
-// one file from another at all.
+// only run from a terminal or a pipe, which its name leaves out. It
+// ends 2 where it can't tell one file from another at all: where a
+// file isn't itself, or is one it isn't.
 #[test]
-fn a_try_is_given_nothing_to_read_or_to_write_on() {
+fn a_try_is_given_nothing_to_write_on() {
     let null = "[ /dev/null -ef /dev/null ] || exit 2\n\
+                [ / -ef /dev/null ] && exit 2\n\
                 [ /dev/stdin -ef /dev/null ] || exit 3\n\
                 [ /dev/stdout -ef /dev/null ] || exit 4\n\
                 [ /dev/stderr -ef /dev/null ] || exit 5";
@@ -231,7 +233,7 @@ fn a_try_is_of_the_program_its_bound_couldnt_run_and_of_no_other() {
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&folder);
-    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::create_dir(&folder).unwrap();
     let found = folder.join("unrunnable").display().to_string();
     std::fs::write(&found, "").unwrap();
     let runs = ["/bin/sh", "-c", "exit 0", "runs"];

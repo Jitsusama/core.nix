@@ -9,7 +9,9 @@ use super::super::tests::{aboard, based, git_in, root};
 use super::*;
 use crate::state::short;
 
+mod evaluated;
 mod unclosed;
+mod unread;
 
 /// Commit `writes`, each file with its words, and the removal of each
 /// of `removes`, in `repo` on `from`, giving the commit.
@@ -73,6 +75,7 @@ fn a_head_sharing_no_file_with_a_rider_is_apart_and_one_sharing_a_file_isnt() {
         behind.contains(short(&rider)),
         "a head sharing a file with the second rider aboard was judged apart: {behind:?}"
     );
+    fs::remove_dir_all(&repo).unwrap();
 }
 
 // The landing judges a move in a crate a rider's crate reads, or is
@@ -138,6 +141,7 @@ fn a_head_in_a_crate_beside_a_riders_isnt_apart() {
         shared.contains("e/"),
         "a head adding a crate that reads a rider's was judged apart: {shared:?}"
     );
+    fs::remove_dir_all(&repo).unwrap();
 }
 
 // A file one side changed that names a path the other took away is
@@ -165,15 +169,24 @@ fn a_head_naming_a_path_a_rider_took_away_or_judged_by_what_one_changed_isnt_apa
     // read from a folder below it a file was listed as none, held no
     // words, and named nothing.
     for asked_in in [repo.clone(), repo.join("tools/merge-net")] {
-        let shared = apart(&asked_in, &main, &names, std::slice::from_ref(&took_away))
-            .err()
-            .unwrap_or_default();
-        assert!(
-            shared.contains("run.txt"),
-            "a head naming a path a rider took away was judged apart, asked in {}, or \
-             its file wasn't named: {shared:?}",
-            asked_in.display()
-        );
+        for (head, rider, which) in [
+            (&names, &took_away, "a head naming a path a rider took away"),
+            (
+                &took_away,
+                &names,
+                "a head taking away a path a rider names",
+            ),
+        ] {
+            let shared = apart(&asked_in, &main, head, std::slice::from_ref(rider))
+                .err()
+                .unwrap_or_default();
+            assert!(
+                shared.contains("run.txt"),
+                "{which} was judged apart, asked in {}, or the file naming it wasn't \
+                 named: {shared:?}",
+                asked_in.display()
+            );
+        }
     }
     let judges = commit(&repo, &main, &[(judge, "{ a = 1; }\n")], &[]);
     let listed = commit(&repo, &main, &[(list, "{\"a\": 1}\n")], &[]);
@@ -185,6 +198,7 @@ fn a_head_naming_a_path_a_rider_took_away_or_judged_by_what_one_changed_isnt_apa
         "a head changing the quarantine list beside a rider changing what judges it was \
          judged apart, or the list wasn't named: {shared:?}"
     );
+    fs::remove_dir_all(&repo).unwrap();
 }
 
 // A rider boards from another checkout, so the asker's may not hold
@@ -217,6 +231,56 @@ fn a_rider_the_checkout_lacks_is_fetched_and_one_that_cant_be_isnt_judged_apart(
         unjudged.contains(short(&nowhere)) && unjudged.contains("couldn't be fetched"),
         "a rider no checkout could have was judged apart, or wasn't named: {unjudged:?}"
     );
+    // One fetch asks for every rider the checkout lacks, so the one
+    // it names isn't known to be the one that couldn't be had.
+    let neither = "fedcba9876543210fedcba9876543210fedcba98".to_owned();
+    let unjudged = apart(&asker, &main, &own, &[nowhere, neither])
+        .err()
+        .unwrap_or_default();
+    assert!(
+        unjudged.contains("2 riders") && unjudged.contains("couldn't be fetched"),
+        "two riders no checkout could have weren't said to be two: {unjudged:?}"
+    );
+    // A rider's file is read as it lies in the state folder, and its
+    // head goes to git as a word: one that is no commit's name could
+    // be read there as a flag, so it is never given.
+    let flag = "--upload-pack=false".to_owned();
+    let unjudged = apart(&asker, &main, &own, std::slice::from_ref(&flag))
+        .err()
+        .unwrap_or_default();
+    assert!(
+        unjudged.contains("is no commit's name") && unjudged.contains(&flag),
+        "a rider whose head is no commit's name was asked of git: {unjudged:?}"
+    );
+    for folder in [remote, asker] {
+        fs::remove_dir_all(folder).unwrap();
+    }
+}
+
+// The train drops a rider's file it can't read, and one being
+// written reads so for a moment: a rider nothing here would judge,
+// though it may ride. So a run with such a file among its riders is
+// one every change boards.
+#[test]
+fn a_run_with_a_rider_that_cant_be_read_takes_no_change_beside_it() {
+    let root = root("beside-unread-rider");
+    fs::create_dir_all(folder(&root)).unwrap();
+    aboard(&root, "aaa");
+    right_of_way::run_begins(&root, 100, &root.join("gate.log"));
+    let half = folder(&root).join("riders/bbb.json");
+    fs::write(&half, "{\"head\": \"bb").unwrap();
+    assert_eq!(
+        runs_beside(&root, 160),
+        None,
+        "a change merged beside a run with a rider aboard that couldn't be read"
+    );
+    fs::remove_file(&half).unwrap();
+    assert_eq!(
+        runs_beside(&root, 160),
+        Some(vec!["aaa".to_owned()]),
+        "a run whose riders can all be read wasn't one a change merges beside"
+    );
+    fs::remove_dir_all(&root).unwrap();
 }
 
 // A change merges beside a run only where the train says one may: by
@@ -321,6 +385,7 @@ fn a_change_merges_beside_a_run_the_train_says_one_may_and_no_other() {
         None,
         "a change merged beside a train holding the right of way"
     );
+    fs::remove_dir_all(&root).unwrap();
 }
 
 // A mark that can't be taken away, as in a folder that takes no
@@ -505,9 +570,9 @@ fn a_change_apart_from_the_riders_merges_and_any_other_does_as_before() {
     let root = root("beside-decided-state");
     fs::create_dir_all(folder(&root)).unwrap();
     aboard(&root, &rider);
-    let decided = |now: u64, head: &str| {
+    let decided_as = |now: u64, head: &str, held: Option<&str>| {
         let mut told = Vec::new();
-        let boards = || Some("it boards".to_owned());
+        let boards = || held.map(str::to_owned);
         let said = decided(
             &root,
             now,
@@ -518,6 +583,7 @@ fn a_change_apart_from_the_riders_merges_and_any_other_does_as_before() {
         );
         (said, told.join("\n"))
     };
+    let decided = |now: u64, head: &str| decided_as(now, head, Some("it boards"));
     assert_eq!(
         decided(160, &own),
         (Some("it boards".to_owned()), String::new()),
@@ -541,6 +607,24 @@ fn a_change_apart_from_the_riders_merges_and_any_other_does_as_before() {
         "a change sharing a file with a rider merged beside its run, or wasn't told what \
          it shares: {said:?}, {told:?}"
     );
+    // A change the train doesn't hold after all merges alone, and is
+    // told nothing of a run it never waited on.
+    assert_eq!(
+        decided_as(160, &same, None),
+        (None, String::new()),
+        "a change that merges alone was told of the run it doesn't merge beside"
+    );
+    // Each change told to merge beside a run is kept, with when: a
+    // main that moved under a run is then somebody's to trace.
+    let kept = fs::read_to_string(folder(&root).join("beside-log")).unwrap_or_default();
+    assert_eq!(
+        kept,
+        format!("160 {own} merges beside a run of 1\n"),
+        "what merged beside the run wasn't kept, once and with when"
+    );
+    for folder in [repo, root.clone()] {
+        fs::remove_dir_all(folder).unwrap();
+    }
 }
 
 /// `head` merged onto `onto` in `repo` as GitHub merges a pull
