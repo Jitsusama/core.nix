@@ -13,13 +13,11 @@ use std::env;
 use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::future::Future;
-#[allow(unused_imports)]
 use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
-#[allow(unused_imports)]
 use tokio::io::AsyncReadExt as _;
 
 /// How often a far end looks at what is installed.
@@ -73,9 +71,9 @@ pub fn running() -> Option<PathBuf> {
 /// are, since a path need be no text.
 #[must_use]
 pub fn told(answer: &[u8]) -> Option<PathBuf> {
-    // Stands in until the fix.
-    let _ = answer;
-    None
+    let line = answer.strip_suffix(b"\n").unwrap_or(answer);
+    let path = Path::new(OsStr::from_bytes(line));
+    (!line.contains(&b'\n') && path.is_absolute()).then(|| path.to_owned())
 }
 
 /// The build the search path's `mycelium` says it runs as
@@ -101,10 +99,34 @@ async fn said_among(
     environment: impl IntoIterator<Item = (OsString, OsString)>,
     within: Duration,
 ) -> Option<PathBuf> {
-    // Stands in until the fix.
-    let _ = (LOGIN_SETS, RUNS, MOST_SAID, Stdio::null());
-    let _ = (environment.into_iter().count(), within);
-    None
+    let login: Vec<_> = environment
+        .into_iter()
+        .filter(|(name, _)| LOGIN_SETS.iter().any(|set| name == set))
+        .collect();
+    login.iter().find(|(name, _)| name == "PATH")?;
+    let mut asked = tokio::process::Command::new("mycelium");
+    asked
+        .args(RUNS)
+        .env_clear()
+        .envs(login)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
+    // Dropped with what it is moved into, which ends it.
+    let mut asking = asked.spawn().ok()?;
+    let saying = asking.stdout.take()?;
+    let heard = async move {
+        let most = u64::try_from(MOST_SAID).ok()?.saturating_add(1);
+        let mut answer = Vec::new();
+        saying.take(most).read_to_end(&mut answer).await.ok()?;
+        if answer.len() > MOST_SAID {
+            return None;
+        }
+        asking.wait().await.ok()?.success().then_some(answer)
+    };
+    let answer = tokio::time::timeout(within, heard).await.ok()??;
+    told(&answer)
 }
 
 /// Waits until a build other than `running` is installed, and says
@@ -148,9 +170,19 @@ where
         let Some(named) = newer(running, named()) else {
             continue;
         };
-        // Stands in until the fix: the path's reading alone.
-        let _ = &mut says;
-        return named;
+        match says().await {
+            Some(said) if said == running => {}
+            Some(said) => return said,
+            None => {
+                said!(
+                    "mycelium: the search path names {}, another build than this end \
+                     runs, and its program didn't say which an end started now would run \
+                     as, so it is taken as installed",
+                    named.display()
+                );
+                return named;
+            }
+        }
     }
 }
 

@@ -3172,7 +3172,25 @@ Three seams shape a link:
   Either way, the far `mycelium link` looks each minute at
   the `mycelium` its search path names, and once that is another build
   than the one it runs, as after its machine's configuration changes,
-  it ends, so its dialler starts the new one. A
+  it ends, so its dialler starts the new one. What a search path
+  names may be a program that starts another build, as a room's
+  starts the one its node took once that take has proved itself: read
+  alone, such a path names another build than any end there runs, and
+  each end would end a minute in, each time it was dialled. So before
+  it ends, the end asks that program which build an end started now
+  would run as, `mycelium ssh --runs`, which prints the path of the
+  build it is and does nothing else, and it stands for as long as the
+  answer is the build it runs. It asks at each look where its path
+  names another build, and at none where it names its own, giving the
+  program its search path, home, user, login name and shell and
+  nothing else of its environment, and ten seconds at most, reading
+  no more of its answer than a path is long. Where the program says
+  another build, or says nothing, as a build from before the word
+  does, the end ends as it did before the word, its log saying where
+  it wasn't told. An end whose search path names its own build's
+  folder first, however that build came to be started, sees none
+  installed after it and asks nothing, as before the word: what a
+  machine starts its ends with is what lets them follow a take. A
   refused link isn't dialled again until its record in the node's
   `refused/` folder is removed, which the node's log names, so no
   retry of ours shows the other machine a failed login. A node given
