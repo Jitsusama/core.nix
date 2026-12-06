@@ -29321,7 +29321,8 @@ mod tests {
 
         // A quest named as no quest is, in what it shares and in who
         // was given it alike, is a folder nowhere (council 000055, F43).
-        let stray = json!({"quests": [CHILD, "../../stray"], "given": {"../../stray": ["wren"]}});
+        let stray = json!({"../../stray": ["wren"]});
+        let stray = json!({"quests": [CHILD, "../../stray"], "given": stray, "reaches": stray});
         let stray = serde_json::from_value(json!({ "Shares": stray }));
         maker
             .hear(stray.expect("what an end shares"))
@@ -29629,8 +29630,20 @@ mod tests {
         for n in 0..MOST_REACHED + 2 {
             (wide.give("osprey", &under_top(&wide, n))).expect("given to osprey");
         }
+        // And more rooms than the most a quest hold one of them.
+        let held = "QEST-20261201-R00000";
+        for room in 0..MOST_NAMED_GIVEN + 2 {
+            (wide.give(&format!("room-{room:02}"), held)).expect("given to a room");
+        }
         let mut to_tern = exchange_with(wide, &skiff, &tern, true);
         let (given, _) = beside_said(&mut to_tern).expect("said");
+        let holders = given[held].as_array().expect("its holders");
+        assert!(
+            holders.len() == MOST_NAMED_GIVEN
+                && holders[0] == "osprey"
+                && !holders.contains(&json!("room-31")),
+            "no more than the most a quest are named as given one reached: {holders:?}"
+        );
         let quests = given.as_object().expect("the quests it reaches");
         assert!(
             quests.len() == MOST_REACHED
@@ -29658,6 +29671,81 @@ mod tests {
         assert!(
             quests.len() == 1 && quests[0].contains("tern reaches more"),
             "and once that not every quest was: {quests:?}"
+        );
+        // Our council 000067: this cut alone was said nowhere.
+        let holders = logged(before, "and tern is told the first 32 by name");
+        assert!(
+            holders.len() == 1
+                && holders[0].contains(held)
+                && holders[0].contains("is given to 35 machines beside it"),
+            "and once that not every machine given a quest it reaches was: {holders:?}"
+        );
+    }
+
+    // KP0L6A d201c81b, on our council 000067: the most an end says
+    // bounded nothing of what it walked. Each tenth look it judged
+    // every machine with a mark for every quest said, on the thread
+    // that holds the link's share, and marks stand for every machine
+    // ever given a quest. "The next look starts after where the last
+    // one stopped ... What a look didn't judge reads as it was last
+    // judged, never as given or as taken back."
+    #[test]
+    fn an_end_judges_no_more_than_the_most_a_look_and_the_next_look_judges_on() {
+        const MOST_JUDGED: usize = 4096;
+        const UNKIN: &str = "QEST-20261115-0THER1";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let home = top_and_child(&dir.path().join("skiff"), None);
+        home.offer(TOP, &[]).expect("the quest above shared too");
+        // Osprey is served sixty-five quests under the top, and each
+        // of sixty-four rooms holds a mark: the last two by name the
+        // top's, so they reach every one, and the rest a quest of no
+        // kin. With the two quests osprey isn't served that is 4,162
+        // judgements, taken by machine and then by quest: osprey's
+        // two, then sixty-five a room.
+        let mut served = vec![CHILD.to_owned()];
+        served.extend((0..64).map(|n| under_top(&home, n)));
+        for quest in &served {
+            home.give("osprey", quest).expect("given to osprey");
+        }
+        for room in 0..64 {
+            let quest = if room < 62 { UNKIN } else { TOP };
+            (home.give(&format!("room-{room:02}"), quest)).expect("given to a room");
+        }
+        let wanted = 2 + 64 * served.len();
+        let before = crate::lines::said().len();
+        let (skiff, osprey) = (hello_of("skiff", true), hello_of("osprey", false));
+        let mut to_osprey = exchange_with(home, &skiff, &osprey, true);
+        // The first look judges 4,096: all of room-62's but its last
+        // quest, and none of room-63's, which reaches nothing yet.
+        let (_, first) = beside_said(&mut to_osprey).expect("said");
+        let first = first.as_object().expect("the quests reached");
+        assert!(
+            first.len() == 64
+                && first.values().all(|names| *names == json!(["room-62"]))
+                && !first.contains_key("QEST-20261201-R00063"),
+            "no more than the most are judged in one look: {first:?}"
+        );
+        // The next judges the sixty-six left and on round from the
+        // first, so not room-62's again: those read as last judged.
+        let (_, second) = beside_said(&mut to_osprey).expect("said again");
+        let second = second.as_object().expect("the quests reached");
+        assert!(
+            second.len() == 65
+                && (second.values()).all(|names| *names == json!(["room-62", "room-63"])),
+            "the next look judges what the last left, and what it leaves stands: {second:?}"
+        );
+        assert_eq!(beside_said(&mut to_osprey), None, "and a third the same");
+        let said = crate::lines::said();
+        let said = said[before..].iter();
+        let waits: Vec<&String> = said
+            .filter(|line| line.contains("wait for the next"))
+            .collect();
+        let left = wanted - MOST_JUDGED;
+        assert!(
+            waits.len() == 1
+                && waits[0].contains(&format!("is to judge {wanted} times for osprey"))
+                && waits[0].contains(&format!("so {left} wait")),
+            "the log says once how many waited: {waits:?}"
         );
     }
 
@@ -29716,27 +29804,35 @@ mod tests {
         );
         // A line with a word this build doesn't know is read as it
         // reads any, as an end older than `reaches` reads that word:
-        // nothing it knows is lost.
-        let later = json!({"quests": [CHILD], "given": given, "reaches": reaches,
-            "later": {CHILD: ["gull"]}});
+        // nothing it knows is lost. It moves each machine to the
+        // other word, and each is kept by the word last said alone:
+        // one that only reaches a quest now isn't kept as given it.
+        let later = json!({"quests": [CHILD], "given": {CHILD: ["wren"]},
+            "reaches": {CHILD: ["osprey"]}, "later": {CHILD: ["gull"]}});
         let later = serde_json::from_value(json!({ "Shares": later }));
         maker.hear(later.expect("a line read")).expect("heard");
         assert!(
-            kept("osprey", CHILD, "given") && kept("wren", CHILD, "reaches"),
-            "a word not known is passed over, and the rest kept"
+            kept("wren", CHILD, "given") && kept("osprey", CHILD, "reaches"),
+            "a word not known is passed over, and the rest kept as this line says"
+        );
+        assert!(
+            !kept("osprey", CHILD, "given") && !kept("wren", CHILD, "reaches"),
+            "a machine said by the other word now is kept by that one alone"
         );
         // A sibling's own word of who reaches a quest is no record.
         let mut wren = exchange_with(room.clone(), &tern, &hello_of("wren", false), false);
         let own = shares_saying(&json!({}), &json!({CHILD: ["gull"]}));
         wren.hear(own).expect("heard");
         assert!(
-            !kept("gull", CHILD, "reaches") && kept("wren", CHILD, "reaches"),
+            !kept("gull", CHILD, "reaches") && kept("osprey", CHILD, "reaches"),
             "it adds and takes nothing"
         );
         // A maker too old to say who reaches a quest names none.
         maker.hear(shares_naming(&given)).expect("heard");
         assert!(
-            kept("osprey", CHILD, "given") && !kept("wren", CHILD, "reaches"),
+            kept("osprey", CHILD, "given")
+                && !kept("osprey", CHILD, "reaches")
+                && !kept("wren", CHILD, "given"),
             "and none is kept as reaching it, where who was given it is"
         );
     }
@@ -30969,7 +31065,8 @@ mod tests {
         let here = room_holding(&kept, &[BOTH, ALONE, WRENS, STOPPED]);
         let given = json!({BOTH: ["tern"], THEIRS: ["tern"], WRENS: ["wren"], STOPPED: ["tern"]});
         // Its maker serves skiff no THEIRS, so its word of that one
-        // is kept as of a quest skiff reaches, and answers nothing.
+        // is kept as of a quest skiff reaches; skiff holds none of
+        // it, so it answers nothing.
         maker_says(&here, &[BOTH, ALONE, WRENS, STOPPED], &given);
         here.ledgers().stop(STOPPED).expect("shared no longer");
         let (mut asks, mut lines, mut far_writing, _end) = skiff_beside_tern(&kept, here).await;
@@ -31299,7 +31396,10 @@ mod tests {
         const AT_HOME: &str = "QEST-20261124-ATHOME";
         const GIVEN: &str = "QEST-20261124-GIVEN1";
         const WRENS: &str = "QEST-20261124-WRENS1";
-        let quests = [REACHED, AT_HOME, GIVEN, WRENS];
+        const STOPPED: &str = "QEST-20261124-STOPPD";
+        const ABOVE: &str = "QEST-20261124-ABOVE1";
+        const BARE: &str = "QEST-20261124-BARE01";
+        let quests = [REACHED, AT_HOME, GIVEN, WRENS, STOPPED, ABOVE, BARE];
         let dir = tempfile::tempdir().expect("a temporary folder");
         let kept = dir.path().join("skiff");
         let here = room_holding(&kept, &quests);
@@ -31310,10 +31410,18 @@ mod tests {
         }
         let (skiff, osprey) = (hello_of("skiff", false), hello_of("osprey", true));
         let mut maker = exchange_with(here.clone(), &skiff, &osprey, false);
-        let reaches = json!({REACHED: ["tern"], AT_HOME: ["tern"], WRENS: ["wren"]});
+        let reaches = json!({REACHED: ["tern"], AT_HOME: ["tern"], WRENS: ["wren"],
+            STOPPED: ["tern"], ABOVE: ["tern"], BARE: ["tern"]});
         let said = json!({"quests": quests, "given": {GIVEN: ["tern"]}, "reaches": reaches});
         let said: Say = serde_json::from_value(json!({ "Shares": said })).expect("shares");
         maker.hear(said).expect("heard");
+        // One skiff shares no longer, one it keeps only as the quest
+        // above another, and one whose README it doesn't hold.
+        here.ledgers().stop(STOPPED).expect("shared no longer");
+        let mut above = here.ledgers().hold(ABOVE).expect("its ledger held");
+        above.ledger.above = true;
+        above.keep().expect("kept as one above");
+        std::fs::remove_file(here.quests.join(BARE).join("README.md")).expect("no README");
         let (mut asks, mut lines, mut far_writing, _end) = skiff_beside_tern(&kept, here).await;
 
         let answer = beside_asked((&mut lines, &mut far_writing), 1, REACHED).await;
@@ -31336,6 +31444,13 @@ mod tests {
                  machine that made both answers to none that only reaches it",
             ),
             (3, WRENS, "one another machine reaches"),
+            (4, STOPPED, "one tern reaches that skiff shares no longer"),
+            (
+                5,
+                ABOVE,
+                "one tern reaches that skiff keeps only as above another",
+            ),
+            (6, BARE, "one tern reaches whose README skiff doesn't hold"),
         ] {
             assert_eq!(
                 beside_asked((&mut lines, &mut far_writing), ask, quest).await,
@@ -31345,7 +31460,7 @@ mod tests {
         }
         // One tern was given is answered as its node answers any, by
         // its record alone where it keeps its documents home.
-        let answer = beside_asked((&mut lines, &mut far_writing), 4, GIVEN).await;
+        let answer = beside_asked((&mut lines, &mut far_writing), 7, GIVEN).await;
         assert!(matches!(answer, Some(Ok(Response::Hypha(_)))), "{answer:?}");
         assert_eq!(
             asks.recv().await,
