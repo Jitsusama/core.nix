@@ -18442,6 +18442,9 @@ mod tests {
     // worker's tests write into their stand-in as well.
     pub(super) const P4242: u32 = crate::stand_in::pid(4242).cast_unsigned();
     pub(super) const P4343: u32 = crate::stand_in::pid(4343).cast_unsigned();
+    pub(super) const P4444: u32 = crate::stand_in::pid(4444).cast_unsigned();
+    pub(super) const P4646: u32 = crate::stand_in::pid(4646).cast_unsigned();
+    pub(super) const P4747: u32 = crate::stand_in::pid(4747).cast_unsigned();
     pub(super) const P5151: u32 = crate::stand_in::pid(5151).cast_unsigned();
     pub(super) const P5252: u32 = crate::stand_in::pid(5252).cast_unsigned();
     pub(super) const P5353: u32 = crate::stand_in::pid(5353).cast_unsigned();
@@ -22343,6 +22346,7 @@ esac
     /// traced only by its forebears, and that the host's node shuts its
     /// inspector, as a host's unit starts it.
     fn asks_below_spawner(socket: &Path, spawner: i32, host: i32) {
+        crate::stand_in::no_process_has(spawner);
         let procs = procs_of(socket);
         fs::write(
             procs.join(host.to_string()).join("cmdline"),
@@ -22413,6 +22417,7 @@ esac
     /// for each command it fences.
     fn fences_below(socket: &Path, pid: i32, parent: i32) {
         crate::stand_in::no_process_has(pid);
+        crate::stand_in::no_process_has(parent);
         let bwrap = procs_of(socket).join(pid.to_string());
         fs::create_dir_all(&bwrap).expect("its folder is made");
         fs::write(
@@ -22620,6 +22625,7 @@ esac
     /// logs beside `socket`, as a link in its `fd` folder in the stand-in
     /// for /proc.
     fn holds_log(socket: &Path, pid: i32, session: &str) {
+        crate::stand_in::no_process_has(pid);
         let log = socket
             .with_file_name("sessions")
             .join("--home-joel--")

@@ -574,7 +574,7 @@ pub(super) fn worker_within(dir: &Path, program: Option<u32>) -> Given {
     let procs = dir.join("proc");
     let client = procs.join(std::process::id().to_string());
     fs::create_dir_all(&client).expect("its folder is made");
-    let parent = program.unwrap_or(1);
+    let parent = program.map_or(1, crate::stand_in::stands_in);
     fs::write(
         client.join("status"),
         format!("Name:\tpi\nPPid:\t{parent}\n"),

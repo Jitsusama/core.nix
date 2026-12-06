@@ -45,6 +45,13 @@ pub fn no_process_has(pid: i32) {
     );
 }
 
+/// `pid` as a hold's record says its program, held to the pids
+/// [`pid`] makes as [`no_process_has`] holds one.
+pub fn stands_in(pid: u32) -> u32 {
+    no_process_has(pid.cast_signed());
+    pid
+}
+
 /// A process a test starts, in a process group of its own, which it and
 /// every process it started are killed with as this drops, a failed
 /// assert's unwinding included. One left running past a failed test kept

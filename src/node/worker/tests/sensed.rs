@@ -14,7 +14,7 @@ use super::super::super::Given;
 use super::super::super::tests::alone_with;
 use super::reads::started;
 use super::{Client, own_uid, said_starting, worker_within};
-use crate::node::tests::{P4242, P4343, P5151};
+use crate::node::tests::{P4242, P4343, P4444, P5151};
 use crate::store::memory::Memory;
 
 /// A change of a repository the node's table opens to every cell, and
@@ -62,6 +62,7 @@ pub(super) fn room(dir: &Path, program: Option<u32>, opens: bool) -> Given {
 /// session unfenced.
 fn runs_pi(dir: &Path, owner: (i32, u64), session: &str) {
     let (pid, ticks) = owner;
+    crate::stand_in::no_process_has(pid);
     let process = dir.join("proc").join(pid.to_string());
     std::fs::create_dir_all(process.join("fd")).expect("its folder is made");
     let group = "0::/user.slice/user-1000.slice/user@1000.service/agents.slice/\
@@ -598,7 +599,7 @@ pub(super) fn held_alone_as(dir: &Path, id: &str, pid: u32) {
         command: vec!["pi".to_owned()],
         folder: dir.to_owned(),
         holder: std::process::id(),
-        pid,
+        pid: crate::stand_in::stands_in(pid),
         parked: false,
         since: "2026-11-28T06:00:00Z".to_owned(),
         windows: Vec::new(),
@@ -629,7 +630,7 @@ async fn a_hold_refused_a_cells_tray_is_said_once_by_its_hold_and_not_its_words(
     store.start_here("01a1", anothers, true);
     let worker = dir.path().join("worker").join("socket");
     let given = room(dir.path(), None, true);
-    held_alone_as(dir.path(), "4ef05ed1", 4444);
+    held_alone_as(dir.path(), "4ef05ed1", P4444);
     let (stop, node) = alone_with(&store, &socket, given);
     tokio::task::spawn_blocking(move || {
         covered(&socket, 1);
