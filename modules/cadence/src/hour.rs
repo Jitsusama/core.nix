@@ -99,9 +99,11 @@ const CODE_HEALTH: &str = "code-health/hour.json";
 /// whether a machine is crowded beside one with room, and where its
 /// sessions run; each owner line whose prefix opens `hour:` names who a
 /// measure asked of one owner goes to (see `measures::laid`), split at
-/// its first `=` as the tick splits it, and a run given none lays by the
-/// lines the machine's settings keep. The line `nones=ADDRESS` names
-/// who reads a `None` here, which a finding's ask then says.
+/// its first `=` as the tick splits it. A look given none lays by the
+/// lines the machine's settings keep; a run that sends lays by those it
+/// is handed alone, as the timer's is handed each, and says when it was
+/// handed none while the settings keep some. The line `nones=ADDRESS`
+/// names who reads a `None` here, which a finding's ask then says.
 pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
     let mut to = None;
     let mut checkouts = Vec::new();
@@ -175,19 +177,48 @@ fn is_stream(stream: &str, dev: u64, ino: u64) -> bool {
 /// asks. Kept lines that can't be read are said, and the look lays by
 /// none. A run that sends is the timer's, which is handed every line
 /// its settings hold: given none, its machine names no owner, and a
-/// file left by settings since changed mustn't name one for it.
+/// file left by settings since changed mustn't name one for it. One
+/// sent by hand is handed none unless they are typed, and asked each
+/// measure's own owner with nothing said, so a run that sends by none
+/// while the settings keep some says so.
 fn owning_here(given: &[(String, String)], home: &Path, look: bool) -> Vec<(String, String)> {
-    if !given.is_empty() || !look {
+    if !given.is_empty() {
         return given.to_vec();
     }
     let config = config_home(home, std::env::var_os("XDG_CONFIG_HOME"));
     let file = config.join(measures::OWNER_LINES);
-    measures::owner_lines(&file).unwrap_or_else(|err| {
+    let kept = measures::owner_lines(&file);
+    if look {
+        return kept.unwrap_or_else(|err| {
+            eprintln!(
+                "cadence: the owner lines in {} couldn't be read, so this look lays by none: \
+                 {err}",
+                file.display()
+            );
+            Vec::new()
+        });
+    }
+    // Lines that can't be read aren't laid by here either way, so they
+    // count as none kept.
+    let kept = kept.as_ref().map_or(0, Vec::len);
+    if kept > 0 {
         eprintln!(
-            "cadence: the owner lines in {} couldn't be read, so this look lays by none: {err}",
+            "cadence: this hour sends and was handed no owner line, so it lays by none and \
+             asks each measure's own owner, though {} keeps {kept}: the timer's hour is \
+             handed each as an `--owner`, as one sent by hand must be to ask whom it asks",
             file.display()
         );
-        Vec::new()
+    }
+    Vec::new()
+}
+
+/// Who reads a `None` on this machine by the owner lines `owning`, and
+/// none where their line for it names what reads as no session's
+/// address, which the journal is told.
+fn nones_here(owning: &[(String, String)]) -> Option<&str> {
+    nones_reader(owning).unwrap_or_else(|said| {
+        eprintln!("cadence: {said}");
+        None
     })
 }
 
@@ -338,7 +369,7 @@ fn hour(
     let before = ledger.clone();
     hear_and_judge(&mesh, &mut ledger, now, named.as_ref());
     let date = today(now);
-    let nones = nones_reader(owning);
+    let nones = nones_here(owning);
     let told = file_asking(&mut ledger, &measures, &date, now, owners, nones);
     tell_shown(&ledger, now, &mut card);
     // A question, so the line wakes its owner and wants an answer. Its
@@ -1279,15 +1310,26 @@ fn quest_folders() -> Option<Vec<PathBuf>> {
 /// what each machine keeps of its sessions beside it, with when the
 /// latest of those was written, since a room attaching writes only its
 /// own; none where the store can't be read, so it doesn't read as no
-/// quests.
+/// quests. What of a quest couldn't be read is said here, once an hour,
+/// and by no other reader of the store: a README, which leaves its quest
+/// out, and each machine's file left out of one.
 fn quests() -> Option<Vec<measures::Quest>> {
     Some(
         quest_folders()?
             .iter()
             .filter_map(|folder| {
-                let mut quest = measures::quest(&crate::record::readme(folder)?)?;
-                let files = crate::record::files(folder);
-                quest.written = files.iter().filter_map(|file| written(file)).max();
+                let record = match crate::record::read(folder) {
+                    Ok(record) => record?,
+                    Err(why) => {
+                        eprintln!("cadence: {why}");
+                        return None;
+                    }
+                };
+                for left in &record.left {
+                    eprintln!("cadence: {left}");
+                }
+                let mut quest = measures::quest(&record.readme)?;
+                quest.written = record.written;
                 Some(quest)
             })
             .collect(),

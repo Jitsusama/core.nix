@@ -491,7 +491,11 @@ fn launcher(since: &str, until: &str) -> BTreeMap<String, f64> {
             "--grep=launcher: ",
         ],
     );
-    speed::launcher(&shell.unwrap_or_default())
+    let shell = shell.unwrap_or_default();
+    if let Some(said) = speed::none_read(&shell) {
+        eprintln!("cadence: {said}");
+    }
+    speed::launcher(&shell)
 }
 
 /// Puts the figures of what a change waits on before it merges into

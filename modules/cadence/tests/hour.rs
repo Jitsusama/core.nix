@@ -17,7 +17,9 @@ use std::process::{Command, Output};
 const MISS: &str = r#"{"at": "2026-11-14T11:15:00-05:00", "words": "the notice stayed up", "what": "the backup notice stayed up after later runs succeeded", "owner": "88LQC0", "check": "world #2450001"}"#;
 
 /// `cadence hour` with `args` over the account in `folder`, with nothing it
-/// reads by command able to run, so only the files there count.
+/// reads by command able to run, so only the files there count: an hour
+/// given a realm reads the spend watch's files in the runtime folder,
+/// which were the real machine's while that folder was left as it came.
 fn hour(folder: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_cadence"))
         .arg("hour")
@@ -26,6 +28,7 @@ fn hour(folder: &Path, args: &[&str]) -> Output {
         .env("XDG_STATE_HOME", folder.join("state"))
         .env("XDG_DATA_HOME", folder.join("data"))
         .env("XDG_CONFIG_HOME", folder.join("config"))
+        .env("XDG_RUNTIME_DIR", folder.join("run"))
         .env("PATH", "")
         .output()
         .expect("cadence runs")
@@ -1090,6 +1093,15 @@ fn apps_hour(account: &Path) {
     .expect("his apps' hour");
 }
 
+/// Whom the `ledger` owes the finding `key` to, where it holds one.
+fn owed(ledger: &str, key: &str) -> Option<String> {
+    ledger
+        .lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .find(|entry| entry["key"] == key)
+        .and_then(|entry| entry["owner"].as_str().map(str::to_owned))
+}
+
 /// A quest whose README is there and can't be read is said, since the
 /// hour otherwise passes it over as no quest at all; a folder with no
 /// README, and a file lying in the store, are no quests and say nothing.
@@ -1136,6 +1148,17 @@ fn only_a_look_by_hand_reads_the_owner_lines_the_settings_keep() {
         ran.status.success() && !said.contains("KEPT") && !ledger.contains("KEPT"),
         "a run that sends, handed no owner line, laid by the file its settings keep: \
          {said}\n{ledger}"
+    );
+    assert_eq!(
+        owed(&ledger, "hour:apps:launcher open ms p99").as_deref(),
+        Some("XY9H5C"),
+        "the figure the kept line names wasn't filed to its writer's owner, so nothing \
+         here shows it was there to be laid: {ledger}"
+    );
+    assert!(
+        said.contains("was handed no owner line, so it lays by none")
+            && said.contains("owners.txt keeps 1:"),
+        "a run that sends by no owner line, while the settings keep one, didn't say so: {said}"
     );
     fs::remove_file(config.join("owners.txt")).expect("the kept lines gone");
     fs::create_dir(config.join("owners.txt")).expect("a folder where the lines were");
@@ -1202,17 +1225,10 @@ fn a_measure_is_owed_to_whom_the_owner_line_for_the_hour_names() {
     );
     let ledger = fs::read_to_string(account.path().join("state/cadence/findings.jsonl"))
         .expect("the ledger");
-    let owed = |key: &str| {
-        ledger
-            .lines()
-            .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
-            .find(|entry| entry["key"] == key)
-            .and_then(|entry| entry["owner"].as_str().map(str::to_owned))
-    };
     assert_eq!(
         (
-            owed("hour:apps:launcher open ms p99").as_deref(),
-            owed("hour:apps:call fps p10").as_deref()
+            owed(&ledger, "hour:apps:launcher open ms p99").as_deref(),
+            owed(&ledger, "hour:apps:call fps p10").as_deref()
         ),
         (Some("0AC8C136"), Some("5193FV")),
         "a measure wasn't owed to whom its owner line names, or one no line for the \
