@@ -669,7 +669,8 @@ impl Places {
     /// machine's name: every name with marks under `given` that a
     /// room would keep ([`sibling_name`]), and each mark there that
     /// names a quest. Marks that can't be looked at name none, as
-    /// the share reads them.
+    /// the share reads them, and a machine with none isn't named: a
+    /// quest taken back leaves the machine's folder standing.
     fn given_each(&self, worker: &str) -> BTreeMap<String, BTreeSet<String>> {
         let named = |folder: PathBuf| -> Vec<String> {
             let entries = fs::read_dir(folder).into_iter().flatten().flatten();
@@ -682,9 +683,10 @@ impl Places {
         machines
             .map(|name| {
                 let quests = named(self.given_to(&name)).into_iter();
-                let quests = quests.filter(|id| is_quest(id)).collect();
+                let quests: BTreeSet<String> = quests.filter(|id| is_quest(id)).collect();
                 (name, quests)
             })
+            .filter(|(_, quests)| !quests.is_empty())
             .collect()
     }
 
