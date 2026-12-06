@@ -923,7 +923,7 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
                 continue;
             }
             Gated::Unsent => {
-                after_unsent(&root, &candidate, &log, &run, &mut splitting);
+                after_unsent(&root, &git, &candidate, &log, &run, &mut splitting);
                 continue;
             }
         }
@@ -1134,10 +1134,18 @@ fn cut_on_main(
 /// `log`, went to no builder: the run ends, and the train stays in its
 /// ride rather than waiting for a ready, since a rider is told it needn't
 /// ask again.
-fn after_unsent(root: &Path, candidate: &str, log: &Path, run: &Run, splitting: &mut Splitting) {
+/// The ref that said the run is taken back through `git`, unless the
+/// train holds the right of way.
+fn after_unsent(
+    root: &Path,
+    git: &dyn Fn(&[&str]) -> Result<String, String>,
+    candidate: &str,
+    log: &Path,
+    run: &Run,
+    splitting: &mut Splitting,
+) {
     right_of_way::run_ends(root);
-    let checkout = checkout_in(root);
-    unsays(root, &|arguments| run_git(&checkout, arguments));
+    unsays(root, git);
     let now = crate::state::now();
     if unsent(root, candidate, log, run, splitting, now) {
         std::thread::sleep(UNTAKEN_PAUSE);

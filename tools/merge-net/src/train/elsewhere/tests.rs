@@ -9,15 +9,16 @@ use std::time::Duration;
 
 use super::super::tests::{aboard, based, change, git_in, merging, root};
 use super::super::{
-    FETCH_WITHIN, OnMain, STOPPED, Splitting, Turn, UNTAKEN_FOR, UNTAKEN_PAUSE, Unsaid, begin_by,
-    checkout_in, cut_for_a_run, cut_on_main, fell, folder, ride_out, rider_at, run_git_within,
-    unsays, way, way_by, within,
+    FETCH_WITHIN, OnMain, STOPPED, Splitting, Turn, UNTAKEN_FOR, UNTAKEN_PAUSE, Unsaid,
+    after_unsent, begin_by, checkout_in, cut_for_a_run, cut_on_main, fell, folder, ride_out,
+    rider_at, run_git_within, way, way_by, within,
 };
 use super::*;
 
 mod fall;
 mod kept;
 mod out;
+mod untaken;
 
 /// A stand-in remote holding main, the state folder of a train whose
 /// checkout is a clone of it, and main's head.
@@ -719,18 +720,17 @@ fn a_way_out_asks_the_remote_once_and_a_rides_beginning_reads_what_is_up() {
 }
 
 // The ref goes up before the cut, so it is up before anything says
-// a run follows. Where the cut merges no rider none does, and after
-// a candidate no builder took the run it said has ended: the ref
+// a run follows. Where the cut merges no rider none does: the ref
 // then said a run to every other checkout that this one's own state
 // folder knew nothing of, until a later run replaced it or the ride
 // ended. So it is taken back there. Not where the train holds the
 // right of way, which it was given after a miss to keep main still
 // for its next run: the ref stays up with it, as after the miss.
+// And a search for a red stands as it stood: no run ended.
 #[test]
 fn a_ref_no_run_follows_is_taken_back_unless_the_train_holds_the_right_of_way() {
     for held in [false, true] {
         let (remote, state, _) = riders_room(&format!("elsewhere-no-run-{held}"));
-        let main = git_in(&remote, &["rev-parse", "main"]).unwrap();
         if held {
             way(&state, &Ended::Moved);
         }
@@ -738,13 +738,13 @@ fn a_ref_no_run_follows_is_taken_back_unless_the_train_holds_the_right_of_way() 
         let (now, pause) = (|| clock.get(), |_: Duration| ());
         let mut unsaid = Unsaid::by(&now, &pause);
         let takes = asking(&state, &asked, |_| false);
-        let cut = cut_for_a_run(
-            &state,
-            &takes,
-            &turn_of(&[]),
-            &mut unsaid,
-            &mut Splitting::default(),
-        );
+        let searching = || {
+            let mut splitting = Splitting::default();
+            let _ = splitting.red(&["a".repeat(40), "b".repeat(40)]);
+            splitting
+        };
+        let mut splitting = searching();
+        let cut = cut_for_a_run(&state, &takes, &turn_of(&[]), &mut unsaid, &mut splitting);
         let (up, stands) = (names_up(&remote), usize::from(held));
         assert!(
             matches!(cut, Ok(None)) && up.len() == stands && names_kept(&state) == up,
@@ -754,17 +754,9 @@ fn a_ref_no_run_follows_is_taken_back_unless_the_train_holds_the_right_of_way() 
             if held { "was taken back" } else { "stayed up" },
             names_kept(&state)
         );
-        // After a candidate no builder took, the same.
-        let put = put_up(&state, &takes, &main, NOW);
-        unsays(&state, &takes);
-        let up = names_up(&remote);
         assert!(
-            put.is_ok() && up.len() == stands && names_kept(&state) == up,
-            "after a run that ended with its candidate untaken, the right of way {}, its \
-             ref {}: up {up:?}, kept {:?}",
-            if held { "held" } else { "not held" },
-            if held { "was taken back" } else { "stayed up" },
-            names_kept(&state)
+            splitting == searching(),
+            "a cut that merged no rider changed the search it was given: {splitting:?}"
         );
         for folder in [&remote, &state] {
             fs::remove_dir_all(folder).unwrap();

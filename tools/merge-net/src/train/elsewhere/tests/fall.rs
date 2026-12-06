@@ -44,6 +44,11 @@ fn the_fall_takes_each_rider_the_turn_knew_through_the_git_given_and_starts_afre
             matches!(cut, Ok(None)),
             "a train that couldn't say it runs cut all the same, {after} s on: {cut:?}"
         );
+        assert!(
+            after > 0 || !splitting.clear(),
+            "a try that failed before the wait was over started the search afresh, which \
+             forgets the rider that fell alone: {splitting:?}"
+        );
     }
     let aboard_now = [&head, &other, &unknown].map(|rider| rider_at(&state, rider).is_some());
     let whys = [&head, &other].map(|rider| fell(&state, rider).unwrap_or_default());

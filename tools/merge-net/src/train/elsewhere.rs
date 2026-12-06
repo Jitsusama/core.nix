@@ -29,11 +29,13 @@
 //!
 //! Each name is kept in `runs-up` in the train's folder before it is
 //! pushed. A train that was killed leaves its ref up, and the next
-//! ride there takes back every name kept. A push stopped at its
-//! bound may still be taken, so its name stays kept until a later
-//! listing lacks it; one git itself failed never went up, and its
-//! name is let go. A `runs-up` that can't be read is never written
-//! over: nothing is put up or taken back until it reads.
+//! ride there takes back every name kept. A push that failed may
+//! still have been taken, its answer lost, so only a listing that
+//! lacks a name lets it go: the one that follows the push where git
+//! itself failed it, and a later one where it was stopped at its
+//! bound, as that push may yet be taken. A `runs-up` that can't be
+//! read is never written over: nothing is put up or taken back
+//! until it reads.
 //!
 //! Reading the refs, and holding one to its age by its name, is
 //! `ready`'s, in a change of its own: until then a ref holds nothing.
@@ -104,8 +106,8 @@ fn kept(root: &Path) -> Result<Vec<String>, String> {
 
 /// Whether a push that failed as `why` says was stopped at its
 /// bound. One so stopped may have reached the remote, and may be
-/// taken after a listing that lacks it; one git itself failed was
-/// not taken.
+/// taken after a listing that lacks it; one git itself failed is
+/// taken or not by the time the listing after it answers.
 fn stopped(why: &str) -> bool {
     why.ends_with(super::STOPPED)
 }
@@ -183,41 +185,49 @@ pub(super) fn put_up(root: &Path, git: Git, base: &str, now: u64) -> Result<Stri
     // at its bound may have been taken. So what is up is read: a ref
     // of this run's there is up, the names before it still there are
     // taken away with one more push, and those gone are forgotten.
-    let up = match up(git) {
-        Ok(up) => up,
-        Err(unread) => {
-            // Unread, a stopped push's name stays kept with those
-            // before it; one git failed is let go, or each try
-            // would add a name for a ref that was never up.
-            if !stopped(&why) {
-                let _ = keep(root, &before);
-            }
-            let (why, unread) = (one_line(&why), one_line(&unread));
-            return Err(format!("{why}; nor could what is up be read: {unread}"));
-        }
+    // Unread, nothing says a ref is absent, whatever failed the
+    // push: the name stays kept with those before it, a name a try
+    // until a listing answers and sheds them.
+    let unread = |why: &str, unread: &str| {
+        let (why, unread) = (one_line(why), one_line(unread));
+        format!("{why}; nor could what is up be read: {unread}")
+    };
+    let seen = match up(git) {
+        Ok(seen) => seen,
+        Err(why_not) => return Err(unread(&why, &why_not)),
     };
     let mut held: Vec<String> = before
         .iter()
-        .filter(|old| up.contains(old))
+        .filter(|old| seen.contains(old))
         .cloned()
         .collect();
     // Whether the new name is, or may yet be, up.
-    let (pushed, named) = if up.contains(&name) {
+    let (pushed, named) = if seen.contains(&name) {
         (Ok(()), true)
     } else if held.len() == before.len() {
         let may = stopped(&why);
         (Err(why), may)
-    } else {
-        match push(git, Some(&puts), &held) {
-            Ok(()) => {
-                held.clear();
-                (Ok(()), true)
+    } else if let Err(again) = push(git, Some(&puts), &held) {
+        // This push too may have been taken, its answer lost, so
+        // what is up is read once more before its name is let go.
+        let after = match up(git) {
+            Ok(after) => after,
+            Err(why_not) => {
+                held.push(name);
+                let _ = keep(root, &held);
+                return Err(unread(&again, &why_not));
             }
-            Err(again) => {
-                let may = stopped(&why) || stopped(&again);
-                (Err(again), may)
-            }
+        };
+        held.retain(|old| after.contains(old));
+        if after.contains(&name) {
+            (Ok(()), true)
+        } else {
+            let may = stopped(&why) || stopped(&again);
+            (Err(again), may)
         }
+    } else {
+        held.clear();
+        (Ok(()), true)
     };
     if named {
         held.push(name.clone());

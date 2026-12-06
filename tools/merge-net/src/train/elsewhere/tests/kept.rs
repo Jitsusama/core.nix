@@ -3,12 +3,15 @@
 use super::*;
 
 // The names kept are the only word of which refs are this train's
-// to take back. A file that can't be read, as one torn by a full
-// disk, was taken as empty and then written over with the new name
-// alone: every ref it named stood on the remote from then on with
-// nothing to take it back. So a file that is there and can't be
-// read is left as it is for someone to mend, nothing is put up
-// while it can't be, and the train's log is told which file.
+// to take back. A file the system won't give back as text, as one
+// whose bytes are none or whose folder lost its leave, was taken as
+// empty and then written over with the new name alone: every ref
+// it named stood on the remote from then on with nothing to take it
+// back. So a file that is there and can't be read is left as it is
+// for someone to mend, nothing is put up while it can't be, and
+// the train's log is told which file. The train's own writes can't
+// tear it, as each is whole or not at all, and a line that reads
+// and is no name stays nobody's, as before.
 #[test]
 fn a_file_of_kept_names_that_cant_be_read_is_left_as_it_is_and_nothing_is_put_up() {
     let (remote, state, main) = room("elsewhere-unread-kept");
@@ -43,11 +46,13 @@ fn a_file_of_kept_names_that_cant_be_read_is_left_as_it_is_and_nothing_is_put_up
 // its bound may have reached the remote, and may be taken after the
 // listing that follows it answers: forgotten, its ref is one no
 // file names and no ride takes back, so its name is kept. One git
-// itself failed never went up, so its name is let go, or each try
-// would add a name for a ref that was never there. And a remote
-// that lists its refs and refuses the push by its own words is the
-// one a train can never cut beside, which its line says, so one
-// reading of the log tells that apart from a link that stalls.
+// itself failed is let go once that listing lacks it. With the
+// listing unread nothing says the ref is absent, so the name stays
+// kept whatever failed the push: a name a try, until a listing
+// answers and sheds them. And a remote that lists its refs and
+// refuses the push by its own words is the one a train can never
+// cut beside, which its line says, so one reading of the log tells
+// that apart from a link that stalls.
 #[test]
 fn a_name_is_kept_where_its_push_may_have_been_taken_and_let_go_where_it_wasnt() {
     for (stopped, lists) in [(true, true), (false, true), (true, false), (false, false)] {
@@ -67,8 +72,8 @@ fn a_name_is_kept_where_its_push_may_have_been_taken_and_let_go_where_it_wasnt()
         // up, so with no listing each try adds one.
         let wanted: &[u64] = match (stopped, lists) {
             (true, true) => &[100, 300],
-            (true, false) => &[100, 200, 300],
-            (false, _) => &[100],
+            (_, false) => &[100, 200, 300],
+            (false, true) => &[100],
         };
         assert!(
             whens == wanted && names_up(&remote) == [before.clone()],
@@ -110,9 +115,10 @@ fn a_name_is_kept_where_its_push_may_have_been_taken_and_let_go_where_it_wasnt()
 // a kept ref away by hand, as the log's own command does: the push
 // is refused, the listing lacks the kept name, so one more push is
 // sent without it, and that is refused too. The train then cuts
-// nothing, and keeps no name, as neither push was stopped: kept, a
-// name that never went up would send two pushes a try from then
-// on, where a plain refusal sends one.
+// nothing, and keeps no name, as neither push was stopped and the
+// listing read after the second lacks it: kept, a name that never
+// went up would send two pushes a try from then on, where a plain
+// refusal sends one.
 #[test]
 fn a_second_push_the_remote_refuses_cuts_nothing_and_keeps_no_name() {
     let (remote, state, main) = room("elsewhere-refused-twice");
@@ -122,6 +128,8 @@ fn a_second_push_the_remote_refuses_cuts_nothing_and_keeps_no_name() {
     git_in(&remote, &["update-ref", "-d", &gone]).unwrap();
     let refuses = asking_as(&state, &asked, |arguments| arguments[0] == "push", DENIED);
     for (try_, pushes) in [("first", 2), ("second", 1)] {
+        // Each push that fails is followed by a listing.
+        let lists = pushes;
         asked.borrow_mut().clear();
         let cut = cut_on_main(&state, &refuses, &[], NOW);
         let asks = asked.borrow();
@@ -129,10 +137,10 @@ fn a_second_push_the_remote_refuses_cuts_nothing_and_keeps_no_name() {
         let said = |why: &str| why.contains(DENIED) && why.contains("can never cut");
         assert!(
             matches!(&cut, Ok(OnMain::Unsaid(why)) if said(why))
-                && (count("checkout"), count("push"), count("ls-remote")) == (0, pushes, 1),
+                && (count("checkout"), count("push"), count("ls-remote")) == (0, pushes, lists),
             "on its {try_} try, a train whose pushes the remote refused, a kept name gone, \
-             cut a candidate, or didn't say the refusal, or didn't ask {pushes} pushes and \
-             one listing: {cut:?}, {asks:?}"
+             cut a candidate, or didn't say the refusal, or didn't ask {pushes} pushes, a \
+             listing after each: {cut:?}, {asks:?}"
         );
         assert!(
             names_kept(&state).is_empty() && names_up(&remote).is_empty(),
@@ -177,6 +185,80 @@ fn a_stopped_push_keeps_its_name_though_the_other_push_of_its_put_is_refused() {
              give the second's words, or wasn't two pushes, or its name isn't the one kept: \
              {put:?}, {} pushes, kept the runs begun at {whens:?}",
             pushes.get()
+        );
+        for folder in [&remote, &state] {
+            fs::remove_dir_all(folder).unwrap();
+        }
+    }
+}
+
+/// What git says where the link drops before the remote's answer.
+const HUNG_UP: &str = "fatal: the remote end hung up unexpectedly";
+
+// A push git itself failed isn't thereby one the remote never took:
+// a link that drops once the remote has the push loses its answer,
+// and git fails with words of its own, not the bound's. The listing
+// that follows fails on the same link as likely as not. Let go
+// there, the name left a ref up that no file named and no ride took
+// back. So only a listing that lacks it lets a name go: unread, it
+// stays kept, and after a second push fails what is up is read once
+// more, where a ref found up is this run's, said and kept. Here a
+// train keeps two names, one up and one gone, so the first push is
+// followed by a second wherever the first listing answers; the
+// names kept after are those no listing lacked.
+#[test]
+fn a_push_taken_whose_answer_was_lost_keeps_its_name_until_a_listing_lacks_it() {
+    for (taken, unread) in [(1, 1), (2, 0), (2, 2)] {
+        let (remote, state, main) = room(&format!("elsewhere-lost-{taken}-{unread}"));
+        let asked = RefCell::new(Vec::new());
+        let takes = asking(&state, &asked, |_| false);
+        let first = put_up(&state, &takes, &main, 100).unwrap();
+        let gone = format!("{RUNS}50-0000beef");
+        fs::write(folder(&state).join("runs-up"), format!("{first}\n{gone}\n")).unwrap();
+        let (pushes, lists, checkout) = (Cell::new(0), Cell::new(0), checkout_in(&state));
+        let git = |arguments: &[&str]| {
+            let (count, awry) = match arguments[0] {
+                "push" => (&pushes, taken),
+                "ls-remote" => (&lists, unread),
+                _ => return git_in(&checkout, arguments),
+            };
+            count.set(count.get() + 1);
+            match (arguments[0], count.get() == awry) {
+                ("ls-remote", false) => return git_in(&checkout, arguments),
+                ("push", true) => drop(git_in(&checkout, arguments).unwrap()),
+                _ => {}
+            }
+            Err(format!("git {}: {HUNG_UP}", arguments[0]))
+        };
+        let put = put_up(&state, &git, &main, 200);
+        let (up, names) = (names_up(&remote), names_kept(&state));
+        let whens: Vec<_> = up.iter().filter_map(|name| began(name)).collect();
+        // Unread, the first listing lets no name go; answered, it
+        // lacks the one gone, and the second lacks the first, which
+        // the push that put this run's up took away.
+        let wanted = match (taken, unread) {
+            (1, _) => vec![first, gone],
+            (_, 0) => Vec::new(),
+            _ => vec![first],
+        };
+        let wanted: Vec<_> = wanted.into_iter().chain(up.clone()).collect();
+        assert!(
+            whens == [200] && names == wanted,
+            "a push the remote took, number {taken} of its put, its answer lost and listing \
+             {unread} unread, left a ref up that no kept name tells of, or kept other names \
+             than those no listing lacked: up {up:?}, kept {names:?}, {put:?}"
+        );
+        assert!(
+            put.is_ok() == (unread == 0),
+            "a ref a listing showed up after its push failed wasn't said as up, or one no \
+             listing showed was: {put:?}"
+        );
+        let said = follow(&state, &Ended::Otherwise, &takes);
+        assert!(
+            said.is_none() && names_up(&remote).is_empty() && names_kept(&state).is_empty(),
+            "the next way out of a run didn't take that ref back: {said:?}, up {:?}, kept {:?}",
+            names_up(&remote),
+            names_kept(&state)
         );
         for folder in [&remote, &state] {
             fs::remove_dir_all(folder).unwrap();
