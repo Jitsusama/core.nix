@@ -4940,6 +4940,42 @@ impl<S: Store> End<S> {
         }
     }
 
+    /// How a take of a build of `kind`, numbered `ask`, is refused an
+    /// end weighed as a worker is, or nothing where it isn't refused
+    /// here: a build of mycelium from a sibling room the key its link
+    /// came in by proved ([`Self::hears_a_keyed_sibling`]), which is
+    /// judged as it's handed to this machine's node
+    /// ([`Self::take_build`]), which takes it by its own key and
+    /// floor. A sibling room no key proved is told so, since its link
+    /// may be let in by a key another time; one a key proved asked a
+    /// harness, which no room passes on ([`crate::take::passed`]); and
+    /// any other is refused as all else it asks is
+    /// ([`Self::refused`]).
+    fn build_refused(&self, ask: u64, kind: crate::take::Kind) -> Option<Refused> {
+        if kind == crate::take::Kind::Mycelium && self.hears_a_keyed_sibling() {
+            return None;
+        }
+        if self.worker || !self.homed.keeps_few() {
+            return Some(self.refused(ask, "takes no build for"));
+        }
+        let (here, room) = (&self.here, &self.other);
+        let why = if self.proven {
+            format!(
+                "{here} takes no harness for {room}, a room beside it: a room passes on only \
+                 a build of mycelium it proved"
+            )
+        } else {
+            format!(
+                "{here} takes no build for {room}: no key this link came in by proved it is \
+                 {room}"
+            )
+        };
+        Some(Refused::Answered(Box::new(Frame::Started {
+            ask,
+            reply: Err(why),
+        })))
+    }
+
     /// How a start numbered `ask` is refused an end weighed as a worker
     /// is: a sibling room nothing proved is told that, since its link
     /// may be let in by a key, or dialled from here, another time, and
@@ -4981,7 +5017,7 @@ impl<S: Store> End<S> {
             Frame::Start { ask, .. } => Some(self.start_refused(*ask)),
             Frame::Steer { ask, .. } => Some(self.refused(*ask, "takes no steers from")),
             Frame::Update { ask } => Some(self.refused(*ask, "updates nothing for")),
-            Frame::Take { ask, .. } => Some(self.refused(*ask, "takes no build for")),
+            Frame::Take { ask, kind, .. } => self.build_refused(*ask, *kind),
             Frame::Carry { ask, .. } => Some(self.refused(*ask, "carries nothing for")),
             Frame::End { ask, by, .. } => self.end_refused(*ask, by),
             // A worker's ask for a quest is judged as it's answered
@@ -6511,6 +6547,17 @@ impl<S: Store> End<S> {
     /// they change where they spoke against it ([`reached::Unheld`]).
     const fn hears_a_proven_sibling(&self) -> bool {
         !self.worker && self.homed.keeps_few() && self.proved()
+    }
+
+    /// Whether the other end is a sibling room the key its link came
+    /// in by proved ([`Self::proven`]): what a build of mycelium is
+    /// taken from ([`Self::build_refused`]). A take has a new build
+    /// run here, so it goes by the key alone and not by this node's
+    /// dial of a line of its SSH file, which proves a place and no
+    /// name ([`Self::hears_a_proven_sibling`]); a take crosses only
+    /// from the end that dialled, so no end sends one that way.
+    const fn hears_a_keyed_sibling(&self) -> bool {
+        self.proven && self.hears_a_proven_sibling()
     }
 
     /// Whether a start the other end asks goes whole to this machine's

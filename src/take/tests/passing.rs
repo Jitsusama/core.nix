@@ -5,6 +5,7 @@ use std::sync::Mutex;
 
 use tokio::sync::{mpsc, watch};
 
+use super::passed::{Here, Unasked, Unread};
 use super::proving::restarted_on;
 use super::started::Started;
 use super::*;
@@ -37,9 +38,14 @@ fn whom(
     maker: Result<Option<String>, String>,
     (others, reached): (&[Machine], &[&str]),
 ) -> Result<Vec<String>, String> {
-    // Nothing passes a build on yet.
-    let _ = (take, declared, maker, others, reached);
-    Ok(Vec::new())
+    let here = Here {
+        name: "skiff",
+        declared: Ok(declared),
+        maker,
+        built_for: (facts::SYSTEM, std::env::consts::ARCH),
+    };
+    let reached: Vec<String> = reached.iter().map(|&name| name.to_owned()).collect();
+    passed::whom(take, &here, others, &reached)
 }
 
 /// As [`whom`] answers, for a skiff nothing made that can't read what
@@ -48,25 +54,29 @@ fn whom_unread(
     take: &Take,
     (others, reached): (&[Machine], &[&str]),
 ) -> Result<Vec<String>, String> {
-    // Nothing passes a build on yet.
-    let _ = (take, others, reached);
-    Ok(Vec::new())
+    let here = Here {
+        name: "skiff",
+        declared: Err(Unread),
+        maker: Ok(None),
+        built_for: (facts::SYSTEM, std::env::consts::ARCH),
+    };
+    let reached: Vec<String> = reached.iter().map(|&name| name.to_owned()).collect();
+    passed::whom(take, &here, others, &reached)
 }
 
 /// Why the mark beside the link in `links` holds a proved build to its
 /// room, if one stands there.
 fn alone(links: &Path) -> Option<String> {
-    // Nothing reads a mark yet.
-    let _ = links;
-    None
+    passed::alone(links)
 }
 
 /// The take `given`'s node was told its own health proved, if it was
 /// told one.
 async fn told(given: &Given) -> Option<Take> {
-    // Nothing tells a node of its proof yet.
-    let _ = given;
-    None
+    // Asked once and not waited on: a node told nothing hears nothing.
+    tokio::time::timeout(Duration::ZERO, given.proved.told())
+        .await
+        .ok()
 }
 
 /// Passes `take` on as a node does once it is told of its proof: to
@@ -81,31 +91,38 @@ async fn passes(
     whom: impl FnMut() -> Result<Vec<String>, String>,
     asked: mpsc::UnboundedSender<String>,
 ) {
-    // Nothing passes a build on yet.
-    let _ = (take, moved, whom, asked);
+    let ask = move |room: String| {
+        let asked = asked.clone();
+        async move {
+            let (uncrossed, unlinked) = (room == "osprey", room == "finch");
+            let _ = asked.send(room);
+            if unlinked {
+                return Err(Unasked(UNLINKED.to_owned()));
+            }
+            if uncrossed {
+                return Ok(Err(UNCROSSED.to_owned()));
+            }
+            Ok(Ok(Response::Taken(json!({"ended": RESTARTING}))))
+        }
+    };
+    passed::on(&take, moved, whom, ask).await;
 }
 
 /// The line a node says as `room` answers `take`, passed on to it, with
 /// `reply`.
 fn said_as_ended(room: &str, take: &Take, reply: &Reply) -> String {
-    // Nothing says how a take passed on ended yet.
-    let _ = (room, take, reply);
-    String::new()
+    passed::ended(room, take, reply)
 }
 
 /// The line a node says as it asks `room` to take `take`.
 fn said_as_asked(room: &str, take: &Take) -> String {
-    // Nothing says an ask yet: the room's name as it stands.
-    let _ = take;
-    room.to_owned()
+    passed::passing(room, take)
 }
 
 /// The line a node says where its ask of `room` to take `take` never
 /// left this node, and `why`.
 fn said_as_never_left(room: &str, take: &Take, why: &str) -> String {
-    // Nothing says an ask that never left yet: its words as they stand.
-    let _ = take;
-    format!("{room}: {why}")
+    passed::never_left_for(room, take, why)
 }
 
 /// A machine named `name` that declares itself a worker, as a room does.

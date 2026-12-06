@@ -211,6 +211,7 @@ fn stood() -> Stood {
         }),
         busy: Arc::default(),
         taking: taking_already(),
+        proved: passed::Proved::default(),
     };
     Stood {
         dir,

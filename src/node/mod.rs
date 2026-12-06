@@ -425,6 +425,8 @@ async fn take_clients<S: Store>(
     // A build on trial is timed from here, as the read before may take
     // minutes on a busy node ([`crate::take::started::prove`]).
     shared.builds.taking.notify_one();
+    // A build this run of the node proves is passed on from here.
+    tokio::spawn(pass_on(shared.clone()));
     loop {
         let failed = tokio::select! {
             accepted = socket.accept() => match accepted {
@@ -451,6 +453,26 @@ async fn take_clients<S: Store>(
         said!("a {taken} couldn't be taken, so the node rests before taking more: {error}");
         tokio::time::sleep(ACCEPT_REST).await;
     }
+}
+
+/// Passes the build this node's own health proved on to the rooms
+/// beside this machine, once its trial ends: each is asked to take it
+/// as a person's take asks it ([`Shared::asks_take`]), and which rooms,
+/// how often each and for how long is [`crate::take::passed`]'s to
+/// say. A node that started on no build on trial is told of none, and
+/// waits here for as long as it runs.
+async fn pass_on<S: Store>(shared: Shared<S>) {
+    let take = shared.builds.proved.told().await;
+    let moved = shared.said.machines.subscribe();
+    let whom = || shared.rooms_beside(&take);
+    let ask = |room: String| {
+        let (node, take) = (shared.clone(), take.clone());
+        async move {
+            let unasked = |why| crate::take::passed::Unasked(why);
+            node.asks_take(&room, take).await.map_err(unasked)
+        }
+    };
+    crate::take::passed::on(&take, moved, whom, ask).await;
 }
 
 impl Drop for Socket {
@@ -9533,11 +9555,97 @@ impl<S: Store> Shared<S> {
             Processes::Folder(procs) => Some(procs.as_path()),
             _ => None,
         };
+        // A take a link's end hands on names this machine, and the
+        // end judged who asked it. Whatever names another is a
+        // process's word at this socket, `from` among it.
+        let refused = self.refuses_a_take_of(machine);
         let asker = told::Asker::of((self.client, self.client_user), procs, from);
         said!("{}", told::asked(&asker, machine, &take));
-        let reply = self.has_take(machine, take.clone()).await;
+        let reply = match refused {
+            Some(why) => Err(why),
+            None => self.has_take(machine, take.clone()).await,
+        };
         said!("{}", told::ended(&asker, machine, &take, &reply));
         reply
+    }
+
+    /// The rooms beside this machine that `take`, which this node
+    /// proved, is passed on to now, or why to none
+    /// ([`crate::take::passed::whom`]): by what this machine declares,
+    /// the machine kept as having made it, each other machine as its
+    /// links last carried it, and those a link reaches now.
+    fn rooms_beside(&self, take: &crate::take::Take) -> Result<Vec<String>, String> {
+        let declared = self.declares();
+        let maker = self.shares.as_deref().map_or(Ok(None), Places::maker);
+        let here = crate::take::passed::Here {
+            name: &self.machine,
+            declared: declared
+                .as_ref()
+                .map(Option::as_ref)
+                .map_err(|&unread| unread),
+            maker: maker.map_err(|error| error.to_string()),
+            built_for: (facts::SYSTEM, std::env::consts::ARCH),
+        };
+        crate::take::passed::whom(take, &here, &self.others(), &self.asks.reached())
+    }
+
+    /// What this machine declares of itself, read now: nothing where
+    /// no declaration is there, and that it can't be read where one
+    /// stands and doesn't read, which is no word that it declares
+    /// nothing. The two are told apart by a look that opens nothing,
+    /// so a node out of descriptors, which a process at its socket
+    /// can bring about, still tells a file that stands from none.
+    fn declares(&self) -> Result<Option<crate::declared::Declared>, crate::take::passed::Unread> {
+        if let Some(declared) = crate::declared::read(&self.declared) {
+            return Ok(Some(declared));
+        }
+        match fs::symlink_metadata(&self.declared) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            _ => Err(crate::take::passed::Unread),
+        }
+    }
+
+    /// Why a take asked at this socket of `machine` is refused, where
+    /// it is: this machine is held as a worker, and the store hasn't
+    /// heard from this node's own link, since the node started, that
+    /// `machine` is a worker of this one's ([`Store::is_worker`]). It
+    /// is held as one where it declares itself one, and where what it
+    /// declares stands and can't be read, which may be a worker's;
+    /// only a declaration that isn't there holds nothing. Any other
+    /// machine such a node reaches may be a room beside it, which
+    /// takes a build of mycelium this one's node asks it
+    /// ([`crate::take::passed`]) and can't tell the node's own
+    /// passing from a take a process asked at its socket. It goes by
+    /// no record of that machine, which a session may write or take
+    /// away, so a machine the store holds no word of is asked nothing
+    /// either. A take of this machine itself is its own to answer.
+    fn refuses_a_take_of(&self, machine: &str) -> Option<String> {
+        if machine == self.machine || self.store.is_worker(machine) {
+            return None;
+        }
+        let here = &self.machine;
+        let (held, mend) = match self.declares() {
+            Ok(declared) => {
+                if !declared.is_some_and(|said| said.is_worker()) {
+                    return None;
+                }
+                ("declares itself a worker", String::new())
+            }
+            Err(crate::take::passed::Unread) => (
+                "can't read what it declares, which may be that it is a worker",
+                format!(
+                    "mend what {here} declares at {}, or ",
+                    self.declared.display()
+                ),
+            ),
+        };
+        Some(format!(
+            "{here} {held}, and asks another machine to take a build only where its own link \
+             reached that machine as a worker of its own since this node started, which no \
+             link has said of {machine} since: {mend}if {machine} is one, ask again once its \
+             link is back, and otherwise ask at {machine} itself, or at the machine that made \
+             {machine}"
+        ))
     }
 
     /// Has `machine` take the signed build `take` names: this one itself
@@ -9548,10 +9656,19 @@ impl<S: Store> Shared<S> {
     /// asked in a log this machine's dialler reads for words that say it
     /// was turned away, which such a path could hold.
     async fn has_take(&self, machine: &str, take: crate::take::Take) -> Reply {
-        crate::take::spelled(&take.path)?;
+        self.asks_take(machine, take).await.unwrap_or_else(Err)
+    }
+
+    /// As [`Self::has_take`] answers, or why the take never left this
+    /// node where no link reaching `machine` took it, so that machine
+    /// heard nothing of it.
+    async fn asks_take(&self, machine: &str, take: crate::take::Take) -> Result<Reply, String> {
+        if let Err(why) = crate::take::spelled(&take.path) {
+            return Ok(Err(why));
+        }
         if machine == self.machine {
-            let taken = crate::take::here(&self.builds, &take).await?;
-            return Ok(Response::Taken(taken));
+            let taken = crate::take::here(&self.builds, &take).await;
+            return Ok(taken.map(Response::Taken));
         }
         let taken = || {
             let known = self.known_machines();
@@ -9562,7 +9679,10 @@ impl<S: Store> Shared<S> {
         };
         let (before, moved) = (taken(), self.said.machines.subscribe());
         let said = self.asks.take(machine, take.clone()).await;
-        crate::take::asked::outcome((machine, &take), said, before, moved, taken).await
+        if let Err(Unsent { why, sent: false }) = said {
+            return Err(why);
+        }
+        Ok(crate::take::asked::outcome((machine, &take), said, before, moved, taken).await)
     }
 
     /// Carries `quest` to machine `to` in one act, where the person's own
@@ -19585,6 +19705,7 @@ mod tests {
             }),
             busy: Arc::default(),
             taking: Arc::default(),
+            proved: crate::take::passed::Proved::default(),
         }
     }
 
@@ -34101,8 +34222,7 @@ exec sleep 30 >/dev/null 2>&1
     /// health proved `take`, as a node that started on a build it took
     /// is told once that build's trial ends.
     fn proved(builds: &crate::take::Given, take: &crate::take::Take) {
-        // Nothing tells a node of its proof yet.
-        let _ = (builds, take);
+        builds.proved.tell(take.clone());
     }
 
     // KP0L6A f2a0be79, Toward (1), on Joel's "a mycelial network that
@@ -34289,9 +34409,7 @@ exec sleep 30 >/dev/null 2>&1
         machine: &str,
         take: &crate::take::Take,
     ) -> Option<String> {
-        // Nothing says an ask never left yet.
-        let _ = (shared, machine, take);
-        None
+        shared.asks_take(machine, take.clone()).await.err()
     }
 
     // Our councils 000119 (F11) and 000121: only a fake said that an
@@ -34393,9 +34511,7 @@ exec sleep 30 >/dev/null 2>&1
     /// Has `shared`'s node pass on the build it is told it proved, as
     /// a node does for as long as it runs.
     fn passing_on(shared: &Shared<Memory>) -> tokio::task::JoinHandle<()> {
-        // Nothing passes a build on yet.
-        let _ = shared;
-        tokio::spawn(async {})
+        tokio::spawn(pass_on(shared.clone()))
     }
 
     /// The lines this thread's log says that open with `opens`, waited

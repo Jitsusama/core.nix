@@ -1910,22 +1910,30 @@ The lines are:
     maker hands.
 21. `{"Take": {"ask", "from", "kind", "path"}}`: take the signed build
     at the store path `path` on the other end's machine, `kind`
-    `mycelium` or `harness`, as a `"Take"` request says it, answered
-    by `Started`, its reply `{"Taken": taken}`. `from` is the machine
-    whose node was asked it by its own client, which the asking end
-    says as its own. The other end takes it only if its membership
-    proved which machine asked, as a pinned link key does, and `from`
-    is that machine; then it hands it to its own node's socket. No
-    end hands a take on, and `from` is there so that one written to
-    later, keeping the first asker's name, is refused: what proves
-    the asker is the pinned key alone. It is sent
-    only to an end saying `takes`, and only by the end that dialled:
-    the dialled end refuses one its node asks. No
-    time limits the answer, since a fetch takes minutes. A machine
-    that takes mycelium restarts its node, which may end the link
-    before the answer crosses; where the other end asked its node and
-    the node went before answering, it answers for it that the
-    machine restarts.
+    `mycelium` or `harness`, as a `"Take"` request says it, answered by
+    `Started`, its reply `{"Taken": taken}`. `from` is the machine whose
+    node was asked it by its own client, or which passes on a build it
+    proved, which the asking end says as its own. The other end takes it
+    only if something proved which machine asked and `from` is that
+    machine; then it hands it to its own node's socket. A pinned link
+    key proves it, and nothing else does: this node's own dial of a line
+    of its SSH file proves a place and no name, so no build is taken
+    over it. Between two rooms, each declaring itself a worker and
+    neither the other's maker nor its worker by its way in, a sibling a
+    key proved is taken a build of `mycelium` alone, which the node
+    holds to its own key and floor whoever asked: its `harness` is
+    refused, as no room passes one on, and a sibling no key proved is
+    refused every take and told so. Any other worker is refused as
+    before. No end hands a take on, and `from` is there so that one
+    written to later, keeping the first asker's name, is refused: what
+    proves the asker is never its word. It is sent only to an end saying
+    `takes`, and only by the end that dialled: the dialled end refuses
+    one its node asks, so of two rooms only the one that dialled passes
+    a build to the other. No time limits the answer, since a fetch takes
+    minutes. A machine that takes mycelium restarts its node, which may
+    end the link before the answer crosses; where the other end asked
+    its node and the node went before answering, it answers for it that
+    the machine restarts.
 22. `{"Hypha": {"ask", "quest", "document", "by"}}`: answer the quest
     `quest` the other end's node holds: its record, and its document
     `document` where one is named, as a `"Hypha"` request says it
@@ -9475,6 +9483,132 @@ refused. Where the link dropped before any answer, the refusal says
 the machine may still be fetching the build, which the wait doesn't
 cover. A
 machine asked to take mycelium itself answers `restarting` alone.
+
+A room passes on a build of mycelium it proved. **It passes only from
+the room that dialled to the room it dialled**: a take crosses a link
+only from the end that dialled it, so the passing node refuses the other
+half of each pair itself, saying that the room dialled this machine and
+a take goes only where this machine dialled, and logs that once for the
+room and the build. A build first proved on a room that every other room
+dialled reaches no room by the rooms, and one first proved on the room
+that dialled them all reaches each.
+
+A node that starts on a build it took and proves it by its own health,
+so that its take ends `took`, asks each room beside it to take the same
+build, as its own node's `"Take"`. A room beside it is a machine it
+reaches that declares itself a worker, where this machine does too, and
+that says the kind of system and the architecture this machine is, since
+a build is one kind's and a room of another would fetch it whole to
+refuse it, but for three: the machine kept as having made this one, a
+worker of its own by its way in, which a room this room made is, and a
+room whose `taken` fact names this path already, however that take
+ended. A machine that can't read which machine made it passes to none,
+and so does one whose declaration stands and can't be read, which says
+that and not that it is no room: `what HERE declares can't be read, so
+whether it is a room, which alone passes a build on, can't be said`.
+Each is read again at every look, so one look that fails within the five
+minutes ends the passing for that proof.
+Each room is asked once for each proof: those in reach as the proof
+ends, and each that comes into reach within five minutes of it, since
+the links a restart dropped come back one by one. A room whose ask never
+left this node, as where its link dropped again between the look that
+found it and the ask, heard nothing, so it is asked again as the
+machines' facts next move, three times at most for a proof; an ask that
+reached its link is never asked again, however it ended. The node's log
+says each ask and how it ended, `take passed on to ROOM: mycelium at
+PATH, which this node proved`, `take passed on to ROOM ended: mycelium
+at PATH: ENDING` and, of an ask that never left, `take passed on to ROOM
+never left: mycelium at PATH: WHY`; and once why a build is passed no
+further, `take passed on no further: mycelium at PATH, which this node
+proved: WHY`, which as the five minutes end says `it asked N rooms in
+them`, or `it asked N of the M rooms it found in them, and no ask of the
+others left this node` (`the other`, of one), or `it found no room to
+ask in them`, or `no ask
+of the N rooms it found in them left this node`. A room counts as asked
+unless its
+every ask never left this node: one that answered, one this node
+answered for where its link carries no take, and one yet to answer each
+count. A node that
+stops within the five minutes says no such line, and asks no more once
+it starts again: what it proved is kept nowhere but in the node that
+proved it.
+
+Who passed a build on decides nothing where it is heard. The room asked
+fetches it, holds it to its own node's key (`--take-key`) and to its own
+floor, proves it by its own health and points back by itself, as it does
+a build the machine that made it asks it to take. No word of the build
+the passing room ran before goes with it: a room running a newer build
+fetches an older one passed to it, refuses it by the floor and passes
+nothing. A room whose link names the build already answers `took`,
+proves nothing and so passes nothing; one with a build on trial answers
+that it is and takes nothing. Only the end of a node's own proof passes
+a build: never one it was asked and refused, pointed back from or left
+`unproved`, and never a harness, which nothing a node can tell proves.
+So a build goes round once, at most an ask from each room to each other,
+and a room where it fails its health is tried again by no room that has
+heard its `taken` fact name it.
+
+What is said here of the passing room is what its node does, and the
+room asked can't tell that node's passing from a take some process asked
+at the passing room's socket. So the node of a machine that declares
+itself a worker sends a `"Take"` asked at its socket to another machine
+only where its own link, since the node started, said that machine is a
+worker of its own by its way in, which no room beside it is; any other
+it refuses, `HERE declares itself a worker, and asks another machine to
+take a build only where its own link reached that machine as a worker of
+its own since this node started, which no link has said of MACHINE
+since: if MACHINE is one, ask again once its link is back, and otherwise
+ask at MACHINE itself, or at the machine that made MACHINE`, and its log
+says who asked. A worker of its own
+is marked so only as its link comes back to a node that started, so a
+take of one asked just after a restart is refused until then. It goes by
+no record of the machine named
+and by nothing the asker writes, the machine it says it asks for among
+that, so a machine the node holds no word of is asked nothing either;
+and it turns away takes that crossed before, of each machine that is no
+worker of the asking machine's by its way in: a lasting machine it
+dialled and a machine it made for the person are two, since a machine
+that costs money declares itself a worker whether or not it is a room.
+That holds a session on a room for as long as the room's own declaration
+stands: one that fails to read holds as a worker's does, the refusal
+then opening `HERE can't read what it declares, which may be that it is
+a worker` and saying before the rest, after `since:`, `mend what HERE
+declares at FILE, or`; so a lasting machine whose declaration stands and
+fails to read, as one in a shape its build doesn't read does, refuses a
+take of every machine that is no worker of its own until it is mended.
+Only one that isn't there holds nothing, which a session
+that may write the files of the node's account can bring about. It holds
+nothing that runs as the node or holds its key, nor a take of the room
+itself, which any process at its socket may ask: a build that is signed,
+above the floor and healthy there is proved and passed on as any is. And
+which rooms a node passes to is read from the records it keeps of them,
+which a session may write, so a machine it reaches that is no worker of
+its own can be made to read as a room beside it; it is then asked, and
+judges the ask for itself. Against all of those a room is held by its
+own key and floor alone. Key and floor hold
+what a room restarts on and not what it fetches: the build is fetched
+before its signature is read, a take waits its turn behind one under
+way, and a room spaces nothing its siblings ask. The floor refuses an
+older build and takes one of the same revision, so of two signed builds
+of one commit each is taken where the other runs, as far as takes cross.
+A room's `taken` fact holds its last take alone, of either kind, so a
+room that has taken anything since a build failed its health there is
+asked that build again by the next room to prove it; and a take refused
+before its trial, as by the floor or the key or for a build on trial,
+leaves no `taken` fact, so such a room is asked, and fetches, again for
+each room that proves the build. And every room in reach is asked as the
+proof ends, at once: what stands between one room and all of them is the
+first room's own health and the mark below.
+
+A build is held to one room by a mark: while `links/mycelium.alone`
+stands beside the node's link as its proof ends, the build is passed to
+no room, and the log says so once and by which file. The mark is read
+then and only then: one laid while the build is on trial holds, and one
+taken away later passes nothing, since only a proof's end passes a
+build. A mark that is no file, or that can't be looked at, holds too.
+The hold is the passer's alone: a room nobody marked passes on a build
+another room holds, so whoever holds a build back marks each room that
+takes it first, before its take.
 
 A machine follows the builds signed for it with `mycelium follow
 --records DIR`, which a timer runs, so no session's turn and no hand

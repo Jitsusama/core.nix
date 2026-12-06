@@ -114,24 +114,32 @@ pub fn asked(asker: &Asker, machine: &str, take: &Take) -> String {
 /// as `reply` answers it.
 #[must_use]
 pub fn ended(asker: &Asker, machine: &str, take: &Take, reply: &Reply) -> String {
-    let outcome = match reply {
+    format!(
+        "take of {} ended: {} at {}, by {asker}: {}",
+        plain(machine),
+        take.kind,
+        plain(&take.path.display().to_string()),
+        outcome(reply),
+    )
+}
+
+/// How a take ended, as `reply` answers it, in words for one line of a
+/// log. The machine asked chose each word of its answer, how it ended
+/// as much as why, so each is said plain ([`plain`]).
+#[must_use]
+pub fn outcome(reply: &Reply) -> String {
+    match reply {
         Ok(Response::Taken(taken)) => {
             let said = |key: &str| taken.get(key).and_then(serde_json::Value::as_str);
             match (said("ended"), said("why")) {
-                (Some(ended), Some(why)) => format!("{ended}: {}", plain(why)),
-                (Some(ended), None) => ended.to_owned(),
+                (Some(ended), Some(why)) => format!("{}: {}", plain(ended), plain(why)),
+                (Some(ended), None) => plain(ended),
                 (None, _) => "answered without saying how".to_owned(),
             }
         }
         Ok(_) => "answered as no take is".to_owned(),
         Err(why) => format!("refused: {}", plain(why)),
-    };
-    format!(
-        "take of {} ended: {} at {}, by {asker}: {outcome}",
-        plain(machine),
-        take.kind,
-        plain(&take.path.display().to_string()),
-    )
+    }
 }
 
 /// What the end of a link says in its own log of the `take` the other
@@ -157,7 +165,8 @@ pub fn handed((other, here): (&str, &str), take: &Take, refused: Option<&str>) -
 
 /// `said` as one line of a log: nothing in it ends a line or moves
 /// within one, and no more than [`MOST`] of it is kept.
-fn plain(said: &str) -> String {
+#[must_use]
+pub fn plain(said: &str) -> String {
     said.chars()
         .take(MOST)
         .map(|letter| if letter.is_control() { ' ' } else { letter })
