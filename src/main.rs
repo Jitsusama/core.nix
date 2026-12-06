@@ -7576,14 +7576,25 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
         let folder = asked.folder.map(std::path::absolute).transpose()?;
         serde_json::json!({"Sprout": {"words": asked.words, "folder": folder}})
     };
+    // A name of this command's own making is said before it asks, since
+    // a caller that gives up on the command first hears nothing after.
+    if let (Some(name), None) = (&once, &asked.once) {
+        tell!(
+            "mycelium sprout: asking under the name {name}; if no answer comes, asking again \
+             with --once {name} begins no second lane"
+        );
+    }
     let mut stream = std::os::unix::net::UnixStream::connect(worker)?;
     let mut line = ask.to_string();
     line.push('\n');
     stream.write_all(line.as_bytes())?;
     let mut answer = String::new();
-    io::BufReader::new(&stream)
+    let read = io::BufReader::new(&stream)
         .read_line(&mut answer)
         .map_err(|error| again(&error))?;
+    if read == 0 {
+        return Err(again(&"the node hung up with no answer"));
+    }
     let answer: serde_json::Value = serde_json::from_str(&answer).map_err(|error| again(&error))?;
     match answer.get("Err").and_then(serde_json::Value::as_str) {
         Some(why) if !asked.output.json() => Err(again(&why)),
