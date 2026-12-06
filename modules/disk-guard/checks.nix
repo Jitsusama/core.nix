@@ -23,9 +23,7 @@
   # guard that was only waiting on a command among it. The account's high
   # mark is held above 128M, where its walks pushed the guard's own heap
   # out to swap, and its ceiling above the mark, so a raise passes and a
-  # drift back or a lost mark fails, which nothing else would see. Its
-  # swap is held at none, since at either mark reclaim still paged the
-  # heap out with what the walks filled.
+  # drift back or a lost mark fails, which nothing else would see.
   disk-guard-stays-in-the-background =
     let
       inherit (workstation.config) systemd;
@@ -43,7 +41,7 @@
       ceiling = mib (user.MemoryMax or null);
     in
     holds "disk-guard-stays-in-the-background"
-      "A command overrunning the disk guard's memory would stop the guard, the account's guard's high mark is 128M or under, its ceiling not above it or its swap allowed, or a guard runs outside a background.slice at the builds' weight."
+      "A command overrunning the disk guard's memory would stop the guard, the account's guard's high mark is 128M or under or its ceiling not above it, or a guard runs outside a background.slice at the builds' weight."
       (
         system.OOMPolicy == "continue"
         && user.OOMPolicy == "continue"
@@ -52,7 +50,6 @@
         && high > 128
         && ceiling != null
         && ceiling > high
-        && (user.MemorySwapMax or null) == "0"
         && (system.Slice or null) == "background.slice"
         && (systemd.slices.background.sliceConfig.CPUWeight or null) == 10
       );

@@ -369,17 +369,16 @@ in
         # bounds that: on a workstation on 6 December memory.stat gave
         # 108.7 MiB of slab in the 123.5 the unit held at a mark of 128M,
         # and at 256M the unit's memory.peak reached the mark in its first
-        # hour as well. Each time reclaim took the guard's heap with it: in
-        # that hour at each mark memory.stat counted 35,397 and then 54,193
-        # pages read back from swap, while the heap, at most 91 MB in
-        # /proc's VmHWM, was 60 MiB with 24 MiB of the unit in swap. So the
-        # unit may not swap: reclaim drops what the walks filled rather than
-        # the heap they work from, which comes back a page at a time. The
-        # ceiling is the producers it runs, Podman's prune among them, which
-        # need more than the guard does, and one past it is killed.
+        # hour as well. Each time reclaim took some of the guard's heap with
+        # it: in that hour at each mark memory.stat counted 35,397 and then
+        # 54,193 pages read back from swap, beside about as many from
+        # zswap, which keeps them compressed in memory. Swap stays allowed:
+        # with none, heap past the mark couldn't be reclaimed at all, and no
+        # unit holding both has been measured. The ceiling is the producers
+        # it runs, Podman's prune among them, which need more than the guard
+        # does.
         MemoryHigh = "256M";
         MemoryMax = "512M";
-        MemorySwapMax = "0";
         # A command that still overruns it is killed and journaled, never
         # the guard.
         OOMPolicy = "continue";
