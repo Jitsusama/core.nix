@@ -67,9 +67,9 @@
 //! beside it; so what is read then rests on that machine's word and
 //! no longer on the maker's. This machine's end of a link asks a
 //! quest only over a link a key or a line of its SSH file proves, so
-//! an answer is the named machine's. Only a machine that declares
-//! itself a worker asks so, and none where its record can't be
-//! looked at.
+//! an answer comes under the name that key or line holds its link
+//! to. Only a machine that declares itself a worker asks so, and
+//! none where its record can't be looked at.
 //!
 //! A quest another machine answered is said with that machine, by
 //! the name the link that answered knows it by, so a reader knows
@@ -90,6 +90,7 @@ use super::super::{Shared, document, write};
 use super::reads::{self, Asker};
 use super::{Reply, Said};
 use crate::forage;
+use crate::link::NO_QUEST_ASKED;
 use crate::link::starts::{Asks, QUEST_ANSWERED_WITHIN, Unsent};
 use crate::share::ledger;
 use crate::store::Store;
@@ -196,15 +197,6 @@ const MOST_UNNAMED: usize = 32;
 /// them is one the maker said was given the quest.
 const NOR_PROVEN: &str = "; nor did any machine beside it that a link here proves answer for it: ";
 
-/// How this machine's end of a link refuses to ask a quest over a
-/// link nothing proves: for good where this machine is a worker, and
-/// until its node says what it declares ([`crate::link`], whose
-/// tests hold the words). The other machine was asked nothing.
-const UNPROVEN: [&str; 2] = [
-    "so no quest is asked of it",
-    "so no quest is asked of it yet; ask again",
-];
-
 /// How a link here too old to be asked for a quest is refused
 /// ([`crate::link::carried`]), which says nothing of the quest.
 const TOO_OLD: &str = "is too old to carry a quest's ask";
@@ -302,10 +294,12 @@ enum Hung {
 /// Whether this machine declares itself a worker, as a room does. One
 /// that declares nothing, or whose declaration can't be read, is
 /// none: only a room asks the machines beside it with no record
-/// naming them ([`unnamed`]). Its file is read for each ask that
-/// comes to that and no other.
-fn is_a_room<S: Store>(shared: &Shared<S>) -> bool {
-    crate::declared::read(&shared.declared).is_some_and(|declared| declared.is_worker())
+/// naming them ([`unnamed`]). Its file is read off the node's thread,
+/// for each ask that comes to that and no other.
+async fn is_a_room<S: Store>(shared: &Shared<S>) -> bool {
+    let file = shared.declared.clone();
+    let read = tokio::task::spawn_blocking(move || crate::declared::read(&file));
+    (read.await.ok().flatten()).is_some_and(|declared| declared.is_worker())
 }
 
 /// Where `quest` is asked for in this node's place: of the machine it
@@ -335,7 +329,7 @@ async fn hung_for<S: Store>(shared: &Shared<S>, quest: &str) -> Result<Option<Hu
     looked(&shared.hyphae).await?;
     match shared.hyphae.holding(quest) {
         Holding::Held(_) => Ok(None),
-        Holding::Unheld if matches!(hung, Hung::FromNone) && !is_a_room(shared) => Ok(None),
+        Holding::Unheld if matches!(hung, Hung::FromNone) && !is_a_room(shared).await => Ok(None),
         Holding::Unheld => Ok(Some(hung)),
         Holding::LeftOut => Err(CANT_READ.to_owned()),
     }
@@ -372,10 +366,11 @@ fn names_a_document(name: &str) -> bool {
 /// name.
 ///
 /// Where this machine's record names no machine beside for the quest
-/// and `lender` was asked nothing ([`asked_nothing`]), a room asks
-/// the machines beside it that a link here reaches ([`unnamed`]),
-/// unless its record couldn't be looked at: that names none, and
-/// nothing then says none was meant.
+/// that a link here reaches, and `lender` was asked nothing
+/// ([`asked_nothing`]), a room asks the machines beside it that a
+/// link here reaches ([`unnamed`]), within the one wait that began
+/// as `lender` was asked; unless its record couldn't be looked at:
+/// that names none, and nothing then says none was meant.
 async fn elsewhere<S: Store>(
     shared: &Shared<S>,
     (lender, held): (&str, &str),
@@ -408,6 +403,7 @@ async fn elsewhere<S: Store>(
         )
     };
     let asked = (quest, document, by.as_str());
+    let began = tokio::time::Instant::now();
     let (beside, unlooked) = beside(shared, lender, quest, &by).await;
     let read = if beside.is_empty() {
         let said = shared
@@ -415,14 +411,15 @@ async fn elsewhere<S: Store>(
             .hypha_within(lender, asked, QUEST_ANSWERED_WITHIN);
         match heard(said.await) {
             Ok(said) => answered(lender, quest, said),
-            Err(why) if unlooked || !is_a_room(shared) => Err(why),
+            Err(why) if unlooked || !is_a_room(shared).await => Err(why),
             // That machine was asked nothing, and no record names
-            // another.
-            Err(why) => match unnamed(&shared.asks, Some(lender), asked).await {
-                Ok(read) => Ok(read),
-                Err(0) => Err(why),
-                Err(tried) => Err(format!("{why}{NOR_PROVEN}{tried} asked")),
-            },
+            // another a link here reaches.
+            Err(why) => unnamed(&shared.asks, Some(lender), asked, began)
+                .await
+                .map_err(|none| {
+                    none.told(&shared.hyphae, &by);
+                    format!("{why}{}", none.said())
+                }),
         }
     } else {
         far(&shared.asks, (lender, &beside), asked, BESIDE_AFTER).await
@@ -434,9 +431,9 @@ async fn elsewhere<S: Store>(
 /// What the machines beside this one answer for the quest `quest`,
 /// and its `document` where one is named, for the session in the
 /// hold `held` on a room that hangs from no machine ([`unnamed`]).
-/// None where no machine was asked, since no link here is proven or
-/// no record could name the document: the node then answers as it
-/// always did.
+/// None where no machine was asked, since no link here is proven,
+/// no record could name the document, or this machine's record
+/// can't be looked at: the node then answers as it always did.
 async fn beside_alone<S: Store>(
     shared: &Shared<S>,
     held: &str,
@@ -446,21 +443,30 @@ async fn beside_alone<S: Store>(
     if document.is_some_and(|name| !names_a_document(name)) {
         return None;
     }
+    let by = session_in(held);
+    // A record that can't be looked at names none, and nothing then
+    // says none was meant.
+    if beside(shared, "", quest, &by).await.1 {
+        return None;
+    }
     let Some(_turn) = shared.hyphae.asking().await else {
         let wait = "this node is asking the machines beside it for as many quests as it asks at \
                     once; ask again";
         return Some(Err(wait.to_owned()));
     };
-    let by = session_in(held);
-    match unnamed(&shared.asks, None, (quest, document, by.as_str())).await {
+    let began = tokio::time::Instant::now();
+    match unnamed(&shared.asks, None, (quest, document, by.as_str()), began).await {
         Ok(read) => Some(Ok(read_from(shared, &by, (quest, document), read))),
-        Err(0) => None,
-        Err(tried) => {
+        Err(none) => {
+            none.told(&shared.hyphae, &by);
+            if none.asked == 0 {
+                return None;
+            }
             let refused = "asked the machines beside it for a quest and none answered it";
             shared.hyphae.told_of(&by, refused);
             Some(Err(format!(
-                "this node's index holds no {quest}, and it hangs from no machine\
-                 {NOR_PROVEN}{tried} asked"
+                "this node's index holds no {quest}, and it hangs from no machine{}",
+                none.said()
             )))
         }
     }
@@ -631,11 +637,53 @@ pub(super) async fn far(
     ))
 }
 
+/// How the machines beside this one answered a quest none of them
+/// gave a record of ([`unnamed`]).
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct Unanswered {
+    /// How many were asked.
+    pub(super) asked: usize,
+    /// How many of those said they can't answer now, in a refusal
+    /// that ends `ask again`.
+    pub(super) again: usize,
+    /// How many this machine's own links asked nothing
+    /// ([`asked_nothing`]), or dropped before they took the ask.
+    pub(super) unasked: usize,
+}
+
+impl Unanswered {
+    /// What a refusal says after why the machine a node hangs from
+    /// was asked nothing: how many were asked, no machine named, and
+    /// to ask again where any of them said so; nothing where none
+    /// was asked.
+    fn said(&self) -> String {
+        match (self.asked, self.again) {
+            (0, _) => String::new(),
+            (asked, 0) => format!("{NOR_PROVEN}{asked} asked"),
+            (asked, again) => {
+                format!("{NOR_PROVEN}{asked} asked, {again} of which said to ask again; ask again")
+            }
+        }
+    }
+
+    /// Says on the node's log, for the reader `by`, how many
+    /// machines its own links asked nothing, where any: the reader
+    /// is told of none of them.
+    fn told(&self, hyphae: &Hyphae, by: &str) {
+        if self.unasked > 0 {
+            let found = format!(
+                "found this machine's own links asked {} of the machines beside it nothing",
+                self.unasked
+            );
+            hyphae.told_of(by, &found);
+        }
+    }
+}
+
 /// What the machines beside this one answer for the quest, the
 /// document and the asker `asked` names in that order, where no
 /// record names any of them for it: the first to answer the quest's
-/// own record, with its name; or how many were asked and answered
-/// none.
+/// own record, with its name; or how the rest answered.
 ///
 /// Each machine a link here reaches but `lender`, the machine this
 /// node hangs from where it hangs from one, is tried in the order of
@@ -643,30 +691,35 @@ pub(super) async fn far(
 /// one of those answers or refuses, so a machine that says nothing
 /// holds one of the eight and not the rest; and no more than
 /// [`MOST_UNNAMED`] are asked, all inside the one wait a quest's
-/// ask has from when this began. Each answers by its own record of
-/// what the maker said this machine was given or reaches, so one
-/// that holds the quest for another refuses it here. A machine
-/// asked nothing ([`asked_nothing`]) isn't counted: this machine's
-/// own link refused for it, since nothing proves its far end or the
-/// link is too old, or dropped before it took the ask. The count is
-/// by the last words of a refusal, which a machine that was asked
-/// could write too, and then goes uncounted.
+/// ask has from `began`, when its asking began. Each answers by its
+/// own record of what the maker said this machine was given or
+/// reaches, so one that holds the quest for another refuses it
+/// here. A machine asked nothing ([`asked_nothing`]) isn't counted
+/// as asked: this machine's own link refused for it, since nothing
+/// proves its far end or the link is too old, or dropped before it
+/// took the ask. That is read from the last words of a refusal,
+/// which a machine that was asked could write too.
 pub(super) async fn unnamed(
     asks: &Asks,
     lender: Option<&str>,
     asked: (&str, Option<&str>, &str),
-) -> Result<(String, Hypha), usize> {
+    began: tokio::time::Instant,
+) -> Result<(String, Hypha), Unanswered> {
     let (quest, document, by) = asked;
-    let began = tokio::time::Instant::now();
     let reached = asks.reached();
     let mut reached = reached
         .iter()
         .filter(|machine| Some(machine.as_str()) != lender);
     let mut asking = tokio::task::JoinSet::new();
-    // How many were asked and have answered, and how many are out.
-    let (mut tried, mut out) = (0_usize, 0_usize);
+    let mut none = Unanswered {
+        asked: 0,
+        again: 0,
+        unasked: 0,
+    };
+    // How many are out, asked and yet to answer.
+    let mut out = 0_usize;
     loop {
-        while out < MOST_BESIDE && tried + out < MOST_UNNAMED {
+        while out < MOST_BESIDE && none.asked + out < MOST_UNNAMED {
             // The one wait is spent: no more is asked than was.
             let left = QUEST_ANSWERED_WITHIN.saturating_sub(began.elapsed());
             let Some(machine) = reached.next().filter(|_| !left.is_zero()) else {
@@ -682,7 +735,7 @@ pub(super) async fn unnamed(
             out += 1;
         }
         let Some(joined) = asking.join_next().await else {
-            return Err(tried);
+            return Err(none);
         };
         out -= 1;
         // An ask that stopped asked nothing that is known.
@@ -690,9 +743,13 @@ pub(super) async fn unnamed(
             continue;
         };
         let Ok(said) = heard(said) else {
+            none.unasked += 1;
             continue;
         };
-        tried += 1;
+        none.asked += 1;
+        if matches!(&said, Err(why) if why.ends_with("ask again")) {
+            none.again += 1;
+        }
         if let Ok(read) = answered(&machine, quest, said) {
             return Ok(read);
         }
@@ -701,11 +758,16 @@ pub(super) async fn unnamed(
 
 /// Whether `refusal` is one this machine wrote for a link of its own
 /// with the other machine asked nothing: its end asks no quest over
-/// a link nothing proves ([`UNPROVEN`]), the link is too old to
+/// a link nothing proves ([`NO_QUEST_ASKED`]), the link is too old to
 /// carry the ask ([`TOO_OLD`]), or the other machine's mycelium is
 /// too old to answer one (the first of [`ANSWERS_NONE`]).
 fn asked_nothing(refusal: &str) -> bool {
-    let unsent = [UNPROVEN[0], UNPROVEN[1], TOO_OLD, ANSWERS_NONE[0]];
+    let unsent = [
+        NO_QUEST_ASKED[0],
+        NO_QUEST_ASKED[1],
+        TOO_OLD,
+        ANSWERS_NONE[0],
+    ];
     unsent.iter().any(|tail| refusal.ends_with(tail))
 }
 
@@ -734,7 +796,7 @@ fn heard(said: Result<crate::wire::Reply, Unsent>) -> Result<crate::wire::Reply,
 /// wasn't answered (no link reaches it, its link dropped, the wait
 /// ran out), where it or its link says it can't answer now and to
 /// `ask again`, where its link here is too old to carry a quest's
-/// ask, where its link's own end asks it no quest ([`UNPROVEN`]),
+/// ask, where its link's own end asks it no quest ([`NO_QUEST_ASKED`]),
 /// and where it answers no quest at all ([`ANSWERS_NONE`]).
 /// Then the quest is as unanswered as with that machine asleep, so
 /// the machines beside are asked.
