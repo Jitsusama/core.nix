@@ -76,8 +76,8 @@ pub fn words(act: &str, said: &Value) -> Result<Vec<String>, Untold> {
 }
 
 /// The sentence for what the guard did, worded from the facts it
-/// answered: a line a unit thawed, or one for the folder it kept, let go
-/// or is clearing.
+/// answered: a line for each unit thawed, and each refused its thaw but
+/// not frozen, or one for the folder it kept, let go or is clearing.
 pub fn sentence(answer: &Value) -> Option<String> {
     let text = |name: &str| answer[name].as_str();
     let said = match text("schema")? {
@@ -91,16 +91,25 @@ pub fn sentence(answer: &Value) -> Option<String> {
             text("path")?
         ),
         "disk-guard.thaw/1" => {
-            let thawed: Vec<String> = answer["thawed"]
+            let thawed = answer["thawed"]
                 .as_array()?
                 .iter()
                 .filter_map(Value::as_str)
-                .map(|unit| format!("Thawed {unit}."))
-                .collect();
-            if thawed.is_empty() {
+                .map(|unit| format!("Thawed {unit}."));
+            // A scope refused its thaw that systemd calls not frozen is
+            // said, as systemd's word can be wrong; a guard from before
+            // it said these says none.
+            let not_frozen = answer["not_frozen"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|refused| refused["unit"].as_str())
+                .map(|unit| format!("{unit} isn't frozen, though its thaw was refused."));
+            let said: Vec<String> = thawed.chain(not_frozen).collect();
+            if said.is_empty() {
                 "Nothing is frozen.".to_owned()
             } else {
-                thawed.join("\n")
+                said.join("\n")
             }
         }
         _ => return None,
@@ -236,6 +245,16 @@ mod tests {
             (
                 json!({"schema": "disk-guard.thaw/1", "thawed": ["a.service", "b.service"]}),
                 "Thawed a.service.\nThawed b.service.",
+            ),
+            (
+                json!({"schema": "disk-guard.thaw/1", "thawed": ["b.service"],
+                    "not_frozen": [{"unit": "a.service", "refusal": "not loaded"}]}),
+                "Thawed b.service.\na.service isn't frozen, though its thaw was refused.",
+            ),
+            (
+                json!({"schema": "disk-guard.thaw/1", "thawed": [],
+                    "not_frozen": [{"unit": "a.service", "refusal": "not loaded"}]}),
+                "a.service isn't frozen, though its thaw was refused.",
             ),
         ];
         for (answer, said) in cases {

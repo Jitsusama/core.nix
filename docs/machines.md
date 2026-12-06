@@ -323,9 +323,18 @@ until the ask answers. A key is taken out by dropping it from the option
 and switching. With `builtElsewhere` set, the follower asks this way by
 itself: at heads it would ask at, it runs that command as its account
 with each head as NAME=COMMIT, main as `self`, and asks for the system
-the command brought into the store and named, at main's commit. While
-the command names none, or fails, it asks nothing at those heads, so
-nothing is built here, and says why once. Where the daemon has refused
+the command brought into the store and named, at the commits its
+`built-from` and `built-with` say. One built behind the heads is asked
+for at its own, and the heads looked at are asked at again once the
+spacing after its switch ends; one the machine already runs isn't asked
+for, and one whose ask failed or was refused waits by its path as one at
+the heads waits at them. Files that don't name whole commits are asked
+at the heads looked at, for the daemon to refuse. While the command
+names none, or fails, it asks nothing at those heads, so nothing is
+built here, and says why once. A command that prints a system behind
+the heads wants a follower that asks for it this way: an older one is
+refused each time, so the command prints one only once the machine runs
+this follower, and stops before going back past it. Where the daemon has refused
 every system built elsewhere for the system or the ask itself (its key,
 its machine, its commits) for an hour since an update last went through,
 across new heads and any busy ask between, the person is told once, since

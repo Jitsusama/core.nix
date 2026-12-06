@@ -183,7 +183,7 @@ pub fn help() -> Help {
     .subcommand(
         Help::new("thaw", "let every writer the guard froze carry on")
             .example("disk-guard thaw", "every frozen writer runs again")
-            .exit(Exit::Failed, "a scope stays frozen")
+            .exit(Exit::Failed, "a scope wasn't thawed")
             .exit(Exit::Unavailable, "the service manager isn't answering"),
     )
     .subcommand(

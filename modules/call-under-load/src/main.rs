@@ -501,15 +501,7 @@ fn run(context: &Context) -> Result<(), Failure> {
     let chrome_waits = history::waits(&watched, "chrome-ui", started, LONGEST, &ran);
     let slack_waits = history::waits(&watched, "slack-ui", started, LONGEST, &ran);
     let read = launcher::read();
-    let took: Vec<f64> = read.opens.iter().map(|(_, ms)| *ms).collect();
-    let mut measures = hour::measures(
-        &call,
-        call::STAND_IN,
-        &chrome_waits,
-        &slack_waits,
-        &took,
-        read.unread.as_deref(),
-    );
+    let mut measures = hour::measures(&call, call::STAND_IN, &chrome_waits, &slack_waits, &read);
     measures.extend(real_calls(&lines, &ran, at));
     // The call's span runs from the run's start, Chromium's own included,
     // to now: the whole of the load the test put beside Joel's programs.
