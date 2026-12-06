@@ -377,7 +377,6 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::teams;
-    use crate::group::Group;
     use crate::record::{Landing, Session, State, Want};
 
     /// A session `id` standing as `state`, answering to `orchestrator`, on
@@ -388,36 +387,15 @@ mod tests {
         (orchestrator, quest): (Option<&str>, Option<&str>),
         groups: &[&str],
     ) -> Session {
-        Session {
-            id: id.to_owned(),
-            address: id.to_uppercase(),
-            machine: "skiff".to_owned(),
-            title: Some(format!("{id}'s window")),
-            working_on: None,
-            groups: groups
-                .iter()
-                .map(|group| Group::new(*group).expect("a group's name"))
-                .collect(),
-            state,
-            step: None,
-            since: None,
-            orchestrated_by: orchestrator.map(str::to_owned),
-            quest: quest.map(str::to_owned),
-            wants: None,
-            landings: Vec::new(),
-            doing: None,
-            events: Vec::new(),
-            window: None,
-            held: None,
-            started_by: None,
-            owner: None,
-            starter_quest: None,
-            attach: None,
-            host: None,
-            conversation: None,
-            at: "2026-11-12T22:00:00Z".to_owned(),
-            presence: json!({}).into(),
-        }
+        // Read as a reader reads a record, so a word a record gains is
+        // one this needn't name.
+        serde_json::from_value(json!({
+            "id": id, "address": id.to_uppercase(), "machine": "skiff",
+            "title": format!("{id}'s window"), "groups": groups, "state": state,
+            "orchestrated_by": orchestrator, "quest": quest,
+            "at": "2026-11-12T22:00:00Z", "presence": {},
+        }))
+        .expect("a session's record")
     }
 
     /// The teams of `sessions`, by id, titled as `titles` says, with

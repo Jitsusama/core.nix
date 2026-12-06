@@ -257,6 +257,7 @@ mod tests {
             started_by: None,
             owner: None,
             starter_quest: None,
+            made_by: None,
             attach: None,
             host: None,
             conversation: None,

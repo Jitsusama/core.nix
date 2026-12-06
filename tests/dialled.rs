@@ -1,0 +1,490 @@
+//! A room's node dialling the lines of its SSH file, where it keeps
+//! ways: what the far end of a line says it is, is held to the way kept
+//! for that name, so a line written from a way another machine passed on
+//! proves no more than that way says, for as long as the ways kept say
+//! it.
+
+use std::fs;
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+use std::path::Path;
+use std::process::{Child, ChildStdin, Stdio};
+use std::time::Duration;
+
+use jiff::{SignedDuration, Timestamp};
+use process::{made, mycelium};
+use serde_json::{Value, json};
+
+mod process;
+
+/// How long the node has to start, link and answer.
+const PATIENCE: Duration = Duration::from_secs(30);
+
+/// A node that is stopped once the test is done with it, however it ends.
+struct Running(Child);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+/// Stands in for SSH, and for the machine at the address it is sent to:
+/// it says the node's own hello back as the machine a file beside it
+/// names for that address, declares what the node's machine does once
+/// that is said, asks a start and a quest, and keeps what the node
+/// answers each.
+///
+/// Where a file beside it holds a way for that address, it says that
+/// way once answered, as its own, asks a second start so as to know
+/// the way was read, and hangs up at its answer; dialled again, it
+/// keeps what the node answers its start under another name.
+///
+/// Where a file beside it holds a way's first words for that address,
+/// it asks one more start once the node says that way to it, and keeps
+/// what the node answers: what it is taken for by then.
+const STAND_IN: &str = r#"#!/bin/sh
+while [ "$1" != -- ]; do shift; done
+at=${2#*@}
+dir=${0%/*}
+name=$(cat "$dir/says-$at") || exit 1
+into=answered
+[ -e "$dir/said-$at" ] && into=again
+mark=$(cat "$dir/asks-$at" 2>/dev/null)
+IFS= read -r hello || exit 1
+printf '%s\n' "$hello" | sed "s/kestrel/$name/g"
+asked=
+while IFS= read -r line; do
+    case $line in
+    *'"declared":{'*)
+        if [ -z "$asked" ]; then
+            asked=1
+            printf '%s\n' "$line" | sed "s/kestrel/$name/g"
+            printf '%s\n' '{"Start":{"ask":1,"start":{"work":{},"command":["/none"]}}}'
+            printf '%s\n' '{"Hypha":{"ask":3,"quest":"QEST-20261206-TERN01","by":"5e551011"}}'
+        fi
+        ;;
+    *'"Started":{"ask":3,'*)
+        printf '%s\n' "$line" > "$dir/asking-$at"
+        mv "$dir/asking-$at" "$dir/beside-$at"
+        ;;
+    *'"Started":{"ask":2,'*)
+        : > "$dir/said-$at"
+        exit 0
+        ;;
+    *'"Started":{"ask":4,'*)
+        printf '%s\n' "$line" > "$dir/asking-later-$at"
+        mv "$dir/asking-later-$at" "$dir/later-$at"
+        ;;
+    *'"Ways"'*)
+        if [ -n "$mark" ]; then
+            case $line in
+            *"$mark"*)
+                mark=
+                printf '%s\n' '{"Start":{"ask":4,"start":{"work":{},"command":["/none"]}}}'
+                ;;
+            esac
+        fi
+        ;;
+    *'"Started"'*)
+        printf '%s\n' "$line" > "$dir/answering-$at"
+        mv "$dir/answering-$at" "$dir/$into-$at"
+        if [ "$into" = answered ] && [ -e "$dir/way-$at" ]; then
+            cat "$dir/way-$at"
+            printf '%s\n' '{"Start":{"ask":2,"start":{"work":{},"command":["/none"]}}}'
+        fi
+        ;;
+    esac
+done
+"#;
+
+/// The way of `machine` at `address`, as its one line.
+fn way(machine: &str, address: &str) -> String {
+    let key = |mark: &str| format!("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI{}", mark.repeat(43));
+    format!("{machine} {address} {} {}", key("d"), key("h"))
+}
+
+/// This second, as a way's time is written.
+fn now() -> Timestamp {
+    Timestamp::from_second(Timestamp::now().as_second()).expect("a second")
+}
+
+/// Keeps in `ways` the way of `machine` at `address`, as heard from
+/// tern a minute ago.
+fn heard(ways: &Path, machine: &str, address: &str) {
+    let at = now() - SignedDuration::from_mins(1);
+    let line = way(machine, address);
+    fs::write(
+        ways.join(machine),
+        format!("# heard from tern at {at}\n{line}\n"),
+    )
+    .expect("a way is kept");
+}
+
+/// What kestrel answered the start asked by the machine its line to
+/// `address` reached.
+fn answered(home: &Path, address: &str) -> String {
+    answered_in(home, &format!("answered-{address}"), 1)
+}
+
+/// What kestrel answered the start that the machine its line to
+/// `address` reached asked once the node said ways to it.
+fn later(home: &Path, address: &str) -> String {
+    answered_in(home, &format!("later-{address}"), 4)
+}
+
+/// What kestrel answered the quest asked by the machine its line to
+/// `address` reached.
+fn beside(home: &Path, address: &str) -> String {
+    answered_in(home, &format!("beside-{address}"), 3)
+}
+
+/// What kestrel answered the ask numbered `ask` over a link, as the
+/// stand-in kept it in `kept`.
+fn answered_in(home: &Path, kept: &str, ask: u64) -> String {
+    let file = home.join("bin").join(kept);
+    made(home, &file, PATIENCE);
+    let said = fs::read_to_string(&file).expect("the answer is read");
+    let said: Value = serde_json::from_str(&said)
+        .unwrap_or_else(|error| panic!("no JSON line ({error}): {said}"));
+    assert_eq!(said["Started"]["ask"], json!(ask), "another ask: {said}");
+    said["Started"]["reply"].to_string()
+}
+
+/// Kestrel's node, a room's, kept in `home`: it keeps tern's way at
+/// one address and wren's at another, and its file of SSH links names
+/// four machines, each a stand-in.
+fn room(home: &Path) -> Running {
+    // The machine at each address, as it says its name: the one the way
+    // kept at that address names, one no way is kept for where a way is
+    // kept at that address, one kept at another address, and one no
+    // way is kept for at an address none is kept at.
+    furnished(
+        home,
+        &[("tern", "192.0.2.7"), ("wren", "192.0.2.8")],
+        &[
+            ("192.0.2.7", "tern"),
+            ("192.0.2.8", "skiff"),
+            ("192.0.2.10", "wren"),
+            ("192.0.2.11", "osprey"),
+        ],
+    );
+    // The one that says it is wren says so of its way too, once it is
+    // answered: wren's way as wren's own word, at its own address.
+    let own = json!({"Ways": {"ways": [{
+        "way": way("wren", "192.0.2.10"), "at": now().to_string(),
+    }]}});
+    fs::write(home.join("bin").join("way-192.0.2.10"), format!("{own}\n"))
+        .expect("the way it says");
+    started(home)
+}
+
+/// Furnishes `home` for kestrel's node, a room's: it keeps a way for
+/// each machine of `kept` at the address beside it, and its file of
+/// SSH links names each address of `there`, where a stand-in says it
+/// is the machine beside it.
+fn furnished(home: &Path, kept: &[(&str, &str)], there: &[(&str, &str)]) {
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(home.join("r").join("mycelium"))
+        .expect("its runtime folder is made");
+    // A worker, as a room is: one paid for.
+    let config = home.join("c").join("mycelium");
+    fs::create_dir_all(&config).expect("its configuration's folder is made");
+    let fence = json!({"builders": [], "forges": [], "secrets": []});
+    let declared = json!({
+        "reach": [], "outlives": [], "costs_money": true, "taints": [],
+        "fence": {"none": fence, "fence": fence, "strict": fence},
+    });
+    fs::write(config.join("declared.json"), declared.to_string())
+        .expect("what it declares is written");
+    let ways = home.join("s").join("mycelium").join("ways");
+    fs::create_dir_all(&ways).expect("the folder of ways is made");
+    for (machine, address) in kept {
+        heard(&ways, machine, address);
+    }
+
+    let bin = home.join("bin");
+    fs::create_dir(&bin).expect("a folder of programs");
+    let ssh = bin.join("ssh");
+    fs::write(&ssh, STAND_IN).expect("the stand-in is written");
+    fs::set_permissions(&ssh, fs::Permissions::from_mode(0o755)).expect("it may run");
+    for (address, says) in there {
+        fs::write(bin.join(format!("says-{address}")), says).expect("who is there");
+    }
+    let lines: Vec<String> = (there.iter())
+        .map(|(address, _)| format!("mycelium@{address}\n"))
+        .collect();
+    fs::write(home.join("lines"), lines.concat()).expect("the file of SSH links");
+}
+
+/// Kestrel's node started in `home`, once [`furnished`], dialling the
+/// lines of its file of SSH links.
+fn started(home: &Path) -> Running {
+    let bin = home.join("bin");
+    let lines = home.join("lines");
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let path =
+        std::env::join_paths(std::iter::once(bin.clone()).chain(std::env::split_paths(&path)))
+            .expect("a search path");
+
+    Running(
+        mycelium(home, &["node"])
+            .args(["--machine", "kestrel", "--ssh-file"])
+            .arg(&lines)
+            .env("PATH", path)
+            .current_dir(home)
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("the node starts"),
+    )
+}
+
+// A room dials each line of its SSH file and took the machine at its
+// far end as a sibling proven, whatever name that end said first: so
+// far every line was its maker's word. What reads a room's ways writes
+// lines from ways a sibling passed on, each with the key of the one
+// machine it names, so the name a far end says is held to the way kept
+// for it (the owner's ruling on the reader, 6 December 2026).
+#[test]
+fn a_room_holds_what_a_line_of_its_ssh_file_reached_to_the_way_it_keeps() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let _node = room(home);
+
+    let unproven = "a worker no pinned key proved to it";
+    let named = answered(home, "192.0.2.7");
+    assert!(
+        !named.contains(unproven),
+        "the machine the way kept at its address names is a sibling proven: {named}"
+    );
+    let another = answered(home, "192.0.2.8");
+    assert!(
+        another.contains(unproven),
+        "one saying another name than the way kept at its address proves nothing: {another}"
+    );
+    let elsewhere = answered(home, "192.0.2.10");
+    assert!(
+        elsewhere.contains(unproven),
+        "nor one saying a name whose way is kept at another address: {elsewhere}"
+    );
+    // Our round on this pull (F1, F7, F12): the way a far end said of
+    // itself was kept under the name it said, whatever the ways made
+    // of that name, so its next link read as proven by its own word.
+    let again = answered_in(home, "again-192.0.2.10", 1);
+    assert!(
+        again.contains(unproven),
+        "nor is it once it has said a way of its own under that name: {again}"
+    );
+    let unkept = answered(home, "192.0.2.11");
+    assert!(
+        !unkept.contains(unproven),
+        "one no way is kept for, at an address none is kept at, is its line's word: {unkept}"
+    );
+}
+
+// A room answers a room beside it that it dialled by a line of its
+// SSH file, taking the name that line's far end says: so a room that
+// said another's name there was answered the quests the maker said
+// that other was given (FCF1K1's finding, our council 000075). One the
+// ways kept speak against is answered as one nothing proved.
+#[test]
+fn a_room_answers_no_quest_to_one_a_line_reached_that_its_ways_speak_against() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let _node = room(home);
+
+    let unproven = "only over a link that came in by";
+    let named = beside(home, "192.0.2.7");
+    assert!(
+        !named.contains(unproven),
+        "the machine the way kept at its address names is judged as one beside: {named}"
+    );
+    let another = beside(home, "192.0.2.8");
+    assert!(
+        another.contains(unproven),
+        "one saying another name than the way kept at its address is answered nothing: {another}"
+    );
+    let elsewhere = beside(home, "192.0.2.10");
+    assert!(
+        elsewhere.contains(unproven),
+        "nor one saying a name whose way is kept at another address: {elsewhere}"
+    );
+    let unkept = beside(home, "192.0.2.11");
+    assert!(
+        !unkept.contains(unproven),
+        "one no way is kept for, at an address none is kept at, is its line's word: {unkept}"
+    );
+}
+
+/// The far end of a link come in beside kestrel's node by a key pinned
+/// to the machine that made it, which the test plays.
+struct Maker {
+    _end: Running,
+    hears: ChildStdin,
+}
+
+impl Maker {
+    /// A link's end beside `home`'s node, come in by a key pinned to
+    /// tern, once the far end said hello as tern, the machine that
+    /// made this one, in a hello otherwise the end's own that says it
+    /// passes ways.
+    fn linked(home: &Path) -> Self {
+        let socket = home.join("r").join("mycelium").join("work.sock");
+        made(&home.join("r"), &socket, PATIENCE);
+        let mut end = Running(
+            mycelium(home, &["ssh", "--from", "tern"])
+                .env("SSH_ORIGINAL_COMMAND", "mycelium link --realm work")
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null())
+                .spawn()
+                .expect("the link starts"),
+        );
+        let mut said = BufReader::new(end.0.stdout.take().expect("what it says is kept"));
+        let mut hello = String::new();
+        said.read_line(&mut hello).expect("its hello is read");
+        let mut ours: Value = serde_json::from_str(&hello)
+            .unwrap_or_else(|error| panic!("no JSON line ({error}): {hello}"));
+        ours["Hello"]["machine"] = json!("tern");
+        ours["Hello"]["releases"] = json!(true);
+        ours["Hello"]["ways"] = json!(true);
+        let mut hears = end.0.stdin.take().expect("what it hears is kept");
+        writeln!(hears, "{ours}").expect("the far end says hello");
+        // What the end says is read and let go, so it never waits to
+        // say it.
+        std::thread::spawn(move || {
+            let mut line = String::new();
+            while matches!(said.read_line(&mut line), Ok(read) if read > 0) {
+                line.clear();
+            }
+        });
+        Self { _end: end, hears }
+    }
+
+    /// Says `ways`, each a line, as their machines said them just now.
+    fn says(&mut self, ways: &[String]) {
+        let at = now().to_string();
+        let ways: Vec<Value> = (ways.iter())
+            .map(|way| json!({"way": way, "at": at}))
+            .collect();
+        let frame = json!({"Ways": {"ways": ways}});
+        writeln!(self.hears, "{frame}").expect("the far end says it");
+    }
+}
+
+/// Keeps in `ways` the way of `machine` at `address` as its own word
+/// just now, written beside its file and then put in its place, as the
+/// node keeps one.
+fn kept_anew(ways: &Path, machine: &str, address: &str) {
+    let at = now();
+    let line = way(machine, address);
+    let staged = ways.join(format!(".{machine}.staged"));
+    fs::write(&staged, format!("# heard from {machine} at {at}\n{line}\n")).expect("a way");
+    fs::rename(&staged, ways.join(machine)).expect("the way is put in its place");
+}
+
+// Rooms take addresses that rooms gone within the day held, and a way
+// stands a day. One dialled before any way for its name was kept, at
+// an address another's way still held, read as no sibling proven for
+// as long as that link stood: it was judged once, as the link opened,
+// and no way it says is kept, so nothing mended it (our council on
+// the rule, F1 and F12, and the owner's ruling of 6 December 2026).
+// Judging is only ever upward: a way passed on since against one a
+// line already reached proves nothing.
+#[test]
+fn a_room_dialled_before_its_way_is_kept_is_held_once_it_is() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    furnished(
+        home,
+        &[("wren", "192.0.2.8")],
+        &[("192.0.2.8", "skiff"), ("192.0.2.11", "osprey")],
+    );
+    let bin = home.join("bin");
+    fs::write(bin.join("asks-192.0.2.8"), "wren 192.0.2.8 ").expect("what it waits for");
+    fs::write(bin.join("asks-192.0.2.11"), "tern 192.0.2.12 ").expect("what it waits for");
+    let _node = started(home);
+    let ways = home.join("s").join("mycelium").join("ways");
+
+    let unproven = "a worker no pinned key proved to it";
+    let first = answered(home, "192.0.2.8");
+    assert!(
+        first.contains(unproven),
+        "one at an address another name's way holds is a sibling proven: {first}"
+    );
+    let unkept = answered(home, "192.0.2.11");
+    assert!(
+        !unkept.contains(unproven),
+        "one no way is kept for, at an address none is kept at, is its line's word: {unkept}"
+    );
+
+    // The machine that made this one says the new room's way.
+    let mut maker = Maker::linked(home);
+    maker.says(&[way("skiff", "192.0.2.8")]);
+    let held = later(home, "192.0.2.8");
+    assert!(
+        !held.contains(unproven),
+        "it stays unproven over the same link once its own way is kept: {held}"
+    );
+
+    // And a way passed on against a machine a line already reached,
+    // before its own way of itself: kept, and it judges nothing down.
+    maker.says(&[way("osprey", "192.0.2.99"), way("tern", "192.0.2.12")]);
+    let still = later(home, "192.0.2.11");
+    let wrong = fs::read_to_string(ways.join("osprey")).expect("the way passed on is kept");
+    assert!(wrong.contains("osprey 192.0.2.99 "), "another way: {wrong}");
+    assert!(
+        !still.contains(unproven),
+        "a way passed on since judged down a machine its line had reached: {still}"
+    );
+}
+
+// A wrong way kept under a name left that name's machine unproven at
+// its own line, and stayed so for the link's life though the way had
+// lapsed or been written over since. The test changes the files kept
+// as what keeps the ways does: a way a day unsaid is removed, and one
+// is written beside its file and put in its place.
+#[test]
+fn a_room_a_wrong_way_unproved_is_held_once_that_way_is_gone_or_written_over() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    furnished(
+        home,
+        &[
+            ("tern", "192.0.2.7"),
+            ("wren", "192.0.2.8"),
+            ("osprey", "192.0.2.9"),
+        ],
+        &[("192.0.2.10", "wren"), ("192.0.2.11", "osprey")],
+    );
+    let bin = home.join("bin");
+    fs::write(bin.join("asks-192.0.2.10"), "tern 192.0.2.7 ").expect("what it waits for");
+    fs::write(bin.join("asks-192.0.2.11"), "tern 192.0.2.7 ").expect("what it waits for");
+    let _node = started(home);
+    let ways = home.join("s").join("mycelium").join("ways");
+
+    let unproven = "a worker no pinned key proved to it";
+    for address in ["192.0.2.10", "192.0.2.11"] {
+        let first = answered(home, address);
+        assert!(
+            first.contains(unproven),
+            "one whose way is kept at another address is a sibling proven: {first}"
+        );
+    }
+
+    fs::remove_file(ways.join("wren")).expect("the wrong way lapses");
+    let lapsed = later(home, "192.0.2.10");
+    assert!(
+        !lapsed.contains(unproven),
+        "it stays unproven over the same link once the wrong way is gone: {lapsed}"
+    );
+    kept_anew(&ways, "osprey", "192.0.2.11");
+    let written = later(home, "192.0.2.11");
+    assert!(
+        !written.contains(unproven),
+        "it stays unproven over the same link once its way is the one its line proves: {written}"
+    );
+}

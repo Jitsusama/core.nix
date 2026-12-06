@@ -410,7 +410,11 @@ enum Action {
     /// `--follow`, again each minute, each saying the flags seen in most
     /// of the last ten, each kept as a JSON line in the state folder's
     /// `balance`, one file a day, and the latest kept whole in its
-    /// `now.json`. With `--hours`, what the machines that cost money
+    /// `now.json`; a line kept says too, in its `pack`, whether those
+    /// that cost money could do with one fewer or want one more, and
+    /// what its watch holds of that over the last ten readings. With
+    /// `--hours`,
+    /// what the machines that cost money
     /// carried over that many hours, from the lines kept: the mean of
     /// what each said, the share of their cores busy, and the reading
     /// with the most busy; it asks no node, and fails where no line of
@@ -4885,6 +4889,7 @@ fn serve_link(
             worker: false,
             named: None,
             way: None,
+            reached: None,
             hello_within: Some(link::dial::HELLO_WITHIN),
         };
         // A build installed since this end began ends it, for its dialler
@@ -5132,22 +5137,25 @@ fn balance(socket: &Path, realm: &str, asked: BalanceAsked) -> io::Result<()> {
     std::fs::create_dir_all(&kept)?;
     let mut watch = mycelium::balance::Watch::default();
     loop {
+        let began = std::time::Instant::now();
         // A node restarting or slow to answer misses a minute, not the
         // watch, so say why and read again at the next.
         match balance_read(socket) {
             Ok(mut reading) => {
-                reading.held = Some(watch.take(&reading));
-                mycelium::balance::keep(&kept, &reading, jiff::Zoned::now().date())?;
+                let day = jiff::Zoned::now().date();
                 // The latest whole is for a node to serve; missing it a
                 // minute loses nothing the day's line doesn't keep.
-                if let Err(error) = mycelium::balance::keep_latest(&kept, &reading) {
+                let unkept = mycelium::balance::follow(&mut watch, &kept, &mut reading, day)?;
+                if let Some(error) = unkept {
                     tell!("mycelium balance: couldn't keep the latest reading: {error}");
                 }
                 print(&reading)?;
             }
             Err(error) => tell!("mycelium balance: couldn't read the node: {error}"),
         }
-        std::thread::sleep(BALANCE_EVERY);
+        // A minute after this reading began, however long it took, so
+        // ten of them fit in the ten minutes a verdict is held over.
+        std::thread::sleep(mycelium::balance::rest(BALANCE_EVERY, began.elapsed()));
     }
 }
 
@@ -6700,6 +6708,7 @@ fn run_there(socket: &Path, asked: Running) -> io::Result<ExitCode> {
             from: None,
             asked_by: None,
             quest: None,
+            proven: false,
         };
         run_once(socket, &run)
     };
@@ -8392,6 +8401,7 @@ mod tests {
             from: None,
             asked_by: None,
             quest: None,
+            proven: false,
         };
         let went = run_once(nowhere, &run).expect("no node to ask is no failure of a run");
         let Went::Unanswered { kind, why } = went else {

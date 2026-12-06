@@ -1,0 +1,177 @@
+//! What the ways a node keeps say of a machine a line of its SSH file
+//! reached. Such a line was its maker's word alone, and its far end is
+//! taken as the machine it first says it is. A line written from a way
+//! another machine passed on carries the address and the host key of
+//! the one machine that way names, so the name its far end says is
+//! held to the ways kept: the way kept under that name is at the
+//! address dialled, or no way is kept under the name or at the
+//! address, and the line is its writer's word as before. A way kept
+//! that says otherwise, the name's at another address or the address
+//! under another name, leaves the far end proven by nothing, until the
+//! ways kept change and say so no longer ([`Unheld`]).
+
+use std::fs;
+use std::io;
+use std::net::IpAddr;
+use std::path::Path;
+use std::time::{Duration, SystemTime};
+
+use jiff::Timestamp;
+
+use super::ways::{self, Heard, Unkept};
+use crate::store::folders::safe;
+
+/// How long a far end the ways spoke against goes without being
+/// judged again where the folder of ways reads unchanged: a way lapses
+/// by its time alone, which changes nothing there until its file is
+/// removed.
+const JUDGED_AGAIN: Duration = Duration::from_secs(60);
+
+/// The machine that said it is `name` over this node's dial of a line
+/// of its SSH file, where the ways this process's node keeps spoke
+/// against its being the machine that line reaches ([`kept_in`]). No
+/// way it says is kept, so nothing it does over the link can mend
+/// them: it is judged again as they change.
+pub(super) struct Unheld {
+    /// The name it said.
+    name: String,
+    /// The address dialled, where the dial has one.
+    reached: Option<String>,
+    /// When the folder of ways had last changed, as it was last judged.
+    changed: Option<SystemTime>,
+    /// When it was last judged.
+    judged: tokio::time::Instant,
+}
+
+impl Unheld {
+    /// The machine that said it is `name` over this node's dial of
+    /// `reached`, where the ways kept speak against it, which the log
+    /// is told; none where they leave it taken as the machine that
+    /// line reaches. A process told no folder of ways keeps none, and
+    /// holds every such machine as before.
+    pub(super) async fn found(name: &str, reached: Option<&str>) -> Option<Self> {
+        let mut unheld = Self {
+            name: name.to_owned(),
+            reached: reached.map(str::to_owned),
+            changed: None,
+            judged: tokio::time::Instant::now(),
+        };
+        let Err(otherwise) = unheld.judged(true).await? else {
+            return None;
+        };
+        let at = reached.unwrap_or("no address");
+        said!(
+            "{name}, which a line of the SSH file reached at {at}, is taken as no sibling \
+             proven: {otherwise}"
+        );
+        Some(unheld)
+    }
+
+    /// Whether the ways kept now leave it the machine it said, read
+    /// again only where their folder changed since it was last judged
+    /// or [`JUDGED_AGAIN`] went by: said in the log where they do.
+    pub(super) async fn holds_now(&mut self) -> bool {
+        let due = self.judged.elapsed() >= JUDGED_AGAIN;
+        let Some(Ok(())) = self.judged(due).await else {
+            return false;
+        };
+        let at = self.reached.as_deref().unwrap_or("no address");
+        said!(
+            "{}, which a line of the SSH file reached at {at}, is taken as that machine from \
+             now: the ways kept speak against it no longer",
+            self.name
+        );
+        true
+    }
+
+    /// Whether the ways kept leave it the machine it said, or what
+    /// they say against that, and none where it wasn't judged: their
+    /// folder reads unchanged since it last was and this is not `due`
+    /// all the same. Read on a thread of its own, as the ways are
+    /// wherever they are read, so a folder on a stalled disk holds up
+    /// no other link.
+    async fn judged(&mut self, due: bool) -> Option<Result<(), String>> {
+        let Some(folder) = ways::KEPT_IN.get() else {
+            return Some(Ok(()));
+        };
+        let (said, at, last) = (self.name.clone(), self.reached.clone(), self.changed);
+        let now = ways::now();
+        let read = tokio::task::spawn_blocking(move || {
+            // Before the ways are read, so a change as they are read
+            // is one since.
+            let changed = fs::metadata(folder)
+                .and_then(|folder| folder.modified())
+                .ok();
+            let judged = (due || changed != last)
+                .then(|| kept_in(folder, &said, at.as_deref(), now).map_or(Ok(()), Err));
+            (changed, judged)
+        });
+        let (changed, judged) = match read.await {
+            Ok(read) => read,
+            Err(error) => {
+                let unread = format!("the ways kept weren't read ({error})");
+                (self.changed, Some(Err(unread)))
+            }
+        };
+        if judged.is_some() {
+            self.changed = changed;
+            self.judged = tokio::time::Instant::now();
+        }
+        judged
+    }
+}
+
+/// What the ways kept in `folder` as of `now` say against the machine
+/// dialled at `reached` being `name`, as it said, if any does: the way
+/// kept under that name is at another address or can't be read, or one
+/// kept under another name is at that address. An address is held by
+/// its numbers alone, so one that is a host's name is at no way's.
+fn kept_in(folder: &Path, name: &str, reached: Option<&str>, now: Timestamp) -> Option<String> {
+    if safe(name).is_err() {
+        return Some("it is no name a way is kept under".to_owned());
+    }
+    let reached = reached.and_then(|address| address.parse::<IpAddr>().ok());
+    match ways::kept(&folder.join(name), name, now) {
+        Ok(Some(heard)) => {
+            let kept = address(&heard);
+            return (kept != reached).then(|| {
+                let kept = kept.map_or_else(|| "no address".to_owned(), |kept| kept.to_string());
+                format!("the way kept for it is at {kept}")
+            });
+        }
+        // None kept, or one a day unsaid, which lapses.
+        Ok(None) | Err(Unkept::None) => {}
+        Err(Unkept::Refused(why)) => {
+            return Some(format!("the way kept for it can't be taken: {why}"));
+        }
+    }
+    let reached = reached?;
+    let listed = match fs::read_dir(folder) {
+        Ok(listed) => listed.collect::<io::Result<Vec<_>>>(),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return None,
+        Err(error) => Err(error),
+    };
+    let listed = match listed {
+        Ok(listed) => listed,
+        Err(error) => return Some(format!("the ways kept can't be listed: {error}")),
+    };
+    let mut names: Vec<String> = listed
+        .into_iter()
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|kept| safe(kept).is_ok())
+        .collect();
+    names.sort_unstable();
+    names.into_iter().find_map(|other| {
+        // One that can't be taken is at no address this can go by,
+        // and what keeps the ways says it in the log.
+        let heard = ways::kept(&folder.join(&other), &other, now).ok()??;
+        (address(&heard) == Some(reached))
+            .then(|| format!("the way kept at {reached} is {other}'s"))
+    })
+}
+
+/// The address the way `heard` is dialled at: its line's second word.
+fn address(heard: &Heard) -> Option<IpAddr> {
+    let line = heard.way.to_string();
+    line.split(' ').nth(1)?.parse().ok()
+}
