@@ -794,46 +794,7 @@ mod tests {
             said_of_it()
         );
 
-        // Council 000009: the leg here before held only that the journal
-        // escapes each line it is given, which `lines::say` does for
-        // every line, so it passed whatever this file did with the name.
-        // What is this file's to keep is that the one word of the
-        // file's it says is a machine's name and nothing else. By hand:
-        // with any word taken as a name, this leg fails.
-        let long = "a".repeat(65);
-        for name in [
-            "os\u{7}\u{1b}[2Jprey",
-            "",
-            long.as_str(),
-            "os prey",
-            "tern, so it cordons no machine; the taints file /etc/x is read",
-        ] {
-            let odd = json!({"v": 1, "at": at, "cordoned": [name]});
-            holding(&file, &odd.to_string());
-            let mut machine = declaring(name);
-            cordon.read(now).give(&mut machine);
-            assert!(
-                cordons(&machine).is_empty(),
-                "a word that is no machine's name cordons none: {name:?}"
-            );
-        }
-        let said = said_of_it();
-        assert!(
-            said_times("names what is no machine's name") == 1
-                && !said
-                    .iter()
-                    .any(|line| line.contains("[2J") || line.contains("/etc/x")),
-            "said once, with none of the word itself: {said:?}"
-        );
-        let longest = "a".repeat(64);
-        for name in [longest.as_str(), "os_prey.local-2"] {
-            let plain = json!({"v": 1, "at": at, "cordoned": [name]});
-            holding(&file, &plain.to_string());
-            assert!(
-                cordoned(&cordon, now, name),
-                "letters, digits, `-`, `_` and `.`, to 64 bytes, name a machine: {name}"
-            );
-        }
+        only_a_machines_name_is_taken(&cordon, &file, now);
 
         // By hand: with a file of any length read, this leg fails.
         let fits = json!({"v": 1, "at": at, "cordoned": ["osprey"]}).to_string();
@@ -859,6 +820,52 @@ mod tests {
             "what is no plain file is refused: {:?}",
             said_of_it()
         );
+    }
+
+    /// A leg of the test above, kept apart for its length: `cordon`,
+    /// reading `file` at `now`, takes only a machine's name from it.
+    fn only_a_machines_name_is_taken(cordon: &Cordon, file: &Path, now: jiff::Timestamp) {
+        let at = now.to_string();
+        // Council 000009: the leg here before held only that the journal
+        // escapes each line it is given, which `lines::say` does for
+        // every line, so it passed whatever this file did with the name.
+        // What is this file's to keep is that the one word of the
+        // file's it says is a machine's name and nothing else. By hand:
+        // with any word taken as a name, this leg fails.
+        let long = "a".repeat(65);
+        for name in [
+            "os\u{7}\u{1b}[2Jprey",
+            "",
+            long.as_str(),
+            "os prey",
+            "tern, so it cordons no machine; the taints file /etc/x is read",
+        ] {
+            let odd = json!({"v": 1, "at": at, "cordoned": [name]});
+            holding(file, &odd.to_string());
+            let mut machine = declaring(name);
+            cordon.read(now).give(&mut machine);
+            assert!(
+                cordons(&machine).is_empty(),
+                "a word that is no machine's name cordons none: {name:?}"
+            );
+        }
+        let said = said_of_it();
+        assert!(
+            said_times("names what is no machine's name") == 1
+                && !said
+                    .iter()
+                    .any(|line| line.contains("[2J") || line.contains("/etc/x")),
+            "said once, with none of the word itself: {said:?}"
+        );
+        let longest = "a".repeat(64);
+        for name in [longest.as_str(), "os_prey.local-2"] {
+            let plain = json!({"v": 1, "at": at, "cordoned": [name]});
+            holding(file, &plain.to_string());
+            assert!(
+                cordoned(cordon, now, name),
+                "letters, digits, `-`, `_` and `.`, to 64 bytes, name a machine: {name}"
+            );
+        }
     }
 
     // The taints file holds a machine that said nothing of itself out of
