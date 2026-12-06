@@ -219,6 +219,7 @@ the queue and conclude. The trees, checkouts and changes agents work in are
 | necromass | what a cell leaves when it ends, one line of what its log, its record and its presence said of it, written by a sweep every quarter of an hour, saying how the cell ended: landed, septum (handed on to a cell that carries its session on), ended by tending, lost or dieback (its log 30 days unwritten with no end), or nothing with the reason none shows; the plural is the same | | `omni necromass`, the necromass module |
 | humus | the folder every necromass is written into, a file a day for each machine; not a noun of `omni` | | `~/.local/state/humus/<machine>/<day>.jsonl` |
 | forage | a cell's own purpose, with the research, plans and reports it keeps for it, which go with the cell and end with it | | `mycelium forage`, the `forage` kind |
+| portal | the one terminal window into the mycelium: one cell's own terminal the full width of the terminal it's opened in, over one line saying which cell it is, how it stands and how many cells need Joel anywhere, with nothing ever beside the cell | | `portal` |
 | address | a peer's own group on the mesh, six letters | | |
 | group | a set of peers a mesh message goes to, such as an orchestration's | | `#quest/<id>` |
 | question | a mesh message asking peers for an answer | mesh question | `intent: question` |

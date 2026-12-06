@@ -264,10 +264,118 @@ fn a_thaw_the_manager_falls_silent_on_says_what_it_answered_before() {
     let kept = refusal.starts_with(&format!("{UNIT}: ")) && refusal.contains("not loaded");
     let kept = kept && parts.len() == 2;
     assert!(kept, "the refusal before it not kept: {why}");
+    let then = failure.then.as_deref();
+    assert_eq!(then, Some("disk-guard thaw"), "not asked again");
     assert!(out.is_empty(), "said as done: {out}");
     let ended = "asking the service manager to thaw\n\u{2715} the thaw failed\n";
     assert_eq!(err, ended, "not its wait, ended as failed");
     drop(release);
+}
+
+#[test]
+fn a_thaw_the_manager_falls_silent_on_first_fails_and_names_each_scope_unasked() {
+    // With nothing answered before the silence, only the silence keeps
+    // the thaw from reading as done; each scope after it may be frozen.
+    for line in ["thaw", "--json thaw"] {
+        let (release, held) = mpsc::channel::<()>();
+        let (ended, out, err) = thaw_told(line, &BOTH_FROZEN, |told| {
+            *told.thaw_held.lock().unwrap() = Some(held);
+        });
+        let failure = ended.expect_err("a thaw left unanswered ended well");
+        let exit = failure.exit;
+        assert_eq!(exit, Exit::Unavailable, "{line}: not the manager's silence");
+        let what = "the service manager stopped answering";
+        assert_eq!(failure.what, what, "{line}: not said as silent");
+        let why = failure.why.unwrap_or_default();
+        let parts: Vec<&str> = why.split("; ").collect();
+        let silence = format!("thawing {UNIT}: ");
+        let first = parts[0].starts_with(&silence);
+        assert!(first, "{line}: the silence not named first: {why}");
+        let never = format!("not asked {OTHER}");
+        let owed = [parts[0], never.as_str()];
+        assert_eq!(parts, owed, "{line}: not the scope never asked: {why}");
+        assert!(out.is_empty(), "{line}: said as done: {out}");
+        let waited = "asking the service manager to thaw\n\u{2715} the thaw failed\n";
+        let owed = if line == "thaw" { waited } else { "" };
+        assert_eq!(err, owed, "{line}: not its wait, ended as failed");
+        drop(release);
+    }
+}
+
+#[test]
+fn a_thaw_refused_for_a_scope_left_frozen_and_one_not_says_both() {
+    // Under JSON a failure's why is the only word of a scope refused but
+    // not frozen, so it's named there beside the one left frozen, and the
+    // count is of every scope asked.
+    let units = [(UNIT, "running"), (OTHER, "frozen")];
+    let lead = format!("{UNIT} isn't frozen, though its thaw was refused: ");
+    for line in ["thaw", "--json thaw"] {
+        let (ended, out, _) = thaw_these(line, &units, 2);
+        let failure = ended.expect_err("a thaw that left a scope frozen ended well");
+        assert_eq!(failure.exit, Exit::Failed, "{line}: not a failed thaw");
+        let what = "1 of 2 scopes not thawed";
+        assert_eq!(failure.what, what, "{line}: not counted of each asked");
+        let why = failure.why.unwrap_or_default();
+        let parts: Vec<&str> = why.split("; ").collect();
+        let missed = parts[0].starts_with(&format!("{OTHER}: "));
+        assert!(missed, "{line}: the scope left frozen not first: {why}");
+        let not_frozen = parts.get(1).is_some_and(|part| part.starts_with(&lead));
+        let not_frozen = not_frozen && parts.len() == 2;
+        assert!(not_frozen, "{line}: the scope not frozen not said: {why}");
+        if line == "thaw" {
+            let one = out.lines().count() == 1 && out.starts_with(&lead);
+            assert!(one, "{line}: not the scope not frozen alone: {out}");
+        } else {
+            assert!(out.is_empty(), "{line}: stdout not left empty: {out}");
+        }
+    }
+}
+
+#[test]
+fn a_lone_scope_refused_but_not_frozen_is_said_and_never_as_nothing_frozen() {
+    // The silent drop this guards against: a lone scope refused but not
+    // frozen once read "Nothing is frozen.", which only no scope reads.
+    let (ended, out, _) = thaw_these("thaw", &[(UNIT, "running")], 1);
+    ended.expect("a thaw that left nothing frozen failed");
+    let lead = format!("{UNIT} isn't frozen, though its thaw was refused: ");
+    let one = out.lines().count() == 1 && out.starts_with(&lead);
+    assert!(one, "not the scope not frozen alone: {out}");
+    let (ended, out, _) = thaw_these("thaw", &[], 0);
+    ended.expect("a thaw of nothing failed");
+    assert_eq!(out, "Nothing is frozen.\n", "not said as nothing frozen");
+}
+
+/// A stdout that takes nothing, as a closed pipe.
+struct Closed;
+
+impl Write for Closed {
+    fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+        Err(io::ErrorKind::BrokenPipe.into())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn a_thaw_whose_lines_cant_be_written_still_fails_with_its_refusals() {
+    // The lines a failed thaw writes are a courtesy, so a write's own
+    // error never takes the refusals' place.
+    let (connection, told) = manager(&[UNIT, OTHER]);
+    for (unit, state) in BOTH_FROZEN {
+        told.units.lock().unwrap().insert(unit.to_owned(), state);
+    }
+    *told.thaws_refused.lock().unwrap() = 1;
+    let context = Context::new(Environment::of([false; 3], &[]), words("thaw"), &[]).unwrap();
+    let ended = thaw_over(once(connection), &context, &mut Closed, &mut Vec::new());
+    let failure = ended.expect_err("a thaw refused for a scope ended well");
+    assert_eq!(failure.exit, Exit::Failed, "not a failed thaw");
+    let what = "1 of 2 scopes not thawed";
+    assert_eq!(failure.what, what, "a write's error in the refusals' place");
+    let why = failure.why.unwrap_or_default();
+    let said = why.starts_with(&format!("{UNIT}: ")) && why.contains("not loaded");
+    assert!(said, "the refusal not said: {why}");
 }
 
 // A script tells a scope left frozen from a manager away by the exit,

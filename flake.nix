@@ -277,6 +277,7 @@
         pineapple = ./modules/pineapple/home.nix;
         pnpm = ./modules/pnpm/home.nix;
         podman = ./modules/podman/home.nix;
+        portal = ./modules/portal/home.nix;
         programs = ./modules/programs/home.nix;
         prompt = ./modules/prompt/home.nix;
         qt = ./modules/qt/home.nix;
