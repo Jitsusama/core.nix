@@ -45,20 +45,13 @@ WTYPE_FAILED = 2
 def opened_focused(booted: Screens, title: str) -> int:
     """Open a kitty with this title where the focus is, give it the focus, and give its id.
 
-    It's opened without the activation token niri hands what it spawns, which kitty spends on
-    taking the focus once its window shows: spent after the test had moved the focus on, it took
-    the focus back, so the next window opened beside this one rather than where the test had
-    gone (screens-keep-places, at 04369c28702c, 1655d1a9f6c3 and dbc7a37196bd, Reef opened on
-    Tide's workspace). It's given the focus by its id and waited for with it, so nothing it does
-    later moves the focus.
+    Without niri's activation token, which kitty spent taking the focus back after the test had
+    moved it on, so the next window opened on this one's workspace (Reef on Tide's at
+    04369c28702c, 1655d1a9f6c3 and dbc7a37196bd). Focused by id, nothing it does later moves it.
     """
     machine = booted.machine
-    machine.succeed(
-        booted.in_niri(
-            "niri msg action spawn -- env -u XDG_ACTIVATION_TOKEN -u DESKTOP_STARTUP_ID"
-            f" kitty --title {title}"
-        )
-    )
+    unbound = "env -u XDG_ACTIVATION_TOKEN -u DESKTOP_STARTUP_ID"
+    machine.succeed(booted.in_niri(f"niri msg action spawn -- {unbound} kitty --title {title}"))
     deadline = time.monotonic() + 120
     while not (ids := [w["id"] for w in niri_json(booted, "windows") if w["title"] == title]):
         assert time.monotonic() < deadline, f"{title} never opened"
