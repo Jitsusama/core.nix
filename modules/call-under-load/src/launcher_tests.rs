@@ -298,6 +298,24 @@ const UNTOLD: &[(&str, &[f64], usize)] = &[
         &[200.0],
         0,
     ),
+    // One that ended a tick before the line, to the ms, isn't either;
+    // a ms sooner and it is.
+    (
+        "700 ms from the chord, its longest stall 400 ms, 267 ms in: x, closed first",
+        &[200.0],
+        0,
+    ),
+    (
+        "700 ms from the chord, its longest stall 400 ms, 266 ms in: x, closed first",
+        &[666.0],
+        0,
+    ),
+    // A gap under a tick's is taken off as a tick's: on the bar here.
+    (
+        "163 ms from the chord, its longest stall 20 ms, 9 ms in: x, closed first",
+        &[30.0],
+        0,
+    ),
     // A gap a ms past a tick's is a stall, and its end the opening's.
     (
         "500 ms from the chord, its longest stall 34 ms, 400 ms in: x, closed first",

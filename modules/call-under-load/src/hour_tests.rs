@@ -404,13 +404,16 @@ fn an_opening_never_told_usable_and_past_the_bar_counts_and_is_said() {
 
 #[test]
 fn lines_the_reader_couldn_t_take_are_said_beside_the_figure_they_left() {
-    // One on screen and usable in 20 ms. Beside it: a time on screen
-    // past a minute, an opening shut whose line past its wait isn't the
-    // launcher's words, and a folder's name another part of the shell
-    // logged. None is an opening timed, and none passes unsaid.
+    // Three on screen: one usable in 20 ms, one shut whose line past
+    // its wait isn't the launcher's words, and one yet to say. Beside
+    // them: a time on screen past a minute, and a folder's name another
+    // part of the shell logged. None is an opening timed, none passes
+    // unsaid, and the line not read still counts as one that said.
     let line = |said: &str| format!("1000.0 main quickshell[1]: {said}\n");
     let journal = [
         line("launcher: opening presented 20 ms from the chord"),
+        line("launcher: opening presented 21 ms from the chord"),
+        line("launcher: opening presented 22 ms from the chord"),
         line("launcher: opening usable 20 ms from the chord, its longest stall 12 ms"),
         line("launcher: opening presented 61000 ms from the chord"),
         line("launcher: opening not usable 900 ms after the chord, closed first"),
@@ -435,13 +438,13 @@ fn lines_the_reader_couldn_t_take_are_said_beside_the_figure_they_left() {
             "1 of the lines journalctl gave didn't read as the launcher's own",
         ],
         "a line of the launcher's that didn't read past its wait was said as a quick \
-         pick, or it or another's line went unsaid"
+         pick or as an opening that said nothing, or it or another's line went unsaid"
     );
     let shown = named("launcher open ms p99");
     assert_eq!(
         shown.behind,
         [
-            "1 openings in the last hour, chord or ask to on screen",
+            "3 openings in the last hour, chord or ask to on screen",
             "1 more said a time on screen past 60 s and are left out",
             "1 of the lines journalctl gave didn't read as the launcher's own",
         ],
@@ -449,7 +452,7 @@ fn lines_the_reader_couldn_t_take_are_said_beside_the_figure_they_left() {
     );
     assert_eq!(
         (usable.now, shown.now),
-        (Some(20.0), Some(20.0)),
+        (Some(20.0), Some(22.0)),
         "a line the reader couldn't take moved a figure"
     );
 }
