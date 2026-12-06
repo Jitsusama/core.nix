@@ -2942,15 +2942,26 @@ pub(super) mod tests {
         kept_lively(machine, ceiling)
     }
 
-    /// `machine` saying it runs on its battery, so it would rather not
-    /// take work, which placement only weighs.
+    /// `machine` saying it runs on its battery, well charged, so it
+    /// would rather not take work by the condition placement reads
+    /// off its power, which it only weighs.
     fn on_battery(mut machine: Machine) -> Machine {
+        machine.power = Some(facts::Power {
+            on_battery: true,
+            charge: Some(80),
+        });
+        machine
+    }
+
+    /// `machine` declaring that it would rather not take work, by a key
+    /// of its own that placement knows nothing of and only weighs.
+    fn minding(mut machine: Machine) -> Machine {
         use crate::declared::{Effect, Taint};
         let taints = &mut machine.declared.as_mut().expect("declared").taints;
         taints.push(Taint {
-            key: placement::ON_BATTERY.to_owned(),
+            key: "fleets-later".to_owned(),
             effect: Effect::PreferNot,
-            why: "it runs on its battery".to_owned(),
+            why: "its fleet runs later".to_owned(),
         });
         machine
     }
@@ -3038,6 +3049,7 @@ pub(super) mod tests {
             (cordoned(machine("osprey", 4.6)), "cordoned too"),
             (kept_within(machine("osprey", 4.6)), "kept lively"),
             (on_battery(machine("osprey", 4.6)), "on its battery"),
+            (minding(machine("osprey", 4.6)), "minding by its own word"),
         ];
         for (own, stands) in theirs {
             let realm = vec![machine("skiff", 86.0), own, cordoned(a_room("tern", 20.0))];
@@ -3173,6 +3185,21 @@ pub(super) mod tests {
                 "and that one goes before the cordoned room: {why}"
             );
         }
+        // Round 000094, F36, F38 and F41: one of theirs that minds,
+        // though placement would choose it for its room, hides none
+        // that minds nothing.
+        let realm = [
+            machine("skiff", 86.0),
+            with_free(on_battery(machine("kestrel", 4.6)), 64, 100),
+            with_free(machine("osprey", 20.0), 16, 10),
+            cordoned(a_room("tern", 20.0)),
+        ];
+        let (to, why) = eased(&realm);
+        assert_eq!(
+            to, "osprey",
+            "the one that minds nothing takes it, though one on its battery has more room"
+        );
+        assert!(why.ends_with(passes_tern), "said as passed over: {why}");
         let room = || a_room("tern", 4.6);
         let theirs = || machine("osprey", 20.0);
         let crossed = [
