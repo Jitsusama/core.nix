@@ -112,15 +112,18 @@ onLinux {
   # as the voice, small, slanted and on a line of its own, and a long
   # count's column grows past a short one's to hold it; a pair sits level
   # at a desk, stacks on a phone and its label ends with its figure; the
-  # thread numbers its pages by its own counter, apart from their names
-  # and no smaller than the floor, the names cut as the voice and slanted,
-  # each a target tall, only the one being read underlined; a row's label
-  # is beside its words at a desk and over them on a phone; and the
-  # skill's pixels and floor probes answer nothing there, and each speaks
-  # where there's something to say. A page is shown only once the faces
-  # its words are set in have loaded, and refused where one didn't, as
-  # one case spoils a face to show. What three council rounds found
-  # unheld in the sheet and in this test, on 5 December 2026.
+  # thread is one line numbered by its own counter alone, the numbers
+  # apart from their names and no smaller than the floor, the names cut
+  # as the voice and slanted, each a target tall, only the one being read
+  # underlined; a row's label is set as the kit's label is, beside its
+  # words at a desk and over them on a phone; and the skill's floor probe
+  # and the width half of its pixels probe answer nothing there, and each
+  # speaks where there's something to say. A page is shown only once the
+  # faces its words are set in have loaded, so no shift is held here, and
+  # it is refused where a face failed or never arrived, as one case
+  # spoils a face and one holds one back to show. What four council
+  # rounds found unheld in the sheet and in this test, on 5 and 6
+  # December 2026.
   the-kits-parts-draw-as-the-skill-shows =
     probed "the-kits-parts-draw-as-the-skill-shows" ./parts-test.py
       {

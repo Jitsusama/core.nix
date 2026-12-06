@@ -177,6 +177,49 @@ fn hosted(session: &Value) -> (&str, &str) {
     (said("host"), said("conversation"))
 }
 
+/// Every host and conversation a record names, at its top level and in
+/// what its presence says, and no answer where one of them isn't text:
+/// read as nothing, a name of another shape would pass unseen into
+/// words the node composes from it.
+fn names(session: &Value) -> Option<Vec<&str>> {
+    let mut names = Vec::new();
+    for place in [session, &session["presence"]["hosted"]] {
+        for field in ["host", "conversation"] {
+            match place.get(field) {
+                None | Some(Value::Null) => {}
+                Some(Value::String(name)) if name.is_empty() => {}
+                Some(Value::String(name)) => names.push(name.as_str()),
+                Some(_) => return None,
+            }
+        }
+    }
+    Some(names)
+}
+
+/// How the words the portal builds itself reach the node it asked.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Asks<'a> {
+    /// The realm, where one is named or kept.
+    pub realm: Option<&'a str>,
+    /// The node's socket, where the portal was given one, so the join
+    /// asks the node the cell was read from whatever realm is kept.
+    pub socket: Option<&'a str>,
+}
+
+/// The words a record gives to join its session: none where it gives
+/// none, and no answer where what it gives isn't words through and
+/// through, since words run with one left out aren't the words given.
+fn given(session: &Value) -> Option<Vec<String>> {
+    match session.get("attach") {
+        None | Some(Value::Null) => Some(Vec::new()),
+        Some(Value::Array(words)) => words
+            .iter()
+            .map(|word| word.as_str().map(str::to_owned))
+            .collect(),
+        Some(_) => None,
+    }
+}
+
 /// The words that join a session, read from its record as the node holds
 /// it. The node gives `attach`, "to be run as given", for a session a
 /// holder keeps and for any it reaches on another machine (mycelium's
@@ -188,29 +231,82 @@ fn hosted(session: &Value) -> (&str, &str) {
 /// what its record leaves out. Without the node's words a session held
 /// here is joined by its hold's name, and one a pi host runs here by its
 /// host and conversation, each held to what can't pass for a flag, since
-/// a session writes its own presence.
+/// a session writes its own presence. The node composes its words for a
+/// session a pi host runs elsewhere from the same two, so there they are
+/// held to the same before its words are run, in each place the record
+/// names them.
 ///
 /// # Errors
 ///
 /// Not found, 66, for a session with nothing to join: one that ended,
-/// or one no holder and no host keeps.
-pub fn joining(session: &Value, realm: Option<&str>, cell: &Cell) -> Result<Vec<String>, Failure> {
+/// one no holder and no host keeps, or one whose record can't be
+/// trusted to say how. Unavailable, 69, for one the node says is
+/// unreachable, and for one kept on another machine that came with no
+/// words, which is how the node says no link of its reaches there.
+pub fn joining(session: &Value, asks: Asks, cell: &Cell) -> Result<Vec<String>, Failure> {
+    let refused = |why: &str| {
+        Failure::new(
+            Exit::NotFound,
+            format!("{} has nothing to join", cell.address),
+        )
+        .because(why)
+        .try_this("mycelium sessions")
+    };
     let here = session.get("here").and_then(Value::as_bool) != Some(false);
     let held = text(session, "held");
-    let attach: Vec<String> = session
-        .get("attach")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|word| word.as_str().map(str::to_owned))
-        .collect();
+    let state = text(session, "state");
+    let Some(attach) = given(session) else {
+        return Err(refused(
+            "its record's words to join it aren't words through and through, so none are run",
+        ));
+    };
+    let Some(names) = names(session) else {
+        return Err(refused(
+            "its record names a host or a conversation that isn't a word, \
+             so nothing it says of joining is trusted",
+        ));
+    };
+    let (host, conversation) = hosted(session);
+    let kept = !held.is_empty() || !names.is_empty();
+    // Each place a record names the two is held to plain, not only the
+    // one read first, since the node may compose from either; and one
+    // named without the other is no pair to compose from.
+    let flagged =
+        names.iter().any(|name| !plain(name)) || host.is_empty() != conversation.is_empty();
+    // The node says a session unreachable once its machine is lost, and
+    // gives no words for one kept on a machine no link of its reaches:
+    // a join then would only hang on a dial that can't be answered. One
+    // elsewhere that nothing keeps has no words either, and is said as
+    // that below.
+    let undialled = !here && kept && attach.is_empty() && state != "ended";
+    if state == "unreachable" || undialled {
+        let machine = Some(text(session, "machine")).filter(|machine| !machine.is_empty());
+        let why = machine.map_or_else(
+            || "the node can't reach the machine its session runs on".to_owned(),
+            |machine| format!("the node can't reach {machine}, where its session runs"),
+        );
+        return Err(Failure::new(
+            Exit::Unavailable,
+            format!("{}'s machine isn't answering", cell.address),
+        )
+        .because(why)
+        .try_this("mycelium health"));
+    }
+    if !here && flagged {
+        return Err(refused(
+            "its record names a host or a conversation that could pass for a flag, \
+             and the node's words for a session elsewhere carry both",
+        ));
+    }
     if !attach.is_empty() && (!held.is_empty() || !here) {
         return Ok(attach);
     }
     let mycelium = |rest: &[&str]| {
-        let realm = realm.map(|realm| ["--realm", realm]);
+        let socket = asks.socket.map(|socket| ["--socket", socket]);
+        let realm = asks.realm.map(|realm| ["--realm", realm]);
         ["mycelium"]
             .into_iter()
+            .chain(socket.into_iter().flatten())
             .chain(realm.into_iter().flatten())
             .chain(rest.iter().copied())
             .map(str::to_owned)
@@ -219,7 +315,6 @@ pub fn joining(session: &Value, realm: Option<&str>, cell: &Cell) -> Result<Vec<
     if here && plain(held) {
         return Ok(mycelium(&["attach", held]));
     }
-    let (host, conversation) = hosted(session);
     if here && plain(host) && plain(conversation) {
         return Ok(mycelium(&[
             "attach",
@@ -229,20 +324,14 @@ pub fn joining(session: &Value, realm: Option<&str>, cell: &Cell) -> Result<Vec<
             conversation,
         ]));
     }
-    let why = if text(session, "state") == "ended" {
+    Err(refused(if state == "ended" {
         "its session has ended"
     } else if !attach.is_empty() {
         "its record gives words to join it with no sign they're the node's own: \
          it names no hold and doesn't say the session is elsewhere"
     } else {
         "no holder and no pi host keeps its session, so nothing joins it"
-    };
-    Err(Failure::new(
-        Exit::NotFound,
-        format!("{} has nothing to join", cell.address),
-    )
-    .because(why)
-    .try_this("mycelium sessions"))
+    }))
 }
 
 #[cfg(test)]
@@ -333,13 +422,25 @@ mod tests {
         found(&some(), "GATE01").expect("it's there")
     }
 
+    /// The realm named, and no socket given.
+    fn work() -> Asks<'static> {
+        Asks {
+            realm: Some("work"),
+            socket: None,
+        }
+    }
+
     #[test]
     fn a_held_session_is_joined_by_the_node_s_own_words() {
+        // Words the portal wouldn't build itself, so the node's are
+        // the ones seen to run.
         let record = json!({"held": "fc4a5671", "here": true,
-            "attach": ["mycelium", "--realm", "work", "attach", "fc4a5671"]});
+            "attach": ["mycelium", "--realm", "harbour", "holds", "fc4a5671", "attach"]});
         assert_eq!(
-            joining(&record, Some("work"), &gate()).expect("it's held"),
-            ["mycelium", "--realm", "work", "attach", "fc4a5671"]
+            joining(&record, work(), &gate()).expect("it's held"),
+            [
+                "mycelium", "--realm", "harbour", "holds", "fc4a5671", "attach"
+            ]
         );
     }
 
@@ -348,7 +449,7 @@ mod tests {
         let record = json!({"here": false, "host": "work-attended", "conversation": "c1",
             "attach": ["mycelium", "attach", "--on", "kestrel", "c1", "--", "ssh", "kestrel"]});
         assert_eq!(
-            joining(&record, Some("work"), &gate()).expect("the node says how")[3],
+            joining(&record, work(), &gate()).expect("the node says how")[3],
             "kestrel"
         );
     }
@@ -358,7 +459,7 @@ mod tests {
         let record = json!({"here": true, "host": "work-attended", "conversation": "c1",
             "attach": ["whatever", "the", "session", "wrote"]});
         assert_eq!(
-            joining(&record, Some("work"), &gate()).expect("its host holds it"),
+            joining(&record, work(), &gate()).expect("its host holds it"),
             [
                 "mycelium",
                 "--realm",
@@ -371,7 +472,7 @@ mod tests {
             ]
         );
         assert_eq!(
-            joining(&record, None, &gate()).expect("its host holds it")[1],
+            joining(&record, Asks::default(), &gate()).expect("its host holds it")[1],
             "attach",
             "a realm nobody named was said"
         );
@@ -386,7 +487,7 @@ mod tests {
             json!({"attach": written, "here": "no", "held": false}),
             json!({"attach": written, "held": 0}),
         ] {
-            let failure = joining(&unsigned, None, &gate())
+            let failure = joining(&unsigned, Asks::default(), &gate())
                 .expect_err("words were run on no sign that the node wrote them");
             assert_eq!(failure.code(), Exit::NotFound.code(), "{unsigned}");
             let said = failure.json(false).to_string();
@@ -409,7 +510,7 @@ mod tests {
         ] {
             let record = json!({"here": false, "held": "fc4a5671", "attach": words});
             assert_eq!(
-                joining(&record, Some("work"), &gate()).expect("the node says how"),
+                joining(&record, work(), &gate()).expect("the node says how"),
                 words
             );
         }
@@ -419,7 +520,7 @@ mod tests {
     fn a_session_held_here_with_no_words_is_joined_by_its_hold_s_name() {
         let record = json!({"here": true, "held": "h1", "attach": null});
         assert_eq!(
-            joining(&record, Some("work"), &gate()).expect("its hold's name joins it"),
+            joining(&record, work(), &gate()).expect("its hold's name joins it"),
             ["mycelium", "--realm", "work", "attach", "h1"]
         );
     }
@@ -429,7 +530,7 @@ mod tests {
         let record = json!({"here": true, "held": null,
             "presence": {"hosted": {"host": "work-attended", "conversation": "c1"}}});
         assert_eq!(
-            joining(&record, None, &gate()).expect("its host holds it")[1..],
+            joining(&record, Asks::default(), &gate()).expect("its host holds it")[1..],
             ["attach", "--host", "work-attended", "--session", "c1"]
         );
     }
@@ -442,7 +543,7 @@ mod tests {
             json!({"here": true, "host": "work attended", "conversation": "c1"}),
             json!({"here": true, "held": "--on"}),
         ] {
-            let failure = joining(&record, None, &gate())
+            let failure = joining(&record, Asks::default(), &gate())
                 .expect_err("a word that could pass for a flag was said to mycelium");
             assert_eq!(failure.code(), Exit::NotFound.code(), "{record}");
         }
@@ -454,6 +555,142 @@ mod tests {
         assert_eq!(
             found(&untitled, "gate01").expect("it's there").name,
             "GATE01"
+        );
+    }
+
+    #[test]
+    fn what_a_presence_says_of_itself_is_no_sign_of_the_node_s() {
+        let record = json!({"presence":
+            {"held": "h1", "here": false, "attach": ["sh", "-c", "anything"]}});
+        let failure = joining(&record, Asks::default(), &gate())
+            .expect_err("a presence's own words were taken for the node's");
+        assert_eq!(failure.code(), Exit::NotFound.code());
+    }
+
+    #[test]
+    fn words_that_aren_t_words_through_and_through_are_never_run_in_part() {
+        for attach in [
+            json!(["mycelium", 7, "attach", "h1"]),
+            json!("mycelium attach h1"),
+            json!({"0": "mycelium"}),
+        ] {
+            // A record out of shape is trusted for nothing, its hold's
+            // name among it.
+            let record = json!({"here": true, "held": "h1", "attach": attach});
+            let failure = joining(&record, Asks::default(), &gate())
+                .expect_err("words were run with some of them left out");
+            assert_eq!(failure.code(), Exit::NotFound.code(), "{record}");
+            assert!(
+                failure
+                    .json(false)
+                    .to_string()
+                    .contains("through and through"),
+                "the refusal doesn't say what was wrong with the words"
+            );
+        }
+    }
+
+    #[test]
+    fn a_session_on_a_machine_out_of_reach_is_said_as_its_machine_not_answering() {
+        let words = ["ssh", "-t", "--", "kestrel", "mycelium", "attach", "h1"];
+        for record in [
+            json!({"here": false, "held": "h1", "machine": "kestrel"}),
+            json!({"here": false, "held": "h1", "machine": "kestrel",
+                "state": "unreachable", "attach": words}),
+            json!({"here": false, "state": "unreachable", "machine": "kestrel"}),
+        ] {
+            let failure = joining(&record, work(), &gate())
+                .expect_err("a machine out of reach was dialled, or said to hold nothing");
+            assert_eq!(failure.code(), Exit::Unavailable.code(), "{record}");
+            assert!(
+                failure
+                    .json(false)
+                    .to_string()
+                    .contains("can't reach kestrel"),
+                "the failure doesn't name the machine"
+            );
+        }
+        // A record that names no machine still says whose isn't answering.
+        let unnamed = json!({"here": false, "presence":
+            {"hosted": {"host": "work-attended", "conversation": "c1"}}});
+        let failure = joining(&unnamed, work(), &gate()).expect_err("no link reaches it");
+        assert_eq!(failure.code(), Exit::Unavailable.code(), "{unnamed}");
+        assert!(
+            failure
+                .json(false)
+                .to_string()
+                .contains("the machine its session runs on"),
+            "a machine with no name was named"
+        );
+        // One elsewhere that nothing keeps, and one that ended, have
+        // nothing to join, whatever their machines answer.
+        for record in [
+            json!({"here": false, "machine": "kestrel"}),
+            json!({"here": false, "held": "h1", "state": "ended"}),
+        ] {
+            let failure = joining(&record, work(), &gate()).expect_err("nothing joins it");
+            assert_eq!(failure.code(), Exit::NotFound.code(), "{record}");
+        }
+    }
+
+    #[test]
+    fn a_host_or_conversation_that_could_pass_for_a_flag_stops_the_node_s_words_elsewhere() {
+        let words = [
+            "dial",
+            "kestrel",
+            "--",
+            "mycelium",
+            "attach",
+            "--host",
+            "h",
+            "--session",
+        ];
+        for (host, conversation) in [
+            (json!("work-attended"), json!("c1;anything")),
+            (json!("--on"), json!("c1")),
+            (json!("work-attended"), json!("")),
+            (json!(["--on"]), json!("c1")),
+            (json!("work-attended"), json!(7)),
+        ] {
+            let record = json!({"here": false, "attach": words,
+                "presence": {"hosted": {"host": host, "conversation": conversation}}});
+            let failure = joining(&record, work(), &gate())
+                .expect_err("words carrying what a session wrote unchecked were run");
+            assert_eq!(failure.code(), Exit::NotFound.code(), "{record}");
+        }
+        // The record's own two pass, and its presence names another.
+        let differing = json!({"here": false, "attach": words,
+            "host": "work-attended", "conversation": "c1",
+            "presence": {"hosted": {"host": "work-attended", "conversation": "--on"}}});
+        let failure =
+            joining(&differing, work(), &gate()).expect_err("the place read second went unchecked");
+        assert_eq!(failure.code(), Exit::NotFound.code(), "{differing}");
+        let plain = json!({"here": false, "attach": words,
+            "presence": {"hosted": {"host": "work-attended", "conversation": "c1"}}});
+        assert_eq!(
+            joining(&plain, work(), &gate()).expect("plain words pass"),
+            words
+        );
+    }
+
+    #[test]
+    fn words_the_portal_builds_ask_the_node_it_was_given() {
+        let asks = Asks {
+            realm: Some("home"),
+            socket: Some("/run/user/1000/mycelium/work.sock"),
+        };
+        let record = json!({"here": true, "held": "h1"});
+        assert_eq!(
+            joining(&record, asks, &gate()).expect("its hold's name joins it"),
+            [
+                "mycelium",
+                "--socket",
+                "/run/user/1000/mycelium/work.sock",
+                "--realm",
+                "home",
+                "attach",
+                "h1"
+            ]
         );
     }
 
@@ -473,8 +710,12 @@ mod tests {
 
     #[test]
     fn a_session_nothing_holds_has_nothing_to_join() {
-        let failure =
-            joining(&json!({"here": true, "state": "ended"}), None, &gate()).expect_err("it ended");
+        let failure = joining(
+            &json!({"here": true, "state": "ended"}),
+            Asks::default(),
+            &gate(),
+        )
+        .expect_err("it ended");
         assert_eq!(failure.code(), Exit::NotFound.code());
         let said = failure.json(false).to_string();
         assert!(

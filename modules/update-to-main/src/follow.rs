@@ -80,7 +80,10 @@ const AWAY_AFTER: Duration = Duration::from_mins(10);
 const SOMEONE_HERE: &str = "someone-at-the-machine";
 
 /// Whether the mark says someone is at the machine now. A machine without
-/// the marks has nobody at it, as the daemon's own wait takes it.
+/// the marks has nobody at it. This is the spacing's reading alone: the
+/// daemon's wait also counts someone there until the lock has the screens
+/// (`../someone-is-here.sh`), so the follower may ask at the away pace
+/// while a switch still waits, which only asks sooner what then waits.
 pub fn someone_here() -> bool {
     std::env::var_os("XDG_RUNTIME_DIR")
         .is_some_and(|runtime| Path::new(&runtime).join(SOMEONE_HERE).exists())

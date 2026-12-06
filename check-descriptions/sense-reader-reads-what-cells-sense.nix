@@ -6,5 +6,7 @@
   1 or ran past its time says nothing and is stopped with all it started; a host is read no
   sooner than its seconds; its credential reaches its programs alone, and nothing of the
   reader's own credentials reaches them or mycelium; a node that doesn't answer is never read
-  as wanting nothing; and the built command ends as its help says a round of each kind does
+  as wanting nothing; told how often its rounds are made, it says to each node how it stands as
+  the source's receptor by the process that started it, a refusal said once and leaving the
+  round no shorter; and the built command ends as its help says a round of each kind does
 ''

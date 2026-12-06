@@ -11,6 +11,15 @@
 # owner/name#N, on the hosts and of the owners declared here alone
 # (src/receptor.rs). A machine declaring no realm, host or owner says
 # nothing.
+#
+# And it reads Slack for the realm's cells that sense it, where the machine
+# says the workspace's word (senseWorkspace): each round it asks the node
+# which channels, threads and mentions cells want, reads those with the
+# sign-in it already holds, and hands the node a stamp, a count and ids,
+# never a message's words (src/sense.rs). So no cell holds a Slack sign-in
+# or asks Slack anything to wait on a thread, and a channel a cell comes to
+# want needs no line here. A machine saying no word reads nothing for cells.
+# The source is said to the machine's nodes beside it (source.nix).
 {
   mycelium,
   people,
@@ -38,18 +47,32 @@ let
   # said in (src/rows.rs), and slack-people's facts of someone
   # (src/person.rs).
   words = pkgs.writeText "words.json" (builtins.toJSON config.jitsusama.quickshell.launcher.words);
-  inherit (config.jitsusama.slack) receptorHosts receptorOwners;
+  inherit (config.jitsusama.slack)
+    receptorHosts
+    receptorOwners
+    senseTeam
+    senseWorkspace
+    ;
   realm = config.jitsusama.mycelium.realm or null;
+  says = realm != null && receptorHosts != [ ] && receptorOwners != { };
+  senses = realm != null && senseWorkspace != null;
   # Every realm's owners are given, so an owner declared for two is named
   # in neither, joined by ';' into one word, since systemd splits an
   # unquoted item at whitespace, as repos' receptor gives them.
   owned = name: owners: "${name}=${lib.concatStringsSep "," owners}";
-  receptor = lib.optionals (realm != null && receptorHosts != [ ] && receptorOwners != { }) [
-    "MYCELIUM=${lib.getExe mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default}"
-    "MYCELIUM_REALM=${realm}"
-    "SLACK_RECEPTOR_HOSTS=${lib.concatStringsSep "," receptorHosts}"
-    "SLACK_RECEPTOR_OWNERS=${lib.concatStringsSep ";" (lib.mapAttrsToList owned receptorOwners)}"
-  ];
+  # The node is named once, to whichever of the two the machine declares:
+  # each is off without its own words, so one never starts the other.
+  receptor =
+    lib.optionals (says || senses) [
+      "MYCELIUM=${lib.getExe mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default}"
+      "MYCELIUM_REALM=${realm}"
+    ]
+    ++ lib.optionals says [
+      "SLACK_RECEPTOR_HOSTS=${lib.concatStringsSep "," receptorHosts}"
+      "SLACK_RECEPTOR_OWNERS=${lib.concatStringsSep ";" (lib.mapAttrsToList owned receptorOwners)}"
+    ]
+    ++ lib.optional senses "SLACK_SENSE_WORKSPACE=${senseWorkspace}"
+    ++ lib.optional (senses && senseTeam != null) "SLACK_SENSE_TEAM=${senseTeam}";
   word = lib.types.strMatching "[A-Za-z0-9._-]+";
 in
 {
@@ -77,9 +100,66 @@ in
     '';
   };
 
+  options.jitsusama.slack.senseWorkspace = lib.mkOption {
+    # A word of a table of senses, as mycelium takes one and as
+    # src/sense.rs does: it is a unit's part and one of a list the table
+    # says.
+    type = lib.types.nullOr (lib.types.strMatching "[a-z][a-z0-9-]{0,31}");
+    default = null;
+    example = "acme";
+    description = ''
+      The word this machine gives the Slack workspace it is signed in to,
+      the second part of every unit cells sense of it, as
+      `slack/acme/channels/C0123`. With it and a realm, the Slack daemon
+      asks that realm's node, and no other realm's, what its cells sense
+      of Slack, reads only that, and the source is said in the machine's
+      table of senses. None by default, and with none nothing is read
+      for a cell.
+
+      Every reading is made with the person's own sign-in, so a unit
+      `jitsusama.mycelium.senses` opens is a reading granted to the cells
+      it opens it to: a stamp, a count and ids of a channel or thread the
+      person can read, never a word of a message. No direct message is
+      read, one person's or a group's, whatever is opened: what sort a
+      conversation is is Slack's to say, never read from its id, so one
+      Slack hasn't listed among the person's is asked of once
+      (`conversations.info`, a reading too) and read only where Slack
+      says it is a channel. A cell sensing what waits on the person is
+      told how many messages wait, direct ones counted among them, and
+      of a direct message nothing else: not its stamp, nor which
+      conversation it is in. Nothing is opened by this word alone, and
+      the machine is warned while no unit of the workspace is, or while
+      the word is said with no realm.
+
+      A node reads its table as it starts, so the word holds from the
+      node's next start, and the machine's mycelium must be of a build
+      that reads a table's `sources`: an earlier one takes no table
+      saying one and shuts every unit, those of changes too.
+    '';
+  };
+
+  options.jitsusama.slack.senseTeam = lib.mkOption {
+    # An id as Slack gives one.
+    type = lib.types.nullOr (lib.types.strMatching "[A-Z0-9]{1,32}");
+    default = null;
+    example = "T0123ABCD";
+    description = ''
+      The id Slack gives the workspace `senseWorkspace` names. Where it
+      is said, a sign-in of any other workspace reads nothing for cells,
+      so another workspace's channels are never told under this one's
+      word. None by default, and then the first workspace the daemon
+      finds itself signed in to is the one read under the word until the
+      daemon starts again, its id said once in the daemon's journal so
+      it can be written here: a sign-in of another workspace after it
+      reads nothing for cells, as does one naming no workspace. The
+      machine is warned while this is said and the word isn't.
+    '';
+  };
+
   imports = [
     ../keys/home.nix
     ../subvolumes/home.nix
+    ./source.nix
     people
     quickshell
   ];

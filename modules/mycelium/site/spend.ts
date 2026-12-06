@@ -8,8 +8,12 @@ import { allCells, type Cell, money, type Network, plural, spentBy, spentOf } fr
 /** How many rows a list of the fold shows before it counts the rest. */
 export const SPEND_SHOWN = 10;
 
-/** What a list of the fold splits its sum by, beside the list of its cells. */
-export type Split = "machine" | "network" | "branch";
+/**
+ * What a list of the fold splits its sum by, beside the list of its cells;
+ * a group is a cell others stand by with those standing by it, which a map
+ * laid out by its cells splits by where it has no network to.
+ */
+export type Split = "machine" | "network" | "branch" | "group";
 
 /** What a list of the fold counts, its cells included. */
 export type Part = Split | "cell";
@@ -20,6 +24,7 @@ const HEADING_WORDS: Readonly<Record<Split, readonly [string, string]>> = {
   machine: ["Machine", "Machines"],
   network: ["Network", "Networks"],
   branch: ["Branch", "Branches"],
+  group: ["Group", "Groups"],
 };
 
 // Each part's words for more than one, as the rest past a list's end are counted.
@@ -27,6 +32,7 @@ const MANY: Readonly<Record<Part, string>> = {
   machine: "machines",
   network: "networks",
   branch: "branches",
+  group: "groups",
   cell: "cells",
 };
 

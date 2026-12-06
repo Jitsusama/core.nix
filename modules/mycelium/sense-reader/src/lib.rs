@@ -8,7 +8,11 @@
 //! runs the programs the machine names for each host that holds some of
 //! it, and hands each node what they said of what it wanted (`mycelium
 //! receptors found`). mycelium keeps only the fields the source allows,
-//! and tells each cell what changed.
+//! and tells each cell what changed. Told how often its rounds are made,
+//! it then says to each node how it stands as the source's receptor
+//! (`mycelium receptors say`, stand.rs), so what reads a source is a
+//! cell on mycelium's networks whose record says how many units are
+//! wanted of it.
 //!
 //! A host's program is run as `PROGRAM read`, the wanted units a JSON
 //! line each on its input, and says what each holds now a JSON line each
@@ -27,4 +31,5 @@ pub mod line;
 pub mod marks;
 pub mod round;
 pub mod run;
+pub mod stand;
 pub mod unit;

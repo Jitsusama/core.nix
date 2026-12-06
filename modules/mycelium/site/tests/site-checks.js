@@ -56,7 +56,7 @@
   const MEMBRANE_SHARE = 11 / 15;
   const settle = () => new Promise((done) => setTimeout(done, SETTLE_MS));
   const open = async (hash) => {
-    history.pushState(null, "", hash || location.pathname);
+    history.pushState(null, "", hash || location.pathname + location.search);
     dispatchEvent(new PopStateEvent("popstate"));
     await settle();
   };
@@ -114,6 +114,10 @@
       faults.push(`words: ${what}'s drawer begins "${first || "with nothing"}"; its first sentence should say "${kind}"`);
     }
   };
+  // Laid out by its cells, the map draws a cell others stand by, or the
+  // cells standing alone, where a network would stand, and the drawer of
+  // each says which it is.
+  const kindOf = (h) => (h.dataset.head ? "cell" : h.dataset.key === "h:#alone" ? "alone" : "network");
   const fitOf = (what, key) => {
     const v = view.getBoundingClientRect();
     const right = panel.checkVisibility() ? Math.min(v.right, panel.getBoundingClientRect().left) : v.right;
@@ -309,7 +313,7 @@
     const what = `the network ${key}${h.dataset.branchOf ? " (a branch)" : ""}`;
     await open(`#net=${encodeURIComponent(key)}`);
     fitOf(what, key);
-    wordsOf(what, "network");
+    wordsOf(what, kindOf(h));
     glanceOf(what);
     namesOpen(what);
     const cell = marks(`.m-hit[data-within="${CSS.escape(key)}"]`)[0];
