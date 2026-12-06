@@ -2042,8 +2042,26 @@ struct Starting {
     /// The cell that owns the work, by its address, kept with the start
     /// and shown with its session as the owner you name. Only the
     /// starter, the session asking, is proven.
-    #[arg(long, value_parser = owner)]
+    #[arg(long, value_parser = address)]
     owner: Option<String>,
+    /// The cell that asked for this one, by its address, where the
+    /// session asking starts it for another: kept with the start beside
+    /// the starter, as your word alone, which nothing proves, for a map
+    /// to draw. The person is `--made-by-person`: `person` here names a
+    /// cell. A start joined to an earlier one by `--once` keeps what
+    /// that one said.
+    #[arg(
+        long,
+        value_name = "ADDRESS",
+        value_parser = address,
+        conflicts_with = "made_by_person"
+    )]
+    made_by: Option<String>,
+    /// Says the person asked for this one, where the session asking
+    /// starts it for them: kept with the start as `--made-by` is, as
+    /// your word alone.
+    #[arg(long)]
+    made_by_person: bool,
     /// The program and its arguments, after `--`.
     #[arg(last = true, required = true)]
     command: Vec<String>,
@@ -6255,7 +6273,12 @@ fn start_asked(asked: Starting) -> io::Result<Start> {
         title: asked.title,
         owner: asked.owner,
         zone: None,
-        made_by: None,
+        made_by: match asked.made_by {
+            Some(cell) => Some(mycelium::wire::Maker::Cell(cell)),
+            None => asked
+                .made_by_person
+                .then_some(mycelium::wire::Maker::Person),
+        },
     })
 }
 
@@ -7789,12 +7812,16 @@ fn title(said: &str) -> Result<String, String> {
     title_refused(said).map_or_else(|| Ok(said.to_owned()), Err)
 }
 
-/// A start's owner as it can be named: a cell's address alone.
-fn owner(said: &str) -> Result<String, String> {
+/// A cell as a start can name one, its owner or who asked for it: by
+/// its address alone.
+fn address(said: &str) -> Result<String, String> {
     if mycelium::forage::is_address(said) {
         Ok(said.to_owned())
     } else {
-        Err(format!("{said:?} is not a cell's address"))
+        let most = mycelium::forage::ADDRESS_MOST;
+        Err(format!(
+            "{said:?} is not a cell's address: letters and digits alone, at most {most}"
+        ))
     }
 }
 
