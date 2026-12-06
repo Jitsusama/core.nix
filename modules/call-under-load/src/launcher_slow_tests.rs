@@ -2,6 +2,7 @@
 //! the journal reader's own: they change with what the launcher's line
 //! says of a stall and of his pick, not with how a line is found.
 
+use super::Ended;
 use super::tests::untold;
 
 /// A line said past `not usable`, and how the hour counts it: as a
@@ -89,7 +90,7 @@ const A_SECOND_LONG: [Row; 11] = [
 /// and ended before his pick, or before the line was written where it
 /// says none: his keys sat behind work that was no pick's or close's
 /// own.
-const BEHIND_A_STALL: [Row; 12] = [
+const BEHIND_A_STALL: [Row; 14] = [
     // A pick's closing, a fifth of a second in, and a pick's work
     // begun in the tick before it: each stall ends as the line is
     // written, past his pick, so it is his pick's own.
@@ -168,6 +169,23 @@ const BEHIND_A_STALL: [Row; 12] = [
         0,
         0,
     ),
+    // A stall kept apart from the line's longest, his pick's own: it
+    // is held to the same test by its numbers, ended by his pick or
+    // not. The launcher's watch puts its time past such a stall, so no
+    // line of its own says both a time under the bar and one; a line
+    // that does is counted by what it says all the same.
+    (
+        "900 ms from the chord, its longest stall 160 ms, 700 ms in: x, closed first; not \
+         usable before 25 ms, after a stall of 140 ms begun 60 ms in, picked 690 ms in",
+        0,
+        1,
+    ),
+    (
+        "900 ms from the chord, its longest stall 160 ms, 700 ms in: x, closed first; not \
+         usable before 25 ms, after a stall of 140 ms begun 60 ms in, picked 197 ms in",
+        0,
+        0,
+    ),
     // Under a second by its wait, whatever its stall rounds to, and
     // its stall running to the line's end: a close over a hang or a
     // close's own work, which the line can't tell apart.
@@ -206,6 +224,62 @@ fn a_line_a_second_long_that_says_no_time_is_counted_apart() {
 #[test]
 fn a_line_whose_keys_sat_behind_a_stall_not_his_pick_s_is_counted_apart() {
     counted_as_said(&BEHIND_A_STALL);
+}
+
+#[test]
+fn a_stall_the_watch_keeps_apart_from_his_pick_s_is_held_to_its_own_numbers() {
+    // A fill held the thread from 60 to 200 ms in, Return was heard at
+    // 210 and its closing ran 160: the line's head names the closing,
+    // the longest, which is his pick's own, and what the watch knows
+    // keeps the fill apart (modules/quickshell/launcher/Felt.js). His
+    // keys sat behind that one where it ran a tenth of a second and
+    // ended by his pick, to the 2 ms the line's rounded times may part
+    // by; shorter, or ending past his pick, the line is as one that
+    // says none.
+    let rows = [
+        (
+            ", after a stall of 140 ms begun 60 ms in",
+            Ended::Stalled(200.0),
+        ),
+        (
+            ", after a stall of 140 ms begun 72 ms in",
+            Ended::Stalled(200.0),
+        ),
+        (
+            ", after a stall of 140 ms begun 73 ms in",
+            Ended::Before(200.0),
+        ),
+        (
+            ", after a stall of 99 ms begun 60 ms in",
+            Ended::Before(200.0),
+        ),
+        ("", Ended::Before(200.0)),
+    ];
+    for (behind, read) in rows {
+        let past = format!(
+            " from the ask, its longest stall 160 ms, 210 ms in: closing 150, closed first; \
+             not usable before 200 ms{behind}, picked 210 ms in"
+        );
+        assert_eq!(
+            super::ended(370.0, &past),
+            read,
+            "`{past}` wasn't read by the numbers of the stall its watch keeps apart"
+        );
+    }
+    // With no pick said, it's held to the line's end, as the head's is:
+    // one that ended 2 ms before the line was written, and one a ms
+    // later.
+    for (began, read) in [(228, Ended::Stalled(200.0)), (229, Ended::Before(200.0))] {
+        let past = format!(
+            " from the ask, its longest stall 160 ms, 210 ms in: x, closed first; not usable \
+             before 200 ms, after a stall of 140 ms begun {began} ms in"
+        );
+        assert_eq!(
+            super::ended(370.0, &past),
+            read,
+            "`{past}` wasn't held to the line's end by the stall its watch keeps apart"
+        );
+    }
 }
 
 #[test]
