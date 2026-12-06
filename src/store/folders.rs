@@ -1304,17 +1304,43 @@ impl Folders {
     /// names none and stands. The wakes are compared as written, so a
     /// node started with its held folder spelled another way matches
     /// no park an earlier run wrote.
-    fn gives_way_to_wake(
+    ///
+    /// What it answers is why the file stands, or nothing where it
+    /// gives way: empty of one that is no park of this machine's or
+    /// is a pi host's, whatever wake either names, of which the
+    /// refusal says whose it is and no more; and otherwise the first
+    /// clause that held, asked in this order: the wake it names, the
+    /// wake said, its writer. The refusal says that clause, since the
+    /// process it names may be long gone.
+    /// Each clause is words of its own and names no path, since the
+    /// refusal goes back to whoever said the presence.
+    fn stands_against_wake(
         (held, was): (&Facts, &Value),
         said: &serde_json::Map<String, Value>,
         boot: Option<&str>,
-    ) -> bool {
-        let wake = was.get("wake").and_then(Value::as_str);
-        held.machine.is_none()
-            && held.state.as_deref() == Some("parked")
-            && wake.is_some_and(|wake| !wake.is_empty())
-            && wake == said.get("wake").and_then(Value::as_str)
-            && held.owner.as_ref().is_some_and(|owner| owner.ended(boot))
+    ) -> Option<&'static str> {
+        fn named(wake: Option<&Value>) -> Option<&str> {
+            let wake = wake.and_then(Value::as_str);
+            wake.filter(|wake| !wake.is_empty())
+        }
+        if held.machine.is_some() || held.state.as_deref() != Some("parked") {
+            return Some("");
+        }
+        let Some(owner) = &held.owner else {
+            return Some("");
+        };
+        let Some(wake) = named(was.get("wake")) else {
+            return Some(super::PARK_NAMES_NO_WAKE);
+        };
+        match named(said.get("wake")) {
+            None => return Some(super::PARK_NAMES_A_WAKE_SAID_BELOW_NONE),
+            Some(said) if said != wake => return Some(super::PARK_NAMES_ANOTHER_WAKE),
+            Some(_) => {}
+        }
+        if owner.pid <= 0 {
+            return Some(super::PARK_NAMES_NO_PROCESS);
+        }
+        (!owner.ended(boot)).then_some(super::PARKS_WRITER_NOT_ENDED)
     }
 
     /// Whether the file `facts` and `body` were read from gives way to
@@ -2063,9 +2089,15 @@ impl Store for Folders {
         // A park laid over a presence the node holds is no wake's to
         // take: who says this one may be the park's own writer, ending.
         let fresh = !self.own_presences().contains_key(session);
-        if let Some((held, was)) = &stood
-            && !(fresh && Self::gives_way_to_wake((held, was), fields, mine.boot_id.as_deref()))
-        {
+        let stands = stood.as_ref().and_then(|(held, was)| {
+            let why = Self::stands_against_wake((held, was), fields, mine.boot_id.as_deref());
+            if fresh {
+                why
+            } else {
+                Some(why.unwrap_or(super::PARK_OVER_A_HELD_PRESENCE))
+            }
+        });
+        if let (Some((held, _)), Some(why)) = (&stood, stands) {
             // What the node wrote before is no longer its word of the
             // session, so it never stands in once this file stands no
             // more: the names it said may be another's by then. The
@@ -2076,8 +2108,13 @@ impl Store for Folders {
                 (None, Some(owner)) => format!("the process {}", owner.pid),
                 (None, None) => "a pi host here".to_owned(),
             };
+            let why = if why.is_empty() {
+                String::new()
+            } else {
+                format!("; {why}")
+            };
             return Err(super::refused_as_anothers(format!(
-                "{session:?} is a session {whose} holds"
+                "{session:?} is a session {whose} holds{why}"
             )));
         }
         // A worker says none of what the node keeps of a session out of

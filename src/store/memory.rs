@@ -660,25 +660,38 @@ impl Held {
     /// are held by the folders' tests alone. A writer that doesn't
     /// live has ended, unless a test says it is still ending
     /// ([`Memory::leave_writer_ending`]), and one that names no
-    /// process has none to ask of.
-    fn gives_way_to_wake(&self, session: &str, said: &Value) -> bool {
+    /// process has none to ask of. What it answers is why the
+    /// park stands, as the folders say it, or nothing where it gives
+    /// way.
+    fn stands_against_wake(&self, session: &str, said: &Value) -> Option<&'static str> {
         let wake = |body: &Value| {
             let wake = body.get("wake").and_then(Value::as_str);
             wake.filter(|wake| !wake.is_empty()).map(str::to_owned)
         };
-        let fresh = !self.own.contains(session);
+        let presence = self.presences.get(session)?;
+        let parked = presence.body.get("state").and_then(Value::as_str) == Some("parked");
+        let writer = presence.body.pointer("/owner/pid");
+        if presence.elsewhere.is_some() || !parked || writer.is_none() {
+            return Some("");
+        }
+        let Some(its) = wake(&presence.body) else {
+            return Some(super::PARK_NAMES_NO_WAKE);
+        };
+        match wake(said) {
+            None => return Some(super::PARK_NAMES_A_WAKE_SAID_BELOW_NONE),
+            Some(said) if said != its => return Some(super::PARK_NAMES_ANOTHER_WAKE),
+            Some(_) => {}
+        }
+        if writer.and_then(Value::as_i64).is_some_and(|pid| pid <= 0) {
+            return Some(super::PARK_NAMES_NO_PROCESS);
+        }
         let ending = self.ending.get(session);
-        self.presences.get(session).is_some_and(|presence| {
-            let writer = presence.body.pointer("/owner/pid");
-            fresh
-                && presence.body.get("state").and_then(Value::as_str) == Some("parked")
-                && writer.and_then(Value::as_i64).is_none_or(|pid| pid > 0)
-                && writer.is_some()
-                && wake(&presence.body).is_some_and(|its| Some(its) == wake(said))
-                && presence.elsewhere.is_none()
-                && !presence.lives
-                && !ending.is_some_and(|wrote| Arc::ptr_eq(wrote, &presence.body))
-        })
+        if presence.lives || ending.is_some_and(|wrote| Arc::ptr_eq(wrote, &presence.body)) {
+            return Some(super::PARKS_WRITER_NOT_ENDED);
+        }
+        self.own
+            .contains(session)
+            .then_some(super::PARK_OVER_A_HELD_PRESENCE)
     }
 
     /// Whether what is kept of `session` stands for one, as the folders
@@ -1109,13 +1122,18 @@ impl Store for Memory {
         if let Some(was) = held.presences.get(session)
             && was.body.pointer("/owner/pid").and_then(Value::as_i64) != Some(mine)
             && held.stands(session)
-            && !held.gives_way_to_wake(session, body)
+            && let Some(why) = held.stands_against_wake(session, body)
         {
             // The node's hold of it ends with this, as the folders' does.
             held.own.remove(session);
-            return Err(super::refused_as_anothers(
-                "a session another process or machine holds".to_owned(),
-            ));
+            let why = if why.is_empty() {
+                String::new()
+            } else {
+                format!("; {why}")
+            };
+            return Err(super::refused_as_anothers(format!(
+                "a session another process or machine holds{why}"
+            )));
         }
         if let Some(kind) = held.own_refused.take() {
             return Err(io::Error::new(kind, "the presence can't be written"));
