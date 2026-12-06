@@ -47,7 +47,7 @@ pub(super) fn offer_producer(name: &str, source: &Source, world: &World, offers:
         watch,
         world.ran.get(name).copied(),
         world.said.get(name).copied(),
-        world.now,
+        f64::INFINITY,
     ) {
         f64::INFINITY
     } else {
