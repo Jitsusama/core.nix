@@ -19,6 +19,7 @@ fn openings_are_read_with_their_times_from_short_unix_lines() {
                  1795303701.2 laptop quickshell[2101]: launcher: opening presented inf ms\n\
                  1795303701.3 laptop quickshell[2101]: launcher: opening presented -5 ms\n\
                  1795303701.4 laptop quickshell[2101]: launcher: opening presented NaN ms\n\
+                 1795303701.5 laptop quickshell[2101]: launcher: opening presented 9 msec\n\
                  \x20 1795303702.0 launcher: opening presented 900 ms\n\
                  1795303703.0 laptop quickshell[2101]: launcher: asked from outside to show \
                  the network x launcher: opening presented 900 ms\n";
@@ -60,26 +61,31 @@ fn only_the_launcher_s_own_line_is_an_opening() {
 fn a_time_past_any_opening_s_counts_as_the_longest_and_is_said() {
     // A thread hung past a minute says its give-up with a number over
     // the bound: the hour's worst, which mustn't be the one left out.
-    // A usable time that long is a stepped clock's, and a time on
-    // screen that long is no opening's.
+    // A usable time that long the launcher doesn't write, and a time on
+    // screen that long is left out and said. The last was shut as its
+    // thread came free past a minute: its line tells nothing, so it is
+    // no wait read as the bound.
     let stdout = "1.0 main quickshell[1]: launcher: opening usable 60000 ms\n\
                   2.0 main quickshell[1]: launcher: opening usable 60001 ms\n\
                   3.0 main quickshell[1]: launcher: opening not usable 91000 ms\n\
                   4.0 main quickshell[1]: launcher: opening usable 1e300 ms\n\
                   5.0 main quickshell[1]: launcher: opening presented 60001 ms\n\
-                  6.0 main quickshell[1]: launcher: opening presented 60000 ms\n";
+                  6.0 main quickshell[1]: launcher: opening presented 60000 ms\n\
+                  7.0 main quickshell[1]: launcher: opening not usable 70000 ms from the \
+                  chord, its longest stall 69950 ms, 40 ms in: x, closed first\n";
     let read = from(Some(0), stdout, "");
     assert_eq!(
         (read.usable, read.untold, read.over),
-        (vec![60_000.0], vec![0.0, LONGEST, 0.0], 3),
+        (vec![60_000.0], vec![0.0, LONGEST, 0.0, 0.0], 3),
         "a time at the bound wasn't taken as said, a wait past it wasn't read as the \
-         bound, or a usable time past it was timed; or one of the three went unsaid"
+         bound, or a usable time past it was timed; or one of the three went unsaid, \
+         or a line telling nothing was said as a wait read as the bound"
     );
     assert_eq!(
-        (read.opens, read.unread),
-        (vec![(6.0, 60_000.0)], None),
-        "a time on screen past any opening's was read as one, or one at the bound \
-         wasn't"
+        (read.opens, read.shown_over, read.unread),
+        (vec![(6.0, 60_000.0)], 1, None),
+        "a time on screen past any opening's was read as one or went unsaid, or one \
+         at the bound wasn't read"
     );
 }
 
@@ -125,18 +131,26 @@ fn lines_given_of_which_none_reads_say_the_journal_wasn_t_read() {
         "an hour with no line of an opening read as a journal not read"
     );
     let some = format!("{moved}3.0 main quickshell[1]: launcher: opening usable 80 ms\n");
+    let some = from(Some(0), &some, "");
     assert_eq!(
-        from(Some(0), &some, "").unread,
-        None,
-        "a line read beside others that aren't openings read as a journal not read"
+        (
+            some.unread,
+            some.passed_over,
+            from(Some(0), &moved, "").passed_over
+        ),
+        (None, 2, 0),
+        "a line read beside others that aren't openings read as a journal not read, \
+         or the others weren't counted beside it, or were counted twice where none \
+         read"
     );
 }
 
 #[test]
-fn journalctl_is_asked_for_each_line_an_opening_is_read_from() {
-    // No test runs journalctl, so its pattern is held to the reader:
-    // each line read as an opening holds the tag and one of the
-    // pattern's heads, and the pattern has no head nothing reads.
+fn journalctl_s_pattern_is_the_tag_then_each_head_whole() {
+    // No test runs journalctl. Its pattern is made from the heads the
+    // reader reads by, so none can be asked for and unread; what is
+    // left to hold is its shape: the tag, then the heads in one group,
+    // none holding a mark the group would read as its own.
     let sought = sought();
     let heads: Vec<&str> = sought
         .strip_prefix("launcher: (")
@@ -209,109 +223,170 @@ fn each_opening_s_time_until_it_could_be_used_is_read_beside_its_time_on_screen(
     );
 }
 
+/// Lines the launcher writes of an opening it never told usable, each
+/// from past `opening not usable `: the least its reader takes it to
+/// have been usable in, 0 where it tells nothing and none where it is no
+/// line at all, and whether it read past its wait as no line of the
+/// launcher's.
+const UNTOLD: &[(&str, &[f64], usize)] = &[
+    // Given up on, its thread the opening's alone until then.
+    (
+        "15016 ms from the chord, its longest stall 9000 ms, 200 ms in: joining 3",
+        &[14_916.0],
+        0,
+    ),
+    // Given up on at a tick its line rounds to the 15 s itself.
+    (
+        "15000 ms from the chord, its longest stall 9000 ms, 200 ms in: x",
+        &[14_900.0],
+        0,
+    ),
+    // Shut 60 ms after a stall of its own that ended 2940 ms in.
+    (
+        "3000 ms from the ask, its longest stall 2900 ms, 40 ms in: joining 3, closed \
+         first; its thread ran 2800 ms of the stall",
+        &[2940.0],
+        0,
+    ),
+    // Shut by a pick 61 ms in, before a tick had come.
+    (
+        "61 ms from the chord, its longest stall 0 ms, closed first",
+        &[0.0],
+        0,
+    ),
+    ("soon", &[], 0),
+    // Asked again, 61 ms in and seconds in: neither line can say.
+    ("61 ms from the chord, its longest stall 0 ms", &[0.0], 0),
+    (
+        "5000 ms from the chord, its longest stall 60 ms, 500 ms in: x",
+        &[0.0],
+        0,
+    ),
+    // Calm from its first frame 25 ms in and picked at 110, its closing
+    // holding the thread until the tick 216 ms in: the stall that ends
+    // at the line is his pick's, not the opening's.
+    (
+        "216 ms from the chord, its longest stall 106 ms, 110 ms in: closing 91, closed \
+         first",
+        &[10.0],
+        0,
+    ),
+    // The same, its three numbers each rounded apart, so the stall
+    // reads as ending a ms before the line: still his pick's.
+    (
+        "217 ms from the chord, its longest stall 106 ms, 110 ms in: closing 91, closed \
+         first",
+        &[11.0],
+        0,
+    ),
+    // Shut seconds in, its thread never calm, its ticks 60 ms apart.
+    (
+        "3000 ms from the chord, its longest stall 60 ms, 500 ms in: x, closed first",
+        &[2840.0],
+        0,
+    ),
+    // A stall of its own to 440 ms in, then shut, its closing shorter.
+    (
+        "700 ms from the chord, its longest stall 400 ms, 40 ms in: x, closed first",
+        &[440.0],
+        0,
+    ),
+    // A stall that ended 20 ms before the line, within a tick of it: a
+    // closing's could end so, and it isn't taken as the opening's own.
+    (
+        "700 ms from the chord, its longest stall 400 ms, 280 ms in: x, closed first",
+        &[200.0],
+        0,
+    ),
+    // A gap a ms past a tick's is a stall, and its end the opening's.
+    (
+        "500 ms from the chord, its longest stall 34 ms, 400 ms in: x, closed first",
+        &[434.0],
+        0,
+    ),
+    // A gap of a tick's own is none.
+    (
+        "500 ms from the chord, its longest stall 33 ms, 400 ms in: x, closed first",
+        &[367.0],
+        0,
+    ),
+    // Given up on, a name in it holding the words: it wasn't shut.
+    (
+        "15016 ms from the chord, its longest stall 9000 ms, 200 ms in: a, closed first \
+         b 3",
+        &[14_916.0],
+        0,
+    ),
+    // A name holding the words and the mark after them too reads as
+    // shut, and counts for less: from where its stall ended.
+    (
+        "15016 ms from the chord, its longest stall 9000 ms, 200 ms in: a, closed \
+         first; b 3",
+        &[9200.0],
+        0,
+    ),
+    // Shut, its stall said somewhere a name could put it: no line of
+    // the launcher's shape, so it isn't one that tells nothing.
+    (
+        "900 ms from the chord, x, its longest stall 20 ms, closed first",
+        &[],
+        1,
+    ),
+    // Nor is one whose words past its wait have changed.
+    ("61 ms after the chord", &[], 1),
+    // Shut 120 ms in, its longest gap a tick's own: no stall ended 70
+    // ms in, so it tells nothing.
+    (
+        "120 ms from the chord, its longest stall 20 ms, 50 ms in: x, closed first",
+        &[0.0],
+        0,
+    ),
+    // Shut, a number after its stall that isn't where it began.
+    (
+        "700 ms from the chord, its longest stall 400 ms, 40 ms of it x, closed first",
+        &[200.0],
+        0,
+    ),
+    // What the line can't say. Shut while its thread still hung, the
+    // stall ending at the line as a pick's closing does: untimed.
+    (
+        "3000 ms from the chord, its longest stall 2960 ms, 40 ms in: x, closed first",
+        &[0.0],
+        0,
+    ),
+    // And calm from 25 ms in, a row that acts at once picked at 110:
+    // its run held the thread to the tick 170 ms in, and its closing,
+    // a frame later, to the line. Only the closing is taken off, so
+    // his pick counts as 70 ms of the opening's.
+    (
+        "269 ms from the chord, its longest stall 99 ms, 170 ms in: x, closed first",
+        &[70.0],
+        0,
+    ),
+];
+
 #[test]
 fn an_opening_never_told_usable_is_at_least_what_its_line_allows() {
     // The launcher's other line for an opening, as it writes it when
-    // its thread never calmed in 15 s, when he shut it first, and
-    // when another opening was asked over it.
-    let line = |at: u32, said: &str| {
-        format!("{at}.0 main quickshell[1]:   INFO qml: launcher: opening {said}\n")
-    };
-    let stdout = [
-        line(1, "usable 80 ms from the chord, its longest stall 12 ms"),
-        // Given up on, its thread the opening's alone until then.
-        line(
-            2,
-            "not usable 15016 ms from the chord, its longest stall 9000 ms, 200 ms in: \
-             joining 3",
-        ),
-        // Shut 60 ms after a stall of its own that ended 2940 ms in.
-        line(
-            3,
-            "not usable 3000 ms from the ask, its longest stall 2900 ms, 40 ms in: \
-             joining 3, closed first; its thread ran 2800 ms of the stall",
-        ),
-        // Shut by a pick 61 ms in, before a tick had come.
-        line(
-            4,
-            "not usable 61 ms from the chord, its longest stall 0 ms, closed first",
-        ),
-        line(5, "not usable soon"),
-        // Asked again, 61 ms in and seconds in: neither line can say.
-        line(6, "not usable 61 ms from the chord, its longest stall 0 ms"),
-        line(
-            7,
-            "not usable 5000 ms from the chord, its longest stall 60 ms, 500 ms in: x",
-        ),
-        // Calm from its first frame 25 ms in and picked at 110, its
-        // closing holding the thread until the tick 216 ms in: the
-        // stall that ends at the line is his pick's, not the opening's.
-        line(
-            8,
-            "not usable 216 ms from the chord, its longest stall 106 ms, 110 ms in: \
-             closing 91, closed first",
-        ),
-        // Shut seconds in, its thread never calm, its ticks 60 ms apart.
-        line(
-            9,
-            "not usable 3000 ms from the chord, its longest stall 60 ms, 500 ms in: x, \
-             closed first",
-        ),
-        // A stall of its own to 440 ms in, then shut, its closing shorter.
-        line(
-            10,
-            "not usable 700 ms from the chord, its longest stall 400 ms, 40 ms in: x, \
-             closed first",
-        ),
-        // Given up on, a name in it saying it was shut: it counts for
-        // less, from where its stall ended, never for more.
-        line(
-            11,
-            "not usable 15016 ms from the chord, its longest stall 9000 ms, 200 ms in: \
-             a, closed first b 3",
-        ),
-        // Shut, its stall said somewhere a name could put it.
-        line(
-            12,
-            "not usable 900 ms from the chord, x, its longest stall 20 ms, closed first",
-        ),
-        // Shut 120 ms in, its longest gap a tick's own: no stall ended
-        // 70 ms in, so it tells nothing.
-        line(
-            13,
-            "not usable 120 ms from the chord, its longest stall 20 ms, 50 ms in: x, \
-             closed first",
-        ),
-        // Shut, a number after its stall that isn't where it began.
-        line(
-            14,
-            "not usable 700 ms from the chord, its longest stall 400 ms, 40 ms of it x, \
-             closed first",
-        ),
-    ]
-    .concat();
-    let read = from(Some(0), &stdout, "");
-    assert_eq!(
-        (read.usable, read.over),
-        (vec![80.0], 0),
-        "a line of an opening never told usable was read as a usable time, or as \
-         past any opening's"
-    );
-    assert_eq!(
-        read.untold,
-        [
-            14_916.0, 2940.0, 0.0, 0.0, 0.0, 10.0, 2840.0, 440.0, 9200.0, 0.0, 0.0, 200.0
-        ],
-        "an opening given up on isn't at least its wait less the launcher's 100 ms of \
-         calm; one shut isn't at least where its own stall ended, or its wait less \
-         its longest stall and that calm; a pick's closing, a second ask, a gap no \
-         longer than a tick's, or a stall read from among the line's names counts as \
-         the opening's lateness"
-    );
-    assert!(
-        read.opens.is_empty(),
-        "a line of when it could be used read as on screen"
-    );
+    // its thread never calmed in 15 s, when he shut it first, and when
+    // another opening was asked over it. Each is read alone, so a case
+    // that fails names its own line.
+    for (said, least, unshaped) in UNTOLD {
+        let line =
+            format!("1.0 main quickshell[1]:   INFO qml: launcher: opening not usable {said}\n");
+        let read = from(Some(0), &line, "");
+        assert_eq!(
+            (read.untold.as_slice(), read.unshaped),
+            (*least, *unshaped),
+            "`{said}` wasn't read as at least that late, as telling nothing, or as no \
+             line of the launcher's shape"
+        );
+        assert_eq!(
+            (read.usable.len(), read.opens.len(), read.over),
+            (0, 0, 0),
+            "`{said}` was read as a usable time, as on screen, or as past any opening's"
+        );
+    }
 }
 
 #[test]
