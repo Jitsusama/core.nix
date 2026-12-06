@@ -6238,7 +6238,13 @@ fn carry(
 /// Asks the node to start `command` where placement says `work` should
 /// go, in `folder` as it stands under home there, or in home.
 fn start(socket: &Path, asked: Starting) -> io::Result<()> {
-    let start = Start {
+    print_reply(socket, &Request::Start(start_asked(asked)?))
+}
+
+/// The start `asked` asks the node for, its folder said as it stands
+/// under home.
+fn start_asked(asked: Starting) -> io::Result<Start> {
+    Ok(Start {
         work: asked.work.into(),
         folder: said_within_home(asked.folder)?,
         strict: false,
@@ -6250,8 +6256,7 @@ fn start(socket: &Path, asked: Starting) -> io::Result<()> {
         owner: asked.owner,
         zone: None,
         made_by: None,
-    };
-    print_reply(socket, &Request::Start(start))
+    })
 }
 
 /// Starts pi on `asked`'s work in its repository, told to make it a quest
@@ -9783,6 +9788,63 @@ mod tests {
         for refused in ["two words", "", "oar001!"] {
             assert!(owned(refused).is_err(), "{refused:?}");
         }
+    }
+
+    // For the map (Joel, 2026-12-05): a hand that starts a cell for
+    // another says who asked for it, a cell by its address or the
+    // person, and the start it asks the node for carries that word. The
+    // person is a flag of their own, since `person` could be an address;
+    // what is no address, or says both, is refused before the node is
+    // asked.
+    #[test]
+    fn a_start_is_told_who_asked_for_its_cell_a_cell_or_the_person() {
+        use mycelium::wire::Maker;
+        let asked = |said: &[&str]| {
+            let line = ["mycelium", "start"]
+                .iter()
+                .chain(said)
+                .chain(&["--", "pi"]);
+            Command::try_parse_from(line).map(|line| match line.action {
+                Some(Action::Start(starting)) => {
+                    super::start_asked(starting).expect("a start to ask")
+                }
+                _ => panic!("{said:?} is a start"),
+            })
+        };
+        let made_by = |said: &[&str]| asked(said).map(|start| start.made_by);
+        assert_eq!(
+            made_by(&["--made-by", "OAR001"]).ok().flatten(),
+            Some(Maker::Cell("OAR001".to_owned()))
+        );
+        assert_eq!(
+            made_by(&["--made-by-person"]).ok().flatten(),
+            Some(Maker::Person)
+        );
+        assert_eq!(
+            made_by(&["--made-by", "person"]).ok().flatten(),
+            Some(Maker::Cell("person".to_owned())),
+            "a cell of that name, which is why the person has a flag"
+        );
+        // Who asked and who owns are each their own word.
+        let both = asked(&["--made-by", "OAR001", "--owner", "OAR002"]).expect("a start");
+        assert_eq!(
+            (both.made_by, both.owner.as_deref()),
+            (Some(Maker::Cell("OAR001".to_owned())), Some("OAR002"))
+        );
+        let owned = asked(&["--owner", "OAR002"]).expect("a start");
+        assert_eq!(
+            (owned.made_by, owned.owner.as_deref()),
+            (None, Some("OAR002"))
+        );
+        for refused in [
+            &["--made-by", "two words"][..],
+            &["--made-by", ""],
+            &["--made-by", "oar001!"],
+            &["--made-by", "OAR001", "--made-by-person"],
+        ] {
+            assert!(made_by(refused).is_err(), "{refused:?}");
+        }
+        assert_eq!(made_by(&[]).ok(), Some(None), "a start saying none");
     }
 
     /// What the words after `mycelium --realm work swarm` ask, and whether
