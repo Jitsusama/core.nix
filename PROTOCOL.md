@@ -917,11 +917,20 @@ The lines are:
 8. `{"Start": {"ask", "start"}}`: start a session held on the other
    end's machine, as a `"Start"` request says it. The other end hands it
    to its own node's socket as `{"Relayed": {"from", "start",
-   "proven"}}`, `from` the machine that asked, with a need for its own
-   machine added, and `proven` true only once its link is proven, or,
-   for a start a room takes of a sibling room, once this node's own
-   dial of a line of its SSH file reached it (below), left out
-   otherwise.
+   "proven", "made"}}`, `from` the machine that asked, with a need for
+   its own machine added, and `proven` true only once its link is
+   proven, or, for a start a room takes of a sibling room, once this
+   node's own dial of a line of its SSH file reached it (below), left
+   out otherwise. `made` is true, and left out otherwise, only where
+   a key proved the link and this machine's record of the machine
+   that made it (`made-by`, A Shared Quest) names `from`: what that
+   machine relays, its node has judged, counted and booked, its
+   person's and its agents' alike, and by this word a node may tell
+   it from any other machine's relay, a room beside it's among them.
+   A record that can't be read, or that names none or another, says
+   it of none; where none is kept as a link opens, the first end a
+   key proved to say it made this machine is kept, as for a carry
+   said `proven`. No node reads `made` yet.
    That node takes `"Relayed"` as a linked node's only from its own
    process or one it judges the person's, as a link's end is: none in
    an agent's unit, below a pi or a session's claim, or barred or
@@ -1111,7 +1120,11 @@ The lines are:
     the asking machine. Its `proven` is dropped as it is heard:
     only the end that hands a run to its node says it, and only of
     a sibling room's run it let (see what a worker is asked,
-    below). A run
+    below). Its `made` is dropped as it is heard too: the end that
+    hands a run to its node says it only of one the machine kept as
+    having made this one asked over a link a key proved, by the
+    record and the test a start it relays is said `made` by (frame
+    8), and no node reads it yet. A run
     saying `asked_by` is asked
     only of an end saying `plain_runs`. Only the end that dialled asks a
     run: the dialled end refuses one its node asks, since its link runs
@@ -5400,7 +5413,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree` is how the ender says its tree stands, `handed_back`, `pushed`, `clean` or `drop` (A Held Session) |
 | `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there (A Held Session) |
 | `{"EndOrphan": {"held", "from", "orphaned"}}` | as `EndStart`, for the orchestrator `orphaned` names of a starter that has ended, barred by what this node sees of the hold (A Held Session) |
-| `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven"}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
+| `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven", "made"}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
 | `{"Lend": {"budget", "method", "path", "headers", "body"}}` | a `Lent` a line, no reply first (Borrowing a Lend) |
 | `{"Hands": {"from", "hands"}}` | `"Handed"`, from a link the node keeps to the machine this one borrows from, asked by the node's own process alone, taking its lend as this machine's own (Borrowing a Lend) |
 | `{"Messages": {"groups", "limit"}}` | `{"Messages": [message]}`, oldest first |

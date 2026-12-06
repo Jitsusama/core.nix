@@ -5855,8 +5855,33 @@ impl<S: Store> End<S> {
         ));
     }
 
+    /// Whether this end vouches that the other end's machine made
+    /// this one, as it says of each start and each run it hands its
+    /// node (`made`): the link's key proved that machine, and the
+    /// record of this machine's maker names it, read as each is
+    /// handed on, since a hand may have mended it since. A record
+    /// that can't be read, or that names none or another, vouches
+    /// for none, and so does a link that shares nothing, which keeps
+    /// no such record. It is the test a carry is said `proven` by
+    /// ([`Self::carry`]), with its window: where none is kept as a
+    /// link opens, the first end a key proved to say it made this
+    /// machine is kept, a room beside this one as readily as its
+    /// maker, which writing the record as the machine is made
+    /// closes.
+    fn vouches_for_its_maker(&self) -> bool {
+        self.proven
+            && self.exchange.as_ref().is_some_and(|exchange| {
+                let made = exchange.places().maker().ok().flatten();
+                made.is_some_and(|made| made == self.other)
+            })
+    }
+
     /// Hands a run the other end asks of this machine to its node, only
-    /// when the other end is proven to be its machine, as for an update.
+    /// when the other end is proven to be its machine, as for an update,
+    /// and said `made` where that machine is the one kept as having
+    /// made this one ([`Self::vouches_for_its_maker`]): the word by
+    /// which a node that runs nothing asked from another machine may
+    /// tell its maker's run from any other's.
     fn run_here(&mut self, ask: u64, run: Run) {
         let run = arrived(run, &self.other);
         let node = if self.proven {
@@ -5878,7 +5903,8 @@ impl<S: Store> End<S> {
                 return;
             }
         };
-        self.runs_on(node, ask, run);
+        let made = self.vouches_for_its_maker();
+        self.runs_on(node, ask, Run { made, ..run });
     }
 
     /// Whether what the other end asks is weighed as a sibling room's:
@@ -7816,7 +7842,10 @@ impl<S: Store> End<S> {
     /// its key proved, only a sibling room's arrival of a carry its
     /// maker told of goes so ([`Self::answer_arrival`]): the word
     /// that lets it is the machine's that made this one, not the
-    /// room's, whichever pinned key proved the room.
+    /// room's, whichever pinned key proved the room. It is said
+    /// `made` where the other end is the machine kept as having made
+    /// this one ([`Self::vouches_for_its_maker`]), which no room
+    /// beside this one is while the record names its maker.
     fn hand_on(&self, ask: u64, start: Start) {
         let sibling = self.hears_a_proven_sibling();
         let answering = self.answering.clone();
@@ -7827,9 +7856,9 @@ impl<S: Store> End<S> {
             return;
         };
         let named = (self.here.clone(), self.other.clone());
-        let proven = self.proven || sibling;
+        let said = (self.proven || sibling, self.vouches_for_its_maker());
         tokio::spawn(async move {
-            let reply = starts::answer(node, named, start, proven).await;
+            let reply = starts::answer(node, named, start, said).await;
             // A link that dropped meanwhile has nobody to answer.
             let _ = answering.send((ask, reply));
         });
@@ -10937,13 +10966,15 @@ fn arriving_there(carry: &Value, here: &str, there: &str) -> Option<Value> {
 /// `run`, asked over the link from `from`, as this end hands it to its
 /// node: one that doesn't say who asks is taken as a strictly fenced
 /// agent's, and the machine it came from is the one at the other end,
-/// whatever it says. That a link's end proved it (`proven`) is this
-/// end's word alone, so what the other end said of it is dropped.
+/// whatever it says. That a link's end proved it (`proven`), and that
+/// the machine that made this one asked it (`made`), are this end's
+/// words alone, so what the other end said of either is dropped.
 fn arrived(mut run: Run, from: &str) -> Run {
     run.by
         .get_or_insert(crate::wire::By::Agent(crate::declared::Kind::Strict));
     run.from = Some(from.to_owned());
     run.proven = false;
+    run.made = false;
     run
 }
 

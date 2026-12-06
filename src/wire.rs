@@ -82,8 +82,17 @@ pub enum Request {
         /// start.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         proven: bool,
-        /// Whether the link's end says `from` made this machine.
-        #[serde(skip)]
+        /// Whether the link's end says `from` is the machine that made
+        /// this one: its link's key proved `from`, and this machine's
+        /// record of its maker names it. What that machine relays, its
+        /// node has judged, counted and booked, its person's and its
+        /// agents' alike, so by this word a node that takes no asker
+        /// for the person may tell it from any other machine's relay.
+        /// Left out when not, so an older node still reads the start.
+        /// Only a link's end says it. No node believes it of any asker
+        /// yet; one that does must take it only of an asker that
+        /// speaks for a link.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         made: bool,
     },
     /// Start a session of new work, held in no window, as `mycelium
@@ -789,9 +798,15 @@ pub struct Run {
     /// it only of an asker that speaks for a link.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub proven: bool,
-    /// Whether a link's end says the machine that made this one asked
-    /// it.
-    #[serde(skip)]
+    /// Whether a link's end, handing this run to its own node, says
+    /// the machine that made this one asked it: the link's key proved
+    /// that machine, and this machine's record of its maker names it,
+    /// as for a start it relays ([`Request::Relayed`]). Left out where
+    /// false, so a node from before it reads a run as it did. Only a
+    /// link's end says it: what a far end says of it is dropped as the
+    /// run is heard. No node believes it of any asker yet; one that
+    /// does must take it only of an asker that speaks for a link.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub made: bool,
 }
 
