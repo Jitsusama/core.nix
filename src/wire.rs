@@ -75,8 +75,10 @@ pub enum Request {
         /// Whether the link's key proved `from` the machine asking, or,
         /// of a sibling room's start, this node's own dial of a line of
         /// its SSH file reached it, said by the link's end. Only a room's
-        /// node takes it, where no
-        /// person works and its sessions run as an account of their own,
+        /// node takes it: one where no person works, or a worker's that
+        /// keeps which machine made it, of a relay its end doesn't say
+        /// that maker sent. It takes it only of an asker that speaks for a
+        /// link, where its sessions run as an account of their own,
         /// so only its own account, as the link's end runs, opens its
         /// socket. Left out when not, so an older node still reads the
         /// start.
@@ -89,11 +91,15 @@ pub enum Request {
         /// agents' alike, so by this word a node that takes no asker
         /// for the person may tell it from any other machine's relay.
         /// Left out when not, so an older node still reads the start.
-        /// Only a link's end says it. No node believes it of any asker
-        /// yet; one that does must take it only of an asker it can
-        /// tell speaks for a link, which where no person works is its
-        /// own account's alone, its sessions running as another, as
-        /// for `proven`.
+        /// Only a link's end says it. A worker's node that keeps which
+        /// machine made it believes it, and takes such a start as the
+        /// person's; it takes every other relay as an agent's. It
+        /// believes it only of an asker that may say it: where a
+        /// person works, the node's own process or one judged the
+        /// person's, as a link's end is; where none does, one that
+        /// speaks for a link, and only where its sessions run as an
+        /// account of their own. A node that keeps no such record, or
+        /// is no worker's, reads nothing in it.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         made: bool,
     },
@@ -336,6 +342,11 @@ pub enum Request {
         /// those can't read; a link that doesn't say is handed none.
         #[serde(default)]
         hyphae: bool,
+        /// Whether the link carries an ask of what a room senses,
+        /// which one older than those can't read; a link that doesn't
+        /// say is handed none.
+        #[serde(default)]
+        senses: bool,
     },
     /// This machine's own health as its health daemon says it, now and
     /// then each time a word moves, for as long as the connection stays:
@@ -661,7 +672,10 @@ pub struct Taking {
     pub ordered: bool,
     /// Whether the end of a link asks it for the person, of a carry
     /// that end runs, as [`Request::Steer`]'s `proven` says of its
-    /// tell. Left out when not, as there.
+    /// tell. Left out when not, as there. A node where no person
+    /// works takes the arrival of a carry home as the person's on
+    /// it, by the clauses that tell is held to, and never of a
+    /// carry said `ordered`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub proven: bool,
 }
@@ -808,10 +822,11 @@ pub struct Run {
     /// as for a start it relays ([`Request::Relayed`]). Left out where
     /// false, so a node from before it reads a run as it did. Only a
     /// link's end says it: what a far end says of it is dropped as the
-    /// run is heard. No node believes it of any asker yet; one that
-    /// does must take it only of an asker it can tell speaks for a
-    /// link, which where no person works is its own account's alone,
-    /// its sessions running as another.
+    /// run is heard. A worker's node that keeps which machine made it
+    /// believes it, of the askers it believes a relayed start's word of, and
+    /// runs it as that machine's node judged it; a run any other
+    /// machine asks it runs strictly fenced where a person works,
+    /// and not at all where none does.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub made: bool,
 }

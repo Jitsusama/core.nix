@@ -715,16 +715,29 @@ The lines are:
    judged again by its file as that word first comes, with what
    the last link kept as held back and what a keep set aside past
    the hour, and again where this machine says later that it is a
-   worker. The machine a person works at
+   worker. Each judging reads every file held back, and the other
+   end chooses how often its word moves, so only the first on a
+   link comes with the word: a later one waits for this machine's
+   next keep, a minute apart at most. The log says each judging,
+   with how many held back it reads, and as an end so judged stops
+   being sent each line, with which of the three holds no longer;
+   a word that comes back between keeps is said at the keep, each
+   line going whole from the word on.
+   What the last link kept reaches back an hour, so the first link
+   of a build with this rule carries the last hour's and none
+   older. The machine a person works at
    keeps it as any word of that worker's and sends it on where it
    can be used, to the room its peer lives on among them where
    that room's `Have` didn't name it, since it can't know the
    rooms' own link carried it: that room keeps the one copy it
    has, whichever came first, and says nothing of the other. A
    word this machine keeps marked as heard over a link is never
-   sent so, being its sender's. An end that says no person works at it, or has
-   yet to say, or runs a build too old to, is sent as before, and
-   a lasting machine sends as before. The
+   sent so, being its sender's; one it kept unmarked, as a machine
+   that declares no worker keeps what another such says, is sent
+   as its own once it declares one, while the reach holds. An end
+   that says no person works at it, or has yet to say, or runs a
+   build too old to, is sent as before, and a lasting machine
+   sends as before. The
    rest are
    held back, and judged again each minute and
    when a presence there arrives that is a session's first or moves
@@ -818,7 +831,19 @@ The lines are:
    which can't read what the link sent. So a node tells nobody of a
    line for a session on a machine in reach by a link it doesn't run,
    nor, where such a machine is in reach, of a line for an address no
-   session here ever went by, which a link sends on. Every dialled
+   session here ever went by, which a link sends on. Nor does it
+   tell of a line it keeps as said on a worker machine for a session
+   on a machine that worker last said it links itself (`links` in
+   its `Machine`), in reach of this node or out of it for less than
+   ten minutes as the line was sent: the worker's own link with that
+   machine, which this node doesn't run, sends it on where the
+   session still is. The log counts those passed over so at each
+   look. The worker's word is of the machine, so a session this node
+   last saw longer ago is told of as out of reach, carried or not,
+   and one that began there since is told of as known nowhere. A
+   worker that says it links none, as one too old to say, is judged
+   as any machine's line is, and so is a line due after the worker
+   said it links that machine no longer. Every dialled
    machine tells nothing of a line bound past its own store, each
    room among them; the node that dialled it, whose end of the link
    is its own, tells of one that ends there.
@@ -841,10 +866,12 @@ The lines are:
    other: it is taken to stop there and counts as held at no far
    end, so its sender is told, though no link sends such a one on
    as the telling says one may. Whether it stops there the node
-   can't see: where that machine links the far end itself, as one
-   given a sibling's line does, the word went and its sender is
-   told all the same, and the mark of a worker stays until the
-   node starts again, however that machine links after. The sender
+   sees only by what that machine says it links: where it says it
+   links the far end itself, as one given a sibling's line does,
+   the word went and its sender is told nothing, as above; where it
+   is too old to say, its sender is told all the same. The mark of
+   a worker stays until the node starts again, however that machine
+   links after. The sender
    of one that waits past the minute on what an end declares is
    told too, though it may yet go.
 4. `{"Presence": {"session", "body", "leases", "held", "started_by"}}`:
@@ -1024,7 +1051,26 @@ The lines are:
    A record that can't be read, or that names none or another, says
    it of none; where none is kept as a link opens, the first end a
    key proved to say it made this machine is kept, as for a carry
-   said `proven`. No node reads `made` yet.
+   said `proven`. A worker's node that keeps such a record reads
+   `made`, whatever it says of who works there: it takes a relay
+   as the person's only where it is said `made`, and starts that as
+   a machine a person works on starts its link's relay, in the fence
+   it declares and no other, booked as relayed from its maker and
+   said in its log. It believes the word only of an asker that may
+   say it: where a person works, its own process or one it judges
+   the person's; where none does, one it can tell speaks for a link
+   (below), its sessions running as another account, and never of a
+   carry's arrival, whose look before it was judged its asker's.
+   Every other relay to such a machine is an agent's, a strictly
+   fenced one where its link's end was judged the person's, and is
+   taken as a machine no person works on takes one (below), a
+   person working there or not: counted, limited, booked and charged
+   there, its declared fence kept only as there. A refusal of one
+   says the link's end didn't say it came from the machine that made
+   this one. A node that keeps no such record, or declares itself no
+   worker, reads nothing in `made`: an end may say first that it
+   made the person's own machine, and that word turns nothing its
+   other machines relay there into an agent's.
    That node takes `"Relayed"` as a linked node's only from its own
    process or one it judges the person's, as a link's end is: none in
    an agent's unit, below a pi or a session's claim, or barred or
@@ -1236,7 +1282,12 @@ The lines are:
     hands a run to its node says it only of one the machine kept as
     having made this one asked over a link a key proved, by the
     record and the test a start it relays is said `made` by (frame
-    8), and no node reads it yet. A run
+    8). A worker's node that keeps that record reads it as it
+    reads a start's: a run said `made` runs as that machine's node
+    judged it, the person's as theirs and an agent's in its fence,
+    where no person works too; a run any other machine asks runs
+    strictly fenced where a person works, whoever it says asked,
+    and not at all where none does. A run
     saying `asked_by` is asked
     only of an end saying `plain_runs`. Only the end that dialled asks a
     run: the dialled end refuses one its node asks, since its link runs
@@ -1248,7 +1299,16 @@ The lines are:
     the asking end sends as its asker takes each, so a run writing
     faster than its asker reads waits rather than filling the link.
     `{"Unrun": {"ask"}}` says the asker let go, and the run is stopped;
-    a link that drops stops every run it carried.
+    a link that drops stops every run it carried. Where a run's
+    `Failed` opens with the other machine's name and says its node
+    knows no such request, as a node older than its link's end
+    answers, the asking node keeps it for ten minutes, or until a
+    link it keeps to that machine says another hello in the words
+    its own build reads, and meanwhile answers each run asked for
+    that machine itself, sending none. One answering so again once
+    that wait ends is kept ten minutes more. The asking node's log
+    says so as it first keeps a machine so, and not again while
+    the machine answers so within ten minutes of each wait's end.
 16. `{"Carry": {"ask", "quest", "to", "checked"}}`: carry `quest`'s
     sessions off the other end's machine to machine `to`, for the
     person, answered by `Started` with `Carried`. `checked` says this
@@ -1627,8 +1687,13 @@ The lines are:
     of shut. One its link refused or answered itself, unwritten,
     holds its minute. So an ask held there longer than a minute
     holds the next
-    back no time at all. No node asks one yet, and a link the other
-    machine dialled is handed none.
+    back no time at all. No node asks one yet. A link the other
+    machine dialled carries one as it carries the other asks its
+    node hands it (The Socket, below). Its end can't tell that its
+    node's asker gave up, so over such a link an ask held as above
+    is let go only as the link or its node's connection ends, and
+    the one telling goes to the first ask whether or not its asker
+    still waits.
     The other end takes it only where the
     asking end is a worker of its machine by its way in, or a machine
     that way in releases, one its node made, as for a lend; where
@@ -2397,7 +2462,8 @@ Three seams shape a link:
   that with the fault in the log, and none is run narrower. No
   node reads `proven` yet. Where no person works, as a node
   started `--unattended` says, a node runs nothing asked from another
-  machine, so there this rule lets nothing run until that node
+  machine but the one that made it (frame 15), so there this rule
+  lets nothing run until that node
   takes the mark; a machine that declares itself a worker where a
   person works runs it as any run a proven machine asks,
   strictly fenced. A run is asked only by the end that dialled
@@ -5770,7 +5836,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Watch": {"groups", "recent"}}` | `"Watching"`, then events; no `groups`, no messages |
 | `"Present"` | `"Present"`, then held open while its process runs |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
-| `{"Carry": {"machine", "reopens", "hyphae"}}` | `"Carrying"`, then what it asks of `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses"}}` | `"Carrying"`, then what it asks of `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -5817,7 +5883,9 @@ A `Carry` connection is how the end of a link another machine dialled
 carries what its node asks of that machine. The node writes each ask as
 `{"ask", "asked"}`, where `asked` is `{"Start": start}`, `{"Reopen":
 start}`, `{"Steer": {"address", "steer", "checked"}}`, `{"Hypha":
-{"quest", "document", "by"}}` for a quest asked of that machine, or
+{"quest", "document", "by"}}` for a quest asked of that machine,
+`{"Senses": {"source", "units", "after"}}` for what a room asks that
+machine to tell it of a source, or
 `"Update"`, and the link writes back `{"ask", "reply"}` with the other end's reply.
 The link writes `{"hands": hands}` too, the last lend the other end
 handed it, as it connects and each time it is handed another, which
@@ -5829,6 +5897,16 @@ itself as `<machine>'s link here is too old to carry a reopening`.
 A link says `hyphae` likewise, since one older can't read a `Hypha`,
 and to one that doesn't the node answers a quest's ask itself as
 `<machine>'s link here is too old to carry a quest's ask`. A link
+says `senses` likewise, since one older can't read a `Senses`, and to
+one that doesn't the node answers such an ask itself as
+`<machine>'s link here is too old to carry what a room senses`. The
+link a room holds to the machine that made it is one that machine
+dialled, and its end there is whichever build the room's way in
+runs. Where that is the room's image's build, a room asks what it
+senses only from an image whose link says `senses`; where it is the
+build the room's node took, a room asks from a take of one that
+does. That machine's own end is kept in its node, and takes one
+where it says `senses` in its hello. A link
 that can't read a line ends its connection, and every ask waiting on
 it hears the link dropped, so the node answers such an ask and writes
 the link nothing of it. A run isn't carried, nor a take: each goes
@@ -6045,11 +6123,12 @@ faking a link.
 
 Its `arrives_as_declared` is `true` where its node could start a
 carried session's arrival, relayed over a link its key proved, in the
-fence the arrival declares: a machine a person works at, where the
-link's end relays it as the person's, and one where no person works
-that keeps a proven relay's fence (see The Socket), whose kernel can
-prove a link's end and whose record of the fences its sessions were
-seen in can be read. It is absent where the node would start every
+fence the arrival declares: a machine a person works at that keeps
+none as having made it, where the link's end relays it as the
+person's, and one where no person works, or that keeps which machine
+made it, that keeps a proven relay's fence (see The Socket), whose
+kernel can prove a link's end and whose record of the fences its
+sessions were seen in can be read. It is absent where the node would start every
 arrival strict, and from a node too old to say. It says what the node
 could do, not what it will: an arrival is still started strict where
 it declares no fence on a machine no person works at, and raised
@@ -7583,6 +7662,58 @@ as is a link left pointing nowhere. Each change in that, and a file not
 there, is said in the node's journal once. A node older than the flag
 refuses to start with it.
 
+A node started with `--cordon FILE` reads from that file the one
+machine a packer would empty, again each time it weighs the other
+machines, and gives that
+machine the taint `cordoned` as `prefer_not` beside its own, so new
+work goes there only where no other machine takes it. The file is the
+packer's own and never the `--vias-taints` file, which the node
+doesn't change for it, and what it gives is given after that file's
+taints. It is one JSON object,
+`{"v": 1, "at": "2026-12-06T09:30:00Z", "cordoned": ["MACHINE"]}`:
+`at` the moment it was written, RFC 3339, MACHINE the name the machine
+says for itself, what else it holds passed over. An empty list
+cordons none, which is how a cordon is lifted. The node keeps the
+bounds on it, whatever wrote it. A cordon never refuses work: work
+that only the machine fits, or that names it, still goes there, and
+none is made in its place. A file naming more than one machine
+cordons none, as does one naming what could be no machine's name: a
+name is 1 to 64 bytes of ASCII letters, digits, `-`, `_` and `.`. So
+does one whose `at` is more than five minutes before
+the read, or more than 30 seconds past it, so a packer that stopped
+leaves no machine cordoned, and a packer writes it again, whole and
+by renaming, well within that. So does one whose `v` isn't 1, one
+that doesn't read as this, one of more than 4096 bytes, and one
+refused as the taints file is: no plain file, owned by a user other
+than the node's or root, or writable by its group or anyone, judged
+on the file it opened. A machine it names that said nothing of itself
+is passed over, never held out of reach. A machine that says
+`cordoned` of itself keeps its own word. Nothing is held between
+reads, so a file refused, gone or unread costs at most a start on a
+machine that still takes work. Each change in why it cordons none,
+and in the machine it names, is said in the node's journal once, in
+the node's words and none of the file's but the machine's name. Why
+is one of a closed few: the file isn't there, can't be read, doesn't
+read as a cordon, is of a `v` this node doesn't read, says it was
+written more than five minutes ago or more than 30 seconds past now,
+names more than one machine, or names what is no machine's name. A
+line naming a machine says only that the file names it. Where that
+machine is given nothing, the journal says so once: it is the node's
+own machine, no machine heard goes by the name, or it has said
+nothing of itself; and once more, that it is cordoned now, when it is
+after all. Only
+the reading node's placements bend: it never gives the taint to its
+own machine, so it cordons none where the file names that, and a
+start asked of the cordoned machine's own node still lands there. A
+carry easing sessions off a machine picks where they go by its own
+ranking, where the taint weighs as any `prefer_not` does and isn't
+ordered ahead of headroom. A
+cordon is advice to placement and no guard: it holds nothing against
+a machine that misreports its kit, reach or room, and whoever may
+write the file as the node's user may turn new work from any one
+machine while others fit. A node older than the flag refuses to start
+with it.
+
 The node holds its own makes to a budget it reads from a plain JSON
 file named by `--makes-within FILE`, read again at each make, so it may
 change as the node runs,
@@ -8848,14 +8979,40 @@ request's own, so one inside what is said is none, and an agent's
 own process that says it is refused as one that doesn't; each such
 refusal says whether the ask came marked, and which of these its
 mark missed. Where a person works the mark changes nothing, a
-link's end reading as the person's own login there. No node reads
-a `Takes`' mark yet: the takes, and each start the carry asks
-after, are judged as their asker's, a strictly fenced agent's
-there, so a session so carried arrives strictly fenced, and stays
-so wherever it runs after, since no node lowers the fence it kept
-of a session. The word is as good as the `made-by` record, so such
-a node is run on a room only where the room's making wrote it. A
-request
+link's end reading as the person's own login there. Such a node
+takes the arrival of a carry home as the person's too, by the same
+clauses: its asker the end of a link, its own sessions an account
+of their own, and the arrival bound for the machine its `made-by`
+record names, where that machine says a person works there. The
+arrival is word for word the start a carry nobody ordered asks of
+a session leaving this machine, or of its quest's own trees, apart
+from the fence this node reads for it and the name it is asked
+once under, so no other work rides on the word. A `Start` says no
+mark, so it is taken only where the newest carry this node kept of
+that session is the person's, told from here to that machine in
+that quest within the hour, which such a node keeps only of a tell
+it took on a link's word; a quest's own trees are held to the
+newest such carry of any of its sessions. The log says each start
+so taken. A `Takes` says the mark itself, one said `ordered`
+reading as unmarked, and promises no more than the start after it
+is given: it is taken only where such a line is kept already or
+the tell between them would keep it. A carry tells each session
+there whose presence names its quest, by its address, and a tell
+keeps one line: of the first session by that address, running or
+parked there, that one quest's record holds, in that record's
+quest. So a session no quest's record holds, or held in another
+quest's, or the second by one address, is looked at, told and
+started as an agent's, and refused before any session is told
+where home's strict fence holds none. Every other take and start
+there is judged as its asker's, a strictly fenced agent's. So a
+session carried home arrives in the fence it ran in, where home
+keeps the fence an arrival declares, and no longer strictly
+fenced, which it would have stayed wherever it ran after, since no
+node lowers the fence it kept of a session. It declares the agent
+fence at least, whatever its presence claims: no session ran
+looser where no person works. The word is as good as the `made-by`
+record, so such a node is run on a room only where the room's
+making wrote it. A request
 written without it reads as before, by a node built before it too,
 and such a node reads one that says it as one that doesn't.
 That a node is unattended is a flag on its command line rather than
@@ -8934,7 +9091,9 @@ before any session ends unless the session claims and has shown no
 fence and was never seen stricter, and the
 Mac's `none` fence is still judged as firm as here. The person's start is
 relayed as theirs, but a machine no person works at, or one where the
-link's end can't be named, judges it an agent's, so there it needs that
+link's end can't be named, judges it an agent's, unless that machine is
+a worker that keeps which one made it and its link's end says that one
+relayed it ([A Link](#a-link), frame 8), so there it needs that
 machine's launcher too, and a refusal of any start judged so says it
 was, and why. A machine made from a basin is one no person works at,
 and an offer is screened for `runs` only for an agent's start, so the
@@ -10620,14 +10779,16 @@ placed on another machine is, its line naming the hold it was asked
 from as `sprouted_from`. The room asked is the judge, as of any
 start a room beside it asks ([A Link](#a-link)): it keeps the agent
 fence only over a link its key proved, where no person works on it
-and its agent fence opens no forge and no secret, and begins the
-lane there behind the cut of a tree of its own for the zone.
+or it keeps which machine made it, and its agent fence opens no
+forge and no secret, and begins the lane there behind the cut of a
+tree of its own for the zone.
 A room that misses one of these holds the start in its strict
 fence, which begins nothing at home, so the lane, naming no folder,
 is refused in a line. A machine named by its maker's word alone,
 whose node says a person works there or says neither, judges
 nothing of it while its build takes every relay of its link as the
-person's: it begins the lane in the fence the start declares,
+person's, as one from before a worker read its maker's record does
+(see The Socket): it begins the lane in the fence the start declares,
 counts it toward no cell's starts and charges none there, and books
 it as the person's, relayed from this machine where its link's key
 proved it. So there every bound on the lane is the asking node's:
@@ -11146,7 +11307,10 @@ those sessions, each once, in the order woven, and its bridges among
 them; a mesh group named `ties.<name>` is a group. A network of ties
 is found by its name alone, which is its short name too, so every
 place it is drawn gives what finds it; the name after `ties.` is its
-strongest cell's, as an orchestration's is its orchestrator's. It is
+strongest cell's, as an orchestration's is its orchestrator's, and
+lasts only while that cell carries the most of its talk: what found a
+network of ties a moment ago may find none, or another, once the talk
+has moved. It is
 never found by that alone, nor by its title, which is a project's or
 a repository's; its title is the
 project holding at least
@@ -11245,10 +11409,13 @@ node runs. A tree
 whose every cell is parked counts them `dormant`, so it draws after
 the living ones. A network is heard when the latest of its cells was,
 or its team where its cells say nothing. Its records change as the
-sessions do, so a machine come or gone shows with the next change to a
-session. Ten thousand cells, each holding two trees, three in ten of
-them saying from 1 to 24 subjects, make their networks within 30 MB,
-in time that grows with them.
+sessions do, and as a weaving weaves other networks of ties than the one
+before it, so a machine come or gone shows with the next of those. Ten
+thousand cells, each holding two trees, three in ten of them saying from
+1 to 24 subjects and every session woven in a network of ties of
+sixteen, make their networks within 32 MB, in time that grows with them.
+That took 31.6 MB, and 29.6 MB with none woven: a realm whose every cell
+is woven is past the 30 MB the map and the launcher are held to.
 
 The `cell` kind holds each cell of the realm, keyed by its name: a
 session's address, a machine's name, or a receptor's source and machine,
@@ -11302,9 +11469,14 @@ among the fields that change while a cell lives),
 `plan`, `cwd`, the
 `trees` it holds, the folders it `shares`, a machine's or a
 receptor's `state`, a machine's `busy` and the sessions it `runs`, a
-receptor's `counts` and how many units are `wanted` of it, and the
-`networks` it joined. A session's `quest`
-is the quest it works on, a field like any other; a cell is known by its
+receptor's `counts` and how many units are `wanted` of it, the
+`networks` it joined, and a session's `woven`: the name of the network
+of ties this node's weaving names it among, as that `woven` record is
+keyed, said whether or not a `ties.<name>` network formed of it here,
+and left out for a session tied closely to nobody. It moves as the
+talk does, so `woven` is among the fields that change while a cell
+lives, and a reader keys nothing lasting on it. A session's `quest` is the
+quest it works on, a field like any other; a cell is known by its
 name alone. A builder is no cell: the machines' network names it among
 its `builders`, and it is a `builder` record. A cell is heard when its
 session's, machine's or receptor's record was, and its records change
@@ -11312,11 +11484,16 @@ as any of those do, so a machine's measure or a receptor's reading is
 sent at once. A watch is sent only the cells that changed, each with
 only the fields that moved. A node holds each record of every kind as
 the bytes it is sent as, and reads only the fields that moved, so ten
-thousand cells make their records within 30 MB while each holds two
-trees and three in ten say from 1 to 24 subjects of about 30
-characters each, in time that grows with them. Each such subject a
-cell says adds about 33 bytes to that peak, so the 30 MB holds about six
-a cell on the whole, and every cell saying 24 took about 36 MB. A
+thousand cells make their records within 32 MB while each holds two
+trees, three in ten say from 1 to 24 subjects of about 30 characters
+each and every session is woven in a network of ties of sixteen, in
+time that grows with them. That took 31.6 MB, and 29.6 MB with none
+woven: a cell's `woven` and the network of ties it names cost about 200
+bytes a cell, which takes a realm whose every cell is woven past the
+30 MB the map and the launcher are held to. Each such subject a
+cell says adds about 33 bytes to that peak, so 30 MB held about six
+a cell on the whole with none woven, and every cell saying 24 took
+about 36 MB. A
 subject costs about a byte for each of its bytes, so one of 120
 characters outside ASCII may cost up to about 480 bytes, and the
 cap counts characters, not bytes: ten thousand cells each saying 24
@@ -11443,39 +11620,136 @@ before, outside them. A rebuild holds the previous build's records
 while the next is made, beside these. The cost grows with the number
 of sessions a node holds, which nothing caps.
 
-The `woven` kind holds who works with whom now, as networks of ties:
-the node's `tie` records between two cells, each weighed by its
-strength faded to now and a 24th of each of the day's messages on it,
-so two cells that talked all day stay woven through an hour's quiet,
-the day's messages adding at most the tie's strength again and a tie
-heard later than now fading none, and woven by weighted Louvain,
-each cell moved to the network it adds most to and each network then
-parted into the pieces its ties hold together, level on level until
-nothing moves. A record is keyed
-`woven:<name>` and says its `name`, its `cells`, the most strongly
+The `woven` kind holds who works with whom now, as networks of ties: the
+node's `tie` records between two cells, each weighed by its strength
+faded to now and a 24th of each of the day's messages on it, so two
+cells that talked all day stay woven through an hour's quiet, the day's
+messages adding at most the tie's strength again and a tie heard later
+than now fading none, and woven by weighted Louvain, each cell moved to
+the network it adds most to and each network then parted into the pieces
+its ties hold together, level on level until nothing moves. A record is
+keyed `woven:<name>` and says its `name`, its `cells`, the most strongly
 tied first, and its `bridges`, the cells with a third or more of their
 weight tied outside it; it holds two cells or more, and a cell tied to
-nobody is in none. A session that arrived from another machine is
-named in `cells` and `bridges` by its own address, as its `session`
-record says it, though its ties name the cell it brought. A network
-keeps the name most of its cells were last woven under, unless
-another network keeps more of that name's cells (their weight within
-deciding a tie), and is otherwise named for its most strongly tied
-cell, in lower case and of its letters, digits and dashes alone
-(`network` where none is left), with
-`-2`, `-3` and on where that is taken or was another network's. Each
-weaving starts from where the last left each cell, so a network keeps
-its name while its cells come and go, but only while the node runs: a
-node started anew names its networks afresh. A record is heard when
-the latest of its cells' ties was. The kind is made with the
-`network` and `cell` records, off the node's main thread, and told as
-cells come, go, change or arrive from another machine, not a message
-at a time; one weaving serves the `network`, `cell` and `woven`
-records made within five seconds of it while every cell goes by the
-names it did, so a session's beat weaves nothing anew. The
-`formed` records and the minute's making weave nothing, since no tie
-forms a tree's or a folder's network. Each node weaves the ties it
-holds, so two nodes may weave a realm differently for a while.
+nobody is in none. A session that arrived from another machine is named
+in `cells` and `bridges` by its own address, as its `session` record
+says it, though its ties and its `cell` record name the cell it brought:
+a reader joins the two by the session's id, which the `cell` record says
+as its `id`. A network of ties is named for the cell that carries the
+most weight within it, the first of its `cells`, level ones for the
+address that comes first: in lower case and of its letters, digits and
+dashes alone (`network` where none is left), with `-2`, `-3` and on
+where another network of the same weaving took that. Of two that read
+alike so, one whose cell's name was of those letters already takes the
+name bare, whatever the other weighs, and then the heavier does. Its
+record says as its `title` what that cell's own `cell` record does: its
+quest's title, else its window's, else what it says it works on, else
+the words a cell saying none of them is called by, read from the session
+that stands as that cell, the one its `cell` record is of where two go
+by one address. It says none where no session the node holds stands as
+that cell, as one that has ended and whose day's talk ties it yet.
+
+Every weaving starts from each cell alone and reads only the ties, taken
+in their cells' names' order, so the same ties at the same weights weave
+the same networks under the same names whatever was woven before, and a
+node started anew weaves as one that ran all day does at that moment. So
+a network's name says who carries most of its talk now and moves when
+another cell comes to, by any margin: a reader keys nothing lasting on
+it, nor on a cell's `woven`, and reads a network again by its cells.
+Where two cells of a network carry about the same, as two that each talk
+with the same others do, one message can change which is ahead, and the
+network's name, its `woven:` key, its `ties.` network and each of its
+cells' `woven` change with it at the next weaving. Nothing damps that:
+it is open. That has a second cost. Where networks are tied to each
+other about as closely as a weaving joins them, one cell coming or going
+can group every cell otherwise and name every network anew: a ring of
+625 level streams of work, sixteen cells each, wove every other cell
+among other streams when its first stream ended, when its third did and
+when one from within it did, and moved none when its second did. A tie's
+weight is faded to the node's own now, so two nodes weave a realm alike
+only where they hold the same ties and weave them at the same moment; a
+cell level between two networks may fall either way a while apart.
+
+A tie to a receptor weaves nothing. The node weaves of its cells' talk
+and of the ties a carried cell brought, neither of which holds a
+receptor's, and a weaving passes over any end named as a receptor's is,
+so a cell whose own name opened with `receptor:` would be woven in none.
+A record is heard when the latest of its cells' ties was. The kind is
+made with the `network` and `cell` records, off the node's main thread,
+and told as cells come, go, change or arrive from another machine, and
+as a weaving weaves other networks than the one before it, not a message
+at a time. One weaving serves the `network`, `cell` and `woven` records
+made within five seconds of it while every cell goes by the names it
+did, so a session's beat weaves nothing anew, and the next is woven when
+one of those is asked for after that, never by the talk itself. A cell's
+`woven`, its `networks` and the `woven` and `network` records they name
+are read by three watches, so a weaving that moved tells those watching:
+the networks and the networks of ties always, and the cells only where a
+cell is woven in another network or in none, or its network goes by
+another name. A cell's record says nothing of the order a network's
+cells stand in or of its bridges, which move with every few messages, so
+a weaving that moved only those leaves the watches of cells asleep. Each
+watch told then reads the weaving that stands, and each such weaving
+costs it one more making of its records: the watch whose own asking wove
+it is told too, and makes again what it just made. It tells them once,
+however many waited on it, and tells no watch of sessions, teams or
+events, whose records say nothing of a weaving. A session carried here
+and read with the cell it brought tells the watches of cells, of ties
+and of networks, each of whose records names it as it goes by from then
+on. Whoever asks for one of those kinds, a worker's hold among them, may
+be the one a weaving is woven for, so a read can tell every watch of
+them, at most once in five seconds. Two asks more than five seconds
+apart may still read two weavings. Talk alone tells nobody, so a watch
+of these kinds on a realm whose sessions' records are still learns of a
+tie formed since only as the next of them changes or as something asks.
+
+A weaving of ten thousand cells, each tied to about eight, took 335 ms
+in a debug build and is held under 5 s by `tests/woven.rs`, and a
+network's title reads the one session standing as its first cell: of
+two going by one address, the one begun last, as its `cell` record is.
+Its
+time grows with the ties, which the sessions a node holds do not cap: a
+message to `peer.<name>` makes a tie to that name whether or not any
+session answers to it, so the ties are bounded by the 50,000 messages a
+node holds and the peers each names. So a session can, by sending alone,
+come to carry the most of a network, which then bears its name and its
+title, and can add ties to names that are nobody's, which every weaving
+then weighs. Both are open. The first is wider than it was: a weaving
+that started from the last one's groups kept a network's name while
+most of its cells stayed, and said no title. And it is cheap. A
+message ties its sender to every peer it names whether or not any
+answers, so a network of k cells whose first carries W within it is
+headed by a sender after about W / k messages naming all k, and is
+named for it and titled by its own presence's words at the next
+weaving. Nor does a name or a title take sending:
+
+- one message to a name that is nobody's weaves the sender and that
+  name as a network, named for whichever of the two comes first, and
+  two senders to one such name make it the first cell of a network
+  of real sessions, which then says no title;
+- a name that reads as a real cell's once made plain, as `kelp_01`
+  reads as `kelp01`, takes that name bare for a network the cell is
+  not in, whenever that cell is the first of no network itself;
+- a session whose presence lists another's address among its own
+  can take that cell's ties as its own, and with them its place at
+  the head of a network, with no message sent: of the two the one
+  read last has the name;
+- of two sessions saying one address the one whose id reads as begun
+  last titles the network, as it is that address's `cell` record, and
+  an id is read for when it began by its first twelve hex digits
+  alone, so one may read as begun any time;
+- a mesh group a session joins called `ties.<name>` takes that name
+  among the networks, so the weaving forms no network there and a
+  reader looking a cell's `woven` up among them finds the group.
+
+Each of these is open. The cures the review named are not taken here:
+weigh a tie by the lesser of what its two ends sent on it; hold a
+network's name until another cell leads by a margin, or key it by
+something other than its first cell; read an id for when it began as
+strictly as a carry does; let no alias stand over a live session's own
+address. The `formed` records and the minute's making weave nothing,
+since no tie forms a tree's or a folder's network. Each node weaves the
+ties it holds.
 
 The `ended` kind holds each session of this machine's whose work
 stopped while its quest goes on, keyed `ended:<session>`, so whoever
@@ -11862,9 +12136,24 @@ One it comes to serve as it reads its table is so held as it reads
 it: the reading has its receptors judged again at once. One it
 doesn't serve is held only in the room those it serves leave, and
 said left out only while it is held, so one past the 17 is in no
-record and, once so judged, no line of the log: one the judging the
-table's reading asks for is about to drop may be said first. Such a
-receptor reads for what cells want and counts nothing for its person:
+record and, once so judged, no line of its own: one the judging the
+table's reading asks for is about to drop may be said first. That
+files are past the 17 is said in one line of the log once the node
+has read its table, before which it may yet come to serve one it
+would leave out: how many such receptors are written, how many of
+them it leaves out, and three of those by name as it then judged
+them. Those it serves are held first, so each one left out is of a
+source its table doesn't say. The line is said again where it has
+changed, or the node has left none out since, and never within an
+hour of the last, so what writes files there lengthens the line not
+at all and adds it to the log once an hour at most. What comes and
+goes between two lines is said by neither, and the line a source
+held and left out has is not paced so. A judging that couldn't open
+the folder or list it whole says nothing of this and unsays nothing;
+a file that can't be read is no receptor, whatever kept it from
+being read. To have one that is left out read, its source is said in
+the table, or files of sources the table doesn't say are taken away.
+Such a receptor reads for what cells want and counts nothing for its person:
 the table of which sources speak may name none of them, so it never
 signals, and it feeds no cell an item.
 
