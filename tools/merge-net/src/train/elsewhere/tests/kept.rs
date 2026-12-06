@@ -273,6 +273,8 @@ fn a_push_taken_whose_answer_was_lost_keeps_its_name_until_a_listing_lacks_it() 
 // ref is gone: every name that may be up stays kept, said. A ride
 // begun while the remote can't be reached would otherwise forget a
 // ref that stands there, and no ride after it would take it back.
+// What is up is asked for after a push stopped at its bound too,
+// which only a ride's beginning does.
 #[test]
 fn a_rides_beginning_that_cant_take_a_ref_back_keeps_its_name() {
     let (remote, state, main) = cloned("elsewhere-begin-unreached");
@@ -283,12 +285,32 @@ fn a_rides_beginning_that_cant_take_a_ref_back_keeps_its_name() {
     fs::write(folder(&state).join("runs-up"), format!("{up}\n{never}\n")).unwrap();
     let unreached = asking(&state, &asked, reaches);
     let refuses = asking_as(&state, &asked, |arguments| arguments[0] == "push", DENIED);
-    let rows: [(&str, Git, &[&String]); 2] = [
-        ("can't be reached", &unreached, &[&up, &never]),
-        ("lists its refs and refuses each push", &refuses, &[&up]),
+    let rows: [(&str, Git, &[&String], &[&str]); 2] = [
+        (
+            "can't be reached",
+            &unreached,
+            &[&up, &never],
+            &["push", "ls-remote"],
+        ),
+        (
+            "lists its refs and refuses each push",
+            &refuses,
+            &[&up],
+            &["push", "ls-remote", "push"],
+        ),
     ];
-    for (which, git, wanted) in rows {
+    for (which, git, wanted, asks) in rows {
+        asked.borrow_mut().clear();
         let said = sweep(&state, git).unwrap_or_default();
+        let asked = asked.borrow();
+        let verbs: Vec<&str> = asked
+            .iter()
+            .filter_map(|ask| ask.split(' ').next())
+            .collect();
+        assert!(
+            verbs == asks,
+            "a ride begun against a remote that {which} didn't ask it {asks:?}: {asked:?}"
+        );
         let names = names_kept(&state);
         assert!(
             names.iter().eq(wanted.iter().copied()) && names_up(&remote) == [up.clone()],

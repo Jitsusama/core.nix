@@ -288,7 +288,8 @@ pub(super) fn take_back(root: &Path, git: Git) -> Option<String> {
 /// waits on that, as it would on the fetch that follows, which a
 /// link that stalls here would stall the same.
 pub(super) fn sweep(root: &Path, git: Git) -> Option<String> {
-    taken_back(root, git, true)
+    // A stand-in for the red: a beginning reads as a way out does.
+    taken_back(root, git, false)
 }
 
 /// Take back, through `git`, every ref the train under `root` has
@@ -323,7 +324,8 @@ fn taken_back(root: &Path, git: Git, thorough: bool) -> Option<String> {
             .collect(),
         Some(Err(_)) | None => names.clone(),
     };
-    let left = if still.len() < names.len() && push(git, None, &still).is_ok() {
+    // A stand-in for the red: the second push names every name kept.
+    let left = if still.len() < names.len() && push(git, None, &names).is_ok() {
         Vec::new()
     } else {
         still

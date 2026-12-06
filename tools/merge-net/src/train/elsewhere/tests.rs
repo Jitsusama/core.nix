@@ -10,7 +10,7 @@ use std::time::Duration;
 use super::super::tests::{aboard, based, change, git_in, merging, root};
 use super::super::{
     FETCH_WITHIN, OnMain, STOPPED, Splitting, Turn, UNTAKEN_FOR, UNTAKEN_PAUSE, Unsaid,
-    after_unsent, begin_by, checkout_in, cut_for_a_run, cut_on_main, fell, folder, ride_out,
+    after_unsent, begin, begin_by, checkout_in, cut_for_a_run, cut_on_main, fell, folder, ride_out,
     rider_at, run_git_within, way, way_by, within,
 };
 use super::*;
@@ -682,14 +682,16 @@ fn a_way_out_reads_what_is_up_where_git_failed_its_push_and_asks_once_where_it_w
         let up = put_up(&state, &takes, &main, 100).unwrap();
         let never = format!("{RUNS}200-0000beef");
         fs::write(folder(&state).join("runs-up"), format!("{up}\n{never}\n")).unwrap();
-        // The first push asked fails, stopped or by git's word.
+        // The first push asked fails, stopped or by git's word, and
+        // so does any that takes away a ref the remote lacks.
         let pushes = Cell::new(0);
-        let first_push = |arguments: &[&str]| {
+        let fails = |arguments: &[&str]| {
             pushes.set(pushes.get() + usize::from(arguments[0] == "push"));
-            arguments[0] == "push" && pushes.get() == 1
+            arguments[0] == "push" && (pushes.get() == 1 || lacked(&remote, arguments))
         };
         let failed = if stops { STOPPED } else { DENIED };
-        let git = asking_as(&state, &asked, first_push, failed);
+        let git = asking_as(&state, &asked, fails, failed);
+        let last = format!("push --quiet --atomic origin :{up}");
         let words = |asks: &[String]| -> Vec<String> {
             let first = asks.iter().filter_map(|ask| ask.split(' ').next());
             first.map(str::to_owned).collect()
@@ -713,10 +715,11 @@ fn a_way_out_reads_what_is_up_where_git_failed_its_push_and_asks_once_where_it_w
         }
         assert!(
             words(&asked.borrow()) == ["push", "ls-remote", "push"]
+                && asked.borrow().last() == Some(&last)
                 && names_up(&remote).is_empty()
                 && names_kept(&state).is_empty(),
             "with one kept name gone and one up, {} left a ref up or a name kept, or \
-             didn't read what is up between two pushes: {:?}, up {:?}, kept {:?}",
+             didn't read what is up and then take away that one alone: {:?}, up {:?}, kept {:?}",
             if stops {
                 "a ride's beginning whose push was stopped"
             } else {

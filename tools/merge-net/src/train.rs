@@ -650,8 +650,8 @@ pub fn fell_said(head: &str) -> Option<String> {
 /// Do to the right of way of the train under `root` what a run that
 /// `ended` so does, saying so in the train's log.
 fn way(root: &Path, ended: &Ended) {
-    let checkout = checkout_in(root);
-    way_by(root, ended, &|arguments| run_git(&checkout, arguments));
+    // A stand-in for the red: git run in the state folder itself.
+    way_by(root, ended, &|arguments| run_git(root, arguments));
 }
 
 /// As `way`, the run's ref on the remote following the same way out
@@ -727,10 +727,8 @@ fn ride_out(
 /// changes merge alone again; one a ride was `handed_over` from holds
 /// what that ride held. A run a killed train marked isn't running either.
 fn begin(root: &Path, handed_over: bool) {
-    let checkout = checkout_in(root);
-    begin_by(root, handed_over, &|arguments| {
-        run_git(&checkout, arguments)
-    });
+    // A stand-in for the red: a git that answers unasked.
+    begin_by(root, handed_over, &|_| Ok(String::new()));
 }
 
 /// As `begin`, the refs a killed train left on the remote taken back
