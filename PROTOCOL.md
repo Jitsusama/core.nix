@@ -13934,15 +13934,18 @@ receptor's record does.
 A receptor may also keep the outside things that ask something of its
 person, so the node can feed each to the cell whose quest owns it.
 GitHub's keeps the changes whose review is asked of the person,
-Slack's the changes a message waiting on the person links to, and
-calls' the calls a summary is written of. Each keeps them in
+Slack's the changes a message waiting on the person links to, the
+reviews receptor the changes whose review is asked of the person on a
+host of changes GitHub's doesn't read, and calls' the calls a summary
+is written of. Each keeps them in
 `receptors/<source>.items.json`, beside its record and written the
 same way, `0600`, which the node never serves and no link carries.
 What a source may name is one rule, held as items are written and as
-they are read: GitHub's and Slack's a change, as `review-asked`, and
-calls' a calendar event, as `summary-written`, and no other source
-anything. A file holding an item of another source's kind is unsound.
-`mycelium receptors say github|slack ... --owner OWNER --item
+they are read: GitHub's, Slack's and reviews' a change, as
+`review-asked`, and calls' a calendar event, as `summary-written`, and
+no other source anything. A file holding an item of another source's
+kind is unsound.
+`mycelium receptors say github|slack|reviews ... --owner OWNER --item
 OWNER/NAME#N` writes it whole, `--owner` and `--item` each repeated,
 so naming the owners with no item clears it. An item whose owner isn't one named
 exactly, whose name isn't letters, digits, `-`, `_` and `.`, or whose
@@ -13970,11 +13973,12 @@ never saying it back, and so is the whole say, its record too: a receptor
 leaves a login of any other shape unsaid, as a bot's `name[bot]` or a
 managed account's `name_org`, and names the change alone. So refused
 is a login said by Slack's receptor, which reads no change's author,
-and one say naming a change twice and not by one author, with a login
-and with none counted, whose refusal names the change and no login. An
-item of Slack's file holding `by`, or any holding a `by` that is no
-login, `null` counted, is unsound. A change said in a later say with
-no login keeps none.
+or by the reviews receptor, whose hosts name an author in shapes of
+their own, and one say naming a change twice and not by one author,
+with a login and with none counted, whose refusal names the change and
+no login. An item of Slack's or reviews' file holding `by`, or any
+holding a `by` that is no login, `null` counted, is unsound. A change
+said in a later say with no login keeps none.
 
 A node from before `by` reads a file holding one as unsound, so its
 feeding of GitHub's changes stands as it was until it is restarted as
@@ -13988,6 +13992,53 @@ the other order, the receptor ceasing to say logins before the node
 goes back: a `mycelium` from before `by` refuses a say holding a login
 whole, its record too, and reads a file still holding one as unsound
 until a say with none writes it again, each change then kept as new.
+
+The reviews receptor names a change as GitHub's does and under the
+same rule: an owner it names with `--owner`, a name and a positive
+number, and nothing else. An item of its has no field for a host or
+an address, and its owner and its name are letters, digits, `-`, `_`
+and `.` alone, so neither holds a scheme, a `/`, a `:` or an `@`. An
+owner may still be spelt as a host's name is, and it is an owner all
+the same. Where such a change opens is never the item's to say: it is
+for whoever reads the file to know of its own machine's settings,
+which put the owner and the name after a place of their own. Since an
+item says no host, the same owner, name and number in GitHub's file
+and in this one are two changes, told apart by their source alone. A
+host that names a change otherwise, as by a path of several parts, has
+that change left unsaid by its receptor, as GitHub's leaves a login of
+another shape, since one item out of shape refuses the whole say. So
+is one whose owner or name is longer than 100 characters, which
+GitHub gives none and another host may, or is dots alone; and a say
+names at most 200 items, one more refusing it whole as well, so a
+receptor that reads more says no more than 200 of them.
+
+The node feeds nothing from the reviews receptor's file yet and keeps
+nothing of it: judging the folder it opens the file as it opens every
+`.json` file there, and lets it go as no receptor's record. The file
+is kept for a reader on its own machine, as the person's own list of
+what waits on them is, and that reader owes it what the node holds
+GitHub's to: never read through a link, a plain file of at most 64 KiB
+and 200 items, its source and its realm the ones asked for, each item
+of the shape above, and none first said thirty days ago or more, or
+after the reader's own clock. A receptor that stopped, as one killed
+does, leaves its file as last written and its record still saying it
+reads, so a reader that mustn't show what a stopped receptor last
+named judges the record beside the file as the node judges it, by its
+process and that process's start, and takes the items only where a
+sound record of its realm stands there and, so judged, isn't `off`. A
+review still asked thirty days on leaves the file for one say and is
+kept as new by the next.
+
+A `mycelium` from before this refuses a reviews say naming an owner,
+its record too, and ends as asked wrongly, so a reviews receptor names
+an owner only to a `mycelium` that takes one. Told to one that
+doesn't, its record is never written again, though it reads well: the
+record it last wrote reads `failing` once three rounds old while that
+process lives and `off` once it doesn't, and a receptor that never
+wrote one is held as none. Before `mycelium` goes back, the receptor
+says once more with its owner and no item, which empties the file;
+where it didn't, the file stands as last written, since nothing older
+writes it, and is removed by hand.
 
 `mycelium receptors say calls ... --event ID` writes calls' file
 whole each time it says `reading` or `quiet`, `--event` repeated, so a
