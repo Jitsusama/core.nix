@@ -1754,18 +1754,30 @@ async fn a_links_word_is_refused_to_a_session_and_to_a_lock_on_another_file() {
 // The council at the merged head (000047, F9, F23): a session's
 // claim on the asker is the third thing that bars a word, and no
 // test stood a presence that claims it, so the node could hand the
-// proof no claims at all and every test stayed green. A process a
-// session's presence names as its own is no link's end, whatever
-// claim it holds.
+// proof no claims at all and every test stayed green. A process
+// that runs below one a session's presence names as its own is no
+// link's end, whatever claim it holds. The presence names the
+// asker's forebear and not the asker, which is this node's own
+// process here: a claim on that marks no asker (81f95296).
 #[tokio::test(start_paused = true)]
 async fn a_links_word_is_refused_to_a_process_a_sessions_presence_claims() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (socket, _stop, _node) = skiff_beside_tern(dir.path(), &store).await;
-    holds_claim(&socket, "tern");
+    let open = holds_claim(&socket, "tern");
+    let process = open.parent().and_then(Path::parent).expect("its folder");
+    // What started the asker, which nothing but the claim marks.
+    let above = std::process::id() + 1;
+    let forebear = process.with_file_name(above.to_string());
+    fs::create_dir_all(&forebear).expect("the forebear's folder is made");
+    let status = |parent: u32| format!("Name:\tmycelium\nState:\tS (sleeping)\nPPid:\t{parent}\n");
+    fs::write(forebear.join("status"), status(1)).expect("its status is written");
+    fs::write(forebear.join("cgroup"), "0::/system.slice/sshd.service\n")
+        .expect("its group is written");
+    fs::write(process.join("status"), status(above)).expect("the asker's is written");
     let line = says(&store, "OWN001", &["@TERN01"]);
     let mut claiming = answers_to("s-claims", "CLAIM1");
-    claiming["owner"] = json!({"pid": std::process::id(), "startTicks": 4242});
+    claiming["owner"] = json!({"pid": above, "startTicks": 4242});
     store.start_here("s-claims", claiming, true);
 
     let answer = fared(&socket, "tern", &[(&line, "sent")]).await;
