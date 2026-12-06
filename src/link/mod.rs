@@ -9268,12 +9268,15 @@ fn woken_here(presence: &store::Presence) -> bool {
 /// ([`store::Store::put_presence`]). So a session of this machine's,
 /// or one another link here speaks for, is never held under `other`,
 /// however often `other` says it back, and counts for nothing here.
-/// A file of any other quest that goes at `other`'s word is kept
-/// ([`Exchange::living_there`]).
+/// Nor does one parked there, which stands but runs nothing that
+/// could delete a file. A file of any other quest that goes at
+/// `other`'s word is kept ([`Exchange::living_there`]).
 fn living_through(presences: &[store::Presence], other: &str) -> BTreeSet<String> {
+    let parked = |body: &Value| body.get("state").and_then(Value::as_str) == Some("parked");
     presences
         .iter()
         .filter(|presence| presence.elsewhere.as_deref() == Some(other) && stands(presence))
+        .filter(|presence| !parked(&presence.body))
         .filter_map(|presence| presence.body["quest"].as_str().map(str::to_owned))
         .collect()
 }

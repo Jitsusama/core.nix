@@ -8997,9 +8997,14 @@ impl Deleted {
             ),
             _ => String::new(),
         };
+        let held = if self.cut == 0 {
+            "deleted"
+        } else {
+            "deleted or empty"
+        };
         said!(
             "deleted {} {files} of {id} here{cut}, under {}{more}, at the word of {other}, \
-             which holds each deleted{kept}",
+             which holds each {held}{kept}",
             self.files,
             named.join(", "),
         );
