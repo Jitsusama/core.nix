@@ -2,7 +2,7 @@
 //! spells told, the steps woken to, and what each orchestrator last
 //! heard of a session, with how long that stands and what ends it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -82,11 +82,14 @@ pub struct Heard {
     /// none once a tick sees it at rest (see `sees`).
     #[serde(default)]
     pub moved: Option<(i64, i64)>,
-    /// Whether background work of its own ran as it was heard of, and
-    /// has at every tick since: a loop sleeping until an alarm is no
-    /// work done since, so it counts as none until a tick sees it gone.
+    /// The background work of its own that ran as it was heard of, job
+    /// by job (see `Quiet::jobs`): a loop sleeping until an alarm is no
+    /// work done since, so only a job that isn't one of these counts.
+    /// Kept as it was heard, whatever a later tick reads: a job begun
+    /// beside the loop, or in its place between two ticks, is work,
+    /// and the loop read again after a tick that missed it is not.
     #[serde(default)]
-    pub standing: bool,
+    pub standing: BTreeSet<String>,
     /// Whether the tick before found its presence unread, or it spared
     /// no longer: either may be one tick's flicker, so only a second
     /// tick running forgets it.
@@ -158,11 +161,8 @@ impl Heard {
         if live.is_empty() {
             return;
         }
-        self.standing &= live.iter().any(|s| s.working);
-        let begun = !self.standing;
-        let under_way = live
-            .iter()
-            .any(|s| s.running && (s.busy || (s.working && begun)));
+        let begun = |s: &Quiet| s.jobs.iter().any(|job| !self.standing.contains(job));
+        let under_way = live.iter().any(|s| s.running && (s.busy || begun(s)));
         self.moved = under_way.then(|| match self.moved {
             Some((from, till)) if (0..=ONE_STRETCH).contains(&(now - till)) => (from, now),
             _ => (now, now),
@@ -265,7 +265,7 @@ impl Told {
             at: now,
             quest: s.quest.clone(),
             moved: None,
-            standing: s.working,
+            standing: s.jobs.clone(),
             blinked: false,
             withheld: None,
         };

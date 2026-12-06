@@ -9,6 +9,15 @@ mod since;
 
 const NOW: i64 = 100_000;
 
+/// What `Quiet::from` is given of one neither parked nor running
+/// background work of its own.
+const AT_REST: (bool, BTreeSet<String>) = (false, BTreeSet::new());
+
+/// Background work of a session's own, by each job's name.
+fn jobs(named: &[&str]) -> BTreeSet<String> {
+    named.iter().map(|job| (*job).to_owned()).collect()
+}
+
 /// One naming no step it can be woken to, as one waiting on an answer
 /// or holding no quest is.
 fn quiet(idle: i64) -> Quiet {
@@ -26,7 +35,7 @@ fn quiet(idle: i64) -> Quiet {
         unstarted: false,
         next: None,
         stepless: false,
-        working: false,
+        jobs: BTreeSet::new(),
         alone: false,
         spared: false,
         handed: None,
@@ -48,7 +57,7 @@ fn seynt2() -> Quiet {
         started: Some(1_795_057_800),
         unstarted: true,
         stepless: true,
-        working: true,
+        jobs: jobs(&["j1", "j2"]),
         ..quiet(0)
     }
 }
@@ -128,7 +137,7 @@ fn a_session_naming_no_step_on_its_quest_is_woken_to_it() {
 fn background_work_holds_back_a_wake_an_hour_at_most() {
     let mut told = Told::default();
     let s = Quiet {
-        working: true,
+        jobs: jobs(&["j1"]),
         ..with_next(WORKS_AT_MOST - 60)
     };
     assert_eq!(
@@ -711,9 +720,8 @@ fn one_with_a_next_step_is_woken_itself_at_twenty_minutes_once() {
          or by the session's own park, which the harness makes once it is idle. A question it \
          asked holds its wake while unanswered, and one its session listing marks detached, \
          or whose quest a live session on another machine carries on a sidequest beneath \
-         it, is spared a wake, though its orchestrator hears of each at two hours idle, once \
-         a day while it stays so. An answer's words change none of these, so a park said \
-         only in words rests nothing. \
+         it, is spared a wake, though its orchestrator still hears of each at two hours. An \
+         answer's words change none of these, so a park said only in words rests nothing. \
          Answer this with re, saying which. Send it to CGFUHT, \
          cadence's keeper, with re set: cadence reads it by its re, whoever it goes to. VP50PC \
          hears of it at two hours idle."
@@ -1060,7 +1068,7 @@ fn work_since_it_was_heard_of_makes_the_next_idleness_news() {
         since: Some(turned),
         listening: !busy,
         busy,
-        working,
+        jobs: if working { jobs(&["j1"]) } else { jobs(&[]) },
         ..quiet(0)
     };
     let first = NOW - IDLE_FOR;
@@ -1422,11 +1430,11 @@ fn a_presence_counts_from_its_last_turn_across_a_restart() {
     // 1_000_000 s is 1970-01-12T13:46:40Z.
     let turned_later = presence(Some("1970-01-12T13:46:40Z"), 900_000_000);
     let seven = |p: &Presence| p.owner.as_ref().and_then(|o| o.pid) == Some(7);
-    let q = Quiet::from(&turned_later, None, Some("b"), (false, false), seven).expect("one");
+    let q = Quiet::from(&turned_later, None, Some("b"), AT_REST, seven).expect("one");
     assert_eq!(q.since, Some(1_000_060), "from its last turn's end");
     let mut in_a_run = turned_later.clone();
     in_a_run.state = "busy".into();
-    let ran = Quiet::from(&in_a_run, None, Some("b"), (false, false), seven).expect("one");
+    let ran = Quiet::from(&in_a_run, None, Some("b"), AT_REST, seven).expect("one");
     assert_eq!(
         (q.busy, ran.busy, ran.listening),
         (false, true, false),
@@ -1446,7 +1454,7 @@ fn a_presence_counts_from_its_last_turn_across_a_restart() {
         &started_later,
         Some(1_100_005),
         Some("b"),
-        (false, true),
+        (false, jobs(&["j1"])),
         |_| true,
     )
     .expect("one");
@@ -1454,7 +1462,7 @@ fn a_presence_counts_from_its_last_turn_across_a_restart() {
     assert_eq!(q.started, Some(1_100_000), "its start is kept to say");
     assert!(q.unstarted, "no turn since its start");
     assert!(
-        q.working,
+        q.working(),
         "its background work is kept, to hold back a wake"
     );
     assert_eq!(
@@ -1464,11 +1472,10 @@ fn a_presence_counts_from_its_last_turn_across_a_restart() {
     );
     assert!(!q.stepless, "it names a step");
 
-    let other_boot =
-        Quiet::from(&started_later, None, Some("c"), (false, false), |_| true).expect("one");
+    let other_boot = Quiet::from(&started_later, None, Some("c"), AT_REST, |_| true).expect("one");
     assert!(!other_boot.running, "another boot's pi doesn't run");
     let parked =
-        Quiet::from(&started_later, None, Some("b"), (true, false), |_| true).expect("one");
+        Quiet::from(&started_later, None, Some("b"), (true, jobs(&[])), |_| true).expect("one");
     assert!(!parked.listening, "a parked one isn't listening");
 }
 
@@ -1476,15 +1483,15 @@ fn a_presence_counts_from_its_last_turn_across_a_restart() {
 fn a_step_waiting_on_joel_or_on_an_answer_is_none_to_wake_to() {
     let mut joel = presence(Some("1970-01-12T13:46:40Z"), 900_000_000);
     joel.doing = serde_json::json!({"next": "Drill with Joel at his work MacBook"});
-    let q = Quiet::from(&joel, None, Some("b"), (false, false), |_| true).expect("one");
+    let q = Quiet::from(&joel, None, Some("b"), AT_REST, |_| true).expect("one");
     assert_eq!(q.next, None, "a step only Joel can move");
     let mut asked = presence(Some("1970-01-12T13:46:40Z"), 900_000_000);
     asked.wanting = serde_json::json!({"id": "2f95756a"});
-    let q = Quiet::from(&asked, None, Some("b"), (false, false), |_| true).expect("one");
+    let q = Quiet::from(&asked, None, Some("b"), AT_REST, |_| true).expect("one");
     assert_eq!(q.next, None, "a step waiting on the answer it asked for");
     asked.doing = serde_json::Value::Null;
     asked.quest = Some("QEST-1".into());
-    let q = Quiet::from(&asked, None, Some("b"), (false, false), |_| true).expect("one");
+    let q = Quiet::from(&asked, None, Some("b"), AT_REST, |_| true).expect("one");
     assert!(
         !q.stepless,
         "one waiting on an answer isn't woken to its quest"
@@ -1496,20 +1503,20 @@ fn one_naming_no_step_is_stepless_only_on_a_quest() {
     let mut none = presence(Some("1970-01-12T13:46:40Z"), 900_000_000);
     none.doing = serde_json::Value::Null;
     none.quest = Some("QEST-1".into());
-    let q = Quiet::from(&none, None, Some("b"), (false, false), |_| true).expect("one");
+    let q = Quiet::from(&none, None, Some("b"), AT_REST, |_| true).expect("one");
     assert!(
         q.stepless && q.next.is_none(),
         "on a quest, naming no step: {q:?}"
     );
     for quest in [None, Some(String::new())] {
         none.quest = quest;
-        let q = Quiet::from(&none, None, Some("b"), (false, false), |_| true).expect("one");
+        let q = Quiet::from(&none, None, Some("b"), AT_REST, |_| true).expect("one");
         assert!(!q.stepless, "with no quest there's nothing to wake it to");
     }
     let mut joel = presence(Some("1970-01-12T13:46:40Z"), 900_000_000);
     joel.quest = Some("QEST-1".into());
     joel.doing = serde_json::json!({"next": "Drill with Joel at his work MacBook"});
-    let q = Quiet::from(&joel, None, Some("b"), (false, false), |_| true).expect("one");
+    let q = Quiet::from(&joel, None, Some("b"), AT_REST, |_| true).expect("one");
     assert!(!q.stepless, "a step only Joel can move isn't no step");
 }
 
@@ -1517,10 +1524,10 @@ fn one_naming_no_step_is_stepless_only_on_a_quest() {
 fn a_presence_whose_day_began_again_counts_from_its_log() {
     // Past midnight a presence's usage holds no last turn.
     let p = presence(None, 1_000_000_000);
-    let q = Quiet::from(&p, Some(1_005_100), Some("b"), (false, false), |_| true).expect("one");
+    let q = Quiet::from(&p, Some(1_005_100), Some("b"), AT_REST, |_| true).expect("one");
     assert_eq!(q.since, Some(1_005_100), "from its log");
     assert!(!q.unstarted, "it took turns after its start");
-    let q = Quiet::from(&p, None, Some("b"), (false, false), |_| true).expect("one");
+    let q = Quiet::from(&p, None, Some("b"), AT_REST, |_| true).expect("one");
     assert_eq!(q.since, Some(1_000_000), "from its start, with no log");
     assert!(q.unstarted, "no turn since its start");
 }

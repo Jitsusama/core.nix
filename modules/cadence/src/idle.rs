@@ -160,9 +160,8 @@ const READ_BY: &str = "Cadence rests a session by its quest's priority or by the
                        holds its wake while unanswered, and one its session listing marks \
                        detached, or whose quest a live session on another machine carries \
                        on a sidequest beneath it, is spared a wake, though its orchestrator \
-                       hears of each at two hours idle, once a day while it stays so. An \
-                       answer's words change none of these, so a park said only in words \
-                       rests nothing.";
+                       still hears of each at two hours. An answer's words change none of \
+                       these, so a park said only in words rests nothing.";
 
 /// Who carries a spared seat's quest, by address and by the session the
 /// sidequest beneath it lists as attached, and that sidequest, from which
@@ -210,9 +209,11 @@ pub struct Quiet {
     /// Whether it names no next step at all on a quest it holds, waiting
     /// on no answer: it is woken to the quest itself.
     pub stepless: bool,
-    /// Whether background work of its own runs, whose end starts its turn
-    /// without a word from anyone.
-    pub working: bool,
+    /// The background work of its own that runs, whose end starts its
+    /// turn without a word from anyone: each job by its pi's start and
+    /// its own id (see `tell::jobs`), so one begun since an orchestrator
+    /// heard of it is told from one that ran then.
+    pub jobs: BTreeSet<String>,
     /// Whether its quest routes or rests (see `routes` and `rests`), so it
     /// is left alone.
     pub alone: bool,
@@ -247,7 +248,7 @@ impl Quiet {
         p: &Presence,
         logged: Option<i64>,
         boot: Option<&str>,
-        (parked, working): (bool, bool),
+        (parked, jobs): (bool, BTreeSet<String>),
         runs: impl Fn(&Presence) -> bool,
     ) -> Option<Self> {
         let address = p.addresses.first()?.clone();
@@ -276,7 +277,7 @@ impl Quiet {
             stepless: unasked
                 && p.quest.as_deref().is_some_and(|q| !q.is_empty())
                 && p.next_step().is_none(),
-            working,
+            jobs,
             alone: false,
             spared: false,
             handed: None,
@@ -290,10 +291,15 @@ impl Quiet {
     /// `WORKS_AT_MOST` of the spell, since that work's end wakes it, and
     /// while it is spared, so it is told of rather than woken.
     fn step(&self, since: i64, now: i64) -> Option<&str> {
-        if self.spared || (self.working && now - since < WORKS_AT_MOST) {
+        if self.spared || (self.working() && now - since < WORKS_AT_MOST) {
             return None;
         }
         self.named()
+    }
+
+    /// Whether background work of its own runs.
+    fn working(&self) -> bool {
+        !self.jobs.is_empty()
     }
 
     /// The step it names now, the empty step where it names none on its
@@ -547,10 +553,11 @@ pub fn due(
 /// `WAKE_AT_MOST` of them. A session is asked once of each step: one that
 /// answers without moving it is its orchestrator's to hear of, at two
 /// hours, rather than asked again every twenty minutes all night. One
-/// woken to its quest that answered, and sits two hours on naming no
-/// step still, is left to that line as well: asked again as the line
-/// fell due, it answered each time a minute on, each answer a spell of
-/// its own, and its orchestrator never heard.
+/// woken to its quest whose answer began the spell it sits in, naming
+/// no step still, is left to that line as well: asked again two hours
+/// after its wake, a minute before the line fell due, it answered each
+/// time, each answer a spell of its own, and its orchestrator never
+/// heard (see `answered`).
 fn wakes(
     sessions: &[Quiet],
     told: &mut Told,
@@ -565,8 +572,8 @@ fn wakes(
             let next = s.step(since, now)?;
             let asked = told.woken.get(&s.session).is_some_and(|w| {
                 if next.is_empty() {
-                    let unmoved = now - since >= IDLE_FOR && now - w.at >= WAKE_AFTER;
-                    (w.next.is_empty() && (w.since == since || unmoved))
+                    let left = answered(w, since) && unheard(s, since, by, told, now);
+                    (w.next.is_empty() && (w.since == since || left))
                         || w.to_quest.is_some_and(|at| now - at < IDLE_FOR)
                 } else {
                     w.asked_of(next, s.starts)
@@ -597,7 +604,7 @@ fn wakes(
         let hears = told.promise(s, next, by, now);
         // Its work's end would have woken it, so one still running past
         // the hour is said, in case it is what the session waits on.
-        let how = if s.working {
+        let how = if s.working() {
             format!(
                 "{}, and background work of its own has run all that while, which may be \
                  what it waits on",
@@ -643,6 +650,28 @@ fn wakes(
         });
     }
     tells
+}
+
+/// Whether the spell begun at `since` is one an answer to `w`, a wake to
+/// a session's quest, began: after the wake, and inside the two hours
+/// the wake holds another back. So the wake is this stretch's own: one
+/// from the day before, its session at work since, or first seen two
+/// hours idle after a night's pause, counts for nothing, and that
+/// session is asked first as ever. It is measured from the wake, never
+/// from how long the spell has run: held to two hours of the spell, the
+/// tick two hours after the wake, a minute short of them, asked again.
+fn answered(w: &Woken, since: i64) -> bool {
+    (1..IDLE_FOR).contains(&(since - w.at))
+}
+
+/// Whether `by`'s line on `s`, naming no step in the spell begun at
+/// `since`, is still to come at `now`, or was said of this spell, so a
+/// session left to it ends at someone. Where `by` heard already of an
+/// earlier spell, and so isn't told again inside the day, the session
+/// is asked again as it was before: left to a line that won't come, it
+/// would be neither asked nor told of.
+fn unheard(s: &Quiet, since: i64, by: &str, told: &Told, now: i64) -> bool {
+    !told.has_heard(s, Some(""), by, now) || told.spells.get(&s.session) == Some(&since)
 }
 
 /// A next step as a wake quotes it: its first `QUOTED` characters, since
