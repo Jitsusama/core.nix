@@ -5173,8 +5173,13 @@ fn lender_stands(dir: &Path) -> bool {
 /// Whether another process holds `path` locked, as a lender does its
 /// `lender` file and a waiting run its want: an exclusive lock is refused.
 fn held(path: &Path) -> bool {
-    fs::File::open(path)
-        .is_ok_and(|file| matches!(file.try_lock(), Err(fs::TryLockError::WouldBlock)))
+    fs::File::open(path).is_ok_and(|file| locked_elsewhere(&file))
+}
+
+/// Whether another holds the open `file` locked: an exclusive lock on it
+/// is refused.
+fn locked_elsewhere(file: &fs::File) -> bool {
+    matches!(file.try_lock(), Err(fs::TryLockError::WouldBlock))
 }
 
 /// Where runs say they want `dir`'s lender to lend: beside its folder, in
