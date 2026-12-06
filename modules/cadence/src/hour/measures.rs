@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use jiff::Timestamp;
 use serde_json::Value;
 
-pub(crate) use owner::first_owner;
+pub(crate) use owner::{first_owner, laid};
 
 use crate::card::one_line;
 

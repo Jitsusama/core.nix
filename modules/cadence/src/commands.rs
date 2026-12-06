@@ -157,6 +157,10 @@ fn hour() -> Help {
             "--realm NAME",
             "a realm whose machines and sessions it measures",
         )
+        .option(
+            "--owner PREFIX=ADDRESS",
+            "who is asked of a measure whose key, after hour:, starts so",
+        )
         .exit(Exit::Usage, "a flag it doesn't take, or one with no value")
         .exit(Exit::Failed, "the hour couldn't be read, kept or sent")
 }
@@ -263,6 +267,8 @@ mod tests {
             "mycelium=/src/mycelium",
             "--realm",
             "work",
+            "--owner",
+            "hour:apps:=A",
         ],
         &["axes", "--served", "/run/words.json"],
         &[
