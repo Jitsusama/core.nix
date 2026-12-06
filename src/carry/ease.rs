@@ -972,10 +972,11 @@ impl Taker {
     }
 
     /// `best`, as placement judged it, taking a session no cloud ground
-    /// was passed over for.
+    /// was passed over for. One [`clear`] but cordoned is said to take it
+    /// though it is being emptied, never to have room.
     fn judged(best: &placement::Judgement, refused: Vec<String>) -> Self {
         Self {
-            standing: unclear(best),
+            standing: unclear(best).or_else(|| best.cordoned.then_some(EMPTYING)),
             ..Self::refused_by(best.machine.clone(), refused)
         }
     }
@@ -1000,6 +1001,25 @@ const fn tier(one: &placement::Judgement) -> u8 {
     }
 }
 
+/// Where placement ranks `one` among machines that may take a session,
+/// best first, as its own order has it: by [`tier`], and in each tier
+/// but the unheard, one kept lively after one that isn't, so a machine
+/// kept lively for the person takes a session only after each standing
+/// as well that isn't. One kept lively past its ceiling has no room, so
+/// easing never weighs it.
+const fn rank(one: &placement::Judgement) -> u8 {
+    let tier = tier(one);
+    if one.kept_lively && tier < 3 {
+        tier * 2 + 1
+    } else {
+        tier * 2
+    }
+}
+
+/// How a cordoned machine that takes a session is said to stand, after
+/// "though it": the session moves again before the machine goes.
+const EMPTYING: &str = "is cordoned, so being emptied";
+
 /// Why `room`, cloud ground that would have taken a session, was passed
 /// over for one of the person's own machines.
 fn passed_over(room: &placement::Judgement) -> String {
@@ -1023,12 +1043,12 @@ const fn unclear(one: &placement::Judgement) -> Option<&'static str> {
 }
 
 /// The best of `machines` to take `work`, each placed by name, alone, and
-/// ranked as placement ranks machines: by tier, then those not cordoned
-/// ([`placement::CORDONED`]), then by headroom, then by name, with how
-/// placement judged it. One cordoned is being emptied, so it takes a
-/// session only where no machine ranked as well isn't, and still before
-/// any ranked worse. Why each that doesn't take it doesn't is added to
-/// `refused`.
+/// ranked as placement ranks machines: by [`rank`], then those not
+/// cordoned ([`placement::CORDONED`]), then by headroom, then by name,
+/// with how placement judged it. One cordoned is being emptied, so it
+/// takes a session only where no machine ranked as well isn't, and
+/// still before any ranked worse, one kept lively among them. Why each
+/// that doesn't take it doesn't is added to `refused`.
 fn best_alone(
     work: &Work,
     machines: &[Machine],
@@ -1051,8 +1071,8 @@ fn best_alone(
         }
     }
     taking.into_iter().min_by(|one, other| {
-        tier(one)
-            .cmp(&tier(other))
+        rank(one)
+            .cmp(&rank(other))
             .then_with(|| one.cordoned.cmp(&other.cordoned))
             .then_with(|| other.headroom.total_cmp(&one.headroom))
             .then_with(|| one.machine.cmp(&other.machine))

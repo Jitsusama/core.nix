@@ -5432,9 +5432,12 @@ has never slept is never carried. It carries the smallest log first,
 placed as any work is and onto ground as firm, ground that isn't left
 out before placing: on the person's own machines first, and only
 where none of them takes it, on the best of the workers, each named
-so placement lets it take the work and ranked as placement ranks
-machines: by tier, then one not `cordoned`, which is being emptied,
-then the most headroom, then by name. A worker takes no strict
+so placement lets it take the work. Rooms and workers alike are
+ranked as placement ranks machines: by how each stands, one kept
+lively after one that isn't, then one not `cordoned`, which is being
+emptied, then the most headroom, then by name; a cordoned one that
+takes a session is said to take it though it is being emptied. A
+worker takes no strict
 session, its strict fence being its own word, and one that leaves
 takes none, since a carried session lasts. A session in a turn,
 on the person's screen, written in by the person (its presence says
