@@ -1710,6 +1710,14 @@ mod tests {
             unheld(HELD_FROM),
             "one fewer of a machine a reading kept isn't held, however many it has taken"
         );
+        // What it says is how many it took, not how many said the same.
+        let mut followed = Followed::default();
+        followed.reading(&[]);
+        assert_eq!(
+            followed.held_after(HELD_FROM, &skiff_goes),
+            json!({"verdict": null, "readings": HELD_FROM, "taken": HELD_FROM + 1}),
+            "it says how many it has taken, though fewer of them said one fewer"
+        );
         // A count begun again is of a watch that has taken none.
         let mut followed = Followed::seasoned();
         followed.held_after(2, &skiff_goes);
@@ -1749,7 +1757,45 @@ mod tests {
         assert_eq!(
             (act.cordoned, act.why, act.file),
             (None, Why::NoneHeld, None),
-            "and a pass cordons nothing on it"
+            "and a pass, which reads no `taken`, cordons nothing on it as on any null verdict"
+        );
+    }
+
+    // Round 000093, F12 and F14: a watch that took no reading for ten
+    // minutes or more has none left to look back over, as one new to
+    // its run has none, and the minutes before its next are as unseen.
+    // Its count went on all the same, so a watch that stood silent
+    // named a machine on eight readings where one started again waits
+    // for ten. The count begins again there.
+    #[test]
+    fn a_watch_that_took_no_reading_for_ten_minutes_begins_its_count_again() {
+        let skiff_goes = packing_without("skiff");
+        let held_off = |taken: usize| json!({"verdict": null, "readings": taken, "taken": taken});
+        let mut followed = Followed::seasoned();
+        // Nine minutes nobody read: the next is ten after the last.
+        followed.minute += 9;
+        assert_eq!(
+            followed.held_after(HELD_FROM, &skiff_goes),
+            held_off(HELD_FROM),
+            "with none of its readings left to look back over, it takes its ten again"
+        );
+        assert_eq!(
+            followed.held(&skiff_goes),
+            held_off(HELD_FROM + 1),
+            "saying so in each line it holds one off in"
+        );
+        assert_eq!(
+            followed.held(&skiff_goes),
+            goes("skiff", WINDOW),
+            "and names the machine once it has"
+        );
+        let mut followed = Followed::seasoned();
+        // Eight: the last it took is nine minutes back, one of the ten.
+        followed.minute += 8;
+        assert_eq!(
+            followed.held_after(HELD_FROM, &skiff_goes),
+            goes("skiff", HELD_FROM),
+            "a shorter silence leaves it a reading to look back over, so its count goes on"
         );
     }
 
@@ -2207,8 +2253,13 @@ mod tests {
         );
         assert_eq!(
             followed.held_after(HELD_FROM - 1, &osprey_goes),
-            goes("osprey", HELD_FROM),
-            "so it is held again only once eight minutes since said it"
+            json!({"verdict": null, "readings": HELD_FROM, "taken": HELD_FROM}),
+            "so eight minutes since say it again, of a watch that takes its ten again"
+        );
+        assert_eq!(
+            followed.held_after(2, &osprey_goes),
+            goes("osprey", WINDOW),
+            "and it is held once it has"
         );
         let no_sessions: [Session; 0] = [];
         let mut timeless = read(&osprey_goes, &no_sessions, now());
@@ -3180,6 +3231,49 @@ mod tests {
         assert!(
             act.cordoned.is_some() && act.unkept.is_some(),
             "a file that can't be kept is said beside what was decided: {act:?}"
+        );
+    }
+
+    // Round 000093, F2: a pass asks the name before it asks the node,
+    // so for a name it refuses it asks no node and keeps no file.
+    #[test]
+    fn a_pass_asks_no_node_and_keeps_no_file_for_a_name_it_refuses() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let balance = folder.path().join("balance");
+        std::fs::create_dir(&balance).expect("a folder");
+        let file = folder.path().join("cordon.json");
+        let [osprey, mut skiff, tern] = packing_without("skiff");
+        "skiff one".clone_into(&mut skiff.name);
+        let machines = [
+            carrying(osprey, "/kit/new"),
+            carrying(skiff, "/kit/new"),
+            carrying(tern, "/kit/new"),
+        ];
+        let mut kits = placement::Kits::default();
+        let _ = kits.hear(&machines, now());
+        let asked = std::cell::Cell::new(0);
+        let mut says = || {
+            asked.set(asked.get() + 1);
+            Ok(machines.to_vec())
+        };
+        let mut watch = Watch::default();
+        let no_sessions: [Session; 0] = [];
+        let day = jiff::civil::date(2026, 11, 15);
+        let mut at = now();
+        for minute in 0..WINDOW {
+            let minutes = i64::try_from(minute).expect("few") - 2;
+            at = now() + jiff::SignedDuration::from_mins(minutes);
+            let mut reading = read(&machines, &no_sessions, now());
+            reading.at = at.to_string();
+            let unkept = follow(&mut watch, &balance, &mut reading, day).expect("followed");
+            assert!(unkept.is_none(), "the latest is kept");
+        }
+        let act = pass(&balance, &kits, &mut says, &file, at).expect("a pass");
+        let why = serde_json::to_value(act.why).expect("a word");
+        assert_eq!(
+            (act.cordoned, why, file.exists(), asked.get()),
+            (None, json!("name_refused"), false, 0),
+            "one fewer held of a machine named as no node's reader takes asks no node"
         );
     }
 }

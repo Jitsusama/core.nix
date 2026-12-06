@@ -445,6 +445,15 @@ mod tests {
             !cordoned(&cordon, now, "tern"),
             "a machine it doesn't name is"
         );
+        // The longest name a pass keeps a file for is one read here.
+        let longest = "s".repeat(MOST_NAME_BYTES);
+        Packers::of(&longest, now).keep(&file).expect("kept");
+        assert!(
+            cordoned(&cordon, now, &longest),
+            "the longest name a packer's file may say isn't cordoned: {:?}",
+            said_of_it()
+        );
+        Packers::of("skiff", now).keep(&file).expect("kept");
         let last = now + STANDS_FOR;
         assert!(
             cordoned(&cordon, last, "skiff"),
