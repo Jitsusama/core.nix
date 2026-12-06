@@ -5171,10 +5171,31 @@ fn lender_stands(dir: &Path) -> bool {
 }
 
 /// Whether another process holds `path` locked, as a lender does its
-/// `lender` file and a waiting run its want: an exclusive lock is refused.
+/// `lender` file: an exclusive lock is refused. The file is opened for
+/// this ask alone, as [`locked_elsewhere`] needs.
 fn held(path: &Path) -> bool {
-    fs::File::open(path)
-        .is_ok_and(|file| matches!(file.try_lock(), Err(fs::TryLockError::WouldBlock)))
+    fs::File::open(path).is_ok_and(|file| locked_elsewhere(&file))
+}
+
+/// Whether another holds `file` locked: an exclusive lock on it is
+/// refused. `file` is one opened for this ask alone, holding no lock of
+/// its own, since one found free is locked to find it so and unlocked
+/// here rather than left to the close. A lock is the open file's, and a
+/// run forked meanwhile holds a copy of the open file until it execs: a
+/// lock let go only by closing would stay until then, and the next to
+/// ask would read a lender that stopped as running. A lock that can't be
+/// asked answers as not held, as it always has.
+fn locked_elsewhere(file: &fs::File) -> bool {
+    match file.try_lock() {
+        Ok(()) => {
+            // Nothing more to do where the unlock fails: the close that
+            // follows lets go as it did before.
+            let _ = file.unlock();
+            false
+        }
+        Err(fs::TryLockError::WouldBlock) => true,
+        Err(fs::TryLockError::Error(_)) => false,
+    }
 }
 
 /// Where runs say they want `dir`'s lender to lend: beside its folder, in
@@ -11795,6 +11816,30 @@ mod tests {
         drop(holding);
         assert!(!lends(dir.path()), "a lender that let go was taken to run");
         drop(beside);
+    }
+
+    // Asking whether a lender runs takes its file's lock where nobody
+    // holds it. A lock is the open file's, so a run forked in that moment
+    // holds a copy of it until it execs: an ask that let go only by
+    // closing would leave a stopped lender reading as running to the
+    // next to ask. The copy here stands for that run.
+    #[test]
+    fn a_lenders_file_asked_while_free_is_left_free_though_a_copy_stays_open() {
+        let dir = tempfile::tempdir().unwrap();
+        let lender = dir.path().join("lender");
+        fs::write(&lender, "999999999\n").unwrap();
+        let asked = fs::File::open(&lender).unwrap();
+        let copy = asked.try_clone().expect("a copy, as a forked run holds");
+        assert!(
+            !locked_elsewhere(&asked),
+            "a file nobody holds was read as held"
+        );
+        drop(asked);
+        assert!(
+            !lends(dir.path()),
+            "an ask of a stopped lender left it reading as running"
+        );
+        drop(copy);
     }
 
     #[test]

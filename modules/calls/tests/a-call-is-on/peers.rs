@@ -71,10 +71,13 @@ fn a_peer_whose_probe_said_nothing_is_named_and_no_wait() {
         Some(1),
         "no reading was a wait: {told:?}"
     );
+    let said = "machines whose call probe said nothing lately, so a call on them goes unseen: \
+                skiff";
     assert!(
         String::from_utf8_lossy(&told.stderr)
-            .contains("said nothing lately, so a call on them goes unseen: skiff"),
-        "it didn't name the peer: {told:?}"
+            .lines()
+            .any(|line| line == said),
+        "it didn't name the peer in the words it names many in: {told:?}"
     );
 }
 
@@ -89,10 +92,12 @@ fn a_peer_declaring_no_call_probe_is_named_unseen_and_no_wait() {
         Some(1),
         "an unseen peer was a wait: {told:?}"
     );
+    let said = "machines declaring no call probe, so a call on them goes unseen: skiff";
     assert!(
         String::from_utf8_lossy(&told.stderr)
-            .contains("declaring no call probe, so a call on them goes unseen: skiff"),
-        "it didn't name the unseen peer: {told:?}"
+            .lines()
+            .any(|line| line == said),
+        "it didn't name the unseen peer in the words it names many in: {told:?}"
     );
 }
 
@@ -112,10 +117,13 @@ fn a_peer_dated_ahead_is_named_and_no_wait() {
         Some(1),
         "an undated yes was a wait: {told:?}"
     );
+    let said = "machines whose record is dated ahead of this clock or not at all, so a call on \
+                them goes unseen: skiff";
     assert!(
         String::from_utf8_lossy(&told.stderr)
-            .contains("not at all, so a call on them goes unseen: skiff"),
-        "it didn't name the undated peer: {told:?}"
+            .lines()
+            .any(|line| line == said),
+        "it didn't name the undated peer in the words it names many in: {told:?}"
     );
 }
 
@@ -148,15 +156,19 @@ fn machines_past_the_most_are_said_to_go_unnamed() {
         stderr.contains("so 6 machines past them go unnamed"),
         "the records past the most weren't said to go unnamed: {told:?}"
     );
-    // The 64 kept, the longest line it says, are each named in it.
+    // The 64 kept are each named in it, once and in order, none past them.
+    let all: Vec<String> = (0..64).map(|n| format!("m{n:02}")).collect();
     let unseen: Vec<&str> = stderr
         .lines()
         .filter(|line| line.contains("no call probe"))
         .collect();
-    assert!(
-        matches!(unseen.as_slice(), [line]
-            if line.contains("goes unseen: m00, m01, ") && line.ends_with(", m62, m63")),
-        "the 64 machines kept weren't all named in one line: {told:?}"
+    assert_eq!(
+        unseen,
+        [format!(
+            "machines declaring no call probe, so a call on them goes unseen: {}",
+            all.join(", ")
+        )],
+        "the 64 machines kept weren't all named in one line"
     );
 }
 
@@ -186,18 +198,17 @@ fn machines_alike_are_named_together_in_a_line_a_kind() {
         .lines()
         .filter(|line| line.contains("goes unseen"))
         .collect();
-    assert!(
-        matches!(unseen.as_slice(), [unprobed, untold, undated]
-        if unprobed.ends_with(
-            "machines declaring no call probe, so a call on them goes unseen: dinghy, skiff"
-        ) && untold.ends_with(
+    assert_eq!(
+        unseen,
+        [
+            "machines declaring no call probe, so a call on them goes unseen: dinghy, skiff",
             "machines whose call probe said nothing lately, so a call on them goes unseen: \
-             ketch, yawl"
-        ) && undated.ends_with(
+             ketch, yawl",
             "machines whose record is dated ahead of this clock or not at all, so a call on \
-             them goes unseen: punt, sloop"
-        )),
-        "the machines whose calls go unseen weren't named in one line a kind: {told:?}"
+             them goes unseen: punt, sloop",
+        ],
+        "the machines whose calls go unseen weren't named in one line a kind, in the words \
+         one is named in"
     );
 }
 
