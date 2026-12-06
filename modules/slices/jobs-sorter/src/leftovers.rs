@@ -676,6 +676,37 @@ mod tests {
         quest
     }
 
+    /// When the working quest under a [`tier`] ends.
+    const WORKING_ENDS: Duration = Duration::from_mins(5);
+
+    /// A tier under `jobs` holding 9 GiB, 7 of it inactive: an ended quest,
+    /// 5 GiB with 4 inactive, idle from the start, beside a working quest,
+    /// 4 GiB with 3 inactive, which ends [`WORKING_ENDS`] in.
+    fn tier(jobs: &Path) -> [PathBuf; 3] {
+        let tier = jobs.join("jobs-work-tier.slice");
+        let ended = tier.join("jobs-work-tier-ended.slice");
+        let working = tier.join("jobs-work-tier-working.slice");
+        cgroup(&tier, 9 * GIB, 7 * GIB, 100, true);
+        cgroup(&ended, 5 * GIB, 4 * GIB, 30, false);
+        cgroup(&working, 4 * GIB, 3 * GIB, 70, true);
+        [tier, ended, working]
+    }
+
+    /// Looks with `giver` at a [`tier`] until it comes due: at the start;
+    /// as its working quest ends; as its ended quest has been idle
+    /// [`IDLE_FOR`], handing `then` what that look said; and as the tier
+    /// has. When it began.
+    fn tier_comes_due(giver: &mut Giver, tier: &Path, then: impl FnOnce(Vec<String>)) -> Instant {
+        let began = Instant::now();
+        giver.step(began);
+        ran(tier, 100, false);
+        ran(&tier.join("jobs-work-tier-working.slice"), 70, false);
+        giver.step(began + WORKING_ENDS);
+        then(giver.step(began + IDLE_FOR));
+        giver.step(began + WORKING_ENDS + IDLE_FOR);
+        began
+    }
+
     /// The asks made, in order, by cgroup name and bytes.
     type Asked = Arc<Mutex<Vec<(String, u64)>>>;
 
@@ -841,56 +872,9 @@ mod tests {
     }
 
     #[test]
-    fn a_parent_coming_due_after_a_cgroup_under_it_is_asked_is_asked_at_once() {
-        let (_own, jobs) = jobs("parent-due");
-        let tier = jobs.join("jobs-work-tier.slice");
-        let ended = tier.join("jobs-work-tier-ended.slice");
-        let working = tier.join("jobs-work-tier-working.slice");
-        cgroup(&tier, 9 * GIB, 7 * GIB, 100, true);
-        cgroup(&ended, 5 * GIB, 4 * GIB, 30, false);
-        cgroup(&working, 4 * GIB, 3 * GIB, 70, true);
-        // The ended quest gives back all it was asked, and the tier with it.
-        let (tier_given, ended_given) = (tier.clone(), ended.clone());
-        let (mut giver, asked) = giver(&jobs, move |asked_of, bytes| {
-            if asked_of == ended_given.as_path() {
-                cgroup(&ended_given, GIB, 0, 30, false);
-                cgroup(&tier_given, 5 * GIB, 7 * GIB - bytes, 100, false);
-            }
-            Ok(())
-        });
-        let began = Instant::now();
-        giver.step(began);
-        // The sibling ends five minutes in, so the tier's clock starts then.
-        ran(&tier, 100, false);
-        ran(&working, 70, false);
-        let sibling_ended = began + Duration::from_mins(5);
-        giver.step(sibling_ended);
-        giver.step(began + IDLE_FOR);
-        assert_eq!(
-            asks(&asked),
-            vec![("jobs-work-tier-ended.slice".to_owned(), 4 * GIB)],
-            "the quest idle IDLE_FOR wasn't asked alone while the tier was short of it"
-        );
-        giver.step(sibling_ended + IDLE_FOR);
-        assert_eq!(
-            asks(&asked),
-            vec![
-                ("jobs-work-tier-ended.slice".to_owned(), 4 * GIB),
-                ("jobs-work-tier.slice".to_owned(), 3 * GIB)
-            ],
-            "the tier wasn't asked as it came due, for what it held then"
-        );
-    }
-
-    #[test]
-    fn a_parent_coming_due_is_asked_for_what_the_cgroups_under_it_asked_did_not_keep() {
+    fn a_parent_coming_due_is_asked_at_once_for_what_the_cgroups_under_it_asked_did_not_keep() {
         let (_own, jobs) = jobs("parent-kept");
-        let tier = jobs.join("jobs-work-tier.slice");
-        let ended = tier.join("jobs-work-tier-ended.slice");
-        let working = tier.join("jobs-work-tier-working.slice");
-        cgroup(&tier, 9 * GIB, 7 * GIB, 100, true);
-        cgroup(&ended, 5 * GIB, 4 * GIB, 30, false);
-        cgroup(&working, 4 * GIB, 3 * GIB, 70, true);
+        let [tier, ended, _] = tier(&jobs);
         // The ended quest keeps 1 GiB of the 4 it's asked for, which its
         // tier still counts.
         let (tier_given, ended_given) = (tier.clone(), ended.clone());
@@ -901,14 +885,14 @@ mod tests {
             }
             Ok(())
         });
-        let began = Instant::now();
-        giver.step(began);
-        ran(&tier, 100, false);
-        ran(&working, 70, false);
-        let sibling_ended = began + Duration::from_mins(5);
-        giver.step(sibling_ended);
-        giver.step(began + IDLE_FOR);
-        giver.step(sibling_ended + IDLE_FOR);
+        let first = Arc::clone(&asked);
+        let began = tier_comes_due(&mut giver, &tier, move |_| {
+            assert_eq!(
+                asks(&first),
+                vec![("jobs-work-tier-ended.slice".to_owned(), 4 * GIB)],
+                "the quest idle IDLE_FOR wasn't asked alone while the tier was short of it"
+            );
+        });
         assert_eq!(
             asks(&asked),
             vec![
@@ -977,40 +961,29 @@ mod tests {
     #[test]
     fn what_two_asked_under_one_parent_kept_is_taken_off_it() {
         let (_own, jobs) = jobs("two-under");
-        let tier = jobs.join("jobs-work-tier.slice");
-        let first = tier.join("jobs-work-tier-a.slice");
-        let second = tier.join("jobs-work-tier-b.slice");
-        let working = tier.join("jobs-work-tier-c.slice");
-        cgroup(&tier, 9 * GIB, 9 * GIB, 100, true);
-        cgroup(&first, 4 * GIB, 4 * GIB, 10, false);
-        cgroup(&second, 3 * GIB, 3 * GIB, 20, false);
-        cgroup(&working, 2 * GIB, 2 * GIB, 70, true);
+        let [tier, ended, _] = tier(&jobs);
+        let also = tier.join("jobs-work-tier-also.slice");
+        cgroup(&tier, 12 * GIB, 10 * GIB, 100, true);
+        cgroup(&also, 3 * GIB, 3 * GIB, 20, false);
         // Each keeps 1 GiB of what it's asked for.
-        let (t, a, b) = (tier.clone(), first.clone(), second.clone());
+        let (t, a, b) = (tier.clone(), ended.clone(), also.clone());
         let (mut giver, asked) = giver(&jobs, move |asked_of, _| {
             if asked_of == a.as_path() {
-                cgroup(&a, GIB, GIB, 10, false);
-                cgroup(&t, 6 * GIB, 6 * GIB, 100, false);
+                cgroup(&a, GIB, GIB, 30, false);
+                cgroup(&t, 9 * GIB, 7 * GIB, 100, false);
             } else if asked_of == b.as_path() {
                 cgroup(&b, GIB, GIB, 20, false);
-                cgroup(&t, 4 * GIB, 4 * GIB, 100, false);
+                cgroup(&t, 7 * GIB, 5 * GIB, 100, false);
             }
             Ok(())
         });
-        let began = Instant::now();
-        giver.step(began);
-        ran(&working, 70, false);
-        ran(&tier, 100, false);
-        let sibling_ended = began + Duration::from_mins(5);
-        giver.step(sibling_ended);
-        giver.step(began + IDLE_FOR);
-        giver.step(sibling_ended + IDLE_FOR);
+        tier_comes_due(&mut giver, &tier, |_| {});
         assert_eq!(
             asks(&asked),
             vec![
-                ("jobs-work-tier-a.slice".to_owned(), 4 * GIB),
-                ("jobs-work-tier-b.slice".to_owned(), 3 * GIB),
-                ("jobs-work-tier.slice".to_owned(), 2 * GIB)
+                ("jobs-work-tier-ended.slice".to_owned(), 4 * GIB),
+                ("jobs-work-tier-also.slice".to_owned(), 3 * GIB),
+                ("jobs-work-tier.slice".to_owned(), 3 * GIB)
             ],
             "the tier wasn't asked for its own less what both under it kept"
         );
@@ -1019,14 +992,9 @@ mod tests {
     #[test]
     fn a_parent_is_asked_for_each_figure_less_its_asked_childs() {
         let (_own, jobs) = jobs("each-figure");
-        let tier = jobs.join("jobs-work-tier.slice");
-        let ended = tier.join("jobs-work-tier-ended.slice");
-        let working = tier.join("jobs-work-tier-working.slice");
-        cgroup(&tier, 9 * GIB, 7 * GIB, 100, true);
+        let [tier, ended, _] = tier(&jobs);
         stat(&tier, 9 * GIB, 3 * GIB / 2, 7 * GIB);
-        cgroup(&ended, 5 * GIB, 4 * GIB, 30, false);
         stat(&ended, 5 * GIB, 3 * GIB / 2, 4 * GIB);
-        cgroup(&working, 4 * GIB, 3 * GIB, 70, true);
         // The ended quest keeps 1 GiB inactive, but only half a GiB of its
         // file pages are left unmapped.
         let (t, e) = (tier.clone(), ended.clone());
@@ -1037,14 +1005,7 @@ mod tests {
             }
             Ok(())
         });
-        let began = Instant::now();
-        giver.step(began);
-        ran(&working, 70, false);
-        ran(&tier, 100, false);
-        let sibling_ended = began + Duration::from_mins(5);
-        giver.step(sibling_ended);
-        giver.step(began + IDLE_FOR);
-        giver.step(sibling_ended + IDLE_FOR);
+        tier_comes_due(&mut giver, &tier, |_| {});
         assert_eq!(
             asks(&asked),
             vec![
@@ -1058,12 +1019,7 @@ mod tests {
     #[test]
     fn an_asked_cgroup_that_cant_be_read_takes_nothing_off_its_parent() {
         let (_own, jobs) = jobs("unread-under");
-        let tier = jobs.join("jobs-work-tier.slice");
-        let ended = tier.join("jobs-work-tier-ended.slice");
-        let working = tier.join("jobs-work-tier-working.slice");
-        cgroup(&tier, 9 * GIB, 7 * GIB, 100, true);
-        cgroup(&ended, 5 * GIB, 4 * GIB, 30, false);
-        cgroup(&working, 4 * GIB, 3 * GIB, 70, true);
+        let [tier, ended, _] = tier(&jobs);
         // The quest keeps 1 GiB, and its stat can't be read after.
         let (t, e) = (tier.clone(), ended.clone());
         let (mut giver, asked) = giver(&jobs, move |asked_of, _| {
@@ -1073,14 +1029,7 @@ mod tests {
             }
             Ok(())
         });
-        let began = Instant::now();
-        giver.step(began);
-        ran(&working, 70, false);
-        ran(&tier, 100, false);
-        let sibling_ended = began + Duration::from_mins(5);
-        giver.step(sibling_ended);
-        giver.step(began + IDLE_FOR);
-        giver.step(sibling_ended + IDLE_FOR);
+        tier_comes_due(&mut giver, &tier, |_| {});
         assert_eq!(
             asks(&asked),
             vec![
@@ -1094,29 +1043,18 @@ mod tests {
     #[test]
     fn a_cgroup_held_off_unasked_takes_nothing_off_its_parent() {
         let (_own, jobs) = jobs("held-under");
-        let tier = jobs.join("jobs-work-tier.slice");
-        let ended = tier.join("jobs-work-tier-ended.slice");
-        let working = tier.join("jobs-work-tier-working.slice");
-        cgroup(&tier, 9 * GIB, 7 * GIB, 100, true);
-        cgroup(&ended, 5 * GIB, 4 * GIB, 30, false);
-        cgroup(&working, 4 * GIB, 3 * GIB, 70, true);
+        let [tier, ended, _] = tier(&jobs);
         let (mut giver, asked) = giver(&jobs, |_, _| Ok(()));
-        let began = Instant::now();
-        giver.step(began);
-        ran(&working, 70, false);
-        ran(&tier, 100, false);
-        let sibling_ended = began + Duration::from_mins(5);
-        giver.step(sibling_ended);
         // What the quest holds can't be read as it comes due, then can.
         fs::remove_file(ended.join("memory.current")).expect("its use can be taken away");
-        let said = giver.step(began + IDLE_FOR);
-        assert!(
-            said.iter().any(|line| line.starts_with("Can't read what")),
-            "the quest wasn't held off for what can't be read: {said:?}"
-        );
-        fs::write(ended.join("memory.current"), format!("{}\n", 5 * GIB))
-            .expect("its use can be written");
-        giver.step(sibling_ended + IDLE_FOR);
+        tier_comes_due(&mut giver, &tier, |said| {
+            assert!(
+                said.iter().any(|line| line.starts_with("Can't read what")),
+                "the quest wasn't held off for what can't be read: {said:?}"
+            );
+            fs::write(ended.join("memory.current"), format!("{}\n", 5 * GIB))
+                .expect("its use can be written");
+        });
         assert_eq!(
             asks(&asked),
             vec![("jobs-work-tier.slice".to_owned(), 7 * GIB)],
