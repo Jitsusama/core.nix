@@ -464,8 +464,9 @@ impl Round<'_> {
     /// the round no shorter. Where the count can't be read or kept, or
     /// the reader wasn't told how far apart its rounds come, none may.
     /// A count that couldn't be read is kept anew, so the next round
-    /// reads it. The count as kept, where it was, for the round's end
-    /// to hold ([`Self::silences_end`]).
+    /// reads it. The count as it stands kept, one kept anew among
+    /// them, for the round's end to hold ([`Self::silences_end`]):
+    /// none where it couldn't be kept.
     fn silences(
         &self,
         unanswered: &[(&str, Unanswered)],
@@ -495,7 +496,7 @@ impl Round<'_> {
             })
             .collect();
         silent.keep_only(|realm| self.realms.iter().any(|named| named == realm));
-        let mut counted = read;
+        let mut kept = true;
         if (!read || silent != before)
             && let Err(why) = silent.keep(&file)
         {
@@ -503,8 +504,10 @@ impl Round<'_> {
                 "{} couldn't be kept, {uncounted}: {why}",
                 file.display()
             ));
-            counted = false;
+            kept = false;
         }
+        // A count kept anew says nothing of when a silence began.
+        let counted = read && kept;
         for ((realm, why), lasted) in unanswered.iter().zip(lasted) {
             let (Unanswered::Silent(why) | Unanswered::Failed(why)) = why;
             let lasted = lasted.filter(|_| counted);
@@ -528,7 +531,7 @@ impl Round<'_> {
                 "the {realm} realm's node didn't say what its cells sense{how}: {why}"
             ));
         }
-        counted.then_some(silent)
+        kept.then_some(silent)
     }
 
     /// Holds each silence this round met, of `met`, as met until the
