@@ -119,12 +119,15 @@ impl<Out: Write> Window<Out> {
         }
     }
 
-    /// Whether a key is nobody's: Return still held from giving a cell
-    /// the keys, or pressed again while the cell the last one chose is
-    /// being opened, which asks nothing new and may be held as well.
+    /// Whether a key is nobody's: the key that asked for a cell, or
+    /// Return, pressed again while that cell is being opened, which
+    /// asks nothing new and may be held as well; or the key that gave
+    /// a cell the keys or asked for one, still held. The first is
+    /// asked first, since a key pressed again long after is no held
+    /// key, and is still the one that asked.
     pub(super) fn nobody_s(&mut self, event: &Event, at: Instant) -> bool {
-        self.modes.still_held(event, at)
-            || (self.opening.is_some() && self.modes.asked_again(event, at))
+        (self.opening.is_some() && self.modes.asked_again(event, at))
+            || self.modes.still_held(event, at)
     }
 
     /// Leaves a cell that is being opened unopened once another key is
@@ -169,51 +172,65 @@ impl<Out: Write> Window<Out> {
             self.modes.give_back(Some(KeyCode::Enter));
             return;
         }
-        self.ask_to_open(cell);
+        // Return gives a cell the keys, here as in Normal.
+        self.ask_to_open(cell, true);
     }
 
     /// Opens the cell this window showed before the one it shows now,
     /// so the same key goes between the two; where it has shown no
-    /// other, or the node no longer holds that one, it says so.
+    /// other, or the node no longer holds that one, it says so. The
+    /// keys stay the window's, as an editor's mode is kept from one
+    /// buffer to the next.
     pub(super) fn back(&mut self) {
         let Some(before) = self.before.clone() else {
             self.modes.stand(&["no cell before this one"]);
             return;
         };
-        match cells::at(&self.held, &before) {
-            Some(cell) => self.ask_to_open(cell),
-            None => self.modes.stand(&[&format!("{before} is gone")]),
+        if let Some(cell) = cells::at(&self.held, &before.address) {
+            self.ask_to_open(cell, false);
+        } else {
+            let gone = format!("{} is gone", cut(&before.name, NAMED));
+            self.modes.stand(&[&gone]);
         }
     }
 
-    /// Opens the next cell that needs Joel: the one after this in the
-    /// order the finder lists them, round to the first again, so the
-    /// key pressed over and over visits each. Where no other cell needs
-    /// him it says so.
+    /// Opens the next cell that needs Joel: the first after this one's
+    /// place in the order the finder lists them, round to the first
+    /// again, so the key pressed over and over visits each, whether or
+    /// not the cell left still needs him. A cell that couldn't be
+    /// opened is gone on from, so it hides none after it. Where no
+    /// other cell needs him it says so. The keys stay the window's, so
+    /// nothing typed reaches a cell before it's read.
     pub(super) fn next(&mut self) {
         let all = cells::sessions(&self.held);
         let listed = finder::matching(&all, "");
         let needing: Vec<&Cell> = listed
             .iter()
             .filter(|cell| cell.standing == Standing::NeedsYou)
+            .filter(|cell| cell.address != self.cell.address)
             .collect();
-        let here = needing
-            .iter()
-            .position(|cell| cell.address == self.cell.address);
-        let others = needing.len() - usize::from(here.is_some());
-        let after = here.map_or(0, |here| (here + 1) % needing.len().max(1));
-        let next = needing.get(after).filter(|_| others > 0).copied();
-        match next.cloned() {
-            Some(cell) => self.ask_to_open(cell),
+        // The cell as the node names it now, which is how it's listed.
+        let shown = cells::at(&self.held, &self.cell.address);
+        let from = self
+            .refused
+            .as_ref()
+            .or(shown.as_ref())
+            .unwrap_or(&self.cell);
+        let place = finder::place(from);
+        let after = needing.iter().find(|cell| finder::place(cell) > place);
+        match after.or(needing.first()).copied().cloned() {
+            Some(cell) => self.ask_to_open(cell, false),
             None => self.modes.stand(&["no other cell needs you"]),
         }
     }
 
     /// Asks the node how a cell is joined, which the window hears as
     /// it's answered, and says on the line that it's being opened.
-    fn ask_to_open(&mut self, cell: Cell) {
+    /// `gives` is whether the cell gets the keys once it's shown.
+    fn ask_to_open(&mut self, cell: Cell, gives: bool) {
         let opening = format!("opening {}", cut(&cell.name, NAMED));
         self.modes.stand(&[&opening]);
+        self.gives = gives;
         self.opening = Some(cell.address.clone());
         if self.asks.send(Asked::Join(cell)).is_err() {
             self.opening = None;
@@ -264,6 +281,7 @@ impl<Out: Write> Window<Out> {
                         .flatten()
                         .collect();
                         self.modes.stand(&parts);
+                        self.refused = Some(*cell);
                     }
                 }
             }
@@ -294,19 +312,23 @@ impl<Out: Write> Window<Out> {
             Ok(joined) => {
                 self.join = join;
                 self.joined = joined;
-                self.before = Some(std::mem::replace(&mut self.cell, cell).address);
+                self.before = Some(std::mem::replace(&mut self.cell, cell));
+                self.refused = None;
                 self.went = None;
                 self.last = None;
-                // The key that asked for it, held past here, is still
-                // that key.
-                let asked = self.modes.asked_by();
-                self.modes.give_back(asked);
+                if self.gives {
+                    // Return, held past here, is still that Return.
+                    self.modes.give_back(Some(KeyCode::Enter));
+                } else {
+                    self.modes.keep();
+                }
                 queue!(self.out, SetTitle(one_line(&self.cell.name)))?;
             }
             Err(why) => {
                 // In two parts, so a narrow line still says the first.
                 let failed = format!("{} couldn't be joined", cut(&cell.name, NAMED));
                 self.modes.stand(&[&failed, &why.to_string()]);
+                self.refused = Some(cell);
             }
         }
         Ok(())
