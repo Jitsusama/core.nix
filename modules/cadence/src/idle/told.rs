@@ -259,7 +259,11 @@ fn heard<'de, D: Deserializer<'de>>(from: D) -> Result<BTreeMap<String, Heard>, 
 /// spells, wakes and hearings beside them.
 fn seconds<'de, D: Deserializer<'de>>(from: D) -> Result<BTreeMap<String, i64>, D::Error> {
     let read = serde_json::Value::deserialize(from)?;
-    let entries = read.as_object().into_iter().flatten();
+    // REDMUT: moments that are no list refuse the record
+    let entries = read
+        .as_object()
+        .ok_or_else(|| <D::Error as serde::de::Error>::custom("no list"))?
+        .iter();
     Ok(entries
         .filter_map(|(session, at)| Some((session.clone(), at.as_i64()?)))
         .collect())
