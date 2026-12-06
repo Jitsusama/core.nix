@@ -184,3 +184,25 @@ fn only_a_word_written_as_a_stores_path_is_taken_for_a_derivations_file() {
         );
     }
 }
+
+// A run isn't told where its store is, and nix-store fails a whole ask
+// for one path outside it; asked of a file within a path the store
+// holds, it answered for that path.
+#[test]
+fn the_stores_folder_is_the_one_most_derivations_are_written_as_being_in() {
+    let after: Derivations = [
+        ("a", Some("/nix/store/a-x.drv")),
+        ("b", Some("/nix/store/b-y.drv")),
+        ("c", Some("/nix/store/c-source/within/c.drv")),
+        ("d", Some("/proc/self/cwd/d.drv")),
+        ("e", Some("relative/relative/e.drv")),
+        ("f", Some("relative/relative/f.drv")),
+        ("g", Some("relative/relative/g.drv")),
+        ("h", None),
+    ]
+    .into_iter()
+    .map(|(name, derivation)| (name.to_owned(), derivation.map(str::to_owned)))
+    .collect();
+    assert_eq!(stores_folder(&after), Some(Path::new("/nix/store")));
+    assert_eq!(stores_folder(&Derivations::new()), None);
+}
