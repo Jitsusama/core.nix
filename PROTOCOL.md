@@ -5583,14 +5583,15 @@ before unheard, whatever else either says, and the reason says how
 the cloud ground stands. A cordon alone reaches across the steps
 besides, and only so far: where that best cloud ground is heard, not
 saturated,
-within its limits and `cordoned`, the one of the person's other
-machines placement chooses goes before it, where that one is heard,
-not saturated, within its limits, not kept lively and carries no
-taint it would rather not take work for, `cordoned` among them, and
+within its limits and `cordoned`, those of the person's other
+machines that carry no taint they would rather not take work for,
+`cordoned` among them, are placed for the session first, and the one
+placement chooses of them goes before the cloud ground where it is
+heard, not saturated, within its limits and not kept lively, and
 the reason says the cloud ground was passed over as it is cordoned,
-so being emptied. Where that one doesn't stand so, the cordoned
-ground still takes the session: a cordon sends none to a machine
-kept lively, on its battery or standing no better. Only the best
+so being emptied. Where none stands so, the cordoned ground still
+takes the session: a cordon sends none to a machine kept lively, on
+its battery or standing worse. Only the best
 cloud ground is asked of, so one kept lively that a cordoned one
 ranks before isn't weighed against theirs. Any machine
 that takes a session while `cordoned`, one of the person's own too, is

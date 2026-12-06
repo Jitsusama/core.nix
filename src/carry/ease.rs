@@ -866,12 +866,10 @@ fn carried(
 /// cloud and keep the person's own machines light, so a room that takes
 /// the session goes before their Mac with more room. Only where the best
 /// cloud ground is unheard, saturated or over ([`clear`]), or is
-/// cordoned, does one of their others that takes it go first, and only
-/// one that [`goes_before`] it: one placement ranks in a better
-/// [`tier`], or, where the room stands clear but cordoned, one that
-/// stands clear, isn't kept lively and would rather not by no taint
-/// ([`would_rather_not`]). Only the one of theirs placement chose is
-/// asked, and
+/// cordoned, does one of their others that takes it go first: where
+/// the cloud ground stands clear but cordoned, the one that spares it
+/// ([`spares`]), and otherwise only the one placement chooses of them
+/// all, where it ranks that one in a better [`tier`]. In both
 /// only the best cloud ground is asked of, so cloud ground a cordoned
 /// one ranks before, as one kept lively, isn't weighed against theirs.
 /// Where theirs doesn't go first, that cloud ground still goes before
@@ -907,19 +905,29 @@ fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Resu
     {
         return Ok(Taker::judged(best, refused));
     }
+    if let Some(room) = in_cloud
+        .as_ref()
+        .filter(|room| clear(room) && room.cordoned)
+        && let Some(machine) = spares(work, &own, loads, now)
+    {
+        return Ok(Taker {
+            machine,
+            passed_over: Some(passed_over(room)),
+            standing: None,
+            refused,
+        });
+    }
     if !own.is_empty() {
         let decision = placement::decide_as(work, &own, loads, &[], now, weights);
         match decision.placement {
             Placement::Placed { machine, .. } => {
                 let judged = decision.judged.iter().find(|one| one.machine == machine);
                 let standing = judged.and_then(stands);
-                let minds = own
-                    .iter()
-                    .any(|one| one.name == machine && would_rather_not(one));
+                let ranks = judged.map(tier);
                 match &in_cloud {
                     // One of theirs no better than the cloud ground
                     // leaves it to the cloud, which easing is for.
-                    Some(room) if !judged.is_some_and(|own| goes_before(own, minds, room)) => {}
+                    Some(room) if ranks.is_none_or(|own| own >= tier(room)) => {}
                     Some(room) => {
                         return Ok(Taker {
                             machine,
@@ -1024,7 +1032,7 @@ const fn tier(one: &placement::Judgement) -> u8 {
 /// easing's steps stands over it, so cloud ground kept lively and
 /// clear, the best of its step, still goes before the person's other
 /// machines. A cordon alone reaches across the steps
-/// ([`goes_before`]). One kept lively past its ceiling, which
+/// ([`spares`]). One kept lively past its ceiling, which
 /// placement ranks after all but the unheard, has no room by the
 /// reading, so it is no peer and easing never weighs it.
 const fn rank(one: &placement::Judgement) -> u8 {
@@ -1057,19 +1065,34 @@ fn would_rather_not(machine: &Machine) -> bool {
     taints.iter().any(|taint| taint.effect == Effect::PreferNot)
 }
 
-/// Whether `own`, the one of the person's other machines placement
-/// chose, takes a session before `room`, the best cloud ground: where
-/// placement ranks it in a better [`tier`], as ever, or where the
-/// room is cordoned while `own` stands [`clear`], isn't kept lively
-/// and doesn't mind (`minds`, as [`would_rather_not`] has it). A room
-/// being emptied is passed over for one of theirs with room, as a
+/// The one of `own`, the person's other machines, that takes a
+/// session before cloud ground standing [`clear`] but cordoned: the
+/// one placement chooses of those that don't mind
+/// ([`would_rather_not`]), where it stands clear and isn't kept
+/// lively. Those that mind are left out before placing, so one of
+/// them placement would choose for its room hides none that minds
+/// nothing. A room being emptied is passed over for such a one, as a
 /// session carried onto it is one more to move before it goes. It
-/// yields to nothing else, as a cordon makes no work worse off: one
-/// of theirs unheard, saturated, over, kept lively for the person or
-/// that would rather not, cordoned too or on its battery, leaves it
-/// to the room unless its tier is the better.
-fn goes_before(own: &placement::Judgement, minds: bool, room: &placement::Judgement) -> bool {
-    tier(own) < tier(room) || (room.cordoned && rank(own) == 0 && !minds)
+/// yields to nothing else, as a cordon makes no work worse off: where
+/// each of theirs is unheard, saturated, over, kept lively for the
+/// person or would rather not, cordoned too or on its battery, none
+/// spares the room.
+fn spares(work: &Work, own: &[Machine], loads: &Loads, now: Timestamp) -> Option<String> {
+    let willing: Vec<Machine> = own
+        .iter()
+        .filter(|one| !would_rather_not(one))
+        .cloned()
+        .collect();
+    if willing.is_empty() {
+        return None;
+    }
+    let weights = &placement::Weights::STARTING;
+    let decision = placement::decide_as(work, &willing, loads, &[], now, weights);
+    let Placement::Placed { machine, .. } = decision.placement else {
+        return None;
+    };
+    let judged = decision.judged.iter().find(|one| one.machine == machine)?;
+    (rank(judged) == 0).then_some(machine)
 }
 
 /// Why `room`, cloud ground that would have taken a session, was passed
