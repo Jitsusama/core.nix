@@ -1238,9 +1238,11 @@ async fn a_line_held_for_its_senders_minute_is_judged_again_as_it_is_told() {
 /// Stands this process, in the stand-in for `/proc` beside `socket`,
 /// as the one that holds the claim on `machine` the node there keeps
 /// under its state folder, as the end of a link with that machine
-/// holds it while it runs: the claim's file open and locked whole.
+/// holds it while it runs: the claim's file open and locked whole,
+/// by a process sshd started that nothing marks a session's.
 /// Answers with what says it is open there, for a test to take away.
 fn holds_claim(socket: &Path, machine: &str) -> PathBuf {
+    use std::os::unix::fs::MetadataExt;
     let claims = socket.with_file_name("state").join("claims");
     fs::create_dir_all(&claims).expect("the claims' folder is made");
     let claim = claims.join(format!("{machine}.lock"));
@@ -1256,13 +1258,23 @@ fn holds_claim(socket: &Path, machine: &str) -> PathBuf {
         format!("{pid} (mycelium) {before} 4242 0 0\n"),
     )
     .expect("its stat is written");
+    fs::write(
+        process.join("status"),
+        "Name:\tmycelium\nState:\tS (sleeping)\nPPid:\t1\n",
+    )
+    .expect("its status is written");
+    fs::write(process.join("cgroup"), "0::/system.slice/sshd.service\n")
+        .expect("its group is written");
+    let numbered = fs::metadata(&claim).expect("the claim is read").ino();
     let open = process.join("fd").join("7");
     // Left as it is where the test stood it before.
     let _ = std::os::unix::fs::symlink(&claim, &open);
     fs::write(
         process.join("fdinfo").join("7"),
-        "pos:\t0\nflags:\t0100001\nmnt_id:\t29\nino:\t7\n\
-         lock:\t1: FLOCK  ADVISORY  WRITE 31 00:1d:7 0 EOF\n",
+        format!(
+            "pos:\t0\nflags:\t0100001\nmnt_id:\t29\nino:\t{numbered}\n\
+             lock:\t1: FLOCK  ADVISORY  WRITE 31 00:1d:{numbered} 0 EOF\n"
+        ),
     )
     .expect("its lock is written");
     open
@@ -1627,4 +1639,155 @@ async fn a_rooms_node_tells_of_a_line_its_dialled_link_held_back() {
         store.message(&held).is_none(),
         "the line held back never crossed"
     );
+}
+
+// Council 20261206T131047327-000044 (F1, F18, F22): an end that sends
+// a line it said it held back says so in a word that may come late,
+// or never, and its node meanwhile told the sender that no link sent
+// it. So that end marks first that it stands apart, and the node
+// counts no word of a line held back that is older than the mark;
+// one from since the last mark counts as before.
+#[tokio::test(start_paused = true)]
+async fn a_word_of_a_line_held_back_counts_for_nothing_once_its_end_marked_since() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (socket, _stop, _node) = skiff_beside_tern(dir.path(), &store).await;
+    holds_claim(&socket, "tern");
+    let wall = jiff::Timestamp::now().as_millisecond();
+    store
+        .mark_apart(wall - 600_000)
+        .expect("a memory store marks");
+
+    let held = says(&store, "OWN001", &["@TERN01"]);
+    let taken = fared(&socket, "tern", &[(&held, "held")]).await;
+    assert_eq!(taken, json!({"Ok": "Noted"}), "the word is taken");
+    let told_of = told_once(&store, &held).await;
+    assert!(
+        told_of.contains("tern, is in reach and no link has sent it there"),
+        "a word from since the last mark counts: {told_of}"
+    );
+
+    let left = says(&store, "OWN001", &["@TERN01"]);
+    let taken = fared(&socket, "tern", &[(&left, "held")]).await;
+    assert_eq!(taken, json!({"Ok": "Noted"}), "the word is taken");
+    // The end sends it then, and marks before its frame goes.
+    store
+        .mark_apart(wall + 600_000)
+        .expect("a memory store marks");
+    tokio::time::sleep(A_WHILE).await;
+    assert!(
+        told(&store, &left).is_empty() && naming(&store, &left).is_empty(),
+        "a line held back and sent since its word is told of to nobody: {:?}",
+        naming(&store, &left)
+    );
+}
+
+// The same round (F15, F16, F3, F23): the claim says which link a
+// process ends, and any process of the account may take one no link
+// holds, or set another file in an open one's place between the
+// node's readings. So a word is taken only of a process that may
+// speak as a link's end at all, which no session's or fenced one
+// is, and only where the lock the kernel says it holds is on the
+// claim's own file, and whole.
+#[tokio::test(start_paused = true)]
+async fn a_links_word_is_refused_to_a_session_and_to_a_lock_on_another_file() {
+    use std::os::unix::fs::MetadataExt;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (socket, _stop, _node) = skiff_beside_tern(dir.path(), &store).await;
+    let open = holds_claim(&socket, "tern");
+    let process = open.parent().and_then(Path::parent).expect("its folder");
+    let line = says(&store, "OWN001", &["@TERN01"]);
+    let refused = |answer: &Value| {
+        (answer["Err"].as_str()).is_some_and(|why| why.contains("holds no claim on"))
+    };
+    let put = |file: &str, said: &str| {
+        fs::write(process.join(file), said).expect("the stand-in is written");
+    };
+    let read = |file: &str| fs::read_to_string(process.join(file)).expect("the stand-in");
+
+    let group = read("cgroup");
+    put(
+        "cgroup",
+        "0::/user.slice/user-1000.slice/user@1000.service/agents.slice/\
+         pi-host-work-background.service\n",
+    );
+    let answer = fared(&socket, "tern", &[(&line, "sent")]).await;
+    assert!(refused(&answer), "from one of pi's hosts: {answer}");
+    put("cgroup", &group);
+
+    let status = read("status");
+    put("status", &format!("{status}NoNewPrivs:\t1\n"));
+    let answer = fared(&socket, "tern", &[(&line, "sent")]).await;
+    assert!(refused(&answer), "from a fenced process: {answer}");
+    put("status", &status);
+
+    let info = read("fdinfo/7");
+    let claim = socket.with_file_name("state").join("claims");
+    let numbered = fs::metadata(claim.join("tern.lock"))
+        .expect("the claim is read")
+        .ino();
+    let another = format!("00:1d:{}", numbered + 1);
+    put(
+        "fdinfo/7",
+        &info.replace(&format!("00:1d:{numbered}"), &another),
+    );
+    let answer = fared(&socket, "tern", &[(&line, "sent")]).await;
+    assert!(refused(&answer), "with its lock on another file: {answer}");
+    put("fdinfo/7", &info.replace("WRITE", "READ "));
+    let answer = fared(&socket, "tern", &[(&line, "sent")]).await;
+    assert!(refused(&answer), "with a lock others share: {answer}");
+    assert_eq!(
+        store.far_has(&line),
+        Some(Vec::new()),
+        "no word refused notes its line as sent"
+    );
+
+    put("fdinfo/7", &info);
+    let answer = fared(&socket, "tern", &[(&line, "sent")]).await;
+    assert_eq!(answer, json!({"Ok": "Noted"}), "the end itself is taken");
+}
+
+// The same round (F8, F21): the stand-in for what the kernel says of
+// a claim held is written by hand, so nothing held the node to what
+// the kernel says of a lock really taken, as a store takes a claim
+// (`flock`, whole and without waiting).
+#[cfg(target_os = "linux")]
+#[tokio::test(start_paused = true)]
+async fn a_links_word_is_taken_by_what_the_kernel_says_of_a_claim_held() {
+    use rustix::fs::{FlockOperation, flock};
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (socket, _stop, _node) = skiff_beside_tern(dir.path(), &store).await;
+    let open = holds_claim(&socket, "tern");
+    let process = open.parent().and_then(Path::parent).expect("its folder");
+    // What the kernel says this process holds open, in the place of
+    // what the stand-in wrote of it.
+    let kernel = Path::new("/proc").join(std::process::id().to_string());
+    for folder in ["fd", "fdinfo"] {
+        fs::remove_dir_all(process.join(folder)).expect("the stand-in's is taken away");
+        std::os::unix::fs::symlink(kernel.join(folder), process.join(folder))
+            .expect("the kernel's is set in its place");
+    }
+    let claim = socket.with_file_name("state").join("claims");
+    let held = fs::File::open(claim.join("tern.lock")).expect("the claim opens");
+    let line = says(&store, "OWN001", &["@TERN01"]);
+    let refused = |answer: &Value| {
+        (answer["Err"].as_str()).is_some_and(|why| why.contains("holds no claim on"))
+    };
+
+    let answer = fared(&socket, "tern", &[(&line, "held")]).await;
+    assert!(
+        refused(&answer),
+        "with the claim open and no lock: {answer}"
+    );
+    flock(&held, FlockOperation::NonBlockingLockShared).expect("it is locked with others");
+    let answer = fared(&socket, "tern", &[(&line, "held")]).await;
+    assert!(refused(&answer), "with a lock others share: {answer}");
+    flock(&held, FlockOperation::NonBlockingLockExclusive).expect("the claim is taken");
+    let answer = fared(&socket, "tern", &[(&line, "held")]).await;
+    assert_eq!(answer, json!({"Ok": "Noted"}), "with the claim held");
+    flock(&held, FlockOperation::Unlock).expect("the claim is let go");
+    let answer = fared(&socket, "tern", &[(&line, "held")]).await;
+    assert!(refused(&answer), "with the claim let go: {answer}");
 }
