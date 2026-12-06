@@ -196,6 +196,21 @@ where
     line
 }
 
+/// The line `read` makes where no store was read for what it kept of
+/// each link: as [`line`] says it of a store that kept nothing.
+#[must_use]
+pub fn line_unkept(read: &Read<'_>) -> Value {
+    line(
+        read,
+        &Kept {
+            ended: |_: &str| 0,
+            refused: |_: &str| None,
+            linked: |_: &str| None,
+            tallied: |_: &str| None,
+        },
+    )
+}
+
 /// How many quests a `sent` names: enough to say where a link's bytes
 /// went, in a line read daily.
 const QUESTS_SAID: usize = 10;

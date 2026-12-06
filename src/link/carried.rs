@@ -54,6 +54,26 @@ const ASKED_AGAIN_AFTER: Duration = Duration::from_millis(500);
 /// call and never answers would otherwise hold the asks for good.
 const ANSWERED_WITHIN: Duration = Duration::from_secs(5);
 
+/// A node's own answer that it carries none of a link's asks, told
+/// apart from a node that can't be reached, never answers or hangs up:
+/// it answers the same until what it refused changes.
+#[derive(Debug)]
+struct Refused(String);
+
+impl std::fmt::Display for Refused {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for Refused {}
+
+/// How long a link waits before it asks its node again, having waited
+/// `waited` before the asking that ended as `carried`.
+fn asked_again_after(_waited: Duration, _carried: &io::Result<()>) -> Duration {
+    ASKED_AGAIN_AFTER
+}
+
 /// How many pieces of a lend's answer the node holds for a reader that
 /// has stopped taking them, before it lets the lend go. A streamed answer
 /// comes in many small pieces, a few bytes each, so a reader busy for a
@@ -691,6 +711,7 @@ pub(super) fn from_node(
     let task = tokio::spawn(async move {
         let mut said = None;
         let mut taken = Some(taken);
+        let mut wait = ASKED_AGAIN_AFTER;
         loop {
             // Each new reason is said once, so a node that stays away for
             // long fills no log.
@@ -698,6 +719,7 @@ pub(super) fn from_node(
             if let Some(taken) = taken.take() {
                 let _ = taken.send(());
             }
+            wait = asked_again_after(wait, &carried);
             if let Err(error) = carried {
                 let why = error.to_string();
                 if said.as_ref() != Some(&why) {
@@ -705,7 +727,7 @@ pub(super) fn from_node(
                     said = Some(why);
                 }
             }
-            tokio::time::sleep(ASKED_AGAIN_AFTER).await;
+            tokio::time::sleep(wait).await;
         }
     });
     (asked, Carrying(task), first_taken)
@@ -745,7 +767,7 @@ async fn carry(
                 let _ = taken.send(());
             }
         }
-        Ok(Err(why)) => return Err(io::Error::other(why)),
+        Ok(Err(why)) => return Err(io::Error::other(Refused(why))),
         _ => return Err(io::Error::other(format!("the node answered {first}"))),
     }
     let held = handed.borrow_and_update().clone();
