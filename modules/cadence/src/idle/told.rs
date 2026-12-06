@@ -509,7 +509,8 @@ impl Told {
                 plain(&s.address),
                 clock(since),
                 clock(heard.at),
-                by = plain(by),
+                // REDMUT: whom it is withheld from is said as written
+                by = by,
             ));
         }
     }
