@@ -113,15 +113,24 @@ fn asking(mut git: Command, within: &Path, commit: &str) -> Command {
 /// Each match in `grep`, as `git grep -n -z` gives it: `COMMIT:FILE`,
 /// a NUL, `LINE`, a NUL, and `TEXT` to the line's end. The file as
 /// named, the line and the text. Read in that order and not line
-/// by line, as only the NUL ends a file's name.
+/// by line, as only the NUL ends a file's name. What is left once
+/// no match reads whole is given last, as a file named by all of
+/// it on no line: dropped, the matches before it vouched for a
+/// stretch nobody read.
 fn matches(grep: &str) -> impl Iterator<Item = (&str, &str, &str)> {
     let mut rest = grep;
     std::iter::from_fn(move || {
-        let (named, after) = rest.split_once('\0')?;
-        let (line, after) = after.split_once('\0')?;
-        let (text, after) = after.split_once('\n').unwrap_or((after, ""));
+        let left = std::mem::take(&mut rest);
+        let whole = left.split_once('\0').and_then(|(named, after)| {
+            let (line, after) = after.split_once('\0')?;
+            let (text, after) = after.split_once('\n').unwrap_or((after, ""));
+            Some(((named, line, text), after))
+        });
+        let Some((read, after)) = whole else {
+            return (!left.is_empty()).then_some((left, "", ""));
+        };
         rest = after;
-        Some((named, line, text))
+        Some(read)
     })
 }
 

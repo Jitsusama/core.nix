@@ -382,15 +382,15 @@ type Search<'a> = (Option<i32>, &'a [u8], &'a [u8], Option<&'a str>);
 // crates is told so by each sign: a word of complaint, however
 // the search ended, an ending no search that read every manifest
 // has, however quiet, and a search that says it matched in
-// words that name no manifest, as git's answer in a shape this
-// can't read is no tree without crates. The refusal names the
-// commit and says why: git's own words, or how the search ended
-// where it said none, as one a signal ended does.
+// words that name no manifest, or in none at all, as git's answer
+// in a shape this can't read is no tree without crates. The
+// refusal names the commit and says why: git's own words, or how
+// the search ended where it said none, as one a signal ended does.
 #[test]
 fn a_search_that_complained_or_ended_strangely_is_no_reading() {
     let said = b"abc:a/Cargo.toml\x001\x00[package]\n";
     let unread = b"warning: a manifest couldn't be read\n";
-    let rows: [Search; 8] = [
+    let rows: [Search; 9] = [
         (Some(0), said, b"", None),
         (Some(1), b"", b"\n", None),
         (Some(0), said, unread, Some("a manifest couldn't be read")),
@@ -402,8 +402,9 @@ fn a_search_that_complained_or_ended_strangely_is_no_reading() {
             Some(0),
             b"Binary file abc:a/Cargo.toml matches\n",
             b"",
-            Some("names no manifest"),
+            Some("is no manifest's at that commit"),
         ),
+        (Some(0), b"", b"", Some("names no manifest")),
     ];
     for (ended, said, complaint, why) in rows {
         let answered = Crates::answered("abc", ended, said, complaint).map(|crates| crates.reads);
