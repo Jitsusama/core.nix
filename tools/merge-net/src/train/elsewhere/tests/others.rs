@@ -8,16 +8,22 @@ use super::*;
 // while another checkout's says it runs it cuts nothing, takes its own
 // ref back and tries again at its pace. A ref is held to its age,
 // read from its name, so one a train never took back lets go: three
-// hours, the longest a run is taken to last, on either side of now
-// as two machines' clocks may stand apart. A name no train gives has
-// no age and holds nothing.
+// hours, the longest a run is taken to last. A name dated ahead of
+// this machine's clock says a run only within the few minutes two
+// clocks may stand apart: believed for three hours ahead it would
+// hold for six, and one dated far ahead, by a clock gone wrong or
+// by hand, for good. What is said of one tells that it is ahead. A
+// name no train gives has no age and holds nothing.
 #[test]
 fn a_train_cuts_nothing_while_another_checkouts_train_says_it_runs() {
     let rows = [
         (format!("{}-0000beef", NOW - 120), true),
         (format!("{}-0000beef", NOW + 60), true),
-        (format!("{}-0000beef", NOW - LONGEST_RUN - 1), false),
-        (format!("{}-0000beef", NOW + LONGEST_RUN + 1), false),
+        (format!("{}-0000beef", NOW - LONGEST_RUN + 1), true),
+        (format!("{}-0000beef", NOW + AHEAD), true),
+        (format!("{}-0000beef", NOW - LONGEST_RUN), false),
+        (format!("{}-0000beef", NOW + AHEAD + 1), false),
+        (format!("{}-0000beef", u64::MAX), false),
         ("by-hand".to_owned(), false),
     ];
     for (row, (other, holds)) in rows.into_iter().enumerate() {
@@ -53,9 +59,11 @@ fn a_train_cuts_nothing_while_another_checkouts_train_says_it_runs() {
             names_kept(&state)
         );
         assert!(
-            (row > 0 || why.contains("2 minutes")) && !asks.iter().any(|ask| ask.contains(&main)),
-            "a train held for another's run didn't say how long ago it was said, or pushed \
-             a ref of its own first: {why:?}, {asks:?}"
+            (row > 0 || why.contains("put up 2 minutes ago"))
+                && (row != 1 || why.contains("dated 1 minutes ahead"))
+                && !asks.iter().any(|ask| ask.contains(&main)),
+            "a train held for another's run didn't say how long ago it was said, or that \
+             it is dated ahead, or pushed a ref of its own first: {why:?}, {asks:?}"
         );
         for folder in [&remote, &state] {
             fs::remove_dir_all(folder).unwrap();
@@ -191,6 +199,39 @@ fn a_train_that_yields_to_anothers_run_keeps_its_riders_however_long_that_lasts(
          {:?}",
         pauses.get(),
         names_up(&remote)
+    );
+    for folder in [&remote, &state] {
+        fs::remove_dir_all(folder).unwrap();
+    }
+}
+
+// A ref no file names is one no ride takes back: its train was
+// killed and its state folder lost, or the folder was made anew.
+// Nothing tells such a ref from a run, least of all to the train
+// that put it up, so it holds every train, that one too, and only
+// to the age its name gives: once a run could no longer be going
+// it says none, and stays up as nobody's.
+#[test]
+fn a_ref_no_file_names_holds_a_train_only_to_the_age_its_name_gives() {
+    let (remote, state, main) = cloned("elsewhere-orphan");
+    let asked = RefCell::new(Vec::new());
+    let git = asking(&state, &asked, |_| false);
+    let orphan = put_up(&state, &git, &main, NOW).unwrap();
+    fs::remove_file(folder(&state).join("runs-up")).unwrap();
+    let young = say(&state, &git, &main, NOW + LONGEST_RUN - 1);
+    assert!(
+        matches!(&young, Ok(Said::Yields(why)) if why.contains(&orphan))
+            && names_up(&remote) == [orphan.clone()],
+        "a ref no file names, a second short of the longest a run lasts, didn't hold the \
+         train, or was taken away: {young:?}, up {:?}",
+        names_up(&remote)
+    );
+    let aged = say(&state, &git, &main, NOW + LONGEST_RUN);
+    let up = names_up(&remote);
+    assert!(
+        matches!(&aged, Ok(Said::Up(name)) if up.contains(name)) && up.contains(&orphan),
+        "a ref no file names still held the train once it was as old as the longest a run \
+         lasts, or was taken away as though it were the train's: {aged:?}, up {up:?}"
     );
     for folder in [&remote, &state] {
         fs::remove_dir_all(folder).unwrap();

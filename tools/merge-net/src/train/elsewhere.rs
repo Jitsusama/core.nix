@@ -179,13 +179,22 @@ fn push(git: Git, puts: Option<&str>, takes: &[String]) -> Result<(), String> {
     git(&words.collect::<Vec<_>>()).map(drop)
 }
 
+/// How far ahead of this machine's clock a name may be dated and
+/// still say a run. Two machines' clocks stand apart by seconds; a
+/// name dated further ahead would say a run for longer than one
+/// lasts, and one dated far ahead for good.
+const AHEAD: u64 = 5 * 60;
+
 /// The runs other trains say at `now`, among the refs `up` on
 /// the remote: each with when it began, that isn't one of `own`, is
 /// a name a train gives, and is no older than a run lasts.
+///
+/// A stand-in for the red: a name dated ahead says a run for as
+/// long as one dated behind.
 fn others<'a>(up: &'a [String], own: &[String], now: u64) -> Vec<(u64, &'a str)> {
     let named = up.iter().filter(|name| !own.contains(name));
     let runs = named.filter_map(|name| Some((began(name)?, name.as_str())));
-    runs.filter(|(began, _)| began.abs_diff(now) < LONGEST_RUN)
+    runs.filter(|(began, _)| began.abs_diff(now) < LONGEST_RUN.max(AHEAD))
         .collect()
 }
 
