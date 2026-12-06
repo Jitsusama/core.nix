@@ -375,6 +375,9 @@ pub struct Guard {
     damaged: bool,
     /// The trees the last survey kept for their use without offering.
     kept: Vec<(PathBuf, crate::activity::Use)>,
+    /// What the last whole survey noted of mycelium's ledgers, each said
+    /// once when first noted, so the journal isn't told it every survey.
+    ledgers_said: BTreeMap<PathBuf, crate::survey::LedgerNote>,
     /// What the last survey offered, less what passes took since, so a
     /// holder can say how much of it the guard may clear, and how much a
     /// clear would take now; none before the first survey, which a disk

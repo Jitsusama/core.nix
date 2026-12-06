@@ -1,6 +1,7 @@
 //! Surveys: walking a disk's sources for offers, and learning from what
 //! a pass did with them.
 
+use super::passes::WARNING_LEVEL;
 use super::revived::{GaveUp, judged};
 use super::{Guard, Why};
 use crate::band::Thresholds;
@@ -11,7 +12,7 @@ use crate::host::{Elsewhere, FRESH, Scan};
 use crate::journal::Line;
 use crate::pass::{End, Goal, Outcome, Report};
 use crate::plan::Class;
-use crate::survey::{Action, Offer, World, survey};
+use crate::survey::{Action, LedgerNote, Offer, World, survey};
 use crate::{finished, garbage};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -354,6 +355,7 @@ impl Guard {
             said: &self.memory.said,
             uses: &uses,
             kept: Vec::new(),
+            ledger_notes: std::cell::RefCell::default(),
             counted: std::cell::RefCell::default(),
             sizes: std::cell::RefCell::new(std::mem::take(&mut self.sizes)),
             walked: 0,
@@ -366,6 +368,7 @@ impl Guard {
         };
         let mut offers = survey(part.unwrap_or(&self.config), &mut world);
         let (kept, mut sizes) = (std::mem::take(&mut world.kept), world.sizes.take());
+        let ledger_notes = world.ledger_notes.take();
         drop(world);
         // Only a whole survey asks for every size it would, so only one
         // may forget the rest.
@@ -399,11 +402,26 @@ impl Guard {
             return Ok((scan, offers));
         }
         self.kept = kept;
+        self.say_ledgers(ledger_notes);
         self.offered = Some(offered(&offers));
         offers.extend(self.generation_offers(tick));
         offers.extend(self.garbage_offers(tick));
         offers.extend(self.asked_offers());
         Ok((scan, offers))
+    }
+
+    /// Says each of `notes`, what a whole survey found of mycelium's
+    /// ledgers, that the survey before it didn't note the same way: a quest
+    /// kept whole for a ledger that can't be read stays until someone sees
+    /// why, and nothing but the journal would show it.
+    fn say_ledgers(&mut self, notes: BTreeMap<PathBuf, LedgerNote>) {
+        for (path, note) in &notes {
+            if self.ledgers_said.get(path) != Some(note) {
+                let level = if note.keeps { WARNING_LEVEL } else { "" };
+                say!("{level}disk-guard: {} {}", path.display(), note.tail);
+            }
+        }
+        self.ledgers_said = notes;
     }
 
     /// The watched filesystems but `device`'s, as their last measure left
