@@ -8,6 +8,11 @@
 //! answer that left no fetcher cache in the folder is refused, since Nix
 //! keeps one there on every prefetch.
 //!
+//! The caches are made in a folder of merge-net's own in its state
+//! folder, `pin-caches`, so every ask sweeps the one folder whichever
+//! shell `ready` runs from: the temporary folder is whichever one that
+//! shell names, and is read by every user of the machine.
+//!
 //! Only `asked` is given out, so nothing beside this file can build the
 //! command without the folder made for it.
 
@@ -19,6 +24,9 @@ use std::process::{self, Command};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+/// The folder in merge-net's state folder the caches are made in.
+const KEPT_IN: &str = "pin-caches";
+
 /// What every cache folder's name begins with.
 const NAMED: &str = "merge-net-prefetch-";
 
@@ -29,16 +37,19 @@ const NAMED: &str = "merge-net-prefetch-";
 const LEFT_AFTER: Duration = Duration::from_hours(1);
 
 /// What `run` says of Nix's prefetch of `rev` of `repo`, the command it
-/// is handed carrying a cache made under `parent` for this one ask: the
-/// one place the folder made meets the command run.
+/// is handed carrying a cache made for this one ask in `KEPT_IN` of
+/// `state`, merge-net's state folder: the one place the folder made
+/// meets the command run.
 pub(super) fn asked(
-    parent: &Path,
+    state: &Path,
     repo: &str,
     rev: &str,
     within: Duration,
     run: impl FnOnce(Command) -> Result<String, String>,
 ) -> Result<String, String> {
-    with_its_own_cache(parent, |cache| run(prefetch(repo, rev, within, cache)))
+    with_its_own_cache(&state.join(KEPT_IN), |cache| {
+        run(prefetch(repo, rev, within, cache))
+    })
 }
 
 /// Nix asked to prefetch `rev` of `repo` `within`, its caches under
@@ -66,12 +77,24 @@ fn prefetch(repo: &str, rev: &str, within: Duration, cache: &Path) -> Command {
 /// What `ask` says, given an empty folder made under `parent` for it
 /// alone and removed after (`in_a_cache_at`). Its name holds the time as
 /// well as the process, so a folder a killed run left is never met by a
-/// later process of its number.
+/// later process of its number. `parent` is made first where it isn't
+/// there, as on a machine's first ask, for its user alone: the caches
+/// in it hold copies of the repos pinned.
 fn with_its_own_cache(
     parent: &Path,
     ask: impl FnOnce(&Path) -> Result<String, String>,
 ) -> Result<String, String> {
     static MADE: AtomicU32 = AtomicU32::new(0);
+    DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(parent)
+        .map_err(|why| {
+            format!(
+                "the folder its fetcher caches are made in couldn't be made at {}: {why}",
+                parent.display()
+            )
+        })?;
     sweep(parent);
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)

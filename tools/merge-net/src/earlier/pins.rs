@@ -47,14 +47,13 @@
 //! was read by a round of ours, which the repo's own merge gate keeps,
 //! not this one.
 
-use std::env;
 use std::path::Path;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use crate::{git_at, short};
+use crate::{State, git_at, short};
 
 mod afresh;
 
@@ -151,7 +150,8 @@ impl Asks for Live {
     }
 
     fn prefetched(&self, repo: &str, rev: &str, within: Duration) -> Result<Value, String> {
-        json(&afresh::asked(&env::temp_dir(), repo, rev, within, answer)?)
+        let state = State::from_env().root;
+        json(&afresh::asked(&state, repo, rev, within, answer)?)
     }
 }
 
