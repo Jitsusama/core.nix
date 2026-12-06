@@ -376,3 +376,60 @@ async fn said(node: &PathBuf, word: wire::Fared) -> Answer {
         .await
         .unwrap_or(Err(Unasked::Unanswered))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The lines of the next word an end says to the node on
+    /// `listener`, which takes it.
+    async fn word(listener: &tokio::net::UnixListener) -> Vec<(String, Fare)> {
+        let (stream, _) = tokio::time::timeout(ANSWERED_WITHIN, listener.accept())
+            .await
+            .expect("the end says a word")
+            .expect("the node hears it");
+        let (reading, mut writing) = stream.into_split();
+        let line = BufReader::new(reading).lines().next_line().await;
+        let line = line.expect("the word is read").expect("a word");
+        let answer: Reply = Ok(Response::Noted);
+        let mut answered = serde_json::to_vec(&answer).expect("an answer");
+        answered.push(b'\n');
+        writing
+            .write_all(&answered)
+            .await
+            .expect("the node answers");
+        let Ok(Request::Fared(word)) = serde_json::from_str(&line) else {
+            panic!("no word of how lines fared: {line}");
+        };
+        word.lines
+    }
+
+    // KP0L6A's go on this change (4a9b518a), 6 December 2026: a hand
+    // mutant that let the last thing noted of a line stand for it
+    // lived, and so would one that let the first: no test noted a
+    // line twice before a word went. What waits of a line is the
+    // most said of it, so a line held back and sent since is said
+    // as sent, and one sent is never said as held back after.
+    #[tokio::test]
+    async fn what_waits_of_a_line_is_the_most_that_was_noted_of_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("node.sock");
+        let listener = tokio::net::UnixListener::bind(&socket).expect("the node listens");
+        let (mut fared, _answers) = Fared::new(socket, "skiff".to_owned());
+        let wall = jiff::Timestamp::now().as_millisecond();
+        let went = format!("{wall}-KES001-1-1");
+        let stays = format!("{wall}-KES001-1-2");
+
+        fared.note(&went, Fare::Held, wall);
+        fared.note(&went, Fare::Sent, wall);
+        fared.note(&stays, Fare::Sent, wall);
+        fared.note(&stays, Fare::Held, wall);
+        fared.say();
+
+        assert_eq!(
+            word(&listener).await,
+            vec![(went, Fare::Sent), (stays, Fare::Sent)],
+            "each line is said as sent, whichever way round it was noted"
+        );
+    }
+}
