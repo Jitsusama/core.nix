@@ -3513,6 +3513,16 @@ mod tests {
     async fn a_receptor_the_table_says_is_held_whatever_files_are_named_ahead_of_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let folder = dir.path().join("receptors");
+        // As many files as a node holds receptors of the sources a table
+        // could say, each of a name ahead of the one this table says and
+        // of a source it doesn't; the one it says is written last. They
+        // are there before the node is, as those a changed table or
+        // stopped readers left behind, so nothing written wakes it.
+        let most = sense::sources::MOST_SOURCES + 1;
+        let ahead = ('a'..='z').map(|letter| format!("pigeon{letter}"));
+        for name in ahead.take(most).chain(["threads".to_owned()]) {
+            receptor::write(&folder, "work", receptor_of(&name), &receptor::Here).expect("written");
+        }
         let shared = sensing_node_keeping(dir.path(), Some(folder.clone()));
         let file = shared.sensing.file.clone().expect("the node's table");
         let text = json!({
@@ -3523,37 +3533,53 @@ mod tests {
             }},
         });
         fs::write(&file, text.to_string()).expect("written");
-        let (open, why) = Open::read(Some(&file), &shared.runs.declarers);
+        let (_, why) = Open::read(Some(&file), &shared.runs.declarers);
         assert_eq!(why, None, "a table saying the source is taken");
-        shared.sensing.tray.opened(&open);
-        // As many files as a node holds receptors of the sources a table
-        // could say, each of a name ahead of the one this table says and
-        // of a source it doesn't; the one it says is written last.
-        let ahead = ('a'..='q').map(|letter| format!("pigeon{letter}"));
-        for name in ahead.chain(["threads".to_owned()]) {
-            receptor::write(&folder, "work", receptor_of(&name), &receptor::Here).expect("written");
+        let mut told = daemon::Holds::told(&shared, receptor::KIND).expect("its watchers");
+        let threads = receptor::Source::of("threads").expect("a receptor's source");
+        let held = || {
+            let held = shared.receptors.lock().expect("the receptors");
+            (held.len(), held.contains_key(&threads))
+        };
+        // As a node that starts over such a folder: it judges its
+        // receptors before it has read its table, so the one the table
+        // says is past the most it holds.
+        while held().0 < most {
+            let heard = tokio::time::timeout(Duration::from_secs(5), told.changed()).await;
+            assert!(
+                matches!(heard, Ok(Ok(()))),
+                "the folder is judged: {heard:?}"
+            );
         }
+        assert_eq!(
+            held(),
+            (most, false),
+            "its table unread, the node holds the first by name, as many as it could serve"
+        );
+        // Nothing is written from here on and no round of judging falls
+        // due within the wait, so only the table's reading can have the
+        // receptors judged again.
+        let gathering = tokio::spawn(shared.clone().gather_senses());
         let served = || {
             wanted_of_each(&shared)
                 .iter()
                 .any(|(key, _)| key == "receptor:threads")
         };
-        for _ in 0..250 {
-            if served() {
-                break;
-            }
-            tokio::time::sleep(Duration::from_millis(20)).await;
+        while !served() {
+            let heard = tokio::time::timeout(Duration::from_secs(5), told.changed()).await;
+            assert!(
+                matches!(heard, Ok(Ok(()))),
+                "a receptor the node comes to serve as it reads its table is held as it \
+                 does, and so served, however many files of sources the table doesn't say \
+                 are named ahead of it: {heard:?}"
+            );
         }
-        assert!(
-            served(),
-            "a receptor the node serves is held, and so served, however many files of \
-             sources its table doesn't say are named ahead of it"
-        );
         assert_eq!(
-            shared.receptors.lock().expect("the receptors").len(),
-            17,
+            held(),
+            (most, true),
             "and no more are held for it than a node could ever serve"
         );
+        gathering.abort();
     }
 
     #[tokio::test]
