@@ -834,12 +834,16 @@ The lines are:
    session here ever went by, which a link sends on. Nor does it
    tell of a line it keeps as said on a worker machine for a session
    on a machine that worker last said it links itself (`links` in
-   its `Machine`), in reach of this node or not: the worker's own
-   link with that machine, which this node doesn't run, carried it.
-   The log counts those passed over so at each look. A worker that
-   says it links none, as one too old to say, is judged as any
-   machine's line is, and so is a line due after the worker's link
-   with that machine dropped. Every dialled
+   its `Machine`), in reach of this node or out of it for less than
+   ten minutes as the line was sent: the worker's own link with that
+   machine, which this node doesn't run, sends it on where the
+   session still is. The log counts those passed over so at each
+   look. The worker's word is of the machine, so a session this node
+   last saw longer ago is told of as out of reach, carried or not,
+   and one that began there since is told of as known nowhere. A
+   worker that says it links none, as one too old to say, is judged
+   as any machine's line is, and so is a line due after the worker
+   said it links that machine no longer. Every dialled
    machine tells nothing of a line bound past its own store, each
    room among them; the node that dialled it, whose end of the link
    is its own, tells of one that ends there.

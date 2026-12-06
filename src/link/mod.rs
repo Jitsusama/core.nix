@@ -72,7 +72,7 @@ pub mod steers;
 pub(crate) mod stubs;
 mod takeover;
 pub mod tally;
-mod usable;
+pub(crate) mod usable;
 mod waiting;
 pub mod ways;
 mod ways_passed;
@@ -10603,8 +10603,9 @@ fn heard_over_a_link(body: &Value) -> bool {
     body.get("worker").is_some() || body.get(HEARD_FROM).is_some()
 }
 
-/// The worker machine the message `body` is kept as said on, by the
-/// link's own name for it ([`said_on_worker`]), where it is one.
+/// The worker machine the message `body` is kept as said on, where
+/// it is one: the name of the link that kept it, where a link did
+/// ([`said_on_worker`]).
 pub(crate) fn said_on(body: &Value) -> Option<&str> {
     body.get("worker").and_then(Value::as_str)
 }

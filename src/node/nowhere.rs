@@ -52,12 +52,14 @@
 //! our round found its node told the sender that such a line reached
 //! nobody where it could not itself reach the other room. So where a
 //! line kept as said on a worker names a session on a machine that
-//! worker last said it links itself, the worker's link carried it
-//! and the node tells nobody ([`past_its_worker`]). Council
-//! 20261206T083717390-000040 found the rule too wide without that
-//! word: a worker that links no other, as one this node made may,
-//! or a room stopped long ago whose presence stays, left a line
-//! truly lost with no node to tell of it.
+//! worker last said it links itself, the node tells nobody while
+//! its presence of that session counts ([`past_its_worker`]). Two
+//! rounds since (20261206T083717390-000040 and
+//! 20261206T090742801-000041) bound it so: a worker that links no
+//! other, and a session last seen long ago that may have ended
+//! since, each left a line truly lost with no node to tell of it.
+//! Only the worker's own links know which lines they sent, and say
+//! nothing of it yet.
 //!
 //! A link that drops marks its far machine's sessions out of reach,
 //! so the presences alone don't say a link apart ever stood: the
@@ -96,6 +98,7 @@ use tokio::time::Instant;
 use super::Shared;
 use crate::group::Group;
 use crate::link;
+use crate::link::usable::UNREACHED_STILL_COUNTS;
 use crate::mesh;
 use crate::record::Intent;
 use crate::store::{self, FarEnds, Presence, Store};
@@ -416,19 +419,22 @@ fn why(
     })
 }
 
-/// Whether a line for `address` went past this store over a link
-/// its node doesn't run: it is kept as said on a worker machine
-/// ([`link::said_on`]) that last said it links `linked` itself, and
-/// a session known by the address is on one of them, in reach of
-/// this node or not. The worker's own link with that machine sends
-/// it what its sessions can use, and nothing here notes what that
-/// link sent. A worker that says it links none, as one too old to
-/// say, is judged as any machine's line is; so is a line said in the
-/// minute after the worker's link with that machine dropped, which
-/// that link may yet have carried.
-fn past_its_worker(linked: &[String], address: &str, presences: &[Presence]) -> bool {
+/// Whether a line for `address`, sent at `sent`, went past this
+/// store over a link its node doesn't run: it is kept as said on a
+/// worker machine ([`link::said_on`]) that last said it links
+/// `linked` itself, and a session known by the address is on one of
+/// them, in reach of this node or out of it for less than
+/// [`UNREACHED_STILL_COUNTS`] as the line was sent. That worker's
+/// link sends it what its sessions can use, and nothing here notes
+/// what it sent. A worker that says it links none, as one too old
+/// to say, is judged as any machine's line is; so is a line due
+/// after the worker said it links that machine no longer.
+fn past_its_worker(linked: &[String], address: &str, presences: &[Presence], sent: i64) -> bool {
     (presences.iter()).any(|one| {
-        (one.elsewhere.as_ref()).is_some_and(|on| linked.contains(on)) && answers(one, address)
+        let since = one.unreachable_since.unwrap_or(sent);
+        (one.elsewhere.as_ref()).is_some_and(|on| linked.contains(on))
+            && sent.saturating_sub(since) < UNREACHED_STILL_COUNTS
+            && answers(one, address)
     })
 }
 
@@ -687,7 +693,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 let said = machines.iter().find(|one| one.name == worker);
                 said.map_or(&[][..], |one| &one.links)
             });
-            if (line.to.iter()).any(|to| past_its_worker(linked, to, presences)) {
+            if (line.to.iter()).any(|to| past_its_worker(linked, to, presences, line.sent)) {
                 past += 1;
                 continue;
             }
