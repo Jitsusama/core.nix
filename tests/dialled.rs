@@ -2,7 +2,8 @@
 //! ways: what the far end of a line says it is, is held to the way kept
 //! for that name, so a line written from a way another machine passed on
 //! proves no more than that way says, for as long as the ways kept say
-//! it.
+//! it. And a home's dial of a room by its provider's program, which is
+//! no such line and is held to no way.
 
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
@@ -560,5 +561,115 @@ fn a_room_keeps_what_a_far_end_said_unheld_once_it_is_held() {
     assert!(
         passed.starts_with("# heard from skiff at ") && passed.contains("osprey 192.0.2.30 "),
         "a way it passed on while unheld is lost once it is held: {passed}"
+    );
+}
+
+/// Stands in for a provider's program, and for the room it reaches:
+/// asked for a link, it says the node's own hello back as skiff, a
+/// machine that releases none, and declares what the node's machine
+/// does once that is said. It then says the way a file beside it
+/// holds, as its own, and asks a start so as to know the way was
+/// read, marking its answer; and it keeps the ways the node says of
+/// tern.
+const PROVIDER: &str = r#"#!/bin/sh
+[ "$1" = link ] || exit 0
+dir=${0%/*}
+IFS= read -r hello || exit 1
+printf '%s\n' "$hello" | sed -e 's/kestrel/skiff/g' -e 's/"releases":true/"releases":false/'
+asked=
+while IFS= read -r line; do
+    case $line in
+    *'"Ways"'*'tern 192.0.2.7 '*)
+        printf '%s\n' "$line" > "$dir/hearing"
+        mv "$dir/hearing" "$dir/heard"
+        ;;
+    *'"declared":{'*)
+        if [ -z "$asked" ]; then
+            asked=1
+            printf '%s\n' "$line" | sed 's/kestrel/skiff/g'
+            cat "$dir/way"
+            printf '%s\n' '{"Start":{"ask":2,"start":{"work":{},"command":["/none"]}}}'
+        fi
+        ;;
+    *'"Started":{"ask":2,'*)
+        : > "$dir/said"
+        ;;
+    esac
+done
+"#;
+
+/// Kestrel's node, a home's, kept in `home`: it keeps skiff's way at
+/// one address and tern's at another, and dials skiff, a room it
+/// made, by a provider's program at a place that is a host's name.
+fn maker(home: &Path) -> Running {
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(home.join("r").join("mycelium"))
+        .expect("its runtime folder is made");
+    // No worker, as a person's own machine is: one that costs nothing.
+    let config = home.join("c").join("mycelium");
+    fs::create_dir_all(&config).expect("its configuration's folder is made");
+    let fence = json!({"builders": [], "forges": [], "secrets": []});
+    let declared = json!({
+        "reach": [], "outlives": [], "costs_money": false, "taints": [],
+        "fence": {"none": fence, "fence": fence, "strict": fence},
+    });
+    fs::write(config.join("declared.json"), declared.to_string())
+        .expect("what it declares is written");
+    let ways = home.join("s").join("mycelium").join("ways");
+    fs::create_dir_all(&ways).expect("the folder of ways is made");
+    heard(&ways, "skiff", "192.0.2.9");
+    heard(&ways, "tern", "192.0.2.7");
+
+    let bin = home.join("bin");
+    fs::create_dir(&bin).expect("a folder of programs");
+    let program = bin.join("lender");
+    fs::write(&program, PROVIDER).expect("the stand-in is written");
+    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).expect("it may run");
+    // Skiff's own word of its way, at another address than the one kept.
+    let own = json!({"Ways": {"ways": [{
+        "way": way("skiff", "192.0.2.19"), "at": now().to_string(),
+    }]}});
+    fs::write(bin.join("way"), format!("{own}\n")).expect("the way it says");
+
+    Running(
+        mycelium(home, &["node"])
+            .args(["--machine", "kestrel", "--via"])
+            .arg(format!("{}:skiff.rooms.example", program.display()))
+            .current_dir(home)
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("the node starts"),
+    )
+}
+
+// A home dials each room it made by its provider's program, at a place
+// that is a host's name and never the address the room's own way says.
+// Only a line of the SSH file is held to the ways kept. Were this dial
+// held so, the room's way, kept from its first link on, would speak
+// against it at every dial after, and no way would cross home again
+// (the owner's question on the rule, 6 December 2026). A pin: it holds
+// with the rule and without it, and fails where `dialled_over` answers
+// a line for every dial that pins a name.
+#[test]
+fn a_home_dialling_a_room_it_made_keeps_and_says_ways_whatever_way_it_keeps() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let _node = maker(home);
+    let bin = home.join("bin");
+
+    made(home, &bin.join("said"), PATIENCE);
+    let kept = home.join("s").join("mycelium").join("ways").join("skiff");
+    let kept = fs::read_to_string(kept).expect("skiff's way is read");
+    assert!(
+        kept.starts_with("# heard from skiff at ") && kept.contains("skiff 192.0.2.19 "),
+        "the way the room said of itself isn't kept as its own word: {kept}"
+    );
+    made(home, &bin.join("heard"), PATIENCE);
+    let told = fs::read_to_string(bin.join("heard")).expect("what the node said is read");
+    assert!(
+        told.contains(&way("tern", "192.0.2.7")),
+        "the node says the room no way it holds: {told}"
     );
 }
