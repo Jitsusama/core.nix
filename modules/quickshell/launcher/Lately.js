@@ -62,13 +62,32 @@ function doneOf(thing) {
 // stand for Slack's row only while its daemon doesn't answer, away or not
 // there, never because it has nothing unread, since what Joel read in
 // Slack mustn't come back as notices (Y2YBTS, 2026-11-08).
+// Read in one pass, each notice's source asked once: it runs at every
+// line the notices daemon sends, over all it keeps.
 function held(notices, answering) {
-    const unread = (notices ?? []).filter(notice => ours(notice) && notice.read !== true
-        && !(answering ?? []).includes(sourceOf(notice)));
-    return {
-        slack: unread.filter(notice => sourceOf(notice) === "slack"),
-        desktop: unread.filter(notice => sourceOf(notice) === "desktop")
-    };
+    const answered = answering ?? [];
+    const holding = { slack: [], desktop: [] };
+    for (const notice of notices ?? []) {
+        if (ours(notice) && notice.read !== true) {
+            const source = sourceOf(notice);
+            if (!answered.includes(source)) {
+                holding[source].push(notice);
+            }
+        }
+    }
+    return holding;
+}
+
+// What Now's rows say of the notices each source holds (`held`): each
+// one's id, when it came and who sent it, in their order, which is all
+// they read of one. A string, so a binding on it runs again only when it
+// differs: the lists themselves are new at every line the notices daemon
+// sends, and Now's rows, read from them, were made again inside each,
+// 26 to 61 ms of Joel's openings (2026-12-05).
+function heldSaid(holding) {
+    return SOURCES.map(source => (holding?.[source] ?? [])
+        .map(notice => `${notice.id} ${notice.at} ${notice.app}`).join("\u241f"))
+        .join("\u241e");
 }
 
 // The notices as For You holds them while the launcher is open, since

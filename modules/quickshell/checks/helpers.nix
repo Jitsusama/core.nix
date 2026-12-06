@@ -703,6 +703,11 @@ let
       # For You counts a critical one among what waits while no card says
       # it.
       notices = ../tests/stand-ins/now-notices.qml;
+      # The margin's Notices piece (pieces/Waiting.qml) is the shell's own,
+      # among what's on in Now, so what it reads beside the notices is
+      # stood in: nothing held on purpose, and no chord that opens them.
+      quiet = singleton "Quiet.qml" "property bool on: false";
+      shortcuts = singleton "Shortcuts.qml" "property var actions: []";
       whereabouts = pkgs.callPackage ../whereabouts/package.nix { };
     in
     pkgs.runCommandLocal name { } ''
@@ -720,6 +725,8 @@ let
         "launcher/Provider.qml"
         "launcher/ReadyRows.qml"
         "launcher/words.json"
+        "pieces/Piece.qml"
+        "pieces/Waiting.qml"
       ]}
       cp ${(account graphical).xdg.configFile."quickshell/Theme.qml".source} Theme.qml
       cp ${test} shell.qml
@@ -733,6 +740,8 @@ let
       cp ${niri} Niri.qml
       cp ${report} Report.qml
       cp ${notices} Notices.qml
+      cp ${quiet} Quiet.qml
+      cp ${shortcuts} Shortcuts.qml
       export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
       mkdir -m 700 $XDG_RUNTIME_DIR
       mkdir -p $XDG_RUNTIME_DIR/whereabouts $XDG_RUNTIME_DIR/daemons root/etc
