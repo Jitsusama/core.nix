@@ -2024,7 +2024,18 @@ Three seams shape a link:
   is a sibling nothing proved, and the node's log says which. It is
   linked on under the name it said, but no way it says over that
   link is kept, since its own word of its way would prove it at its
-  next dial. A way a day unsaid is none kept, and another name's way
+  next dial. So nothing it says can mend the ways, and it is judged
+  again over the same link: at each look where the folder of ways
+  has changed, and once a minute where it hasn't, as a way lapses by
+  its time alone. Once the ways kept say nothing against it, it is
+  the machine its line reaches from then, as the log says, and ways
+  cross: a room given an address a room gone within the day held is
+  a sibling proven once its own way is kept. A far end held is never
+  judged again, so a way passed on since proves nothing against it.
+  A sibling that says a wrong way first under a name none is kept
+  for, and keeps saying it, can so hold that name's machine unproven
+  here from its link's next opening for as long as it does, and
+  nothing more. A way a day unsaid is none kept, and another name's way
   that can't be taken is passed over as at no address. An address is
   held by its numbers, so a line that names a host by name is at no
   way's address. An end that answers gates for
