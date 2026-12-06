@@ -4,10 +4,13 @@
 //! (`taints.rs`), which it doesn't read, write or change.
 //!
 //! Every bound on what the file gives is kept here, whatever wrote it,
-//! and the node only holds the file's name and passes on what this
-//! answers. Its taint only prefers not, so work that only the machine
-//! fits still goes there, and none is made in its place. A file naming
-//! more than one machine gives nothing. One that says it was written
+//! and the node only holds the file's name and hands this the machines
+//! it heard and its own machine's name ([`Cordon::over`]). Its taint
+//! only prefers not, so work that only the machine
+//! fits still goes there, and none is made in its place. The node's
+//! own machine is never given it. A file naming
+//! more than one machine gives nothing, as does one naming what could
+//! be no machine's name. One that says it was written
 //! more than [`STANDS_FOR`] ago, or more than [`AHEAD_BY_MOST`] past
 //! now, gives nothing, so a packer that stopped leaves no machine
 //! cordoned. One of another `v`, longer than [`MOST_BYTES`], no plain
@@ -18,14 +21,18 @@
 //! nothing is held between reads but what the journal was last told,
 //! since a cordon lost for one placement costs one start on a machine
 //! that still takes work. Why a file gives nothing is said in this
-//! module's own words, with none of the file's.
+//! module's own words, with none of the file's, and where the machine
+//! it names is given nothing, the journal says that too.
+//!
+//! Long because its tests, two thirds of it, walk each bound kept on
+//! the file and each line said of it, beside the code that keeps them.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
 use serde::Deserialize;
 
-use crate::declared::{Effect, Taint, controls_escaped};
+use crate::declared::{Effect, Taint};
 use crate::facts;
 use crate::link::discovery;
 use crate::placement::CORDONED;
@@ -35,8 +42,24 @@ pub const STANDS_FOR: jiff::SignedDuration = jiff::SignedDuration::from_mins(5);
 
 /// How far past now a cordon file may say it was written and still
 /// stand: its writer and the node read one clock, so only a clock set
-/// back between the writing and the read puts it ahead.
+/// back between the writing and the read puts it ahead, or a node
+/// that stalled between taking its moment and reading the file.
 pub const AHEAD_BY_MOST: jiff::SignedDuration = jiff::SignedDuration::from_secs(30);
+
+/// The most bytes a machine's name holds in a cordon file.
+const MOST_NAME_BYTES: usize = 64;
+
+/// Whether `name` could be a machine's: letters, digits, dashes, dots
+/// and underscores, up to [`MOST_NAME_BYTES`] of them. The name is
+/// the one word of the file's the journal says, so nothing else a
+/// file's writer might put there is ever said.
+fn names_a_machine(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= MOST_NAME_BYTES
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
+}
 
 /// The most bytes a cordon file holds: one naming a machine is a line.
 const MOST_BYTES: u64 = 4096;
@@ -87,25 +110,18 @@ impl Cordoned {
 ///
 /// # Errors
 ///
-/// Why it names nothing, in words that hold none of the file's: it
-/// doesn't read as a cordon, is of another `v`, says it was written
-/// more than [`STANDS_FOR`] before `now` or more than
-/// [`AHEAD_BY_MOST`] past it, or names more than one machine.
+/// Why it names nothing, in words that hold none of the file's, each
+/// one of a closed few so a file changing only in what it holds is one
+/// reason said once: it doesn't read as a cordon, is of another `v`,
+/// says it was written more than [`STANDS_FOR`] before `now` or more
+/// than [`AHEAD_BY_MOST`] past it, names more than one machine, or
+/// names what could be no machine's name.
 fn cordon_said(said: &str, now: jiff::Timestamp) -> Result<Cordoned, String> {
-    // Where it stops reading, never what stood there.
-    let unread = |error: serde_json::Error| {
-        format!(
-            "doesn't read as a cordon at line {} column {}",
-            error.line(),
-            error.column()
-        )
-    };
+    // Neither what stood there nor where: both are the file's.
+    let unread = |_: serde_json::Error| "doesn't read as a cordon".to_owned();
     let shape: Shape = serde_json::from_str(said).map_err(unread)?;
     if shape.v != 1 {
-        return Err(format!(
-            "is of a shape this node doesn't read, v {}",
-            shape.v
-        ));
+        return Err("is of a `v` this node doesn't read".to_owned());
     }
     let said: Said = serde_json::from_str(said).map_err(unread)?;
     let age = now.duration_since(said.at);
@@ -117,11 +133,9 @@ fn cordon_said(said: &str, now: jiff::Timestamp) -> Result<Cordoned, String> {
     }
     match said.cordoned.as_slice() {
         [] => Ok(Cordoned(None)),
-        [one] => Ok(Cordoned(Some(one.clone()))),
-        many => Err(format!(
-            "names {} machines, where a cordon holds one",
-            many.len()
-        )),
+        [one] if names_a_machine(one) => Ok(Cordoned(Some(one.clone()))),
+        [_] => Err("names what is no machine's name".to_owned()),
+        _ => Err("names more than one machine, where a cordon holds one".to_owned()),
     }
 }
 
@@ -149,6 +163,21 @@ fn taken(file: &Path, now: jiff::Timestamp, me: u32) -> Result<Cordoned, String>
     cordon_said(&said, now)
 }
 
+/// Where the machine a cordon file names stands among those the node
+/// weighs.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Landing {
+    /// Heard saying something of itself, so it is given the taint.
+    #[default]
+    Lands,
+    /// The node's own machine, which it never cordons.
+    Own,
+    /// No machine heard goes by the name.
+    Unheard,
+    /// Heard, but it said nothing of itself for a taint to ride on.
+    Silent,
+}
+
 /// What the journal was last told of the cordon file.
 #[derive(Default, PartialEq, Eq)]
 struct Told {
@@ -156,6 +185,9 @@ struct Told {
     unread: Option<String>,
     /// The machine its last read named, where it named one.
     named: Option<String>,
+    /// Where that machine last stood among those weighed: as given the
+    /// taint, till a weighing finds otherwise.
+    landing: Landing,
 }
 
 impl Told {
@@ -174,9 +206,8 @@ impl Told {
         match (&self.unread, &self.named) {
             (Some(why), _) => said!("the cordon file {file} {why}, so it cordons no machine"),
             (None, Some(named)) => said!(
-                "the cordon file {file} {again}names {}, so new work goes there only \
-                 where no other machine takes it",
-                controls_escaped(named)
+                "the cordon file {file} {again}names {named}, to be given new work only \
+                 where no other machine takes it"
             ),
             (None, None) if before.unread.is_some() => {
                 said!("the cordon file {file} is read again and names no machine");
@@ -227,15 +258,85 @@ impl Cordon {
             Ok(cordoned) => (cordoned, None),
             Err(why) => (Cordoned::default(), Some(why)),
         };
+        // Where the machine stood is kept while the file names the same
+        // one, so a read changes nothing a weighing said.
+        let landing = if told.named == cordoned.0 {
+            told.landing
+        } else {
+            Landing::Lands
+        };
         let found = Told {
             unread,
             named: cordoned.0.clone(),
+            landing,
         };
         if *told != found {
             found.say(file, &told);
             *told = found;
         }
         cordoned
+    }
+
+    /// Gives the machine the file names as of `now` ([`Self::read`]) the
+    /// cordon's taint among `machines`, those the node weighs, where
+    /// `own` is the node's own machine's name. That one is never given
+    /// it, in `machines` or not: a start asked of a cordoned machine's
+    /// own node is that node's to place, and still lands there. Where
+    /// the machine named is given nothing, as the node's own, as one no
+    /// machine heard goes by, or as one that said nothing of itself,
+    /// the journal says so once, and once more if it is cordoned after
+    /// all, so a line naming a machine never stands for a cordon that
+    /// didn't take.
+    pub(super) fn over(&self, now: jiff::Timestamp, own: &str, machines: &mut [facts::Machine]) {
+        let cordoned = self.read(now);
+        let Some(named) = cordoned.0.as_deref() else {
+            return;
+        };
+        let landing = if named == own {
+            Landing::Own
+        } else {
+            let mut landing = Landing::Unheard;
+            for one in machines.iter_mut().filter(|one| one.name == named) {
+                if one.declared.is_some() {
+                    cordoned.give(one);
+                    landing = Landing::Lands;
+                } else if landing == Landing::Unheard {
+                    landing = Landing::Silent;
+                }
+            }
+            landing
+        };
+        self.landed(named, landing);
+    }
+
+    /// Says in the node's journal where the machine `named` stands now,
+    /// if that changed since it was last said and the file still names
+    /// it.
+    fn landed(&self, named: &str, landing: Landing) {
+        let Some(file) = &self.file else {
+            return;
+        };
+        let mut told = self.told.lock().unwrap_or_else(PoisonError::into_inner);
+        if told.named.as_deref() != Some(named) || told.landing == landing {
+            return;
+        }
+        told.landing = landing;
+        let file = file.display();
+        match landing {
+            Landing::Lands => said!("the cordon file {file} names {named}, which is cordoned now"),
+            Landing::Own => said!(
+                "the cordon file {file} names {named}, this node's own machine, which it \
+                 never cordons, so work asked here still lands here"
+            ),
+            Landing::Unheard => said!(
+                "the cordon file {file} names {named}, and no machine heard here goes by \
+                 that name, so none is cordoned"
+            ),
+            Landing::Silent => said!(
+                "the cordon file {file} names {named}, which has said nothing of itself \
+                 here, so it isn't cordoned"
+            ),
+        }
     }
 }
 

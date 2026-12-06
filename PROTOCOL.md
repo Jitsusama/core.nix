@@ -7375,7 +7375,8 @@ there, is said in the node's journal once. A node older than the flag
 refuses to start with it.
 
 A node started with `--cordon FILE` reads from that file the one
-machine a packer would empty, again at each placement, and gives that
+machine a packer would empty, again each time it weighs the other
+machines, and gives that
 machine the taint `cordoned` as `prefer_not` beside its own, so new
 work goes there only where no other machine takes it. The file is the
 packer's own and never the `--vias-taints` file, which the node
@@ -7388,7 +7389,9 @@ cordons none, which is how a cordon is lifted. The node keeps the
 bounds on it, whatever wrote it. A cordon never refuses work: work
 that only the machine fits, or that names it, still goes there, and
 none is made in its place. A file naming more than one machine
-cordons none. So does one whose `at` is more than five minutes before
+cordons none, as does one naming what could be no machine's name: a
+name is 1 to 64 bytes of ASCII letters, digits, `-`, `_` and `.`. So
+does one whose `at` is more than five minutes before
 the read, or more than 30 seconds past it, so a packer that stopped
 leaves no machine cordoned, and a packer writes it again, whole and
 by renaming, well within that. So does one whose `v` isn't 1, one
@@ -7401,10 +7404,22 @@ is passed over, never held out of reach. A machine that says
 reads, so a file refused, gone or unread costs at most a start on a
 machine that still takes work. Each change in why it cordons none,
 and in the machine it names, is said in the node's journal once, in
-the node's words and none of the file's but the machine's name. Only
+the node's words and none of the file's but the machine's name. Why
+is one of a closed few: the file isn't there, can't be read, doesn't
+read as a cordon, is of a `v` this node doesn't read, says it was
+written more than five minutes ago or more than 30 seconds past now,
+names more than one machine, or names what is no machine's name. A
+line naming a machine says only that the file names it. Where that
+machine is given nothing, the journal says so once: it is the node's
+own machine, no machine heard goes by the name, or it has said
+nothing of itself; and once more, that it is cordoned now, when it is
+after all. Only
 the reading node's placements bend: it never gives the taint to its
 own machine, so it cordons none where the file names that, and a
 start asked of the cordoned machine's own node still lands there. A
+carry easing sessions off a machine picks where they go by its own
+ranking, where the taint weighs as any `prefer_not` does and isn't
+ordered ahead of headroom. A
 cordon is advice to placement and no guard: it holds nothing against
 a machine that misreports its kit, reach or room, and whoever may
 write the file as the node's user may turn new work from any one

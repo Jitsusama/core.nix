@@ -172,11 +172,12 @@ impl Demand {
         self.taints.read()
     }
 
-    /// The machine the cordon file names as of `now`, read at each ask
-    /// and held to every bound `cordon.rs` keeps.
-    #[must_use]
-    pub fn cordoned(&self, now: jiff::Timestamp) -> cordon::Cordoned {
-        self.cordon.read(now)
+    /// Gives the machine the cordon file names as of `now` its taint
+    /// among `machines`, where `own` is the node's own machine's name:
+    /// read at each ask, with every bound and judgement kept in
+    /// `cordon.rs` ([`cordon::Cordon::over`]).
+    pub fn cordon_over(&self, now: jiff::Timestamp, own: &str, machines: &mut [facts::Machine]) {
+        self.cordon.over(now, own, machines);
     }
 
     /// Why no machine may be made now, where the taints file has never
@@ -252,18 +253,6 @@ impl Demand {
     /// How many runs this node handed on to `machine` still run.
     pub fn runs_on(&self, machine: &str) -> usize {
         self.lock().runs.get(machine).copied().unwrap_or(0)
-    }
-
-    /// Stands in, for the tests alone, till the cordon is given over the
-    /// machines heard in one call that knows the node's own: gives each
-    /// what [`Self::cordoned`] names, the node's own among them.
-    #[cfg(test)]
-    pub fn cordon_over(&self, now: jiff::Timestamp, own: &str, others: &mut [facts::Machine]) {
-        let _ = own;
-        let cordoned = self.cordoned(now);
-        for one in others {
-            cordoned.give(one);
-        }
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Kept> {

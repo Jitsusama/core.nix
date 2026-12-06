@@ -1140,14 +1140,14 @@ struct Node {
     vias_taints: Option<PathBuf>,
     /// A file naming the one machine a packer would empty, as
     /// `{"v":1,"at":"<when written, RFC 3339>","cordoned":["MACHINE"]}`,
-    /// read at each placement, so new work goes to MACHINE only where
-    /// no other machine takes it, unless the work `--tolerate`s
-    /// `cordoned`. It never refuses work and never has a machine made.
-    /// It cordons none where it names more than one machine, says it
-    /// was written more than five minutes ago, is of another `v`, holds
-    /// more than 4096 bytes, or is refused as `--vias-taints` is, and
-    /// the journal says why once. An empty list lifts it. It is no
-    /// `--vias-taints` file, which it never changes.
+    /// read each time this node weighs the other machines, so new work
+    /// goes to MACHINE only where no other machine takes it, unless the
+    /// work `--tolerate`s `cordoned`. It never refuses work, never has
+    /// a machine made and never cordons this node's own machine. An
+    /// empty list lifts it. The journal says once why a file cordons
+    /// none, and where the machine it names isn't cordoned; PROTOCOL.md
+    /// lists each bound. It is no `--vias-taints` file, which it never
+    /// changes.
     #[arg(long)]
     cordon: Option<PathBuf>,
     /// A provider's program to ask what machines it could make, by its
