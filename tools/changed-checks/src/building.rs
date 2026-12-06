@@ -3,8 +3,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
+use std::io;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
 use crate::checks::Derivations;
@@ -245,6 +246,18 @@ fn valid(paths: &[&str]) -> bool {
         .is_ok_and(|ended| ended.success())
 }
 
+/// A stand-in: whatever nix-store's run came to, the store holds all.
+fn answered(ran: io::Result<Output>) -> Result<BTreeSet<String>, String> {
+    let _ = ran;
+    Ok(BTreeSet::new())
+}
+
+/// A stand-in: any word is taken for a derivation's path.
+fn written_as_a_path(derivation: &str) -> bool {
+    let _ = derivation;
+    true
+}
+
 /// What a build here asks for: the standing builders, where the machine
 /// has them. Those are never offered to every build, since they may be
 /// machines only public code may reach; core.nix's checks are public code
@@ -325,3 +338,6 @@ pub fn clean_commit() -> Result<Option<String>, String> {
     }
     run("git", &["rev-parse", "HEAD"]).map(Some)
 }
+
+#[cfg(test)]
+mod tests;

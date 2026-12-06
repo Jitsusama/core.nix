@@ -35,6 +35,12 @@ fn it_builds_each_check_from_the_derivation_it_evaluated_rather_than_evaluating_
         format!("{BUILT} {}^* {flake}.a\n", new.display()),
         "a derivation collected since its evaluation is built from the flake"
     );
+    // Only a file that is there is asked after.
+    assert_eq!(
+        fs::read_to_string(stand_in.path("validity-asked")).expect("the store was asked"),
+        format!("--print-invalid -- {}\n", new.display()),
+        "the store was asked of a derivation with no file, or more than once"
+    );
 }
 
 // On 6 December a train's gate ended red with no build failed: Nix said
@@ -74,7 +80,7 @@ fn a_derivation_whose_file_is_there_but_the_store_doesnt_hold_is_built_from_the_
     );
     assert!(
         text(&ran.stderr).contains(&format!(
-            "changed-checks: a's derivation {} is a file the store doesn't say it holds, so a \
+            "changed-checks: a's derivation {} is a file the store says it doesn't hold, so a \
              is built from the flake",
             unheld.display()
         )),
@@ -87,32 +93,38 @@ fn a_derivation_whose_file_is_there_but_the_store_doesnt_hold_is_built_from_the_
          reader of a red takes a line beginning so for the build's: {}",
         text(&ran.stderr)
     );
-    // The store is asked of the files that are there, together, and of
-    // each alone only once it says it doesn't hold them all.
-    assert_eq!(
-        fs::read_to_string(stand_in.path("validity-asked")).expect("the store was asked"),
-        format!(
-            "{held} {unheld}\n{held}\n{unheld}\n",
-            held = held.display(),
-            unheld = unheld.display()
-        ),
-        "the store wasn't asked as it should be"
+    // The store is asked once, of the files that are there together,
+    // after a `--` that ends its options.
+    let asked = fs::read_to_string(stand_in.path("validity-asked")).expect("the store was asked");
+    assert!(
+        asked.lines().count() == 1
+            && asked.starts_with("--print-invalid -- ")
+            && asked.contains(&held.display().to_string())
+            && asked.contains(&unheld.display().to_string()),
+        "the store wasn't asked once of both files that are there: {asked}"
     );
 }
 
-// A store that can't be asked holds nothing as far as a run knows, so
-// each check is built from the flake, which always can be.
+// A store that couldn't be asked has said nothing of any derivation, so
+// each file is taken at its word, as it was before the store was asked
+// at all. Building them all from the flake would put every check of a
+// gate in one evaluator, past the chunks and the memory guard an
+// evaluation is held to; on 5 December a room's store let 23 runs in a
+// row not connect.
 #[test]
-fn a_store_that_cant_be_asked_has_each_check_built_from_the_flake() {
+fn a_store_that_cant_be_asked_leaves_each_file_at_its_word_and_says_why_once() {
     let stand_in = StandIn::new("unasked");
     let new = stand_in.path("n.drv");
+    let changed = stand_in.path("a2.drv");
     fs::write(&new, "").expect("a derivation");
+    fs::write(&changed, "").expect("a derivation");
     fs::write(stand_in.path("store-down"), "").expect("written");
     stand_in.checks("base", BASE);
     stand_in.checks(
         "working",
         &format!(
-            r#"{{"a": "a2.drv", "b": "b.drv", "new": "{}", "vm-x": "v2.drv"}}"#,
+            r#"{{"a": "{}", "b": "b.drv", "new": "{}", "vm-x": "v2.drv"}}"#,
+            changed.display(),
             new.display()
         ),
     );
@@ -120,18 +132,107 @@ fn a_store_that_cant_be_asked_has_each_check_built_from_the_flake() {
     let ran = stand_in.run(&["--system", "x86_64-linux", "--build", "--no-vm"]);
 
     assert!(ran.status.success(), "{}", text(&ran.stderr));
+    assert_eq!(
+        stand_in.built(),
+        format!("{BUILT} {}^* {}^*\n", new.display(), changed.display()),
+        "a store that couldn't be asked was taken to hold none of the derivations"
+    );
+    let said = text(&ran.stderr);
+    assert!(
+        said.contains(
+            "changed-checks: the store couldn't be asked which of the 2 derivations kept as \
+             files it holds, so each is built from its file: nix-store said: cannot connect to \
+             socket at '/nix/var/nix/daemon-socket/socket': No such file or directory"
+        ),
+        "the run didn't say the store couldn't be asked, and why: {said}"
+    );
+    assert_eq!(
+        said.matches("couldn't be asked").count(),
+        1,
+        "it was said more than once: {said}"
+    );
+    assert!(
+        !said.contains("doesn't hold") && !said.contains("error:"),
+        "a derivation was blamed for a store that never answered, or the store's own line \
+         reached a log read for lines beginning so: {said}"
+    );
+    assert_eq!(
+        fs::read_to_string(stand_in.path("validity-asked"))
+            .expect("the store was asked")
+            .lines()
+            .count(),
+        1,
+        "a store that couldn't be asked was asked again"
+    );
+}
+
+// A check's derivation is a word the flake chooses. Given to nix-store
+// bare, one beginning `-` is an option: nix-store 2.35.6 took
+// `--option cores 1` among the paths it was asked of.
+#[test]
+fn a_derivation_that_is_a_flags_word_never_reaches_nix_store() {
+    let stand_in = StandIn::new("flag");
+    let tree = stand_in.path("tree");
+    fs::create_dir_all(&tree).expect("a tree");
+    fs::write(tree.join("--option"), "").expect("a file named as a flag");
+    fs::write(tree.join("relative.drv"), "").expect("a file named from the tree");
+    stand_in.checks("base", BASE);
+    stand_in.checks(
+        "working",
+        r#"{"a": "--option", "b": "b.drv", "new": "relative.drv", "vm-x": "v2.drv"}"#,
+    );
+
+    let ran = stand_in.run_from(&tree, &["--system", "x86_64-linux", "--build", "--no-vm"]);
+
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    assert!(
+        !stand_in.path("flags-taken").exists(),
+        "nix-store took a word the flake chose as an option: {}",
+        fs::read_to_string(stand_in.path("flags-taken")).unwrap_or_default()
+    );
+    assert!(
+        !stand_in.path("validity-asked").exists(),
+        "the store was asked of a word that is no path of its own: {}",
+        fs::read_to_string(stand_in.path("validity-asked")).unwrap_or_default()
+    );
     let repo = stand_in.path("repo");
     let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
     assert_eq!(
         stand_in.built(),
         format!("{BUILT} {flake}.new {flake}.a\n"),
-        "a derivation the store couldn't be asked of was asked of Nix"
+        "a derivation named from the run's folder was built as a file of the store's"
     );
+}
+
+// A file's name can hold a line's end, and what follows it would begin
+// a line of the run's log, where a reader of a red takes one beginning
+// "error:" for Nix's own.
+#[test]
+fn a_derivation_whose_name_holds_a_line_of_its_own_is_never_said() {
+    let stand_in = StandIn::new("line");
+    let planted = stand_in.path("n\nerror: planted.drv");
+    fs::write(&planted, "").expect("a file whose name holds a line's end");
+    fs::write(stand_in.path("invalid"), format!("{}\n", planted.display())).expect("written");
+    stand_in.checks("base", BASE);
+    stand_in.checks(
+        "working",
+        &serde_json::json!({"a": "a2.drv", "b": "b.drv", "new": planted, "vm-x": "v2.drv"})
+            .to_string(),
+    );
+
+    let ran = stand_in.run(&["--system", "x86_64-linux", "--build", "--no-vm"]);
+
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
     assert!(
-        !text(&ran.stderr).contains("error:"),
-        "what a store that couldn't be asked said reached the run's log: {}",
+        !text(&ran.stderr)
+            .lines()
+            .any(|line| line.starts_with("error:")),
+        "a derivation's name began a line of the log: {}",
         text(&ran.stderr)
     );
+    let repo = stand_in.path("repo");
+    let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
+    assert_eq!(stand_in.built(), format!("{BUILT} {flake}.new {flake}.a\n"));
 }
 
 #[test]

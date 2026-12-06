@@ -15,7 +15,7 @@ mod keeping;
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -218,10 +218,18 @@ echo "{\"flake\":\"$4\",\"on\":\"lent\",\"sent\":4321}" \
 /// once asked of the copy of the source `nix store add` names, what
 /// `copy-referrers` lists too. Asked where a source with a NAR hash sits,
 /// it says `fixed.<hash>`, once a test writes it. Asked whether it holds
-/// paths as valid, it holds each but those `invalid` lists, once a test
-/// writes it, saying of one it doesn't what Nix says, and records what
-/// it was asked of in `validity-asked`, a line an ask. Once a test
-/// writes `store-down`, it can't be asked that, and says so as Nix does.
+/// paths as valid, it answers as nix-store 2.35.6 was seen to on 6
+/// December, and records what it was asked in `validity-asked`, a line
+/// an ask:
+/// - it holds each path that is a file but those `invalid` lists, once a
+///   test writes it; told to `--print-invalid`, it names each it doesn't
+///   hold and ends well, and otherwise says of the first what Nix says
+///   and fails;
+/// - a word beginning `-` before a `--` is an option taken, which it
+///   records in `flags-taken`, and one after it is an unknown flag;
+/// - a path not written from the root is not in the store, which fails
+///   the ask whole;
+/// - once a test writes `store-down`, it can't be asked, and says so.
 const NIX_STORE: &str = r#"#!/bin/sh
 if [ "$1" = --print-fixed-path ]; then
   cat "$STAND_IN/fixed.$4" 2>/dev/null || exit 1
@@ -231,11 +239,29 @@ if [ "$1" = --check-validity ]; then
   shift
   echo "$@" >> "$STAND_IN/validity-asked"
   if [ -e "$STAND_IN/store-down" ]; then
-    echo "error: cannot connect to socket at '/nix/var/nix/daemon-socket/socket'" >&2; exit 1
+    echo "error: cannot connect to socket at '/nix/var/nix/daemon-socket/socket': \
+No such file or directory" >&2
+    exit 1
   fi
+  listed=
+  while [ $# -gt 0 ] && [ "$1" != -- ]; do
+    case "$1" in
+      --print-invalid) listed=yes ;;
+      -*) echo "$1" >> "$STAND_IN/flags-taken" ;;
+      *) break ;;
+    esac
+    shift
+  done
+  [ "$1" = -- ] && shift
   for path in "$@"; do
-    if grep -qxF "$path" "$STAND_IN/invalid" 2>/dev/null; then
-      echo "error: path '$path' is not valid" >&2; exit 1
+    case "$path" in
+      -*) echo "error: unknown flag '$path'" >&2; exit 1 ;;
+      /*) ;;
+      *) echo "error: path \"$path\" is not in the Nix store" >&2; exit 1 ;;
+    esac
+    if grep -qxF "$path" "$STAND_IN/invalid" 2>/dev/null || [ ! -e "$path" ]; then
+      [ -n "$listed" ] || { echo "error: path '$path' is not valid" >&2; exit 1; }
+      echo "$path"
     fi
   done
   exit 0
@@ -352,8 +378,25 @@ impl StandIn {
             .expect("changed-checks runs")
     }
 
+    /// Run it from `folder`, as a gate runs it from the tree it reads.
+    fn run_from(&self, folder: &Path, arguments: &[&str]) -> Output {
+        self.started_from(Some(folder), arguments, &[])
+            .wait_with_output()
+            .expect("changed-checks runs")
+    }
+
     /// Start it with these variables set besides, its output piped.
     fn started(&self, arguments: &[&str], told: &[(&str, &str)]) -> std::process::Child {
+        self.started_from(None, arguments, told)
+    }
+
+    /// [`Self::started`], from `folder` where one is given.
+    fn started_from(
+        &self,
+        folder: Option<&Path>,
+        arguments: &[&str],
+        told: &[(&str, &str)],
+    ) -> std::process::Child {
         let path = format!(
             "{}:{}",
             self.folder.join("bin").display(),
@@ -361,7 +404,11 @@ impl StandIn {
         );
         let asked_here = self.here && !arguments.contains(&"--here");
         let _starting = starting();
-        Command::new(env!("CARGO_BIN_EXE_changed-checks"))
+        let mut command = Command::new(env!("CARGO_BIN_EXE_changed-checks"));
+        if let Some(folder) = folder {
+            command.current_dir(folder);
+        }
+        command
             .args(arguments)
             .args(asked_here.then_some("--here"))
             .env("PATH", path)
