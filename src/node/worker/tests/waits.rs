@@ -11,6 +11,7 @@ use super::super::super::tests::alone_with;
 use super::reads::started;
 use super::sensed::{covered, held_alone_as, lane, room};
 use super::{Client, said_starting};
+use crate::node::tests::{P4646, P4747};
 use crate::store::memory::Memory;
 
 // A wait a hold is refused is said on the node's log as a read is: by
@@ -25,7 +26,7 @@ async fn a_hold_refused_a_wait_is_said_once_by_its_hold_and_why() {
     let store = Memory::default();
     let worker = dir.path().join("worker").join("socket");
     let given = room(dir.path(), None, true);
-    held_alone_as(dir.path(), "3a17ed00", 4646);
+    held_alone_as(dir.path(), "3a17ed00", P4646);
     let (stop, node) = alone_with(&store, &socket, given);
     tokio::task::spawn_blocking(move || {
         let _present = lane(&worker);
@@ -97,7 +98,7 @@ async fn a_wait_refused_a_process_that_cant_be_told_is_said_by_no_hold() {
     let store = Memory::default();
     let worker = dir.path().join("worker").join("socket");
     let given = room(dir.path(), None, true);
-    held_alone_as(dir.path(), "7d0c0a11", 4747);
+    held_alone_as(dir.path(), "7d0c0a11", P4747);
     let (stop, node) = alone_with(&store, &socket, given);
     let folder = dir.path().to_owned();
     tokio::task::spawn_blocking(move || {

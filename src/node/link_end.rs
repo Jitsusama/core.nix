@@ -39,26 +39,64 @@ pub(super) fn speaks_for_a_link(
     claims: &[String],
     processes: &Processes,
 ) -> bool {
-    let (Some(pid), Some(ticks), Processes::Folder(procs)) = (asker, started, processes.kernel())
-    else {
-        return false;
-    };
-    claims.is_empty()
-        && asker::unclaimed_because(asker, processes.kernel()) == UNMARKED
-        && !asker::barred(procs, &pid.to_string())
-        && !shed_by_its_manager(procs, pid)
-        && asker::started(procs, pid) == Some(ticks)
+    no_links_end_because(asker, started, claims, processes).is_none()
 }
 
-/// Whether process `pid` in `procs` runs below the account's service
-/// manager, a `user@UID.service` in its control group, but outside this
-/// node's own, as `procs/self` reads it: equal to it or below it. What
+/// Why process `asker`, which started at `started` as it connected,
+/// may not speak as a link's end ([`speaks_for_a_link`]), in words a
+/// log line can say, or nothing where it may: the first that holds of
+/// what the kernel doesn't name, a session's claim, a mark of a fence
+/// or an agent's unit, privileges it can't gain, a start by its
+/// account's service manager and an id taken again. A line that said
+/// only that the asker was no link's end left a room's own link, which
+/// looked from outside as one that speaks, with no cause to mend.
+#[must_use]
+pub(super) fn no_links_end_because(
+    asker: Option<i32>,
+    started: Option<u64>,
+    claims: &[String],
+    processes: &Processes,
+) -> Option<String> {
+    let Processes::Folder(procs) = processes.kernel() else {
+        return Some("this machine's processes aren't told by the kernel's own folder".to_owned());
+    };
+    let Some(pid) = asker else {
+        return Some(asker::UNNAMED.to_owned());
+    };
+    let Some(ticks) = started else {
+        return Some("when it started couldn't be read as it connected".to_owned());
+    };
+    // Quoted, since a presence may say anything as its session.
+    if let Some(session) = claims.first() {
+        return Some(format!("the claim of session {session:?} marks it"));
+    }
+    let unclaimed = asker::unclaimed_because(asker, processes.kernel());
+    let cause = if unclaimed != UNMARKED {
+        unclaimed
+    } else if asker::barred(procs, &pid.to_string()) {
+        "it is barred from gaining privileges, as this node is too"
+    } else if let Some(shed) = shed_by_its_manager(procs, pid) {
+        shed
+    } else if asker::started(procs, pid) != Some(ticks) {
+        "its process id was taken again since it connected, or when it started can't be \
+         read now"
+    } else {
+        return None;
+    };
+    Some(cause.to_owned())
+}
+
+/// Why process `pid` in `procs` is taken to run below the account's
+/// service manager, a `user@UID.service` in its control group, but
+/// outside this node's own, as `procs/self` reads it: equal to it or
+/// below it; nothing where it isn't. Each of the three ways it holds
+/// is mended in another place, so each has its own words. What
 /// `systemd-run --user` starts runs as a child of that manager, so it
 /// comes out with no mark a fence set, while the links a node run as a
 /// user service dials stay within its own unit. It errs towards yes: an
 /// asker whose group can't be read is taken as shed, and so is any
 /// below the manager where the node's own can't be.
-fn shed_by_its_manager(procs: &Path, pid: i32) -> bool {
+fn shed_by_its_manager(procs: &Path, pid: i32) -> Option<&'static str> {
     let group = |of: &str| {
         fs::read_to_string(procs.join(of).join("cgroup"))
             .ok()
@@ -68,16 +106,24 @@ fn shed_by_its_manager(procs: &Path, pid: i32) -> bool {
             })
     };
     let Some(its) = group(&pid.to_string()) else {
-        return true;
+        return Some("its control group can't be read");
     };
     let below_a_manager = its
         .split('/')
         .any(|part| part.starts_with("user@") && part.ends_with(".service"));
-    below_a_manager
-        && group("self").is_none_or(|node| {
-            its.strip_prefix(node.as_str())
-                .is_none_or(|rest| !(rest.is_empty() || rest.starts_with('/')))
-        })
+    if !below_a_manager {
+        return None;
+    }
+    let Some(node) = group("self") else {
+        return Some(
+            "its account's service manager runs it, and this node's own control group \
+             can't be read to tell it from one within its unit",
+        );
+    };
+    let within = its
+        .strip_prefix(node.as_str())
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'));
+    (!within).then_some("its account's service manager runs it outside this node's own unit")
 }
 
 #[cfg(test)]
@@ -242,9 +288,19 @@ mod tests {
         ]);
         let kernel = Processes::Folder(procs.path().to_owned());
         let speaks = |pid: i32| speaks_for_a_link(Some(pid), Some(began(pid)), &[], &kernel);
+        let because = |pid: i32| {
+            no_links_end_because(Some(pid), Some(began(pid)), &[], &kernel).unwrap_or_default()
+        };
         assert!(
             !speaks(41),
             "an end below the manager, where the node's own unit can't be read"
+        );
+        // Each way the manager's bar holds is mended in another place,
+        // so each says which it was (our council, F3).
+        assert!(
+            because(41).contains("this node's own control group can't be read"),
+            "which says the node's own group is the one unread: {}",
+            because(41)
         );
         assert!(speaks(31), "though one under SSH's session still speaks");
         fs::create_dir(procs.path().join("self")).expect("the node's folder is made");
@@ -256,6 +312,11 @@ mod tests {
         assert!(speaks(31), "the link's end, under SSH's session");
         assert!(speaks(41), "a link the node dialled, within its own unit");
         assert!(!speaks(50), "one `systemd-run --user` started");
+        assert!(
+            because(50).ends_with("runs it outside this node's own unit"),
+            "which says its unit is the bar, and no group unread: {}",
+            because(50)
+        );
         assert!(!speaks(60), "a session the node started, in its own scope");
         assert!(
             !speaks(70),

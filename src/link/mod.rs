@@ -1500,6 +1500,7 @@ async fn run_paced(
     // a peer's.
     let began = admitted(&store, &other.machine, worker)?;
     let (handed_on, handed) = watch::channel(None);
+    let runless = runs_asked_anew(starting.as_ref(), &other);
     let (mut asked, _reaching) = asked_of(starting.as_ref(), &other.machine, handed).await;
     // Only once that wait is over, with nothing awaited from here to
     // the end's making: a word it drops is owed a line by that end
@@ -1614,6 +1615,7 @@ async fn run_paced(
         answering,
         asks: HashMap::new(),
         runs,
+        runless,
         next_ask: 0,
         exchange,
         gates,
@@ -2430,6 +2432,34 @@ impl<'de> serde::Deserializer<'de> for Kinds<'_> {
     }
 }
 
+/// The node's asks and the hello `other` said, as this build reads
+/// it, where the node keeps this link, so it can be asked a run: a
+/// machine those asks keep as one whose node knows no run
+/// ([`starts::Asks::runless`]) is sent one again where it now says
+/// another hello than it did then. Told only as the node comes to
+/// reach the machine through this link, after the link took the
+/// machine's claim and was admitted and with nothing awaited before
+/// the reach, so a link turned away lets nothing go.
+fn runs_asked_anew(starting: Option<&Starting>, other: &Hello) -> Option<(starts::Asks, String)> {
+    let Some(Asking::Kept(asks, _)) = starting.and_then(|s| s.asking.as_ref()) else {
+        return None;
+    };
+    let hello = serde_json::to_string(other).ok()?;
+    asks.says(&other.machine, &hello);
+    Some((asks.clone(), hello))
+}
+
+/// Whether `why`, how a run asked of the machine `other` failed, is
+/// that machine's node answering that it knows no such request, as
+/// one older than the request does under a link's end that carries
+/// runs. Only as its end says it of its own node, first: a refusal
+/// may quote what its asker chose further in, and holds nothing.
+fn knows_no_run(why: &str, other: &str) -> bool {
+    why.strip_prefix(other).is_some_and(|said| {
+        said.starts_with(" refused the run: not a request: unknown variant `Run`")
+    })
+}
+
 /// Tells the node's asks how a command runs on `machine`, as this dial
 /// that reached it says, even when a link that machine dialled holds it
 /// and carries the starts.
@@ -2699,11 +2729,11 @@ pub struct Senses {
 }
 
 /// The most units one ask of what a room senses names.
-const SENSES_MOST: usize = 1024;
+pub(crate) const SENSES_MOST: usize = 1024;
 
 /// The most lines one answer to it holds, and the most units it says
 /// are shut.
-const SENSED_MOST: usize = 1024;
+pub(crate) const SENSED_MOST: usize = 1024;
 
 /// The longest line this machine's node answers one in, in bytes,
 /// its end counted: what one answer may cost this end to hold and
@@ -2711,7 +2741,7 @@ const SENSED_MOST: usize = 1024;
 /// answer within the counts can pass it, as a source whose fields
 /// run long does; one past it is refused whole, so a node is to cut
 /// what it answers to fit and say the count to ask on from.
-const SENSED_LONGEST: usize = 1024 * 1024;
+pub(crate) const SENSED_LONGEST: usize = 1024 * 1024;
 
 /// How many sources' asks a link holds at once.
 const SENSES_AT_ONCE: usize = 8;
@@ -3599,6 +3629,9 @@ struct End<S: Store> {
     asks: HashMap<u64, oneshot::Sender<Reply>>,
     /// The runs and lends this end carries, either way.
     runs: Runs,
+    /// The node's asks and the hello the other end said, where the
+    /// node keeps this link ([`runs_asked_anew`]).
+    runless: Option<(starts::Asks, String)>,
     next_ask: u64,
     other: String,
     /// What the other end said of itself in its hello: what it hears of
@@ -4803,7 +4836,7 @@ impl<S: Store> End<S> {
                 self.run_for_a_sibling(ask, run);
             }
             Frame::Run { ask, run } => self.run_here(ask, run),
-            Frame::Ran { ask, ran } => self.runs.ran(ask, ran),
+            Frame::Ran { ask, ran } => self.ran(ask, ran),
             Frame::Taken { ask } => self.runs.taken(ask),
             // Dropping it stops it.
             Frame::Unrun { ask } => drop(self.runs.here.remove(&ask)),
@@ -4932,7 +4965,7 @@ impl<S: Store> End<S> {
             Frame::Update { ask } => Some(self.refused(*ask, "updates nothing for")),
             Frame::Take { ask, .. } => Some(self.refused(*ask, "takes no build for")),
             Frame::Carry { ask, .. } => Some(self.refused(*ask, "carries nothing for")),
-            Frame::End { ask, .. } => Some(self.refused(*ask, "ends nothing for")),
+            Frame::End { ask, by, .. } => self.end_refused(*ask, by),
             // A worker's ask for a quest is judged as it's answered
             // ([`Self::hypha_here`]), by what this machine gave it, or,
             // of a machine beside this one, by what its maker said both
@@ -5134,6 +5167,20 @@ impl<S: Store> End<S> {
             self.kept(&finding, put);
         }
         (told, for_name)
+    }
+
+    /// How an end numbered `ask`, asked for `by`, is refused an end
+    /// weighed as a worker is, if it is. The one end a sibling room
+    /// may ask isn't: of a start, for the cell that asked it, of an end
+    /// that takes its whole start ([`Self::starts_for_a_sibling`]).
+    /// This machine's node ends it only where its book let that start
+    /// go ahead as relayed from the sibling ([`Self::end_start`]).
+    fn end_refused(&self, ask: u64, by: &hold::end::Asker) -> Option<Refused> {
+        let a_starters = matches!(by, hold::end::Asker::Starter(_));
+        if a_starters && self.starts_for_a_sibling() {
+            return None;
+        }
+        Some(self.refused(ask, "ends nothing for"))
     }
 
     /// The answer refusing a worker's `ask`: this machine `does` nothing
@@ -5658,6 +5705,32 @@ impl<S: Store> End<S> {
             (_, true) => Some("which a session living elsewhere answers to"),
             (false, false) => Some("which isn't a session of its own"),
         }
+    }
+
+    /// Hands what a run asked of the other machine says on to its
+    /// asker ([`Runs::ran`]). Where a run this end asked fails as
+    /// that machine's node knowing no run, its link's end being
+    /// newer than its node, this machine's node is told first, and
+    /// sends it no other until a link says another hello or ten
+    /// minutes pass ([`starts::Asks::runless`]). The log says so
+    /// where that is news, with what it answered cut to 200 letters.
+    fn ran(&mut self, ask: u64, ran: Ran) {
+        if let (Ran::Failed(why), Some((asks, hello))) = (&ran, &self.runless)
+            && self.runs.asked.contains_key(&ask)
+            && knows_no_run(why, &self.other)
+            && asks.runless(&self.other, hello)
+        {
+            let answered: String = why.chars().take(200).collect();
+            said!(
+                "run: {}'s node is too old to run a command, as it answered ({}); none is \
+                 sent it for ten minutes after it answers so, unless a link this node keeps \
+                 to it says a different hello first, and its node started on a newer build \
+                 mends it",
+                self.other,
+                answered.escape_debug()
+            );
+        }
+        self.runs.ran(ask, ran);
     }
 
     /// Answers `asked`, which the other end is too old to carry,
@@ -8523,10 +8596,13 @@ impl<S: Store> End<S> {
     /// Hands the end the other end asks of the session held here as
     /// `held`, for `cell`, whose start it is by the other end's book, to
     /// this machine's node, away from the link's own work: only when the
-    /// other end is proven to be its machine, since the node ends it only
-    /// where it booked that start as relayed from there.
+    /// other end is proven to be its machine, by the key its link came
+    /// in by or as a sibling room is ([`Self::hears_a_proven_sibling`]),
+    /// since the node ends it only where it booked that start as relayed
+    /// from there.
     fn end_start(&self, ask: u64, held: String, cell: &str, orphaned: Option<hold::end::Orphaned>) {
-        let node = match (self.proven, self.node.clone()) {
+        let proven = self.proven || self.hears_a_proven_sibling();
+        let node = match (proven, self.node.clone()) {
             (true, Some(node)) => Ok(node),
             (true, None) => Err(format!(
                 "{} ends no held sessions over this link",
@@ -8951,7 +9027,8 @@ impl<S: Store> End<S> {
 
     /// Tells an end that can release this machine that it has handed over
     /// (`handover::handed_over`), once it has, saying first all it holds
-    /// of the quests it shares.
+    /// of the quests it shares, and not while it holds something of
+    /// them it can't say ([`Exchange::keeps_unsaid`]).
     async fn hand_over(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
@@ -8999,6 +9076,16 @@ impl<S: Store> End<S> {
             return Ok(());
         }
         self.share(Exchange::look, writing).await?;
+        // A path this machine may not read, as a file a seat made for
+        // itself alone, is something it holds and hasn't said, and so is
+        // all a failed look would have said: the end told it had handed
+        // over would let the machine go with it. The word waits for a
+        // later keep, and the exchange says why in this machine's log,
+        // which the end that made it reads as its link's own lines
+        // (`dial::Program`).
+        if self.exchange.as_mut().is_some_and(Exchange::keeps_unsaid) {
+            return Ok(());
+        }
         // Said only once every share before it has gone: while some still
         // wait on the pace, a later keep says it.
         if !self.outbox.is_empty() {
@@ -19805,15 +19892,17 @@ mod tests {
     /// the runs', as the far end of `link` asks a start and a run
     /// numbered `asks`; and that link, to ask over again. Each says
     /// of itself that skiff's maker asked it, the start beside its
-    /// ask and within it, as a far end may and none is believed. The
-    /// node refuses each, so both are answered once it was asked.
+    /// ask and within it, as a far end may and none is believed; the
+    /// run says too that a link proved it, which this end alone says,
+    /// and of no run it hands on as any machine's. The node refuses
+    /// each, so both are answered once it was asked.
     async fn made_said(
         (mut lines, mut far_writing): (FarLines, WriteHalf<DuplexStream>),
         heard: &mut mpsc::UnboundedReceiver<crate::wire::Request>,
         asks: [u64; 2],
     ) -> ((Vec<bool>, Vec<bool>), (FarLines, WriteHalf<DuplexStream>)) {
         let start = json!({"work": {}, "command": ["pi"], "made": true});
-        let run = json!({"work": {}, "command": ["true"], "made": true});
+        let run = json!({"work": {}, "command": ["true"], "made": true, "proven": true});
         let said = [
             json!({"Start": {"ask": asks[0], "made": true, "start": start}}),
             json!({"Run": {"ask": asks[1], "run": run}}),
@@ -19837,7 +19926,10 @@ mod tests {
         while let Ok(request) = heard.try_recv() {
             match request {
                 crate::wire::Request::Relayed { made, .. } => starts.push(made),
-                crate::wire::Request::Run(run) => runs.push(run.made),
+                crate::wire::Request::Run(run) => {
+                    assert!(!run.proven, "what a far end says a link proved is dropped");
+                    runs.push(run.made);
+                }
                 _ => {}
             }
         }
@@ -30828,6 +30920,135 @@ mod tests {
         );
     }
 
+    // 6 Dec, the mend of a room's unreadable file: a room whose node
+    // can't read a file it holds said it had handed over all the same,
+    // its look's failure only logged, and its home, waiting on no file,
+    // would have let the room go with the one copy of it.
+    #[tokio::test(start_paused = true)]
+    async fn a_leaving_machine_hands_over_only_once_it_can_read_all_it_holds() {
+        const KEY: &str = "record/attachments/own.txt";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let leaving = crate::declared::Declared {
+            leaves_at: Some(jiff::Timestamp::now()),
+            ..declares(false)
+        };
+        std::fs::write(
+            dir.path().join("declared.json"),
+            serde_json::to_vec(&leaving).expect("a declaration"),
+        )
+        .expect("what skiff declares is written");
+        let home = top_and_child(dir.path(), None);
+        // A seat's own file in the child, kept from skiff's node.
+        let readme = home.quests.join(CHILD).join("README.md");
+        let own = home.quests.join(CHILD).join("attachments/own.txt");
+        std::fs::create_dir_all(own.parent().expect("a file has a folder")).expect("made");
+        std::fs::write(&own, "its own\n").expect("written");
+        let Some(shut) = crate::share::tree::shut::Shut::at(&own) else {
+            return;
+        };
+        let rates = share_pace::Rates {
+            here: 1 << 30,
+            away: None,
+        };
+        let pace = share_pace::Pace::new(rates, Box::new(There));
+        let starting = Some(steering(dir.path()));
+        let (mut lines, mut far_writing) =
+            skiff_pacing_with(Memory::default(), home, pace, starting);
+        let tern = Hello {
+            releases: true,
+            ..realm("tern").hello()
+        };
+        let have = Frame::Have {
+            messages: Vec::new(),
+            living: Some(Vec::new()),
+        };
+        let mut lasting = tern_undeclared();
+        lasting.declared = Some(declares(false));
+        let lasting = Frame::Machine(Box::new(lasting));
+        says(&mut far_writing, &[Frame::Hello(tern), have, lasting]).await;
+
+        // Three keeps go by with the file kept from it, each of which
+        // would say skiff has handed over. The first Machine said is
+        // the opening's, and a keep says its own before it would hand
+        // over, so by the fifth three keeps have asked (council 000010:
+        // counted to the fourth, only two had).
+        let handed = |frame: &Frame| matches!(frame, Frame::HandedOver);
+        let mut said_of_itself = 0;
+        let heard = heard_at_length(&mut lines, |frame| {
+            said_of_itself += usize::from(matches!(frame, Frame::Machine(_)));
+            said_of_itself == 5
+        })
+        .await;
+        assert!(
+            !heard.iter().any(handed),
+            "skiff said it had handed over holding a file it can't read: {heard:?}"
+        );
+        assert!(
+            heard.iter().any(|frame| names(frame, CHILD)),
+            "while it shares the quest all the same: {heard:?}"
+        );
+        // Why reaches whoever would let skiff go: only an end that
+        // dialled through a program releases, and what the end it dialled
+        // says in its log is passed on into its own (`dial::carried`).
+        let path = own.to_str().expect("a path in words");
+        let said: Vec<String> = crate::lines::said()
+            .into_iter()
+            .filter(|line| line.contains("handed over"))
+            .collect();
+        assert_eq!(said.len(), 1, "why is said once over three keeps: {said:?}");
+        assert!(
+            said[0].contains(CHILD) && said[0].contains(path) && said[0].contains("tern"),
+            "naming the quest, the path and the end not told: {said:?}"
+        );
+
+        // The file is given its bits, and something is heard to change
+        // in the quest: skiff says it holds the file, and only then that
+        // it has handed over.
+        shut.open();
+        std::fs::write(&readme, format!("---\nparent: {TOP}\n---\n# Child, on\n"))
+            .expect("its README written");
+        let heard = heard_at_length(&mut lines, handed).await;
+        let holds = |frame: &Frame| {
+            matches!(frame, Frame::Share(Say::Holds { quest, files })
+                if quest == CHILD && files.contains_key(KEY))
+        };
+        assert!(
+            heard.iter().take_while(|frame| !handed(frame)).any(holds),
+            "skiff said it holds the file before it said it had handed over: {heard:?}"
+        );
+    }
+
+    /// The frames the other end says over `lines`, up to and with the
+    /// first `last` takes, however far the link's clock runs meanwhile:
+    /// minutes of it go by between a machine's keeps. The guard against
+    /// a hang is kept by a thread, on the machine's own clock.
+    async fn heard_at_length(
+        lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        mut last: impl FnMut(&Frame) -> bool,
+    ) -> Vec<Frame> {
+        let (late, mut guard) = oneshot::channel();
+        std::thread::spawn(move || {
+            std::thread::sleep(PATIENCE);
+            let _ = late.send(());
+        });
+        let mut heard = Vec::new();
+        loop {
+            let line = tokio::select! {
+                line = lines.next_line() => line.expect("the pipe reads"),
+                _ = &mut guard => None,
+            };
+            let Some(line) = line else {
+                panic!("the other end never said it: {heard:?}");
+            };
+            let frame = serde_json::from_str::<Frame>(&line).expect("a frame");
+            let done = last(&frame);
+            heard.push(frame);
+            if done {
+                return heard;
+            }
+        }
+    }
+
     /// tern as it measures itself, ready, declaring nothing of itself.
     fn tern_undeclared() -> Machine {
         let mut tern = facts::measure("tern", &facts::Sources::nowhere());
@@ -34257,9 +34478,30 @@ mod tests {
     async fn a_room_asked(
         membership: impl Membership + 'static,
         shaped: impl FnOnce(Connection) -> Connection + Send + 'static,
-        (costs, answers_gates): (bool, bool),
+        declaring: (bool, bool),
         also: Vec<Frame>,
     ) -> (BTreeMap<u64, Reply>, Option<(String, Start, bool)>) {
+        let (answers, heard) = a_room_heard(membership, shaped, declaring, also).await;
+        let relayed = heard.into_iter().rev().find_map(|request| match request {
+            crate::wire::Request::Relayed {
+                from,
+                start,
+                proven,
+                ..
+            } => Some((from, start, proven)),
+            _ => None,
+        });
+        (answers, relayed)
+    }
+
+    /// What skiff answers as [`a_room_asked`] tells, and all its node
+    /// was asked, in order.
+    async fn a_room_heard(
+        membership: impl Membership + 'static,
+        shaped: impl FnOnce(Connection) -> Connection + Send + 'static,
+        (costs, answers_gates): (bool, bool),
+        also: Vec<Frame>,
+    ) -> (BTreeMap<u64, Reply>, Vec<crate::wire::Request>) {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let kept = dir.path().to_owned();
         std::fs::write(
@@ -34326,21 +34568,113 @@ mod tests {
             .await
             .expect("skiff answers each ask in time");
         skiff_end.abort();
-        // A start handed on is answered only once the node answered it,
+        // What is handed on is answered only once the node answered it,
         // so what the node was asked is all heard by now.
-        let mut relayed = None;
+        let mut asked = Vec::new();
         while let Ok(request) = heard.try_recv() {
-            if let crate::wire::Request::Relayed {
-                from,
-                start,
-                proven,
-                ..
-            } = request
-            {
-                relayed = Some((from, start, proven));
-            }
+            asked.push(request);
         }
-        (answers, relayed)
+        (answers, asked)
+    }
+
+    /// What skiff, a room, answers tern's end of h-1 for `by`, said
+    /// after its start as [`a_room_asked`] tells, and the end skiff's
+    /// node was asked, if it was asked one.
+    async fn an_end_asked_of_a_room(
+        membership: impl Membership + 'static,
+        shaped: impl FnOnce(Connection) -> Connection + Send + 'static,
+        declaring: (bool, bool),
+        by: hold::end::Asker,
+    ) -> (Reply, Option<crate::wire::Request>) {
+        let end = Frame::End {
+            ask: 2,
+            held: "h-1".to_owned(),
+            by,
+        };
+        let (mut answers, heard) = a_room_heard(membership, shaped, declaring, vec![end]).await;
+        let ended = heard.into_iter().find(|request| {
+            matches!(
+                request,
+                crate::wire::Request::EndStart { .. } | crate::wire::Request::EndOrphan { .. }
+            )
+        });
+        (answers.remove(&2).expect("its end is answered"), ended)
+    }
+
+    // KP0L6A a5cfb495, on Joel's "a mycelial network that is self
+    // supporting and growing" (5 December 2026, b4b38cff): a room took
+    // a sibling's whole start (#1140) and no end of it, so the cell
+    // that began a lane on the room beside its own could never end it:
+    // every end a room asks was refused as a worker's. A sibling
+    // something proved is let the one end its node can judge, of a
+    // start for the cell that asked it, which that node ends only
+    // where its book let the start go ahead as relayed from there.
+    #[tokio::test]
+    async fn a_room_hands_its_node_a_starters_end_only_from_a_sibling_something_proved() {
+        let proven = || Proven {
+            by: member("skiff"),
+            far: "tern".to_owned(),
+        };
+        let starter = || hold::end::Asker::Starter("TERN01".to_owned());
+        let handed_on: Reply = Err("it starts nothing".to_owned());
+        let to_the_node = Some(crate::wire::Request::EndStart {
+            held: "h-1".to_owned(),
+            from: "tern".to_owned(),
+            cell: "TERN01".to_owned(),
+        });
+        let refused: Reply = Err("skiff ends nothing for a worker".to_owned());
+
+        let (reply, ended) =
+            an_end_asked_of_a_room(proven(), |end| end, (true, false), starter()).await;
+        assert_eq!(reply, handed_on, "answered by skiff's node");
+        assert_eq!(
+            ended, to_the_node,
+            "as from the room a key proved, for the cell it names"
+        );
+
+        // The other half of each pair: the sibling this node dialled
+        // over a line of its SSH file, which no key came in by.
+        let (reply, ended) =
+            an_end_asked_of_a_room(member("skiff"), dialled_by_a_line, (true, false), starter())
+                .await;
+        assert_eq!(reply, handed_on, "answered by skiff's node");
+        assert_eq!(ended, to_the_node, "as from the room that line reached");
+
+        // A sibling nothing proved, one an end answering gates hears,
+        // and a worker by its way in end nothing, as before.
+        let borrowed = |end| Connection {
+            worker: true,
+            ..end
+        };
+        let (reply, ended) =
+            an_end_asked_of_a_room(member("skiff"), |end| end, (true, false), starter()).await;
+        assert_eq!((reply, ended), (refused.clone(), None), "nothing proved it");
+        let (reply, ended) =
+            an_end_asked_of_a_room(member("skiff"), dialled_by_a_line, (true, true), starter())
+                .await;
+        assert_eq!((reply, ended), (refused.clone(), None), "it answers gates");
+        let (reply, ended) =
+            an_end_asked_of_a_room(proven(), borrowed, (true, false), starter()).await;
+        assert_eq!(
+            (reply, ended),
+            (refused.clone(), None),
+            "a worker by its way"
+        );
+
+        // A proven sibling ends nothing for the person, whose word no
+        // room's is, nor for an ended starter's orchestrator.
+        let orphaned = hold::end::Asker::Orphaned(hold::end::Orphaned {
+            starter: "TERN01".to_owned(),
+            ender: "WCJQSG".to_owned(),
+            hypha: "QEST-20261120-TERN01".to_owned(),
+            tree: hold::end::Tree::Clean,
+        });
+        for by in [hold::end::Asker::Person, orphaned] {
+            let said = format!("{by}");
+            let (reply, ended) =
+                an_end_asked_of_a_room(proven(), |end| end, (true, false), by).await;
+            assert_eq!((reply, ended), (refused.clone(), None), "for {said}");
+        }
     }
 
     /// What skiff answers a sibling whose start its node answered as
@@ -36599,6 +36933,17 @@ mod tests {
         hello: Hello,
     ) -> (FarLines, WriteHalf<DuplexStream>, starts::Asks) {
         let asks = starts::Asks::default();
+        let (lines, far_writing) = skiff_asking_tern_as(dir, hello, &asks).await;
+        (lines, far_writing, asks)
+    }
+
+    /// Skiff's end of a link to tern, kept by the node whose `asks`
+    /// these are, once that node reaches tern through it.
+    async fn skiff_asking_tern_as(
+        dir: &std::path::Path,
+        hello: Hello,
+        asks: &starts::Asks,
+    ) -> (FarLines, WriteHalf<DuplexStream>) {
         let there: starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
         let starting = Starting {
             asking: Some(Asking::Kept(asks.clone(), there)),
@@ -36617,7 +36962,69 @@ mod tests {
         })
         .await
         .expect("skiff's node reaches tern through the link");
-        (lines, far_writing, asks)
+        (lines, far_writing)
+    }
+
+    /// Waits until no link reaches tern through `asks`.
+    async fn tern_unreached(asks: &starts::Asks) {
+        tokio::time::timeout(PATIENCE, async {
+            while asks.there("tern").is_some() {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("the link to tern ends");
+    }
+
+    /// A run to ask of a machine.
+    fn a_run() -> Run {
+        serde_json::from_str(r#"{"work": {}, "command": ["true"]}"#).expect("a run")
+    }
+
+    /// How a run fails where tern's node knows no such request, as
+    /// tern's end of a link says it.
+    const TERN_KNOWS_NO_RUN: &str = "tern refused the run: not a request: unknown variant \
+                                     `Run`, expected one of `Sessions`, `Machine`";
+
+    /// What a run asked of tern is answered while it is kept as a
+    /// machine whose node knows none.
+    fn tern_held() -> Result<(), String> {
+        Err(
+            "tern's node was too old to run a command when last asked; none is sent it \
+             for ten minutes after that, unless a link this node keeps to it says a \
+             different hello first, and its node started on a newer build mends it"
+                .to_owned(),
+        )
+    }
+
+    /// A run asked of tern through `asks`, once tern's end hears it:
+    /// its number there, and where what it says comes out.
+    async fn run_tern_hears(
+        asks: &starts::Asks,
+        lines: &mut FarLines,
+    ) -> (u64, mpsc::Receiver<Ran>) {
+        let said = asks.run("tern", a_run()).await.expect("the run is sent");
+        let heard = heard_until(lines, |frame| matches!(frame, Frame::Run { .. })).await;
+        let Some(Frame::Run { ask, .. }) = heard.last() else {
+            panic!("the run crosses: {heard:?}");
+        };
+        (*ask, said)
+    }
+
+    /// Tern's end answers the run `ask` as `failed`, and the run's
+    /// asker hears so.
+    async fn tern_fails(
+        far_writing: &mut WriteHalf<DuplexStream>,
+        (ask, mut said): (u64, mpsc::Receiver<Ran>),
+        failed: &str,
+    ) {
+        let ran = Ran::Failed(failed.to_owned());
+        says(far_writing, &[Frame::Ran { ask, ran }]).await;
+        assert_eq!(
+            tokio::time::timeout(PATIENCE, said.recv()).await,
+            Ok(Some(Ran::Failed(failed.to_owned()))),
+            "the run's asker hears what tern's end answered"
+        );
     }
 
     // Hyphae step 2 (BRIF-20261201-KW38WA), 5 December 2026: an end
@@ -36823,6 +37230,138 @@ mod tests {
             tokio::time::timeout(PATIENCE, held).await,
             Ok(Err("the link to tern dropped before it answered".to_owned())),
             "an ask held is let go as its link ends"
+        );
+    }
+
+    // KP0L6A's e51bd9a7, 6 December 2026: a machine whose link's end
+    // carries runs while its node is older than the request answered
+    // each run "not a request", and a caller asking once a minute had
+    // its node send one each minute for a day, two lines of its
+    // journal each. The node now keeps that answer for the machine.
+    #[tokio::test]
+    async fn a_machine_whose_node_knows_no_run_is_sent_no_other_and_the_log_says_so_once() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let asks = starts::Asks::default();
+        let hello = realm("tern").hello();
+        let (mut lines, mut far_writing) = skiff_asking_tern_as(dir.path(), hello, &asks).await;
+        let before = crate::lines::said().len();
+        // None of these holds a later run: that failure of a run
+        // nobody asked, a refusal of another kind, one that only
+        // quotes those words, as one naming what an asker chose may,
+        // and one that opens with another machine's name.
+        let unasked = Ran::Failed(TERN_KNOWS_NO_RUN.to_owned());
+        says(
+            &mut far_writing,
+            &[Frame::Ran {
+                ask: 4000,
+                ran: unasked,
+            }],
+        )
+        .await;
+        let other = "tern refused the run: nothing here runs an agent's command";
+        let quoted = format!("tern refused the run: no folder is named {TERN_KNOWS_NO_RUN}");
+        let named = TERN_KNOWS_NO_RUN.replacen("tern", "osprey", 1);
+        for failed in [other, quoted.as_str(), named.as_str()] {
+            let run = run_tern_hears(&asks, &mut lines).await;
+            tern_fails(&mut far_writing, run, failed).await;
+        }
+        // Two asked before either is answered both fail so, and the
+        // log says it once.
+        let first = run_tern_hears(&asks, &mut lines).await;
+        let second = run_tern_hears(&asks, &mut lines).await;
+        tern_fails(&mut far_writing, first, TERN_KNOWS_NO_RUN).await;
+        tern_fails(&mut far_writing, second, TERN_KNOWS_NO_RUN).await;
+        assert_eq!(
+            asks.run("tern", a_run()).await.map(drop),
+            tern_held(),
+            "the next is answered here"
+        );
+        // A steer said after it is the next ask tern hears: no run
+        // was written.
+        let steer = steer::Steer {
+            address: "20KSI7".to_owned(),
+            body: serde_json::Map::new(),
+            checked: false,
+        };
+        let steering = tokio::spawn({
+            let asks = asks.clone();
+            async move { asks.steer("tern", steer).await }
+        });
+        let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Steer { .. })).await;
+        assert!(
+            !heard.iter().any(|frame| matches!(frame, Frame::Run { .. })),
+            "no run was written to a machine whose node knows none: {heard:?}"
+        );
+        steering.abort();
+        let said = crate::lines::said().into_iter().skip(before);
+        let told: Vec<String> = said
+            .filter(|line| line.contains("too old to run"))
+            .collect();
+        assert_eq!(told.len(), 1, "and the log says so once: {told:?}");
+    }
+
+    // The hello a link's end says is its build's, and says nothing of
+    // its node: the same hello lets nothing go, and another, as a
+    // newer build's end may say, has the machine sent a run at once.
+    #[tokio::test]
+    async fn a_machine_kept_as_knowing_no_run_is_sent_one_once_its_link_says_another_hello() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let asks = starts::Asks::default();
+        let hello = realm("tern").hello();
+        let (mut lines, mut far_writing) =
+            skiff_asking_tern_as(dir.path(), hello.clone(), &asks).await;
+        let run = run_tern_hears(&asks, &mut lines).await;
+        tern_fails(&mut far_writing, run, TERN_KNOWS_NO_RUN).await;
+        assert_eq!(asks.run("tern", a_run()).await.map(drop), tern_held());
+        drop((lines, far_writing));
+        tern_unreached(&asks).await;
+        let again = skiff_asking_tern_as(dir.path(), hello.clone(), &asks).await;
+        assert_eq!(
+            asks.run("tern", a_run()).await.map(drop),
+            tern_held(),
+            "a link that says the same hello lets nothing go"
+        );
+        drop(again);
+        tern_unreached(&asks).await;
+        let newer = Hello {
+            senses: !hello.senses,
+            ..hello
+        };
+        let (mut lines, _far_writing) = skiff_asking_tern_as(dir.path(), newer, &asks).await;
+        let _said = asks
+            .run("tern", a_run())
+            .await
+            .expect("a run is sent again");
+        let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Run { .. })).await;
+        assert!(
+            matches!(heard.last(), Some(Frame::Run { .. })),
+            "a link that says another hello is sent the run: {heard:?}"
+        );
+    }
+
+    // What a machine's end answered is that end's own words, as long
+    // as it chose: the log quotes their first 200 letters, no more.
+    #[tokio::test]
+    async fn the_log_quotes_what_a_node_that_knows_no_run_answered_cut_short() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let asks = starts::Asks::default();
+        let hello = realm("tern").hello();
+        let (mut lines, mut far_writing) = skiff_asking_tern_as(dir.path(), hello, &asks).await;
+        let before = crate::lines::said().len();
+        let long = format!("{TERN_KNOWS_NO_RUN}{}", "x".repeat(400));
+        let run = run_tern_hears(&asks, &mut lines).await;
+        tern_fails(&mut far_writing, run, &long).await;
+        let said = crate::lines::said().into_iter().skip(before);
+        let told: Vec<String> = said
+            .filter(|line| line.contains("too old to run"))
+            .collect();
+        let [told] = told.as_slice() else {
+            panic!("the log says so once: {told:?}");
+        };
+        let kept = 200 - TERN_KNOWS_NO_RUN.chars().count();
+        assert!(
+            told.contains(&"x".repeat(kept)) && !told.contains(&"x".repeat(kept + 1)),
+            "it quotes 200 letters of what was answered: {told}"
         );
     }
 

@@ -7,16 +7,52 @@ a module of `tests.rs` that shares its helpers:
   reads the senses of the session it names that every cell may: none
   taken until the node has read its table, then those of a unit open
   to every cell, and each one refused.
+- `refusals.rs`: whom a node refuses what a room senses, and what
+  its log says of it, on the helpers of `rooms.rs`. A room no link
+  of the node's process reaches is told and kept nothing, with no
+  name back; an ask from another process is said once a process,
+  for sixteen at most; a tray lanes say into says so once a run,
+  naming the room and the file the mark rests in, and keeps nothing
+  of the ask; and an ask past what the rooms may ask of between
+  them is said once a run, naming the room and no unit.
 - `rest.rs`: what a node takes up again of a file that rested. A count
   past what a node reaches is said and never counted on from, and a
   change that rested as said after now is held as said now, at a
   gathering and at a receptor's saying, so it stands a day and no
-  longer.
+  longer. Each unit held moves at a count of its own, the one its
+  last record moved at or the next where no record took the move,
+  which rests beside what it holds and is taken up again; one that
+  rests with no count of its own takes the node's next. Units said
+  together each take their own, a unit two records take moves at
+  the count of the last, a move no record took wakes no wait, and
+  counts that rest as no map of whole numbers are counts of none.
+- `rooms.rs`: what a room is told of the units its own cells sense.
+  Only the node's own process is answered, as a link it keeps asks,
+  the refusal saying which link that is; a room is told each held
+  unit beneath those it asks that moved after its count, lowest
+  first, with the count to ask after next, and all where its count
+  is past the node's, of `changes` and of a source the table says
+  alike, a line of the second holding no `ends`, as its own reader's
+  holds none; a unit the table doesn't open to every cell, one open to
+  fenced cells among them, is said shut and nothing of it told; an
+  ask of what is no unit of its source, of more units than one names
+  or before the table is read is refused, saying why and no part of
+  a unit back; a node whose tray lanes say into tells no room; and
+  an answer is cut to its most lines and its longest line, the
+  units it says shut counted in, saying the count its last line
+  moved at. What a room asks of is kept five minutes past its ask,
+  in place of what it asked of that source before and for 4,096
+  units over every room, each source apart: a line said of it is
+  held though no cell here senses it, a full tray lets it go no
+  sooner than what a cell senses, and says how much of it is held
+  for rooms alone.
 - `sources.rs`: a source the machine's table says. A line is held to
   the table's kinds, one outside them refused whole and said once with
   a count; what rested is taken up again only under a table that
   would still take it; and a node whose table says no source keeps
-  `changes` alone, in the words one built before answered with.
+  `changes` alone, in the words one built before answered with. A
+  said source's unit keeps the count it moved at while it rests
+  unjudged, and takes the node's next where it rests with none.
 - `ties.rs`: the ties a find makes. A receptor is tied to each cell
   a record of whose its find moved, once a find and at most once a
   minute a cell, to no more cells than a cell brings ties, saying who,

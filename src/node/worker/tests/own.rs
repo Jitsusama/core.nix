@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use serde_json::json;
 
 use super::{Client, alone_with, presence, worker_within};
+use crate::node::tests::P4242;
 use crate::store::memory::Memory;
 
 // Round 000055 (F1, F7): a lane's own presence never says heldAs, which
@@ -33,7 +34,7 @@ async fn a_lane_s_own_record_is_whole_by_its_hold_s_wake() {
     another["wake"] = json!(theirs.to_str().expect("a wake"));
     store.start_here(ANOTHER, another, true);
     let worker = dir.path().join("worker").join("socket");
-    let (stop, node) = alone_with(&store, &socket, worker_within(dir.path(), Some(4242)));
+    let (stop, node) = alone_with(&store, &socket, worker_within(dir.path(), Some(P4242)));
     tokio::task::spawn_blocking(move || {
         let began = Instant::now();
         let sessions = loop {
