@@ -107,6 +107,12 @@ async fn a_room_whose_kept_link_ended_is_refused_though_a_carried_link_reaches_i
     let dir = tempfile::tempdir().expect("a folder");
     let (skiff, far) = keeping_wren(dir.path()).await;
     let _carried = carried_to(&skiff, "wren").await;
+    let told = asks_as(&skiff, "wren", "changes", &[TERN], 0);
+    assert!(
+        matches!(told, Ok(Response::RoomSensed { .. })),
+        "wren is answered while the node's own link stands, whoever carries the node's \
+         asks of it meanwhile: {told:?}"
+    );
 
     // Wren's end stops, so the link the node keeps to it ends.
     far.abort();
@@ -143,7 +149,9 @@ async fn a_room_stays_answered_though_a_client_took_its_links_asks_and_hung_up()
     hung_up(client, carrying).await;
     assert!(
         skiff.asks.there("wren").is_none(),
-        "the client took the node's asks of wren with it, the state a room was refused in"
+        "the client took the node's asks of wren with it, the state a room was refused \
+         in; this is known and the link's to mend, so this line goes once a kept link \
+         takes its asks back"
     );
 
     let told = asks_as(&skiff, "wren", "changes", &[TERN], 0);
