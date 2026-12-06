@@ -43,6 +43,10 @@ module of its `tests` that shares its helpers:
   asked here until nothing it started is left, and stopped once it
   says too much or runs too long. Its quest counts on the word of the link's
   end, where the room shares it itself.
+- `treeless.rs`: a start that names a zone on a machine whose cut of a
+  tree fails. An agent's at home for want of its folder runs nothing
+  and says why last, its maker's relay begins where it would have, and
+  an agent's whose folder is there begins in it.
 - `nowhere.rs`: a line that reached nobody. Its sender is told a minute
   after the node kept it, and which it is; one that reached a session
   here or a far end, a group's and the node's own are never told; a
