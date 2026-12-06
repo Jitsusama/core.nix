@@ -106,7 +106,8 @@ fn read_said(
             read = format!("{read}, {no}");
         }
     }
-    let few = recorded * ONE_IN < recorded + unrecorded;
+    // REDMUT: one in ten of those with no record
+    let few = recorded * ONE_IN < unrecorded;
     if few {
         read.push_str(TOO_FEW);
     }
