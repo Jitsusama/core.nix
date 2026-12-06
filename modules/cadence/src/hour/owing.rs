@@ -521,8 +521,9 @@ const RUNS_CLOSE: &str = "the next hour has judged them, each run after it asked
 /// cause and fix; for the changes behind a median, merged already,
 /// what made each so and what keeps the next from it, since closing
 /// the ask with `cadence owe --done` moves nothing; and for a heavy
-/// run started here, which is over once it's counted, what starts the next off this machine, with where a
-/// cell says that its run must start here, which the measure's owner,
+/// run started here, which is over once it's counted, what starts the
+/// next off this machine, with where a cell says that its run must
+/// start here, which the measure's owner,
 /// the hour's orchestrator, rules on case by case. The orchestrator
 /// itself, where it `steers`, is asked to steer what its lines name: a
 /// run of its own, a cell that ran again the hour after it was asked,
