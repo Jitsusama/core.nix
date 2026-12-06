@@ -1040,10 +1040,11 @@ mod tests {
         );
     }
 
-    // A kept machine within a host kept nothing: its host was weighed
-    // for it, said nothing of being kept, and was named the one to go.
+    // A host was kept by the word of any record that said it ran
+    // within it: a word that lapsed with its guest's node, and one any
+    // machine could say of another. A host is kept by its own word.
     #[test]
-    fn a_kept_machine_is_weighed_and_said_and_keeps_the_host_it_runs_within() {
+    fn a_kept_machine_is_weighed_and_said_and_a_guests_word_keeps_no_host() {
         // Kept with work on it, its work and its room still count.
         let free = pack(&packing_without("skiff"));
         let mut kept = pack(&keeping(packing_without("skiff"), &["tern", "osprey"]));
@@ -1060,6 +1061,15 @@ mod tests {
         kept.as_object_mut().expect("a pack").remove("kept");
         assert_eq!(kept, free, "kept machines are weighed as any other");
 
+        let mut unsaid = keeping(packing_without("skiff"), &["tern"]);
+        unsaid[0].room = None;
+        let unsaid = pack(&unsaid);
+        assert_eq!(
+            (unsaid["kept"].clone(), unsaid["verdict"].clone()),
+            (json!(["tern"]), Value::Null),
+            "those kept are named though a machine unsaid leaves no verdict"
+        );
+
         let mut guest = machine("wren", 0, 0.0, 10, 0);
         let declared = guest.declared.as_mut().expect("declared");
         declared.kept = Kept::Yes;
@@ -1072,11 +1082,42 @@ mod tests {
         assert_eq!(
             (
                 hosting["machines"].clone(),
-                hosting["kept"].clone(),
+                hosting.get("kept"),
                 hosting["emptiest"]["machine"].clone()
             ),
-            (json!(3), json!(["osprey"]), json!("skiff")),
-            "a host is kept by the word of a machine within it, so it isn't the one to go"
+            (json!(3), None, json!("osprey")),
+            "a machine within another isn't weighed and its word keeps no host"
+        );
+    }
+
+    // A machine named the one to go in eight readings, kept for two
+    // and named again was held at once: the two it was kept in were
+    // the two a held verdict may miss.
+    #[test]
+    fn one_fewer_isnt_held_of_a_machine_any_of_the_last_readings_kept() {
+        let skiff_goes = packing_without("skiff");
+        let skiff_kept = keeping(packing_without("skiff"), &["skiff"]);
+        let mut followed = Followed::default();
+        assert_eq!(
+            followed.held_after(HELD_FROM, &skiff_goes),
+            goes("skiff", HELD_FROM),
+            "held of the machine named in eight"
+        );
+        followed.held_after(2, &skiff_kept);
+        assert_eq!(
+            followed.held(&skiff_goes),
+            unheld(WINDOW - 2),
+            "named again in eight of ten, it isn't held while two of them kept it"
+        );
+        assert_eq!(
+            followed.held_after(WINDOW - 2, &skiff_goes),
+            unheld(WINDOW - 1),
+            "nor while one of them did"
+        );
+        assert_eq!(
+            followed.held(&skiff_goes),
+            goes("skiff", WINDOW),
+            "and is once none of the last ten kept it"
         );
     }
 

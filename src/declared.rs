@@ -2669,6 +2669,14 @@ mod tests {
                 "{misshapen} keeps the machine, and its node's log says so once a read"
             );
         }
+        // A machine within another isn't weighed, so its word keeps
+        // nothing, and said nothing of that either.
+        let guest = r#", "kept": true, "within": {"machine": "osprey", "file": "/run/host"}"#;
+        assert_eq!(
+            told(guest),
+            1,
+            "a guest's word keeps nothing, and its node's log says to say it of its host"
+        );
     }
 
     #[test]
