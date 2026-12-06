@@ -17505,9 +17505,6 @@ mod tests {
     /// five seconds failed a dial and a start on a Mac building its system
     /// beside the tests, so it's the link tests' thirty.
     const PATIENCE: Duration = Duration::from_secs(30);
-    // A test that waits for a start to have its session judged again is
-    // passed by the node's own minute where its patience outlasts one.
-    const _: () = assert!(PATIENCE.as_secs() < LEAVING_EVERY.as_secs());
 
     #[test]
     fn logs_that_cant_be_read_continue_nothing_and_say_so_once() {
@@ -30618,10 +30615,16 @@ esac
     // holder answered went without the title, the owner and the maker
     // its line names until the node's next minute, or until another
     // session moved. Its holder is given ten seconds to answer, so all
-    // that is done before the gate is little and waits on nothing slow.
-    // The wait for its title must end before that minute does, or the
-    // minute's own judgement would pass this with no start asking for
-    // one: the tests' patience is held under the minute at build.
+    // that is done before the gate must fit in them: on a machine too
+    // loaded for that the start fails by its holder's silence, which
+    // the panic names, and says nothing of the judgement.
+    // The node's minute judges every session whoever asks, so the test
+    // must end before the first one after the node began, or that
+    // judgement would pass it with no start asking: it is held to that
+    // by the clock at its end. The held folder's watch judges too, as
+    // the holder's record lands before the gate; heard only after the
+    // line is kept it would pass this as well, which a watch that tells
+    // promptly, as Linux's does, never does.
     #[tokio::test]
     async fn a_session_judged_before_its_relayed_start_landed_is_judged_again_once_booked() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -30656,6 +30659,7 @@ exec sleep 30 >/dev/null 2>&1
             worker_socket: None,
         });
         let store = Memory::default();
+        let began = std::time::Instant::now();
         let (_stop, _node) = alone_with(&store, &socket, given);
         let start: Start = serde_json::from_value(json!({
             "work": {}, "command": ["pi"], "title": "Draws the lane",
@@ -30697,12 +30701,26 @@ exec sleep 30 >/dev/null 2>&1
             Some(landed.as_str()),
             "the one hold"
         );
+        // An agent's relayed start asked for the judgement before this
+        // rule, so the test says nothing unless this one was the person's.
+        let book = fs::read_to_string(socket.with_file_name("starts.jsonl")).expect("a book");
+        let line: Value = serde_json::from_str(book.lines().last().expect("a line"))
+            .expect("the line is the book's");
+        assert_eq!(
+            line["by"],
+            json!("Person"),
+            "booked as the person's: {line}"
+        );
         let after = listed_as(socket, "0e50", |one| one.title.is_some()).await;
         assert_eq!(after.title.as_deref(), Some("Draws the lane"), "{after:?}");
         assert_eq!(
             json_of(&after.made_by),
             json!({"cell": "OAR002"}),
             "and its maker, as the line names it: {after:?}"
+        );
+        assert!(
+            began.elapsed() < LEAVING_EVERY,
+            "the node's minute came round, so its judgement may be what named the session"
         );
     }
 
