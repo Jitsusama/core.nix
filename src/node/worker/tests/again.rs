@@ -43,8 +43,10 @@ async fn a_session_names_its_own_holds_next_program_and_none_others() {
         let said = present.ask(&json!({"Presence": {"presence": presence("01c3", "7WRKR1")}}));
         assert_eq!(said, json!({"Ok": "Present"}));
         let said = present.ask(&json!({"AgainOwn": {"command": ["sh"]}}));
-        let own = "a sprout, lend or naming asks a connection of its own";
+        let own = "a sprout, its end, a lend or naming opens a connection";
         assert_eq!(said, json!({"Err": own}), "after a presence it names none");
+        let said = present.ask(&json!({"EndStarted": {"held": "7e7e7e7e"}}));
+        assert_eq!(said, json!({"Err": own}), "nor ends a lane sprouted beside");
         let mut later = client_of(&room);
         let later_names = json!(["pi", "--session", "01a2-cd"]);
         let said = later.ask(&json!({"AgainOwn": {"command": later_names, "at_once": true}}));
@@ -385,7 +387,7 @@ async fn a_session_takes_back_the_program_it_named_and_no_others_word() {
         let told = present.ask(&json!({"Presence": {"presence": presence("01c3", "7WRKR1")}}));
         assert_eq!(told, json!({"Ok": "Present"}));
         let refused = present.ask(&json!({"UnnameOwn": {}}));
-        let own = "a sprout, lend or naming asks a connection of its own";
+        let own = "a sprout, its end, a lend or naming opens a connection";
         assert_eq!(
             refused,
             json!({"Err": own}),

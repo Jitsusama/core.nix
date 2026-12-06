@@ -36,6 +36,7 @@ use crate::record::{Session, State};
 use crate::store::Store;
 use crate::wire::{By, Maker, Response, Start, Started};
 use beside::{Begins, begins, fenced_as};
+pub(super) use beside::{EndStarted, Ended, ended};
 
 /// The most bytes of words a sprout takes: a page of what to do, not a
 /// file sent as one.
@@ -84,7 +85,9 @@ pub(super) struct Sprouting {
 /// the name its asker gave it, if any, so an ask again under that
 /// name joins it; it is
 /// kept as no sprout of the hold here, since that room's sweep knows
-/// nothing of this one's holds.
+/// nothing of this one's holds, and answered once a session of it is
+/// present there, or refused naming it, ended by nothing
+/// ([`beside::present`]).
 pub(super) async fn sprout<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
@@ -177,8 +180,9 @@ pub(super) async fn sprout<S: Store>(
             );
             if started.machine == shared.machine {
                 keep_off_thread(&shared.runs.journal, &started.held, &hold).await;
+                return Ok(started);
             }
-            Ok(started)
+            beside::present(shared, &session.address, started).await
         }
         Ok(_) => Err("its start answered with no session".to_owned()),
         Err(why) => {
