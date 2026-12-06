@@ -42,6 +42,34 @@ TYPED_FOR = 3
 WTYPE_FAILED = 2
 
 
+def opened_focused(booted: Screens, title: str) -> int:
+    """Open a kitty with this title where the focus is, give it the focus, and give its id.
+
+    It's opened without the activation token niri hands what it spawns, which kitty spends on
+    taking the focus once its window shows: spent after the test had moved the focus on, it took
+    the focus back, so the next window opened beside this one rather than where the test had
+    gone (screens-keep-places, at 04369c28702c, 1655d1a9f6c3 and dbc7a37196bd, Reef opened on
+    Tide's workspace). It's given the focus by its id and waited for with it, so nothing it does
+    later moves the focus.
+    """
+    machine = booted.machine
+    machine.succeed(
+        booted.in_niri(
+            "niri msg action spawn -- env -u XDG_ACTIVATION_TOKEN -u DESKTOP_STARTUP_ID"
+            f" kitty --title {title}"
+        )
+    )
+    deadline = time.monotonic() + 120
+    while not (ids := [w["id"] for w in niri_json(booted, "windows") if w["title"] == title]):
+        assert time.monotonic() < deadline, f"{title} never opened"
+        time.sleep(1)
+    machine.succeed(booted.in_niri(f"niri msg action focus-window --id {ids[0]}"))
+    while not any(w["is_focused"] for w in niri_json(booted, "windows") if w["id"] == ids[0]):
+        assert time.monotonic() < deadline, f"{title} never took the focus"
+        time.sleep(1)
+    return int(ids[0])
+
+
 def kept_on(output: str, workspace: int, column: int) -> dict[str, Any]:
     """Give a place kept on a screen by its connector.
 
@@ -328,11 +356,7 @@ def test_reopen_them_all_after_a_reboot_reopens_what_the_boot_left_where_each_sa
         # Joel's own window, opened as he signs in, where two of them sat.
         machine.succeed(booted.in_niri("niri msg action focus-monitor Virtual-2"))
         machine.succeed(booted.in_niri("niri msg action focus-workspace 1"))
-        machine.succeed(booted.in_niri("niri msg action spawn -- kitty --title Lantern"))
-        machine.wait_until_succeeds(
-            booted.in_niri('niri msg --json windows | grep -qF \'"title":"Lantern"\''),
-            timeout=dt.timedelta(seconds=120),
-        )
+        opened_focused(booted, "Lantern")
         # A shell starting after the reboot reopens nothing of it by itself.
         machine.succeed(booted.in_niri(restart), timeout=dt.timedelta(seconds=90))
         booted.heard_handed_over(where)
@@ -376,13 +400,9 @@ def test_a_screen_coming_back_takes_back_its_workspaces_though_one_took_a_window
     opened: list[str] = []
 
     def open_on(title: str) -> None:
-        """Open a window with this title where the focus is, and wait until niri lists it."""
+        """Open a window with this title where the focus is, and wait until it has the focus."""
         opened.append(title)
-        machine.succeed(booted.in_niri(f"niri msg action spawn -- kitty --title {title}"))
-        machine.wait_until_succeeds(
-            booted.in_niri(f'niri msg --json windows | grep -qF \'"title":"{title}"\''),
-            timeout=dt.timedelta(seconds=120),
-        )
+        opened_focused(booted, title)
 
     def where() -> dict[str, tuple[str, int]]:
         """Give each window opened here's screen and workspace, by its title."""
@@ -437,15 +457,9 @@ def test_workspaces_moved_from_a_screen_turned_off_stay_where_joel_puts_them(
     opened: list[str] = []
 
     def open_on(title: str) -> int:
-        """Open a window with this title where the focus is, and give its id once listed."""
+        """Open a window with this title where the focus is, and give its id once focused."""
         opened.append(title)
-        machine.succeed(booted.in_niri(f"niri msg action spawn -- kitty --title {title}"))
-        machine.wait_until_succeeds(
-            booted.in_niri(f'niri msg --json windows | grep -qF \'"title":"{title}"\''),
-            timeout=dt.timedelta(seconds=120),
-        )
-        windows = json.loads(machine.succeed(booted.in_niri("niri msg --json windows")))
-        return int(next(window["id"] for window in windows if window["title"] == title))
+        return opened_focused(booted, title)
 
     def order() -> list[str]:
         """Give the windows opened here by their workspaces' order on the first screen."""
@@ -506,12 +520,7 @@ def on_its_own_workspace(booted: Screens, screen: str, title: str) -> int:
     machine.succeed(booted.in_niri(f"niri msg action focus-monitor {screen}"))
     last = max(one["idx"] for one in niri_json(booted, "workspaces") if one["output"] == screen)
     machine.succeed(booted.in_niri(f"niri msg action focus-workspace {last}"))
-    machine.succeed(booted.in_niri(f"niri msg action spawn -- kitty --title {title}"))
-    deadline = time.monotonic() + 120
-    while not (ids := [w["id"] for w in niri_json(booted, "windows") if w["title"] == title]):
-        assert time.monotonic() < deadline, f"{title} never opened"
-        time.sleep(1)
-    return int(ids[0])
+    return opened_focused(booted, title)
 
 
 def in_order_on(booted: Screens, screen: str, titles: list[str]) -> list[str]:

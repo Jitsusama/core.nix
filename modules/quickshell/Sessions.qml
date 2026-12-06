@@ -1532,6 +1532,16 @@ Singleton {
         onTriggered: root.settleNextReopened()
     }
     readonly property int settleTries: 3
+    // How many rounds a window moved is waited for while niri still lists
+    // it where the move found it, before it's taken as left there. niri
+    // slow under a screen coming back takes seconds to carry out a move,
+    // and each round meanwhile found the window unmoved and moved it again,
+    // so its three tries were spent before the first took. The window
+    // kept beside it was then judged beside where it no longer was, and
+    // left on the wrong screen (screens-keep-places, 5 Dec, at 1b76ffc7eb21:
+    // its kin moved three times from one place in three seconds, and sat
+    // on its own screen by the test's end).
+    readonly property int settleWaits: 8
     function settleNextReopened() {
         const going = reopening;
         // Behind the lock every move would be refused; placeBehind settles
@@ -1547,12 +1557,27 @@ Singleton {
             // still counts beside the ones after it, by its id, as does
             // one given up on.
             const entry = ordered[at];
+            // One moved that niri hasn't moved yet is waited for, its last
+            // try too, so those after it are judged beside where it goes.
+            const sits = root.sitsSaid(entry.id);
+            if (entry.movedFrom === sits && (entry.waited ?? 0) < root.settleWaits) {
+                entry.waited = (entry.waited ?? 0) + 1;
+                reopenSettling.interval = 1000;
+                reopenSettling.restart();
+                return;
+            }
+            if (entry.movedFrom === sits)
+                console.info(`sessions: window ${entry.id} still sits at ${sits} `
+                    + `${entry.waited} rounds after it was moved`);
+            entry.movedFrom = undefined;
+            entry.waited = 0;
             if (entry.landed || (entry.tries ?? 0) >= root.settleTries)
                 continue;
             const beside = root.besideOf(ordered.slice(0, at));
             const placed = root.placeSession(entry, beside);
             entry.landed = placed === "held";
             if (placed === "moved") {
+                entry.movedFrom = sits;
                 going.rounds += 1;
                 entry.tries = (entry.tries ?? 0) + 1;
                 if (entry.tries >= root.settleTries)
