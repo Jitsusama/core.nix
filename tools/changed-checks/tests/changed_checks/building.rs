@@ -261,7 +261,7 @@ fn a_derivation_collected_since_the_store_was_asked_is_built_from_the_flake() {
 
 /// The line a build says of the checks it builds from the flake for
 /// their derivations being no files, `named`.
-fn no_file_there(named: &str) -> String {
+pub(super) fn no_file_there(named: &str) -> String {
     format!(
         "changed-checks: built from the flake, as no file is where their derivations are \
          written: {named}\n"
@@ -300,10 +300,15 @@ fn a_derivation_whose_file_isnt_there_is_said_to_be_built_from_the_flake() {
     assert_eq!(stand_in.asks(), 0, "the store was asked of what is no file");
 }
 
-// A store's folder is the one `NIX_STORE_DIR` names, and `/nix/store`
-// where it names none: no derivation written elsewhere is asked of.
+// The store's folder comes from what the run is told, never from how
+// most of its derivations are written: told an empty one, a run whose
+// derivations are all in one folder takes that folder for no store's,
+// builds each from the flake and asks the store of none. That the
+// folder is then `/nix/store`, and no other, is the unit case's to
+// hold (`the_stores_folder_is_the_one_named_and_nix_store_where_none_is`):
+// this passes for any folder but the stand-in's.
 #[test]
-fn a_run_told_of_no_stores_folder_takes_it_for_nix_store() {
+fn a_run_told_an_empty_stores_folder_takes_none_from_where_its_derivations_are() {
     let stand_in = kept_as_files("default-store", &[]);
 
     let ran = stand_in.run_told(

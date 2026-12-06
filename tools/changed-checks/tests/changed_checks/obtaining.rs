@@ -3,61 +3,116 @@
 
 use std::fs;
 
-use super::building::kept_as_files;
-use super::{BUILT, text};
+use super::building::{kept_as_files, no_file_there};
+use super::{BUILT, StandIn, text};
 
-// The look for the file is a moment before Nix reads it, and a file
-// that is there isn't one the store still holds: a store collecting
-// beside the build can take either in between. Nix then says it
-// couldn't obtain the derivation and fails with no build failed, as on
-// 6 December. Those checks are built once more, from the flake.
-#[test]
-fn a_derivation_nix_couldnt_obtain_from_its_file_is_built_once_more_from_the_flake() {
-    // One the store stopped holding, then one gone as the build began.
-    for left in ["unobtained", "collected"] {
-        // A folder of this case's own: the builds' case of a derivation
-        // collected is named `collected` too, in the same binary.
-        let stand_in = kept_as_files(&format!("obtaining-{left}"), &[]);
-        let (new, changed) = (stand_in.path("n.drv"), stand_in.path("a2.drv"));
-        fs::write(stand_in.path(left), format!("{}\n", changed.display())).expect("written");
+/// What a run that builds, and no VM test, is given.
+const BUILDING: [&str; 4] = ["--system", "x86_64-linux", "--build", "--no-vm"];
 
-        let ran = stand_in.run(&["--system", "x86_64-linux", "--build", "--no-vm"]);
-
-        let said = text(&ran.stderr);
-        assert!(ran.status.success(), "{left}: {said}");
-        let repo = stand_in.path("repo");
-        let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
-        assert_eq!(
-            stand_in.built(),
-            format!(
-                "{BUILT} {new}^* {}^*\n{BUILT} {new}^* {flake}.a\n",
-                changed.display(),
-                new = new.display()
-            ),
-            "{left}: the check Nix couldn't obtain wasn't built once more from the flake, the \
-             other handed over beside it"
-        );
-        assert_eq!(
-            said.matches(&built_once_more("a")).count(),
-            1,
-            "{left}: that a was built once more, and why, wasn't said once: {said}"
-        );
-        assert_eq!(stand_in.runs()[0]["built"]["passed"], true, "{left}");
-    }
+/// The stand-in's flake, as a word names a check of it, at the commit
+/// `rev` where one pins it.
+fn flake(stand_in: &StandIn, rev: Option<&str>) -> String {
+    let repo = stand_in.path("repo");
+    let rev = rev.map(|rev| format!("?rev={rev}")).unwrap_or_default();
+    format!("git+file://{}{rev}#checks.x86_64-linux", repo.display())
 }
 
-/// The line a build says of the checks it builds once more, `named`.
+/// The line a build says of the checks it builds once more, `named`,
+/// in a tree with changes no commit holds, as a stand-in's is unless a
+/// case makes it clean.
 fn built_once_more(named: &str) -> String {
     format!(
-        "changed-checks: built once more from the flake, as Nix couldn't obtain their \
-         derivations from the files it was handed: {named}\n"
+        "changed-checks: Nix couldn't obtain their derivations from the files it was handed, so \
+         they are built once more from the tree as it stands now, which has changes no commit \
+         holds: {named}\n"
     )
 }
 
-// What is built once more is only what Nix couldn't obtain: a build
-// that failed beside it failed, and isn't built again to pass.
+// The look for the file is a moment before Nix reads it, and a file
+// that is there isn't one the store still holds: a store collecting
+// beside the build can take it in between. Nix then says it couldn't
+// obtain the derivation and fails with no build failed, as on
+// 6 December. Those checks are built once more, from the flake.
 #[test]
-fn a_build_that_failed_beside_one_nix_couldnt_obtain_still_fails_the_run() {
+fn a_derivation_nix_couldnt_obtain_from_its_file_is_built_once_more_from_the_flake() {
+    let stand_in = kept_as_files("obtaining-unobtained", &[]);
+    let (new, changed) = (stand_in.path("n.drv"), stand_in.path("a2.drv"));
+    fs::write(
+        stand_in.path("unobtained"),
+        format!("{}\n", changed.display()),
+    )
+    .expect("written");
+
+    let ran = stand_in.run(&BUILDING);
+
+    let said = text(&ran.stderr);
+    assert!(ran.status.success(), "{said}");
+    let flake = flake(&stand_in, None);
+    assert_eq!(
+        stand_in.built(),
+        format!(
+            "{BUILT} {new}^* {}^*\n{BUILT} {new}^* {flake}.a\n",
+            changed.display(),
+            new = new.display()
+        ),
+        "the check Nix couldn't obtain wasn't built once more from the flake, the other handed \
+         over beside it"
+    );
+    assert_eq!(
+        said.matches(&built_once_more("a")).count(),
+        1,
+        "that a was built once more, from where and why, wasn't said once: {said}"
+    );
+    assert_eq!(stand_in.runs()[0]["built"]["passed"], true);
+}
+
+// The build once more starts a whole build after the tree was
+// evaluated, an hour on at the longest, and a flake's word reads the
+// tree as it stands then. A tree that was its commit when the run
+// compared it is built once more at that commit, so what passes is what
+// was compared and not what the tree holds by then.
+#[test]
+fn a_check_built_once_more_in_a_tree_that_was_its_commit_is_built_at_that_commit() {
+    let stand_in = kept_as_files("obtaining-at-its-commit", &[]);
+    let (new, changed) = (stand_in.path("n.drv"), stand_in.path("a2.drv"));
+    fs::write(stand_in.path("clean"), "").expect("written");
+    fs::write(
+        stand_in.path("unobtained"),
+        format!("{}\n", changed.display()),
+    )
+    .expect("written");
+
+    let ran = stand_in.run(&BUILDING);
+
+    let said = text(&ran.stderr);
+    assert!(ran.status.success(), "{said}");
+    assert_eq!(
+        stand_in.built(),
+        format!(
+            "{BUILT} {new}^* {}^*\n{BUILT} {new}^* {}.a\n",
+            changed.display(),
+            flake(&stand_in, Some("fedcba9876543210fedc")),
+            new = new.display()
+        ),
+        "the check built once more wasn't built at the commit the run compared: {said}"
+    );
+    assert!(
+        said.contains(
+            "changed-checks: Nix couldn't obtain their derivations from the files it was handed, \
+             so they are built once more from the flake at fedcba987654, the commit this run \
+             compared: a\n"
+        ),
+        "that a was built once more at the tree's commit wasn't said: {said}"
+    );
+}
+
+// What is built once more is only what Nix couldn't obtain: a build
+// that failed beside it failed, and isn't built again to pass. The run
+// stays failed for a line of Nix's, and which is said, so a reader of
+// the log sees why a build once more that passed left the run red:
+// Nix's own words of a build that failed, or words this doesn't know.
+#[test]
+fn a_build_that_failed_beside_one_nix_couldnt_obtain_still_fails_the_run_and_says_for_what() {
     let stand_in = kept_as_files("unobtained-beside", &[]);
     let (new, changed) = (stand_in.path("n.drv"), stand_in.path("a2.drv"));
     fs::write(
@@ -69,12 +124,11 @@ fn a_build_that_failed_beside_one_nix_couldnt_obtain_still_fails_the_run() {
     fs::write(stand_in.path("invalid"), format!("{}\n", new.display())).expect("written");
     fs::write(stand_in.path("failing"), "new\n").expect("written");
 
-    let ran = stand_in.run(&["--system", "x86_64-linux", "--build", "--no-vm"]);
+    let ran = stand_in.run(&BUILDING);
 
     let said = text(&ran.stderr);
     assert!(!ran.status.success(), "a build that failed passed: {said}");
-    let repo = stand_in.path("repo");
-    let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
+    let flake = flake(&stand_in, None);
     assert_eq!(
         stand_in.built(),
         format!(
@@ -84,6 +138,13 @@ fn a_build_that_failed_beside_one_nix_couldnt_obtain_still_fails_the_run() {
         "the failed build was built again, or the one Nix couldn't obtain wasn't: {said}"
     );
     assert!(said.contains(&built_once_more("a")), "{said}");
+    assert!(
+        said.contains(
+            "changed-checks: what was built once more passed, and the run stays failed, as Nix \
+             also said: error: builder for '/nix/store/new.drv' failed with exit code 1\n"
+        ),
+        "why the run stayed failed once a was built wasn't said: {said}"
+    );
 }
 
 // A flake evaluated beside a derivation handed over by its file can
@@ -103,15 +164,14 @@ fn a_flake_that_fails_in_nixs_words_of_a_file_handed_over_passes_nothing_unbuilt
     );
     fs::write(stand_in.path("throws.said"), forged).expect("written");
 
-    let ran = stand_in.run(&["--system", "x86_64-linux", "--build", "--no-vm"]);
+    let ran = stand_in.run(&BUILDING);
 
     let said = text(&ran.stderr);
     assert!(
         !ran.status.success(),
         "a run passed with a check unbuilt: {said}"
     );
-    let repo = stand_in.path("repo");
-    let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
+    let flake = flake(&stand_in, None);
     assert_eq!(
         stand_in.built(),
         format!(
@@ -119,6 +179,127 @@ fn a_flake_that_fails_in_nixs_words_of_a_file_handed_over_passes_nothing_unbuilt
             changed.display()
         ),
         "every check wasn't handed to Nix again: {said}"
+    );
+}
+
+// Nix's words of a derivation it couldn't obtain are read to the
+// letter, and a Nix that words them otherwise, or of a file this build
+// didn't hand it, builds nothing once more: the red of 6 December
+// again, looking as it did. It is said, so the first run that meets
+// such words shows them.
+#[test]
+fn nixs_words_of_a_file_this_build_didnt_hand_it_build_nothing_once_more_and_are_said() {
+    let stand_in = kept_as_files("unobtained-unknown", &[]);
+    let new = stand_in.path("n.drv");
+    fs::write(stand_in.path("invalid"), format!("{}\n", new.display())).expect("written");
+    fs::write(stand_in.path("throws"), "new\n").expect("written");
+    let unknown = "error: failed to obtain derivation of '/nix/store/another.drv'";
+    fs::write(stand_in.path("throws.said"), format!("{unknown}\n")).expect("written");
+
+    let ran = stand_in.run(&BUILDING);
+
+    let said = text(&ran.stderr);
+    assert!(!ran.status.success(), "a failed build passed: {said}");
+    assert_eq!(
+        stand_in.built().lines().count(),
+        1,
+        "something was built once more for words that name no file handed over: {said}"
+    );
+    assert!(
+        said.contains(&format!(
+            "changed-checks: Nix said it failed to obtain a derivation, naming no file this \
+             build handed it, so nothing is built once more: {unknown}\n"
+        )),
+        "that Nix's words named no file handed over wasn't said: {said}"
+    );
+}
+
+// The first build's files have no root once it ends, and the build
+// once more evaluates the flake before it reads any of them, under the
+// store that collected beside the first. Each file is looked for again
+// before it is handed over a second time, and one gone by then is
+// built from the flake too, said as any file that isn't there.
+#[test]
+fn a_file_gone_before_the_build_once_more_is_built_from_the_flake_beside_it() {
+    let stand_in = kept_as_files("obtaining-gone-between", &[]);
+    let (new, changed) = (stand_in.path("n.drv"), stand_in.path("a2.drv"));
+    fs::write(
+        stand_in.path("unobtained"),
+        format!("{}\n", changed.display()),
+    )
+    .expect("written");
+    // Gone once the first build has read its words.
+    fs::write(
+        stand_in.path("collected-later"),
+        format!("{}\n", new.display()),
+    )
+    .expect("written");
+
+    let ran = stand_in.run(&BUILDING);
+
+    let said = text(&ran.stderr);
+    assert!(ran.status.success(), "{said}");
+    let flake = flake(&stand_in, None);
+    assert_eq!(
+        stand_in.built(),
+        format!(
+            "{BUILT} {}^* {}^*\n{BUILT} {flake}.new {flake}.a\n",
+            new.display(),
+            changed.display()
+        ),
+        "a file gone since the first build was handed to Nix again: {said}"
+    );
+    assert_eq!(
+        said.matches(&no_file_there("new")).count(),
+        1,
+        "that new's file had gone by the build once more wasn't said once: {said}"
+    );
+}
+
+// A file the store stops holding only once the build once more is
+// under way is lost to it as the first was, and nothing is built a
+// third time: a flake's word can't be lost so, and a store losing
+// files twice in one build is one to be looked at, not waited out. The
+// run fails, and says that it failed for a second loss and of what.
+#[test]
+fn a_file_lost_to_the_build_once_more_fails_the_run_and_is_built_no_third_time() {
+    let stand_in = kept_as_files("obtaining-lost-twice", &[]);
+    let (new, changed) = (stand_in.path("n.drv"), stand_in.path("a2.drv"));
+    fs::write(
+        stand_in.path("unobtained"),
+        format!("{}\n", changed.display()),
+    )
+    .expect("written");
+    fs::write(
+        stand_in.path("unobtained-later"),
+        format!("{}\n", new.display()),
+    )
+    .expect("written");
+
+    let ran = stand_in.run(&BUILDING);
+
+    let said = text(&ran.stderr);
+    assert!(
+        !ran.status.success(),
+        "a run passed with a check Nix couldn't obtain: {said}"
+    );
+    assert_eq!(
+        stand_in.built().lines().count(),
+        2,
+        "a second loss was built a third time, or the first not once more: {said}"
+    );
+    assert_eq!(
+        said.matches("built once more from").count(),
+        1,
+        "a build once more was said twice, or never: {said}"
+    );
+    assert!(
+        said.contains(
+            "changed-checks: Nix couldn't obtain their derivations from the files it was handed \
+             a second time, and nothing is built a third, so the run fails though no build of \
+             theirs failed: new\n"
+        ),
+        "that the run failed for a second loss, and of what, wasn't said: {said}"
     );
 }
 
@@ -131,18 +312,17 @@ fn a_check_built_alone_that_nix_couldnt_obtain_is_built_once_more_and_judged_as_
     fs::write(stand_in.path("unobtained"), format!("{}\n", new.display())).expect("written");
     fs::write(stand_in.path("failing"), "new\n").expect("written");
 
-    let ran = stand_in.run(&["--system", "x86_64-linux", "--build", "--no-vm"]);
+    let ran = stand_in.run(&BUILDING);
 
     let said = text(&ran.stderr);
     assert!(ran.status.success(), "{said}");
-    let repo = stand_in.path("repo");
-    let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
     assert_eq!(
         stand_in.built(),
         format!(
-            "{BUILT} {}^*\n{BUILT} {}^*\n{BUILT} {flake}.new\n",
+            "{BUILT} {}^*\n{BUILT} {}^*\n{BUILT} {}.new\n",
             changed.display(),
-            new.display()
+            new.display(),
+            flake(&stand_in, None)
         ),
         "the check built alone wasn't built once more, from the flake: {said}"
     );
@@ -150,5 +330,45 @@ fn a_check_built_alone_that_nix_couldnt_obtain_is_built_once_more_and_judged_as_
         said.contains(&built_once_more("new"))
             && said.contains("new failed, but main quarantines it"),
         "a quarantined check built once more wasn't judged by main's quarantine: {said}"
+    );
+}
+
+// An entry that names subtests excuses a failure only in them, by what
+// the failed build's log names. The first build of a check Nix couldn't
+// obtain has no log, so the log judged is the build once more's: a
+// failure in a listed subtest there is excused, and one outside them
+// blocks, named.
+#[test]
+fn a_check_built_once_more_is_judged_by_the_subtests_its_second_log_names() {
+    let stand_in = kept_as_files("unobtained-alone-subtests", &[]);
+    let new = stand_in.path("n.drv");
+    fs::write(
+        stand_in.path("quarantine.json"),
+        r#"[{"test": "new", "reason": "r", "owner_pr": 7, "subtests": ["test_q"]}]"#,
+    )
+    .expect("written");
+    fs::write(stand_in.path("unobtained"), format!("{}\n", new.display())).expect("written");
+    fs::write(stand_in.path("failing"), "new\n").expect("written");
+    let failing_in = |said: &str| {
+        fs::write(stand_in.path("failing.said"), said).expect("written");
+        stand_in.run(&BUILDING)
+    };
+
+    let listed = failing_in("vm-test-run-new> FAILED new/new-vm-test.py::test_q - e\n");
+    assert!(
+        listed.status.success(),
+        "a failure in a listed subtest of a check built once more blocked: {}",
+        text(&listed.stderr)
+    );
+
+    let unlisted = failing_in("vm-test-run-new> FAILED new/new-vm-test.py::test_r - e\n");
+    let said = text(&unlisted.stderr);
+    assert!(
+        !unlisted.status.success(),
+        "a failure in an unlisted subtest of a check built once more was excused: {said}"
+    );
+    assert!(
+        said.contains("new failed in test_r, which main's quarantine doesn't excuse, so it blocks"),
+        "the subtest the build once more failed in wasn't named: {said}"
     );
 }
