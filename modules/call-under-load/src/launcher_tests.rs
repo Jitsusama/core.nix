@@ -77,9 +77,9 @@ fn a_time_past_any_opening_s_counts_as_the_longest_and_is_said() {
     // screen, with a number over the bound: the hour's worst, which
     // mustn't be the one left out. A usable time that long the launcher
     // doesn't write. The seventh was shut past a minute and its line
-    // says no time it could have been usable by: it tells nothing, so
-    // it is no wait read as the bound, and is counted as one a second
-    // long. The eighth was shut past a minute and not usable before
+    // names no stall and says no time it could have been usable by: it
+    // tells nothing, so it is no wait read as the bound, and is counted
+    // as one a second long. The eighth was shut past a minute and not usable before
     // then by its line, and the last gave up with its least on the
     // bound itself, which is no time past it.
     let stdout = "1.0 main quickshell[1]: launcher: opening usable 60000 ms\n\
@@ -90,7 +90,7 @@ fn a_time_past_any_opening_s_counts_as_the_longest_and_is_said() {
                   5.0 main quickshell[1]: launcher: opening presented 60001 ms\n\
                   6.0 main quickshell[1]: launcher: opening presented 60000 ms\n\
                   7.0 main quickshell[1]: launcher: opening not usable 70000 ms from the \
-                  chord, its longest stall 69950 ms, 40 ms in: x, closed first\n\
+                  chord, its longest stall 0 ms, closed first\n\
                   8.0 main quickshell[1]: launcher: opening not usable 70000 ms from the \
                   chord, its longest stall 60 ms, 500 ms in: x, closed first; not usable \
                   before 69940 ms\n\
@@ -121,25 +121,24 @@ fn a_time_past_any_opening_s_counts_as_the_longest_and_is_said() {
 
 #[test]
 fn a_line_a_second_long_that_says_no_time_is_counted_apart() {
-    // What a line can't say: its watch counted no tick of the
-    // opening's own before he shut it or asked again, so it gives no
-    // earliest time. A second or more in, that is no quick pick's
-    // closing, and the hour counts it, though it can give it no time.
-    // A line written before the launcher said that time reads so too,
-    // in the hour after the switch that brought the words.
+    // What a line gives the hour nothing to hold by: no earliest time,
+    // as one whose watch counted no tick before he shut it or asked
+    // again, or one on or under the bar, as one whose first key came
+    // early. A second or more in, that is no quick pick's closing, and
+    // the hour counts it, though it can give it no time.
     for (said, hung) in [
-        // Shut three seconds in, its thread hung from its first frame.
+        // Shut three seconds in, no time said.
         (
-            "3000 ms from the chord, its longest stall 2960 ms, 40 ms in: x, closed first",
+            "3000 ms from the chord, its longest stall 0 ms, closed first",
             1,
         ),
         // Asked again a second in, to the ms, and a ms short of it.
         (
-            "1000 ms from the chord, its longest stall 60 ms, 500 ms in: x; asked again",
+            "1000 ms from the chord, its longest stall 0 ms; asked again",
             1,
         ),
         (
-            "999 ms from the chord, its longest stall 60 ms, 500 ms in: x; asked again",
+            "999 ms from the chord, its longest stall 0 ms; asked again",
             0,
         ),
         // When he picked is no time the opening could be used by.
@@ -152,24 +151,49 @@ fn a_line_a_second_long_that_says_no_time_is_counted_apart() {
         // A pick's closing, a fifth of a second in.
         (
             "216 ms from the chord, its longest stall 106 ms, 110 ms in: closing 91, closed \
-             first",
+             first; not usable before 25 ms, picked 110 ms in",
             0,
         ),
         // Under a second by its wait, whatever its stall rounds to.
         (
-            "999 ms from the chord, its longest stall 1000 ms, 0 ms in: x, closed first",
+            "999 ms from the chord, its longest stall 1000 ms, 0 ms in: x, closed first; not \
+             usable before 0 ms",
             0,
         ),
-        // A line that says its time is timed by it, however long it
-        // ran and stalled past it.
+        // A line that says a time past the bar is timed by it, however
+        // long it ran and stalled past it.
         (
             "3000 ms from the chord, its longest stall 2900 ms, 40 ms in: x, closed first; not \
              usable before 40 ms",
             0,
         ),
+        // One whose time is on or under the bar gives the hour nothing
+        // to hold: shut seconds in, or given up on with the launcher
+        // still up, it is counted as the one that says none. To the ms
+        // of the second, and of the bar.
         (
-            "70000 ms from the chord, its longest stall 60 ms, 500 ms in: x, closed first; not \
+            "3000 ms from the chord, its longest stall 2900 ms, 40 ms in: x, closed first; not \
+             usable before 25 ms",
+            1,
+        ),
+        (
+            "15010 ms from the chord, its longest stall 168 ms, 72 ms in: filling 150; not \
              usable before 0 ms",
+            1,
+        ),
+        (
+            "1000 ms from the chord, its longest stall 60 ms, 500 ms in: x, closed first; not \
+             usable before 30 ms",
+            1,
+        ),
+        (
+            "1000 ms from the chord, its longest stall 60 ms, 500 ms in: x, closed first; not \
+             usable before 31 ms",
+            0,
+        ),
+        (
+            "999 ms from the chord, its longest stall 60 ms, 500 ms in: x, closed first; not \
+             usable before 30 ms",
             0,
         ),
     ] {
@@ -177,8 +201,8 @@ fn a_line_a_second_long_that_says_no_time_is_counted_apart() {
         assert_eq!(
             (read.hung, read.untimed(), read.untold.len()),
             (hung, hung, 1),
-            "`{said}` was or wasn't counted as a second long with no time said, or was \
-             lost as an opening that said"
+            "`{said}` was or wasn't counted as a second long with no time past the bar, \
+             or was lost as an opening that said"
         );
     }
 }
@@ -401,9 +425,10 @@ fn each_opening_s_time_until_it_could_be_used_is_read_beside_its_time_on_screen(
 /// line at all, and whether it read past its wait as no line of the
 /// launcher's.
 const UNTOLD: &[(&str, &[f64], usize)] = &[
-    // The five the launcher's own test pins (modules/quickshell/tests/
-    // pacing.qml), word for word past their head. Shut by a pick, and
-    // asked again, with the thread's words after.
+    // Those the launcher's own test pins (modules/quickshell/tests/
+    // pacing.qml), word for word past their head, the first of its two
+    // shut by a pick left out as the second says all it does. Shut by a
+    // pick, and asked again, with the thread's words after.
     (
         "240 ms from the ask, its longest stall 168 ms, 72 ms in: the drawer 160, closed \
          first; not usable before 40 ms, picked 80 ms in, asked again; its thread ran 150 ms \
@@ -415,6 +440,13 @@ const UNTOLD: &[(&str, &[f64], usize)] = &[
     (
         "48 ms from the ask, its longest stall 0 ms; asked again",
         &[0.0],
+        0,
+    ),
+    // Asked again later, with what was its own.
+    (
+        "270 ms from the chord, its longest stall 168 ms, 72 ms in: filling 150; not usable \
+         before 240 ms, asked again",
+        &[240.0],
         0,
     ),
     // Given up on, calm once and never usable.
@@ -452,12 +484,26 @@ const UNTOLD: &[(&str, &[f64], usize)] = &[
         &[0.0],
         0,
     ),
-    // His pick said and no time before it: the line tells nothing.
+    // His pick said and no time before it, by a line that names no
+    // stall: it tells nothing.
+    (
+        "216 ms from the chord, its longest stall 0 ms, closed first; picked 110 ms in",
+        &[0.0],
+        0,
+    ),
+    // The same by a line that names one: the launcher names a stall
+    // only once a tick gave the line its time, so it is no line of its
+    // own, never one that tells nothing.
     (
         "216 ms from the chord, its longest stall 106 ms, 110 ms in: closing 91, closed \
          first; picked 110 ms in",
-        &[0.0],
-        0,
+        &[],
+        1,
+    ),
+    (
+        "1000 ms from the chord, its longest stall 60 ms, 500 ms in: x; asked again",
+        &[],
+        1,
     ),
     // Calm from 25 ms in and picked at 110: the time before his pick
     // is the opening's, and his pick's work and its closing are not.
@@ -467,10 +513,11 @@ const UNTOLD: &[(&str, &[f64], usize)] = &[
         &[25.0],
         0,
     ),
-    // A time later than the line's own wait counts as the wait.
+    // A time later than the line's own wait counts as the wait, and
+    // only then is it held against the longest any opening takes.
     (
         "100 ms from the chord, its longest stall 0 ms, closed first; not usable before \
-         500 ms",
+         70000 ms",
         &[100.0],
         0,
     ),
@@ -479,6 +526,14 @@ const UNTOLD: &[(&str, &[f64], usize)] = &[
     (
         "15016 ms from the chord, its longest stall 9000 ms, 200 ms in: a; not usable before \
          5 ms b 3; not usable before 14916 ms",
+        &[14_916.0],
+        0,
+    ),
+    // A name holding another of the three before the line's own: the
+    // last of any of them is the launcher's.
+    (
+        "15016 ms from the chord, its longest stall 9000 ms, 200 ms in: a; picked 5 ms in b \
+         3; not usable before 14916 ms",
         &[14_916.0],
         0,
     ),
@@ -511,12 +566,14 @@ const UNTOLD: &[(&str, &[f64], usize)] = &[
         &[0.0],
         0,
     ),
-    // A line of before the launcher said its time: it tells nothing,
-    // whatever its stall and its wait would once have been worked into.
+    // A line of before the launcher said its time, naming a stall: its
+    // opening was 440 ms late by the sum the hour once made, so it is
+    // refused as no line of this launcher's, not passed as telling
+    // nothing.
     (
         "700 ms from the chord, its longest stall 400 ms, 40 ms in: x, closed first",
-        &[0.0],
-        0,
+        &[],
+        1,
     ),
     // Its words past the wait changed: no line of the launcher's shape,
     // so it isn't one that tells nothing, even at a give-up's 15 s.
@@ -565,13 +622,26 @@ const UNTOLD: &[(&str, &[f64], usize)] = &[
         &[],
         1,
     ),
-    // Reworded at its opening words, it reads as the line's closing
-    // words, which aren't the launcher's to hold: it tells nothing.
-    // The limit of what a reader of free words can refuse.
+    // A second ask said and then words that aren't the launcher's.
+    (
+        "61 ms from the chord, its longest stall 0 ms; asked again by the chord",
+        &[],
+        1,
+    ),
+    // Reworded at its opening words by a line that names no stall, it
+    // reads as the line's closing words, which aren't the launcher's
+    // to hold: it tells nothing. One that names a stall is refused, so
+    // a rewording shows in the hour it comes.
     (
         "61 ms from the chord, its longest stall 0 ms; not usable until 40 ms",
         &[0.0],
         0,
+    ),
+    (
+        "72 ms from the ask, its longest stall 16 ms, 40 ms in: opening 16, closed first; \
+         not usable until 40 ms",
+        &[],
+        1,
     ),
 ];
 

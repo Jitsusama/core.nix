@@ -36,10 +36,9 @@ const SHUT: &str = ", closed first";
 /// when he picked, and that another opening was asked over it.
 const KNOWN: [&str; 3] = ["; not usable before ", "; picked ", "; asked again"];
 
-/// A second, in ms: a line that can't say how late its opening was is
-/// counted apart where it was written this long in. A second in and
-/// never told usable, it was no quick pick's, though the hour can give
-/// it no time.
+/// A second, in ms: a line that says no time past the bar is counted
+/// apart where it was written this long in. A second in and never told
+/// usable, it was no quick pick's, though the hour can give it no time.
 const HUNG: f64 = 1000.0;
 
 /// The most an opening may take until it can be used, in ms: from the
@@ -143,12 +142,13 @@ pub struct Read {
     /// How many times on screen said one past [`LONGEST`], each read as
     /// that.
     pub shown_over: usize,
-    /// How many of the `untold` whose line says no least were written
-    /// [`HUNG`] or more in: its watch counted no tick of the opening's
-    /// own in a second, so a slow opening no line can time. One whose
-    /// line says a least is timed by it, however long it ran: what
-    /// followed a least under the bar is his own key's work, not the
-    /// opening's.
+    /// How many of the `untold` were written [`HUNG`] or more in by a
+    /// line that says no least past the bar: none at all, or one on or
+    /// under [`USABLE_WITHIN`]. The launcher keeps a least only up to
+    /// the first thing he did, and says the thread's work after it may
+    /// be his; a second on, never calm, it may as well be the opening's
+    /// own, as a give-up with his first key early is. So it is counted,
+    /// with no time, rather than passed as on the bar.
     pub hung: usize,
     /// How many lines of an opening not told usable didn't read past
     /// their wait as the launcher writes one, and so could say no least:
@@ -172,8 +172,8 @@ impl Read {
     /// How many of the lines journalctl gave the hour could take no
     /// time from, though each was given as an opening's: those not the
     /// launcher's own, those not reading past their wait, a usable time
-    /// no opening takes, and those a second long with nothing to say
-    /// how late. A quick pick's closing and a quick second ask tell
+    /// no opening takes, and those a second long that say no time past
+    /// the bar. A quick pick's closing and a quick second ask tell
     /// nothing on purpose, and aren't among them.
     #[must_use]
     pub fn untimed(&self) -> usize {
@@ -197,14 +197,16 @@ impl Read {
                 self.unshaped += 1;
                 self.first_unshaped.get_or_insert_with(|| cut(text));
             }
-            // A least is never more than the line's wait.
+            // A least is never more than the line's wait. One on or
+            // under the bar gives the hour nothing to hold, so the
+            // line is counted by how long in it was written.
             Said::Untold(waited, Ended::Before(before)) => {
                 let least = before.min(waited);
                 self.over += usize::from(least > LONGEST);
+                self.hung += usize::from(least <= USABLE_WITHIN && waited >= HUNG);
                 self.untold.push(least.min(LONGEST));
             }
-            // Its line can't say how late, so it is counted by how
-            // long in it was written.
+            // Its line says no time, so it is counted the same way.
             Said::Untold(waited, Ended::Unbounded) => {
                 self.hung += usize::from(waited >= HUNG);
                 self.untold.push(0.0);
@@ -240,7 +242,8 @@ enum Ended {
     /// no part of it, and a close pressed while the thread still hung
     /// is as late as the hang (modules/quickshell/launcher/Felt.js).
     Before(f64),
-    /// No such time: the watch counted no tick of the opening's own.
+    /// No such time said, by a line that names no stall: as the
+    /// launcher writes one whose watch counted no tick.
     Unbounded,
     /// It reads past its wait as no line of the launcher's.
     Reworded,
@@ -375,16 +378,21 @@ fn ms_then(text: &str) -> Option<(f64, &str)> {
 /// as the launcher writes one (see `began`); how long it ran isn't
 /// kept. Reworded where it reads otherwise up to there or in what the
 /// watch knows: the launcher's words have changed, and a line read in
-/// part would pass a slow opening as one that tells nothing.
+/// part would pass a slow opening as one that tells nothing. Reworded
+/// too where it names what ran in its stall and says no time: the
+/// launcher names a stall only once its watch counted a tick, and that
+/// tick gives the line its time, so such a line is an older launcher's
+/// or one whose time is said in other words, and passed as telling
+/// nothing it would hide an opening that was late.
 fn ended(past: &str) -> Ended {
     let shaped = || {
         let (from, stall) = past.split_once(", its longest stall ").ok_or(())?;
         let (_, past) = ms_then(stall).ok_or(())?;
         let whence = [" from the chord", " from the ask"].contains(&from);
-        if whence && began(past) {
-            known(past)
-        } else {
-            Err(())
+        let named = began(past).filter(|_| whence).ok_or(())?;
+        match known(past)? {
+            None if named => Err(()),
+            before => Ok(before),
         }
     };
     match shaped() {
@@ -394,16 +402,17 @@ fn ended(past: &str) -> Ended {
     }
 }
 
-/// Whether a line goes on `past` its longest stall's ms as the launcher
-/// writes one: `, X ms in: ` and the names of what ran in it, or, for a
-/// stall the launcher names nothing in, the line's end, its `, closed
-/// first` or the `;` its later words open with.
-fn began(past: &str) -> bool {
-    let named = || {
-        let (_, past) = ms_then(past.strip_prefix(", ")?)?;
-        past.starts_with(" in: ").then_some(())
-    };
-    past.is_empty() || past.starts_with(SHUT) || past.starts_with(';') || named().is_some()
+/// Whether a line that goes on `past` its longest stall's ms as the
+/// launcher writes one names what ran in the stall: `, X ms in: ` and
+/// the names, or, for a stall the launcher names nothing in, the line's
+/// end, its `, closed first` or the `;` its later words open with. None
+/// where it goes on as neither.
+fn began(past: &str) -> Option<bool> {
+    if past.is_empty() || past.starts_with(SHUT) || past.starts_with(';') {
+        return Some(false);
+    }
+    let (_, past) = ms_then(past.strip_prefix(", ")?)?;
+    past.starts_with(" in: ").then_some(true)
 }
 
 /// The earliest an opening could have been usable, in ms, as the part
@@ -416,12 +425,14 @@ fn began(past: &str) -> bool {
 /// come before it and are written as they are, so the part is taken
 /// from the last place one of its three openings stands: a name
 /// holding one is followed by the line's own, since a stall is named
-/// only once a tick was counted and that tick gives the line its time.
+/// only once a tick was counted and that tick gives the line its time
+/// (`ended` refuses a line that names a stall and has none).
 /// When he picked is read past and not kept: it is said for a step in
 /// or an ask as for a run, so it tells nothing of whose work followed,
 /// and the time before it is the launcher's own bound. A part whose
 /// opening words have changed reads as the line's closing words, which
-/// are the collector's and the thread's to word, and so as no time.
+/// are the collector's and the thread's to word, and so as no time:
+/// that passes only a line naming no stall.
 fn known(past: &str) -> Result<Option<f64>, ()> {
     let Some(at) = KNOWN.iter().filter_map(|opens| past.rfind(opens)).max() else {
         return Ok(None);

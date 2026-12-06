@@ -261,6 +261,7 @@ fn untimed(read: &Opened) -> Measure {
         "said a usable time past {} s, which the launcher doesn't write",
         crate::launcher::LONGEST / 1000.0
     );
+    let long = format!("ran a second or more and said no earliest time past {USABLE_WITHIN} ms");
     for (many, what) in [
         (
             read.passed_over + read.none_own,
@@ -271,11 +272,7 @@ fn untimed(read: &Opened) -> Measure {
             "didn't read past the wait as the launcher writes one",
         ),
         (read.usable_over, past.as_str()),
-        (
-            read.hung,
-            "ran a second or more and couldn't say how late: its watch counted no tick of \
-             the opening's own",
-        ),
+        (read.hung, long.as_str()),
     ] {
         if many > 0 {
             behind.push(format!("{many} {what}"));
@@ -326,8 +323,8 @@ fn usable_said(read: &Opened, late: usize) -> Vec<String> {
     }
     if read.hung > 0 {
         said.push(format!(
-            "{} of those ran a second or more and said no time: a slow opening its line \
-             can't time",
+            "{} of those ran a second or more and said no time past {USABLE_WITHIN} ms: a \
+             slow opening its line can't time",
             read.hung
         ));
     }
