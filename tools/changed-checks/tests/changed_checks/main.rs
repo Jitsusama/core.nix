@@ -101,7 +101,8 @@ esac
 /// handed a derivation by its file obtains none where that is no file,
 /// or one `unobtained` lists, as one the store stopped holding: it says
 /// what nix 2.35.6 said of each on 6 December and fails, having built
-/// the rest. Asked how many
+/// the rest. A build of a check `throws` lists builds nothing, saying
+/// `throws.said`, as a flake that fails as it is evaluated. Asked how many
 /// checks each system has, it answers `systems.json`, or x86_64-linux's
 /// alone. Every evaluation and build must be pure and take no flake's
 /// config, since a fenced session's flake is evaluated on a lent builder.
@@ -156,6 +157,11 @@ case "$1" in
       for file in $lost; do echo "error: failed to obtain derivation of '$file'" >&2; done
     fi
     exec 3>&2
+    for word in "$@"; do
+      while read -r check; do
+        case "$word" in *".$check") cat "$STAND_IN/throws.said" >&3; exit 1 ;; esac
+      done < "$STAND_IN/throws"
+    done 2>/dev/null
     for word in "$@"; do
       while read -r check; do
         case "$word" in

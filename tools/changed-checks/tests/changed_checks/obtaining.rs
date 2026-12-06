@@ -28,11 +28,12 @@ fn a_derivation_nix_couldnt_obtain_from_its_file_is_built_once_more_from_the_fla
         assert_eq!(
             stand_in.built(),
             format!(
-                "{BUILT} {}^* {}^*\n{BUILT} {flake}.a\n",
-                new.display(),
-                changed.display()
+                "{BUILT} {new}^* {}^*\n{BUILT} {new}^* {flake}.a\n",
+                changed.display(),
+                new = new.display()
             ),
-            "{left}: the check Nix couldn't obtain wasn't built once more, alone, from the flake"
+            "{left}: the check Nix couldn't obtain wasn't built once more from the flake, the \
+             other handed over beside it"
         );
         assert_eq!(
             said.matches(&built_once_more("a")).count(),
@@ -81,6 +82,42 @@ fn a_build_that_failed_beside_one_nix_couldnt_obtain_still_fails_the_run() {
         "the failed build was built again, or the one Nix couldn't obtain wasn't: {said}"
     );
     assert!(said.contains(&built_once_more("a")), "{said}");
+}
+
+// A flake evaluated beside a derivation handed over by its file can
+// fail in the words Nix says of one it couldn't obtain. The check it
+// names is built once more, and the flake's own again beside it, so
+// the run doesn't pass with that one unbuilt.
+#[test]
+fn a_flake_that_fails_in_nixs_words_of_a_file_handed_over_passes_nothing_unbuilt() {
+    let stand_in = kept_as_files("unobtained-said", &[]);
+    let (new, changed) = (stand_in.path("n.drv"), stand_in.path("a2.drv"));
+    // new is built from the flake, which the stand-in fails to evaluate.
+    fs::write(stand_in.path("invalid"), format!("{}\n", new.display())).expect("written");
+    fs::write(stand_in.path("throws"), "new\n").expect("written");
+    let forged = format!(
+        "error: failed to obtain derivation of '{}'\n",
+        changed.display()
+    );
+    fs::write(stand_in.path("throws.said"), forged).expect("written");
+
+    let ran = stand_in.run(&["--system", "x86_64-linux", "--build", "--no-vm"]);
+
+    let said = text(&ran.stderr);
+    assert!(
+        !ran.status.success(),
+        "a run passed with a check unbuilt: {said}"
+    );
+    let repo = stand_in.path("repo");
+    let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
+    assert_eq!(
+        stand_in.built(),
+        format!(
+            "{BUILT} {flake}.new {}^*\n{BUILT} {flake}.new {flake}.a\n",
+            changed.display()
+        ),
+        "every check wasn't handed to Nix again: {said}"
+    );
 }
 
 // A check built alone that Nix couldn't obtain is built once more by
