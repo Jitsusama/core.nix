@@ -693,3 +693,41 @@ fn take(said: &[u8], wanted: &[Unit], read: &mut Read, program: &dyn Display, no
         ));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Whether a mycelium that ended with `code`, `stopped` at its
+    /// time or not, having written that nothing answers at its
+    /// node's socket, is taken as a node that gave no answer.
+    fn silent(code: Option<i32>, stopped: bool) -> bool {
+        let ran = Ran {
+            code,
+            stopped,
+            said: Vec::new(),
+            erred: b"mycelium: no node answers at /run/work.sock: refused\n".to_vec(),
+        };
+        matches!(done(Ok(ran)), Err(Unanswered::Silent(_)))
+    }
+
+    #[test]
+    fn only_a_mycelium_that_ended_as_a_plain_failure_says_its_node_gave_no_answer() {
+        assert!(
+            silent(Some(1), false),
+            "mycelium ending 1 in its own time, saying so, is its word of the node"
+        );
+        for (code, stopped, how) in [
+            (Some(1), true, "stopped at its time, though it ended 1"),
+            (None, true, "stopped at its time by a signal"),
+            (None, false, "ended by a signal nobody here sent"),
+            (Some(64), false, "ended as one asked wrongly"),
+            (Some(70), false, "ended as one that broke"),
+        ] {
+            assert!(
+                !silent(code, stopped),
+                "a mycelium {how} says nothing of its node, whatever it had written"
+            );
+        }
+    }
+}

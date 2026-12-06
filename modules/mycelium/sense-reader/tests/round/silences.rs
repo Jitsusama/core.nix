@@ -193,6 +193,31 @@ fn only_a_node_mycelium_says_gave_no_answer_may_be_starting() {
 }
 
 #[test]
+fn the_words_of_no_answer_count_only_after_the_socket_and_from_a_plain_failure() {
+    for other in [
+        // Said of the node at its socket, but further on than where
+        // mycelium says a node gave none: of something else.
+        "1 mycelium: the node at /run/work.sock refused it: its store hung up again",
+        "1 mycelium: the node at /run/work.sock answered that it didn't answer within 4s",
+        // As mycelium says a node gave none, but not ending as it
+        // ends then, on 1: a mycelium that ends otherwise met
+        // something else, whatever it had written.
+        "64 mycelium: no node answers at /run/work.sock: refused",
+        "70 mycelium: the node at /run/work.sock didn't answer within 4s",
+    ] {
+        let machine = told_every(60);
+        fs::write(machine.at("fails-wants-work"), other).expect("how mycelium fails");
+        let (outcome, notes) = machine.round(&["home", "work"], 1000);
+        assert_eq!(
+            (outcome.short().as_deref(), outcome.starting),
+            (SHORT, names(&[])),
+            "{other}: only mycelium's plain failure, saying straight after the socket \
+             that its node gave no answer, is a node that may be starting: {notes}"
+        );
+    }
+}
+
+#[test]
 fn a_mycelium_stopped_at_its_time_is_no_node_starting_whatever_it_said() {
     let mut machine = told_every(60);
     let said = "mycelium: no node answers at /run/work.sock: refused";
