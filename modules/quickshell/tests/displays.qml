@@ -298,17 +298,41 @@ ShellRoot {
         }
     }
 
+    // A source with a binding on the steps held below it, asked as a
+    // binding asks them, beside one on the launcher's open and one on
+    // `wanted`.
+    Component {
+        id: heldBelow
+
+        Launcher.Provider {
+            readonly property bool direct: launcher?.open === true
+            readonly property var worked: ({ times: 0 })
+            readonly property string keys: {
+                worked.times += 1;
+                return heldKeysHere().join(" ");
+            }
+            readonly property bool rows: wanted
+        }
+    }
+
     // A launcher that wants a source's rows only while it's open, as the
     // launcher's own `wants` reads its `open`, and whose own handler, run
     // before any source hears, moves its row as it opens and as it shuts,
-    // as the launcher's moves what it holds.
+    // as the launcher's moves what it holds, and the steps it holds as it
+    // shuts, once given some to leave.
     QtObject {
         id: openWants
 
         property bool open: false
         property string row: "other"
+        property var held: []
+        property var leaves: null
 
-        onOpenChanged: row = open ? "first" : "other"
+        onOpenChanged: {
+            row = open ? "first" : "other";
+            if (!open && leaves !== null)
+                held = leaves;
+        }
 
         function wants(source) {
             return open;
@@ -607,6 +631,48 @@ ShellRoot {
             said.join(", ") === "direct true, drawn first, wanted true, drawn none, "
                 + "direct false, wanted false" && opening === 2,
             `${said.join(", ")}; worked out ${opening} times opening`);
+        // The steps held below a source, asked by a binding, are heard
+        // inside the source's own turn, opening and shutting: after its
+        // following was stamped and before the turn ended, which a function
+        // connected after the source's own hears. Asked through heldKeys,
+        // which reads the launcher's own open, they were told in the
+        // launcher's turn, before the source's began, with no source named.
+        // The order among bindings is the same either way, so it shows
+        // nothing. And where the launcher's own handler moves the steps as
+        // it shuts, the binding says none at once, before its source's turn,
+        // and never the steps moved to, as it would reading `launcherOpen`
+        // alone, which still said open then.
+        const heard = [];
+        const stepped = heldBelow.createObject(root, { settings: { name: "below" },
+            launcher: openWants });
+        openWants.held = [{ row: { from: stepped, key: "own" } },
+            { row: { from: stepped, key: "a day" } }];
+        const shutKeys = stepped.keys;
+        stepped.keysChanged.connect(() => heard.push(`keys "${stepped.keys}"`
+            + (stepped.launcherTurn.from < 0 ? " before the turn" : "")));
+        stepped.launcherOpenChanged.connect(() => heard.push("turned"));
+        stepped.launcherTurn.from = -1;
+        const keysShut = stepped.worked.times;
+        openWants.open = true;
+        const keysOpening = stepped.worked.times - keysShut;
+        stepped.launcherTurn.from = -1;
+        openWants.open = false;
+        const keysShutting = stepped.worked.times - keysShut - keysOpening;
+        openWants.leaves = [{ row: { from: stepped, key: "own" } },
+            { row: { from: stepped, key: "left to" } }];
+        stepped.launcherTurn.from = -1;
+        openWants.open = true;
+        stepped.launcherTurn.from = -1;
+        openWants.open = false;
+        stepped.destroy();
+        openWants.held = [];
+        openWants.leaves = null;
+        Expect.expect("a binding asking the steps held below it hears them in its source's turn",
+            shutKeys === "" && heard.join(", ") === 'keys "a day", turned, keys "", turned, '
+                + 'keys "a day", turned, keys "" before the turn, turned'
+                && keysOpening === 1 && keysShutting === 1,
+            `shut "${shutKeys}"; ${heard.join(", ")}; worked out ${keysOpening} times `
+                + `opening, ${keysShutting} shutting`);
         displays.felt("unheard", () => 1);
         theLauncher.open = true;
         const unheard = displays.launcherOpen;
