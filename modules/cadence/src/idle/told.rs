@@ -395,7 +395,8 @@ impl Told {
             .filter(|session| !seen.contains(session.as_str()))
             .cloned()
             .collect();
-        let none_read = sessions.is_empty();
+        // REDMUT: a tick that reads none counts each unread
+        let none_read = false;
         let kept = unseen.len();
         let mut gone = BTreeMap::new();
         let (mut unread, mut missed) = (BTreeMap::new(), BTreeMap::new());
