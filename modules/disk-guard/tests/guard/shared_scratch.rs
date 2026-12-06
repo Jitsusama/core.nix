@@ -339,13 +339,22 @@ fn a_survey_says_a_ledger_again_only_once_it_was_seen_mended() {
 }
 
 // A ledger another machine rewrites at a new length is met in the same
-// words, so where in its text the fault now lies doesn't say it again.
+// words, so where in its text the fault now lies doesn't say it again,
+// while the line a person reads says where its reader stopped, on
+// whichever line of the text that is.
 #[test]
 fn a_ledger_torn_at_another_length_is_noted_in_the_same_words() {
     let home = Home::new();
     let (short, long) = ("QEST-20200101-PLACES", "QEST-20200101-PLACEL");
     let padded = format!(r#"{{"other":"{}"}}"#, "z".repeat(50));
-    for (quest, text) in [(short, r#"{"other":1}"#), (long, padded.as_str())] {
+    let below = "QEST-20200101-PLACE2";
+    let torn = "{\n\"files\":{},\"scratch\":[\"sta";
+    let texts = [
+        (short, r#"{"other":1}"#),
+        (long, padded.as_str()),
+        (below, torn),
+    ];
+    for (quest, text) in texts {
         home.quest(quest, "active", &["lab"]);
         home.ledger(quest, text);
     }
@@ -366,10 +375,19 @@ fn a_ledger_torn_at_another_length_is_noted_in_the_same_words() {
         notes.noted.get(&ledger).map(|note| note.place.clone())
     };
     let (short_place, long_place) = (where_in(short), where_in(long));
-    let at = short_place.as_deref().unwrap_or_default();
-    let says = at.starts_with("; it went wrong at line 1 column ");
-    assert!(says, "where it went wrong wasn't said apart: {notes:?}");
     assert_ne!(short_place, long_place, "both said one place: {notes:?}");
+    let ledger = home.ledgers.join(format!("{short}.json"));
+    let line = notes.noted.get(&ledger).map(|note| note.said_of(&ledger));
+    let said = format!(
+        "disk-guard: {} can't be read (missing field `files`), so all its \
+         quest left is kept until it can; its reader stopped at line 1 \
+         column 11",
+        ledger.display()
+    );
+    assert_eq!(line, Some(said), "the line said wasn't whole");
+    let stopped = "; its reader stopped at line 2 column 26";
+    let at = where_in(below);
+    assert_eq!(at.as_deref(), Some(stopped), "a fault below line 1");
 }
 
 // A reason is cut only where that shortens it, so one no longer than both
@@ -439,7 +457,7 @@ fn a_ledger_note_is_said_once_until_it_is_mended() {
     assert!(twice.is_empty(), "a note was said twice");
     let mut moved = survey(&torn, &[]);
     for note in moved.noted.values_mut() {
-        note.place = "; it went wrong at line 9 column 9".to_owned();
+        note.place = "; its reader stopped at line 9 column 9".to_owned();
     }
     let moved = moved.anew(&mut said);
     assert!(moved.is_empty(), "a note at a new place was said again");

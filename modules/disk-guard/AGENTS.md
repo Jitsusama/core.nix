@@ -199,12 +199,16 @@ or launchd, and [`home.nix`][2] the account's.
   folder other than by its bare name keeps every folder. The guard's log
   (the system journal, or a Mac's log file, not `disk-guard journal`)
   says which ledger and why, a reason past 203 characters cut in the
-  middle, and where in the ledger it went wrong, as it does of a folder
-  of ledgers not there: once each start, and again only once a survey
-  reads that ledger whole or finds it gone, then meets it unreadable
-  again, or meets it in other words. Where it went wrong moves with a
-  ledger's length, so that alone isn't other words. A realm the
-  machine leaves is no longer read, though its ledgers stay on the disk.
+  middle, and where in the ledger its reader stopped, as it does of a
+  folder of ledgers not there: once each start, and again only once a
+  survey reads that ledger whole or finds it gone, then meets it
+  unreadable again, or meets it in other words. The place is a line and
+  the bytes into it, so on a ledger of one line what `head -c` takes,
+  and for a missing `files` it's the object's end. It moves with a
+  ledger's length, so that alone isn't other words, and is as of the
+  line's time: a ledger written since may hold the fault elsewhere, and
+  a restart says each afresh. A realm the machine leaves is no longer
+  read, though its ledgers stay on the disk.
   Mycelium never shares `tmp/`, and leaves out a `target`, a
   `node_modules` or a hidden folder at any depth by name; the
   cargo source also takes a build folder of another name, by its
