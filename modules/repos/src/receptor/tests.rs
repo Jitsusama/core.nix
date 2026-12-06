@@ -37,6 +37,7 @@ fn change(title: &str, updated_at: u64, asked_of: &[&str]) -> Change {
         review: Review::Waiting,
         github: None,
         review_asked_of: asked_of.iter().copied().map(str::to_owned).collect(),
+        author_is_person: true,
         asks_your_review: false,
     }
 }
@@ -444,6 +445,28 @@ fn who_wrote_a_change_follows_it_only_where_it_is_a_persons_login() {
 }
 
 #[test]
+fn a_login_github_doesnt_say_is_a_persons_goes_unsaid() {
+    // An App's slug, a mannequin's and an organisation's login can have
+    // a person's shape, so the shape alone doesn't say whose it is.
+    let apps = Change {
+        author_is_person: false,
+        ..written_by(Some("osprey"), change("asking", NOW - 60, &["jsama"]))
+    };
+    let seen = seen(
+        &[(
+            "github:kestrel-co/tool",
+            vec![numbered("kestrel-co/tool", 12, apps)],
+        )],
+        &[],
+    );
+    assert_eq!(
+        asked(&seen, &Owners::of(DECLARED, "work"), &login()),
+        ["kestrel-co/tool#12"],
+        "a login GitHub didn't say is a person's was said as who wrote the change"
+    );
+}
+
+#[test]
 fn a_change_two_clones_read_is_named_once_by_its_newest_copys_author() {
     let copy = |author, updated_at| {
         numbered(
@@ -454,8 +477,10 @@ fn a_change_two_clones_read_is_named_once_by_its_newest_copys_author() {
     };
     let seen = seen(
         &[
-            ("github:kestrel-co/tool", vec![copy("heron", NOW - 120)]),
-            ("github:Kestrel-Co/tool", vec![copy("osprey", NOW - 60)]),
+            // The older copy is the first read, by its key, so only
+            // the newest being kept names osprey.
+            ("github:Kestrel-Co/tool", vec![copy("heron", NOW - 120)]),
+            ("github:kestrel-co/tool", vec![copy("osprey", NOW - 60)]),
         ],
         &[],
     );
