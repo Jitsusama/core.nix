@@ -3887,6 +3887,12 @@ mod tests {
             (gone, nobody(0), Some(held), NAMES_NO_PROCESS),
             (gone, nobody(-1), Some(held), NAMES_NO_PROCESS),
             (gone, nobody(0), Some(other), NAMES_ANOTHER_WAKE),
+            // Said below none: the park's own wake still speaks first,
+            // and its writer last (round 000042).
+            (gone, json!({}), None, NAMES_NO_WAKE),
+            (gone, json!({"wake": ""}), Some(held), NAMES_NO_WAKE),
+            (parent, json!({"wake": held}), None, SAID_BELOW_NONE),
+            (gone, nobody(0), None, SAID_BELOW_NONE),
         ] {
             parked_at(&file, writer, &park);
             let refused = woken(wake);
@@ -3932,6 +3938,33 @@ mod tests {
                 "over one held, {park}: {refused}"
             );
         }
+        an_earlier_boots_park_bars_none_in_either();
+    }
+
+    /// Council 000058 (F11): a park of an earlier boot stands for
+    /// none, in the folders and in the fake, so it bars no presence
+    /// said of its session, below another hold or below none. A
+    /// machine that names no boot takes every park as this boot's,
+    /// so there is none to lay.
+    fn an_earlier_boots_park_bars_none_in_either() {
+        if boot_id().is_none() {
+            eprintln!("skipped: this machine names no boot");
+            return;
+        }
+        let owner = json!({"pid": 0x3fff_fff0, "bootId": "an-earlier-boot"});
+        for wake in [Some("/held/b.wake"), None] {
+            let said = json!({"session": "s-p", "wake": wake});
+            let (dir, folders) = store();
+            let file = dir.path().join("mesh/presence/s-p.json");
+            let before = json!({"wake": "/held/a.wake", "owner": owner});
+            parked_at(&file, 0x3fff_fff0, &before);
+            let put = folders.put_own_presence("s-p", &said);
+            assert!(put.is_ok(), "the folders, said below {wake:?}: {put:?}");
+            let fake = crate::store::memory::Memory::default();
+            fake.start_here("s-p", fake_park(&json!({"owner": owner})), false);
+            let put = fake.put_own_presence("s-p", &said);
+            assert!(put.is_ok(), "the fake, said below {wake:?}: {put:?}");
+        }
     }
 
     /// A park of `s-p` in the fake, naming process 1 and the wake
@@ -3976,6 +4009,10 @@ mod tests {
             (false, nobody(0), Some(held), NAMES_NO_PROCESS),
             (false, nobody(-1), Some(held), NAMES_NO_PROCESS),
             (false, nobody(0), Some(other), NAMES_ANOTHER_WAKE),
+            (false, json!({"wake": null}), None, NAMES_NO_WAKE),
+            (false, json!({"wake": ""}), Some(held), NAMES_NO_WAKE),
+            (true, json!({}), None, SAID_BELOW_NONE),
+            (false, nobody(0), None, SAID_BELOW_NONE),
         ] {
             fake.start_here("s-p", fake_park(&more), lives);
             let refused = fake_refuses(&fake, wake);
@@ -4003,22 +4040,36 @@ mod tests {
             }
         }
         // A writer that lives no more and hasn't ended: one unreaped,
-        // or one this account may not signal. It is that writer's
-        // alone: once it ends the park gives way, as one laid afresh
-        // by a writer that ended does.
+        // or one this account may not signal. It is asked after both
+        // wakes, by its number as the folders ask the machine: once
+        // it ends the park gives way, as does one another process
+        // laid, and one the same process laid again stands.
         for reaped in [true, false] {
             let ending = Memory::default();
             ending.start_here("s-p", fake_park(&json!({})), false);
             ending.leave_writer_ending("s-p");
             let unreaped = fake_refuses(&ending, Some(held));
             assert!(unreaped.ends_with(WRITER_NOT_ENDED), "{unreaped}");
+            let below = fake_refuses(&ending, Some(other));
+            assert!(below.ends_with(NAMES_ANOTHER_WAKE), "{below}");
             if reaped {
                 ending.let_writer_end("s-p");
             } else {
                 ending.start_here("s-p", fake_park(&json!({})), false);
+                let again = fake_refuses(&ending, Some(held));
+                assert!(again.ends_with(WRITER_NOT_ENDED), "{again}");
+                let another = json!({"owner": {"pid": 2}});
+                ending.start_here("s-p", fake_park(&another), false);
             }
             let said = json!({"session": "s-p", "wake": held});
             (ending.put_own_presence("s-p", &said)).expect("its writer ended");
+        }
+        // An owner the folders couldn't read is no presence to them,
+        // so nothing of it stands, whatever wake is said.
+        for unread in [json!({}), json!({"pid": "7"}), json!({"pid": 1_i64 << 31})] {
+            fake.start_here("s-p", fake_park(&json!({"owner": unread})), true);
+            let said = json!({"session": "s-p", "wake": other});
+            (fake.put_own_presence("s-p", &said)).expect("nothing read stands");
         }
         the_fake_started_again_keeps_what_another_wrote();
     }
@@ -4063,6 +4114,21 @@ mod tests {
                 "over one held, {more}: {refused}"
             );
         }
+        // A writer still ending speaks before a park laid over one held.
+        let over = holding();
+        over.start_here("s-p", fake_park(&json!({})), false);
+        over.leave_writer_ending("s-p");
+        let refused = fake_refuses(&over, Some(held));
+        assert!(refused.ends_with(WRITER_NOT_ENDED), "ending: {refused}");
+        // Which processes were said ended is forgotten with the node
+        // that heard it, as each opening of the folders starts with none.
+        let heard = holding();
+        let living = json!({"state": "idle", "owner": {"pid": 7}});
+        heard.start_here("s-p", fake_park(&living), true);
+        heard.ended(7);
+        heard.start_node_again();
+        let refused = fake_refuses(&heard, Some(held));
+        assert!(refused.ends_with("holds"), "said ended once: {refused}");
         for (lives, more, clause) in [
             (true, json!({}), WRITER_NOT_ENDED),
             (true, json!({"state": "idle"}), "holds"),
@@ -4085,6 +4151,8 @@ mod tests {
         let read = (far.presences().into_iter()).find(|one| one.session == "s-p");
         let read = read.map(|one| (one.lives, one.elsewhere));
         assert_eq!(read, Some((true, Some("tern".to_owned()))), "tern's still");
+        let refused = fake_refuses(&far, Some(held));
+        assert!(refused.ends_with("holds"), "and no node's own: {refused}");
     }
 
     // On a machine whose sessions run fenced, a session's harness writes

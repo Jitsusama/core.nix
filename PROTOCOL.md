@@ -1237,14 +1237,16 @@ The lines are:
    worker that says it links none, as one too old to say, is judged
    as any machine's line is, and so is a line due after the worker
    said it links that machine no longer. Every dialled
-   machine tells nothing of a line bound past its own store, each
-   room among them; the node that dialled it, whose end of the link
-   is its own, tells of one that ends there.
+   machine tells nothing of a line bound past its own store that
+   its end of the link said nothing of (below), each room among
+   them; the node that dialled it, whose end of the link is its
+   own, tells of one that ends there.
 
    A link that drops leaves its far machine's sessions reading out
    of reach, so the presences alone don't say a link apart from the
    node ever stood. Such a link writes the time to `.apart`, beside
-   the claims, as it begins, each minute and as it leaves, and a
+   the claims, as it begins, each minute while its node takes no
+   word of it (below) and as it leaves, and a
    node tells nobody of a line bound past its store that was sent
    since two minutes before that mark. Nor does it tell of a line
    that is due while the presences read short, or of one the far end
@@ -1267,6 +1269,60 @@ The lines are:
    links after. The sender
    of one that waits past the minute on what an end declares is
    told too, though it may yet go.
+
+   The end of a link that runs apart from its node says to it how
+   each line fared there, on the node's socket and apart from the
+   link's other work: `{"Fared": {"machine", "lines": [[id,
+   fare]]}}`, where `machine` is the link's far end and `fare` is
+   `"sent"`, `"there"` for a line the far end holds already, or
+   `"held"` for one the end held back, as one nobody there answers
+   to. It says a word as it begins and each minute, naming no line
+   where none moved, and one with what is new as soon as the last
+   is answered, 512 lines a word; a line it still holds back is
+   named again every 30 seconds at most, and one whose id says it
+   was sent over ten minutes ago is left out, as a catch-up's are.
+   The link never waits on its node: one word is out at a time, its
+   answer is waited on five seconds, and what moves meanwhile goes
+   in the next, of 4,096 lines at most, the oldest dropped. A word
+   the node doesn't take is lost, but for what it said was sent or
+   there, which the next says again, and the next goes ten seconds
+   on. The node answers `"Noted"` only to a process that may speak
+   as a link's end at all, as one that relays a start must, which
+   no session's or fenced one is, and that holds its claim on
+   `machine` as it asks, open and locked whole, where the kernel
+   names the claim's own file in the lock it says is held: both as
+   the kernel says of the process at the socket's other end, and
+   nothing in the word does. Any other is refused, and the node's
+   log says so once an hour at most. It notes a line sent or there
+   as a link of its own would, and takes the link as its own for a
+   line that end said it held back within two minutes, while the
+   process that said so holds the claim still and started when it
+   had: so the sender of a line the end held back is told as above,
+   by what else the node knows. An end that sends a line it said it
+   held back, or hears its far end holds it, writes `.apart` before
+   that frame goes and until its node takes a word that says so,
+   and the node counts no word of a line held back from before the
+   time `.apart` holds: so the word that it was sent, come late,
+   has no sender told that no link sent it. One ordering is left
+   open: a word that the line was held back, still on its way as
+   the line goes, is taken after that time and counts until the
+   word that it was sent is taken, a round trip where the node is
+   quick and some fifteen seconds where it is slow. The end writes
+   `.apart` so for three minutes too where a bound made it drop
+   such a word. Nothing is read from what an end
+   didn't say: a line it named in no word is told of to nobody
+   while that end said anything since two minutes before the line
+   was sent, as under `.apart`, and a word that comes once a line
+   was judged changes nothing told. While its node takes its word
+   the end writes `.apart` no more, and puts back the time it found
+   there where no other link wrote since; it writes it again at
+   once when a word isn't taken, as by a node from before this,
+   which answers `not a request`, and always as it leaves, since
+   its last word may not be heard. Its standard error says once
+   each way its node took no word, and once that it takes them
+   again. The node keeps the words of 64 such ends, of 4,096 lines
+   each, and takes 1,024 lines of a word; an end past those is
+   refused, and a line past them is judged as one no word named.
 4. `{"Presence": {"session", "body", "leases", "held", "started_by"}}`:
    a living session of the sending end's machine, or one parked as the
    Have counts it. It goes again at once when its leases, its `held`
@@ -3184,7 +3240,25 @@ Three seams shape a link:
   Either way, the far `mycelium link` looks each minute at
   the `mycelium` its search path names, and once that is another build
   than the one it runs, as after its machine's configuration changes,
-  it ends, so its dialler starts the new one. A
+  it ends, so its dialler starts the new one. What a search path
+  names may be a program that starts another build, as a room's
+  starts the one its node took once that take has proved itself: read
+  alone, such a path names another build than any end there runs, and
+  each end would end a minute in, each time it was dialled. So before
+  it ends, the end asks that program which build an end started now
+  would run as, `mycelium ssh --runs`, which prints the path of the
+  build it is and does nothing else, and it stands for as long as the
+  answer is the build it runs. It asks at each look where its path
+  names another build, and at none where it names its own, giving the
+  program its search path, home, user, login name and shell and
+  nothing else of its environment, and ten seconds at most, reading
+  no more of its answer than a path is long. Where the program says
+  another build, or says nothing, as a build from before the word
+  does, the end ends as it did before the word, its log saying where
+  it wasn't told. An end whose search path names its own build's
+  folder first, however that build came to be started, sees none
+  installed after it and asks nothing, as before the word: what a
+  machine starts its ends with is what lets them follow a take. A
   refused link isn't dialled again until its record in the node's
   `refused/` folder is removed, which the node's log names, so no
   retry of ours shows the other machine a failed login. A node given
@@ -6078,7 +6152,28 @@ so placement lets it take the work. Rooms and workers alike are ranked
 as placement ranks machines: by how each stands, and of those heard, one
 kept lively after one that isn't; then one not `cordoned`, which is
 being emptied, then the most headroom, then by name. That order is among
-the machines one step weighs, and the steps keep theirs. Any machine
+the machines one step weighs, and the steps keep theirs: the best of
+the person's ground in the cloud, a room or a machine of theirs there,
+takes a session before any of their other machines while it is heard,
+not saturated and within its limits, kept lively or not. Where it is
+unheard, saturated or over, the one of their other machines placement
+chooses goes before it only where that one stands better, heard and
+within its limits before over, over before saturated and saturated
+before unheard, whatever else either says, and the reason says how
+the cloud ground stands. A cordon alone reaches across the steps
+besides, and only so far: where that best cloud ground is heard, not
+saturated,
+within its limits and `cordoned`, those of the person's other
+machines that carry no taint they would rather not take work for,
+`cordoned` among them, are placed for the session first, and the one
+placement chooses of them goes before the cloud ground where it is
+heard, not saturated, within its limits and not kept lively, and
+the reason says the cloud ground was passed over as it is cordoned,
+so being emptied. Where none stands so, the cordoned ground still
+takes the session: a cordon sends none to a machine kept lively, on
+its battery or standing worse. Only the best
+cloud ground is asked of, so one kept lively that a cordoned one
+ranks before isn't weighed against theirs. Any machine
 that takes a session while `cordoned`, one of the person's own too, is
 said to take it though it is being emptied, unless it is unheard,
 saturated or over, which is said in its place. A worker takes no strict
@@ -6395,6 +6490,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `"Machines"` | `{"Machines": [machine]}`, this machine first, then each other |
 | `"Builders"` | `{"Builders": [builder]}`, the builders it sends Nix builds to |
 | `{"StartedBy": [held]}` | `{"StartedBy": {held: address}}`, the starter its book names for each held id here, the rest left out |
+| `{"Fared": {"machine", "lines": [[id, fare]]}}` | `"Noted"`: how lines fared on its link with `machine`, said by an end that runs apart from the node, and refused from a process that doesn't hold that machine's claim (A Link) |
 | `"Offers"` | `{"Offers": {"offers", "unanswered"}}`, asked of each provider now |
 | `{"Place": work}` | `{"Placement": placement}`, where the work goes |
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
@@ -8334,13 +8430,20 @@ after all. Only
 the reading node's placements bend: it never gives the taint to its
 own machine, so it cordons none where the file names that, and a
 start asked of the cordoned machine's own node still lands there. A
-carry easing sessions off a machine picks where they go by its own
-ranking, where the taint weighs as any `prefer_not` does and isn't
-ordered ahead of headroom. A
+carry easing sessions off a machine ranks where they go as placement
+does, one `cordoned` after each standing as well that isn't, and
+passes cordoned cloud ground over for one of the person's other
+machines, as easing's own words have it. A
 cordon is advice to placement and no guard: it holds nothing against
 a machine that misreports its kit, reach or room, and whoever may
 write the file as the node's user may turn new work from any one
-machine while others fit. A node older than the flag refuses to start
+machine while others fit, as a machine saying `cordoned` of itself
+turns it from itself. Where the machine so cordoned is the best of
+the person's ground in the cloud, either also turns a session eased
+off a hot machine onto one of the person's other machines, one heard,
+not saturated, within its limits, not kept lively and carrying no
+taint it would rather not take work for. A node older than the flag
+refuses to start
 with it.
 
 The node holds its own makes to a budget it reads from a plain JSON
@@ -10580,9 +10683,79 @@ they did until it says its own; another session presenting there ends
 them, whether or not its own presence is then taken; and the hold's
 end or its park, which the node looks for as what it holds changes
 and each minute, lets them go, though a look that can't read what is
-held ends nothing. No timer does. A process below
+held ends nothing. No timer does. A park lets go only what says
+nothing of it: where the session's last presence said `state:
+"parked"` and no `ended`, the node keeps that presence while the hold
+stays parked, so the session reads as parked here, there to be woken,
+rather than as ended. Its leases go, since nothing of it runs. Where
+the node's reading of the presences holds none of the session and
+didn't read every file there was, it says nothing of the session's
+last word: the presence stands as it is, its leases with it, for the
+next look to judge. The
+program the hold wakes, presenting that session, takes the presence
+over as it stands; another session presenting there, the hold's end,
+or an end asked of it, whose mark names no program while it is
+parked, lets it go. The node writes which session it keeps so beside
+the hold, as `<id>.kept` in its own folder of holds: a plain file of
+its own account's alone, so written through no link and waited on in
+no pipe's place. One that names the session already, read as a plain
+file and through no link, is left; whatever else stood there is taken
+away first, never written through, and the mark made anew. Where that
+can't be taken away, as a folder that holds something, or the mark
+can't be made after, the presence is not kept, going as its hold
+parks, and the log says why. It
+takes the mark away once the presence the woken program says is kept,
+or that program's hold of the session ends, or the presence is let
+go: a node started after it
+says each presence so marked again as its own, where it still says
+parked, names that hold's wake and was written in this boot, and
+holds it the same way. It does
+so by the mark alone: a park that names the hold's wake with no mark
+beside the hold is none the node kept, and no node takes it up, as
+one a node that ended before marking it left. The program its hold
+wakes is that session still: a park of the very session it presents,
+written in this boot, its writer ended, is judged by the store's
+rule of when a park gives way to a presence said from below the hold
+it names, below, and is refused in that rule's words otherwise,
+where a park of another session or machine holds its names as
+before. Nothing but that program's presence, or the machine starting
+again, lets such a park go. A machine started again has lost its
+holds and their marks with its runtime folder, and kept the
+presences: a park written in an earlier boot has no hold left to
+wake it, so it is no park. It holds no name against another session,
+and whichever worker presents its session next, below any hold or
+none, is that session, as with one that ended. Where a mark outlived
+the machine's start, as where the folder of holds is no runtime
+folder, the node takes that mark away and says no such park again.
+A node of a build before this one refuses a park whose owner runs
+no more while its file stands, to its own session and to every
+session that lists its address, whatever boot wrote it and whether
+a mark names it. So before a room is rolled back to one, its node
+is stopped and each such park is removed by what its own file says,
+not by the marks, which a restart loses and a held program of the
+node's account could have laid: each plain file of the presence
+folder, through no link, that names no `machine`, says `state`
+`parked` and a `wake` in the folder of holds, and names an `owner`
+that is of another boot than this one, or whose process, by its
+number and when it began, is the stopped node's or has ended, as
+below. A file that names a `machine` is another machine's session
+and one that names no `owner` is no node's park: both are left. The
+step is a room's, where a fence passes a session no wake to name, so
+every park that names one there is a node's. On a machine that also
+holds a program that writes its own presence, that program's park
+reads the same and an older build wakes it as it always did, so
+there only the parks the `.kept` files name are removed so, before
+the marks are. The `.kept` files are removed after, since an
+older build leaves them for the next that reads them.
+While the node that kept one is still ending, the mark waits for the
+next look or presence, as does one whose presence a reading may have
+left unread; where the store refuses the presence for good as
+another's, or it says no park for that hold, or a reading of every
+presence file there was holds none of it, the mark is taken away. A
+process below
 another hold, or below none, neither ends what stands nor may be that
-session, and a watch of a session that only stands is refused. One
+session while its park is this boot's, and a watch of a session that
+only stands is refused. One
 that closes while another connection from its hold still holds a
 session is let go, since a program a session starts by hand is none
 its hold starts again; the node can't tell which of the two is the
@@ -10603,7 +10776,11 @@ doesn't tell when a process began, as on a Mac, the number is taken
 at its word. The node's log says that a presence stands, and that
 one which stood is let go as another session presents, each once a
 minute at most, whatever the sessions, and counts the rest; one let
-go as its hold ends or parks is said each time.
+go as its hold ends or parks is said each time, as is one kept for a
+parked hold, once as it is kept and once as a node takes it up. One a
+node can't take up yet is said once a minute at most, with the clause
+it was refused by; one whose mark is taken away is said once, and so
+is what stood in a mark's place as it is taken away for the mark.
 Until the node lets it go the session is read as it wrote it, whatever file
 stands over the presence, and is no other machine's to take, whether
 a file of it reads or not. Only the node's own process knows what it
@@ -10615,10 +10792,12 @@ they stand. A parked one of this machine's gives way all the same,
 where the node holds no presence of the session and the process
 that wrote the park has ended, to a presence said from below the
 hold it names as its `wake`, and the node's log says so. That is
-the rule its store keeps, and no ask reaches it yet: a first
-presence of a session a parked one answers to is refused before
-the store is asked (below), until a node keeps the presence of a
-hold that parked. An empty `wake` is none, and wakes are compared
+the rule its store keeps, and a worker's first presence of that very
+session reaches it: the park of the session it presents, written
+here by a process that lives no more, is no bar to it before the
+store is asked (below), so this rule alone says whether one of this
+boot gives way; one of an earlier boot stands as no park, and gives
+way to any. An empty `wake` is none, and wakes are compared
 as written. The writer
 has ended once the machine says no process has its number, or that
 the one that has it began at another time; one that has exited and
@@ -10647,7 +10826,9 @@ numbers it, which is none the node sees. Read in between, the session
 was ended, and told so to the realm. It
 refuses a session, or any address,
 that a session living or parked here or elsewhere answers to, and a
-session another connection holds. Later lines on it are another
+session another connection holds; the park of the very session it
+presents, of this machine's and of no living process, is the store's
+to judge, as above. Later lines on it are another
 `Presence`, when it changes, or `{"Send": {"message": {...}}}`, the
 message as the harness writes its file, each answered in turn, or
 `{"End": {"held"}}`, an end of the hold the session runs in. The
