@@ -175,12 +175,25 @@ fn open_file(root: &Path) -> PathBuf {
 /// told: a change apart that waits behind the run reads otherwise as
 /// one that shares a file.
 pub(super) fn run_begins(root: &Path, began: u64) {
-    if let Err(why) = crate::whole::write(&open_file(root), &format!("{began}\n")) {
-        say!(
-            "merge-net: the train couldn't say that a change may merge beside its run \
-             ({why}), so every change boards it"
-        );
+    for line in begins(root, began) {
+        say!("merge-net: {line}");
     }
+}
+
+/// A stand-in for the red: as `run_begins`, giving what the train's
+/// log is told, which is nothing yet of a rider's file that can't
+/// be read.
+fn begins(root: &Path, began: u64) -> Vec<String> {
+    crate::whole::write(&open_file(root), &format!("{began}\n"))
+        .err()
+        .map(|why| {
+            format!(
+                "the train couldn't say that a change may merge beside its run ({why}), so \
+                 every change boards it"
+            )
+        })
+        .into_iter()
+        .collect()
 }
 
 /// Say that no change merges beside the train under `root`, as its
