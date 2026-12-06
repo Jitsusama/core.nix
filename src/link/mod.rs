@@ -32362,10 +32362,20 @@ mod tests {
             moved.is_empty(),
             "wren's link stands, so its leaving waits: {moved:?}"
         );
+        // What skiff's own session starting brings is let by, a pass
+        // for who started it among it: no change in presence tells of
+        // the drop, so only a look is left to find it.
+        tokio::time::sleep(5 * LOOK_EVERY).await;
         let began = tokio::time::Instant::now();
         store.mark_ended("wren", now()).expect("the drop marked");
-        heard_until(&mut lines, |frame| links_said(frame) == Some(Vec::new())).await;
+        let heard = heard_until(&mut lines, |frame| links_said(frame) == Some(Vec::new())).await;
 
+        let said: Vec<_> = heard.iter().filter_map(links_said).collect();
+        assert_eq!(
+            said,
+            [Vec::<String>::new()],
+            "skiff said no machine it links moved until wren's link dropped"
+        );
         let took = began.elapsed();
         assert!(
             took < 2 * LOOK_EVERY,
