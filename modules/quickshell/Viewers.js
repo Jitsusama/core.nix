@@ -231,23 +231,76 @@ function controlCharacter(c) {
     return code < 0x20 || (code >= 0x7f && code < 0xa0);
 }
 
+// Words from outside quoted for a journal line, with no character left
+// whole that a terminal or a reader could take for more than a letter:
+// JSON escapes the controls under a space, and here DEL and the C1
+// controls (as controlCharacter counts them), the Unicode line ends and
+// the marks that turn text's direction are escaped too.
+function quoted(words) {
+    return JSON.stringify(words).replace(
+        /[\u007f-\u009f\u2028\u2029\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu,
+        mark => `\\u${mark.charCodeAt(0).toString(16).padStart(4, "0")}`,
+    );
+}
+
 // Words from outside said in a journal line, a hand-over's folder or
 // quest among them, quoted so no line end in them starts a line of its
-// own: JSON escapes every control character under a space, and the
-// Unicode line ends it leaves whole are escaped here. Past `shown`
-// characters, the head and the tail are kept around "...", cut before
-// quoting so no escape is cut in two, and a folder keeps the end that
-// names it.
+// own (quoted). Past `shown` characters, the head and the tail are kept,
+// each quoted, with "..." between them outside the quotes, so the cut
+// isn't read as part of the words, no escape or character is cut in
+// two, and a folder keeps the end that names it. Words that are no text,
+// a hand-over's list or object where a name belongs, are said as their
+// JSON, which keeps their shape and never calls their own toString, as
+// String() would and throw on one that's no function.
 function wordsSaid(words, shown) {
-    const chars = Array.from(String(words));
+    const text = typeof words === "string" ? words : shapeSaid(words);
+    // Each character whole, a surrogate pair as one: Qt's engine splits a
+    // string by UTF-16 unit in Array.from, and in a regular expression
+    // marked u, so a cut there could halve one; this pairs them either way.
+    const chars = text.match(/[\ud800-\udbff][\udc00-\udfff]|[\s\S]/gu) ?? [];
+    if (chars.length <= shown) {
+        return quoted(chars.join(""));
+    }
     const head = Math.floor(shown / 4);
     const tail = chars.slice(chars.length - (shown - head - 3)).join("");
-    const kept =
-        chars.length <= shown ? chars.join("") : `${chars.slice(0, head).join("")}...${tail}`;
-    return JSON.stringify(kept).replace(
-        /[\u2028\u2029\u0085]/gu,
-        end => `\\u${end.charCodeAt(0).toString(16).padStart(4, "0")}`,
+    return `${quoted(chars.slice(0, head).join(""))}...${quoted(tail)}`;
+}
+
+// A value that is no text, as JSON, or its kind where JSON can't say it.
+function shapeSaid(value) {
+    try {
+        return JSON.stringify(value) ?? `${typeof value}`;
+    } catch (error) {
+        return `${typeof value} with no JSON (${error.name})`;
+    }
+}
+
+// What of a session's record's `env` it's started with again (Sessions's
+// startedWith): each name in `passed` whose value is a plain word, as
+// NAME=value, and the journal line saying what was left out, or "" when
+// nothing was. The names left out come from the record as the harness
+// wrote it, so the line says them quoted (wordsSaid), cut at `shown`.
+const PLAIN_VALUE = /^[A-Za-z0-9._-]+$/u;
+function startedAgain(id, given, passed, shown) {
+    if (given === undefined || given === null) {
+        return { kept: [], said: "" };
+    }
+    const names =
+        typeof given === "object" && !Array.isArray(given) ? Object.keys(given) : [String(given)];
+    const kept = passed.filter(
+        name =>
+            names.includes(name) &&
+            typeof given[name] === "string" &&
+            PLAIN_VALUE.test(given[name]),
     );
+    const left = names.filter(name => !kept.includes(name));
+    const said =
+        left.length === 0
+            ? ""
+            : `sessions: ${id} started without ` +
+              `${left.map(name => wordsSaid(name, shown)).join(", ")} from its record, ` +
+              `since only ${passed.join(" and ")}, each a plain word, are passed on`;
+    return { kept: kept.map(name => `${name}=${given[name]}`), said };
 }
 
 // The words a hosted session's viewer runs while its host isn't serving
