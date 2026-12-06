@@ -12,8 +12,7 @@ fn the_rounds_are_said_in_counts_that_dont_turn_with_which_units_were_asked() {
             0,
             "<5>cells sense no unit of Slack, so it is asked nothing for them. A node opens \
              the units of Slack its machine's table of senses says only as it starts, so \
-             where that table is newer than the node, the node must start again before a \
-             cell can sense one",
+             one started before that table said them opens none until its next start",
         ),
         (
             1,
@@ -62,9 +61,20 @@ fn the_rounds_are_said_in_counts_that_dont_turn_with_which_units_were_asked() {
             refused,
         };
         assert_eq!(
-            round.line(),
+            round.line(false),
             line,
             "{wanted} wanted, {unread} unread here and {refused} Slack refused"
         );
+        let opened = round.line(true);
+        assert_eq!(
+            (opened == line, opened.contains("as it starts")),
+            (wanted > 0, false),
+            "once a cell has wanted a unit the node has shown it opens them, so the \
+             idle line says nothing of the node, and no other line changes: {opened}"
+        );
     }
+    assert_eq!(
+        Round::default().line(true),
+        "<5>cells sense no unit of Slack, so it is asked nothing for them"
+    );
 }

@@ -165,6 +165,8 @@ fn planted_before(line: &str) -> String {
 /// The planted Slack, but listing among its groups' direct messages the
 /// one lettered as a channel is, `C7`, and saying it is a channel and
 /// nothing else when asked what it is: only the list says it is direct.
+/// It is listed with no read mark, so the person's own round, which
+/// names only what has one, asks nothing of it either.
 fn grouped(line: &str) -> String {
     let said = planted(line);
     if line.contains("conversations.info?channel=C7") {

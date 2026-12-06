@@ -66,6 +66,46 @@ fn a_unit_named_while_its_conversation_rests_is_at_rest_though_slack_refused_it_
 }
 
 #[test]
+fn another_unit_s_answer_unsays_no_stop_at_a_unit() {
+    let mut sense = sense();
+    let read = ten_channels();
+    let due = asked(&mut sense, &read);
+    answer(&mut sense, &due[..1], None);
+    answer(&mut sense, &due[1..2], Some(Short::Stop));
+    // The round that next asks meets another unit before the one it
+    // stopped at, as where one's rest ends between the two, and Slack
+    // answers of that one.
+    answer(&mut sense, &due[2..3], None);
+    answer(&mut sense, &due[1..2], Some(Short::Stop));
+    assert_eq!(
+        sense
+            .refused
+            .get(&unit(&format!("slack/harbour/channels/{}", due[1]))),
+        Some(&RESTS_UNREAD),
+        "two stops at one unit rest it whatever Slack answered of another between, so \
+         a cell naming a new unit each round keeps none from its rest"
+    );
+}
+
+#[test]
+fn a_unit_s_own_answer_unsays_the_stop_at_it() {
+    let mut sense = sense();
+    let read = ten_channels();
+    let due = asked(&mut sense, &read);
+    answer(&mut sense, &due[..1], Some(Short::Stop));
+    answer(&mut sense, &due[..1], None);
+    answer(&mut sense, &due[..1], Some(Short::Stop));
+    assert_eq!(
+        sense
+            .refused
+            .get(&unit(&format!("slack/harbour/channels/{}", due[0]))),
+        None,
+        "Slack answered of the unit between its two stops, so they weren't running and \
+         the second is a first, which rests nothing"
+    );
+}
+
+#[test]
 fn a_unit_that_rested_rests_again_at_its_first_stop() {
     let mut sense = sense();
     let read = ten_channels();

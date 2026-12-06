@@ -46,21 +46,27 @@
 //! want, they cost Slack a dozen reads a minute, and one more for each
 //! conversation, to say what it is: once while a unit names it or a
 //! message waits in it, since the answer is kept only that long, and
-//! again where one comes to name it anew. One it won't say that of is asked again two hours of rounds
-//! on, whichever units name it by then. They are asked through a
-//! `Slack` of their own, so a wait Slack asks for while reading for
-//! cells quiets only that, and the person's own unreads are read on. A
+//! again where one comes to name it anew. One it won't say that of is
+//! asked again two hours of rounds on, whichever units name it by
+//! then. They are asked through a `Slack` of their own, so a wait
+//! Slack asks for while reading for cells quiets only that, and the
+//! person's own unreads are read on. A
 //! unit Slack won't read with the sign-in rests [`RESTS_UNREAD`] rounds
 //! before it is asked again, so one that never will be costs a read
 //! every ten minutes and takes no turn from the rest; and once Slack
 //! stops a round, by refusing the sign-in, asking to be left alone,
 //! failing or not answering, nothing is asked for cells for
-//! [`RESTS_STOPPED`] rounds. The unit a round stopped at is asked first
-//! in the next, and passed over once it has stopped two, to rest as one
-//! Slack won't read, so one Slack answers badly doesn't keep the rest
-//! from their turns; one that rested so rests again at its first stop,
-//! and a rest is never lengthened, so an outage of Slack's costs a unit
-//! no more once it is over. What waits on the person is counted from what the
+//! [`RESTS_STOPPED`] rounds. The unit a round stopped at keeps its
+//! turn in the next, and is passed over once it has stopped two with
+//! no answer of it between, to rest as one Slack won't read, so one
+//! Slack answers badly doesn't keep the rest from their turns; one
+//! that rested so rests again at its first stop, and a rest is never
+//! lengthened, so an outage of Slack's costs a unit no more once it is
+//! over. So one unit Slack never stops failing on stops a round each
+//! time its rest ends, and with the rest after a stop that leaves the
+//! others unread some eleven rounds in thirty, said in the journal
+//! each time: known, and the price of an outage costing no more.
+//! What waits on the person is counted from what the
 //! round already read, and costs Slack one ask of what a conversation
 //! is, a round at most, for the newest message waiting where that isn't
 //! known yet. With nothing wanted, Slack is asked nothing. It only ever
@@ -213,6 +219,8 @@ struct Told {
     node: Option<(String, u32)>,
     /// The last line of counts.
     round: Option<String>,
+    /// Whether a cell has wanted a unit since the daemon started.
+    wanted: bool,
     /// Whether Slack stopped a round with none answered since.
     stopped: bool,
     /// Whether the sign-in was last of another workspace than is read.
@@ -385,6 +393,7 @@ impl Sense {
                 handed.insert(0, (unit, fields));
             }
         }
+        self.sorts.tells(notes);
         let lines: String = handed
             .into_iter()
             .map(|(unit, fields)| {
@@ -411,7 +420,8 @@ impl Sense {
             unread: units.len() - read,
             refused: at_rest,
         };
-        let line = round.line();
+        self.told.wanted |= !units.is_empty();
+        let line = round.line(self.told.wanted);
         if self.told.round.as_ref() != Some(&line) {
             say(notes, &line);
             self.told.round = Some(line);
@@ -624,7 +634,11 @@ impl Sense {
             return false;
         }
         self.after = Some(unit.clone());
-        self.stopped_at = None;
+        // Only an answer of the unit a round stopped at unsays its
+        // stop, so no other unit's turn keeps it from its rest.
+        if matches!(&self.stopped_at, Some((at, _)) if at == unit) {
+            self.stopped_at = None;
+        }
         if short == Some(Short::Unread) {
             self.refused.insert(unit.clone(), RESTS_UNREAD);
         } else {

@@ -13,26 +13,41 @@
 //! or can't find, rests [`RESTS_UNSAID`] asking rounds before it is
 //! asked again, and that rest is kept whether or not a unit still names
 //! it, so a cell saying ids of its own choosing costs the person's
-//! sign-in one ask for each and no more. One the asking stopped at two
-//! times running rests as a unit Slack wouldn't read does, so a
-//! conversation Slack answers badly of doesn't stop every round; and
-//! one that rested before rests again at its first stop, for as long
-//! as anything names it, so it stops one round each time its rest ends
-//! and no more. Slack's answer is its word for a conversation only
-//! where it names the one asked of.
+//! sign-in one ask for each and no more. One the asking stopped at
+//! twice, with no answer of it between and no more than
+//! [`STOP_HELD`] asking rounds apart, rests as a unit Slack wouldn't
+//! read does, so a conversation Slack answers badly of doesn't stop
+//! every round. A stop is held by its age alone, whatever names its
+//! conversation and wherever else the asking stops meanwhile, so no
+//! cell's choice of units unsays one. One that rested before rests
+//! again at its first stop, for as long as anything names it, so it
+//! stops one round each time its rest ends and no more; a rest
+//! running is neither cut short nor made longer by a stop. Slack's
+//! answer is its word for a conversation only where it names the one
+//! asked of; the first that names another, or none, is said in the
+//! journal by the id asked, since were Slack's answer to change its
+//! shape every conversation would go so, and a count wouldn't show
+//! why.
 
 use std::collections::BTreeMap;
+use std::io::Write;
 
 use serde_json::Value;
 
 use super::unit::{Listed, Sort, sort_of};
-use super::{RESTS_UNREAD, Short, short};
+use super::{RESTS_UNREAD, Short, say, short};
 use crate::{Account, Slack};
 
 /// The asking rounds a conversation Slack wouldn't say the sort of is
 /// left unasked: two hours of them, since what a conversation is
 /// doesn't change, and an id Slack can't find it seldom finds later.
 pub const RESTS_UNSAID: u32 = 240;
+
+/// The asking rounds a stop at a conversation is held, so a second
+/// within them rests it: as long as that rest, which leaves room for
+/// the rounds other conversations stop meanwhile, and past which two
+/// faults are two.
+pub const STOP_HELD: u32 = RESTS_UNREAD;
 
 /// What Slack has said each conversation is, and those it wouldn't say
 /// it of.
@@ -46,9 +61,17 @@ pub struct Sorts {
     /// So it holds no more than were asked of in as many rounds as the
     /// longest rest, each costing an ask to add, and those named.
     unsaid: BTreeMap<String, u32>,
-    /// The conversation an asking last stopped at, until Slack answers
-    /// of it, it rests or nothing names it.
-    stopped_at: Option<String>,
+    /// Each conversation an asking stopped at that hasn't rested for
+    /// it, and the asking rounds the stop is held yet: until Slack
+    /// answers of it, it rests or the stop is [`STOP_HELD`] rounds
+    /// old. A stop ends its asking round, so no more are held than
+    /// that many.
+    stopped: BTreeMap<String, u32>,
+    /// The first conversation Slack, asked of it, answered of another
+    /// or named none, until it is said ([`Sorts::tells`]).
+    astray: Option<String>,
+    /// Whether one has been said since the daemon started.
+    told_astray: bool,
 }
 
 impl Sorts {
@@ -87,26 +110,34 @@ impl Sorts {
     /// Keeps what Slack `said` when asked what sort of conversation
     /// `id` is, none where it gave no answer. One it won't say the sort
     /// of, or answers of another than `id`, rests, and is unread. A stop
-    /// keeps nothing, but for the second running at one `id`, or the
-    /// first at one that rested before, which rests it; and only an
-    /// answer of `id` itself unsays a stop at it.
+    /// is held ([`STOP_HELD`]), but for the second at one `id` while
+    /// the first is, or the first at one that rested before, which
+    /// rests it; one at an `id` whose rest runs yet changes nothing;
+    /// and only an answer of `id` itself unsays a stop at it.
     pub(super) fn took(&mut self, id: &str, said: Option<&Value>) -> Result<Sort, Short> {
-        let running = self.stopped_at.as_deref() == Some(id);
-        if running {
-            self.stopped_at = None;
-        }
         let sort = match said.map(short) {
             None | Some(Some(Short::Stop)) => {
-                if running || self.unsaid.contains_key(id) {
-                    self.unsaid.insert(id.to_owned(), RESTS_UNREAD);
-                } else {
-                    self.stopped_at = Some(id.to_owned());
+                // Nothing asks of one at rest; were it asked, its rest
+                // stands as it is.
+                if !self.rests(id) {
+                    if self.stopped.remove(id).is_some() || self.unsaid.contains_key(id) {
+                        self.unsaid.insert(id.to_owned(), RESTS_UNREAD);
+                    } else {
+                        self.stopped.insert(id.to_owned(), STOP_HELD);
+                    }
                 }
                 return Err(Short::Stop);
             }
             Some(Some(_)) => None,
-            Some(None) => said.filter(|said| is_of(said, id)).and_then(sort_of),
+            Some(None) => {
+                let of = said.filter(|said| is_of(said, id));
+                if of.is_none() && !self.told_astray {
+                    self.astray.get_or_insert_with(|| id.to_owned());
+                }
+                of.and_then(sort_of)
+            }
         };
+        self.stopped.remove(id);
         let Some(sort) = sort else {
             self.unsaid.insert(id.to_owned(), RESTS_UNSAID);
             return Err(Short::Unread);
@@ -116,24 +147,44 @@ impl Sorts {
         Ok(sort)
     }
 
+    /// Says in `notes` the first conversation Slack answered of another
+    /// than asked, by the id asked, once while the daemon runs: it
+    /// rests as any with no sort said, which the round's count holds
+    /// with every other reason.
+    pub fn tells(&mut self, notes: &mut dyn Write) {
+        if let Some(id) = self.astray.take() {
+            self.told_astray = true;
+            say(
+                notes,
+                &format!(
+                    "<4>Slack, asked what the conversation {id} is, answered of another or \
+                     named none, so it is read for no cell and asked again {RESTS_UNSAID} \
+                     asking rounds on. Where every conversation goes so, Slack's answer has \
+                     changed and this reader no longer follows it. Only the first is said"
+                ),
+            );
+        }
+    }
+
     /// Takes that a round asking Slack went by: each rest is one round
-    /// shorter.
+    /// shorter and each stop one round older, forgotten at its last.
     pub fn turned(&mut self) {
         for rests in self.unsaid.values_mut() {
             *rests = rests.saturating_sub(1);
         }
+        self.stopped.retain(|_, held| {
+            *held = held.saturating_sub(1);
+            *held > 0
+        });
     }
 
     /// Keeps what was learnt only of the conversations `named` holds,
     /// those a unit names or a message waits in. What rests is kept
-    /// whatever names it; one whose rest is over, and a stop not yet
-    /// two, only while something does.
+    /// whatever names it, and a stop for its age whatever does; one
+    /// whose rest is over, only while something names it.
     pub fn keep(&mut self, named: impl Fn(&str) -> bool) {
         self.learned.retain(|id, _| named(id));
         self.unsaid.retain(|id, rests| *rests > 0 || named(id));
-        if self.stopped_at.as_deref().is_some_and(|id| !named(id)) {
-            self.stopped_at = None;
-        }
     }
 }
 
