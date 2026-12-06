@@ -888,11 +888,12 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
     }
 }
 
-/// A stand-in for the red: what `land` makes of the run of the train
-/// under `root`, closed first, as the ride made it in a line no case
-/// drove.
+/// What `land` makes of the run of the train under `root`, closed
+/// first to a change that would merge beside it. A run that can't be
+/// closed lands nothing and is `Landing::Unclosed`, so its riders
+/// fall: riding again would spend a gate to meet the same mark.
 fn landed_closed(root: &Path, land: impl FnOnce(&beside::Closed) -> Landing) -> Landing {
-    beside::landing(root, land).unwrap_or_else(Landing::Refused)
+    beside::landing(root, land).unwrap_or_else(Landing::Unclosed)
 }
 
 /// A turn of the ride: every rider it could cut (`known`), those of them
@@ -1181,6 +1182,12 @@ fn after_landing(root: &Path, landing: Landing, run: &Run, splitting: &mut Split
             fall_taken_back(root, merged, fell, &back);
         }
         Landing::Refused(why) => falls(&format!("the train couldn't reach main: {why}")),
+        // Said in the train's log too, where whoever mends the state
+        // folder looks: the riders are told on the mesh alone.
+        Landing::Unclosed(why) => {
+            say!("merge-net: the train {why}");
+            falls(&format!("the train {why}"));
+        }
     }
     way(root, &Ended::Otherwise);
     *splitting = Splitting::default();

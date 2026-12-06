@@ -202,15 +202,19 @@ impl Closed {
 ///
 /// # Errors
 ///
-/// Where the run couldn't be closed, with why: nothing is landed, as
-/// a change may still be told to merge between the train's merges.
+/// Where the run couldn't be closed, with what the train did then,
+/// which mark it was and why: nothing is landed, as a change may
+/// still be told to merge between the train's merges, and the fault
+/// is the state folder's to have mended, not main's.
 pub(super) fn landing<T>(root: &Path, land: impl FnOnce(&Closed) -> T) -> Result<T, String> {
     let landed = match closes(root) {
         Ok(()) => Ok(land(&Closed(()))),
         Err(why) => Err(format!(
-            "what says a change may merge beside its run could be neither taken away nor \
-             emptied ({why}), and a change merged between the train's own merges leaves \
-             main untested, so it landed nothing"
+            "landed nothing, as {}, which says a change may merge beside its run, could \
+             be neither taken away nor emptied ({why}), and a change merged between the \
+             train's own merges leaves main untested: its state folder {} needs mending",
+            open_file(root).display(),
+            root.display()
         )),
     };
     right_of_way::run_ends(root);
