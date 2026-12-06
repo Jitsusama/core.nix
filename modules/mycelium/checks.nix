@@ -5823,6 +5823,17 @@ onLinux {
   # round no shorter and is said once a day. Either passes, so a lock
   # that comes to take them needs nothing changed here; a mycelium that
   # hung on them, ended otherwise, or took them and kept no file fails.
+  # What it says of a node it reached that gave no answer is held as
+  # well, since round.rs takes that as a node that may be starting too:
+  # the reader's ask of what cells sense is run against a stand-in at
+  # the node's own socket that takes the ask and never answers, and one
+  # that takes it and hangs up. Each ends 1 on a first line round.rs
+  # reads as no answer: `the node at ` its socket ` didn't answer
+  # within `, and `the node hung up `, or that with ` at ` and the
+  # socket as mycelium says it of a worker socket, should it come to
+  # say it so of this one. Only the ask whose silence a round gives
+  # time is run so; a node that doesn't take what was found ends a
+  # round short whatever mycelium says of it.
   mycelium-takes-the-changes-reader-s-words =
     let
       mycelium = lib.getExe (lockedFor pkgs.stdenv.hostPlatform.system);
@@ -5851,6 +5862,23 @@ onLinux {
             "wants"
             "found"
           ]
+        +
+          lib.concatMapStrings
+            (how: ''
+              reached ${how} ${
+                lib.escapeShellArgs [
+                  "--realm"
+                  realm
+                  "receptors"
+                  "wants"
+                  source
+                ]
+              }
+            '')
+            [
+              "quiet"
+              "hangs-up"
+            ]
         + lib.concatMapStrings (state: ''
           say ${state} ${
             lib.escapeShellArgs [
@@ -5891,6 +5919,28 @@ onLinux {
         "failing"
         "off"
       ];
+      # A node that is reached and gives no answer: it listens at the
+      # socket it is given, says so by a file beside it, and takes each
+      # ask whole, then hangs up where told to and otherwise holds the
+      # asker without a word.
+      standIn = pkgs.writeText "a-node-that-gives-no-answer.py" ''
+        import socket
+        import sys
+
+        at, how = sys.argv[1], sys.argv[2]
+        node = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        node.bind(at)
+        node.listen(8)
+        open(at + ".listening", "w").close()
+        held = []
+        while True:
+            asker, _ = node.accept()
+            asker.recv(65536)
+            if how == "hangs-up":
+                asker.close()
+            else:
+                held.append(asker)
+      '';
     in
     assert lib.assertMsg (realms != [ ]) "the changes reader names no realm: ${sensingReader}";
     # Kept in Nix because the locked mycelium and the reader's words come
@@ -5975,6 +6025,64 @@ onLinux {
           # ignored that.
           124 | 137) echo "mycelium hung, or was killed, on the reader's words:" "$@"; cat told; exit 1 ;;
           *) echo "mycelium ended $ended on the reader's words:" "$@"; cat told; exit 1 ;;
+        esac
+      }
+      # One of the reader's asks of a node that is reached and gives no
+      # answer, the way $1 says: quiet, or hangs-up. Where the node's
+      # socket is, mycelium says itself, asked with none there.
+      reached() {
+        how=$1
+        shift
+        run "$@"
+        socket=$(head -n 1 told | sed -n 's/^mycelium: no node answers at \(.*\): [^:]*$/\1/p')
+        if [ -z "$socket" ]; then
+          echo "mycelium didn't say where its node's socket is:" "$@"
+          cat told
+          exit 1
+        fi
+        mkdir -p "$(dirname "$socket")"
+        ${lib.getExe pkgs.python3} ${standIn} "$socket" "$how" &
+        node=$!
+        waited=0
+        until [ -e "$socket.listening" ]; do
+          if [ "$waited" = 300 ] || ! kill -0 "$node" 2> /dev/null; then
+            echo "the stand-in node never listened at $socket"
+            exit 1
+          fi
+          waited=$((waited + 1))
+          sleep 0.1
+        done
+        ended=0
+        HOME="$PWD/home" XDG_STATE_HOME="$PWD/state" XDG_RUNTIME_DIR="$PWD/runtime" \
+          timeout -k 10 60 ${mycelium} "$@" < /dev/null > said 2> told \
+          || ended=$?
+        kill "$node"
+        wait "$node" 2> /dev/null || true
+        case $how in
+          quiet) gave="the node at [^ ]+ didn't answer within " ;;
+          *) gave="the node (at [^ ]+ )?hung up " ;;
+        esac
+        case $ended in
+          1)
+            head -n 1 told | grep -Eq "^mycelium: $gave" || {
+              echo "mycelium ended 1 on a node that $how, and not in the words round.rs" \
+                "reads as a node that gave no answer:" "$@"
+              cat told
+              exit 1
+            }
+            ;;
+          0)
+            echo "mycelium took a node that $how as one that answered:" "$@"
+            cat said told
+            exit 1
+            ;;
+          124 | 137) echo "mycelium hung on a node that $how:" "$@"; cat told; exit 1 ;;
+          *)
+            echo "mycelium ended $ended on a node that $how, where round.rs takes only 1" \
+              "as a node that gave no answer:" "$@"
+            cat told
+            exit 1
+            ;;
         esac
       }
       ${asks}
