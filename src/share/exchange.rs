@@ -11032,6 +11032,21 @@ mod tests {
             "eight quests that fit are named, each by one path and how many more, \
              and the rest counted: {said:?}"
         );
+        // A mutant of the mend's that stood: by hand, with a quest
+        // whose path fits no line left uncounted where fewer than
+        // eight are named, this leg fails.
+        let ids = (1..10).map(|n| format!("QEST-20261206-KEPT{n:02}"));
+        for id in ids.chain([first[1].to_owned()]) {
+            near.passes_over(&id, &quest, &notes, false, keys(&[]));
+        }
+        assert!(near.keeps_unsaid(), "two quests still hold a path each");
+        let said = said_holding("handed over");
+        assert!(
+            matches!(&said[..], [_, one] if one.contains("KEPT00's")
+                && !one.contains("KEPR00")
+                && one.contains("and paths of 1 more")),
+            "a quest whose path fits no line is counted, however few are named: {said:?}"
+        );
     }
 
     // The same word kept back where a look failed outright: what that
@@ -11108,6 +11123,13 @@ mod tests {
             near.keeps_unsaid(),
             "a look that can't walk a folder fails, and hasn't said all this end holds"
         );
+        // A mutant of the mend's that stood: by hand, with a quest
+        // looked at to the end kept as one the failed look never
+        // reached, and so walked whole by the next, this leg fails.
+        assert!(
+            !near.unlooked.contains(KEPT_FIRST) && near.unlooked.contains(KEPT_SECOND),
+            "only the quest the look failed at is walked whole by the next"
+        );
 
         fs::remove_file(&notes).expect("removed");
         fs::create_dir(&notes).expect("made again");
@@ -11183,17 +11205,31 @@ mod tests {
             talk(&mut near, &mut far);
         }
         // By hand: with a file heard of under a folder passed over named
-        // beside the folder, this counts two.
-        assert_eq!(
-            said_holding(path).len(),
-            1,
-            "and nothing more is said of the folder"
+        // beside the folder, this leg fails.
+        let naming = said_holding(path);
+        assert!(
+            matches!(&naming[..], [one] if !one.contains("out.txt")),
+            "and nothing more is said of the folder, nor is the file heard of \
+             under it named beside it: {naming:?}"
         );
 
-        // Given back: the look again hears what home last said of it.
+        // Given back, with nothing heard of that. A mutant of the
+        // mend's that stood: by hand, with what home said of the file
+        // heard again by a look that isn't the look again, this leg
+        // fails.
+        shut.open();
+        near.unread_due_in(KEPT_FIRST, Duration::from_secs(3600));
+        let says = near.look().expect("tern looks");
+        carry(says, &mut near, &mut far);
+        assert_eq!(
+            here(out).as_deref(),
+            Some("one\n"),
+            "what home said of it waits for the look again"
+        );
+
+        // The look again hears what home last said of it.
         // By hand: with what was heard of it kept no longer than the
         // Holds that said it, this leg fails.
-        shut.open();
         near.unread_due_in(KEPT_FIRST, Duration::ZERO);
         let says = near.look().expect("tern looks again");
         carry(says, &mut near, &mut far);
@@ -11201,6 +11237,24 @@ mod tests {
             (here(out).as_deref(), near.unread_wait(KEPT_FIRST)),
             (Some("three, at home\n"), None),
             "once it can be read, what home holds of it is asked for"
+        );
+
+        // A mutant of the mend's that stood: by hand, with a path
+        // heard of, and read before any look named it, said as passed
+        // over no longer, this leg fails.
+        let lifted = || said_holding("passes over none of it any longer").len();
+        let before = lifted();
+        let Some(shut) = Shut::at(&kept) else {
+            return;
+        };
+        home_says(&mut far, &mut near, &[out], "four, at home\n");
+        shut.open();
+        let says = near.look().expect("tern looks");
+        carry(says, &mut near, &mut far);
+        assert_eq!(
+            (here(out).as_deref(), lifted()),
+            (Some("four, at home\n"), before),
+            "a path no look named as passed over isn't said to be so no longer"
         );
     }
 
@@ -14807,7 +14861,14 @@ mod tests {
         let at = |machine: &Machine| format!("cwd: {}/src\n", machine.places.home.display());
         skiff.write(plan, &at(&skiff));
         kestrel.write(plan, "there\n");
+        let said = crate::lines::said().len();
         talk(&mut near, &mut far);
+        // By hand: with a copy from any end said a worker's, this fails.
+        let workers = |line: &String| line.contains("a worker given it to write");
+        assert!(
+            !crate::lines::said()[said..].iter().any(workers),
+            "no machine sharing the quest is said a worker given it to write"
+        );
 
         // kestrel sorts first, so it settles: its own stands, and
         // skiff's is beside it, on its disk alone.
@@ -17261,6 +17322,12 @@ mod tests {
             ),
             "an end that asks for it in pieces is sent it"
         );
+        // By hand: with a copy sent any end kept as sent it, this fails.
+        let ledger = skiff.places.ledgers().read(QUEST).expect("skiff's ledger");
+        assert!(
+            ledger.sent.is_empty(),
+            "and no copy sent a machine that shares it is kept as sent"
+        );
     }
 
     // Council 000110: a worker's ask with no place is whole for a file
@@ -17292,6 +17359,12 @@ mod tests {
                 && told[0].contains(&crosses)
                 && told[0].contains("tern asked for it whole"),
             "and the log says what it crosses as, and who asked: {told:?}"
+        );
+        // By hand: with one past the most kept as sent, this fails.
+        let ledger = skiff.places.ledgers().read(QUEST).expect("skiff's ledger");
+        assert!(
+            ledger.sent.is_empty(),
+            "nor is a copy never sent kept as sent tern"
         );
         assert!(
             matches!(
@@ -25235,6 +25308,14 @@ mod tests {
             none_beside(&skiff, NOTES, "tern"),
             "with no copy of what tern holds, which skiff once did, beside it"
         );
+        // By hand: with a file gone here read as one held, this fails.
+        let (mut gone, theirs) = (Ledger::default(), terns("one\n", 1));
+        let held = gone.held_by.entry("tern".to_owned()).or_default();
+        held.insert(NOTES.to_owned(), theirs.hash.clone().expect("a hash"));
+        assert!(
+            !only_behind(&gone, "tern", NOTES, &theirs),
+            "and a copy of a file gone here is asked for as ever"
+        );
 
         // Our third round (F2, F13, F18, F26): tern takes skiff's next
         // copy, which skiff never hears it holds, and writes the copy it
@@ -26630,6 +26711,7 @@ mod tests {
             "a new link asks for it: {wants:?}"
         );
         let crossed = super::super::disk::portable(written.as_bytes(), &kestrel.places.home);
+        let said = crate::lines::said().len();
         near.hear(Say::File {
             quest: QUEST.to_owned(),
             file,
@@ -26640,6 +26722,12 @@ mod tests {
         .expect("skiff hears the copy");
         let told = near.findings();
         assert!(told.is_empty(), "not told again once it comes: {told:?}");
+        // By hand: with a copy held beside said put beside, this fails.
+        let put = |line: &String| line.contains("a worker given it to write, beside");
+        assert!(
+            !crate::lines::said()[said..].iter().any(put),
+            "nor said put beside again in the log"
+        );
         let after = fs::metadata(&beside)
             .map(|meta| std::os::unix::fs::MetadataExt::ino(&meta))
             .ok();

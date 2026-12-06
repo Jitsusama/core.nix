@@ -2031,10 +2031,10 @@ mod tests {
         fs::remove_file(quest.record.join(NOTES)).expect("removed");
         ledger.scan(&quest, "kestrel").expect("scanned");
         ledger.bound_theirs();
-        assert_eq!(
-            sent(&ledger, "tern"),
-            [0_usize; 0],
-            "nor is any copy kept of a file this machine holds no longer"
+        // By hand: with a worker sent none kept by name, this fails.
+        assert!(
+            sent(&ledger, "tern").is_empty() && ledger.sent.is_empty(),
+            "nor is any copy kept of a file this machine holds no longer, nor tern"
         );
     }
 
