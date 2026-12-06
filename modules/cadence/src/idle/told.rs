@@ -506,7 +506,8 @@ impl Told {
                 "cadence: {by} isn't told again that {} sits idle, since {}: it heard so at \
                  {}, and hears again once two ticks running find it under way, or a day \
                  after it heard.",
-                plain(&s.address),
+                // REDMUT: the one withheld of is said as written
+                &s.address,
                 clock(since),
                 clock(heard.at),
                 by = plain(by),
