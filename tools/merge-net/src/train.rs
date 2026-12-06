@@ -71,7 +71,6 @@
 
 use std::fs;
 use std::io::{self, Write};
-use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -694,8 +693,11 @@ pub fn ride(url: &str) -> Result<ExitCode, String> {
 /// bound at worst, while the unit still goes and reads no riders: a
 /// change that boards meanwhile hears a train that goes and starts
 /// none. So where one is aboard once the ref is back, and the ride
-/// didn't fail, the train rides again rather than leave it aboard a
-/// train that ended.
+/// didn't fail, the train rides again. That covers the time the
+/// take-back takes, not the moment between this reading and the
+/// unit's end, where a boarder still hears a train that goes: its
+/// next `ready` starts one. A ride that failed isn't ridden again,
+/// which would spin on what failed it: who is aboard stays, said.
 fn ride_out(
     root: &Path,
     mut ride: impl FnMut() -> Result<ExitCode, String>,
@@ -705,10 +707,18 @@ fn ride_out(
         let ridden = ride();
         right_of_way::run_ends(root);
         way_by(root, &Ended::Otherwise, git);
-        if ridden.is_err() || riders(root).is_empty() {
-            return ridden;
+        let left = riders(root).len();
+        if ridden.is_ok() && left > 0 {
+            say!("merge-net: a change boarded as the ride ended, so the train rides on");
+            continue;
         }
-        say!("merge-net: a change boarded as the ride ended, so the train rides on");
+        if left > 0 {
+            say!(
+                "merge-net: the ride failed with {left} aboard, who stay aboard: a ready \
+                 asked here starts the train again"
+            );
+        }
+        return ridden;
     }
 }
 
@@ -724,8 +734,9 @@ fn begin(root: &Path, handed_over: bool) {
 }
 
 /// As `begin`, the refs a killed train left on the remote taken back
-/// through `git`. Nothing waits on a ride's beginning, so where that
-/// push is refused what is up is read (`elsewhere::sweep`).
+/// through `git`. No run comes before a ride's beginning to read
+/// what is up, so it is read here wherever that push fails
+/// (`elsewhere::sweep`).
 fn begin_by(root: &Path, handed_over: bool, git: &dyn Fn(&[&str]) -> Result<String, String>) {
     right_of_way::run_ends(root);
     if handed_over {
@@ -1617,11 +1628,10 @@ fn run_git_within(within: &[&str], folder: &Path, arguments: &[&str]) -> Result<
         .args(arguments)
         .output()
         .map_err(|error| format!("running {program}: {error}"))?;
-    // `timeout` ends 124 where it stopped what it ran, and 137 where
-    // that took the kill. Killing, it is killed by the same signal
-    // itself, and then leaves no code at all.
-    let ended = (ran.status.code(), ran.status.signal());
-    let stopped = !within.is_empty() && matches!(ended, (Some(124 | 137), _) | (_, Some(9)));
+    // `timeout` as the manager's asks read it, and 137, which one
+    // that doesn't die of its own kill ends with.
+    let cut_off = manager::cut_off(ran.status) || ran.status.code() == Some(137);
+    let stopped = !within.is_empty() && cut_off;
     if ran.status.success() {
         Ok(String::from_utf8_lossy(&ran.stdout).trim().to_owned())
     } else if stopped {

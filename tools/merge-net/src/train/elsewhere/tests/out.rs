@@ -61,11 +61,14 @@ fn a_change_that_boards_as_a_rides_ref_is_taken_back_is_ridden_for() {
 fn a_git_its_bound_had_to_kill_was_stopped_and_a_bound_that_cant_be_run_is_named() {
     let folder = root("elsewhere-killed-bound");
     fs::create_dir_all(&folder).unwrap();
-    let killed = run_git_within(&["sh", "-c", "kill -9 $$", "sh"], &folder, &["push"]);
-    assert!(
-        matches!(&killed, Err(why) if why.ends_with(STOPPED)),
-        "a git whose bound was killed by signal wasn't read as stopped: {killed:?}"
-    );
+    // A bound that dies of its own kill, and one that outlives it.
+    for ends in ["kill -9 $$", "exit 137"] {
+        let killed = run_git_within(&["sh", "-c", ends, "sh"], &folder, &["push"]);
+        assert!(
+            matches!(&killed, Err(why) if why.ends_with(STOPPED)),
+            "a git whose bound ended by `{ends}` wasn't read as stopped: {killed:?}"
+        );
+    }
     // The bound itself, over a stand-in that outlasts its first
     // signal. Under load the stand-in may be stopped before it
     // ignores that signal, which ends as a stop too.
@@ -144,8 +147,8 @@ fn what_git_said_of_a_failed_push_is_said_on_as_one_bounded_line() {
             );
         }
         assert!(
-            said.contains(&up),
-            "the take-back didn't name its ref: {said:?}"
+            said.contains(&up) && said.contains("until its name is 3 hours old"),
+            "the take-back didn't name its ref, or the age that bounds one left up: {said:?}"
         );
         for folder in [&remote, &state] {
             fs::remove_dir_all(folder).unwrap();
