@@ -15648,82 +15648,204 @@ mod tests {
     #[test]
     fn a_file_sent_with_no_body_under_its_hash_is_asked_once_a_link() {
         let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
-        skiff.write("README.md", "# Shared\n");
-        let names = ["one", "three", "two"];
-        for name in names {
-            put_in_scratch(&skiff, &format!("handover/{name}.bundle"), name);
-        }
-        share(&skiff, QUEST);
-        skiff.places.name_scratch(QUEST, "handover").expect("named");
-        let mut alone = skiff.exchange(&kestrel);
-        alone.watch.hear_anything();
-        alone.look().expect("skiff enters them in its ledger");
-        drop(alone);
-        fs::remove_dir_all(scratch_of(&skiff, "handover")).expect("taken away");
-        let of_it = |key: &str| key.starts_with("scratch/handover/");
-        let asks = |says: &[Say]| {
-            let asked = |say: &&Say| matches!(say, Say::Want { file, .. } if of_it(file));
-            says.iter().filter(asked).count()
-        };
+        let held = a_folder_taken_away_whole(&skiff, &kestrel);
+        let files = held.len();
+        assert_eq!(files, ASKED_AT_ONCE + 2, "skiff's ledger holds each still");
+        let together = format!("{files} files of {QUEST} came from skiff with no body");
+        let said_since = |before: usize| crate::lines::said()[before..].to_vec();
 
-        // Skiff says each under its hash, is asked for each, and sends
-        // each with no body: none is taken, and they are said together.
+        // Skiff says each under its hash, is asked for each in its
+        // turn, more than are asked at once, and sends each with no
+        // body: none is taken, and they are said together, once none
+        // came between two looks.
         let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
         far.living_there(the_quest());
         let before = crate::lines::said().len();
         talk(&mut near, &mut far);
         far.look().expect("kestrel looks");
-        far.look().expect("and looks again");
-        let said = crate::lines::said()[before..].to_vec();
+        let said = said_since(before);
         assert_eq!(
-            times(&said, "doesn't hold what its hash says"),
+            times(&said, "with no body"),
             0,
-            "no line a file: {said:?}"
+            "not as they come: {said:?}"
         );
-        let together = format!("3 files of {QUEST} came from skiff with no body");
+        far.look().expect("and looks again");
+        far.look().expect("and once more");
+        let said = said_since(before);
+        let each = times(&said, "doesn't hold what its hash says");
+        assert_eq!(each, 0, "no line a file: {said:?}");
         assert_eq!(times(&said, &together), 1, "a line a quest, once: {said:?}");
-        assert!(
-            said.iter()
-                .any(|line| line.contains("first scratch/handover/one.bundle")),
-            "which names the first: {said:?}"
-        );
-        let ledger = skiff.places.ledgers().read(QUEST).expect("skiff's ledger");
-        let held: BTreeMap<String, State> = (ledger.files.iter())
-            .filter(|(key, _)| of_it(key))
-            .map(|(key, entry)| (key.clone(), entry.state()))
-            .collect();
-        assert_eq!(held.len(), 3, "skiff's ledger holds each still");
+        let first = "first scratch/handover/00.bundle";
+        let named = said.iter().any(|line| line.contains(first));
+        assert!(named, "which names the first: {said:?}");
         let waited = far.waited_on();
         let all_waited = (held.keys()).all(|key| waited.contains(&(QUEST, key.as_str())));
         assert!(all_waited, "each is still waited on: {waited:?}");
 
-        // Said again as they were, on this link, none is asked again;
-        // another state of one is.
-        let holds = |files: BTreeMap<String, State>| Say::Holds {
-            quest: QUEST.to_owned(),
-            files,
-        };
-        let again = far.hear(holds(held.clone())).expect("kestrel hears them");
-        assert_eq!(asks(&again), 0, "none is asked again: {again:?}");
+        // Said again as they were, on this link, none is asked again,
+        // and one answered so again is no file more to say. Another
+        // state of one is asked, and held so no more, so its answer
+        // with no body is said. Each is asked again once the while
+        // has passed, since skiff may hold it again under the same
+        // hash by then, which it says to no one.
+        let again = far
+            .hear(holds_of_it(held.clone()))
+            .expect("kestrel hears them");
+        assert_eq!(
+            taken_away_asked(&again),
+            0,
+            "none is asked again: {again:?}"
+        );
         let (key, state) = held.iter().next().expect("the first");
+        let answered_again = far.hear(sent_with_no_body(key, state));
+        answered_again.expect("kestrel hears one answered again");
+        far.look().expect("kestrel looks");
+        far.look().expect("and looks again");
+        let said = said_since(before);
+        let lines = times(&said, "with no body");
+        assert_eq!(lines, 1, "none is said twice: {said:?}");
         let other = State {
             hash: Some(content(b"anew\n").hash),
             version: state.version.clone().changed_on("skiff"),
         };
-        let anew = BTreeMap::from([(key.clone(), other)]);
-        let anew = far.hear(holds(anew)).expect("kestrel hears another state");
-        assert_eq!(asks(&anew), 1, "another state of one is asked: {anew:?}");
+        let anew = holds_of_it(BTreeMap::from([(key.clone(), other)]));
+        let anew = far.hear(anew).expect("kestrel hears another state");
+        assert_eq!(
+            taken_away_asked(&anew),
+            1,
+            "another state of one is asked: {anew:?}"
+        );
+        asked_and_answered(&mut near, &mut far, anew);
+        far.look().expect("kestrel looks");
+        far.look().expect("and looks again");
+        let said = said_since(before);
+        let anew = format!("1 file of {QUEST} came from skiff with no body");
+        assert_eq!(times(&said, &anew), 1, "it is said anew: {said:?}");
+        the_while_unasked_passes(&mut far);
+        let again = far
+            .hear(holds_of_it(held.clone()))
+            .expect("kestrel hears them");
+        let asked = taken_away_asked(&again);
+        assert_eq!(
+            asked, ASKED_AT_ONCE,
+            "each is asked again in its turn: {again:?}"
+        );
 
-        // Another link asks each once more, since skiff may hold it by
-        // then.
-        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
-        near.watch.hear_anything();
-        let mut wants = Vec::new();
-        for say in near.look().expect("skiff looks") {
-            wants.extend(far.hear(say).expect("kestrel hears"));
-        }
-        assert_eq!(asks(&wants), 3, "another link asks each: {wants:?}");
+        another_link_asks_each((&skiff, &kestrel), &held, &together);
     }
+
+    /// Another link asks each of `held`, the files of the folder `skiff`
+    /// took away, once more. One sent unasked with no body under its
+    /// hash is refused as it ever was, and is asked all the same. As
+    /// that talk ends they are said, in a line holding `together`,
+    /// though it never looked again.
+    fn another_link_asks_each(
+        (skiff, kestrel): (&Machine, &Machine),
+        held: &BTreeMap<String, State>,
+        together: &str,
+    ) {
+        let said_since = |before: usize| crate::lines::said()[before..].to_vec();
+        let (key, state) = held.iter().next().expect("the first");
+        let (mut near, mut far) = (skiff.exchange(kestrel), kestrel.exchange(skiff));
+        let unasked = sent_with_no_body(key, state);
+        assert!(far.hear(unasked).is_err(), "one never asked is refused");
+        let one = holds_of_it(BTreeMap::from([(key.clone(), state.clone())]));
+        let one = far.hear(one).expect("kestrel hears the first");
+        assert_eq!(taken_away_asked(&one), 1, "and asked all the same: {one:?}");
+        asked_and_answered(&mut near, &mut far, one);
+        let before = crate::lines::said().len();
+        talk(&mut near, &mut far);
+        let said = said_since(before);
+        assert_eq!(
+            times(&said, "with no body"),
+            0,
+            "not before a look: {said:?}"
+        );
+        drop(far);
+        let said = said_since(before);
+        assert_eq!(
+            times(&said, together),
+            1,
+            "the talk's end says them: {said:?}"
+        );
+        let first = format!("first {key}");
+        assert!(said.iter().any(|line| line.contains(&first)), "{said:?}");
+    }
+
+    /// Where the files of the scratch folder taken away are keyed.
+    const TAKEN_AWAY: &str = "scratch/handover/";
+
+    /// Has `skiff` share [`QUEST`], enter more files of a scratch folder
+    /// in its ledger than are asked at once, and take the folder away
+    /// whole: what its ledger holds of them still.
+    fn a_folder_taken_away_whole(skiff: &Machine, kestrel: &Machine) -> BTreeMap<String, State> {
+        skiff.write("README.md", "# Shared\n");
+        for at in 0..ASKED_AT_ONCE + 2 {
+            let (path, text) = (format!("handover/{at:02}.bundle"), format!("bundle {at}\n"));
+            put_in_scratch(skiff, &path, &text);
+        }
+        share(skiff, QUEST);
+        skiff.places.name_scratch(QUEST, "handover").expect("named");
+        let mut alone = skiff.exchange(kestrel);
+        alone.watch.hear_anything();
+        alone.look().expect("skiff enters them in its ledger");
+        drop(alone);
+        fs::remove_dir_all(scratch_of(skiff, "handover")).expect("taken away");
+        let ledger = skiff.places.ledgers().read(QUEST).expect("skiff's ledger");
+        (ledger.files.iter())
+            .filter(|(key, _)| key.starts_with(TAKEN_AWAY))
+            .map(|(key, entry)| (key.clone(), entry.state()))
+            .collect()
+    }
+
+    /// File `key` of [`QUEST`] as an end sends it with no body under
+    /// the hash `state` says of it.
+    fn sent_with_no_body(key: &str, state: &State) -> Say {
+        Say::File {
+            quest: QUEST.to_owned(),
+            file: key.to_owned(),
+            state: state.clone(),
+            body: None,
+            mode: None,
+        }
+    }
+
+    /// `files` of [`QUEST`], as an end says it holds them.
+    fn holds_of_it(files: BTreeMap<String, State>) -> Say {
+        Say::Holds {
+            quest: QUEST.to_owned(),
+            files,
+        }
+    }
+
+    /// How many files of the folder taken away `says` ask for.
+    fn taken_away_asked(says: &[Say]) -> usize {
+        let asked =
+            |say: &&Say| matches!(say, Say::Want { file, .. } if file.starts_with(TAKEN_AWAY));
+        says.iter().filter(asked).count()
+    }
+
+    /// Has `near` answer what `far` asked of it in `asks`, and `far`
+    /// hear each answer, until `far` asks no more.
+    fn asked_and_answered(near: &mut Exchange, far: &mut Exchange, mut asks: Vec<Say>) {
+        for _ in 0..20 {
+            if asks.is_empty() {
+                return;
+            }
+            let mut answers = Vec::new();
+            for ask in asks.drain(..) {
+                answers.extend(near.hear(ask).expect("the near end hears"));
+            }
+            for answer in answers {
+                asks.extend(far.hear(answer).expect("the far end hears"));
+            }
+        }
+        panic!("the far end never asks no more: {asks:?}");
+    }
+
+    /// Lets the while pass in which `far` asks no file again that came
+    /// with no body under its hash.
+    fn the_while_unasked_passes(_far: &mut Exchange) {}
 
     // The folders are the other end's words, and it may name many.
     #[test]
