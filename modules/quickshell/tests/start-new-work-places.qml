@@ -300,9 +300,11 @@ QtObject {
         // makes Agents' view with a node's places behind it short of a VM, so its
         // rows are read to be made through both, each kind in a keeper of its own,
         // by the words and the weight an act is made with. Read with each line's
-        // indent taken off, so a line wrapped otherwise fails it and nothing else.
+        // indent taken off, so a line wrapped otherwise fails it and nothing else,
+        // and with no comment's line, so one of these commented out isn't read as said.
         const view = Beside.text(Qt.resolvedUrl("agents-view.txt"));
-        const flat = view.split("\n").map(line => line.trim()).join(" ");
+        const flat = view.split("\n").map(line => line.trim())
+            .filter(line => !line.startsWith("//")).join(" ");
         Expect.same("Agents' act says the word its kind's keys are alike by",
             flat.split("function newWorkAct(")[1].split("function newWorkFor(")[0]
                 .includes(" keysAlike: Wheres.alike(id), "), true);
