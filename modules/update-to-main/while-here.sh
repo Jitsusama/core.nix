@@ -253,7 +253,8 @@ away_enough() {
 # said no. Wall-clock time counts a sleep as time away, but a session
 # going to sleep locks first, and a locked one counts as nobody there.
 at_the_screens() {
-  local sessions id uid said key value class type remote locked state active found=
+  local sessions id uid said key value found=
+  local -A is
   left=$((deadline - SECONDS))
   if ((left < 1)) || ! sessions=$(timeout -k 2 "${left}" loginctl list-sessions --no-legend 9>&-); then
     echo '?'
@@ -267,27 +268,19 @@ at_the_screens() {
       echo '?'
       return 0
     fi
-    class='' type='' remote='' locked='' state='' active=''
+    is=()
     while IFS='=' read -r key value; do
-      case ${key} in
-        Class) class=${value} ;;
-        Type) type=${value} ;;
-        Remote) remote=${value} ;;
-        LockedHint) locked=${value} ;;
-        State) state=${value} ;;
-        Active) active=${value} ;;
-        *) ;;
-      esac
+      [[ -z ${key} ]] || is[${key}]=${value}
     done <<< "${said}"
-    if [[ -z ${class} || -z ${type} || -z ${remote} || -z ${locked} ]]; then
+    if [[ -z ${is[Class]:-} || -z ${is[Type]:-} || -z ${is[Remote]:-} || -z ${is[LockedHint]:-} ]]; then
       echo '?'
       return 0
     fi
-    if [[ ${state} == closing && ${active} == no ]]; then
+    if [[ ${is[State]:-} == closing && ${is[Active]:-} == no ]]; then
       continue
     fi
-    [[ ${class} == user && ${remote} == no && ${locked} == no ]] || continue
-    case ${type} in
+    [[ ${is[Class]} == user && ${is[Remote]} == no && ${is[LockedHint]} == no ]] || continue
+    case ${is[Type]} in
       wayland | x11 | mir) found+="${uid}"$'\n' ;;
       *) ;;
     esac
