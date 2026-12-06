@@ -510,10 +510,12 @@ fn a_day_of_few_is_given_its_week_and_a_week_unread_leaves_out_its_measure_alone
     };
     let mut health = Health::default();
     assert_eq!(put(&mut health, now, lock_alone), Ok(()), "a read failed");
+    let kept: Vec<&str> = health.figures.keys().copied().collect();
     assert_eq!(
-        (health.figures.contains_key("files-per-change"), reads.get()),
-        (false, 1),
-        "older changes spoke for a day whose own touched no behaviour, or its week was asked"
+        (kept, reads.get()),
+        (vec!["edit-to-merge", "shared-files"], 1),
+        "older changes spoke for a day whose own touched no behaviour, a measure with a \
+         figure lost it, or the week was asked for"
     );
     let unread = |from: i64, _: i64, _: usize| {
         if from == since {
