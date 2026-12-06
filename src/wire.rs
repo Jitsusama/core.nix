@@ -146,9 +146,11 @@ pub enum Request {
         /// tell of a carry that end runs: the link's key proved the
         /// other end the machine that made this one, and that
         /// machine's node said it checked the person asked. Only a
-        /// link's end is to say it, and a node is to believe it only
-        /// of an asker that speaks for a link, reading it here and
-        /// never in what `steer` holds; no node believes it yet. Left
+        /// link's end is to say it, and a node believes it only of
+        /// an asker that speaks for a link, reading it here and
+        /// never in what `steer` holds: a node where no person
+        /// works, whose sessions run as an account of their own,
+        /// of a bare carry bound for the machine that made it. Left
         /// out when not, so a node built before it reads the steer as
         /// before, and one that says it as one that doesn't.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
