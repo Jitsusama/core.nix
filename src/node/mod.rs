@@ -6024,7 +6024,9 @@ enum Counts {
     /// None, and it takes no session's room: a run, which no hold keeps
     /// and which ends when its asker stops waiting, so a machine holding
     /// the most sessions it holds still takes it. Its load still weighs
-    /// it, as it weighs every placement.
+    /// it, as it weighs every placement, and its cores count against its
+    /// machine while it goes on and its room doesn't yet show it
+    /// ([`placement::cores_counted`]).
     Run,
     /// Every one: a start this node makes.
     Always,
@@ -8591,6 +8593,28 @@ impl<S: Store> Shared<S> {
         (record.decision, now)
     }
 
+    /// Where a run of `work` is placed, as [`Shared::decided`] places it,
+    /// and the count of its cores against that machine, which lasts while
+    /// what this answers is held: until the run ends, its asker stops
+    /// waiting, or it fails to begin. One placed nowhere counts nothing.
+    fn placed_to_run(
+        &self,
+        work: &Work,
+        fence: Option<crate::declared::Kind>,
+        admits: &Admits,
+    ) -> (Placement, Option<Counted>) {
+        let (decision, at) = self.decided(work, Counts::Run, fence, Screen::Run, admits);
+        let counted = match &decision.placement {
+            Placement::Placed { machine, .. } => Some(Counted {
+                inner: self.inner.clone(),
+                machine: machine.clone(),
+                at,
+            }),
+            _ => None,
+        };
+        (decision.placement, counted)
+    }
+
     /// Where `work` would be placed, as [`Shared::place`] judges it, with
     /// nothing kept in the placements' log: for a look ahead at a start
     /// the node is about to place, which the monitor would otherwise read
@@ -8732,6 +8756,7 @@ impl<S: Store> Shared<S> {
                 .counted(&decision.placement, &self.machine)
                 .inspect(|machine| inner.starts.placed(machine, now))
                 .is_some();
+            ran(inner, counts, work, (&machines, &loads), &decision, now);
             // A start refused is recorded as a start all the same, as it
             // was asked one.
             (loads, decision, counted || counts == Counts::Always, unkept)
@@ -15455,8 +15480,11 @@ impl<S: Store> Shared<S> {
         // A run ends when its asker stops waiting, so it isn't kept as a
         // start the machine's room has yet to show. An agent's is placed
         // only on ground as firm as here, where it stands in the fence its
-        // launcher sets.
-        let machine = match self.place(&asked.work, Counts::Run, fence, Screen::Run, &admits) {
+        // launcher sets. Its cores count against its machine for as long
+        // as `counted` is held: to the end of what it says, or of this
+        // where it fails to begin.
+        let (placed, counted) = self.placed_to_run(&asked.work, fence, &admits);
+        let machine = match placed {
             Placement::Placed { machine, .. } => machine,
             Placement::Pending { misses } => return Err(sent_as(recast, nowhere_now(&misses))),
             Placement::Refused { misses } => {
@@ -15541,6 +15569,7 @@ impl<S: Store> Shared<S> {
             self.asks.run(&machine, asked).await?
         };
         run::journal(&self.runs.journal, &started);
+        let said = while_it_runs(said, counted);
         Ok((machine, run::journaled(self.runs.journal.clone(), id, said)))
     }
 
@@ -16759,6 +16788,75 @@ fn refused_named(work: &Work, misses: &[Miss], key: &str) -> Option<String> {
             placement::Because::Refuses(taint) if taint.key == key => Some(taint.why.clone()),
             _ => None,
         })
+}
+
+/// Counts against its machine, among the starts `inner` keeps, the
+/// cores of a run of `work`, where `counts` says it is one that
+/// `decision` placed at `now` on one of `machines`, carrying its `loads`
+/// as they were weighed: what [`placement::cores_counted`] says it takes
+/// there, so the next placed before its room shows it reads them taken.
+/// An ask of where places nothing and a start takes no cores, so
+/// neither counts any.
+fn ran(
+    inner: &mut Inner,
+    counts: Counts,
+    work: &Work,
+    (machines, loads): (&[facts::Machine], &placement::Loads),
+    decision: &placement::Decision,
+    now: jiff::Timestamp,
+) {
+    if counts == Counts::Run
+        && let Placement::Placed { machine, .. } = &decision.placement
+        && let Some(read) = machines.iter().find(|one| one.name == *machine)
+        && let load = loads.get(machine).copied().unwrap_or_default()
+        && let Some(cores) = placement::cores_counted(work, read, load, now)
+    {
+        inner.starts.ran(machine, cores, now);
+    }
+}
+
+/// A run counted against its machine since it was placed `at`
+/// ([`placement::Starts::ran`]), for as long as this is held: let go,
+/// its cores count there no longer. One that counted none lets go of
+/// nothing.
+struct Counted {
+    inner: Arc<Mutex<Inner>>,
+    machine: String,
+    at: jiff::Timestamp,
+}
+
+impl Drop for Counted {
+    fn drop(&mut self) {
+        // As [`Shared::lock`] takes it: a panic under the lock leaves
+        // the state as it was before the change that panicked.
+        let mut inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        inner.starts.ended(&self.machine, self.at);
+    }
+}
+
+/// Hands on what a run says, from `said`, holding `counted` until the
+/// run says how it ended, says no more, or its reader lets go, which
+/// lets `said` go in turn, as a run's asker that stops waiting does.
+fn while_it_runs(mut said: mpsc::Receiver<Ran>, counted: Option<Counted>) -> mpsc::Receiver<Ran> {
+    let (ran, heard) = mpsc::channel(run::BACKLOG);
+    tokio::spawn(async move {
+        let _counted = counted;
+        loop {
+            let next = tokio::select! {
+                next = said.recv() => next,
+                () = ran.closed() => break,
+            };
+            let Some(next) = next else { break };
+            let ends = next.ends();
+            if ran.send(next).await.is_err() || ends {
+                break;
+            }
+        }
+    });
+    heard
 }
 
 /// Whether `work` names cores, needed or preferred: a run's need alone,
