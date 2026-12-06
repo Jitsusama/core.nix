@@ -486,7 +486,8 @@ pub enum Frame {
     /// a worker of this machine or a machine its node made, and reaches
     /// the quest by this machine's own marks ([`hyphae::reaches`]), or
     /// is a machine beside this one that the machine that made this
-    /// one said was given the quest too ([`hyphae::reaches_beside`]).
+    /// one said was given the quest or reaches it
+    /// ([`hyphae::reaches_beside`]).
     Hypha {
         /// Which ask, so what it answers finds it.
         ask: u64,

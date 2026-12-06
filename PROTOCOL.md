@@ -1124,9 +1124,11 @@ The lines are:
     the other, as two rooms that link each other, the other end
     answers this one as a machine beside it: only for a quest it
     shares still in its own right which the machine that made it
-    said this end was given too, or reaches without being given it
+    said this end was given, or reaches without being given it
     ([A Shared Quest](#a-shared-quest), `given` and `reaches`), by
-    that record on its own disk and never by this end's word. An
+    that record on its own disk and never by this end's word. That
+    covers a quest it holds still which its maker serves it no
+    longer and said this end was given. An
     end named only as one that reaches the quest is answered none
     whose copy there keeps its documents home, as the machine that
     made both answers none such to an end that only reaches it. The
@@ -2827,9 +2829,24 @@ names, beside the quests it shares to the worker, each quest the
 worker reaches and isn't served, with the machines given it: at most
 256 such quests, the first by id, and one past them is asked of the
 maker alone, as all were before. Both are looked at on the looks
-`given` is and said again, whole, as either changes; a cut is logged
-once a link. Every machine with a quest given is judged for every
-quest said, a walk up the READMEs each.
+`given` is and said again, whole, as either changes; each cut is
+logged once a link: of the machines that reach a quest, of the quests
+reached, and of the machines given one of those.
+
+Every machine with a quest given, whether or not this end made it or
+it stands still, since a mark goes only as a quest is taken back, is
+judged for every quest said that it wasn't given, and the worker for
+every quest given to another: a walk up the READMEs each, on the
+thread that holds the link's share. So an end judges at most 4,096 a
+look and a link. Past that the rest wait for the next such look,
+which starts after the last judged and goes round, so of n to judge
+each is judged again within n / 4,096 of those looks, rounded up, ten
+seconds apart. One that waits reads as it was last judged, and as
+reaching nothing where it never was, and the log says once a link how
+many wait. What a worker is told so is ids and names alone, of quests
+it reaches: the ids of up to 256 quests under its own with who holds
+each, and who reaches its own, a machine given a quest above it among
+them.
 
 The machine made keeps who reaches a quest beside who was given it,
 an empty file `siblings/<machine>/<quest>/reaches`, only of a quest
@@ -2841,7 +2858,10 @@ kept is logged once a link, for each word and for the quests past the
 256. An end older than `reaches` reads a `Shares` that carries it as
 it reads any and loses nothing it knows; it keeps who was given a
 quest only of the quests `Shares` names. A `Shares` with no `reaches`
-leaves none kept.
+leaves none kept. A machine taken back to a build older than
+`reaches` neither reads nor removes the marks kept by that word, so
+its `siblings` folder is removed with the build, and its maker's next
+`Shares` writes it again.
 
 Any end can say `releases` in its hello, so a machine keeps the first
 that does as the one that made it, by name, in `made-by` under the
@@ -8868,7 +8888,9 @@ quest is taken where it comes before theirs, or by when theirs is
 looked at. Once they are asked, the first of them to answer the
 quest's own record is taken, though that machine might yet have said
 otherwise, and the log says whose record was read. What a machine
-beside answers is its own copy of the quest, as that room holds it.
+beside answers is its own copy of the quest, as that room holds it,
+which may hold what that room wrote and the machine that made both
+never took.
 One that refuses ends nothing, and none is waited on past the ninety
 seconds the ask began with. Where none answers, the refusal above
 ends

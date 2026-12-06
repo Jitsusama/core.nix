@@ -29,10 +29,11 @@
 //! given nothing by this machine, so no mark of this machine's own
 //! says what it may read. It is answered by the word of the machine
 //! that made this one ([`reaches_beside`]): for a quest this machine
-//! shares still which that maker said the asker was given too, kept
-//! on this machine's disk as the maker last said it, and never by
-//! the asker's word of itself. So one room reads from another a
-//! quest both hold while the machine that made them can't be
+//! shares still which that maker said the asker was given, or
+//! reaches without being given it, kept on this machine's disk as
+//! the maker last said it, and never by the asker's word of itself.
+//! So one room reads from another a quest both hold, or one under a
+//! quest it was given, while the machine that made them can't be
 //! reached, and the record is as fresh as the maker's last word.
 //! Unlike the marks above, this one says why it couldn't be looked
 //! at, and one this machine last kept with a fault, or whose maker's
@@ -178,7 +179,8 @@ impl Answering {
     /// Answers `asked` as [`Self::answer`] does, for an end that is a
     /// machine beside this one, neither its worker nor made by it:
     /// for a quest it reaches by what the machine that made this one
-    /// said both were given ([`reaches_beside`]), and no other.
+    /// said the asker was given or reaches ([`reaches_beside`]), and
+    /// no other.
     pub(super) fn answer_beside(
         &self,
         hands: Result<(PathBuf, Places), String>,
@@ -481,8 +483,8 @@ enum Reach {
     /// By what this machine gave it ([`reaches`]): its worker, or a
     /// machine it made.
     Given,
-    /// By what the machine that made this one said both were given
-    /// ([`reaches_beside`]): a machine beside it.
+    /// By what the machine that made this one said the other was
+    /// given or reaches ([`reaches_beside`]): a machine beside it.
     Beside,
 }
 
