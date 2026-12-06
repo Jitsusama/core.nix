@@ -250,7 +250,11 @@ in
         `None:` note for a finding is sent to, which `cadence hour` says in
         each finding's ask: the hour counts a `None` from this machine's
         own messages, and a note to one address comes here only where its
-        recipient lives here.
+        recipient lives here. One that reads as no session's address names
+        no reader, which the hour's journal says.
+        A line with no address names no owner to the tick, the day or the
+        hour, and keeps what its prefix opens out of a shorter line: a unit
+        or a finding it opens goes as one no line names.
         The same lines, `prefix=ADDRESS`, are written to
         ~/.config/cadence/owners.txt for the pi sessions that route needs by
         them, and the tick's flags and the file are both split at the first

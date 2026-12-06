@@ -64,11 +64,19 @@ fn answer(
                 watched = true;
                 json!({"id": id, "records": *cells.lock().expect("the cells held")})
             }
-            // The session is got only by its own key, where it has one.
+            // A session is got only by its own key, where it has one;
+            // a list of them is each of the node's sessions.
             Some("get") => {
                 let asked = asked["keys"].as_array().cloned().unwrap_or_default();
-                let held = session.get("key").is_none_or(|key| asked.contains(key));
-                json!({"id": id, "records": if held { vec![session.clone()] } else { vec![] }})
+                let all = match session {
+                    Value::Array(all) => all.clone(),
+                    one => vec![one.clone()],
+                };
+                let held: Vec<Value> = all
+                    .into_iter()
+                    .filter(|session| session.get("key").is_none_or(|key| asked.contains(key)))
+                    .collect();
+                json!({"id": id, "records": held})
             }
             _ => json!({"id": id, "error": "not here"}),
         };

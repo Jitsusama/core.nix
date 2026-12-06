@@ -182,6 +182,8 @@ pub struct QuestSession {
     pub cwd: String,
     pub status: String,
     pub pid: Option<u32>,
+    /// The machine its process ran on, where its entry names one.
+    pub host: Option<String>,
 }
 
 /// How a watched session stands.
@@ -288,14 +290,15 @@ pub fn watched<'a>(
     by_address.into_values().collect()
 }
 
-/// How a watched session stands, given its quest and whether a process
-/// is running as it under another pid.
+/// How a watched session stands on the machine `here`, given its quest
+/// and whether a process is running as it under another pid.
 #[must_use]
 pub fn judge(
     seen: &Seen,
     quest: Option<&Quest>,
     runs: impl Fn(u32) -> bool,
     named: bool,
+    here: &str,
 ) -> Verdict {
     if seen.running || seen.parked {
         return Verdict::Alive;
@@ -322,7 +325,19 @@ pub fn judge(
     if entry.status != "active" {
         return Verdict::Left(format!("it was ended ({})", entry.status));
     }
-    if named || entry.pid.is_some_and(runs) {
+    if named {
+        return Verdict::Alive;
+    }
+    // A session its quest's record has on another machine is that
+    // machine's: a room keeps its sessions beside the README, and one
+    // carried there keeps its id. Its pid is a process of that machine,
+    // and its folder one of that machine's, so the pid isn't looked up
+    // here, where it is some other process, nor the session started
+    // here in a folder this machine may not have.
+    if let Some(host) = entry.host.as_deref().filter(|host| *host != here) {
+        return Verdict::Left(format!("its quest's record has it on {host}"));
+    }
+    if entry.pid.is_some_and(runs) {
         return Verdict::Alive;
     }
     // On 7 November a session its orchestrator ended with `mesh_end`
@@ -427,6 +442,8 @@ pub fn quest(readme: &str) -> Quest {
                 entry.status = status;
             } else if let Some(pid) = value("      pid:") {
                 entry.pid = pid.parse().ok();
+            } else if let Some(host) = value("      hostId:") {
+                entry.host = Some(host).filter(|host| !host.is_empty());
             }
         }
     }
@@ -696,6 +713,19 @@ pub fn say(
 mod tests {
     use super::*;
 
+    /// The machine each verdict here is given on.
+    const HERE: &str = "desk";
+
+    /// How a session stands on `HERE`.
+    fn judge(
+        seen: &Seen,
+        quest: Option<&Quest>,
+        runs: impl Fn(u32) -> bool,
+        named: bool,
+    ) -> Verdict {
+        super::judge(seen, quest, runs, named, HERE)
+    }
+
     #[test]
     fn a_look_that_starts_several_sessions_tells_each_peer_once() {
         let told: Vec<(String, String)> = [
@@ -858,6 +888,7 @@ mod tests {
                 cwd: "/work".into(),
                 status: entry.into(),
                 pid,
+                host: None,
             }],
         }
     }
@@ -891,6 +922,7 @@ mod tests {
                 cwd: "/work".into(),
                 status: "active".into(),
                 pid: None,
+                host: None,
             }],
         };
         assert_eq!(
@@ -1328,6 +1360,43 @@ mod tests {
         assert_eq!(judge(&parked, None, |_| false, false), Verdict::Alive);
     }
 
+    /// A session carried to a room keeps its id, and the room's record
+    /// of it names the room's own process and folder.
+    #[test]
+    fn a_session_its_record_has_on_another_machine_is_left_to_that_machine() {
+        let gone = seen("A", None, false, "1");
+        let on = |host: &str| {
+            let mut quest = quest_with("active", "active", Some(9));
+            quest.sessions[0].host = Some(host.to_owned());
+            quest
+        };
+        let away = on("room-7");
+        assert_eq!(
+            judge(&gone, Some(&away), |pid| pid == 9, false),
+            Verdict::Left("its quest's record has it on room-7".into()),
+            "another machine's pid was looked up here, or its session started here"
+        );
+        assert_eq!(
+            judge(&gone, Some(&away), |_| false, true),
+            Verdict::Alive,
+            "a process named for it runs here, whatever its record says"
+        );
+        let home = on(HERE);
+        assert_eq!(
+            [
+                judge(&gone, Some(&home), |pid| pid == 9, false),
+                judge(&gone, Some(&home), |_| false, false),
+            ],
+            [
+                Verdict::Alive,
+                Verdict::Died {
+                    cwd: "/work".into()
+                }
+            ],
+            "a session its record has on this machine was left as another's"
+        );
+    }
+
     #[test]
     fn starts_wait_ten_minutes_and_stop_past_three_an_hour() {
         let mut memory = Memory::default();
@@ -1357,7 +1426,8 @@ mod tests {
     #[test]
     fn a_readme_gives_its_status_and_sessions() {
         let readme = "---\nid: Q\nstatus: active\nsessions:\n  - id: one\n    cwd: /a\n    \
-                      status: detached\n    process:\n      pid: 12\n  - id: two\n    cwd: /b\n    \
+                      status: detached\n    process:\n      hostId: desk\n      pid: 12\n  \
+                      - id: two\n    cwd: /b\n    \
                       status: active\n      pid: 34\nlinks: []\n---\n\n# Title\nstatus: no\n";
         let q = quest(readme);
         assert_eq!(q.status, "active");
@@ -1368,13 +1438,15 @@ mod tests {
                     id: "one".into(),
                     cwd: "/a".into(),
                     status: "detached".into(),
-                    pid: Some(12)
+                    pid: Some(12),
+                    host: Some("desk".into()),
                 },
                 QuestSession {
                     id: "two".into(),
                     cwd: "/b".into(),
                     status: "active".into(),
-                    pid: Some(34)
+                    pid: Some(34),
+                    host: None,
                 },
             ]
         );

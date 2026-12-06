@@ -301,6 +301,10 @@ const FELL_WHEN: &str =
 
 /// The owner of `key`: the address of the longest prefix of it in
 /// `owners`, so `crashes:chrome` can have its own owner beside `crashes`.
+/// A longest line naming no address is no owner line for the key, and
+/// still keeps it out of a shorter one, as the hour reads such a line:
+/// dropped before it got here, it handed its keys to the wider line it
+/// was written to keep them from.
 #[must_use]
 pub fn owner_of(key: &str, owners: &BTreeMap<String, String>) -> Option<String> {
     owners
@@ -308,6 +312,7 @@ pub fn owner_of(key: &str, owners: &BTreeMap<String, String>) -> Option<String> 
         .filter(|(prefix, _)| key.starts_with(prefix.as_str()))
         .max_by_key(|(prefix, _)| prefix.len())
         .map(|(_, address)| address.clone())
+        .filter(|address| !address.trim().is_empty())
 }
 
 /// Who holds `key`: its owner line, or, for a unit that failed or
@@ -731,6 +736,24 @@ pub(crate) mod tests {
             ],
             [Some("B".to_owned()), Some("A".to_owned()), None],
             "a finding went to the wrong owner"
+        );
+    }
+
+    /// A line naming no address under a wider one keeps its keys from
+    /// the wider line's owner, and names none itself.
+    #[test]
+    fn a_line_naming_no_address_keeps_its_keys_out_of_a_wider_line() {
+        let mut owners = owners();
+        owners.insert("crashes:tec".to_owned(), " ".to_owned());
+        assert_eq!(
+            [
+                owner_of("crashes:tec:core", &owners),
+                owner_of("crashes:chrome", &owners),
+                owner_of("crashes:other", &owners),
+            ],
+            [None, Some("B".to_owned()), Some("A".to_owned())],
+            "a blank line's keys went to the wider line's owner, or to nobody as an \
+             owner, or it took a key that isn't its own"
         );
     }
 

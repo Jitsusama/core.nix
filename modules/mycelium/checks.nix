@@ -4298,33 +4298,53 @@ onLinux {
           warnedOf = account: lib.filter (lib.hasInfix "which no program reads") account.warnings;
           # A unit no switch stops or restarts and no other unit's stop
           # or restart takes down, as `kept` holds of a node in
-          # mycelium-lends-from-the-store.
+          # mycelium-lends-from-the-store: each word by which systemd
+          # has one unit's stop or start stop another (systemd.unit(5)).
           stays =
             unit:
             unit.X-SwitchMethod or null == "keep-old"
             && unit.X-Restart-Triggers or [ ] == [ ]
-            && !(unit ? PartOf)
-            && !(unit ? BindsTo)
-            && !(unit ? Requires);
-          # The seconds the one line of FILE that opens as NAMED gives,
-          # more than any stop is given where no line or several do.
-          secs =
+            && lib.all (word: !(unit ? ${word})) [
+              "PartOf"
+              "BindsTo"
+              "Requires"
+              "Requisite"
+              "Conflicts"
+              "StopPropagatedFrom"
+            ];
+          # The milliseconds the one line of FILE that opens as NAMED
+          # gives, more than any stop is given where no line or several
+          # do.
+          span =
             file: named:
             let
-              said = "${named}Duration::from_secs\\(([0-9]+)\\)[,;]";
+              said = "${named}Duration::from_(secs|millis)\\(([0-9]+)\\)[,;]";
               lines = lib.splitString "\n" (builtins.readFile file);
               found = lib.filter (words: words != null) (map (builtins.match said) lines);
+              given = lib.head found;
             in
-            if lib.length found == 1 then lib.toInt (lib.head (lib.head found)) else 86400;
-          # How long saying the reader off can take: each of the two
-          # realms' nodes in turn, given the reader's patience for a
-          # saying and then its grace to be ended in.
+            if lib.length found == 1 then
+              lib.toInt (lib.elemAt given 1) * (if lib.head given == "secs" then 1000 else 1)
+            else
+              86400000;
+          # How long saying the reader off can take, in milliseconds:
+          # each of the two realms' nodes in turn, given the reader's
+          # patience for a saying, then its grace to be ended in, then
+          # as long again as each of its two outputs is still listened
+          # to.
           off =
             2
             * (
-              secs ./sense-reader/src/round.rs " *saying: "
-              + secs ./sense-reader/src/run.rs "const GRACE: Duration = "
+              span ./sense-reader/src/round.rs " *saying: "
+              + span ./sense-reader/src/run.rs "const GRACE: Duration = "
+              + 2 * span ./sense-reader/src/run.rs "const LINGER: Duration = "
             );
+          # Whether the reader is only ever made with the patience `off`
+          # reads, so one given a patience of its own can't outlast it
+          # unseen.
+          patient = lib.all (
+            line: !(lib.hasInfix "patience:" line) || lib.hasInfix "patience: Patience::default()," line
+          ) (lib.splitString "\n" (builtins.readFile ./sense-reader/src/main.rs));
         in
         home.systemd.user.sockets ? github-broker
         &&
@@ -4348,7 +4368,8 @@ onLinux {
         && stands.Service.Type == "oneshot"
         && stands.Service.RemainAfterExit
         && stands.Service.TimeoutStopSec == "90s"
-        && off <= 90
+        && off <= 90 * 1000
+        && patient
         && stands.Service.Slice == "background.slice"
         && stands.Install.WantedBy == [ "default.target" ]
         # A round in flight and the timer that would start another stop
@@ -4372,6 +4393,9 @@ onLinux {
         && !stays (stands.Unit // { PartOf = [ "other.service" ]; })
         && !stays (stands.Unit // { BindsTo = [ "other.service" ]; })
         && !stays (stands.Unit // { Requires = [ "other.service" ]; })
+        && !stays (stands.Unit // { Requisite = [ "other.service" ]; })
+        && !stays (stands.Unit // { Conflicts = [ "other.service" ]; })
+        && !stays (stands.Unit // { StopPropagatedFrom = [ "other.service" ]; })
         # A switch to an account from before that unit stops it, and the
         # timer with it; sd-switch starts the timer again only as a
         # unit that names no method of its own.
@@ -4521,9 +4545,14 @@ onLinux {
             node.Unit.X-SwitchMethod or null == "keep-old"
             && node.Unit.X-RestartIfChanged or null == false
             && node.Unit.X-Restart-Triggers or [ ] == [ ]
-            && !(node.Unit ? PartOf)
-            && !(node.Unit ? BindsTo)
-            && !(node.Unit ? Requires);
+            && lib.all (word: !(node.Unit ? ${word})) [
+              "PartOf"
+              "BindsTo"
+              "Requires"
+              "Requisite"
+              "Conflicts"
+              "StopPropagatedFrom"
+            ];
           # A kept node roots what its start names, under its own name in
           # the state folder, from a file holding its start word for word,
           # so every store path the start names is kept; a failed or stuck
@@ -5281,6 +5310,10 @@ onLinux {
         && unkept (unit: unit // { X-Restart-Triggers = [ "/nix/store/lend" ]; })
         && unkept (unit: unit // { Requires = [ "mover.service" ]; })
         && unkept (unit: unit // { PartOf = [ "mover.service" ]; })
+        && unkept (unit: unit // { BindsTo = [ "mover.service" ]; })
+        && unkept (unit: unit // { Requisite = [ "mover.service" ]; })
+        && unkept (unit: unit // { Conflicts = [ "mover.service" ]; })
+        && unkept (unit: unit // { StopPropagatedFrom = [ "mover.service" ]; })
         && unordered home.systemd.user.services
         && bothLinux ? mycelium-balance
         && unordered bothLinux
@@ -5907,139 +5940,6 @@ onLinux {
       touch $out
     '';
 
-  # The words core's other programs hand the locked mycelium, beyond the
-  # node's flags, the link key's, the changes reader's and omni's routes,
-  # which the checks above and omni's hold: each asked for its help of the
-  # mycelium core locks, as omni's routes are. It refuses a command, a flag
-  # or a value it lacks, and its usage line names the command it read, so
-  # a lock whose mycelium renamed or dropped one fails here, rather than in
-  # an hourly unit's log, a receptor gone quiet, a sorter that hears no call
-  # elsewhere, or a Mac whose sessions don't come back after a reboot. Each
-  # flag named is looked for in its caller's file too, so a caller that
-  # stops passing one changes its line here. It holds the words alone: what
-  # the node answers to each is held by the callers' tests, to stand-ins.
-  mycelium-takes-its-callers-words =
-    let
-      # Each caller's file, the command its words mean, and the words, as
-      # the caller passes them, with a stand-in for each value it reads.
-      callers = [
-        {
-          file = ./tells-paid.sh;
-          command = "balance";
-          words = [
-            "--hours"
-            "1"
-          ];
-        }
-        {
-          file = ./tells-paid.sh;
-          command = "send";
-          words = [
-            "--from"
-            "someone"
-            "--intent"
-            "fyi"
-            "--text"
-            "-"
-            "group"
-          ];
-        }
-        {
-          file = ./home.nix;
-          command = "balance";
-          words = [ "--follow" ];
-        }
-        # Every source's words are these; mycelium takes any source's name.
-        {
-          file = ../receptor-say/src/lib.rs;
-          command = "receptors say";
-          words = [
-            "slack"
-            "--state"
-            "reading"
-            "--hour"
-            "0"
-            "--today"
-            "0"
-            "--addressed"
-            "0"
-            "--every"
-            "60"
-            "--pid"
-            "1"
-          ];
-        }
-        {
-          file = ../slices/jobs-sorter/src/elsewhere.rs;
-          command = "machines";
-          words = [
-            "--socket"
-            "/run/mycelium.sock"
-          ];
-        }
-        {
-          file = ../sessions-come-back/src/main.rs;
-          command = "holds";
-          words = [ ];
-        }
-        {
-          file = ../sessions-come-back/src/main.rs;
-          command = "sessions";
-          words = [ ];
-        }
-        # Up to the program it starts, whose words follow `--` and are its
-        # own, so mycelium is asked for help before them.
-        {
-          file = ../sessions-come-back/src/main.rs;
-          command = "start";
-          words = [
-            "--need"
-            "machine=somewhere"
-            "--folder"
-            "/home/someone"
-          ];
-        }
-      ];
-      # A line of each, its fields parted by tabs, as omni's are: the
-      # command, then its words after the realm.
-      asks = pkgs.writeText "mycelium-callers-words" (
-        lib.concatMapStrings (
-          caller:
-          lib.concatStringsSep "\t" (
-            [ "mycelium ${caller.command}" ]
-            ++ [
-              "--realm"
-              "work"
-            ]
-            ++ lib.splitString " " caller.command
-            ++ caller.words
-          )
-          + "\n"
-        ) callers
-      );
-      # Each flag named here that its caller's file no longer holds.
-      named = file: lib.removePrefix "${toString ../..}/" (toString file);
-      unpassed = lib.concatMap (
-        caller:
-        map (flag: "${named caller.file} passes no ${flag}") (
-          lib.filter (
-            flag: lib.hasPrefix "--" flag && !lib.hasInfix flag (builtins.readFile caller.file)
-          ) caller.words
-        )
-      ) callers;
-    in
-    assert lib.assertMsg (unpassed == [ ]) (
-      "mycelium-takes-its-callers-words names words its callers no longer pass to mycelium: "
-      + lib.concatStringsSep "; " unpassed
-      + ". Change their lines in modules/mycelium/checks.nix."
-    );
-    pkgs.runCommandLocal "mycelium-takes-its-callers-words" { } ''
-      bash ${../omni/runs-what-mycelium-takes.sh} \
-        ${lib.getExe (lockedFor pkgs.stdenv.hostPlatform.system)} ${asks} \
-        "core's callers" "modules/mycelium/checks.nix's mycelium-takes-its-callers-words"
-      touch $out
-    '';
-
   # What a link key reaches here is what core names below: each ask a
   # linked machine may make, each kind of frame its link may carry and each
   # kind of word of a quest shared over it, as the locked mycelium's
@@ -6047,20 +5947,25 @@ onLinux {
   # read and named, rather than reaching every linked machine unseen, and
   # one named that mycelium no longer lists fails too, so the list stays
   # true. Order is not reach, so it isn't held. An act read and named ahead
-  # of the lock that brings it is coming, with the mycelium core's lock held
-  # as it was named: at that lock alone its absence isn't straying, so its
-  # name lands on main before the lock-follows lock that reaches it, and no
-  # hand touches the lock. At any other lock it's held as named, so a lock
-  # that doesn't reach it fails, and one that reaches it and a later one
-  # that drops it fail as for any named act. Once a lock brings it, read it
-  # again at that lock, since it may have changed on its way. While the
-  # merge net's round over main's lock is open, nothing in coming changes,
-  # neither an act's place nor against: the net's revert of that lock must
-  # pass this check, and it lands only where nothing newly fails
-  # (tools/merge-net/lock-after.txt says the same of omni's routes). Each
-  # way of straying is shown to fail first, beside the list against itself,
-  # which must pass. That the real call reads the coming acts at the
-  # locked rev is held by reading, as a second lock can't be replayed.
+  # of the lock that brings it is coming, with the mycelium locks its
+  # absence is let be at: core's lock as it was named and each lock
+  # lock-follows could open below the mycelium that brings it, the green
+  # mains between. At those alone its absence isn't straying, so its name
+  # lands on main before the lock-follows lock that reaches it, and no hand
+  # touches the lock. At any other lock it's held as named, so a lock that
+  # doesn't reach it fails, and one that reaches it and a later one that
+  # drops it fail as for any named act. Adding an act to coming, or a lock
+  # to one's letBeAt, makes no lock newly fail, so either may land while
+  # the merge net's round over main's lock is open. The build says each
+  # coming act the lock reaches, which then moves up into named, read again
+  # at that lock, since it may have changed on its way. That move, or a
+  # lock taken from a letBeAt, waits until the merge net's round over
+  # main's lock has passed: the net's revert of a lock must pass this
+  # check, and it lands only where nothing newly fails
+  # (tools/merge-net/lock-after.txt says the same of omni's routes).
+  # Each way of straying is shown to fail first, beside the list against
+  # itself, which must pass. That the real call reads the coming acts at
+  # the locked rev is held by reading, as a second lock can't be replayed.
   # The acts are listed with the realm and action every key line a
   # machine's system writes runs mycelium with, its --from and the machine
   # named dropped for --acts. Every such line, one for each machine linked,
@@ -6135,25 +6040,53 @@ onLinux {
         # withheld for its size, which this node then offers it.
         "share Name"
       ];
-      # Read and named ahead of the lock that reaches them. Past `against`,
-      # each is held as named, so once the merge net's round over the lock
-      # that reaches it has passed, a change moves it up into named, with
-      # its comment.
-      coming = {
-        # The mycelium core's lock held as these were named.
-        against = "6969538b9e08fc8ddd5cd9839f6b98756fe88ec5";
-        acts = [
+      # Read and named ahead of the lock that reaches them, each with the
+      # mycelium locks its absence is let be at: core's lock as it was
+      # named, and any lock lock-follows could open below the mycelium that
+      # brings it. Past those, each is held as named, so once the merge
+      # net's round over the lock that reaches it has passed, a change moves
+      # it up into named, with its comment, read again at that lock.
+      coming = [
+        {
           # Two rooms passing on the ways they hold, said only where both
           # ends say `ways`, between a machine and its maker or two
           # workers, and never over an unpinned key. Read at mycelium
-          # d3570d19, where it came in; the acts a link key reaches are the
-          # same from there to d479c5b9.
-          "frame Ways"
-        ];
-      };
-      # The coming acts whose absence is let be at the mycelium REV: all of
-      # them at the lock they were named against, and none at any other.
-      aheadAt = rev: if rev == coming.against then coming.acts else [ ];
+          # d3570d19, where it came in; the acts a link key reaches are
+          # the same from there to d479c5b9.
+          act = "frame Ways";
+          letBeAt = [ "6969538b9e08fc8ddd5cd9839f6b98756fe88ec5" ];
+        }
+        {
+          # Another machine, a worker of this one or a machine this
+          # node made, whose name the key its link came in by or the way
+          # it was dialled pinned, asking this node to tell it what moves
+          # of the units of an outside source that machine's cells sense,
+          # in place of all it asked of that source before: said only
+          # where both ends say `senses`, at most 1024 units an ask and 8
+          # sources a link at once. The node answers, at once or once
+          # one moves, a line for each unit that moved after the count
+          # asked from, and the units it opens to no room. Read at
+          # mycelium 32cdd447, where it came in.
+          act = "frame Senses";
+          # Core's lock as it was named, the green mains above it before
+          # 32cdd447, and the two below it the merge net could revert
+          # main's lock to while its rounds over them were open.
+          letBeAt = [
+            "6969538b9e08fc8ddd5cd9839f6b98756fe88ec5"
+            "751bd51aa6473f9483e42e4918c36540c9ddf0f9"
+            "d9852d7732889ee86761572d5c3d0fe52dbdd230"
+            "72060aeedfc058b8678445e7e5d929ed8d22bba7"
+            "7a65749b4078e0d2d32e89c0fffdf0ff31d0cc82"
+            "b2179d7a8e758c32f3922a9829e0b2753127db07"
+          ];
+        }
+      ];
+      actsOf = map (coming: coming.act);
+      comingActs = actsOf coming;
+      wholeRevision = rev: builtins.match "[0-9a-f]{40}" rev != null;
+      # The coming acts whose absence is let be at the mycelium REV: each
+      # at the locks it names, and none at any other.
+      aheadAt = rev: actsOf (lib.filter (coming: lib.elem rev coming.letBeAt) coming);
       lockedRev = self.inputs.mycelium.rev or null;
       ahead = aheadAt lockedRev;
       listOf = name: acts: pkgs.writeText name (lib.concatLines acts);
@@ -6168,14 +6101,17 @@ onLinux {
       mycelium = lib.getExe locked;
     in
     assert lib.assertMsg (
-      lib.intersectLists named coming.acts == [ ]
+      lib.intersectLists named comingActs == [ ]
     ) "an act is both named and coming, so its loss would be let be as a coming act's absence";
-    assert lib.assertMsg (
-      aheadAt coming.against == coming.acts
-    ) "the coming acts weren't let be at the lock they were named against";
+    assert lib.assertMsg (lib.all (
+      coming: coming.letBeAt != [ ] && lib.all wholeRevision coming.letBeAt
+    ) coming) "a coming act is let be at no lock, or at one not named by its whole revision";
+    assert lib.assertMsg (lib.all (
+      coming: lib.all (rev: lib.elem coming.act (aheadAt rev)) coming.letBeAt
+    ) coming) "a coming act wasn't let be at a lock it names";
     assert lib.assertMsg (
       aheadAt "0000000000000000000000000000000000000000" == [ ]
-    ) "the coming acts were let be at a lock they weren't named against";
+    ) "the coming acts were let be at a lock none of them names";
     assert lib.assertMsg (aheadAt null == [ ]) "the coming acts were let be at an unrevised lock";
     assert lib.assertMsg (!strays owed) "the lines core owes stray from themselves";
     assert lib.assertMsg (strays (
@@ -6217,9 +6153,10 @@ onLinux {
           | sed 's/^/named, no longer reached: /'
       }
       # What the real call holds REACHED to: every act named or coming,
-      # and the coming let be only at the lock they were named against.
-      named=${listOf "named" (named ++ coming.acts)}
+      # and each coming one let be only at the locks it names.
+      named=${listOf "named" (named ++ comingActs)}
       ahead=${listOf "ahead" ahead}
+      coming=${listOf "coming" comingActs}
       held() { strays "$1" "$named" "$ahead"; }
       none=${listOf "none" [ ]}
       # Fails with WHY, and what was said beside what was wanted, unless
@@ -6234,20 +6171,19 @@ onLinux {
         }
       }
       says "the named acts stray from themselves" "" held "$named"
-      # At a lock the coming acts weren't named against, one not reaching
-      # them fails on each.
-      says "a lock past against let a coming act's absence be" ${
+      # At a lock no coming act names, one not reaching them fails on each.
+      says "a lock no coming act names let a coming act's absence be" ${
         lib.escapeShellArg (
           lib.concatMapStringsSep "\n" (act: "named, no longer reached: ${act}") (
-            lib.sort lib.lessThan coming.acts
+            lib.sort lib.lessThan comingActs
           )
         )
       } strays ${listOf "unreached-past" named} "$named" \
         ${listOf "ahead-past" (aheadAt "0000000000000000000000000000000000000000")}
       says "an act gained went unseen" "reached, never named: frame Shell" \
-        held ${listOf "gained" (named ++ coming.acts ++ [ "frame Shell" ])}
+        held ${listOf "gained" (named ++ comingActs ++ [ "frame Shell" ])}
       says "an act taken away went unseen" "named, no longer reached: ${lib.head named}" \
-        held ${listOf "lost" (lib.tail named ++ coming.acts)}
+        held ${listOf "lost" (lib.tail named ++ comingActs)}
       standIn=${listOf "stand-in" standIn}
       soon=${listOf "soon" [ "frame Soon" ]}
       says "a coming act not yet reached, at its lock, was taken for one gone" "" \
@@ -6280,9 +6216,20 @@ onLinux {
       says "a coming act its name begins hid one not reached" \
         "coming, not reached at this lock: frame Take" unreached "$standIn" \
         ${listOf "take" [ "frame Take" ]}
-      echo "mycelium locked at ${
-        if lockedRev == null then "no revision" else lockedRev
-      }; coming named against ${coming.against}"
+      # Each act COMING names that LISTED holds, a line each: one owed its
+      # move into named, which nothing makes but a hand.
+      owed="; move it into named once the merge net has passed its round over this lock"
+      reached() {
+        comm -12 <(sort -u "$1") <(sort -u "$2") \
+          | sed -e 's/^/coming, reached at this lock: /' -e "s/\$/$owed/"
+      }
+      says "a coming act reached went unsaid" "coming, reached at this lock: frame Soon$owed" \
+        reached "$standIn" "$soon"
+      says "a coming act not reached was said reached" "" \
+        reached ${listOf "soon-unreached" (lib.remove "frame Soon" standIn)} "$soon"
+      says "a coming act its name begins was said reached" "" \
+        reached ${listOf "taken-only" [ "frame Taken" ]} ${listOf "take" [ "frame Take" ]}
+      echo "mycelium locked at ${if lockedRev == null then "no revision" else lockedRev}"
       mkdir home
       HOME="$PWD/home" timeout -k 10 60 ${mycelium} ${lib.escapeShellArgs acts} \
         < /dev/null > listed || {
@@ -6290,19 +6237,184 @@ onLinux {
         exit 1
       }
       unreached listed "$ahead"
+      reached listed "$coming"
       said=$(held listed)
       [ -z "$said" ] || {
         echo "a link key reaches other acts than core names; read each, then:"
-        echo "  an act reached, never named: once the merge net's round over main's lock has"
-        echo "  passed, name it in coming on main, with main's lock as against, and the lock"
-        echo "  that reaches it follows; or in named, once main's lock reaches it"
+        echo "  an act reached, never named: name it in coming on main, let be at main's lock"
+        echo "  and each lock lock-follows could open below the mycelium that brings it, and"
+        echo "  the lock that reaches it follows; or in named, once main's lock reaches it and"
+        echo "  the merge net's round over that lock has passed"
         echo "  an act named, no longer reached: take it out of named in the same change as the"
-        echo "  lock, or out of coming"
-        echo "  on the net's revert of a lock, an act moved into named or against moved while"
-        echo "  its round was open: put coming back as it was at the lock reverted to"
+        echo "  lock, or out of coming where mycelium no longer brings it"
+        echo "  on the net's revert of a lock, an act moved into named or a lock taken from"
+        echo "  its letBeAt while the round was open: put coming back as it was at the lock"
+        echo "  reverted to"
         echo "$said"
         exit 1
       }
       touch $out
     '';
 }
+# Each system's own build of the locked mycelium, as omni's routes are
+# asked, since three of these callers run only on a Mac.
+// (
+  let
+    mycelium = lib.getExe (lockedFor pkgs.stdenv.hostPlatform.system);
+    named = file: lib.removePrefix "${toString ../..}/" (toString file);
+    sources = import ./sources.nix;
+    # How a receptor may stand (receptor-say's `State`).
+    states = [
+      "reading"
+      "quiet"
+      "failing"
+      "off"
+    ];
+    # receptor-say's own spelling of each source and state, in its order.
+    # Read line by line, since a regex over the whole file overflows Nix's
+    # stack.
+    spelled = lib.concatMap (
+      line: lib.defaultTo [ ] (builtins.match " *Self::[A-Za-z]+ => \"([a-z]+)\"," line)
+    ) (lib.splitString "\n" (builtins.readFile ../receptor-say/src/lib.rs));
+    realm = [
+      "--realm"
+      "work"
+    ];
+    # How receptor-say says one receptor stands, with each count it may give.
+    says =
+      source: state:
+      realm
+      ++ [
+        "receptors"
+        "say"
+        source
+        "--state"
+        state
+        "--hour"
+        "1"
+        "--today"
+        "2"
+        "--addressed"
+        "0"
+        "--every"
+        "60"
+        "--pid"
+        "1"
+      ];
+    # What slack and repos add, naming what each count is of.
+    owned = [
+      "--owner"
+      "someone"
+      "--item"
+      "someone/thing#1"
+    ];
+    # What call-transcripts adds: the calendar's event, in its test's form.
+    evented = [
+      "--event"
+      "6kq3ehb1c4p0bt2oq1i5u4tq4c_20261118T150000Z"
+    ];
+    # The calls to mycelium callers.nix lists, not yet every one in core's
+    # tree: its file, the text that makes it as written there (`marks`),
+    # the command it means, and its words, a stand-in for each value.
+    calls = import ./callers.nix {
+      inherit
+        realm
+        says
+        owned
+        evented
+        ;
+    };
+    # Whether `text` holds `mark`, by splitting at it, since lib.hasInfix's
+    # regex over a whole source file overflows Nix's stack.
+    marked = mark: text: builtins.length (builtins.split (lib.escapeRegex mark) text) > 1;
+    unmarked = lib.concatMap (
+      call:
+      map (mark: "${named call.file} holds no ${mark}") (
+        lib.filter (mark: !marked mark (builtins.readFile call.file)) call.marks
+      )
+    ) calls;
+    # A table for each caller's file, a line a call, as the script reads it.
+    tables = lib.mapAttrs (
+      _file: own:
+      pkgs.writeText "mycelium-calls" (
+        lib.concatMapStrings (
+          call: lib.concatStringsSep "\t" ([ "mycelium ${call.command}" ] ++ call.words) + "\n"
+        ) own
+      )
+    ) (lib.groupBy (call: named call.file) calls);
+    asks = lib.concatStrings (
+      lib.mapAttrsToList (file: table: ''
+        bash ${../omni/runs-what-mycelium-takes.sh} ${mycelium} ${table} ${
+          lib.escapeShellArgs [
+            file
+            "the call"
+            "${file} and its row in modules/mycelium/callers.nix"
+          ]
+        } || failed=1
+      '') tables
+    );
+    # A line of the sayings: the source, the state, then the words.
+    saying =
+      source: state: more:
+      lib.concatStringsSep "\t" (
+        [
+          source
+          state
+        ]
+        ++ says source state
+        ++ more
+      );
+    # Each source in each state, and the words some add, for real.
+    sayings = pkgs.writeText "mycelium-receptors-sayings" (
+      lib.concatMapStrings (line: line + "\n") (
+        lib.concatMap (source: map (state: saying source state [ ]) states) sources
+        ++ [
+          (saying "slack" "reading" owned)
+          (saying "github" "reading" owned)
+          (saying "calls" "quiet" evented)
+        ]
+      )
+    );
+  in
+  {
+    # The words core's own programs hand mycelium, beyond the node's
+    # flags, the link key's, the changes reader's and omni's routes, which
+    # the checks above and omni's hold, so far as callers.nix lists them:
+    # calls with no row yet (elsewhere's and nix-offload's share, nix-offload's
+    # start, pain-points' sessions and send, system's machines and health)
+    # aren't asked. Each call callers.nix lists is asked
+    # of the locked mycelium for its help, each caller's apart. Help shows
+    # what mycelium's parser refuses (a command, a flag or a value of a
+    # kind it lacks) and no more: a flag the lock newly requires, what
+    # follows `--`, and a value it checks once parsed pass here. So what
+    # receptor-say tells, each source in each state with the words slack,
+    # repos and call-transcripts add, is also run for real where no node
+    # listens, which mycelium keeps in a receptor's file itself. Each call's
+    # marks, its text as its file writes it, must still be there, so a call
+    # that drops or changes a word fails until its row moves; one that
+    # gains a word, or a new call, isn't seen, so callers.nix is read again
+    # beside any call to mycelium a change adds. receptor-say's spelling of
+    # sources and states is held to sources.nix, which the check of the
+    # locked mycelium's own sources holds. Kept in Nix because each call's
+    # table and the locked program come from this evaluation.
+    mycelium-takes-its-callers-words =
+      assert lib.assertMsg (spelled == sources ++ states) (
+        "receptor-say spells sources and states as ${lib.concatStringsSep " " spelled}, where "
+        + "modules/mycelium/sources.nix names ${lib.concatStringsSep " " sources} and the states "
+        + "mycelium takes are ${lib.concatStringsSep " " states}"
+      );
+      assert lib.assertMsg (unmarked == [ ]) (
+        "Calls to mycelium are no longer as modules/mycelium/callers.nix holds them: "
+        + lib.concatStringsSep "; " unmarked
+        + ". Change each call's row to the call as it is now, "
+        + "and the call too if the lock refuses it."
+      );
+      pkgs.runCommandLocal "mycelium-takes-its-callers-words" { } ''
+        failed=
+        ${asks}
+        bash ${./takes-each-receptor-s-say.sh} ${mycelium} ${sayings} || failed=1
+        [ -z "$failed" ]
+        touch $out
+      '';
+  }
+)

@@ -196,17 +196,17 @@ it("says what the parts past a list's end spent between them", () => {
   assert.deepEqual(
     said,
     [
-      "1 more machine spent $2.00 between them.",
-      "2 more machines spent $3.50 between them.",
-      "2 more networks spent $3.50 between them.",
-      "2 more branches spent $3.50 between them.",
-      "2 more cells spent $0.75 between them.",
+      "1 more machine spent $2.00 at list prices between them.",
+      "2 more machines spent $3.50 at list prices between them.",
+      "2 more networks spent $3.50 at list prices between them.",
+      "2 more branches spent $3.50 at list prices between them.",
+      "2 more cells spent $0.75 at list prices between them.",
     ],
-    "the rest should be counted in each part's own plural and summed",
+    "the rest is counted in its part's plural and summed, and says what the sum is",
   );
   assert.equal(
     restWords(two, "group"),
-    "2 more groups spent $3.50 between them.",
+    "2 more groups spent $3.50 at list prices between them.",
     "groups should be counted in their own plural",
   );
   assert.equal(restWords([], "machine"), "", "no rest should say nothing");
