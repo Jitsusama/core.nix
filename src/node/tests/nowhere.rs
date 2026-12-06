@@ -379,19 +379,21 @@ async fn a_workers_line_for_a_session_on_a_machine_it_links_is_never_told() {
         words.contains("its session's machine, wren, is out of reach"),
         "a line said here for a session out of reach is told of: {words}"
     );
-    tokio::time::sleep(A_WHILE).await;
+    // The log says them at the look after the one that judged them,
+    // so nothing is told of them after it.
+    let line = logged("lines kept a minute as said on a worker are told of to nobody").await;
+    assert!(
+        line.starts_with("mycelium: 3 lines ")
+            && line.contains("as that worker says it links the machine"),
+        "the log says how many it tells nobody of, and why: {line}"
+    );
     for id in &past {
         assert!(
             naming(&store, id).is_empty(),
-            "tern's own link carried its line, so skiff's node tells nobody: {:?}",
+            "tern's own link sends its line on, so skiff's node tells nobody: {:?}",
             naming(&store, id)
         );
     }
-    let line = logged("lines kept a minute as said on a worker are told of to nobody").await;
-    assert!(
-        line.contains("as that worker says it links the machine"),
-        "the log says why it tells nobody: {line}"
-    );
 }
 
 // Council 20261206T083717390-000040, 6 December 2026: that rule
@@ -402,7 +404,8 @@ async fn a_workers_line_for_a_session_on_a_machine_it_links_is_never_told() {
 // past its store. A worker's line is passed over only by that
 // worker's own word that it links the machine, which a node too old
 // to say, a worker kept by no record and one that links another
-// machine alone never gave.
+// machine alone never gave, whatever another worker's record says
+// (council 20261206T090742801-000041).
 #[tokio::test(start_paused = true)]
 async fn a_workers_line_for_a_session_on_a_machine_it_links_not_is_told() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -414,6 +417,7 @@ async fn a_workers_line_for_a_session_on_a_machine_it_links_not_is_told() {
     says_it_links(&store, "tern", &["osprey"]);
     says_it_links(&store, "gull", &[]);
     store.mark_worker("gull", true);
+    says_it_links(&store, "osprey", &["wren"]);
 
     let lost = [
         (
@@ -436,6 +440,35 @@ async fn a_workers_line_for_a_session_on_a_machine_it_links_not_is_told() {
             "a worker that {case} carried no line there, so its sender is told: {words}"
         );
     }
+}
+
+// Council 20261206T090742801-000041, 6 December 2026: the worker's
+// word is of the machine and not of the session, and this node's
+// presence of a session on a machine it can't reach says only where
+// the session was. One that ended there since leaves a line the
+// worker's link held back, with no node to tell of it. So the
+// worker's word passes a line over only while that presence still
+// counts, as a link counts it: ten minutes from when this node last
+// reached the machine.
+#[tokio::test(start_paused = true)]
+async fn a_workers_line_for_a_session_long_out_of_reach_is_told() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    store.start_elsewhere("s-wren", "wren", answers_to("s-wren", "WREN01"));
+    let long_ago = jiff::Timestamp::now().as_millisecond() - 11 * 60 * 1000;
+    (store.mark_unreachable("s-wren", "wren", long_ago, None)).expect("a memory store keeps");
+    let _node = skiff(dir.path(), &store);
+    started(dir.path(), &["skiff"]).await;
+    out_of_reach(&store, "s-wren").await;
+    says_it_links(&store, "tern", &["wren"]);
+
+    let lost = said_on(&store, "tern", "ASK001", &["@WREN01"]);
+    let words = told_once(&store, &lost).await;
+    assert!(
+        words.contains("its session's machine, wren, is out of reach"),
+        "a session this node last saw eleven minutes ago may be gone, so its sender is told: \
+         {words}"
+    );
 }
 
 // A burst to a dead address is one finding a minute for its sender,
