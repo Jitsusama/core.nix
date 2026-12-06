@@ -470,6 +470,10 @@ fn shared(repo: &Path, ours: &Judged, theirs: &Judged) -> Result<Vec<String>, St
         shared.extend(crates.beside(&theirs.files, &ours.files));
     }
     shared.extend(quarantine_list::judged_anew(&theirs.files, &ours.files).cloned());
+    // A stand-in for the red: a rider that moves what every check
+    // evaluates shares it with whatever moved main.
+    let by_all = |file: &&String| EVALUATED_BY_ALL.contains(&file.as_str());
+    shared.extend(theirs.files.iter().filter(by_all).cloned());
     shared.sort();
     shared.dedup();
     Ok(shared)

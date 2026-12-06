@@ -104,6 +104,11 @@ fn a_boarding_writes_whole_so_one_that_fails_leaves_the_rider_aboard_and_no_run_
         shares: false,
         tell: Some(tell.to_owned()),
     };
+    assert_eq!(
+        riders_read(&root),
+        (Vec::new(), Vec::new()),
+        "a train nothing ever boarded was read as one whose riders can't be listed"
+    );
     board(&root, &asked_by("first")).unwrap();
     let riders_in = folder(&root).join("riders");
     let file = riders_in.join(format!("{head}.json"));

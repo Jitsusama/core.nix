@@ -91,6 +91,14 @@ fn a_move_of_what_every_check_evaluates_between_the_trains_merges_is_judged_by_f
             "the train's merges didn't stand around a change that moved {root} between \
              them and shares no file with a rider: {stands:?}"
         );
+        // Nor is the rule asked of a rider there: one that moved
+        // {root} rode its own run.
+        let stands = Around::of(&repo, &main, [&one, &moves], &two).judged(&repo);
+        assert!(
+            matches!(&stands, Ok(said) if said.contains("shares nothing with any rider")),
+            "the train's merges didn't stand around a change that shares no file with \
+             its riders, one of which moved {root}: {stands:?}"
+        );
     }
     fs::remove_dir_all(&repo).unwrap();
 }

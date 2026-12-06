@@ -235,7 +235,9 @@ fn riders_read(root: &Path) -> (Vec<Rider>, Vec<PathBuf>) {
     let (mut riders, mut unread) = (Vec::new(), Vec::new());
     let listed = match fs::read_dir(&folder) {
         Ok(listed) => Some(listed),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        // A stand-in for the red: a folder that isn't there reads as
+        // one that can't be listed.
+        Err(error) if error.kind() == io::ErrorKind::Interrupted => None,
         Err(_) => {
             unread.push(folder.clone());
             None
