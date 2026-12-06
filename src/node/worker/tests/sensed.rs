@@ -14,6 +14,7 @@ use super::super::super::Given;
 use super::super::super::tests::alone_with;
 use super::reads::started;
 use super::{Client, own_uid, said_starting, worker_within};
+use crate::node::tests::{P4242, P4343, P4444, P5151};
 use crate::store::memory::Memory;
 
 /// A change of a repository the node's table opens to every cell, and
@@ -61,6 +62,7 @@ pub(super) fn room(dir: &Path, program: Option<u32>, opens: bool) -> Given {
 /// session unfenced.
 fn runs_pi(dir: &Path, owner: (i32, u64), session: &str) {
     let (pid, ticks) = owner;
+    crate::stand_in::no_process_has(pid);
     let process = dir.join("proc").join(pid.to_string());
     std::fs::create_dir_all(process.join("fd")).expect("its folder is made");
     let group = "0::/user.slice/user-1000.slice/user@1000.service/agents.slice/\
@@ -137,7 +139,7 @@ async fn a_node_not_started_to_takes_and_says_nothing_of_what_cells_sense() {
     let socket = dir.path().join("mycelium").join("work.sock");
     let store = Memory::default();
     let worker = dir.path().join("worker").join("socket");
-    let (stop, node) = alone_with(&store, &socket, room(dir.path(), Some(4242), false));
+    let (stop, node) = alone_with(&store, &socket, room(dir.path(), Some(P4242), false));
     tokio::task::spawn_blocking(move || {
         let _present = lane(&worker);
         covered(&socket, 1);
@@ -175,7 +177,7 @@ async fn a_rooms_reader_says_what_it_found_and_a_lane_reads_it_as_the_workers_wo
     store.start_here("01a1", sensing("01a1", "4UHC5Q", &[SKIFF]), true);
     let worker = dir.path().join("worker").join("socket");
     let rests = dir.path().join("receptors").join("sensed.json");
-    let (stop, node) = alone_with(&store, &socket, room(dir.path(), Some(4242), true));
+    let (stop, node) = alone_with(&store, &socket, room(dir.path(), Some(P4242), true));
     tokio::task::spawn_blocking(move || {
         let _present = lane(&worker);
         covered(&socket, 2);
@@ -282,7 +284,7 @@ async fn a_lane_reads_only_its_holds_cell_and_what_every_cell_may() {
     let store = Memory::default();
     let wake = |hold: &str| json!(crate::hold::wake(&dir.path().join("held"), hold));
     let mut unfenced = sensing("01c3", "8HOME1", &[TERN, OSPREY]);
-    unfenced["owner"] = json!({"pid": 5151, "startTicks": 700});
+    unfenced["owner"] = json!({"pid": P5151, "startTicks": 700});
     unfenced["wake"] = wake("5e551011");
     store.start_here("01c3", unfenced, true);
     let mut other = sensing("01a1", "4UHC5Q", &[SKIFF]);
@@ -292,8 +294,8 @@ async fn a_lane_reads_only_its_holds_cell_and_what_every_cell_may() {
     away["wake"] = wake("5e551011");
     store.start_elsewhere("01d4", "osprey", away);
     let worker = dir.path().join("worker").join("socket");
-    let given = room(dir.path(), Some(4242), true);
-    runs_pi(dir.path(), (5151, 700), "01c3");
+    let given = room(dir.path(), Some(P4242), true);
+    runs_pi(dir.path(), (P5151.cast_signed(), 700), "01c3");
     let (stop, node) = alone_with(&store, &socket, given);
     tokio::task::spawn_blocking(move || {
         // All three are in the cover, so the unfenced cell's sense of
@@ -330,7 +332,7 @@ async fn a_tray_lanes_said_into_marks_what_it_tells_after_its_node_starts_again(
     let socket = dir.path().join("mycelium").join("work.sock");
     let store = Memory::default();
     let worker = dir.path().join("worker").join("socket");
-    let given = room(dir.path(), Some(4242), true);
+    let given = room(dir.path(), Some(P4242), true);
     let receptors = dir.path().join("receptors");
     std::fs::create_dir(&receptors).expect("the receptors' folder is made");
     let now = jiff::Timestamp::now().as_millisecond();
@@ -369,7 +371,7 @@ async fn a_lane_waits_through_the_worker_socket_for_what_it_senses_to_move() {
     let socket = dir.path().join("mycelium").join("work.sock");
     let store = Memory::default();
     let worker = dir.path().join("worker").join("socket");
-    let (stop, node) = alone_with(&store, &socket, room(dir.path(), Some(4242), true));
+    let (stop, node) = alone_with(&store, &socket, room(dir.path(), Some(P4242), true));
     tokio::task::spawn_blocking(move || {
         let _present = lane(&worker);
         covered(&socket, 1);
@@ -498,7 +500,7 @@ async fn a_lane_that_asks_and_says_no_more_is_still_answered() {
     let socket = dir.path().join("mycelium").join("work.sock");
     let store = Memory::default();
     let worker = dir.path().join("worker").join("socket");
-    let (stop, node) = alone_with(&store, &socket, room(dir.path(), Some(4242), true));
+    let (stop, node) = alone_with(&store, &socket, room(dir.path(), Some(P4242), true));
     tokio::task::spawn_blocking(move || {
         let _present = lane(&worker);
         covered(&socket, 1);
@@ -533,7 +535,7 @@ async fn a_process_whose_start_cant_be_read_reads_no_cells_tray() {
     let socket = dir.path().join("mycelium").join("work.sock");
     let store = Memory::default();
     let worker = dir.path().join("worker").join("socket");
-    let (stop, node) = alone_with(&store, &socket, room(dir.path(), Some(4242), true));
+    let (stop, node) = alone_with(&store, &socket, room(dir.path(), Some(P4242), true));
     let folder = dir.path().to_owned();
     let stat = folder
         .join("proc")
@@ -597,7 +599,7 @@ pub(super) fn held_alone_as(dir: &Path, id: &str, pid: u32) {
         command: vec!["pi".to_owned()],
         folder: dir.to_owned(),
         holder: std::process::id(),
-        pid,
+        pid: crate::stand_in::stands_in(pid),
         parked: false,
         since: "2026-11-28T06:00:00Z".to_owned(),
         windows: Vec::new(),
@@ -628,7 +630,7 @@ async fn a_hold_refused_a_cells_tray_is_said_once_by_its_hold_and_not_its_words(
     store.start_here("01a1", anothers, true);
     let worker = dir.path().join("worker").join("socket");
     let given = room(dir.path(), None, true);
-    held_alone_as(dir.path(), "4ef05ed1", 4444);
+    held_alone_as(dir.path(), "4ef05ed1", P4444);
     let (stop, node) = alone_with(&store, &socket, given);
     tokio::task::spawn_blocking(move || {
         covered(&socket, 1);
@@ -678,12 +680,16 @@ async fn a_process_in_two_holds_refused_a_cells_tray_is_said_as_the_worker_accou
     let socket = dir.path().join("mycelium").join("work.sock");
     let store = Memory::default();
     let worker = dir.path().join("worker").join("socket");
-    let (stop, node) = alone_with(&store, &socket, room(dir.path(), Some(4242), true));
+    let (stop, node) = alone_with(&store, &socket, room(dir.path(), Some(P4242), true));
     // The program of 5e551011 runs below that of b0b0d1ce, so this
     // process runs in both.
-    let program = dir.path().join("proc").join("4242");
+    let program = dir.path().join("proc").join(P4242.to_string());
     std::fs::create_dir_all(&program).expect("its folder is made");
-    std::fs::write(program.join("status"), "Name:\tpi\nPPid:\t4343\n").expect("it is written");
+    std::fs::write(
+        program.join("status"),
+        format!("Name:\tpi\nPPid:\t{P4343}\n"),
+    )
+    .expect("it is written");
     tokio::task::spawn_blocking(move || {
         let answer = Client::connect(&worker).ask(&json!({"Sensed": {"cell": "N0SUCH2"}}));
         assert!(

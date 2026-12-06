@@ -14,6 +14,7 @@ use crate::store::memory::Memory;
 
 mod named;
 mod rest;
+mod rooms;
 mod sources;
 mod ties;
 
@@ -662,7 +663,11 @@ fn what_changes_hold_rests_for_the_nodes_account_alone_and_is_taken_up_again() {
     ]});
     fs::write(&file, planted.to_string()).expect("written");
     let (planted, why) = Tray::at(Some(&folder));
-    assert_eq!((why, planted.seq()), (None, 9));
+    assert_eq!(
+        (why, planted.seq()),
+        (None, 10),
+        "counted on from nine by one, for the one unit taken, which rested with no count"
+    );
     planted.stand(&one(&[TERN]), 1_000);
     let told = &read(&planted, 0)[0]["told"];
     assert_eq!(told.as_array().map(Vec::len), Some(1), "{told}");

@@ -552,6 +552,9 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// Notes that the far end of this node's link with `machine` has
     /// the message `id`: `sent` there by that link, or held there
     /// already, as one that came from there or that it listed is.
+    /// A machine no link of this node's reaches is noted as sent to
+    /// as well, where a worker whose line it is named it as one the
+    /// line goes on to by a link of the worker's own.
     /// Kept in memory, and only of a message sent lately, by this
     /// store as it was opened and each copy of it ([`far`]), so a
     /// link another process runs notes nothing its node can read.

@@ -248,6 +248,60 @@ async fn a_relay_no_key_proved_is_never_the_persons_where_a_maker_is_kept() {
     );
 }
 
+// A room's journal said of a proven sibling's start only that its
+// asker wasn't a link's end, of an end that read from outside as one
+// that speaks: nothing told which bar held, nor what the start ran as
+// in place of the fence it declared. The line names both.
+#[tokio::test]
+async fn a_fence_unkept_for_its_asker_says_which_bar_held_and_what_it_starts_as() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut link, fenced) = a_room(dir.path(), Keeps::AsAWorker, true);
+    let unkept = |cause: &str, started_as: &str| {
+        let wanted = format!(
+            "a start relayed from \"wren\" declares a looser fence than strict, which isn't \
+             kept, as its asker isn't a link's end, since {cause}, so it is taken as \
+             {started_as}'s: "
+        );
+        crate::lines::said()
+            .iter()
+            .any(|said| said.contains(&wanted))
+    };
+    // The id its end connected by was another's by the time it was read.
+    link.client_started = Some(311);
+    assert_eq!(
+        relayed_as(&link, dir.path(), (BESIDE, true, false), fenced.clone()).await,
+        Ok("FENCED=strict"),
+        "an end whose id was taken again speaks for no link, so strict"
+    );
+    assert!(
+        unkept(
+            "its process id was taken again since it connected, or when it started can't be \
+             read now",
+            "a strictly fenced agent"
+        ),
+        "the log names the bar and what it starts as: {:?}",
+        crate::lines::said()
+    );
+    // An end a fence bars from gaining privileges, as a session's is:
+    // no link's end either, so strict too, and the line names that bar.
+    link.client_started = Some(310);
+    let status = dir.path().join("proc/31/status");
+    fs::write(&status, "Name:\tmycelium\nPPid:\t30\nNoNewPrivs:\t1\n").expect("it is barred");
+    assert_eq!(
+        relayed_as(&link, dir.path(), (BESIDE, true, false), fenced.clone()).await,
+        Ok("FENCED=strict"),
+        "a barred end speaks for no link, so strict"
+    );
+    assert!(
+        unkept(
+            "it is barred from gaining privileges, as a fence bars it",
+            "a strictly fenced agent"
+        ),
+        "the log names that bar in its turn: {:?}",
+        crate::lines::said()
+    );
+}
+
 // The other half: a room whose node says no person works there took
 // its maker's relay as any agent's, strict where it declared no fence,
 // which a room's launcher refuses, and ran nothing asked from another
@@ -403,6 +457,189 @@ async fn a_room_no_person_works_on_runs_what_its_maker_asks() {
     assert!(
         matches!(&forged, Err(why) if why.contains(nothing)),
         "a fenced process saying its run is its maker's runs nothing: {forged:?}"
+    );
+}
+
+// KP0L6A, 6 December 2026 (0bbe6c93), on the council's F19 of the
+// change above: one reading both denied and granted. A record or a
+// declaration that can't be read is read as kept and as a worker's,
+// the stricter reading of every other machine's relay, and that same
+// reading let the maker's word buy the person's starts and runs where
+// no person works. There the word grants only on what the node reads
+// for itself: its record names the machine that relayed, and what it
+// declares was read and is a worker's.
+#[tokio::test]
+async fn a_room_no_person_works_on_believes_its_makers_word_only_on_what_it_reads_itself() {
+    /// What a case leaves in the room's state and of what it declares.
+    type Left = fn(&Path, &Path);
+    /// Leaves a folder where `file` was, which can't be read as one.
+    fn unreadable(file: &Path) {
+        let _ = fs::remove_file(file);
+        fs::create_dir(file).expect("a folder where the file was");
+    }
+    let nothing = "runs nothing asked from another machine but the one its link's end says \
+                   made it";
+    let another = |state: &Path, _: &Path| {
+        fs::write(state.join("made-by"), "osprey").expect("another's name");
+    };
+    let no_record = |state: &Path, _: &Path| unreadable(&state.join("made-by"));
+    let undeclared = |_: &Path, declared: &Path| {
+        fs::remove_file(declared).expect("its declaration is gone");
+    };
+    let no_declaration = |_: &Path, declared: &Path| unreadable(declared);
+    let cases: [(&str, Left, &str, bool); 4] = [
+        ("a record naming another", another, "names \"osprey\"", true),
+        (
+            "a record it can't read",
+            no_record,
+            "couldn't be read",
+            true,
+        ),
+        ("no declaration", undeclared, "wasn't read", false),
+        (
+            "a declaration it can't read",
+            no_declaration,
+            "wasn't read",
+            false,
+        ),
+    ];
+    for (left, leave, why, starts) in cases {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+        leave(&dir.path().join("state"), &link.declared);
+        let before = crate::lines::said().len();
+        let run = ran_on(&link, run_from(MAKER, By::Person, true)).await;
+        assert!(
+            matches!(&run, Err(refused) if refused.contains(nothing)),
+            "{left}: a run its link's end says its maker asked runs nothing: {run:?}"
+        );
+        if starts {
+            let none = declaring_none(&fenced);
+            assert_eq!(
+                relayed_as(&link, dir.path(), (MAKER, true, true), none).await,
+                Ok("FENCED=strict"),
+                "{left}: and a start so said is an agent's, strict"
+            );
+            assert_eq!(
+                booked_last(dir.path()).0,
+                json!({ "Agent": "strict" }),
+                "{left}: booked as one"
+            );
+        }
+        let said = crate::lines::said();
+        assert!(
+            said[before..].iter().any(|line| {
+                line.contains("that \"tern\" made it grants nothing where no person works")
+                    && line.contains(why)
+            }),
+            "{left}: the log says what the node read: {:?}",
+            &said[before..]
+        );
+    }
+}
+
+// The same ruling, on F20: a room that kept no record took as its
+// maker the first end a key proved to say it made it, a room beside it
+// as readily, and where no person works that word then bought the
+// person's starts and runs. A record so kept is marked as said, and
+// grants nothing there until a hand that knows the maker has checked
+// the name and taken the mark away. Where a person works nothing
+// changes: the maker's relay stood on that record before the word
+// granted anything.
+#[tokio::test]
+async fn a_room_no_person_works_on_grants_nothing_on_a_maker_kept_at_an_ends_first_word() {
+    /// What lays a mark of some shape at its path.
+    type Laid = fn(&Path);
+    let nothing = "runs nothing asked from another machine but the one its link's end says \
+                   made it";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let none = declaring_none(&fenced);
+    // As this machine's end of a link lays it when it keeps an end's
+    // first word.
+    let said_first = dir.path().join("state").join("said-made-by");
+    fs::write(&said_first, MAKER).expect("the mark of a first word");
+    let before = crate::lines::said().len();
+    assert_eq!(
+        relayed_as(&link, dir.path(), (MAKER, true, true), none.clone()).await,
+        Ok("FENCED=strict"),
+        "a start from a maker kept at its first word is an agent's, strict"
+    );
+    assert_eq!(
+        booked_last(dir.path()).0,
+        json!({ "Agent": "strict" }),
+        "booked as one"
+    );
+    let run = ran_on(&link, run_from(MAKER, By::Person, true)).await;
+    assert!(
+        matches!(&run, Err(refused) if refused.contains(nothing)),
+        "and its run runs nothing: {run:?}"
+    );
+    let said = crate::lines::said();
+    let said_so = said[before..].iter().filter(|line| {
+        line.contains("that \"tern\" made it grants nothing where no person works")
+            && line.contains("kept on the first word of an end")
+    });
+    assert_eq!(
+        said_so.count(),
+        1,
+        "the log says the record was said, not laid, once for the two: {:?}",
+        &said[before..]
+    );
+    // Anything at the mark's name is the mark, whatever it holds (our
+    // council, F8): one a power loss left empty, one naming another
+    // end than the record, as two that say the word at once can leave
+    // it, and a link to nothing.
+    let shapes: [(&str, Laid); 3] = [
+        ("an empty mark", |mark| {
+            fs::write(mark, "").expect("an empty mark");
+        }),
+        ("a mark naming another end", |mark| {
+            fs::write(mark, "osprey").expect("another's name");
+        }),
+        ("a mark that links nowhere", |mark| {
+            std::os::unix::fs::symlink("nowhere", mark).expect("a link to nothing");
+        }),
+    ];
+    for (shape, lay) in shapes {
+        let marked = tempfile::tempdir().expect("a temporary folder");
+        let (end, _its_fenced) = a_room(marked.path(), Keeps::AsAWorker, false);
+        lay(&marked.path().join("state").join("said-made-by"));
+        assert_eq!(
+            relayed_as(&end, marked.path(), (MAKER, true, true), none.clone()).await,
+            Ok("FENCED=strict"),
+            "{shape}: its maker's start is an agent's, strict"
+        );
+        let run = ran_on(&end, run_from(MAKER, By::Person, true)).await;
+        assert!(
+            matches!(&run, Err(refused) if refused.contains(nothing)),
+            "{shape}: and its run runs nothing: {run:?}"
+        );
+    }
+    // The hand's mend: the name checked, the mark taken away.
+    fs::remove_file(&said_first).expect("the mark is taken away");
+    assert_eq!(
+        relayed_as(&link, dir.path(), (MAKER, true, true), none.clone()).await,
+        Ok("FENCED=fence"),
+        "a record with no such mark is one laid as the machine was made"
+    );
+    assert_eq!(
+        ran_on(&link, run_from(MAKER, By::Person, true)).await,
+        Ok("unfenced\n".to_owned()),
+        "and its maker's run is the person's"
+    );
+    let worked_on = tempfile::tempdir().expect("a temporary folder");
+    let (link, _fenced) = a_room(worked_on.path(), Keeps::AsAWorker, true);
+    fs::write(worked_on.path().join("state").join("said-made-by"), MAKER).expect("the mark");
+    assert_eq!(
+        relayed_as(&link, worked_on.path(), (MAKER, true, true), none).await,
+        Ok("FENCED=fence"),
+        "where a person works its maker's start is theirs as before, marked or not"
+    );
+    assert_eq!(
+        ran_on(&link, run_from(MAKER, By::Person, true)).await,
+        Ok("unfenced\n".to_owned()),
+        "and its run"
     );
 }
 

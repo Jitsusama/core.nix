@@ -13,6 +13,7 @@ use super::super::{Holdings, Present};
 use super::leases::{comes, gone, held_for, lease, leases, present_as, refuses};
 use super::{Client, alone_with, presence, worker_within};
 use crate::node::Shared;
+use crate::node::tests::{P4242, P4343};
 use crate::store::Store;
 use crate::store::memory::Memory;
 
@@ -99,7 +100,7 @@ async fn a_session_that_hangs_up_in_a_living_hold_stands_until_the_hold_ends() {
     let socket = dir.path().join("mycelium").join("work.sock");
     let store = Memory::default();
     let worker = dir.path().join("worker").join("socket");
-    let given = worker_within(dir.path(), Some(4242));
+    let given = worker_within(dir.path(), Some(P4242));
     let hold = given.held.join("5e551011.json");
     let other = given.held.join("b0b0d1ce.json");
     let (stop, node) = alone_with(&store, &socket, given);
@@ -107,10 +108,10 @@ async fn a_session_that_hangs_up_in_a_living_hold_stands_until_the_hold_ends() {
     tokio::task::spawn_blocking(move || {
         // One stands for the other hold, until a session presents
         // there.
-        runs_below(&folder, 4343);
+        runs_below(&folder, P4343);
         drop(present_as(&worker, "03d4", "9WRKR3"));
         left(&worker, "03d4");
-        runs_below(&folder, 4242);
+        runs_below(&folder, P4242);
 
         let mut present = present_as(&worker, "01b2", "7WRKR1");
         let said = [lease("mycelium:src/a.rs")];
@@ -141,7 +142,7 @@ async fn a_session_that_hangs_up_in_a_living_hold_stands_until_the_hold_ends() {
 
         // In a hold that ends before it hangs up, it is let go as it
         // hangs up, as it was.
-        runs_below(&folder, 4343);
+        runs_below(&folder, P4343);
         let mut present = present_as(&worker, "01b2", "7WRKR1");
         assert!(
             !stands(&kept, "03d4"),
@@ -199,7 +200,7 @@ async fn a_session_that_starts_again_in_its_hold_takes_its_leases_as_they_stand(
     let socket = dir.path().join("mycelium").join("work.sock");
     let store = Memory::default();
     let worker = dir.path().join("worker").join("socket");
-    let given = worker_within(dir.path(), Some(4242));
+    let given = worker_within(dir.path(), Some(P4242));
     let hold = given.held.join("5e551011.json");
     let (stop, node) = alone_with(&store, &socket, given);
     let kept = store.clone();
@@ -250,7 +251,7 @@ async fn a_session_that_starts_again_in_its_hold_takes_its_leases_as_they_stand(
         left(&worker, "01b2");
         assert!(stands(&kept, "01b2"), "a stale mark ends nothing");
         let ending = present_as(&worker, "01b2", "7WRKR1");
-        fs::write(&mark, "4242").expect("the mark of an end asked for");
+        fs::write(&mark, P4242.to_string()).expect("the mark of an end asked for");
         drop(ending);
         left(&worker, "01b2");
         assert!(
@@ -339,7 +340,7 @@ async fn a_hold_asked_to_end_lets_go_what_stands_for_it() {
     let closing = connects(&shared, &holdings, Some(500));
     let answer = closing.be(presence("05f6", "3WRKR5"));
     assert!(answer.is_ok(), "it is present: {answer:?}");
-    fs::write(&mark, "4242").expect("the mark of an end asked for");
+    fs::write(&mark, P4242.to_string()).expect("the mark of an end asked for");
     closing.leave();
     assert!(
         !stands(&shared.store, "05f6"),
@@ -357,7 +358,7 @@ async fn a_hold_asked_to_end_lets_go_what_stands_for_it() {
         stands(&shared.store, "05f6"),
         "a look that reads another run's mark ends nothing"
     );
-    fs::write(&mark, "4242").expect("the mark of an end asked for");
+    fs::write(&mark, P4242.to_string()).expect("the mark of an end asked for");
     holdings.let_go_ended(&shared);
     assert!(
         !stands(&shared.store, "05f6"),
@@ -428,7 +429,7 @@ async fn another_session_presenting_in_the_hold_ends_the_one_that_stood() {
     let socket = dir.path().join("mycelium").join("work.sock");
     let store = Memory::default();
     let worker = dir.path().join("worker").join("socket");
-    let given = worker_within(dir.path(), Some(4242));
+    let given = worker_within(dir.path(), Some(P4242));
     let hold = given.held.join("5e551011.json");
     let (stop, node) = alone_with(&store, &socket, given);
     let (kept, folder) = (store.clone(), dir.path().to_owned());
@@ -449,7 +450,7 @@ async fn another_session_presenting_in_the_hold_ends_the_one_that_stood() {
 
         // From the other hold: another session ends nothing, and the
         // one that stands is no session of that hold's to be.
-        runs_below(&folder, 4343);
+        runs_below(&folder, P4343);
         super::reads::started(&folder, 100);
         let mut other = present_as(&worker, "03d4", "9WRKR3");
         assert!(stands(&kept, "01b2"), "another hold's session ends none");
@@ -466,7 +467,7 @@ async fn another_session_presenting_in_the_hold_ends_the_one_that_stood() {
         // is taken by one that started later, below this hold. The
         // connection is no more of this hold for that, so presenting
         // through it neither ends what stands here nor is that session.
-        runs_below(&folder, 4242);
+        runs_below(&folder, P4242);
         super::reads::started(&folder, 200);
         let refused = other.ask(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
         assert!(
@@ -487,9 +488,9 @@ async fn another_session_presenting_in_the_hold_ends_the_one_that_stood() {
         // stands. Its process below this hold now, it presents as the
         // session that stands: that ends it, leases and all, and the
         // connection is it anew.
-        runs_below(&folder, 4343);
+        runs_below(&folder, P4343);
         let mut moved = present_as(&worker, "03d4", "9WRKR3");
-        runs_below(&folder, 4242);
+        runs_below(&folder, P4242);
         let anew = moved.ask(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
         assert_eq!(anew, json!({"Ok": "Present"}), "it is the session anew");
         assert_eq!(held_for(&kept, "01b2"), None, "with none of its leases");
@@ -519,9 +520,9 @@ async fn another_session_presenting_in_the_hold_ends_the_one_that_stood() {
         // Another session presenting in the hold ends what stood there
         // though its own presence is refused, here for a name that a
         // session living in the other hold answers to.
-        runs_below(&folder, 4343);
+        runs_below(&folder, P4343);
         let far = present_as(&worker, "05f6", "3WRKR5");
-        runs_below(&folder, 4242);
+        runs_below(&folder, P4242);
         let mut named = Client::connect(&worker);
         let refused = named.ask(&json!({"Presence": {"presence": presence("06a7", "3WRKR5")}}));
         assert!(
