@@ -414,7 +414,9 @@ Scope {
     // and folds the thread's nerdy bits.
     function stepped(act, count) {
         const by = (act === "next" ? 1 : -1) * Math.max(1, count);
-        if (act === "fold" && opened !== null)
+        if (act === "follow" && follows !== null)
+            goFollowed();
+        else if (act === "fold" && opened !== null)
             nerdy = !nerdy;
         else if (act !== "next" && act !== "previous")
             return;
@@ -422,6 +424,25 @@ Scope {
             threadView.scroll(by);
         else
             picked = Thread.picking(picked, by, talks.length);
+    }
+
+    // Where Ctrl+] goes from the open thread, `{ address, who }`: the cell the void began
+    // for its line, else whoever it gave the line to, where either is still here to go to,
+    // as Agents' Go To finds one; else null, and the foot offers no Ctrl+] (TalkThread.js's
+    // followed). Joel: "things that spawn from the void that i can track and then dive
+    // into" (2026-12-05 16:11).
+    readonly property var follows: thread === null ? null : Thread.followed(thread.key, events,
+        address => (root.agents()?.heldAt(address) ?? null) !== null)
+
+    // Ctrl+] in the thread: the line is put away, its words kept, and the launcher goes to
+    // the cell as its Go To does (Launcher.qml's goToCell), raising its window or opening one
+    // on it, woken first where it's parked.
+    function goFollowed() {
+        const address = follows.address;
+        // Only the address, a session's that is here, since the void's words are outside's.
+        console.info(`talk line: went from a thread to ${address}`);
+        putAway();
+        launcher.goToCell(address);
     }
 
     // :take, while the void can undo what it did with the line.
@@ -761,6 +782,8 @@ Scope {
                     keys: Thread.footKeys({ listed: root.talks.length > 0,
                         opens: Thread.opening(root.picked, root.talks, root.opened) !== 0,
                         threadOpen: root.thread !== null, typing: prompt.mode === "insert",
+                        follows: root.follows === null ? ""
+                            : root.follows.who || root.follows.address,
                         takes: (root.talk?.undo ?? "") !== "" ? root.takes : "" }, root.said)
                 }
             }

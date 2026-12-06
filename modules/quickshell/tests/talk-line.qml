@@ -407,7 +407,8 @@ QtObject {
             const threadWords = { has: "{who} has it", tookUp: "{who} took it up",
                 letGo: "{who} let it go", taken: "taken back", sent: "sent",
                 waiting: "waiting on {who}", void: "the void", picks: "picks a line",
-                opens: "opens it", back: "back to the lines" };
+                opens: "opens it", back: "back to the lines", began: "{who} began from it",
+                goesTo: "goes to {who}" };
             const threaded = Object.assign(Said.begun("VOID", "is the fix in?", "is the fix in?",
                 when(20, 30)), { key: "2026-11-13 20:30" });
             const threadEvents = [
@@ -570,6 +571,46 @@ QtObject {
             Expect.same("while the void can undo it, :take follows",
                 footed({ takes: "Take It Back" }),
                 [["Tab", "picks a line"], [":take", "take it back"]]);
+
+            // Ctrl+] follows a thread to the cell the void began for it, else to whoever it
+            // gave the line to, where either is still here; a cell named may have ended,
+            // and the void says nothing of that (8GYNJ6 [d7c2c7b0]).
+            const began = (cell, who) => ({ line: "2026-11-13 20:30", event: "spawned", cell,
+                who, at: "20:35" });
+            const spawning = threadEvents.concat([began("t1he7s", "Tern's fix"),
+                began("FXLDGN", "Delta deploy"),
+                { line: "2026-11-13 20:29", event: "spawned", cell: "OTHER1", who: "Other" }]);
+            const hereAre = addresses => address => addresses.includes(address);
+            Expect.same("it goes to the newest cell begun for the line that's still here",
+                [Thread.followed("2026-11-13 20:30", spawning,
+                    hereAre(["T1HE7S", "FXLDGN", "WCJQSG", "OTHER1"])),
+                Thread.followed("2026-11-13 20:30", spawning, hereAre(["T1HE7S", "WCJQSG"]))],
+                [{ address: "FXLDGN", who: "Delta deploy" },
+                    { address: "T1HE7S", who: "Tern's fix" }]);
+            Expect.same("with none begun, or none still here, it goes to whoever has the line",
+                [Thread.followed("2026-11-13 20:30", threadEvents, hereAre(["WCJQSG"])),
+                    Thread.followed("2026-11-13 20:30", spawning, hereAre(["WCJQSG"]))],
+                [0, 1].map(() => ({ address: "WCJQSG", who: "Your orchestrator" })));
+            Expect.same("and with nobody here, or no line, it goes nowhere",
+                [Thread.followed("2026-11-13 20:30", spawning, hereAre(["OTHER1"])),
+                    Thread.followed("", spawning.concat([{ line: "", event: "routed",
+                        owner: "WCJQSG", who: "Your orchestrator" }]), hereAre(["WCJQSG"])),
+                    Thread.followed("2026-11-13 20:30", null, hereAre(["WCJQSG"])),
+                    Thread.followed("2026-11-13 20:30", [began("", "Nobody"),
+                        { line: "2026-11-13 20:30", event: "spawned", who: "Nobody" }],
+                        () => true)],
+                [null, null, null, null]);
+            Expect.same("a cell begun from the line is said in the thread",
+                Thread.threadOf(threaded, [began("FXLDGN", "Delta deploy")], threadWords)
+                    .steps.map(step => [step.text, step.side, step.answer]),
+                [["Delta deploy began from it", "20:35", false]]);
+            Expect.same("in a thread that follows somewhere, the foot says Ctrl+] goes there",
+                [footed({ threadOpen: true, typing: false, follows: "Delta deploy" }),
+                    footed({ threadOpen: true, follows: "Your orchestrator" }),
+                    footed({ threadOpen: false, opens: true, follows: "Delta deploy" })],
+                [[["-", "back to the lines"], ["Ctrl+]", "goes to Delta deploy"]],
+                    [["Esc -", "back to the lines"], ["Esc Ctrl+]", "goes to your orchestrator"]],
+                    [["\u21b5", "opens it"]]]);
             Qt.exit(0);
         } catch (error) {
             Expect.fail(error.message);

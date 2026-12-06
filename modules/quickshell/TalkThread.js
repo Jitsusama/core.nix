@@ -46,6 +46,7 @@ function stepOf(event, words) {
     const said = {
         routed: Said.worded(words, "has", who),
         taken: Said.worded(words, "tookUp", who),
+        spawned: Said.worded(words, "began", who),
         "let-go": Said.worded(words, "letGo", who),
         undone: String(words?.taken ?? "")
     }[event.event] ?? String(event.event ?? "");
@@ -144,14 +145,15 @@ function comingBack(picked, talks, openedSince) {
 }
 
 // The keys the foot offers, each a key and what it does as KeyHints takes them: in an open
-// thread, how to come back to the lines; where Return opens a line (`opens`, as opening
-// answers, so the two never disagree), that it does; with lines listed, how to pick one,
-// Tab while typing and j in normal; and :take while the void can undo the last line (Joel,
-// 2026-11-21 10:23: "I have no clue how to step into a thread").
-function footKeys({ listed, opens, threadOpen, typing, takes }, words) {
+// thread, how to come back to the lines and where Ctrl+] goes; where Return opens a line
+// (`opens`, as opening answers, so the two never disagree), that it does; with lines
+// listed, how to pick one, Tab while typing and j in normal; and :take while the void can
+// undo the last line (Joel, 2026-11-21 10:23: "I have no clue how to step into a thread").
+function footKeys({ listed, opens, threadOpen, typing, takes, follows }, words) {
     const keys = [];
     if (threadOpen) {
-        keys.push([typing ? "Esc -" : "-", String(words?.back ?? "")]);
+        keys.push([typing ? "Esc -" : "-", String(words?.back ?? "")],
+            ...followKeys(follows, typing, words));
     } else if (opens) {
         keys.push(["\u21b5", String(words?.opens ?? "")]);
     } else if (listed) {
@@ -161,6 +163,30 @@ function footKeys({ listed, opens, threadOpen, typing, takes }, words) {
         keys.push([":take", String(takes).toLowerCase()]);
     }
     return keys;
+}
+
+// Ctrl+] as the foot offers it, naming whom it goes to, or none where it goes nowhere.
+function followKeys(follows, typing, words) {
+    const who = String(follows ?? "");
+    return who === "" ? []
+        : [[typing ? "Esc Ctrl+]" : "Ctrl+]", Said.worded(words, "goesTo", Said.midSentence(who))]];
+}
+
+// Where Ctrl+] goes from the thread `key`, as Vim follows a tag (QueryKeys.js's follow):
+// to the cell the void began for the line, as its newest `spawned` event names it, where
+// that cell is still here; else to whoever the void gave the line to, its newest `routed`
+// event's owner, where that one is; else nowhere. A cell named may have ended since, and
+// the void writes no line saying so, so `here` says whether the launcher can go to an
+// address (Agents' heldAt), as its Go To asks (8GYNJ6 [d7c2c7b0]). Gives `{ address,
+// who }`, or null.
+function followed(key, events, here) {
+    const own = key === "" ? [] : (events ?? []).filter(event => event.line === key);
+    const named = (kind, field) => own.filter(event => event.event === kind)
+        .map(event => ({ address: String(event[field] ?? "").toUpperCase(),
+            who: String(event.who ?? "") }))
+        .filter(one => one.address !== "" && here(one.address));
+    const newest = list => list.reduce((_, one) => one, null);
+    return newest(named("spawned", "cell")) ?? newest(named("routed", "owner"));
 }
 
 // The line j and k pick, `count` down from `picked` or up where it's less than

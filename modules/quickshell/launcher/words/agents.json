@@ -116,6 +116,8 @@
         "letGo": "{who} let it go",
         "has": "{who} has it",
         "tookUp": "{who} took it up",
+        "began": "{who} began from it",
+        "goesTo": "goes to {who}",
         "yesterday": "yesterday",
         "selection": "selection",
         "clipboard": "clipboard",
