@@ -49,7 +49,10 @@
 //! again for [`AGAIN`], whatever it kept, nor is anything under it, so
 //! cache still being written back at an ask is taken at a later one, and
 //! memory reclaim can't take isn't asked for every look. One above it
-//! that comes due is asked at once, for what it holds then: held back,
+//! that comes due is asked at once, for what it holds then less what those
+//! under it asked lately kept, so no page is asked twice inside AGAIN through
+//! its parents, and memory.reclaim, which goes on past the inactive cache
+//! to mapped pages when it falls short, isn't sent past it: held back,
 //! it would shadow siblings never asked, and siblings asked in turn
 //! could hold it back for good, with the cache charged to it alone.
 //!
@@ -83,6 +86,15 @@ pub const IDLE_FOR: Duration = Duration::from_mins(10);
 
 /// How long a cgroup asked waits before it may be asked again.
 pub const AGAIN: Duration = Duration::from_mins(10);
+
+// What runs under a cgroup after it's asked restarts its clock, so it
+// comes due no sooner than the ask's entry lapses, and one made anew under
+// an asked one's name can't be due before then either: shorter, either
+// would sit unasked and unsaid for what's left of AGAIN.
+const _: () = assert!(
+    IDLE_FOR.as_secs() >= AGAIN.as_secs(),
+    "IDLE_FOR is shorter than AGAIN, so what's under an asked cgroup can wait unsaid"
+);
 
 /// The least inactive cache an ended cgroup must hold to be asked: less
 /// isn't worth a reclaim's walk.
@@ -360,6 +372,31 @@ impl Giver {
         due
     }
 
+    /// What [`cold`] says of `cgroup`, less what it says of each highest
+    /// cgroup under it asked lately, since a parent's figures count what
+    /// its children kept, and those were asked for it already. One under
+    /// it that can't be read takes nothing off.
+    fn unasked(&self, cgroup: &Path) -> Result<Option<u64>, String> {
+        let Some(held) = cold(cgroup)? else {
+            return Ok(None);
+        };
+        let kept: u64 = self
+            .asked
+            .keys()
+            .filter(|under| {
+                under.starts_with(cgroup)
+                    && under.as_path() != cgroup
+                    && !under
+                        .ancestors()
+                        .skip(1)
+                        .take_while(|above| *above != cgroup)
+                        .any(|above| self.asked.contains_key(above))
+            })
+            .filter_map(|under| cold(under).ok().flatten())
+            .sum();
+        Ok(Some(held.saturating_sub(kept)))
+    }
+
     /// Looks once at `now`, and asks each cgroup idle for [`IDLE_FOR`] for
     /// its inactive cache while the slice is near its ceiling, saying what
     /// each gave back.
@@ -377,7 +414,7 @@ impl Giver {
         }
         let mut due = Vec::new();
         for cgroup in self.due(now) {
-            match cold(&cgroup) {
+            match self.unasked(&cgroup) {
                 Ok(Some(held)) if held > WORTH => due.push((cgroup, held)),
                 // Too little to be worth a walk, or nothing of its own.
                 Ok(_) => {}
@@ -425,7 +462,7 @@ impl Giver {
             said.push(format!("{name} runs work again, so its cache stays."));
             return true;
         }
-        let read = cold(cgroup).and_then(|inactive| {
+        let read = self.unasked(cgroup).and_then(|inactive| {
             figure(&cgroup.join("memory.current")).map(|before| (inactive, before))
         });
         let (inactive, before) = match read {
@@ -730,7 +767,7 @@ mod tests {
         assert_eq!(
             asks(&asked).len(),
             1,
-            "a cgroup under one just asked was asked at the next look"
+            "the quest just asked, or a cgroup under it, was asked again at the next look"
         );
     }
 
@@ -772,6 +809,83 @@ mod tests {
                 ("jobs-work-tier.slice".to_owned(), 3 * GIB)
             ],
             "the tier wasn't asked as it came due, for what it held then"
+        );
+    }
+
+    #[test]
+    fn a_parent_coming_due_is_asked_for_what_the_cgroups_under_it_asked_did_not_keep() {
+        let (_own, jobs) = jobs("parent-kept");
+        let tier = jobs.join("jobs-work-tier.slice");
+        let ended = tier.join("jobs-work-tier-ended.slice");
+        let working = tier.join("jobs-work-tier-working.slice");
+        cgroup(&tier, 9 * GIB, 7 * GIB, 100, true);
+        cgroup(&ended, 5 * GIB, 4 * GIB, 30, false);
+        cgroup(&working, 4 * GIB, 3 * GIB, 70, true);
+        // The ended quest keeps 1 GiB of the 4 it's asked for, which its
+        // tier still counts.
+        let (tier_given, ended_given) = (tier.clone(), ended.clone());
+        let (mut giver, asked) = giver(&jobs, move |asked_of, _| {
+            if asked_of == ended_given.as_path() {
+                cgroup(&ended_given, 2 * GIB, GIB, 30, false);
+                cgroup(&tier_given, 6 * GIB, 4 * GIB, 100, false);
+            }
+            Ok(())
+        });
+        let began = Instant::now();
+        giver.step(began);
+        ran(&tier, 100, false);
+        ran(&working, 70, false);
+        let sibling_ended = began + Duration::from_mins(5);
+        giver.step(sibling_ended);
+        giver.step(began + IDLE_FOR);
+        giver.step(sibling_ended + IDLE_FOR);
+        assert_eq!(
+            asks(&asked),
+            vec![
+                ("jobs-work-tier-ended.slice".to_owned(), 4 * GIB),
+                ("jobs-work-tier.slice".to_owned(), 3 * GIB)
+            ],
+            "the tier was asked again for what the quest under it kept"
+        );
+        giver.step(began + IDLE_FOR + AGAIN);
+        assert_eq!(
+            asks(&asked).len(),
+            2,
+            "the quest was asked again inside AGAIN of its tier's ask"
+        );
+    }
+
+    #[test]
+    fn a_cgroup_left_with_too_little_as_another_is_asked_is_passed_over_unsaid() {
+        let (_own, jobs) = jobs("left-little");
+        let first = jobs.join("jobs-work-a.slice");
+        let second = jobs.join("jobs-work-b.slice");
+        let third = jobs.join("jobs-work-c.slice");
+        cgroup(&first, 5 * GIB, 4 * GIB, 10, false);
+        cgroup(&second, 4 * GIB, 3 * GIB, 10, false);
+        cgroup(&third, 3 * GIB, 2 * GIB, 10, false);
+        // The first ask leaves the second too little to be worth one.
+        let emptied = second.clone();
+        let (mut giver, asked) = giver(&jobs, move |asked_of, _| {
+            if asked_of.ends_with("jobs-work-a.slice") {
+                cgroup(&emptied, WORTH, WORTH, 10, false);
+            }
+            Ok(())
+        });
+        let began = Instant::now();
+        giver.step(began);
+        let said = giver.step(began + IDLE_FOR);
+        assert_eq!(
+            asks(&asked),
+            vec![
+                ("jobs-work-a.slice".to_owned(), 4 * GIB),
+                ("jobs-work-c.slice".to_owned(), 2 * GIB)
+            ],
+            "a cgroup left too little was asked, or stopped the asks after it"
+        );
+        assert!(
+            !said.iter().any(|line| line.contains("jobs-work-b.slice")),
+            "a cgroup left too little was said: {said:?}"
         );
     }
 
