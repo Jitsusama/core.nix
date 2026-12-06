@@ -145,11 +145,14 @@ source_of '    readonly property bool any: stepped()' \
   '    function stepped() {' '        return heldKeys().length > 0;' '    }'
 handed
 says 'Source.qml:3: readonly property bool any: stepped() (through stepped'
-# Provider.qml's own slip is told, since what it hands on would be misread.
-source_of '    readonly property bool live: provider.launcherOpen'
+# Provider.qml's own slip is told, and nothing of any source, since each
+# would be judged by what the file was misread to hand on.
+source_of '    readonly property bool live: launcher.open'
 handed
 printf '%s\n' '    function more() {' >> planted/place/Provider.qml
-says 'place/Provider.qml:10'
+says 'place/Provider.qml:10' 'place/Source.qml look 1'
+silent 'Source.qml:3'
+silent 'Lower each'
 # A braces' slip, of which nothing else is said, what waits there least of
 # all: a function never closes, so what follows reads as its to the last
 # line;

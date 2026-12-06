@@ -5,10 +5,11 @@ property before every-source-follows-the-launchers-open, the launcher's
 check in `modules/quickshell/checks/core.nix`, each as its file under
 `modules/` and its name, with how many times a binding called it then.
 One of `launcher/Provider.qml`'s, which every source has as its own,
-waits under the source that binds it. What they do as the
-launcher opens is still told in the launcher's turn, so an opening's stall
-leaves it in "opening" with no source named. Each waits for the binding to ask `openHere()` and
-its handlers to keep the launcher's own, which wants a probe of what the
+would wait under the source that binds it; none does now. What they do
+as the launcher opens is still told in the launcher's turn, so an
+opening's stall leaves it in "opening" with no source named. Each waits
+for the binding to ask `openHere()` and its handlers to keep the
+launcher's own, which wants a probe of what the
 launcher's own handler reads of the source before any source has heard.
 The check fails on one a binding calls more times than it waits, and on
 one waiting more times than bindings call it now, so the list only

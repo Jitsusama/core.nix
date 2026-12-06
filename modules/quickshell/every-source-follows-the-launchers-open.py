@@ -273,12 +273,14 @@ def main(folder: Path, waiting: dict[str, int]) -> int:
     paths = sorted(folder.rglob("*.qml"))
     texts = [(str(path.relative_to(folder)), path.read_text(encoding="utf-8")) for path in paths]
     sources = [(name, text) for name, text in texts if SOURCE.search(text)]
-    # What Provider.qml hands on is every source's, so its slip is told as theirs is.
+    # What Provider.qml hands on is every source's, so its slip is told as
+    # theirs is, and no source is judged by what it was misread to hand on.
     handed, lost = given(texts)
+    judged = [] if lost else sources
     own: list[str] = []
     beside: list[str] = []
     called: dict[str, list[str]] = {}
-    for name, text in sources:
+    for name, text in judged:
         found = strays(text, name, handed)
         if found[3]:
             lost[name] = found[3]
@@ -288,7 +290,8 @@ def main(folder: Path, waiting: dict[str, int]) -> int:
         for where, function in found[2]:
             called.setdefault(f"{name} {function}", []).append(where)
     # Nothing is said of what waits in a file that couldn't be read.
-    read = {entry: count for entry, count in waiting.items() if entry.rsplit(" ", 1)[0] not in lost}
+    kept = [name for name, _ in judged if name not in lost]
+    read = {entry: count for entry, count in waiting.items() if entry.rsplit(" ", 1)[0] in kept}
     over, under = owed(called, read)
     slipped = [f"{name}:{line}" for name, line in lost.items()]
     said = [

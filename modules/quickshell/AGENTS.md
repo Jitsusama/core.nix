@@ -90,7 +90,8 @@ into kinds at a quiet moment its owner chooses, not alongside other work.
   things, and prints each. A provider's binding hears the launcher open
   through its own `launcherOpen`, so a slow opening names the provider
   that held it, and asks `openHere()` where something else must hold
-  beside it; `every-source-follows-the-launchers-open` fails one that
+  beside it, or `heldKeysHere()` for the steps held below it;
+  `every-source-follows-the-launchers-open` fails one that
   reads the launcher's own `open`. What it can do is asked from outside through
   its catalogue, `qs ipc call launcher list`, `run` and `runWith`, which
   walks the same rows Return takes by `launcher/Catalogue.js`'s rules, so
