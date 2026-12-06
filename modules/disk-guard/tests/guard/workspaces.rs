@@ -1,10 +1,5 @@
-use crate::host::{empty_scan, offer};
 use disk_guard::clock::Awake;
-use disk_guard::host::Reclaim;
-use disk_guard::pass::{Outcome, Reclaimer};
 use disk_guard::plan::Class;
-use disk_guard::shared::Ledgers;
-use disk_guard::survey::Action;
 use disk_guard::workspaces::{Workspace, candidate, find};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -576,9 +571,17 @@ fn once_a_workspace_goes_its_worktrees_are_pruned_from_their_repository() {
     git(&repo, &["checkout", "-q", "feature"]);
 }
 
+// A pass reads who uses what through a `/proc`, a stand-in here as in
+// every test of one, so this runs on Linux alone.
+#[cfg(target_os = "linux")]
 #[test]
 fn a_workspace_goes_and_its_worktrees_are_pruned() {
     use crate::finished::git;
+    use crate::host::{empty_scan, offer};
+    use disk_guard::host::Reclaim;
+    use disk_guard::pass::{Outcome, Reclaimer};
+    use disk_guard::shared::Ledgers;
+    use disk_guard::survey::Action;
     let proc = tempfile::tempdir().unwrap();
     let root = tempfile::tempdir().unwrap();
     let root = fs::canonicalize(root.path()).unwrap();

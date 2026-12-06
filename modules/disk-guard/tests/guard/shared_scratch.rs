@@ -3,18 +3,15 @@
 //! leaves too once the quest has shared it since.
 
 use crate::discover::{dir, file};
-use crate::host::empty_scan;
 use crate::survey::{DAY, config, offers, real, written_ago};
-use disk_guard::host::Reclaim;
-use disk_guard::pass::{Outcome, Reclaimer};
 use disk_guard::plan::Class;
 use disk_guard::survey::Offer;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 /// A home holding quests, their workspaces, and the ledgers of the home
 /// realm's node and of a further realm's.
 struct Home {
-    root: tempfile::TempDir,
+    _root: tempfile::TempDir,
     quests: PathBuf,
     workspaces: PathBuf,
     ledgers: PathBuf,
@@ -30,7 +27,7 @@ impl Home {
             workspaces: dir(&home.join("workspaces")),
             ledgers: dir(&home.join("mycelium/shared")),
             further: dir(&home.join("mycelium/other/shared")),
-            root,
+            _root: root,
         }
     }
 
@@ -215,8 +212,15 @@ fn a_quest_over_that_shares_its_scratch_is_left_to_the_share() {
 // they were written elsewhere. What the survey offered is asked of the
 // ledgers again just before it goes, and kept once they name it or can't
 // be read, while what they still don't name goes.
+// A pass reads who uses what through a `/proc`, a stand-in here as in
+// every test of one, so this runs on Linux alone.
+#[cfg(target_os = "linux")]
 #[test]
 fn what_a_quest_shared_since_its_survey_is_kept_at_the_pass() {
+    use crate::host::empty_scan;
+    use disk_guard::host::Reclaim;
+    use disk_guard::pass::{Outcome, Reclaimer};
+    use std::path::Path;
     let home = Home::new();
     let working = "QEST-20200101-NOWSHR";
     let workspace = home.quest(working, "active", &["lab", "runs"]);
@@ -233,8 +237,8 @@ fn what_a_quest_shared_since_its_survey_is_kept_at_the_pass() {
     home.further_ledger(ended, r#"{"files":{},"scratch":["staging"]}"#);
     home.ledger(torn, "{");
     home.further_ledger(torn_over, "{");
-    let proc = dir(&home.root.path().join("proc"));
-    let mut scan = empty_scan(&proc);
+    let proc = tempfile::tempdir().unwrap();
+    let mut scan = empty_scan(proc.path());
     let mut reclaim = Reclaim::new(&offers, &mut scan);
     let mut outcome = |path: &Path| {
         let offer = offers
