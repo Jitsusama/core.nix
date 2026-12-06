@@ -528,11 +528,14 @@ impl Sense {
     /// order, then round again from the first, at most [`MOST_A_ROUND`],
     /// so each gets its turn however many there are. What waits on the
     /// person isn't one, and a unit Slack wouldn't read, or whose
-    /// conversation rests, rests its rounds out first. Each round that asks counts one off every such rest, and
-    /// a unit no longer wanted is forgotten.
+    /// conversation rests, rests its rounds out first. Each round that
+    /// asks counts one off every such rest, wanted or not, so dropping
+    /// a unit and naming it again ends no rest early, and a unit no
+    /// longer wanted is forgotten once its rest is over.
     fn due(&mut self, read: &[(Unit, Wanted)], quiet: bool) -> Vec<(Unit, Wanted)> {
         let wanted: BTreeSet<&Unit> = read.iter().map(|(unit, _)| unit).collect();
-        self.refused.retain(|unit, _| wanted.contains(unit));
+        self.refused
+            .retain(|unit, rests| *rests > 0 || wanted.contains(unit));
         if self.resting > 0 {
             self.resting -= 1;
             return Vec::new();
