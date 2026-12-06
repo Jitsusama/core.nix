@@ -400,9 +400,9 @@ fn what_is_built_once_more_is_too_heavy_past_one_chunk_of_an_evaluation() {
         let kind = if vm { "vm-" } else { "" };
         (0..count).map(|check| format!("{kind}n{check}")).collect()
     };
-    let heavy = |names: &[String]| {
-        let names: Vec<&str> = names.iter().map(String::as_str).collect();
-        too_heavy(&names)
+    let heavy = |checks: &[String]| {
+        let checks: Vec<&str> = checks.iter().map(String::as_str).collect();
+        too_heavy(&checks)
     };
     assert_eq!(
         (

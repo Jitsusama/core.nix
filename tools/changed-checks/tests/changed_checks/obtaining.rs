@@ -448,15 +448,15 @@ fn many_unobtained(test: &str, count: usize) -> StandIn {
     let stand_in = StandIn::new(test);
     stand_in.checks("base", BASE_ALONE);
     let mut working = vec![r#""a": "a.drv""#.to_owned()];
-    let mut unobtained = String::new();
+    let mut unobtained = Vec::new();
     for check in 0..count {
         let file = stand_in.path(&format!("n{check:02}.drv"));
         fs::write(&file, "").expect("a derivation");
         working.push(format!(r#""n{check:02}": "{}""#, file.display()));
-        unobtained.push_str(&format!("{}\n", file.display()));
+        unobtained.push(format!("{}\n", file.display()));
     }
     stand_in.checks("working", &format!("{{{}}}", working.join(", ")));
-    fs::write(stand_in.path("unobtained"), unobtained).expect("written");
+    fs::write(stand_in.path("unobtained"), unobtained.concat()).expect("written");
     stand_in
 }
 

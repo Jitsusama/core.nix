@@ -370,8 +370,12 @@ fn a_build_here_says_nothing_of_a_check_the_lent_builder_built() {
 
     let said = text(&ran.stderr);
     assert!(ran.status.success(), "{said}");
+    // The tree is its commit here, so the flake's word names it.
     let repo = stand_in.path("repo");
-    let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
+    let flake = format!(
+        "git+file://{}?rev=fedcba9876543210fedc#checks.x86_64-linux",
+        repo.display()
+    );
     let built = stand_in.built();
     assert!(
         built.lines().count() == 1 && built.ends_with(&format!(" {flake}.new\n")),
@@ -591,6 +595,15 @@ fn a_pushed_commit_is_built_on_the_lent_builder_and_anything_else_here() {
         "{BUILT} --builders @{} {flake}.new {flake}.a\n",
         standing.display()
     );
+    // Once the tree is its commit each flake word names it.
+    let at = format!(
+        "git+file://{}?rev=fedcba9876543210fedc#checks.x86_64-linux",
+        repo.display()
+    );
+    let here_at_its_commit = format!(
+        "{BUILT} --builders @{} {at}.new {at}.a\n",
+        standing.display()
+    );
     let asked = || stand_in.run(&["--system", "x86_64-linux", "--build", "--no-vm"]);
     fs::write(&standing, "").expect("written");
 
@@ -601,17 +614,18 @@ fn a_pushed_commit_is_built_on_the_lent_builder_and_anything_else_here() {
 
     let lent = "ssh-ng://lent?compress=true&ssh-key=/the/key\n";
     fs::write(offload.join("store"), lent).expect("written");
-    for (step, why) in [
-        ("clean", "the working tree differs from its commit"),
+    for (step, why, built) in [
+        ("clean", "the working tree differs from its commit", &here),
         (
             "pushed",
             "origin doesn't have fedcba987654; push it to build there",
+            &here_at_its_commit,
         ),
     ] {
         fs::remove_file(stand_in.path("built")).expect("cleared");
         let ran = asked();
         assert!(ran.status.success(), "{}", text(&ran.stderr));
-        assert_eq!(stand_in.built(), here, "{why}");
+        assert_eq!(&stand_in.built(), built, "{why}");
         assert!(
             text(&ran.stderr).contains(&format!("building here, since {why}")),
             "the run didn't say it built here since {why}: {}",
@@ -640,7 +654,7 @@ fn a_pushed_commit_is_built_on_the_lent_builder_and_anything_else_here() {
     fs::write(stand_in.path("unsent"), "").expect("written");
     let ran = asked();
     assert!(ran.status.success(), "{}", text(&ran.stderr));
-    assert_eq!(stand_in.built(), here, "taken by no builder");
+    assert_eq!(stand_in.built(), here_at_its_commit, "taken by no builder");
     assert!(
         text(&ran.stderr).contains("since no builder took the build there"),
         "the run didn't say no builder took the build: {}",
@@ -653,7 +667,7 @@ fn a_pushed_commit_is_built_on_the_lent_builder_and_anything_else_here() {
     fs::write(stand_in.path("refuses"), "").expect("written");
     let ran = asked();
     assert!(ran.status.success(), "{}", text(&ran.stderr));
-    assert_eq!(stand_in.built(), here, "refused there");
+    assert_eq!(stand_in.built(), here_at_its_commit, "refused there");
     assert!(
         text(&ran.stderr).contains("since nix-offload couldn't take the build there"),
         "the run didn't say nix-offload refused the build: {}",
