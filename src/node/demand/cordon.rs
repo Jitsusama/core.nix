@@ -422,13 +422,16 @@ mod tests {
     // of it written by hand: the machine it names is cordoned for as
     // long as the node lets a cordon stand, and the file a pass keeps
     // as that cordon lifts is read as naming none. What a pass decides
-    // to name is the packer's own tests'.
+    // to name is the packer's own tests'. The moment is one off every
+    // whole second, minute and hour, as a pass's own is, so a file
+    // that said its time any coarser would lapse before the last
+    // moment read here.
     #[test]
     fn the_file_a_packers_pass_keeps_cordons_the_machine_it_names() {
         use crate::balance::Cordon as Packers;
         let folder = tempfile::tempdir().expect("a folder");
         let file = folder.path().join("cordon.json");
-        let now = pinned_now();
+        let now = pinned_now() + jiff::SignedDuration::new(1_043, 456_789_012);
         let cordon = Cordon::at(Some(file.clone()));
         Packers::of("skiff", now).keep(&file).expect("kept");
         assert!(
