@@ -298,25 +298,32 @@ pub fn ours_alone(repo: &Path, commit: &str, main: &str, asks: &impl Asks) -> Op
         Err(why) => return Some(Pinned::Declined(why)),
     };
     let by = Instant::now() + ASKED_WITHIN;
+    let mut hashed = Vec::new();
     for pin in &moved {
-        if let Err(why) = vouched(pin, asks, by) {
-            return Some(Pinned::Declined(why));
+        match vouched(pin, asks, by) {
+            Ok(at) => hashed.push(format!(
+                "its narHash for {} is what Nix's prefetch gave as its `{at}`",
+                pin.repo
+            )),
+            Err(why) => return Some(Pinned::Declined(why)),
         }
     }
     let repos: Vec<&str> = moved.iter().map(|pin| pin.repo.as_str()).collect();
     Some(Pinned::Alone(format!(
         "{} moves only {LOCK}, pinning {} to newer commits that pull requests into its trunk \
          merged as, whose own changes merge through rounds of ours, so it needs no round of \
-         its own",
+         its own; {}",
         short(commit),
-        repos.join(" and ")
+        repos.join(" and "),
+        hashed.join(", and ")
     )))
 }
 
 /// Whether `pin`'s new commit is newer, reached from the old one only by
 /// merges of pull requests into the trunk, and locked as Nix makes it,
-/// asking each only once the one before holds, all of them `by` then.
-fn vouched(pin: &Moved, asks: &impl Asks, by: Instant) -> Result<(), String> {
+/// asking each only once the one before holds, all of them `by` then:
+/// where Nix's prefetch gave the hash the lock's was held to.
+fn vouched(pin: &Moved, asks: &impl Asks, by: Instant) -> Result<&'static str, String> {
     let (repo, trunk) = (pin.repo.as_str(), pin.trunk.as_str());
     let (old, new) = (short(&pin.old), short(&pin.new));
     // What's left for the next ask, capped at LIMIT, or why there's none.
@@ -366,19 +373,43 @@ fn vouched(pin: &Moved, asks: &impl Asks, by: Instant) -> Result<(), String> {
         .prefetched(repo, &pin.new, left()?)
         .map_err(|why| format!("asking Nix for {repo} at {new}: {why}"))?;
     let fetched = &prefetched["locked"];
-    for field in ["narHash", "lastModified"] {
-        if fetched.get(field).is_none() {
-            return Err(format!(
-                "Nix's prefetch of {repo} at {new} gave no {field} to compare with"
-            ));
-        }
-        if pin.locked.get(field) != fetched.get(field) {
-            return Err(format!(
-                "its {field} for {repo} at {new} isn't what Nix makes of that commit"
-            ));
-        }
+    let Some((hash, hashed_at)) = hash_of(&prefetched) else {
+        return Err(format!(
+            "Nix's prefetch of {repo} at {new} gave no narHash to compare with, in its \
+             `locked` or as its `hash`"
+        ));
+    };
+    if pin.locked.get("narHash") != Some(hash) {
+        return Err(format!(
+            "its narHash for {repo} at {new} isn't what Nix makes of that commit, which its \
+             prefetch gave as its `{hashed_at}`"
+        ));
     }
-    Ok(())
+    let field = "lastModified";
+    if fetched.get(field).is_none() {
+        return Err(format!(
+            "Nix's prefetch of {repo} at {new} gave no {field} to compare with"
+        ));
+    }
+    if pin.locked.get(field) != fetched.get(field) {
+        return Err(format!(
+            "its {field} for {repo} at {new} isn't what Nix makes of that commit"
+        ));
+    }
+    Ok(hashed_at)
+}
+
+/// The hash Nix's prefetch gave for the source it fetched, and where in
+/// what it said: in its `locked`, as a flake's lock names it, or at the
+/// top as `hash`, where nix 2.35.6 gives it beside a `locked` that names
+/// none. On 5 December a lock pinned rightly was turned down twice for
+/// the hash being looked for only in the first. The one in `locked` is
+/// read where both are given, as it was before.
+fn hash_of(prefetched: &Value) -> Option<(&Value, &'static str)> {
+    let locked = prefetched["locked"].get("narHash");
+    locked
+        .map(|hash| (hash, "locked.narHash"))
+        .or_else(|| prefetched.get("hash").map(|hash| (hash, "hash")))
 }
 
 /// The nodes of ours whose commits moved from `before` to `after`, two

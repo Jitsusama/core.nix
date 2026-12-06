@@ -730,10 +730,16 @@ fn a_pin_whose_hash_or_time_isnt_its_commits_needs_a_round() {
         declined(&repo, &head, &other, &format!("its {field}"), &EVERY_ASK);
     }
     let bare = Fake {
-        prefetched: Ok(json!({"hash": "sha256-x"})),
+        prefetched: Ok(json!({"storePath": "/nix/store/x-source"})),
         ..Fake::vouching()
     };
     declined(&repo, &head, &bare, "gave no narHash", &EVERY_ASK);
+    // The pin's hash given beside a lock that says no time is half of it.
+    let timeless = Fake {
+        prefetched: Ok(json!({"hash": format!("sha256-{B}")})),
+        ..Fake::vouching()
+    };
+    declined(&repo, &head, &timeless, "gave no lastModified", &EVERY_ASK);
     fs::remove_dir_all(&repo).unwrap();
     let mut after = lock(B, "n");
     after["nodes"]["mycelium"]["locked"]
