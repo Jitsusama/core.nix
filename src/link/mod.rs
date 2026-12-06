@@ -34024,17 +34024,32 @@ mod tests {
             few.give(room, CHILD).expect("given to a room");
         }
         let asks = starts::Asks::default();
-        let (mut lines, mut far) = skiff_keeping_tern(&dir.path().join("few"), &asks, few);
+        let kept = dir.path().join("few");
+        let (mut lines, mut far) = skiff_keeping_tern(&kept, &asks, few.clone());
         let opening = tern_opening(Some(declares(true)));
         let mut looks = 0;
         let first = beside_heard((&mut lines, &mut far), opening, &mut looks).await;
-        let _linked = kept_link(&asks, "room-02");
+        let linked = kept_link(&asks, "room-02");
         let again = beside_heard((&mut lines, &mut far), Vec::new(), &mut looks).await;
         assert!(
             first
                 .is_some_and(|(given, _)| given[CHILD] == json!(["room-00", "room-01", "room-02"]))
                 && again.is_none(),
             "every room fits, so one linking is said nothing of: {again:?}"
+        );
+        // And it brings no look at the marks: a room given the quest
+        // as another links is named by the next tenth look, as it was.
+        few.give("room-03", CHILD).expect("given to a room");
+        let _both = (linked, kept_link(&asks, "room-01"));
+        let before = looks;
+        let (given, _) = beside_heard((&mut lines, &mut far), Vec::new(), &mut looks)
+            .await
+            .expect("skiff says what it shares again");
+        assert!(
+            given[CHILD] == json!(["room-00", "room-01", "room-02", "room-03"])
+                && looks - before > 2,
+            "where no set was cut, a link that comes costs no look: {given} after {} looks",
+            looks - before
         );
     }
 
@@ -34070,6 +34085,43 @@ mod tests {
                 "and the log says more are linked than were named"
             );
         });
+    }
+
+    // KP0L6A 53cdfec3, bound three: naming linked machines first
+    // adds nothing to what a node's looks cost it. A look that only
+    // a link's coming brought cuts anew what was last judged and
+    // judges nothing, each judgement being a walk up the quests'
+    // READMEs: a machine given a quest since reaches it by the next
+    // look that judges, as it did before.
+    #[tokio::test(start_paused = true)]
+    async fn a_look_that_a_link_brought_judges_no_machine_anew() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let home = top_and_child(&dir.path().join("reached"), None);
+        home.offer(TOP, &[]).expect("the quest above shared too");
+        home.give("tern", CHILD).expect("given to tern");
+        given_to_rooms(&home, TOP);
+        let asks = starts::Asks::default();
+        let kept = dir.path().join("reached");
+        let (mut lines, mut far) = skiff_keeping_tern(&kept, &asks, home.clone());
+        let opening = tern_opening(Some(declares(true)));
+        let mut looks = 0;
+        let (_, reaching) = beside_heard((&mut lines, &mut far), opening, &mut looks)
+            .await
+            .expect("skiff says what it shares");
+        assert_eq!(reaching[CHILD], rooms_named(&[]), "the first by name");
+        // A room is given the quest above and links in one breath.
+        home.give("room-34", TOP).expect("given to a room");
+        let _linked = kept_link(&asks, "room-34");
+        let before = looks;
+        let (_, reaching) = beside_heard((&mut lines, &mut far), Vec::new(), &mut looks)
+            .await
+            .expect("skiff says what it shares again");
+        assert!(
+            reaching[CHILD] == rooms_named(&[34]) && looks - before > 2,
+            "the room is named once a look that judges finds it reaches the quest, and \
+             not by the look its link brought: {reaching} after {} looks",
+            looks - before
+        );
     }
 
     // KP0L6A d201c81b, on our council 000067: the most an end says
