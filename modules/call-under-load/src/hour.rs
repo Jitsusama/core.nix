@@ -197,9 +197,9 @@ fn sound(call: &Call) -> Vec<Measure> {
 /// which is its slowest in an hour of under a hundred openings, and how
 /// many lines gave the hour no time (see `untimed`); each note says
 /// when the journal wasn't read whole, and why. An opening the
-/// launcher never told usable counts as the least its line allows it to
-/// have been, where that is past the bar: it was at least that late. A
-/// journal read in part still files what it gave, beside why: a file
+/// launcher never told usable counts as the earliest its line says it
+/// could have been, where that is past the bar: it was at least that
+/// late. A journal read in part still files what it gave, beside why: a file
 /// journalctl skips is skipped each hour until it's removed, and a
 /// figure unread for as long would hold a mended launcher's ask open.
 /// Lines journalctl gave that the reader took for no opening's are
@@ -273,8 +273,8 @@ fn untimed(read: &Opened) -> Measure {
         (read.usable_over, past.as_str()),
         (
             read.hung,
-            "ended on a stall of a second or more and couldn't say how late: shut while \
-             its thread still hung, or asked again over one that did",
+            "ran a second or more and couldn't say how late: its watch counted no tick of \
+             the opening's own",
         ),
     ] {
         if many > 0 {
@@ -312,24 +312,22 @@ fn usable_said(read: &Opened, late: usize) -> Vec<String> {
     )];
     if late > 0 {
         said.push(format!(
-            "{late} of them were shut or given up on before the launcher told them usable, \
-             each counted as the least its line allows: where its own longest stall \
-             ended, or its wait less that stall and the calm the launcher waits for; a \
-             pick on a row that acts at once can leave his own work in that least"
+            "{late} of them were shut, asked again or given up on before the launcher told \
+             them usable, each counted as the earliest its line says it could have been: \
+             the launcher's own time, up to the first thing he did"
         ));
     }
     let untimed = read.untold.len() - late;
     if untimed > 0 {
         said.push(format!(
             "{untimed} more are untimed, their lines not saying they were late: a quick \
-             pick's closing, a close pressed while its thread still hung, or a second \
-             ask ends one so"
+             pick's closing or a quick second ask ends one so"
         ));
     }
     if read.hung > 0 {
         said.push(format!(
-            "{} of those ended on a stall of a second or more, too long to be a pick's \
-             closing: a slow opening its line can't time",
+            "{} of those ran a second or more and said no time: a slow opening its line \
+             can't time",
             read.hung
         ));
     }

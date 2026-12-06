@@ -384,7 +384,8 @@ fn a_time_past_a_minute_is_counted_as_one_and_a_line_that_can_t_be_timed_is_said
     // A thread hung past a minute: its opening's time on screen says
     // more than any opening takes, and is the hour's slowest, not one
     // left out. Beside it a usable time that long, which the launcher
-    // doesn't write, and an opening shut while its thread still hung.
+    // doesn't write, and an opening shut three seconds in whose line
+    // says no time it could have been usable by.
     // Each of the two counts as one that said, so the third on screen
     // is the one allowed not to have said yet.
     let read = crate::launcher::from(
@@ -421,10 +422,9 @@ fn a_time_past_a_minute_is_counted_as_one_and_a_line_that_can_t_be_timed_is_said
         [
             "0 openings in the last hour, chord or ask to its list drawn and its keys taken",
             "1 more are untimed, their lines not saying they were late: a quick pick's \
-             closing, a close pressed while its thread still hung, or a second ask ends \
-             one so",
-            "1 of those ended on a stall of a second or more, too long to be a pick's \
-             closing: a slow opening its line can't time",
+             closing or a quick second ask ends one so",
+            "1 of those ran a second or more and said no time: a slow opening its line \
+             can't time",
             "1 more said a usable time past 60 s, which the launcher doesn't write, and \
              are left untimed",
         ],
@@ -438,8 +438,8 @@ fn a_time_past_a_minute_is_counted_as_one_and_a_line_that_can_t_be_timed_is_said
             "2 of the lines journalctl gave as an opening's in the last hour gave the hour \
              no time",
             "1 said a usable time past 60 s, which the launcher doesn't write",
-            "1 ended on a stall of a second or more and couldn't say how late: shut while \
-             its thread still hung, or asked again over one that did",
+            "1 ran a second or more and couldn't say how late: its watch counted no tick of \
+             the opening's own",
         ],
         "the figure of lines not timed doesn't say what kind each was"
     );
@@ -449,18 +449,23 @@ fn a_time_past_a_minute_is_counted_as_one_and_a_line_that_can_t_be_timed_is_said
 fn an_opening_never_told_usable_and_past_the_bar_counts_and_is_said() {
     // The hour as the journal gave it, read as the hour reads it. Six on
     // screen: one usable in 20 ms; one never, its thread hung past a
-    // minute; one he shut 60 ms after a stall of its own ended 2940 ms
-    // in; one his pick shut, the line's stall its closing; one asked
-    // again; and one shut whose least is on the bar, not past it.
+    // minute; one he shut that its line says wasn't usable before 2940
+    // ms; one his pick shut, usable by its line from 25 ms, the stall
+    // its closing's; one asked again; and one shut whose least is on
+    // the bar, not past it.
     let line = |said: &str| format!("1000.0 main quickshell[1]: launcher: opening {said}\n");
     let usable_20 = line("usable 20 ms from the chord, its longest stall 12 ms");
     let shut = line(
         "not usable 3000 ms from the ask, its longest stall 2900 ms, 40 ms in: x, closed \
-         first",
+         first; not usable before 2940 ms",
     );
     let picked = line(
         "not usable 216 ms from the chord, its longest stall 106 ms, 110 ms in: closing 91, \
-         closed first",
+         closed first; not usable before 25 ms, picked 110 ms in",
+    );
+    let given_up = line(
+        "not usable 91000 ms from the chord, its longest stall 90000 ms, 900 ms in: x; not \
+         usable before 90900 ms",
     );
     let on_screen: String = [20, 22, 25, 31, 40, 44]
         .map(|ms| line(&format!("presented {ms} ms from the chord")))
@@ -468,12 +473,13 @@ fn an_opening_never_told_usable_and_past_the_bar_counts_and_is_said() {
     let journal = [
         on_screen.as_str(),
         &usable_20,
-        &line("not usable 91000 ms from the chord, its longest stall 90000 ms, 900 ms in: x"),
+        &given_up,
         &shut,
         &picked,
-        &line("not usable 61 ms from the chord, its longest stall 0 ms"),
+        &line("not usable 61 ms from the chord, its longest stall 0 ms; asked again"),
         &line(
-            "not usable 163 ms from the chord, its longest stall 20 ms, 9 ms in: x, closed first",
+            "not usable 163 ms from the chord, its longest stall 20 ms, 9 ms in: x, closed \
+             first; not usable before 30 ms",
         ),
     ]
     .concat();
@@ -488,13 +494,11 @@ fn an_opening_never_told_usable_and_past_the_bar_counts_and_is_said() {
         usable.behind,
         [
             "3 openings in the last hour, chord or ask to its list drawn and its keys taken",
-            "2 of them were shut or given up on before the launcher told them usable, each \
-             counted as the least its line allows: where its own longest stall ended, or \
-             its wait less that stall and the calm the launcher waits for; a pick on a \
-             row that acts at once can leave his own work in that least",
+            "2 of them were shut, asked again or given up on before the launcher told them \
+             usable, each counted as the earliest its line says it could have been: the \
+             launcher's own time, up to the first thing he did",
             "3 more are untimed, their lines not saying they were late: a quick pick's \
-             closing, a close pressed while its thread still hung, or a second ask ends \
-             one so",
+             closing or a quick second ask ends one so",
             "1 of them waited past 60 s by their lines' least, a hang's or a stepped \
              clock's, each read as that",
         ],
