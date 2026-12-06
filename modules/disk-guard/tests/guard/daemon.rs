@@ -718,10 +718,19 @@ fn a_producer_runs_again_once_what_it_watches_changes() {
     guard.step(&at(122.0), &CALM).unwrap();
     assert_eq!(runs(), 1, "written again, saying the same");
     point("sha/2");
+    // Nor is a pass set off for it, which would walk its sources for
+    // nothing.
+    let produced = || {
+        let journal = home.journal();
+        let passes = journal.iter().filter(|line| line["event"] == "pass");
+        passes.filter(|line| line["why"] == "producers").count()
+    };
     guard.step(&at(183.0), &CALM).unwrap();
-    assert_eq!(runs(), 1, "news within the hour of its run waits");
+    let waited = (runs(), produced());
+    assert_eq!(waited, (1, 0), "news within the hour of its run waits");
     guard.step(&at(3700.0), &CALM).unwrap();
-    assert_eq!(runs(), 2, "news kept until the hour is up");
+    let kept = (runs(), produced());
+    assert_eq!(kept, (2, 1), "news kept until the hour is up");
     guard.step(&at(3761.0), &CALM).unwrap();
     assert_eq!(runs(), 2, "once for each change");
     fs::write(&stamp, "a version").unwrap();
