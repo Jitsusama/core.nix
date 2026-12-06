@@ -291,8 +291,8 @@ fn carry_each(plan: &pause::Plan, state: &Path, host: &str) {
         };
         if keeping != unkept && !keeping.is_empty() {
             eprintln!(
-                "<4>couldn't keep how long each machine waits, so a restart tries each at \
-                 once: {keeping}"
+                "<4>couldn't keep how long each machine waits, so a restart takes up the \
+                 waits last kept rather than these: {keeping}"
             );
         }
         unkept = keeping;
@@ -333,7 +333,10 @@ impl Told {
     /// [`pause::one_line`] makes it, wasn't told within the hour and fewer
     /// than [`TELLS_AN_HOUR`] were. A give that worked starts its machine
     /// and stop afresh, and what was told an hour ago is forgotten, so a
-    /// stop gone or a machine no longer listed holds nothing for long.
+    /// stop gone or a machine no longer listed holds nothing for long. A
+    /// line told later than `at`, as before the clock was stepped back, is
+    /// read as told at `at`, as the carrier reads its failures, so the step
+    /// keeps no failure untold past the hour from now.
     fn tells(&mut self, one: &pause::carry::Carried, at: u64) -> bool {
         let key = (one.machine.clone(), one.name.clone());
         let Some(why) = &one.failed else {
@@ -341,6 +344,9 @@ impl Told {
             return true;
         };
         self.last.retain(|_, telling| {
+            for (_, when) in &mut telling.said {
+                *when = (*when).min(at);
+            }
             telling
                 .said
                 .retain(|(_, when)| at < when.saturating_add(TELL_AGAIN_MS));
@@ -1015,6 +1021,26 @@ mod tests {
         assert!(
             !told.tells(&unnoted, 5_000),
             "and not again at the next look while the state folder stays full"
+        );
+    }
+
+    #[test]
+    fn a_failure_told_while_the_clock_ran_ahead_is_told_again_an_hour_from_now() {
+        let mut told = Told::default();
+        let nowhere = one(pause::carry::Gift::Stop, Some("nowhere (exit status: 255)"));
+        assert!(
+            told.tells(&nowhere, 3 * TELL_AGAIN_MS),
+            "a failure is told while the clock reads three hours ahead"
+        );
+        let after: Vec<bool> = [5_000, 5_000 + TELL_AGAIN_MS - 1, 5_000 + TELL_AGAIN_MS]
+            .into_iter()
+            .map(|at| told.tells(&nowhere, at))
+            .collect();
+        assert_eq!(
+            after,
+            [false, false, true],
+            "once the clock is stepped back it is read as told at the look after, so it is \
+             told again an hour from then, not three hours on"
         );
     }
 

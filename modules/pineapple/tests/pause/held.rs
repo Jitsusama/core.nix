@@ -32,7 +32,7 @@ fn a_give_that_cant_be_noted_is_held_in_memory_until_it_can_be() {
             && first[1]
                 .failed
                 .as_deref()
-                .is_some_and(|why| why.contains("a restart"))
+                .is_some_and(|why| why.contains("carried/") && why.contains("a restart"))
             && first[2] == gave(C2, "mac", Gift::Stop),
         "the Mac takes the first stop, what it holds can't be noted, and the next stop \
          still reaches it in the same look: {first:?}"
@@ -162,9 +162,10 @@ fn an_end_whose_note_cant_be_forgotten_is_given_once() {
     let shut = |mode| fs::set_permissions(&notes, fs::Permissions::from_mode(mode));
     shut(0o555).expect("the folder shut");
     // Root writes through a shut folder, so there the case has nothing to
-    // show.
+    // show, and says so rather than pass unseen.
     if fs::write(notes.join("probe"), "").is_ok() {
         shut(0o755).expect("the folder opened");
+        eprintln!("a shut folder takes a write here, as for root, so this case shows nothing");
         return;
     }
 
