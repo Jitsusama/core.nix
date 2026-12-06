@@ -81,6 +81,21 @@ fn resumes_owed(state: &Path, names: &[&str], carrier: &mut Carrier, here: &mut 
     pineapple::resume::resume(&state.join("stops"), "all", 5, "joel").expect("resumed");
 }
 
+/// Puts the Mac out of reach from 10 on, as a laptop asleep overnight,
+/// until its resume of `C1` has backed off to the hour, and answers when
+/// it last failed.
+fn asleep_an_hour(state: &Path, carrier: &mut Carrier, here: &mut Machine) -> u64 {
+    here.unreached = Some("machine=mac");
+    let mut at = 10;
+    for _ in 0..8 {
+        carry(carrier, state, at, here);
+        at = carrier
+            .again_at("mac", Gift::Resume, C1)
+            .expect("it waits to be tried again");
+    }
+    at - AGAIN_MOST_MS
+}
+
 #[test]
 fn a_resume_a_machine_never_runs_waits_twice_as_long_each_time_up_to_an_hour() {
     let state = scratch("carry-backoff");
@@ -155,17 +170,7 @@ fn a_resume_said_now_goes_at_the_minute_though_an_older_one_waits_its_hour() {
     assert_eq!(carry(&mut carrier, &state, 0, &mut here).len(), 2);
     pineapple::resume::resume(&state.join("stops"), "slack:C1:1.000000", 5, "joel")
         .expect("resumed");
-    // A laptop asleep overnight, its resume of the first stop backed off
-    // to the hour.
-    here.unreached = Some("machine=mac");
-    let mut at = 10;
-    for _ in 0..8 {
-        carry(&mut carrier, &state, at, &mut here);
-        at = carrier
-            .again_at("mac", Gift::Resume, C1)
-            .expect("it waits to be tried again");
-    }
-    let failed = at - AGAIN_MOST_MS;
+    let failed = asleep_an_hour(&state, &mut carrier, &mut here);
 
     // It wakes, and Joel resumes the other stop it holds.
     here.unreached = None;
@@ -335,15 +340,7 @@ fn a_machine_backed_off_for_an_hour_is_given_a_standing_stop_within_a_minute() {
     let mut here = machine();
     let mut carrier = Carrier::default();
     resumes_owed(&state, &["slack-C1-1.000000"], &mut carrier, &mut here);
-    here.unreached = Some("machine=mac");
-    let mut at = 10;
-    for _ in 0..8 {
-        carry(&mut carrier, &state, at, &mut here);
-        at = carrier
-            .again_at("mac", Gift::Resume, C1)
-            .expect("it waits to be tried again");
-    }
-    let failed = at - AGAIN_MOST_MS;
+    let failed = asleep_an_hour(&state, &mut carrier, &mut here);
 
     // Back in reach a minute into its hour, with a stop said there.
     here.unreached = None;
