@@ -8277,6 +8277,40 @@ mod tests {
         );
     }
 
+    // KP0L6A dab810d6: a first asking the node refused ended 255
+    // whatever the reason, so a run sent nowhere only because every
+    // machine's cores were taken read as one that could never run.
+    #[test]
+    fn a_first_refusal_for_cores_taken_now_ends_75_and_any_other_255() {
+        let nowhere = "nowhere: osprey lacks 12 cores free";
+        let taken_now = format!("{}{nowhere}", mycelium::node::CORES_TAKEN_NOW);
+        for needs in [&["cores=12"][..], &["cores=12", "machine=osprey"]] {
+            let (code, asked, said) = taken(working(needs), &[Went::Refused(taken_now.clone())]);
+            assert_eq!(
+                (code, asked.len()),
+                (75, 1),
+                "its asker may ask again later, and nothing asks again here: {needs:?}"
+            );
+            assert_eq!(
+                said,
+                std::slice::from_ref(&taken_now),
+                "in the node's words, whole"
+            );
+        }
+        let (code, _, said) = taken(working(&["cores=12"]), &[Went::Refused(nowhere.to_owned())]);
+        assert_eq!(
+            (code, said),
+            (255, vec![nowhere.to_owned()]),
+            "a node from before the words refuses without them, and it ends as before"
+        );
+        let relayed = format!("osprey refused the run: {taken_now}");
+        let (code, ..) = taken(working(&["cores=12"]), &[Went::Refused(relayed)]);
+        assert_eq!(
+            code, 255,
+            "only a refusal that opens with them is read by them"
+        );
+    }
+
     #[test]
     fn a_run_every_machine_turned_away_ends_75_naming_each() {
         let refused = Went::Refused("no machine takes it: osprey lacks 12 cores free".to_owned());

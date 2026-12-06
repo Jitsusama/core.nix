@@ -16838,6 +16838,21 @@ fn awaiting_redial(placement: Placement, awaited: Option<&str>) -> Placement {
     }
 }
 
+/// What a run's refusal opens with where the node sent it nowhere for
+/// cores taken now and nothing else: some machine in reach missed it
+/// for nothing but cores it has in all and hasn't free. Its asker may
+/// ask again later, and `mycelium run` reads these words to end 75
+/// where it would end 255, so both ends read this one constant. A node
+/// from before them never says them, and its refusal ends 255 still.
+pub const CORES_TAKEN_NOW: &str = "the cores it needs are taken now, so ask again later; ";
+
+/// [`CORES_TAKEN_NOW`] where `misses` say so of one of `machines` as of
+/// `now`, and otherwise nothing.
+#[cfg(test)]
+fn taken_now(_: &[Miss], _: &[facts::Machine], _: jiff::Timestamp) -> &'static str {
+    ""
+}
+
 /// Why work that `misses` say only a machine out of reach would take
 /// starts nowhere now.
 fn nowhere_now(misses: &[Miss]) -> String {
@@ -41792,6 +41807,135 @@ exec sleep 30 >/dev/null 2>&1
             placed(),
             ("wren".to_owned(), 8, 4),
             "and a third, with neither free of those counted, to the roomier all the same"
+        );
+    }
+
+    /// `name`, a machine in reach with `cores` cores in all whose room,
+    /// said now, says its runs in hand said two of them.
+    fn two_taken_of(name: &str, cores: u32) -> facts::Machine {
+        let mut said = saying_two_of_eight(name);
+        said.cpu.cores = Some(cores);
+        said
+    }
+
+    /// As many cores free as a run names, as a need.
+    fn cores_free(asked: u32) -> Need {
+        Need::Cores(std::num::NonZeroU32::new(asked).expect("more than none"))
+    }
+
+    /// What a run needing `needs`, which none of `realm` takes, is told
+    /// first: [`CORES_TAKEN_NOW`] or nothing.
+    fn told_first(realm: &[facts::Machine], needs: Vec<Need>) -> &'static str {
+        let now = jiff::Timestamp::now();
+        match placement::place(&work(needs), realm, &placement::Loads::new()) {
+            Placement::Placed { machine, .. } => panic!("{machine} takes it"),
+            Placement::Pending { misses } | Placement::Refused { misses } => {
+                taken_now(&misses, realm, now)
+            }
+        }
+    }
+
+    // KP0L6A dab810d6: a run sent nowhere only because the cores it
+    // needs are taken now was refused in the words of a run no machine
+    // can ever take, so its asker, reading 255, never asked again.
+    #[test]
+    fn a_run_every_machine_lacks_the_cores_for_now_is_told_to_ask_again() {
+        let full = [two_taken_of("osprey", 8), two_taken_of("wren", 8)];
+        assert_eq!(
+            told_first(&full, vec![cores_free(7)]),
+            CORES_TAKEN_NOW,
+            "each has eight in all and six free, so seven are only taken now"
+        );
+    }
+
+    #[test]
+    fn a_run_no_machine_has_the_cores_for_in_all_isnt_told_to_ask_again() {
+        let realm = [two_taken_of("osprey", 8), two_taken_of("wren", 8)];
+        assert_eq!(told_first(&realm, vec![cores_free(8)]), CORES_TAKEN_NOW);
+        assert_eq!(
+            told_first(&realm, vec![cores_free(9)]),
+            "",
+            "nine is more than either has in all, so no later asking finds them"
+        );
+    }
+
+    #[test]
+    fn a_machine_missing_for_cores_and_another_need_tells_no_run_to_ask_again() {
+        let osprey = [two_taken_of("osprey", 8)];
+        assert_eq!(told_first(&osprey, vec![cores_free(7)]), CORES_TAKEN_NOW);
+        let harbour = Need::Reach("harbour".to_owned());
+        assert_eq!(
+            told_first(&osprey, vec![cores_free(7), harbour]),
+            "",
+            "its cores freed, it still reaches no harbour"
+        );
+        let mut away = two_taken_of("osprey", 8);
+        away.state = Readiness::Unreachable;
+        assert_eq!(
+            told_first(&[away], vec![cores_free(7)]),
+            "",
+            "one out of reach misses for that, whatever its room last said of its cores"
+        );
+        let unsaid = placement::tests::machine("osprey", "linux", 32, &["basin"]);
+        assert_eq!(
+            told_first(&[unsaid], vec![cores_free(7)]),
+            "",
+            "nor is one that says no runs in hand known to have them later"
+        );
+    }
+
+    #[test]
+    fn one_machine_short_of_free_cores_tells_a_run_to_ask_again_whatever_the_rest_say() {
+        let realm = [
+            placement::tests::machine("tern", "linux", 32, &["basin"]),
+            two_taken_of("wren", 4),
+            two_taken_of("osprey", 8),
+        ];
+        assert_eq!(
+            told_first(&realm, vec![cores_free(7)]),
+            CORES_TAKEN_NOW,
+            "tern says no cores free and wren has four in all, yet osprey's seven come free"
+        );
+    }
+
+    // The words open the refusal as the node says it, since their asker
+    // reads them there and nowhere else.
+    #[tokio::test]
+    async fn a_runs_refusal_for_cores_taken_now_opens_with_the_words_its_asker_reads() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let mut tern = on_a_calm_machine(home.path(), None);
+        tern.runs = Arc::new(runs_of(&home.path().join("node.sock")));
+        tern.vouched = Some(Arc::new(Vouched {
+            by: By::Person,
+            charged: None,
+            unfenced: None,
+            sprouted_from: None,
+        }));
+        tern.store
+            .put_machine(&saying_two_of_eight("osprey"))
+            .expect("kept");
+        let refused = async |asked: u32| {
+            let mut run = run_of("osprey", "true");
+            run.work.needs.push(cores_free(asked));
+            tokio::time::timeout(PATIENCE, tern.run(run))
+                .await
+                .expect("the run is answered in time")
+                .expect_err("osprey has six of its eight cores free")
+        };
+        assert_eq!(
+            CORES_TAKEN_NOW, "the cores it needs are taken now, so ask again later; ",
+            "as PROTOCOL.md says them"
+        );
+        let why = refused(7).await;
+        assert_eq!(
+            why,
+            format!("{CORES_TAKEN_NOW}nowhere: tern isn't osprey; osprey lacks 7 cores free"),
+            "the words first, then the refusal as it was"
+        );
+        let why = refused(9).await;
+        assert_eq!(
+            why, "nowhere: tern isn't osprey; osprey lacks 9 cores free",
+            "a run osprey never has the cores for is refused as it was"
         );
     }
 
