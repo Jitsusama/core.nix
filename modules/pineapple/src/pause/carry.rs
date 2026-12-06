@@ -28,10 +28,16 @@
 //! a run mycelium's node had to answer. A standing stop never waits past
 //! the minute, however long a machine has failed: a machine back in reach
 //! that lacks one runs agents its guard doesn't stop, which is the harm
-//! pineapple is for, where one that lacks a resume only stays stopped. A
-//! failure here, or of a run that began there, waits a minute too, so an
-//! outage of this machine's own mycelium doesn't hold every machine back
-//! for an hour once it ends. A machine is never given up on, since
+//! pineapple is for, where one that lacks a resume only stays stopped. So
+//! the stops that stand are given first in each look, where a machine is
+//! tried once, and a stop's failures, a minute apart, don't grow the wait
+//! for a resume. A failure here, or of a run that began there, waits a
+//! minute too: a node this machine can't reach ends `mycelium run` 1, not
+//! the 255 of a run that never ran, so an outage of this machine's own
+//! mycelium doesn't hold every machine back for an hour once it ends.
+//! Still, a dead machine lacking a standing stop costs a run a minute for
+//! as long as the stop stands, the price of a stop landing in time. A
+//! machine is never given up on, since
 //! mycelium says a laptop asleep is nowhere just as it says a room gone
 //! is, and a laptop that wakes still holds the stop until it's given the
 //! resume. How long each waits is kept only while pineapple serves, so a
@@ -69,7 +75,8 @@ pub const AGAIN_MS: u64 = 60_000;
 
 /// The longest a machine that keeps failing waits to be given a resume or
 /// an end, an hour, in milliseconds: a laptop back from sleep is given its
-/// resume within the hour, and a machine gone costs a run an hour.
+/// resume within the hour, and a machine gone costs a run an hour for
+/// them.
 pub const AGAIN_MOST_MS: u64 = 3_600_000;
 
 /// The ids Joel's stop on everything goes by (src/pause/mod.rs), which
@@ -116,18 +123,24 @@ pub struct Carried {
 /// machine that couldn't take one.
 #[derive(Debug, Default)]
 pub struct Carrier {
-    /// When each machine that couldn't take a stop may be tried again, and
-    /// how long it waited last, by its name.
+    /// When each machine that couldn't take what it was given last
+    /// failed, and how long it waits for a resume or an end, by its name.
     again: BTreeMap<String, Waiting>,
 }
 
-/// A machine that couldn't take a stop, waiting to be tried again.
+/// A machine that couldn't take what it was given, waiting to be tried
+/// again.
 #[derive(Clone, Copy, Debug)]
 struct Waiting {
-    /// When it last failed, in milliseconds.
+    /// When it last failed anything, in milliseconds: a standing stop is
+    /// tried a minute after, and nothing else in the same look.
     failed_at: u64,
+    /// When it last failed a resume or an end, in milliseconds, or first
+    /// failed anything, which its wait for them counts from.
+    backed_from: u64,
     /// How long it waits from then for a resume or an end, in
-    /// milliseconds, doubled each time a run never runs there again.
+    /// milliseconds, doubled each time one never runs there again. A
+    /// stop's failures, a minute apart, leave it as it is.
     wait: u64,
 }
 
@@ -180,6 +193,11 @@ impl Carrier {
             host,
             at,
         };
+        // The stops that stand go first, so a machine's one try a look,
+        // where a failure holds back the rest, goes to the gift whose
+        // lateness leaves agents running.
+        let mut stops = stops;
+        stops.sort_by_key(|(_, record)| !stands(record));
         let mut carried = Vec::new();
         for (name, record) in &stops {
             carried.extend(self.give_each(here, runs, name, record, &machines));
@@ -190,47 +208,59 @@ impl Carrier {
         (carried, listing)
     }
 
-    /// When `machine`, which couldn't take a stop, may be tried again with
-    /// `gift`, in milliseconds: a minute after it last failed for a
-    /// standing stop, and after its whole wait for a resume or an end;
-    /// none once it has taken one, or before it ever failed.
+    /// When `machine`, which couldn't take what it was given, may be tried
+    /// again with `gift`, in milliseconds: a minute after it last failed
+    /// anything for a standing stop, and once its wait has run for a
+    /// resume or an end; none once it has taken one, or before it ever
+    /// failed.
     #[must_use]
     pub fn again_at(&self, machine: &str, gift: Gift) -> Option<u64> {
-        self.again.get(machine).map(|waiting| {
-            let wait = match gift {
-                Gift::Stop => AGAIN_MS,
-                Gift::Resume | Gift::Removal => waiting.wait,
-            };
-            waiting.failed_at.saturating_add(wait)
+        self.again.get(machine).map(|waiting| match gift {
+            Gift::Stop => waiting.failed_at.saturating_add(AGAIN_MS),
+            Gift::Resume | Gift::Removal => waiting.backed_from.saturating_add(waiting.wait),
         })
     }
 
-    /// Whether `machine` couldn't take a stop and is still waiting out how
-    /// long it waits for `gift`.
+    /// Whether `machine` couldn't take what it was given and is still
+    /// waiting out how long it waits for `gift`, or failed something in
+    /// this look, so it is tried once a look at most.
     fn waits(&self, machine: &str, at: u64, gift: Gift) -> bool {
-        self.again_at(machine, gift).is_some_and(|until| at < until)
+        let failed_now = self
+            .again
+            .get(machine)
+            .is_some_and(|waiting| waiting.failed_at == at);
+        failed_now || self.again_at(machine, gift).is_some_and(|until| at < until)
     }
 
-    /// Notes whether `machine` took what it was given at `at`: one that
-    /// didn't waits a minute, or, where the run never ran there, twice as
-    /// long as it waited last, up to an hour.
-    fn took(&mut self, machine: &str, at: u64, failed: Option<&Failed>) {
+    /// Notes whether `machine` took `gift`, given at `at`. One that didn't
+    /// waits a minute for a stop. For a resume or an end it waits a minute
+    /// too, or, where the run never ran there, twice as long as it waited
+    /// last, up to an hour; a stop it couldn't take leaves that wait as
+    /// it was, since a stop is tried each minute and would double it
+    /// sixty times an hour.
+    fn took(&mut self, machine: &str, at: u64, gift: Gift, failed: Option<&Failed>) {
         let Some(failed) = failed else {
             self.again.remove(machine);
             return;
         };
-        let last = self.again.get(machine).map(|waiting| waiting.wait);
-        let wait = match last {
-            Some(last) if failed.never_ran => last.saturating_mul(2).min(AGAIN_MOST_MS),
-            _ => AGAIN_MS,
-        };
-        self.again.insert(
-            machine.to_owned(),
-            Waiting {
+        let last = self.again.get(machine).copied();
+        let waiting = match (gift, last) {
+            (Gift::Stop, Some(last)) => Waiting {
                 failed_at: at,
-                wait,
+                ..last
             },
-        );
+            (Gift::Resume | Gift::Removal, Some(last)) if failed.never_ran => Waiting {
+                failed_at: at,
+                backed_from: at,
+                wait: last.wait.saturating_mul(2).min(AGAIN_MOST_MS),
+            },
+            _ => Waiting {
+                failed_at: at,
+                backed_from: at,
+                wait: AGAIN_MS,
+            },
+        };
+        self.again.insert(machine.to_owned(), waiting);
     }
 
     /// Gives the stop `record`, kept here under `name`, to each machine
@@ -281,7 +311,7 @@ impl Carrier {
         }
         for (target, answer) in lacking.into_iter().zip(answers) {
             let failed = answer.err();
-            self.took(&target.machine, here.at, failed.as_ref());
+            self.took(&target.machine, here.at, gift, failed.as_ref());
             let failed = failed.map(|failed| failed.why);
             // One that answered it couldn't may still have written it, so it
             // is noted as holding something no record equals, given again
@@ -320,7 +350,7 @@ impl Carrier {
         let mut carried = Vec::new();
         for ((target, holds), answer) in taking.into_iter().zip(answers) {
             let failed = answer.err();
-            self.took(&target.machine, here.at, failed.as_ref());
+            self.took(&target.machine, here.at, Gift::Removal, failed.as_ref());
             let failed = failed.map(|failed| failed.why);
             if failed.is_some() {
                 kept.push((target.clone(), holds));

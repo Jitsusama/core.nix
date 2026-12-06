@@ -284,7 +284,7 @@ fn a_resume_a_machine_never_runs_waits_twice_as_long_each_time_up_to_an_hour() {
             .chain([AGAIN_MOST_MS, AGAIN_MOST_MS])
             .collect::<Vec<u64>>(),
         "each run that never ran doubles its wait once, up to an hour, so a machine gone \
-         costs a run an hour"
+         costs a run an hour for a resume or an end"
     );
     assert_eq!(
         runs_on_mac(&here) - asked,
@@ -339,14 +339,90 @@ fn a_machine_backed_off_for_an_hour_is_given_a_standing_stop_within_a_minute() {
     let stopped = carry(&mut carrier, &state, failed + AGAIN_MS, &mut here);
     assert_eq!(
         stopped,
-        vec![gave("slack-C2-2.000000", "mac", Gift::Stop)],
-        "a minute after it last failed, it's given the standing stop, not an hour after"
+        vec![
+            gave("slack-C2-2.000000", "mac", Gift::Stop),
+            gave("slack-C1-1.000000", "mac", Gift::Resume),
+        ],
+        "a minute after it last failed, it's given the standing stop first, not an hour \
+         after, and the resume it's owed follows in the same look, as it took the stop"
     );
-    let resumed = carry(&mut carrier, &state, failed + AGAIN_MS + 1, &mut here);
+    let again = carry(&mut carrier, &state, failed + AGAIN_MS + 1, &mut here);
+    assert!(again.is_empty(), "nothing is left to give: {again:?}");
+}
+
+#[test]
+fn a_standing_stop_a_machine_cant_take_goes_first_and_grows_no_resumes_wait() {
+    let state = scratch("carry-stop-first");
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    resumes_owed(&state, &["slack-C1-1.000000"], &mut carrier, &mut here);
+    // A stop that stands, named after the resume so name order alone would
+    // try the resume first.
+    keep(&state, "slack-C2-2.000000", &heard("slack:C2:2.000000"));
+    here.unreached = Some("machine=mac");
+
+    for look in 0..7 {
+        let at = 10 + look * AGAIN_MS;
+        let tried = carry(&mut carrier, &state, at, &mut here);
+        assert_eq!(
+            tried
+                .iter()
+                .map(|one| (one.name.as_str(), one.gift, one.failed.is_some()))
+                .collect::<Vec<_>>(),
+            [("slack-C2-2.000000", Gift::Stop, true)],
+            "each minute its one try goes to the standing stop, not the resume"
+        );
+    }
     assert_eq!(
-        resumed,
-        vec![gave("slack-C1-1.000000", "mac", Gift::Resume)],
-        "and the resume it's owed follows at the next look, as it took the stop"
+        carrier.again_at("mac", Gift::Resume),
+        Some(10 + AGAIN_MS),
+        "a stop's failures a minute apart don't double the wait for a resume"
+    );
+
+    pineapple::resume::resume(&state.join("stops"), "all", 10 + 7 * AGAIN_MS, "joel")
+        .expect("resumed");
+    here.unreached = None;
+    let taken = carry(&mut carrier, &state, 10 + 7 * AGAIN_MS, &mut here);
+    assert_eq!(
+        taken,
+        vec![
+            gave("slack-C1-1.000000", "mac", Gift::Resume),
+            gave("slack-C2-2.000000", "mac", Gift::Resume),
+        ],
+        "back in reach, it's given both resumes at once"
+    );
+}
+
+#[test]
+fn an_end_a_machine_never_runs_waits_twice_as_long_each_time() {
+    let state = scratch("carry-removal-backoff");
+    let name = "slack-C1-1.000000";
+    keep(&state, name, &heard("slack:C1:1.000000"));
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    carry(&mut carrier, &state, 0, &mut here);
+    fs::remove_file(state.join(format!("stops/{name}.json"))).expect("forgotten here");
+    here.unreached = Some("machine=mac");
+
+    for at in [10, 10 + AGAIN_MS] {
+        let tried = carry(&mut carrier, &state, at, &mut here);
+        assert_eq!(
+            tried
+                .iter()
+                .map(|one| (one.machine.as_str(), one.gift, one.failed.is_some()))
+                .collect::<Vec<_>>(),
+            [("mac", Gift::Removal, true)],
+            "its end is tried, and never runs there"
+        );
+    }
+    let asked = runs_on_mac(&here);
+    let early = carry(&mut carrier, &state, 10 + 2 * AGAIN_MS, &mut here);
+    assert!(early.is_empty(), "it isn't tried a minute later: {early:?}");
+    assert_eq!(runs_on_mac(&here), asked, "nor asked: {:?}", here.asked);
+    assert_eq!(
+        carrier.again_at("mac", Gift::Removal),
+        Some(10 + 3 * AGAIN_MS),
+        "it waits twice as long after its second failure, as a resume does"
     );
 }
 
@@ -356,22 +432,42 @@ fn a_run_that_failed_here_or_once_it_began_waits_a_minute_each_time() {
     let mut here = machine();
     let mut carrier = Carrier::default();
     resumes_owed(&state, &["slack-C1-1.000000"], &mut carrier, &mut here);
-    here.refusing = Some("machine=mac");
+    here.unreached = Some("machine=mac");
     let mut at = 10;
-
-    for _ in 0..4 {
-        let tried = carry(&mut carrier, &state, at, &mut here);
-        assert_eq!(tried.len(), 1, "it's tried each minute: {tried:?}");
+    let mut waits = Vec::new();
+    for _ in 0..3 {
+        carry(&mut carrier, &state, at, &mut here);
         let until = carrier
             .again_at("mac", Gift::Resume)
             .expect("it waits to be tried again");
-        assert_eq!(
-            until - at,
-            AGAIN_MS,
-            "a failure mycelium didn't say never ran there doubles nothing, so an outage \
-             here holds no machine back an hour once it ends"
-        );
+        waits.push(until - at);
         at = until;
+    }
+    assert_eq!(
+        waits,
+        [AGAIN_MS, 2 * AGAIN_MS, 4 * AGAIN_MS],
+        "a machine out of reach has backed off four minutes"
+    );
+    here.unreached = None;
+
+    for (failing, how) in [("refusing", "failed here"), ("dropped", "began there")] {
+        here.refusing = (failing == "refusing").then_some("machine=mac");
+        here.dropped = (failing == "dropped").then_some("machine=mac");
+        for _ in 0..3 {
+            let tried = carry(&mut carrier, &state, at, &mut here);
+            assert_eq!(tried.len(), 1, "it's tried each minute: {tried:?}");
+            assert!(tried[0].failed.is_some(), "and fails: {tried:?}");
+            let until = carrier
+                .again_at("mac", Gift::Resume)
+                .expect("it waits to be tried again");
+            assert_eq!(
+                until - at,
+                AGAIN_MS,
+                "a run that {how} waits a minute, its wait cut back from four, so an \
+                 outage here holds no machine back an hour once it ends"
+            );
+            at = until;
+        }
     }
 }
 

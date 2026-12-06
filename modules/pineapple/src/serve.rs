@@ -266,7 +266,7 @@ fn carry_each(plan: &pause::Plan, state: &Path, host: &str) {
         }
         for one in gives {
             let what = one.gift.said();
-            match one.failed {
+            match &one.failed {
                 None => eprintln!("gave {} {what} {}", one.machine, one.name),
                 Some(why) if one.machine.is_empty() => {
                     eprintln!("<4>gave {what} {}, but {why}", one.name);
@@ -275,15 +275,7 @@ fn carry_each(plan: &pause::Plan, state: &Path, host: &str) {
                     let wait = carrier
                         .again_at(&one.machine, one.gift)
                         .map_or(0, |until| until.saturating_sub(at));
-                    // On one line, so what the machine said there can't
-                    // write journal lines of its own here.
-                    eprintln!(
-                        "<4>couldn't give {} {what} {}, tried again in {}: {}",
-                        one.machine,
-                        one.name,
-                        waited(wait),
-                        why.replace('\n', "; ")
-                    );
+                    eprintln!("{}", couldnt_give(&one, wait, why));
                 }
             }
         }
@@ -291,16 +283,38 @@ fn carry_each(plan: &pause::Plan, state: &Path, host: &str) {
     }
 }
 
+/// The journal line for `one`, which couldn't be given for `why` and is
+/// tried again in `wait` milliseconds. It is one line whatever the machine
+/// said there: each control character in its words or its name becomes a
+/// break or a space, so a far machine's output can't write journal lines,
+/// or priorities, of its own here.
+fn couldnt_give(one: &pause::carry::Carried, wait: u64, why: &str) -> String {
+    let plain = |said: &str, gap: &str| {
+        said.split(|each: char| each.is_control())
+            .filter(|piece| !piece.is_empty())
+            .collect::<Vec<_>>()
+            .join(gap)
+    };
+    format!(
+        "<4>couldn't give {} {} {}, tried again in {}: {}",
+        plain(&one.machine, " "),
+        one.gift.said(),
+        plain(&one.name, " "),
+        waited(wait),
+        plain(why, "; ")
+    )
+}
+
 /// How long a machine waits to be tried again, said in whole minutes
 /// rounded up, as a journal line says it: "a minute", "8 minutes" or
 /// "an hour".
 fn waited(ms: u64) -> String {
-    let minute = pause::carry::AGAIN_MS;
-    match ms.div_ceil(minute).max(1) {
+    const MINUTE_MS: u64 = 60_000;
+    if ms == pause::carry::AGAIN_MOST_MS {
+        return "an hour".to_owned();
+    }
+    match ms.div_ceil(MINUTE_MS).max(1) {
         1 => "a minute".to_owned(),
-        minutes if minutes.saturating_mul(minute) == pause::carry::AGAIN_MOST_MS => {
-            "an hour".to_owned()
-        }
         minutes => format!("{minutes} minutes"),
     }
 }
@@ -747,6 +761,28 @@ mod tests {
             ],
             "as the journal says how long a machine waits to be tried again"
         );
+    }
+
+    #[test]
+    fn a_stop_that_couldnt_be_given_is_journalled_on_one_line_tried_in_a_minute() {
+        let one = pause::carry::Carried {
+            name: "joel-1".to_owned(),
+            machine: "mac\nfake".to_owned(),
+            gift: pause::carry::Gift::Stop,
+            failed: None,
+        };
+        let why = "mycelium: nowhere\n<3>forged line\r\n(exit status: 255)";
+        let line = couldnt_give(&one, pause::carry::AGAIN_MS, why);
+        assert_eq!(
+            line,
+            format!(
+                "<4>couldn't give mac fake {} joel-1, tried again in a minute: \
+                 mycelium: nowhere; <3>forged line; (exit status: 255)",
+                pause::carry::Gift::Stop.said()
+            ),
+            "as a far machine's words can't write a journal line of their own"
+        );
+        assert_eq!(line.lines().count(), 1);
     }
 
     #[test]
