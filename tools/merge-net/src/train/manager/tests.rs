@@ -294,6 +294,17 @@ fn a_refusal_is_its_last_line_cleaned_and_cut_short() {
         Failed::Silent("systemctl gave no answer in time and was stopped".to_owned()),
         "an ask stopped at its bound was said as what it printed"
     );
+    assert_eq!(
+        (
+            refusal("systemctl", &ended(125, "")),
+            refusal("systemctl", &ended(126, "\u{1b}[31mred\n")),
+        ),
+        (
+            Failed::Silent("systemctl ended 125, its program never run".to_owned()),
+            Failed::Silent("systemctl ended 126, its program never run: [31mred".to_owned()),
+        ),
+        "a bound that ran nothing wasn't said so, before its own last line, cleaned"
+    );
 }
 
 // The machine's door is asked only from a shell that names a runtime
@@ -463,10 +474,7 @@ fn a_program_kept_from_running_by_a_want_that_passes_is_silent_and_not_a_refusal
         );
         assert_eq!(
             (failed.of_the_manager(), failed.step()),
-            (
-                "the user's manager gave no answer",
-                "ask merge-net ready again"
-            ),
+            (UNHEARD, "ask merge-net ready again"),
             "its asker wasn't told to ask again"
         );
     }
@@ -540,15 +548,14 @@ fn an_ask_and_a_start_whose_program_couldnt_be_run_are_silent_as_they_are_told()
 // stand-in bound says and ends by: 125 under a limit of one process,
 // 126 given a program it found and couldn't run, 127 for one not
 // there. A program that isn't there stands, and stays a refusal. One
-// found and not run may stand too, as one its asker may not run
-// does, and is held all the same: `timeout` ends 126 for a want that
-// passes as well, only its words tell the two apart, and they are
-// another program's, in whatever language its shell speaks. They are
-// said on, so an asker held by what stands reads why. The stand-in
-// bound answers the machine's door well, so an ask that went on to
-// it after a silence would be answered, and one refused is.
+// found and not run is held where merge-net can start it itself, as
+// it can the stand-in here: what kept `timeout` from running it has
+// passed, or may. Its words are said on after merge-net's own, so an
+// asker held reads why. The stand-in bound answers the machine's
+// door well, so an ask that went on to it after a silence would be
+// answered, and one refused is.
 #[test]
-fn a_bound_that_couldnt_run_its_program_for_a_want_that_passes_is_silent() {
+fn a_bound_that_ended_125_or_126_over_a_program_that_runs_is_silent_and_127_a_refusal() {
     let stand_ins = StandIns::new("unforked", "plain");
     let ended = |code: i32, said: &str| {
         let script = format!(
@@ -572,16 +579,16 @@ fn a_bound_that_couldnt_run_its_program_for_a_want_that_passes_is_silent() {
             126,
             "failed to run command 'systemctl': Cannot allocate memory",
         ),
-        (126, "failed to run command 'systemctl': Permission denied"),
     ];
     for (code, said) in passes {
         let (asked, started) = ended(code, said);
         let never_run = format!("ended {code}, its program never run");
+        let its_words = format!("{never_run}: timeout: {said}");
         assert!(
-            matches!(&asked, Err(Failed::Silent(told)) if *told == format!("timeout: {said}"))
+            matches!(&asked, Err(Failed::Silent(told)) if told.ends_with(&its_words))
                 && matches!(&started, Err(Failed::Silent(told)) if told.ends_with(&never_run)),
             "a bound that ended {code}, its program never run, wasn't a silence of the ask, \
-             in its own words, and of the start: {asked:?}, {started:?}"
+             with its own words, and of the start: {asked:?}, {started:?}"
         );
     }
     let absent = "failed to run command 'systemctl': No such file or directory";
@@ -592,9 +599,65 @@ fn a_bound_that_couldnt_run_its_program_for_a_want_that_passes_is_silent() {
         "a program that isn't there wasn't a refusal of the ask, which goes on to the \
          machine's door, and of the start: {asked:?}, {started:?}"
     );
-    assert_eq!(
-        stand_ins.order(),
-        Vec::<String>::new(),
-        "the stand-in bound ran what it was given"
+}
+
+// What decides a hold against a refusal is how the `timeout` on the
+// path ends and whether merge-net may start the program itself, so
+// both are run as they are. Over a file with no execute bit `timeout`
+// ends 126, at once and at every ask, and merge-net's own try of the
+// file is refused as its asker's, which stands. Held as a silence,
+// such a shell was told to ask again at every ask, with nothing to
+// end it, and to start no run of its own meanwhile, where it has
+// always run its own. It is the refusal the same want is one fork
+// up, at the ask through both doors and at the start. Over a program
+// that isn't there `timeout` ends 127, the refusal it was. A bound
+// whose own fork failed found no program, so none is tried: it says
+// nothing of the file, and stays a silence over it.
+#[test]
+fn a_program_its_shell_may_not_run_is_a_refusal_under_the_real_bound_as_without_one() {
+    let folder = std::env::temp_dir().join(format!(
+        "merge-net-manager-may-not-run-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    let found = folder.join("systemctl").display().to_string();
+    std::fs::write(&found, "").unwrap();
+    let over = |within: &[&str], program: &str| {
+        let manager = Manager {
+            within,
+            stops_within: &[],
+            systemctl: &[program],
+            systemd_run: &[program],
+            user: Some("1001".to_owned()),
+            named: nothing,
+        };
+        (
+            manager.reached(&SHOW),
+            manager.started(&Door::Plain, Path::new("/fenced/net"), &unit()),
+        )
+    };
+    let real = ["timeout", "-k", "1", "3"];
+    let (asked, started) = over(&real, &found);
+    let may_not = format!("{found} couldn't be run: ");
+    assert!(
+        matches!(&asked, Err(Failed::Refused(told)) if told.starts_with(&may_not))
+            && matches!(&started, Err(Failed::Refused(told)) if told.starts_with(&may_not)),
+        "a program its shell may not run wasn't a refusal of the ask and of the start, in \
+         merge-net's own words: {asked:?}, {started:?}"
     );
+    let (asked, started) = over(&real, "/nonexistent/systemctl");
+    assert!(
+        matches!(&asked, Err(Failed::Refused(told)) if told.contains("/nonexistent/systemctl"))
+            && matches!(&started, Err(Failed::Refused(told)) if told.ends_with("was refused")),
+        "a program that isn't there wasn't a refusal under the real bound: \
+         {asked:?}, {started:?}"
+    );
+    let (asked, started) = over(&["/bin/sh", "-c", "exit 125", "timeout"], &found);
+    assert!(
+        matches!(&asked, Err(Failed::Silent(_))) && matches!(&started, Err(Failed::Silent(_))),
+        "a bound whose own fork failed was read as a refusal of a program it never \
+         found: {asked:?}, {started:?}"
+    );
+    let _ = std::fs::remove_dir_all(&folder);
 }

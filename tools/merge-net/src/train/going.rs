@@ -210,11 +210,14 @@ fn told(root: &Path, rode: Rides) -> Option<String> {
 }
 
 /// What a rider that stays on the train under `root` is told, where
-/// `unheard` kept whether its train goes unknown.
+/// `unheard` kept whether its train goes unknown: with its own
+/// words, as a head that boards is told them, since a rider that
+/// reads only its step can't tell a slow manager from a program
+/// that never ran.
 fn stays_said(root: &Path, unheard: &Failed) -> String {
     format!(
-        "it stays on the train, {} riders in all, but {}, so whether the train goes isn't \
-         known: {}, and push nothing to this branch meanwhile",
+        "it stays on the train, {} riders in all, but {} ({unheard}), so whether the train \
+         goes isn't known: {}, and push nothing to this branch meanwhile",
         riders(root).len(),
         unheard.of_the_manager(),
         unheard.step()
