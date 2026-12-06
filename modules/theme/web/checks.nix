@@ -28,6 +28,9 @@ let
   # hold a builder without a word. Five minutes ends the run, and pytest
   # is interrupted rather than killed and names each case as it starts, so
   # the log says which case never ended and what had failed before it.
+  # A run ended 124 or 137 says how long it had run: 124 is the bound,
+  # 137 past it a run killed for not leaving on the interrupt, and 137
+  # short of it a run something else killed, as a host out of memory.
   # That is five times what the slowest of these, the pixels probe's, took
   # on a busy machine outside a build on 6 December 2026: 55 s, most of it
   # its pages' own timers, which a busy builder doesn't stretch.
@@ -46,7 +49,7 @@ let
       ''
         HOME=$TMPDIR timeout -s INT -k 30 300 ${python}/bin/python -m pytest -v \
           -p no:cacheprovider -p probe_browser --basetemp="$TMPDIR/pytest" ${test} || status=$?
-        [ "''${status:-0}" != 124 ] || echo "${name}: stopped at 300 s; its last case never ended"
+        case "''${status:-0}" in 124 | 137) echo "${name}: ended $status after $SECONDS s" ;; esac
         [ "''${status:-0}" = 0 ] || exit "$status"
         touch $out
       '';
@@ -133,7 +136,8 @@ onLinux {
   # shift is held here, and a case shows each way it is refused: a face
   # spoiled, a face that never arrives, the thread's numbers' face held
   # apart from its names', a file the kit isn't served, an address
-  # elsewhere, and words in no face of the kit's. What five council
+  # elsewhere, words in no face of the kit's, a page that never says
+  # its faces settled, and a wait of no length. What seven council
   # rounds found unheld in the sheet and in this test, on 5 and 6
   # December 2026.
   the-kits-parts-draw-as-the-skill-shows =

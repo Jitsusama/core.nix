@@ -22,13 +22,12 @@ page before anything is measured, since words in no face are no width to
 measure; one case spoils a face and one holds one back to show each. The
 wait is Playwright's own, so a face that never arrives ends it rather than
 hanging it, and the check running this ends the whole run should a wait
-ever have no end. One
-property is set on the page's root after the kit's sheets: the voice's
-softness, to a figure no theme gives, since the theme this is built over
-cuts the voice as it cuts a title and the two couldn't be told apart. The
-kit's path comes from WEB_KIT and the skill's from WEB_SKILL, as the check
-running this sets them, and its browser from probe_browser.py, loaded as a
-plugin.
+ever have no end. One property is set on the page's root after the kit's
+sheets: the voice's softness, to a figure no theme gives, since the theme
+this is built over cuts the voice as it cuts a title and the two couldn't
+be told apart. The kit's path comes from WEB_KIT and the skill's from
+WEB_SKILL, as the check running this sets them, and its browser from
+probe_browser.py, loaded as a plugin.
 """
 
 import os
@@ -54,10 +53,19 @@ SERVED = {
 # The voice's softness on this test's pages, which is neither a title's nor
 # the words' in any theme, so a part cut as the voice can be told from both.
 VOICE_SOFT = 37
-# How long a page's faces may take to load before the page is refused.
+# How long a page's faces may take to load before the page is refused, and
+# a held face to be asked for: some fifty times what a page takes on an
+# idle machine, where these cases ran at five a second on 6 December 2026.
 WAITED_MS = 10_000
 # How long a case that holds a face back waits for it.
-SHORT_MS = 2_000
+SHORT_MS = 500
+# What a refusal says of a wait that ended by itself.
+ENDED = "no wait was given up"
+# A page that can never say its faces settled: the name ASKED writes is
+# kept false, whatever is written to it.
+NEVER_SETTLED = (
+    '<script>Object.defineProperty(window, "settled", { get: () => false, set() {} })</script>'
+)
 PHONE: ViewportSize = {"width": 390, "height": 844}
 # A window between a phone's and a desk's, where a count's two columns are
 # at their narrowest.
@@ -168,6 +176,7 @@ def opened(
     that never arrive. Gives the addresses refused, empty as this returns, which
     grows should the page, once shown, ask for more.
     """
+    assert min(waited_ms, WAITED_MS) > 0, "a wait of no length is a wait with no end to Playwright"
     links = "".join(f'<link rel="stylesheet" href="kit/{sheet}">' for sheet in SHEETS)
     told_apart = f"<style>:root {{ --voice-soft: {VOICE_SOFT}; }}</style>"
     page = (
@@ -182,7 +191,7 @@ def opened(
         name = asked.removeprefix(f"{ORIGIN}kit/")
         if asked == ORIGIN:
             route.fulfill(content_type="text/html; charset=utf-8", body=page)
-        elif name != asked and name in held:
+        elif held_back(asked, held):
             # Left unanswered; the tab's close ends it.
             unanswered.append(name)
         elif name != asked and name in SERVED:
@@ -197,10 +206,22 @@ def opened(
     tab.unroute_all()
     tab.route("**/*", answer)
     tab.goto(ORIGIN)
-    set_in = tab.evaluate(ASKED)
+    if held:
+        # The wait starts once a held face has been asked for, so how long
+        # a busy host takes to ask is no part of it.
+        try:
+            with tab.expect_request(lambda asked: held_back(asked.url, held), timeout=WAITED_MS):
+                set_in = tab.evaluate(ASKED)
+        except Late:
+            pytest.fail(
+                f"the page asked for no face held back in {WAITED_MS} ms, so nothing was shown"
+                f" to never arrive: its words are set in none of {', '.join(sorted(held))}"
+            )
+    else:
+        set_in = tab.evaluate(ASKED)
     # A face still loading once the wait is over is named below with the
     # rest, beside what Playwright said of the wait it gave up.
-    gave_up = "no wait was given up"
+    gave_up = ENDED
     try:
         tab.wait_for_function("() => window.settled", timeout=waited_ms)
     except Late as late:
@@ -226,7 +247,19 @@ def opened(
         " Chromium was given no FONTCONFIG_FILE (checks.nix). One still loading never arrived;"
         f" this test left unanswered: {', '.join(unanswered) or 'nothing'}"
     )
+    # A wait given up though every face loaded is a page that never said
+    # its faces had settled, and each page would wait its longest unseen.
+    assert gave_up == ENDED, (
+        f"every face loaded, yet the wait for them was given up ({gave_up}): the page never said"
+        " its faces had settled, or on a starved host the last landed just after the wait"
+    )
     return refused
+
+
+def held_back(asked: str, held: frozenset[str]) -> bool:
+    """Say whether the address `asked` is a file under kit/ that `held` names."""
+    name = asked.removeprefix(f"{ORIGIN}kit/")
+    return name != asked and name in held
 
 
 def edges(tab: Page, selector: str, *, words: bool = False) -> dict[str, float]:
@@ -416,8 +449,9 @@ def test_the_parts_pass_the_skills_pixels_and_floor_probes_on_a_phone(tab: Page)
 def test_a_page_is_refused_when_a_face_its_words_are_set_in_cant_be_drawn(tab: Page) -> None:
     slanted = [name for name in sorted(SERVED) if name.endswith("-italic.woff2")]
     assert slanted != [], "the kit holds no slanted face to spoil"
-    # One face alone is named, so the face spoiled is what went wrong.
-    with pytest.raises(AssertionError, match=r"^[^;]* italic: error: faces"):
+    # One face alone is named, so the face spoiled is what went wrong, and
+    # a face that fails ends the wait by itself.
+    with pytest.raises(AssertionError, match=rf"^[^;]* italic: error: faces .*\({ENDED}\)"):
         opened(tab, sample(), spoiled=slanted[0])
 
 
@@ -426,9 +460,8 @@ def test_a_page_is_refused_when_a_face_its_words_are_set_in_never_arrives(tab: P
     assert upright != [], "the kit holds no upright face to hold back"
     # The wait given up is Playwright's own word for it, so a bound left to
     # its default or to the longest wait says another figure, however busy
-    # the host. Two seconds is long enough for a busy one to have asked for
-    # the face, which is when it is written down as left unanswered.
-    gave_up = rf"normal: loading.*: Timeout {SHORT_MS}ms exceeded"
+    # the host.
+    gave_up = rf"normal: loading.*Timeout {SHORT_MS}ms exceeded"
     with pytest.raises(
         AssertionError, match=rf"{gave_up}.* left unanswered: {re.escape(upright[0])}"
     ):
@@ -465,3 +498,16 @@ def test_a_page_is_refused_when_it_asks_for_more_than_the_kit(tab: Page) -> None
 def test_a_page_is_refused_when_its_words_are_set_in_no_face_of_the_kits(tab: Page) -> None:
     with pytest.raises(AssertionError, match="a family the kit holds no face of"):
         opened(tab, sample() + '<p style="font-family: Nowhere">words in no face</p>')
+
+
+def test_a_page_is_refused_when_it_never_says_its_faces_settled(tab: Page) -> None:
+    # The wait is the longest, as any page's is, so a busy host's faces
+    # are in before it is given up and the refusal is this one.
+    with pytest.raises(AssertionError, match=r"every face loaded, yet .*Timeout \d+ms exceeded"):
+        opened(tab, sample() + NEVER_SETTLED)
+
+
+def test_a_wait_of_no_length_is_refused_before_a_page_opens(tab: Page) -> None:
+    with pytest.raises(AssertionError, match="a wait of no length"):
+        opened(tab, sample(), waited_ms=0)
+    assert tab.url == "about:blank", "a page was opened for a wait refused"
