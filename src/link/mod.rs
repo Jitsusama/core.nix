@@ -34441,7 +34441,7 @@ mod tests {
         drop(last);
         let soon = beside_heard_within((&mut lines, &mut far), Vec::new(), &mut looks, 20).await;
         assert_eq!(soon, None, "a room whose link went keeps its place");
-        // It links again and that link goes too: the looks are
+        // It links again and that link goes too: the time is
         // counted from then.
         let again = kept_link(&asks, "room-33");
         let stood = beside_heard_within((&mut lines, &mut far), Vec::new(), &mut looks, 2).await;
@@ -34450,7 +34450,7 @@ mod tests {
         assert_eq!(
             (stood, soon),
             (None, None),
-            "a hundred and fifty looks from when its link last stood, but two"
+            "two minutes and a half from when its link last stood, but two seconds"
         );
         let (given, _) = beside_heard_within((&mut lines, &mut far), Vec::new(), &mut looks, 5)
             .await
@@ -34528,6 +34528,63 @@ mod tests {
                 "the log counts a room whose link went lately, and says so"
             );
         });
+    }
+
+    // Our council 000095: no test had two rooms gone at once, so a
+    // node that forgot each room gone before as the next one went
+    // passed them all, and that is the case the mend is for: the
+    // machine that made the rooms dials them all again, or stops
+    // with its links going one by one. Each room gone keeps its
+    // place for its own time, counted from when the last link the
+    // node kept to it went, whichever went since.
+    #[tokio::test(start_paused = true)]
+    async fn two_rooms_gone_keep_each_its_place_for_its_own_time_on_a_link_made_since() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let asks = starts::Asks::default();
+        // The node keeps two links to one room and a link to the
+        // last by name. One of the two goes at once, the last room's
+        // two hundred seconds on, and the other of the two forty
+        // after that: sixty before the node's link to tern is made.
+        let held = kept_link(&asks, "room-32");
+        drop(kept_link(&asks, "room-32"));
+        let last = kept_link(&asks, "room-33");
+        tokio::time::advance(Duration::from_secs(200)).await;
+        drop(last);
+        tokio::time::advance(Duration::from_secs(40)).await;
+        drop(held);
+        tokio::time::advance(Duration::from_secs(60)).await;
+        let home = top_and_child(dir.path(), Some("tern"));
+        given_to_rooms(&home, CHILD);
+        let (mut lines, mut far) = skiff_keeping_tern(dir.path(), &asks, home);
+        let opening = tern_opening(Some(declares(true)));
+        let mut looks = 0;
+        let (given, _) = beside_heard((&mut lines, &mut far), opening, &mut looks)
+            .await
+            .expect("skiff says what it shares");
+        assert_eq!(
+            given[CHILD],
+            rooms_named(&[32, 33]),
+            "the room that went first is not forgotten as the next goes"
+        );
+        assert!(looks <= 2, "said as the link opens: after {looks} looks");
+        // The last room went a hundred seconds before the link was
+        // made, and the other sixty.
+        for (gone, left) in [(50, [32].as_slice()), (90, [].as_slice())] {
+            let ends = (&mut lines, &mut far);
+            let quiet = gone - 3 - looks;
+            let soon = beside_heard_within(ends, Vec::new(), &mut looks, quiet).await;
+            assert_eq!(soon, None, "each keeps its place for its own time");
+            let ends = (&mut lines, &mut far);
+            let (given, _) = beside_heard_within(ends, Vec::new(), &mut looks, 6)
+                .await
+                .expect("skiff says what it shares again");
+            assert_eq!(
+                given[CHILD],
+                rooms_named(left),
+                "and gives it back two minutes and a half from when its last link went: \
+                 {looks} looks on"
+            );
+        }
     }
 
     // KP0L6A 0b85af15, row (b) of what #1264 left, ruled not to be
