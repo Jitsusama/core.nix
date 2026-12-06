@@ -104,6 +104,17 @@ fn github_says_who_wrote_a_change_and_only_a_login_is_kept() {
         stood,
         "each change keeps the login said with it, as said, and no other"
     );
+    let read = mycelium::feed::read(
+        &dir.path().join("receptors"),
+        mycelium::receptor::Source::Github,
+        "work",
+        jiff::Timestamp::now(),
+    );
+    assert_eq!(
+        read.map(|items| items.len()),
+        Some(2),
+        "the node reads the file a say with a login wrote as sound, each change in it"
+    );
 
     let long = format!("jsama/kestrel#12@{}", "a".repeat(40));
     for planted in [
@@ -132,6 +143,18 @@ fn github_says_who_wrote_a_change_and_only_a_login_is_kept() {
             words.contains("jsama/kestrel#12: "),
             "the refusal of {planted:?} doesn't say which change it was said of: {words}"
         );
+        // What was said as a login is whatever its sayer passed, a
+        // name its owner writes freely among it, so the refusal says
+        // how long it was and never the words.
+        let login = planted.split_once('@').expect("said with an @").1;
+        assert!(
+            words.contains(&format!("{} characters", login.chars().count())),
+            "the refusal of {planted:?} doesn't say how long the author said was: {words}"
+        );
+        assert!(
+            login.is_empty() || !words.contains(login),
+            "the refusal of {planted:?} says back what was said as its author: {words}"
+        );
     }
     assert_eq!(
         kept(dir.path()),
@@ -154,6 +177,15 @@ fn github_says_who_wrote_a_change_and_only_a_login_is_kept() {
         [("jsama/kestrel#12".to_owned(), None)],
         "a change said again with no author keeps none"
     );
+}
+
+/// When `dir`'s GitHub receptor says it last read, which is the clock
+/// its last say wrote by.
+fn read_at(dir: &Path) -> String {
+    let file = dir.join("receptors").join("github.json");
+    let written: serde_json::Value =
+        serde_json::from_slice(&fs::read(file).expect("written")).expect("JSON");
+    written["read_at"].as_str().expect("a time").to_owned()
 }
 
 /// When `dir`'s GitHub items file says its one change was first kept.
@@ -186,7 +218,6 @@ fn a_change_stands_from_when_it_was_first_said_whoever_is_said_to_have_written_i
     // change standing from when it was first kept.
     let longest = "a".repeat(39);
     for by in [Some("osprey-dev"), Some(longest.as_str()), None] {
-        std::thread::sleep(std::time::Duration::from_millis(5));
         let item = by.map_or_else(
             || "jsama/kestrel#12".to_owned(),
             |login| format!("jsama/kestrel#12@{login}"),
@@ -201,6 +232,11 @@ fn a_change_stands_from_when_it_was_first_said_whoever_is_said_to_have_written_i
             kept(dir.path()),
             [("jsama/kestrel#12".to_owned(), by.map(str::to_owned))],
             "{item} keeps the author said with it"
+        );
+        assert_ne!(
+            read_at(dir.path()),
+            first,
+            "the clock stood still between two says, so a change kept as new would read the same"
         );
         assert_eq!(
             since(dir.path()),

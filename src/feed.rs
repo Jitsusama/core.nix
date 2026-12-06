@@ -1652,6 +1652,12 @@ mod tests {
         for by in ["osprey-dev", "Kestrel-Dev"] {
             let items = planted_by(state.path(), Source::Github, &json!(by))
                 .expect("an item holding a login reads");
+            assert_eq!(items.len(), 1, "the change stands");
+            assert_eq!(
+                serde_json::to_value(&items[0]).expect("json")["by"],
+                by,
+                "and is read as said to be by {by}"
+            );
             let fed = feeder.feed(&items, &cells, "work", at("2026-11-18T06:05:00Z"));
             assert_eq!(
                 fed_cells(&fed),
