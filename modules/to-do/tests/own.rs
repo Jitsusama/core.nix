@@ -133,11 +133,9 @@ fn a_done_found_before_its_to_do_was_raised_is_judged_again() {
             "doneWhen":{"check":"false"}}"#,
     );
     let running = start_keeping(dir.path());
-    let found = until(&running, |v| {
-        state(v, "QEST-1:since").is_some() && state(v, "QEST-1:again").is_some()
-    });
+    // Its own file says both done until the daemon has judged them.
+    let found = until(&running, |v| state(v, "QEST-1:again") == Some("waiting"));
     assert_eq!(state(&found, "QEST-1:since"), Some("done"));
-    assert_eq!(state(&found, "QEST-1:again"), Some("waiting"));
 }
 
 #[test]
