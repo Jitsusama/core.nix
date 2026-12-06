@@ -46,6 +46,21 @@ fn sends(store: &Memory, from: &str, to: &[&str], ahead: i64, re: Option<&str>) 
     id
 }
 
+/// Keeps on `store`'s machine a line `from` said on the worker
+/// machine `worker` to each of `to`, as a link keeps a worker's word
+/// there, answering with its id.
+fn said_on(store: &Memory, worker: &str, from: &str, to: &[&str]) -> String {
+    static SAID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let tail = SAID.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let now = jiff::Timestamp::now();
+    let id = format!("{}-{from}-2-{tail:08x}", now.as_millisecond());
+    let text = format!("[said on {worker}, a worker machine] are you there?");
+    let body = json!({"v": 1, "id": id, "at": format!("{now:.3}"), "from": from, "to": to,
+                      "text": text, "pid": 2, "worker": worker});
+    store.send_here(&id, body);
+    id
+}
+
 /// What a node told the sender of the line `id`, each as it is kept.
 fn told(store: &Memory, id: &str) -> Vec<Value> {
     (store.message_ids(0).iter())
@@ -295,6 +310,58 @@ async fn the_sender_is_told_which_it_is() {
         let words = told_once(&store, &id).await;
         assert!(words.contains(why), "{id} is told {why:?}: {words}");
     }
+}
+
+// Council 20261206T064625345-000038 (F21), 6 December 2026: a room
+// sends each line its own sessions say to every machine a person
+// works at, so that machine keeps a line one room's seat said to a
+// session on another room. Where it could not reach that room it
+// told the sender, a minute on, that the line reached nobody, though
+// the rooms' own link, which its node doesn't run, had carried it,
+// and a seat told so says its line again. A line kept as said on a
+// worker for a session known on another machine may have gone there
+// from the worker, so the node can't know and tells nobody. One for
+// an address known nowhere ends here and is told of, as is a line
+// said here for that same session.
+#[tokio::test(start_paused = true)]
+async fn a_workers_line_for_a_session_on_another_machine_is_never_told() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    store.start_elsewhere("s-wren", "wren", answers_to("s-wren", "WREN01"));
+    let _node = skiff(dir.path(), &store);
+    started(dir.path(), &["skiff"]).await;
+    tokio::time::timeout(PATIENCE, async {
+        let out_of_reach = || {
+            let kept = store.presences();
+            (kept.iter()).any(|one| one.session == "s-wren" && one.unreachable_since.is_some())
+        };
+        while !out_of_reach() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("a machine no link reaches is out of reach once the node starts");
+
+    let past = said_on(&store, "tern", "ASK001", &["@WREN01"]);
+    let ends_here = said_on(&store, "tern", "ASK002", &["@NOBODY"]);
+    let said_here = says(&store, "ASK003", &["@WREN01"]);
+    let words = told_once(&store, &ends_here).await;
+    assert!(
+        words.contains("no session is known by that address"),
+        "a worker's line for an address known nowhere ends here: {words}"
+    );
+    let words = told_once(&store, &said_here).await;
+    assert!(
+        words.contains("its session's machine, wren, is out of reach"),
+        "a line said here for a session out of reach is told of: {words}"
+    );
+    tokio::time::sleep(A_WHILE).await;
+    assert!(
+        naming(&store, &past).is_empty(),
+        "tern's own link with wren may have carried its line, so skiff's node tells \
+         nobody: {:?}",
+        naming(&store, &past)
+    );
 }
 
 // A burst to a dead address is one finding a minute for its sender,
