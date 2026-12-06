@@ -180,7 +180,12 @@ fn an_end_takes_away_the_marker_of_a_folder_that_is_the_accounts_alone_now() {
     assert!(claims.join(MARK).is_file(), "it lays the mark");
     let taking = claims.join("messages.first-closed");
     assert!(!taking.exists(), "the marker from before goes");
-    let told = lines_saying("the marker an end before left of a taking of it is taken away");
+    // The whole line, since core reads the node's log by its words.
+    let told = lines_saying(
+        "the message folder is this node's account's alone to write in now, so the marker an \
+         end before left of a taking of it is taken away: its first closed opening takes \
+         what stands then",
+    );
     assert_eq!(told, 1, "and the log says so");
     let judged = marker(&claims, "messages.first-judged");
     assert!(
