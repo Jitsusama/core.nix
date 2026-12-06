@@ -691,7 +691,7 @@ impl Guard {
                     watch,
                     self.memory.ran.get(*name).copied(),
                     self.memory.said.get(*name).copied(),
-                    tick.wall,
+                    f64::INFINITY,
                 ),
                 _ => false,
             })
