@@ -1052,7 +1052,8 @@ fn this_run(
 /// the clock `now`, and how it waits before it tries again: both
 /// given, so a case steps the one and counts the other. And since
 /// when it has `yielded` to the run another train says, time that
-/// isn't counted as failing to say.
+/// isn't counted as failing to say: read only where a failure is
+/// counted, so one left from before a cut means nothing.
 struct Unsaid<'a> {
     since: Option<u64>,
     yielded: Option<u64>,
@@ -1113,7 +1114,7 @@ fn cut_for_a_run(
     let now = (unsaid.now)();
     let why = match cut_on_main(root, git, &turn.takes, now)? {
         OnMain::Cut(base, done) => {
-            (unsaid.since, unsaid.yielded) = (None, None);
+            unsaid.since = None;
             if done.merged.is_empty() {
                 unsays(root, git);
                 return Ok(None);
