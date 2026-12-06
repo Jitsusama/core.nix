@@ -27,7 +27,9 @@ let
   # evaluate has no bound of its own, so a page that never answers would
   # hold a builder without a word. Five minutes ends the run, and pytest
   # is interrupted rather than killed and names each case as it starts, so
-  # the log says which case never ended and what had failed before it.
+  # the log says which case never ended and what had failed before it;
+  # a run killed for not leaving on the interrupt ends 137, and is said
+  # the same way.
   # That is five times what the slowest of these, the pixels probe's, took
   # on a busy machine outside a build on 6 December 2026: 55 s, most of it
   # its pages' own timers, which a busy builder doesn't stretch.
@@ -46,7 +48,7 @@ let
       ''
         HOME=$TMPDIR timeout -s INT -k 30 300 ${python}/bin/python -m pytest -v \
           -p no:cacheprovider -p probe_browser --basetemp="$TMPDIR/pytest" ${test} || status=$?
-        [ "''${status:-0}" != 124 ] || echo "${name}: stopped at 300 s; its last case never ended"
+        case "''${status:-0}" in 124 | 137) echo "${name}: stopped at 300 s, mid-case" ;; esac
         [ "''${status:-0}" = 0 ] || exit "$status"
         touch $out
       '';
