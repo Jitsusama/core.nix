@@ -14001,7 +14001,7 @@ impl<S: Store> Shared<S> {
             .unwrap_or_default();
             said!(
                 "a start relayed from {from:?} declares a looser fence than strict, which \
-                 isn't kept, as {why}, so it starts as {by}'s: {judged}"
+                 isn't kept, as {why}, so it is taken as {by}'s: {judged}"
             );
         }
         let looser = room && by == By::Agent(crate::declared::Kind::Fence);
