@@ -1490,6 +1490,21 @@ fn age_out_logs(state: &State) {
     }
 }
 
+/// Remove the fetcher caches that pin asks ended early left in the state
+/// folder over an hour ago, saying how many went: a round comes sooner
+/// than the next pin ask, which may be days off, and nothing else ages
+/// that folder. One that can't be removed is said by the ask that next
+/// meets it, not here every round.
+fn sweep_pin_caches(state: &State) {
+    let swept = crate::earlier::pin_caches_swept(&state.root);
+    if swept.removed > 0 {
+        state.say(&format!(
+            "removed {} fetcher caches that pin asks ended early left over an hour ago",
+            swept.removed
+        ));
+    }
+}
+
 /// Hand `settler` a Mac's comparison at each merge since `base` up to
 /// `head` whose gate skipped one, against the merge's first parent, so its
 /// blame is the merge's alone. Of 13 records a day on 15 November that kept
@@ -1532,6 +1547,7 @@ pub fn round_beside(
 ) -> Result<Round, String> {
     settler.take_up();
     age_out_logs(state);
+    sweep_pin_caches(state);
     if let Some(Held { why, from }) = world.held() {
         state.say(&format!("held, starting nothing: {why}"));
         if let Err(error) = state.held(&why, from.as_deref()) {
@@ -7282,6 +7298,50 @@ mod tests {
                 && serde_json::from_str::<Value>(&held).is_ok_and(|held| held["from"] == "P9R1KI"),
             "a held net didn't say so, and who held it, where cadence reads it: {held}"
         );
+    }
+
+    // A pin ask ended early leaves its fetcher cache, a copy of the
+    // pinned repo, and the next pin ask may be days off: the round
+    // removes one left over an hour ago and says how many went, held
+    // or not, as a held net is when one would sit longest, and says
+    // nothing in a round that found none.
+    #[test]
+    fn a_round_removes_the_fetcher_caches_pin_asks_left_and_says_how_many() {
+        let state = state("sweeps-pin-caches");
+        let world = Stand {
+            held: Some("a reboot".into()),
+            ..Stand::default()
+        };
+        let caches = state.root.join("pin-caches");
+        let (old, young) = (
+            caches.join("merge-net-prefetch-1-0-1"),
+            caches.join("merge-net-prefetch-2-0-1"),
+        );
+        for left in [&old, &young] {
+            fs::create_dir_all(left.join("nix")).unwrap();
+        }
+        fs::File::open(&old)
+            .unwrap()
+            .set_modified(std::time::SystemTime::now() - Duration::from_hours(3))
+            .unwrap();
+        let said = || {
+            fs::read_to_string(state.root.join("logs/net.log"))
+                .unwrap_or_default()
+                .matches("fetcher caches that pin asks ended early left")
+                .count()
+        };
+        assert_eq!(round(&world, &state, "s").unwrap(), Round::Idle);
+        assert!(
+            !old.exists() && young.exists(),
+            "a round didn't remove the cache left hours ago, or removed one left just now"
+        );
+        let log = fs::read_to_string(state.root.join("logs/net.log")).unwrap_or_default();
+        assert!(
+            log.contains("removed 1 fetcher caches that pin asks ended early left"),
+            "the round didn't say how many caches it removed: {log}"
+        );
+        assert_eq!(round(&world, &state, "s").unwrap(), Round::Idle);
+        assert_eq!(said(), 1, "a round that removed no cache said it had");
     }
 
     #[test]
