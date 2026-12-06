@@ -283,8 +283,57 @@ fn lets_go((began, other): (u64, &str), now: u64) -> String {
 /// through `git`: a ref of its own left up would say a run that
 /// isn't cut, and hold that train in turn.
 fn yields(root: &Path, git: Git, other: (u64, &str), now: u64) -> String {
-    let said = format!("{}: {}", says(other, now), lets_go(other, now));
+    let said = keeps_yield(root, other.1, waited_on(other, now));
     and_what_stays(root, git, said)
+}
+
+/// What is said at `now` of `other`, a run another train says, to
+/// whoever waits on it: what its ref says, and how it lets go.
+fn waited_on(other: (u64, &str), now: u64) -> String {
+    format!("{}: {}", says(other, now), lets_go(other, now))
+}
+
+/// Where the train under `root` keeps which run it yields to, beside
+/// the names it put up: that ref's name.
+fn yields_file(root: &Path) -> PathBuf {
+    super::folder(root).join("yields-to")
+}
+
+/// Keep for the riders of the train under `root` that it yields to
+/// the run the ref `other` says, and give `said` with what couldn't
+/// be kept. A rider is told to push nothing and asks `ready` again
+/// while its train waits: from this file it is told what the train
+/// waits on, which the train's log alone said.
+fn keeps_yield(root: &Path, other: &str, said: String) -> String {
+    // A stand-in for the red: a yield is kept where nothing reads it.
+    let file = yields_file(root).with_extension("red");
+    match crate::whole::write(&file, other) {
+        Ok(()) => said,
+        Err(why) => format!("{said}; and its riders aren't told so, which couldn't be kept: {why}"),
+    }
+}
+
+/// Whether the train under `root` keeps that it yielded to another's
+/// run, as it does until its next cut.
+pub(super) fn yielded(root: &Path) -> bool {
+    fs::metadata(yields_file(root)).is_ok_and(|kept| kept.is_file())
+}
+
+/// Forget which run the train under `root` yielded to, as it cuts
+/// or its riders fall: it waits on that run no more.
+pub(super) fn yields_no_more(root: &Path) {
+    let _ = fs::remove_file(yields_file(root));
+}
+
+/// What a rider of the train under `root` is told at `now` of the
+/// run its train yields to: the ref, its age and how it lets go.
+/// Nothing where it yields to none, and nothing once the name kept
+/// says no run, as a file a killed train left does after a while.
+pub(super) fn waits_on(root: &Path, now: u64) -> Option<String> {
+    let kept = fs::read_to_string(yields_file(root)).ok()?;
+    let up = [kept.trim().to_owned()];
+    let other = others(&up, &[], now).into_iter().next()?;
+    Some(waited_on(other, now))
 }
 
 /// `said`, and beside it what taking back the refs of the train

@@ -86,7 +86,14 @@ pub type Pull<'a> = (&'a str, u64);
 pub fn held(commit: &str) -> Option<String> {
     // A tree on no branch, as a gate's often is, answers nothing here.
     let branch = crate::git(&["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_or_default();
-    let pull = crate::train::numbered(&branch, commit);
+    held_on(commit, &branch)
+}
+
+/// As `held`, of `commit` as the head of `branch`: what the train
+/// asks of a rider, which rides from the branch its boarding kept
+/// and in no tree of its own.
+pub fn held_on(commit: &str, branch: &str) -> Option<String> {
+    let pull = crate::train::numbered(branch, commit);
     let (held, told) = judged(commit, pull, &super::seen::rounds_folder());
     for line in told {
         eprintln!("merge-net: {line}");

@@ -23,6 +23,7 @@ mod others;
 mod out;
 mod untaken;
 mod waits;
+mod yielded;
 
 /// A stand-in remote holding main, the state folder of a train whose
 /// checkout is a clone of it, and main's head.
@@ -151,7 +152,7 @@ fn a_runs_ref_is_up_on_the_remote_before_its_candidate_is_cut() {
     let (remote, state, main) = cloned("elsewhere-before-the-cut");
     let asked = RefCell::new(Vec::new());
     let git = asking(&state, &asked, |_| false);
-    let cut = cut_on_main(&state, &git, &[], NOW);
+    let cut = cut_on_main(&state, &git, &[], NOW, None);
     let up = refs_up(&remote);
     assert!(
         matches!(&cut, Ok(OnMain::Cut(base, _)) if base == &main)
@@ -179,7 +180,7 @@ fn a_runs_ref_is_up_on_the_remote_before_its_candidate_is_cut() {
     // A remote that takes no push and lists nothing: nothing is cut.
     let asked = RefCell::new(Vec::new());
     let git = asking(&state, &asked, reaches);
-    let cut = cut_on_main(&state, &git, &[], NOW);
+    let cut = cut_on_main(&state, &git, &[], NOW, None);
     let said = asked.borrow().clone();
     assert!(
         matches!(cut, Ok(OnMain::Unsaid(_))) && !said.iter().any(|ask| ask.starts_with("checkout")),
@@ -644,7 +645,7 @@ fn a_push_the_remote_refuses_while_it_lists_its_refs_cuts_nothing_and_keeps_no_n
     let before = put_up(&state, &takes, &main, 100).unwrap();
     asked.borrow_mut().clear();
     let refuses = asking_as(&state, &asked, |arguments| arguments[0] == "push", DENIED);
-    let cut = cut_on_main(&state, &refuses, &[], NOW);
+    let cut = cut_on_main(&state, &refuses, &[], NOW, None);
     let asks = asked.borrow();
     let verbs: Vec<&str> = asks
         .iter()

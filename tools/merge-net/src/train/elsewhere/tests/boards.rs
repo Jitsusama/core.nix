@@ -76,8 +76,10 @@ fn a_change_held_by_a_run_said_elsewhere_boards_its_own_train_which_waits_on_the
 // A change that can't board is still held: the run said elsewhere
 // is no less a run for a manager that gave no answer or a folder
 // that took no rider. Each is told what kept it off the train and
-// the step that ends its wait, beside the ref, its age and how it
-// lets go. And no train is asked to take a change that no ref
+// the steps that end its wait, beside the ref, its age and how it
+// lets go: the step that boards it, and asking again once the ref
+// is gone, which always ends it and is the one step a fenced shell,
+// a tree on no branch or a full folder can take. And no train is asked to take a change that no ref
 // holds, or where the listing failed, which says nothing of a run.
 #[test]
 fn a_held_change_that_cant_board_is_told_why_and_what_ends_its_wait() {
@@ -95,7 +97,8 @@ fn a_held_change_that_cant_board_is_told_why_and_what_ends_its_wait() {
             [
                 "(systemctl gave no answer in time and was stopped)",
                 "464ae7c55946 neither merges alone",
-                "nor boards; ask merge-net ready again. The ref lets go",
+                "nor boards. Either ends its wait: ask merge-net ready again, which boards \
+                 it, or ask merge-net ready again once that ref is gone. The ref lets go",
             ],
         ),
         (
@@ -103,7 +106,9 @@ fn a_held_change_that_cant_board_is_told_why_and_what_ends_its_wait() {
             [
                 "no door reached the user's manager from this shell",
                 "464ae7c55946 neither merges alone",
-                "nor boards; ask merge-net ready from a shell that reaches the user's manager",
+                "nor boards. Either ends its wait: ask merge-net ready from a shell that \
+                 reaches the user's manager, which boards it, or ask merge-net ready again \
+                 once that ref is gone. The ref lets go",
             ],
         ),
         (
@@ -111,7 +116,9 @@ fn a_held_change_that_cant_board_is_told_why_and_what_ends_its_wait() {
             [
                 "couldn't be written (/net/train/riders: no room left)",
                 "464ae7c55946 neither merges alone",
-                "nor boards; ask merge-net ready again once that folder can be written",
+                "nor boards. Either ends its wait: ask merge-net ready again once that \
+                 folder can be written, which boards it, or ask merge-net ready again once \
+                 that ref is gone. The ref lets go",
             ],
         ),
         (
@@ -127,7 +134,9 @@ fn a_held_change_that_cant_board_is_told_why_and_what_ends_its_wait() {
             [
                 "464ae7c55946 doesn't merge alone",
                 "this was asked on no branch",
-                "ask merge-net ready from a checkout on its pull request's branch",
+                "Either ends its wait: ask merge-net ready from a checkout on its pull \
+                 request's branch, which boards it, or ask merge-net ready again once that \
+                 ref is gone. The ref lets go",
             ],
         ),
     ];

@@ -257,10 +257,12 @@ fn a_train_that_yields_to_anothers_run_keeps_its_riders_however_long_that_lasts(
         *pauses.borrow() == [UNTAKEN_PAUSE; 5]
             && why.contains("30 minutes")
             && why.contains(DENIED)
-            && names_up(&remote).is_empty(),
+            && names_up(&remote).is_empty()
+            && !yielded(&state),
         "a train that cut nothing didn't pause once a try until its rider fell, each the \
          pause of a train whose ref can't go up, or the rider fell for another reason than \
-         the refusal, or a ref stayed up: {:?}, fell as {why:?}, up {:?}",
+         the refusal, or a ref stayed up, or the yield stayed kept: {:?}, fell as {why:?}, \
+         up {:?}",
         pauses.borrow(),
         names_up(&remote)
     );
