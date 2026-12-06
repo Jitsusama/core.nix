@@ -125,9 +125,12 @@ in
       from the list Slack files it in, so each is asked of once
       (`conversations.info`, a reading too) and read only where Slack
       says it is a channel. What Slack says is a channel is read as
-      one whatever it was before: a conversation Slack itself turns
-      from a group's direct messages into a channel is a channel from
-      then. A cell sensing what waits on the person is
+      one whatever its list held it as before: a conversation Slack
+      turns from a group's direct messages into a channel is asked
+      of anew once the list of direct messages drops it. One Slack
+      itself answered is a direct message stays shut while a unit
+      names it, until the daemon starts again. A cell sensing what
+      waits on the person is
       told how many messages wait, direct ones counted among them, and
       of a direct message nothing else: not its stamp, nor which
       conversation it is in. Nothing is opened by this word alone, and
