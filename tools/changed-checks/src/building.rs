@@ -3,6 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
+use std::ffi::OsStr;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -176,16 +177,16 @@ pub fn build(
     // Each check is built from the derivation just evaluated, so no
     // evaluator runs beside the builds: one holds its whole heap until its
     // last build ends, 1.4 to 4 GiB through a VM test. A derivation the
-    // store doesn't hold, collected since or never registered, is built
-    // from the flake, as before.
-    let held = held(targets, after);
+    // store says it doesn't hold, collected since or never registered,
+    // is built from the flake, as before.
+    let registered = registered(targets, after);
     let (built, failed) = quarantine::heard(
         Command::new("nix")
             .args(["build", "--no-link", "--max-silent-time", SILENT_LONGEST])
             .args(["--keep-going", "-L"])
             .args(PURE)
             .args(standing())
-            .args(targets.iter().map(|name| match held.get(name) {
+            .args(targets.iter().map(|name| match registered.get(name) {
                 Some(derivation) => format!("{derivation}^*"),
                 None => format!("{flake}#checks.{system}.{name}"),
             })),
@@ -199,63 +200,104 @@ pub fn build(
     })
 }
 
-/// Those of `targets` whose derivation in `after` the store holds, each
-/// with it. On 6 December a gate ended red with no build failed: Nix was
-/// asked to build a derivation by its path, said it didn't know how to
-/// build that path, built the other 151 of 152, and ended "failed to
-/// obtain derivation of" it. A file in the store's folder isn't a path
-/// the store holds, so the store is asked, of the files that are there:
-/// of all together, and of each alone only once it doesn't hold them all,
-/// which is said of each it doesn't. A store that can't be asked holds
-/// none, since a build from the flake always can be asked for.
-fn held<'a>(targets: &[&'a str], after: &'a Derivations) -> BTreeMap<&'a str, &'a str> {
-    let there: Vec<(&str, &str)> = targets
+/// Those of `targets` to build from the derivation `after` has for
+/// them, each with it: one written as a path, whose file is there, and
+/// which the store doesn't say it lacks. On 6 December a gate ended red
+/// with no build failed: Nix was asked to build a derivation by its
+/// path, said it didn't know how to build that path, built the other 151
+/// of 152, and ended "failed to obtain derivation of" it. A file in the
+/// store's folder isn't a path the store holds, so the store is asked,
+/// once, which of the files that are there it doesn't hold, and each it
+/// names is said and built from the flake.
+///
+/// A store that couldn't be asked has said nothing of any of them, so
+/// each file is taken at its word, as before the store was asked at
+/// all, and why is said once. Building them from the flake would put
+/// every check of a gate in one evaluator, past the chunks and the
+/// memory guard an evaluation is held to, and a store refuses
+/// connections just when many runs are live.
+fn registered<'a>(targets: &[&'a str], after: &'a Derivations) -> BTreeMap<&'a str, &'a str> {
+    let mut there: BTreeMap<&str, &str> = targets
         .iter()
         .filter_map(|name| Some((*name, after.get(*name)?.as_deref()?)))
-        .filter(|(_, derivation)| Path::new(derivation).exists())
+        .filter(|(_, derivation)| written_as_a_path(derivation) && Path::new(derivation).exists())
         .collect();
-    let all: Vec<&str> = there.iter().map(|(_, derivation)| *derivation).collect();
-    if all.is_empty() || valid(&all) {
-        return there.into_iter().collect();
+    if there.is_empty() {
+        return there;
     }
-    there
-        .into_iter()
-        .filter(|(name, derivation)| {
-            let held = valid(&[derivation]);
-            if !held {
+    let all: Vec<&str> = there.values().copied().collect();
+    match unheld(&all) {
+        Ok(unheld) => there.retain(|name, derivation| {
+            let lacked = unheld.contains(*derivation);
+            if lacked {
                 eprintln!(
-                    "changed-checks: {name}'s derivation {derivation} is a file the store \
-                     doesn't say it holds, so {name} is built from the flake"
+                    "changed-checks: {name}'s derivation {derivation} is a file the store says \
+                     it doesn't hold, so {name} is built from the flake"
                 );
             }
-            held
-        })
-        .collect()
+            !lacked
+        }),
+        Err(why) => eprintln!(
+            "changed-checks: the store couldn't be asked which of the {} derivations kept as \
+             files it holds, so each is built from its file: {why}",
+            all.len()
+        ),
+    }
+    there
 }
 
-/// Whether the store says it holds every one of `paths` as valid. What it
-/// says of one it doesn't begins "error:", as a failed build's last line
-/// does, so it isn't passed on to a log read for those.
-fn valid(paths: &[&str]) -> bool {
-    Command::new("nix-store")
-        .arg("--check-validity")
-        .args(paths)
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .is_ok_and(|ended| ended.success())
-}
-
-/// A stand-in: whatever nix-store's run came to, the store holds all.
-fn answered(ran: io::Result<Output>) -> Result<BTreeSet<String>, String> {
-    let _ = ran;
-    Ok(BTreeSet::new())
-}
-
-/// A stand-in: any word is taken for a derivation's path.
+/// Whether `derivation` is written as a derivation's path in a store
+/// is: from the root, ending `.drv`, in the letters a store path is
+/// made of. The flake a run evaluates chooses the word, so one written
+/// otherwise is never looked for under the folder the run is in, given
+/// to nix-store, which reads one beginning `-` as an option, or said in
+/// the log, where one holding a line's end would begin a line of its
+/// own. Its check is built from the flake.
 fn written_as_a_path(derivation: &str) -> bool {
-    let _ = derivation;
-    true
+    let letters = derivation
+        .bytes()
+        .all(|letter| letter.is_ascii_alphanumeric() || b"+-._?=/".contains(&letter));
+    let named = Path::new(derivation).extension() == Some(OsStr::new("drv"));
+    derivation.starts_with('/') && named && letters
+}
+
+/// Those of `paths` the store says it doesn't hold, or why it couldn't
+/// be asked. Told to print them, nix-store names them and ends well, so
+/// a run that ends otherwise never answered: without that word nix
+/// 2.35.6 fails alike for a path it doesn't hold and a store it can't
+/// reach. It takes an option that sets one of Nix's settings anywhere
+/// among its words until a `--`, which ends them.
+fn unheld(paths: &[&str]) -> Result<BTreeSet<String>, String> {
+    answered(
+        Command::new("nix-store")
+            .args(["--check-validity", "--print-invalid", "--"])
+            .args(paths)
+            .stdin(Stdio::null())
+            .output(),
+    )
+}
+
+/// What nix-store's run came to: the paths it named, where it ended
+/// well, and otherwise why the store was never asked, in the line it
+/// said so in or by how it ended. Its own line begins "error:", as a
+/// failed build's last line does, so it is given without that, to be
+/// said within a line of changed-checks' own: a reader of a red takes
+/// each line beginning so for Nix's word on the build.
+fn answered(ran: io::Result<Output>) -> Result<BTreeSet<String>, String> {
+    let ran = ran.map_err(|error| format!("nix-store couldn't be run: {error}"))?;
+    if ran.status.success() {
+        let named = String::from_utf8_lossy(&ran.stdout);
+        return Ok(named.lines().map(str::to_owned).collect());
+    }
+    let said = String::from_utf8_lossy(&ran.stderr);
+    let why = said
+        .lines()
+        .find_map(|line| line.strip_prefix("error:"))
+        .map(str::trim);
+    Err(why.map_or_else(
+        || format!("nix-store ended with {}", ran.status),
+        |why| format!("nix-store said: {why}"),
+    ))
 }
 
 /// What a build here asks for: the standing builders, where the machine

@@ -3,23 +3,24 @@ use std::process::ExitStatus;
 
 use super::*;
 
-/// nix-store's run as it ended with `code`, having said these.
-fn ran(code: i32, stdout: &str, stderr: &str) -> io::Result<Output> {
-    Ok(Output {
+/// What a run of nix-store's that ended with `code`, having said these,
+/// is read as.
+fn read(code: i32, stdout: &str, stderr: &str) -> Result<BTreeSet<String>, String> {
+    answered(Ok(Output {
         status: ExitStatus::from_raw(code << 8),
         stdout: stdout.as_bytes().to_vec(),
         stderr: stderr.as_bytes().to_vec(),
-    })
+    }))
 }
 
 #[test]
 fn a_store_that_answered_names_the_paths_it_doesnt_hold() {
     assert_eq!(
-        answered(ran(
+        read(
             0,
             "/nix/store/a-x.drv\n/nix/store/b-y.drv\n",
             "warning: said beside\n"
-        )),
+        ),
         Ok(BTreeSet::from([
             "/nix/store/a-x.drv".to_owned(),
             "/nix/store/b-y.drv".to_owned()
@@ -27,7 +28,7 @@ fn a_store_that_answered_names_the_paths_it_doesnt_hold() {
         "the paths the store said it doesn't hold weren't read"
     );
     assert_eq!(
-        answered(ran(0, "", "")),
+        read(0, "", ""),
         Ok(BTreeSet::new()),
         "a store that holds every path asked of was read otherwise"
     );
@@ -39,11 +40,11 @@ fn a_store_that_answered_names_the_paths_it_doesnt_hold() {
 #[test]
 fn a_nix_store_that_ended_badly_is_a_store_that_couldnt_be_asked_and_says_why() {
     assert_eq!(
-        answered(ran(
+        read(
             1,
             "",
             "error: cannot connect to socket at '/nonexistent/sock': No such file or directory\n"
-        )),
+        ),
         Err(
             "nix-store said: cannot connect to socket at '/nonexistent/sock': No such file or \
              directory"
@@ -51,16 +52,16 @@ fn a_nix_store_that_ended_badly_is_a_store_that_couldnt_be_asked_and_says_why() 
         )
     );
     assert_eq!(
-        answered(ran(
+        read(
             1,
             "",
             "error: unknown flag '--foo'\nTry 'nix-store --help' for more information.\n"
-        )),
+        ),
         Err("nix-store said: unknown flag '--foo'".to_owned()),
         "the line that says why wasn't the one given"
     );
     // What it printed before it failed is no list of paths it doesn't hold.
-    let silent = answered(ran(1, "/nix/store/a-x.drv\n", ""));
+    let silent = read(1, "/nix/store/a-x.drv\n", "");
     assert!(
         matches!(&silent, Err(why) if why.starts_with("nix-store ended")),
         "a nix-store that failed saying nothing was read as {silent:?}"
