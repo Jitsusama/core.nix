@@ -170,15 +170,20 @@ function linedOnly(drawer, keys) {
 // Return, its step inside, its drawer's line and its foot alike (Y2YBTS,
 // 2026-12-06: "Joel should never be offered a raw key, or a row he can
 // press without knowing what it does"). Where the one left out is the
-// first, which Return does, the row says so (`unreturned`), so the next
-// act isn't made Return's in its place: Return keeps one meaning on a
-// row and never quietly becomes Talk or Stop (Y2YBTS, the same day). An
+// one Return does, the row says so (`unreturned`), so the next act
+// isn't made Return's in its place: Return keeps one meaning on a row
+// and never quietly becomes Talk or Stop (Y2YBTS, the same day). Return
+// does the first of the acts the launcher does on a row, which `kept`
+// gives of one (ReadyRows.qml's actsOf), not the first served: a session
+// inside an orchestration is served its drawer's step first, which this
+// launcher takes no step by, so its Return is the act after. A row left
+// with no act the launcher does says nothing, as one served none. An
 // act is named only by words, as the rows made of it take a name
 // (ReadyRows.js's actWorded). An act's own row, as each act inside an
 // orchestration is served, is no row once its act is left out, though the
 // daemon named the row: it would read right and do nothing. The row
 // itself is given back where none is left out, as nearly every one is.
-function worded(row, nameOf) {
+function worded(row, nameOf, kept) {
     const unsaid = one => typeof one?.key === "string" && one.key.startsWith(AGENT)
         && !(typeof one.name === "string" && one.name !== "") && nameOf(one.key) === one.key;
     if (!(Array.isArray(row?.acts) && row.acts.some(unsaid))) {
@@ -188,8 +193,9 @@ function worded(row, nameOf) {
     if (row.kind === "act" && left.length === 0) {
         return null;
     }
-    return Object.assign({}, row, { acts: left },
-        unsaid(row.acts[0]) && left.length > 0 ? { unreturned: true } : {});
+    const made = Object.assign({}, row, { acts: left });
+    return unsaid(kept(row)[0]) && kept(made).length > 0
+        ? Object.assign(made, { unreturned: true }) : made;
 }
 
 // Whether a served row's Return act was left out of it (`worded`): its

@@ -209,8 +209,9 @@ QtObject {
         // source says it, the one line that isn't worded's own to show.
         // The same holds its two readings of a row whose Return act was
         // left out: Return stepping in, and its drawer's line marking none.
-        const wired = ["provider.topMade(SessionRow.worded(row, provider.topSaid), key)",
-            "|| SessionRow.unreturned(row)))",
+        const wired = ["make: (row, key) => provider.topMade(row, key)",
+            "const row = SessionRow.worded(served, provider.topSaid, provider.topKept);",
+            "return top.actsOf(row);", "|| SessionRow.unreturned(row)))",
             "SessionRow.unreturned(row) ? SessionRow.unmarked(lined) : lined"]
             .filter(said => !view.includes(said)).join(" | ");
         if (wired !== "")
@@ -241,8 +242,9 @@ QtObject {
         // one the words don't know and the daemon didn't name is left out,
         // wherever it stood, the rest in their order, the row saying so
         // where it was the first, Return's; one the daemon named,
-        // or that's no session's act, stays; a name that's no word names
-        // nothing; an act's own row is no row once its act is left out,
+        // or that's no session's act, stays; a name that's no word, or an
+        // empty one, names nothing; a row left with no act says nothing
+        // of Return; an act's own row is no row once its act is left out,
         // though the daemon named the row, and the row it was with an act
         // the words know; and a row with none left out is the row it was,
         // not a copy.
@@ -253,34 +255,47 @@ QtObject {
         const whole = { name: "Reef", acts: [servedTalk].concat(staying) };
         const saying = key => worded[key] ?? key;
         const talkRow = { kind: "act", name: "Talk", acts: [servedTalk] };
+        // The acts the real launcher does on a row: no step into a drawer
+        // (ReadyRows.qml's actsOf).
+        const doing = row => row.acts.filter(one => one.step !== "drawer");
         const rows = JSON.stringify([
             SessionRow.worded({ name: "Reef", acts: [servedSoar, servedTalk].concat(staying) },
-                saying),
-            SessionRow.worded({ acts: [servedTalk, servedSoar] }, saying),
+                saying, doing),
+            SessionRow.worded({ acts: [servedTalk, servedSoar] }, saying, doing),
             SessionRow.worded({ acts: [servedTalk, Object.assign({ name: true }, servedSoar)] },
-                saying),
-            SessionRow.worded({ kind: "act", name: "Soar", acts: [servedSoar] }, saying),
-            SessionRow.worded(talkRow, saying) === talkRow,
-            SessionRow.worded(whole, saying) === whole,
-            SessionRow.worded({ name: "Reef" }, saying),
-            SessionRow.worded(null, saying)
+                saying, doing),
+            SessionRow.worded({ acts: [servedTalk, Object.assign({ name: "" }, servedSoar)] },
+                saying, doing),
+            SessionRow.worded({ name: "Reef", acts: [servedSoar] }, saying, doing),
+            SessionRow.worded({ kind: "act", name: "Soar", acts: [servedSoar] }, saying, doing),
+            SessionRow.worded(talkRow, saying, doing) === talkRow,
+            SessionRow.worded(whole, saying, doing) === whole,
+            SessionRow.worded({ name: "Reef" }, saying, doing),
+            SessionRow.worded(null, saying, doing)
         ]);
         const rowsWanted = JSON.stringify([Object.assign({}, whole, { unreturned: true }),
-            { acts: [servedTalk] }, { acts: [servedTalk] }, null, true, true, { name: "Reef" },
-            null]);
+            { acts: [servedTalk] }, { acts: [servedTalk] }, { acts: [servedTalk] },
+            { name: "Reef", acts: [] }, null, true, true, { name: "Reef" }, null]);
         if (rows !== rowsWanted)
             failures.push(`a served row is made of the acts the shell can say: ${rows}`);
-        // Only a row whose first act was left out has a Return that does
-        // none of its acts, and its drawer's line then marks none, each
-        // act named as it was; a drawer naming no acts is as it was.
-        const returned = [{ acts: [servedSoar, servedTalk] }, { acts: [servedTalk, servedSoar] },
-            whole, null].map(row => SessionRow.unreturned(SessionRow.worded(row, saying)));
+        // Only a row whose Return act was left out has a Return that does
+        // none of its acts: the first the launcher does, so past a drawer's
+        // step where it takes none, as a session inside an orchestration is
+        // served, and not where it takes that step or does none of what's
+        // left. Its drawer's line then marks none, each act named as it
+        // was; a drawer naming no acts is as it was.
+        const peek = { key: "verb:details", step: "drawer" };
+        const returned = [[servedSoar, servedTalk], [servedTalk, servedSoar],
+            [peek, servedSoar, servedTalk], [peek, servedTalk, servedSoar], [servedSoar, peek]]
+            .map(acts => SessionRow.unreturned(SessionRow.worded({ acts }, saying, doing)))
+            .concat([SessionRow.worded({ acts: [peek, servedSoar, servedTalk] }, saying,
+                row => row.acts), whole, null].map(row => SessionRow.unreturned(row)));
         const marks = JSON.stringify([returned, SessionRow.unmarked({ title: "Reef",
             acts: [{ name: "Talk", key: "\u21b5" }, { name: "Close", key: "" }] }),
             SessionRow.unmarked({ title: "Reef" }), SessionRow.unmarked(null)]);
-        const marksWanted = JSON.stringify([[true, false, false, false], { title: "Reef",
-            acts: [{ name: "Talk", key: "" }, { name: "Close", key: "" }] }, { title: "Reef" },
-            null]);
+        const marksWanted = JSON.stringify([[true, false, true, false, false, false, false, false],
+            { title: "Reef", acts: [{ name: "Talk", key: "" }, { name: "Close", key: "" }] },
+            { title: "Reef" }, null]);
         if (marks !== marksWanted)
             failures.push(`a row whose Return act was left out marks none: ${marks}`);
         // A drawer's line named from all a row's acts leaves Map off with

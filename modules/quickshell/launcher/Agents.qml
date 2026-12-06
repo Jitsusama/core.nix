@@ -118,8 +118,7 @@ Provider {
         // Unpaced as the launcher opens, it's watched again once the
         // opening's frame is drawn, as the tree's rows are.
         paced: provider.launcher
-        // Made of the acts this shell can say (SessionRow.worded).
-        make: (row, key) => provider.topMade(SessionRow.worded(row, provider.topSaid), key)
+        make: (row, key) => provider.topMade(row, key)
         actMade: (key, one, row) => provider.topTalk(key, one, row)
             ?? provider.topGoTo(one)
             ?? provider.topCarryBack(key, one, row)
@@ -134,9 +133,16 @@ Provider {
     function topSaid(key) {
         return Words.name(key);
     }
-    // None for an act's own row whose act the words don't know, which
-    // worded gives as no row.
-    function topMade(row, key) {
+    // The acts of a served row this launcher does, Return the first
+    // (ReadyRows' actsOf). The provider's own for topSaid's reason.
+    function topKept(row) {
+        return top.actsOf(row);
+    }
+    // A served row's thing, made of the acts this shell can say
+    // (SessionRow.worded): none for an act's own row whose act the words
+    // don't know, which worded gives as no row.
+    function topMade(served, key) {
+        const row = SessionRow.worded(served, provider.topSaid, provider.topKept);
         return row === null ? null : topStood(top.thing(row, key, Object.assign(topReopens(row),
             topDrawer(row), topNetwork(row), topStepOnly(row))), row);
     }
