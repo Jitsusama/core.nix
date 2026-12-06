@@ -11,6 +11,7 @@ mod building;
 mod carrying;
 mod command;
 mod evaluating;
+mod holding;
 mod keeping;
 mod lending;
 mod obtaining;
@@ -185,8 +186,8 @@ case "$1" in
           if grep -qxF "$name" "$STAND_IN/moved" 2>/dev/null; then
             entry "$STAND_IN/moved-$name.drv"
           else
-            drv=$(sed -n "s/.*\"$name\": \"\([^\"]*\)\".*/\1/p" "$STAND_IN/working.json")
-            case "$drv" in /*) entry "$drv" ;; *) entry "$STAND_IN/$drv" ;; esac
+            drv=$(sed -n "s/.*\"$name\": *\"\([^\"]*\)\".*/\1/p" "$STAND_IN/working.json")
+            entry "$drv"
           fi ;;
         *'^*')
           file=${word%??}
@@ -634,6 +635,11 @@ const TRACE: &str = r#"openat(AT_FDCWD</tmp>, "SOURCE/flake.nix", O_RDONLY) = 7<
 /// How a check built here is asked for, before its builders and targets:
 /// failed after an hour of silence, as nix-offload's `there` asks too.
 const BUILT: &str = "--no-link --max-silent-time 3600 --keep-going -L";
+
+/// How a build here is asked for where it is asked which derivations
+/// it built too: one that carries a flake's word no commit pins, and
+/// every build once more.
+const NAMED: &str = "--no-link --max-silent-time 3600 --keep-going -L --json";
 
 /// Keeping a base, as keep-main asks for it.
 const KEEPING: [&str; 4] = ["--system", "x86_64-linux", "--keep-base", "--here"];
