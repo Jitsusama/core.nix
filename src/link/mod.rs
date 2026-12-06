@@ -36280,6 +36280,64 @@ mod tests {
         assert_eq!((reply, taken), (Err(a_thirds.to_owned()), None));
     }
 
+    // KP0L6A ae8eebc8, 6 December 2026: a take asks for its build to
+    // go onward with a word of its own in the frame. The end that
+    // hears it hands its node the word as it was said and decides
+    // nothing by it: who asked, and what proved them, is judged as
+    // for any take. A frame that says nothing of it, as each end
+    // older than the word writes, is handed on as a take of the one
+    // machine.
+    #[tokio::test]
+    async fn a_take_heard_to_go_onward_is_handed_to_its_node_saying_so() {
+        let said = |ask: u64, passed: bool, onward: Option<bool>| {
+            let mut take = json!({"ask": ask, "from": "tern", "kind": "mycelium",
+                "path": a_build(), "passed": passed});
+            if let Some(onward) = onward {
+                take["onward"] = json!(onward);
+            }
+            serde_json::from_value::<Frame>(json!({"Take": take})).expect("a take reads")
+        };
+        // A room beside this one passes a build on that goes onward.
+        let proven = Proven {
+            by: member("skiff"),
+            far: "tern".to_owned(),
+        };
+        let take = said(2, true, Some(true));
+        let (reply, taken) = a_room_asked_to_take(proven, |end| end, (true, false), take).await;
+        assert_eq!(reply, Err("it starts nothing".to_owned()), "the node's");
+        let told = serde_json::to_value(taken.expect("its node is asked")).expect("it writes");
+        let onward = json!({"Take": {"machine": "skiff", "kind": "mycelium", "path": a_build(),
+            "from": "tern", "passed": true, "onward": true}});
+        assert_eq!(told, onward, "as one that goes onward from skiff too");
+
+        // The machine a key proved asks a take that goes onward.
+        let keyed = || Proven {
+            by: realm("kestrel"),
+            far: "tern".to_owned(),
+        };
+        let (_, taken) = a_take_as_handed_on(keyed(), said(1, false, Some(true))).await;
+        let told = serde_json::to_value(taken.expect("its node is asked")).expect("it writes");
+        let onward = json!({"Take": {"machine": "kestrel", "kind": "mycelium",
+            "path": a_build(), "from": "tern", "onward": true}});
+        assert_eq!(told, onward, "as one that goes onward from kestrel");
+
+        // An end older than the word, and one asked for no passing.
+        for unsaid in [None, Some(false)] {
+            let (_, taken) = a_take_as_handed_on(keyed(), said(1, false, unsaid)).await;
+            let told = serde_json::to_value(taken.expect("its node is asked")).expect("it writes");
+            let alone = json!({"Take": {"machine": "kestrel", "kind": "mycelium",
+                "path": a_build(), "from": "tern"}});
+            assert_eq!(told, alone, "as a take of kestrel alone: {unsaid:?}");
+        }
+        // The frame writes the word only where it is said, so an end
+        // older than it reads the take it always read.
+        for (onward, written) in [(None, None), (Some(false), None), (Some(true), Some(true))] {
+            let frame = serde_json::to_value(said(2, true, onward)).expect("a take writes");
+            let word = frame["Take"].get("onward").and_then(Value::as_bool);
+            assert_eq!(word, written, "{onward:?}");
+        }
+    }
+
     /// The take of [`a_build`] tern asks as 2, as it crosses, saying
     /// that tern's node passes the build on as `passed` says, or
     /// nothing of it, as an end older than that word.
@@ -39294,6 +39352,64 @@ mod tests {
             word_of(heard.last()),
             Some(true),
             "a build its node proved is said as passed on: {heard:?}"
+        );
+    }
+
+    // KP0L6A ae8eebc8, 6 December 2026: the end that asks a take
+    // writes that it goes onward only where the take its node handed
+    // it says so, asked by a client or passed on, so a room beside
+    // passes a build further only where the first take asked it.
+    #[tokio::test]
+    async fn a_dialling_end_frames_a_take_as_going_onward_only_where_it_was_asked_so() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut lines, _far_writing, asks) =
+            skiff_a_room_asking_tern(dir.path(), dialled_by_a_line).await;
+        let take = |onward: bool| {
+            let said = json!({"kind": "mycelium", "path": a_build(), "onward": onward});
+            serde_json::from_value::<crate::take::Take>(said).expect("a take reads")
+        };
+        let takes = |frame: &Frame| matches!(frame, Frame::Take { .. });
+        // The word as the frame writes it, which is what crosses.
+        let word_of = |frame: Option<&Frame>| {
+            let written = serde_json::to_value(frame.expect("a frame")).expect("it writes");
+            written["Take"].get("onward").and_then(Value::as_bool)
+        };
+        {
+            let mut asking = std::pin::pin!(asks.take("tern", take(true)));
+            let heard = tokio::select! {
+                biased;
+                heard = heard_until(&mut lines, takes) => heard,
+                reply = &mut asking => panic!("tern was asked nothing: {reply:?}"),
+            };
+            assert_eq!(
+                word_of(heard.last()),
+                Some(true),
+                "a take a client asked onward is framed so: {heard:?}"
+            );
+        }
+        {
+            let mut asking = std::pin::pin!(asks.pass("tern", take(true)));
+            let heard = tokio::select! {
+                biased;
+                heard = heard_until(&mut lines, takes) => heard,
+                reply = &mut asking => panic!("tern was asked nothing: {reply:?}"),
+            };
+            assert_eq!(
+                word_of(heard.last()),
+                Some(true),
+                "and so is one its node passes on: {heard:?}"
+            );
+        }
+        let mut asking = std::pin::pin!(asks.take("tern", take(false)));
+        let heard = tokio::select! {
+            biased;
+            heard = heard_until(&mut lines, takes) => heard,
+            reply = &mut asking => panic!("tern was asked nothing: {reply:?}"),
+        };
+        assert_eq!(
+            word_of(heard.last()),
+            None,
+            "a take of the one machine says nothing of it: {heard:?}"
         );
     }
 

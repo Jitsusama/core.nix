@@ -36925,6 +36925,125 @@ exec sleep 30 >/dev/null 2>&1
         );
     }
 
+    /// The next take `lines` holds, as the frame that crossed wrote
+    /// it.
+    async fn next_take<R>(lines: &mut tokio::io::Lines<R>) -> Value
+    where
+        R: tokio::io::AsyncBufRead + Unpin,
+    {
+        loop {
+            let line = lines.next_line().await.expect("skiff is read");
+            let line = line.expect("skiff asks before its link ends");
+            let frame: Value = serde_json::from_str(&line).expect("a frame");
+            if let Some(take) = frame.get("Take") {
+                return take.clone();
+            }
+        }
+    }
+
+    // KP0L6A ae8eebc8, 6 December 2026: a proof passed its build on
+    // whoever asked its take, and then no proof did, since a take had
+    // no word to ask it with. The word is `onward`. A node asks a
+    // take as it was said, so the build it passes on goes onward from
+    // each room asked too, and a take asked at its socket crosses
+    // with the word only where it was said there.
+    #[tokio::test]
+    async fn a_take_says_it_goes_onward_as_it_crosses_only_where_it_was_asked_so() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let (socket, builds, _node, mut lines) = skiff_beside_tern(dir.path(), &store).await;
+        let path = socket.with_file_name("store").join(store_entry("mycelium"));
+        let said = json!({"kind": "mycelium", "path": path, "onward": true});
+        let onward: crate::take::Take = serde_json::from_value(said).expect("a take reads");
+        proved(&builds, &onward);
+        let crossed = tokio::time::timeout(PATIENCE, next_take(&mut lines))
+            .await
+            .expect("tern is asked the build skiff proved");
+        assert_eq!(
+            (crossed.get("passed"), crossed.get("onward")),
+            (Some(&json!(true)), Some(&json!(true))),
+            "a build passed on goes onward from the room asked too: {crossed}"
+        );
+        // Asked at skiff's socket, of a worker of its own.
+        store.mark_worker("tern", true);
+        for word in [Some(true), None] {
+            let mut said = json!({"machine": "tern", "kind": "mycelium", "path": path});
+            if let Some(word) = word {
+                said["onward"] = json!(word);
+            }
+            let asked = serde_json::from_value::<Request>(json!({"Take": said}));
+            let asking = tokio::spawn(ask(socket.clone(), asked.expect("a take reads")));
+            let crossed = tokio::time::timeout(PATIENCE, next_take(&mut lines))
+                .await
+                .expect("tern is asked what skiff was");
+            assert_eq!(
+                (crossed.get("passed"), crossed.get("onward")),
+                (None, word.map(Value::Bool).as_ref()),
+                "as it was asked, and as no build passed on: {crossed}"
+            );
+            asking.abort();
+        }
+    }
+
+    // The word is kept across the restart a take ends in, beside the
+    // link, where the node that starts as the build reads it as its
+    // proof ends ([`crate::take::pointed`]). A room hears it of a
+    // build a room beside it passed on as of any take.
+    #[tokio::test]
+    async fn a_node_asked_a_take_that_goes_onward_keeps_the_word_beside_its_link() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let (socket, builds, _node, _lines) = skiff_beside_tern(dir.path(), &store).await;
+        let build = stand_in_nix(&socket).join(store_entry("mycelium"));
+        fs::create_dir_all(build.join("bin")).expect("a build");
+        crate::stand_in::program(
+            &build.join("bin/mycelium"),
+            "#!/bin/sh\necho 'frame Take'\n",
+        );
+        fs::create_dir_all(build.join("share/mycelium")).expect("its share");
+        fs::write(build.join("share/mycelium/revision"), "1000\n").expect("its revision");
+        let said = json!({"machine": "skiff", "kind": "mycelium", "path": build,
+            "from": "tern", "passed": true, "onward": true});
+        let asked = serde_json::from_value::<Request>(json!({"Take": said}));
+        let taken = ask(socket, asked.expect("a take reads")).await;
+        assert!(
+            matches!(&taken, Ok(Response::Taken(taken)) if taken["ended"] == "restarting"),
+            "skiff takes what tern, a room beside it, passed on: {taken:?}"
+        );
+        assert!(
+            builds.links.join("mycelium.onward").exists(),
+            "and keeps beside its link that the build goes onward once it is proved"
+        );
+    }
+
+    // A harness is proved by nothing a node can tell, so no room
+    // passes one on, and a take that asks for one to go onward asks
+    // what no machine does. It is refused where it is asked, before
+    // anything is fetched or crosses a link, and not taken as a take
+    // of the one machine, which whoever asked it didn't ask.
+    #[tokio::test]
+    async fn a_harness_is_asked_to_go_onward_of_no_machine() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let (socket, _builds, _node, _lines) = skiff_beside_tern(dir.path(), &store).await;
+        let harness = stand_in_nix(&socket).join(store_entry("harness"));
+        for machine in ["tern", "skiff"] {
+            let said = json!({"machine": machine, "kind": "harness", "path": harness,
+                "onward": true});
+            let asked = serde_json::from_value::<Request>(json!({"Take": said}));
+            assert_eq!(
+                ask(socket.clone(), asked.expect("a take reads")).await,
+                Err(
+                    "a harness goes onward to no machine: a room passes on only a build of \
+                     mycelium, which its own health proves, so ask each machine to take this \
+                     one"
+                    .to_owned()
+                ),
+                "asked of {machine}"
+            );
+        }
+    }
+
     /// Once `file` is there, as a watch of its folder tells it.
     async fn once_made(file: PathBuf) {
         use notify::Watcher as _;

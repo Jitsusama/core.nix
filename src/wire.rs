@@ -1811,6 +1811,32 @@ mod tests {
         );
     }
 
+    // KP0L6A ae8eebc8, 6 December 2026: a take asks for its build to
+    // go onward, from the machine that takes it to the rooms beside
+    // it, with a word of its own. A take that says nothing of it, as
+    // each did before the word, is of the one machine, and is written
+    // without it, so an older node reads the take it always read.
+    #[test]
+    fn a_take_says_it_goes_onward_only_where_it_was_asked_so() {
+        let onward = r#"{"Take":{"machine":"kestrel","kind":"mycelium","path":"/nix/store/abc-mycelium","from":"tern","passed":true,"onward":true}}"#;
+        let written = |said: &str| {
+            let take = serde_json::from_str::<Request>(said).expect("a take reads");
+            serde_json::to_string(&take).expect("a take writes")
+        };
+        assert_eq!(written(onward), onward, "the word crosses whole");
+        let alone = onward.replace(r#","onward":true"#, "");
+        assert_eq!(
+            written(&alone),
+            alone,
+            "one of the one machine says nothing"
+        );
+        assert_eq!(
+            written(&onward.replace(r#""onward":true"#, r#""onward":false"#)),
+            alone,
+            "and one said not to go onward is written as one that says nothing"
+        );
+    }
+
     #[test]
     fn a_start_with_no_title_says_nothing_of_it_so_an_older_end_reads_it() {
         let said = r#"{"work":{},"command":["pi"]}"#;

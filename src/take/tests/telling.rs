@@ -41,6 +41,21 @@ fn a_take_asked_is_logged_with_who_asked_as_the_kernel_says() {
     );
 }
 
+// KP0L6A ae8eebc8, 6 December 2026: a take that asks for a build to go
+// onward restarts more than the machine it names, so the log of the
+// node asked says which take asked it.
+#[test]
+fn a_take_asked_to_go_onward_is_logged_as_asked_so() {
+    let asker = told::Asker::of((Some(412), Some(1000)), None, None);
+    let said = json!({"kind": "mycelium", "path": "/nix/store/abc-mycelium", "onward": true});
+    let take: Take = serde_json::from_value(said).expect("a take reads");
+    assert_eq!(
+        told::asked(&asker, "kestrel", &take),
+        "take asked of kestrel: mycelium at /nix/store/abc-mycelium, to go onward, by pid 412, \
+         uid 1000, in no control group that can be read"
+    );
+}
+
 #[test]
 fn an_asker_the_machine_tells_little_of_is_logged_as_that() {
     // A Mac has no such folder, and a process may be gone before it is
