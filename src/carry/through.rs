@@ -223,18 +223,30 @@ fn out_of_reach(linked: Option<&crate::facts::Machine>) -> bool {
 /// where the carry lands nowhere ([`seat_after`]); any other stands
 /// whatever the carry comes to, and so does the carry's own once a
 /// person gives `to` the quest by any word, which rewrites its mark
-/// ([`Places::seated_for_a_carry`]).
+/// ([`Places::seated_for_a_carry`]). The carry is marked as asked
+/// of `from` before its own seat is ([`Places::asking_a_carry`]),
+/// which the last ask of it answered takes away ([`settled`]), so
+/// a node stopped as it waits can say at its next start what it
+/// left ([`asked_as_stopped`]). The seat is marked holding this
+/// machine's gifts, as a person's word that gives the quest holds
+/// them.
 /// No seat is given on a quest no worker's link is served, or one
 /// whose handover here can't be told free of secrets ([`seatable`]):
 /// the carry is asked all the same, and the log says why and that
 /// what is written where it lands stays there. The quest's ledger is
 /// held from that judging until the seat is marked, so no end or
-/// stop of the quest comes between the two. On a quest a
+/// stop of the quest comes between the two, and the seat is looked
+/// for once more under that hold: an ask of the same carry begun
+/// beside this one may have given it meanwhile, and its seat, read
+/// as a gift, would be made a person's that nothing takes back. On a quest a
 /// worker began, `to`, given nothing of it, is first marked as
 /// beginning it too ([`Places::begun_beside`]), so the seat reads as
 /// no person's gift: what `to` writes of the record comes home, and
 /// no gate it asks of the quest is answered, the quest being here by
-/// a worker's word alone. Where the marks can't be looked at,
+/// a worker's word alone. The carry's mark says where this ask made
+/// that one ([`Places::carry_began`]), so it goes with the seat the
+/// carry takes back ([`seat_after`]), and with a seat that couldn't
+/// be marked; one that stood before the ask is never its to take. Where the marks can't be looked at,
 /// nothing says by whose word the quest is here, so `to` is given
 /// no seat and no mark on a guess, and the log says so; the carry is
 /// asked all the same. One the person gave the quest to read keeps
@@ -269,6 +281,11 @@ pub fn seat_for_asked(
             return Ok(false);
         }
     };
+    // Looked for again under the hold: an ask beside this one gives
+    // the carry's seat holding it too.
+    if shares.given_a_seat(to, quest) || shares.given_to_write(to, quest) {
+        return Ok(false);
+    }
     let (read, whole) = (shares.given(to, quest), shares.given_attachments(to, quest));
     let begun = match shares.begun_read(quest) {
         Ok(false) => false,
@@ -284,20 +301,15 @@ pub fn seat_for_asked(
             return Ok(false);
         }
     };
-    let marked = if begun {
-        shares.begun_beside(to, quest)
+    // A gift to read is the person's, so the seat it becomes is too,
+    // and no worker began a quest so given; one given where nothing
+    // stood is the carry's, and marked so.
+    let seated = if read {
+        shares.give_a_seat(to, quest)
     } else {
-        Ok(())
+        let makes = begun && !shares.began(to, quest);
+        seat_marked(shares, (quest, from), to, makes)
     };
-    // A gift to read is the person's, so the seat it becomes is too;
-    // one given where nothing stood is the carry's, and marked so.
-    let seated = marked.and_then(|()| {
-        if read {
-            shares.give_a_seat(to, quest)
-        } else {
-            shares.seat_for_a_carry(to, quest)
-        }
-    });
     drop(held);
     seated.map_err(|error| {
         format!(
@@ -329,6 +341,135 @@ pub fn seat_for_asked(
         }
     );
     Ok(!read)
+}
+
+/// Gives `to`, given nothing of `quest`, the carry's own seat on it
+/// ([`Places::seat_for_a_carry`]), the carry being marked as asked
+/// of `from` first ([`Places::asking_a_carry`]): a node stopped
+/// before `from`'s answers then starts on that mark
+/// ([`asked_as_stopped`]). Where `makes` says no mark of `to` as
+/// beginning the quest stands and a worker began it, the carry's
+/// mark says this ask makes that one, which is then made
+/// ([`Places::begun_beside`]), before the seat. A seat that can't
+/// be marked leaves neither: no seat stands for them to speak of.
+/// A node stopped between that mark and the seat leaves it, and no
+/// start takes it away.
+fn seat_marked(
+    shares: &Places,
+    (quest, from): (&str, &str),
+    to: &str,
+    makes: bool,
+) -> io::Result<()> {
+    shares.asking_a_carry(to, quest, from, makes)?;
+    let begun = if makes {
+        shares.begun_beside(to, quest)
+    } else {
+        Ok(())
+    };
+    let seated = begun.and_then(|()| shares.seat_for_a_carry(to, quest));
+    if seated.is_err() {
+        if makes {
+            let _ = shares.began_no_more(to, quest);
+        }
+        let _ = shares.asked_no_more(to, quest);
+    }
+    seated
+}
+
+/// Settles what the asks of a carry of `quest` to `to`, the last of
+/// them answered by `from`'s node, owe the seat one of them gave
+/// (`owed`): where that one was refused or never answered, the seat
+/// is taken back or left and the answer says which for the person
+/// ([`seat_after`]); where it answered as done the seat stands and
+/// nothing is said. The carry's mark as asked
+/// ([`Places::asking_a_carry`]) then goes, unless another ask of it
+/// is still out, since the person has their answer: after the seat
+/// is settled, so a node stopped between the two starts on a mark
+/// with no seat and says nothing, never on a seat with no mark.
+#[must_use]
+pub fn settled(
+    shares: &Places,
+    (quest, from): (&str, &str),
+    to: &str,
+    (owed, refused): (Owed, bool),
+) -> Option<String> {
+    let said = refused.then(|| seat_after(shares, (quest, from), to, owed));
+    if owed != Owed::Beside
+        && let Err(error) = shares.asked_no_more(to, quest)
+    {
+        said!(
+            "mycelium: the mark of the carry of {quest} to {to} this node asked couldn't \
+             be taken away, so a node started on it speaks of that seat again: {error}"
+        );
+    }
+    said
+}
+
+/// Says, as a node starts, what became of each carry it has no
+/// answer to ([`Places::carries_asking`]): the asks of a carry keep
+/// what they found in the node alone, so one stopped before the last
+/// of them was answered settled nothing ([`settled`]), and neither
+/// did one whose ask that gave the seat was dropped with no answer,
+/// whatever asks of that carry came after. A seat that
+/// still reads as the carry's own ([`Places::seated_for_a_carry`]) is
+/// left, since a session may have started there, and the log says so
+/// once, with how it is taken back by hand; one a person gave anew
+/// since, or that stands no more, is theirs or gone, and nothing is
+/// said of it. Where the carry's mark says its ask marked the
+/// machine as beginning the quest too ([`Places::carry_began`]) and
+/// that mark stands, it is left as well, since nothing here tells a
+/// seat a session used from one none did, and the log says so once:
+/// the carry's mark was the one record of whose it was, and taking
+/// the seat back by hand leaves it. The carry's mark goes either
+/// way. Nothing holds the seat's
+/// mark between that look and the line, so a gift made in that
+/// moment is spoken of as the carry's.
+pub fn asked_as_stopped(shares: &Places) {
+    let asking = match shares.carries_asking() {
+        Ok(asking) => asking,
+        Err(error) => {
+            said!(
+                "mycelium: the carries this node was asking as it stopped can't be \
+                 read, so a seat one of them gave is left unsaid: {error}"
+            );
+            return;
+        }
+    };
+    for (to, quest, from) in asking {
+        let stands = shares.seated_for_a_carry(&to, &quest);
+        let from = if from.is_empty() {
+            "another machine"
+        } else {
+            &from
+        };
+        let from = crate::declared::controls_escaped(from);
+        if stands {
+            said!(
+                "mycelium: {to} keeps the seat on {quest} given for a carry asked of \
+                 {from}, which this node has no answer to, since a session may have \
+                 started there; if none did, take it back with `mycelium unshare \
+                 {quest} --from {to}`"
+            );
+        }
+        if shares.carry_began(&to, &quest) && shares.began(&to, &quest) {
+            said!(
+                "mycelium: {to} stays marked as one that began {quest} too, by a carry \
+                 asked of {from} which this node has no answer to: no gate it asks of \
+                 the quest is answered, and taking its seat back by hand leaves that \
+                 mark"
+            );
+        }
+        // Said first, so a node stopped between the two says it again
+        // rather than never.
+        if let Err(error) = shares.asked_no_more(&to, &quest)
+            && stands
+        {
+            said!(
+                "mycelium: the mark of the carry of {quest} to {to} this node asked \
+                 couldn't be taken away, so that seat is spoken of at each start: {error}"
+            );
+        }
+    }
 }
 
 /// How the refusal of a carry of `quest` to `to` opens where its step
@@ -369,9 +510,11 @@ pub enum Owed {
 /// What becomes of the seat on `quest` that [`seat_for_asked`] gave
 /// `to`, given nothing of it before, once a carry asked of `from`'s
 /// node was refused or never answered, as `owed` says: taken back
-/// ([`Places::take_back`]) where no ask of the carry landed a session
-/// there, so a room keeps no seat on a quest no session of which went
-/// to it; left where one may have, since taking it back would leave
+/// ([`Places::take_back_a_carrys`]) where no ask of the carry landed
+/// a session there, so a room keeps no seat on a quest no session of
+/// which went to it, and with it the mark of `to` as beginning the
+/// quest too where this carry made it ([`Places::carry_began`]);
+/// left where one may have, since taking it back would leave
 /// what that session writes of the quest's record there; and left to
 /// another ask of the carry that is still out. The mark is read again
 /// first, minutes after it was made, whatever is owed: only one that
@@ -379,22 +522,27 @@ pub enum Owed {
 /// this carry's to speak of. One a person gave anew since, by hand,
 /// to write, to read or by sharing the quest with `to` again, is
 /// theirs and is left, and the answer says only that, naming no way
-/// to take back what they gave. Nothing holds the mark between that
-/// look and the taking, so a gift made in that moment goes. Says
+/// to take back what they gave. The seat is looked at once more and
+/// taken holding this machine's gifts, as each word of a person's
+/// that gives the quest holds them, so a gift made in that moment
+/// stands before the look and is left, or waits until the seat is
+/// gone; where they can't be held the seat is left, and the answer
+/// says how it is taken back by hand. Says
 /// which in the log, and answers it for the person, with how the
 /// seat is taken back by hand where the carry's own stands.
 #[must_use]
 pub fn seat_after(shares: &Places, (quest, from): (&str, &str), to: &str, owed: Owed) -> String {
     let by_hand = format!("`mycelium unshare {quest} --from {to}`");
     let seat = format!("{to}'s seat on {quest}, given for this carry,");
-    let said = match owed {
-        _ if !shares.seated_for_a_carry(to, quest) => {
-            if shares.given(to, quest) {
-                format!("{seat} was given anew since, so it is left")
-            } else {
-                format!("{seat} stands no more, so there is none to take away")
-            }
+    let theirs = || {
+        if shares.given(to, quest) {
+            format!("{seat} was given anew since, so it is left")
+        } else {
+            format!("{seat} stands no more, so there is none to take away")
         }
+    };
+    let said = match owed {
+        _ if !shares.seated_for_a_carry(to, quest) => theirs(),
         Owed::Beside => format!(
             "{seat} is left while another carry of it there is asked, which settles it \
              once it is answered"
@@ -403,8 +551,19 @@ pub fn seat_after(shares: &Places, (quest, from): (&str, &str), to: &str, owed: 
             "{to} keeps the seat on {quest} given for this carry, since a session may \
              have started there; if none did, take it back with {by_hand}"
         ),
-        Owed::Nowhere => match shares.take_back(to, quest) {
-            Ok(()) => format!("{seat} is taken back, since no session started there"),
+        Owed::Nowhere => match shares.take_back_a_carrys(to, quest) {
+            Ok(true) => {
+                let taken = format!("{seat} is taken back, since no session started there");
+                let began = shares.carry_began(to, quest);
+                match began.then(|| shares.began_no_more(to, quest)) {
+                    Some(Err(error)) => format!(
+                        "{taken}, though the mark this carry made of {to} as beginning \
+                         it too couldn't be: {error}"
+                    ),
+                    _ => taken,
+                }
+            }
+            Ok(false) => theirs(),
             Err(error) => format!(
                 "{seat} couldn't be taken back though no session started there, so take \
                  it back with {by_hand}: {error}"
@@ -433,9 +592,11 @@ pub fn seat_after(shares: &Places, (quest, from): (&str, &str), to: &str, owed: 
 /// through for a file that names a secret ([`secrets::first_in`]),
 /// once, as the seat is given, as a carry made from here looks
 /// through it and gives no worker such a handover: none is seated
-/// while one is found, nor while that can't be told. Nothing looks
-/// at what is written there after, nor at the other folders it may
-/// ask. The ledger is held while all that is read, and handed
+/// while one is found, nor while that can't be told. That look is
+/// made once, of the handover alone; what is written there after,
+/// and each other folder it may ask, is judged by name as it is
+/// asked and as it is sent
+/// ([`crate::share::exchange::Exchange::stays_home`]). The ledger is held while all that is read, and handed
 /// back held, so it stands until the seat is marked; no lock is
 /// made for a quest that has no ledger.
 fn seatable(shares: &Places, quest: &str) -> Result<crate::share::ledger::Held, String> {
@@ -3063,6 +3224,336 @@ mod tests {
             (seated(), mark()),
             ("Ok(false)".to_owned(), Some(by_hand)),
             "a gift to read raised to a seat is the person's, as the gift was"
+        );
+    }
+
+    /// Places sharing HARBOR's quest, which a worker, plover, began,
+    /// and osprey, a room lent for agents.
+    fn harbour_a_worker_began(dir: &Path) -> (super::Places, crate::facts::Machine) {
+        use crate::facts;
+        let harbour = "QEST-20261115-HARBOR";
+        let places = super::Places {
+            quests: dir.join("quests"),
+            scratch: dir.join("scratch"),
+            home: dir.join("home"),
+            state: dir.join("state"),
+        };
+        let room = facts::Machine {
+            worker: true,
+            held_for: facts::HeldFor::Agents,
+            ..facts::measure("osprey", &facts::Sources::nowhere())
+        };
+        fs::create_dir_all(places.record(harbour)).expect("its record");
+        places.offer(harbour, &[]).expect("shared from here");
+        let plover = places.state.join("begun").join("plover");
+        fs::create_dir_all(&plover).expect("what a worker began");
+        fs::write(plover.join(harbour), "").expect("its mark");
+        (places, room)
+    }
+
+    // A row #1195 left: the mark a carry made of a room as beginning
+    // a quest too stood for good, though the carry landed nowhere and
+    // its seat was taken back, or its seat was never given. So a
+    // room no session ever went to counted the quest among those it
+    // began, and a later gift of it by hand answered it no gate.
+    #[test]
+    fn a_carry_asked_that_lands_nowhere_takes_back_the_begun_mark_it_made() {
+        use super::{Owed, seat_for_asked, settled};
+        let dir = tempfile::tempdir().expect("places");
+        let (places, room) = harbour_a_worker_began(dir.path());
+        let harbour = "QEST-20261115-HARBOR";
+        let asked = || seat_for_asked(&places, (harbour, "tern"), &room);
+        // As the node settles a carry refused: by hand, with its mark
+        // as asked taken before the seat is settled, each leg that
+        // takes the begun mark fails.
+        let after = |owed: Owed| {
+            let said = settled(&places, (harbour, "tern"), "osprey", (owed, true));
+            said.unwrap_or_default()
+        };
+        let stands = || {
+            let seated = places.given_a_seat("osprey", harbour);
+            (seated, places.began("osprey", harbour))
+        };
+        let asking = places.state.join("asking").join("osprey").join(harbour);
+
+        // By hand: with the mark the carry made kept for good, this
+        // leg fails.
+        assert_eq!(asked(), Ok(true));
+        assert_eq!(stands(), (true, true), "seated as one that began it too");
+        assert_eq!(
+            fs::read_to_string(&asking).ok().as_deref(),
+            Some("tern\nbegan it for this carry\n"),
+            "and the carry's mark as asked says, on its second line, that it made that one"
+        );
+        let said = after(Owed::Nowhere);
+        assert_eq!(
+            stands(),
+            (false, false),
+            "no session started there, so the mark this carry made goes with the \
+             seat it takes back: {said}"
+        );
+
+        // By hand: with the mark taken whatever the carry came to,
+        // this leg fails.
+        assert_eq!(asked(), Ok(true));
+        let said = after(Owed::Landed);
+        assert_eq!(
+            stands(),
+            (true, true),
+            "a session may have started there, so both stand: {said}"
+        );
+
+        // By hand: with whatever mark stands read as this carry's,
+        // this leg fails.
+        places.take_back("osprey", harbour).expect("taken back");
+        assert_eq!(asked(), Ok(true));
+        let said = after(Owed::Nowhere);
+        assert_eq!(
+            stands(),
+            (false, true),
+            "a mark that stood before this carry asked isn't its to take: {said}"
+        );
+
+        // By hand: with the marks an ask made left where its seat
+        // couldn't be given, this leg fails.
+        let begun = places.state.join("begun").join("osprey").join(harbour);
+        fs::remove_file(&begun).expect("as if it never began it");
+        let given = places.state.join("given");
+        fs::remove_dir_all(&given).expect("the gifts taken away");
+        fs::write(&given, "").expect("a file where the gifts go");
+        let refused = asked();
+        assert!(
+            refused.is_err() && !begun.exists() && !asking.exists(),
+            "a seat that can't be marked refuses the carry, and leaves no mark of \
+             one asked or of a room beginning the quest: {refused:?}"
+        );
+
+        // By hand: with a begun mark that stood before the ask taken
+        // where its seat couldn't be given, this leg fails.
+        fs::create_dir_all(begun.parent().expect("its folder")).expect("made");
+        fs::write(&begun, "").expect("as if it began it before");
+        let refused = asked();
+        assert!(
+            refused.is_err() && begun.exists(),
+            "a mark that stood before the ask stays where the seat can't be marked: \
+             {refused:?}"
+        );
+
+        // By hand: with the seat given before the carry is marked as
+        // asked, this leg fails.
+        fs::remove_file(&begun).expect("as if it never began it");
+        fs::remove_file(&given).expect("the gifts' folder may be made again");
+        let marks = places.state.join("asking");
+        let _ = fs::remove_dir_all(&marks);
+        fs::write(&marks, "").expect("a file where the marks go");
+        let refused = asked();
+        assert!(
+            refused.is_err() && !places.given("osprey", harbour) && !begun.exists(),
+            "the carry is marked as asked before anything else, so one that can't \
+             be gives no seat and marks no room as beginning the quest: {refused:?}"
+        );
+    }
+
+    // Council 000013 of 6 December: the folder a machine's marks lay
+    // in was taken away once empty, holding nothing that another
+    // carry's ask to that machine holds, so an ask that had just made
+    // the folder found it gone as it wrote its mark and was refused.
+    #[test]
+    fn the_folders_a_carrys_marks_lay_in_stay_once_they_are_empty() {
+        use super::{Owed, seat_for_asked, settled};
+        let dir = tempfile::tempdir().expect("places");
+        let (places, room) = harbour_a_worker_began(dir.path());
+        let harbour = "QEST-20261115-HARBOR";
+        assert_eq!(seat_for_asked(&places, (harbour, "tern"), &room), Ok(true));
+        let said = settled(&places, (harbour, "tern"), "osprey", (Owed::Nowhere, true));
+        let asking = places.state.join("asking").join("osprey");
+        let begun = places.state.join("begun").join("osprey");
+        let marked = (asking.join(harbour).exists(), begun.join(harbour).exists());
+        assert_eq!(
+            (marked, asking.is_dir(), begun.is_dir()),
+            ((false, false), true, true),
+            "both marks go and both folders stay, for the next ask to write in: {said:?}"
+        );
+    }
+
+    // A row #1195 left: nothing held the seat's mark between the
+    // refusal's look at it and the taking, so a gift a person made in
+    // that moment went with the carry's seat. The marks in `given`
+    // are written and taken under one lock now, which each of these
+    // must have to go on.
+    #[test]
+    fn a_carry_asked_takes_back_its_seat_only_holding_the_gifts_as_a_persons_word_does() {
+        use super::{Owed, seat_after, seat_for_asked};
+        let dir = tempfile::tempdir().expect("places");
+        let (places, room) = harbour_a_worker_began(dir.path());
+        let harbour = "QEST-20261115-HARBOR";
+        let gave = seat_for_asked(&places, (harbour, "tern"), &room);
+        assert_eq!(gave, Ok(true), "the carry's seat is given");
+        let lock = places.state.join("given.lock");
+        let held = fs::OpenOptions::new().create(true).append(true).open(&lock);
+        drop(held.expect("the lock is there"));
+        let mode = |mode| {
+            fs::set_permissions(&lock, fs::Permissions::from_mode(mode)).expect("its mode set");
+        };
+        mode(0o000);
+        if fs::File::open(&lock).is_ok() {
+            mode(0o644);
+            eprintln!("skipped: a file locked 0o000 is opened here, as it is by root");
+            return;
+        }
+        let said = seat_after(&places, (harbour, "tern"), "osprey", Owed::Nowhere);
+        let by_hand = [
+            places.give_a_seat("osprey", harbour),
+            places.give_to_write("osprey", harbour),
+            places.give("osprey", harbour),
+            places.give_attachments("osprey", harbour),
+            places.take_back("osprey", harbour),
+        ];
+        mode(0o644);
+        // By hand: with the seat taken on a look nothing holds, this
+        // leg fails.
+        assert!(
+            places.seated_for_a_carry("osprey", harbour)
+                && said.contains("couldn't be taken back")
+                && said.contains("`mycelium unshare QEST-20261115-HARBOR --from osprey`"),
+            "the look and the taking are made holding the gifts, so where they can't \
+             be held the seat is left, and the person is told: {said}"
+        );
+        // By hand: with a person's word writing a mark unheld, this
+        // leg fails.
+        assert!(
+            by_hand.iter().all(Result::is_err),
+            "each word of a person's that writes or takes a mark holds them too, so \
+             none comes between that look and the taking: {by_hand:?}"
+        );
+    }
+
+    // Council 000013 of 6 December: the test above holds only that
+    // each word opens the lock, which a build that never locked it
+    // passed, as did one that looked at the seat before it held the
+    // gifts; and each word waited without bound on gifts another
+    // held, the node's with a quest's ledger and its asks held.
+    #[test]
+    fn gifts_another_holds_are_waited_on_a_while_and_no_mark_is_made_or_taken_meanwhile() {
+        use rustix::fs::{FlockOperation, flock};
+
+        use super::{Owed, seat_after, seat_for_asked};
+        let dir = tempfile::tempdir().expect("places");
+        let (places, room) = harbour_a_worker_began(dir.path());
+        let harbour = "QEST-20261115-HARBOR";
+        let gave = seat_for_asked(&places, (harbour, "tern"), &room);
+        assert_eq!(gave, Ok(true), "the carry's seat is given");
+        let lock = fs::File::open(places.state.join("given.lock")).expect("the lock is there");
+        flock(&lock, FlockOperation::LockExclusive).expect("held as by another");
+        let (tell, told) = std::sync::mpsc::channel();
+        let there = places.clone();
+        let waits = std::thread::spawn(move || {
+            crate::share::exchange::gifts_wait_here(Duration::from_millis(50));
+            let began = std::time::Instant::now();
+            let said = seat_after(&there, (harbour, "tern"), "osprey", Owed::Nowhere);
+            let waited = began.elapsed();
+            let by_hand = [
+                there.give_a_seat("osprey", harbour).is_err(),
+                there.give_to_write("osprey", harbour).is_err(),
+                there.give("osprey", harbour).is_err(),
+                there.give_attachments("osprey", harbour).is_err(),
+                there.take_back("osprey", harbour).is_err(),
+                there.offer_to("osprey", harbour, &[]).is_err(),
+                there.seat_for_a_carry("plover", harbour).is_err(),
+            ];
+            let _ = tell.send((said, by_hand, waited));
+        });
+        // By hand: with the gifts waited on without bound, this leg
+        // fails.
+        let (said, by_hand, waited) = told
+            .recv_timeout(Duration::from_secs(20))
+            .expect("each gives up in a while where another holds the gifts");
+        waits.join().expect("it ends");
+        // By hand: with gifts another holds given up on at the first
+        // look, this leg fails.
+        assert!(
+            waited >= Duration::from_millis(50),
+            "gifts another holds are waited on for the while set: {waited:?}"
+        );
+        // By hand: with the lock opened and never held, these legs
+        // fail.
+        assert!(
+            places.seated_for_a_carry("osprey", harbour)
+                && said.contains("couldn't be taken back")
+                && said.contains("`mycelium unshare QEST-20261115-HARBOR --from osprey`"),
+            "the seat is taken only holding the gifts, so while another holds them \
+             it is left, and the person is told: {said}"
+        );
+        assert_eq!(
+            by_hand, [true; 7],
+            "nor does a word of a person's, or a carry's seat, mark anything meanwhile"
+        );
+        drop(lock);
+
+        // By hand: with the seat taken on the look made before the
+        // gifts are held, this leg fails.
+        places.give_a_seat("osprey", harbour).expect("by hand");
+        let taken = places.take_back_a_carrys("osprey", harbour).ok();
+        assert!(
+            taken == Some(false) && places.given_a_seat("osprey", harbour),
+            "a seat a person gave is looked at once more holding the gifts, and left"
+        );
+    }
+
+    // Council 000013 of 6 December: a node that started on a carry
+    // it had no answer to took the carry's mark away without a word
+    // of the mark that carry made of the room as beginning the quest
+    // too, which nothing then said was the carry's.
+    #[test]
+    fn a_node_started_on_a_carry_says_the_begun_mark_that_carry_left() {
+        use super::{asked_as_stopped, seat_for_asked};
+        let dir = tempfile::tempdir().expect("places");
+        let (places, room) = harbour_a_worker_began(dir.path());
+        let harbour = "QEST-20261115-HARBOR";
+        let left = || {
+            let said = crate::lines::said().into_iter();
+            said.filter(|line| line.contains("stays marked as one that began"))
+                .collect::<Vec<_>>()
+        };
+
+        // By hand: with the carry's mark taken away unsaid, this leg
+        // fails.
+        assert_eq!(seat_for_asked(&places, (harbour, "tern"), &room), Ok(true));
+        asked_as_stopped(&places);
+        let said = left();
+        assert!(
+            said.len() == 1
+                && said[0].contains("osprey")
+                && said[0].contains(harbour)
+                && places.began("osprey", harbour),
+            "the mark the carry made is left, and the log says so once: {said:?}"
+        );
+        asked_as_stopped(&places);
+        assert_eq!(left().len(), 1, "once, the carry's mark being gone");
+
+        // By hand: with a begun mark that stood before the ask said
+        // as the carry's, this leg fails.
+        places.take_back("osprey", harbour).expect("taken back");
+        assert_eq!(seat_for_asked(&places, (harbour, "tern"), &room), Ok(true));
+        asked_as_stopped(&places);
+        assert_eq!(
+            left().len(),
+            1,
+            "one that stood before the ask isn't spoken of"
+        );
+
+        // By hand: with the carry's mark said to stay though it is
+        // gone, this leg fails.
+        places.take_back("osprey", harbour).expect("taken back");
+        places.began_no_more("osprey", harbour).expect("taken away");
+        assert_eq!(seat_for_asked(&places, (harbour, "tern"), &room), Ok(true));
+        assert!(places.began("osprey", harbour), "the carry marks it again");
+        places.began_no_more("osprey", harbour).expect("taken away");
+        asked_as_stopped(&places);
+        assert_eq!(
+            left().len(),
+            1,
+            "a mark since taken away isn't said to stay"
         );
     }
 

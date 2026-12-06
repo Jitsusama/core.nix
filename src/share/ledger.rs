@@ -117,7 +117,8 @@ pub struct Ledger {
     /// quest last said it held, by machine and key, kept when the worker
     /// says it holds another: what a worker's write was built on, judged
     /// by this machine's own record rather than the version the worker
-    /// sends ([`Self::built_on`]).
+    /// sends ([`Self::built_on`]). Dropped with the worker once it is let
+    /// go.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub held_by: BTreeMap<String, BTreeMap<String, String>>,
     /// The hashes of this machine's copies of each file it sent each
@@ -133,7 +134,8 @@ pub struct Ledger {
     /// its record, by machine and the path in the record written, a
     /// copy put beside under its own: what a worker's writing of a
     /// quest in all is counted from, since a version it sends counts
-    /// only what it cares to say.
+    /// only what it cares to say. Kept when the worker is let go, as
+    /// the files it wrote are ([`Self::let_go`]).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub written: BTreeMap<String, BTreeMap<String, u64>>,
     /// Whether the quest is shared only as one above another shared quest,
@@ -952,13 +954,9 @@ impl Ledgers {
     /// Lets go of `machines` in `quest`'s ledger as [`Self::let_go`]
     /// does, answering whether it named one.
     fn let_go_of(&self, quest: &str, machines: &BTreeSet<String>) -> io::Result<bool> {
-        let looked = self.look(quest)?;
-        let named = looked.theirs.keys().chain(looked.read.keys());
-        let mut named = named.chain(looked.sent.keys());
-        if !named.any(|machine| machines.contains(machine)) {
+        if !self.look(quest)?.names_one_of(machines) {
             return Ok(false);
         }
-        drop(looked);
         // Held anew, so nothing kept since the look is lost; one stopped
         // meanwhile holds an empty ledger, naming none, and is never kept
         // again.
@@ -2033,10 +2031,10 @@ mod tests {
         fs::remove_file(quest.record.join(NOTES)).expect("removed");
         ledger.scan(&quest, "kestrel").expect("scanned");
         ledger.bound_theirs();
-        assert_eq!(
-            sent(&ledger, "tern"),
-            [0_usize; 0],
-            "nor is any copy kept of a file this machine holds no longer"
+        // By hand: with a worker sent none kept by name, this fails.
+        assert!(
+            sent(&ledger, "tern").is_empty() && ledger.sent.is_empty(),
+            "nor is any copy kept of a file this machine holds no longer, nor tern"
         );
     }
 
