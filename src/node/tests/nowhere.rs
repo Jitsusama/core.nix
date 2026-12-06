@@ -1234,3 +1234,318 @@ async fn a_line_held_for_its_senders_minute_is_judged_again_as_it_is_told() {
         naming(&store, &answered)
     );
 }
+
+/// Stands this process, in the stand-in for `/proc` beside `socket`,
+/// as the one that holds the claim on `machine` the node there keeps
+/// under its state folder, as the end of a link with that machine
+/// holds it while it runs: the claim's file open and locked whole.
+/// Answers with what says it is open there, for a test to take away.
+fn holds_claim(socket: &Path, machine: &str) -> PathBuf {
+    let claims = socket.with_file_name("state").join("claims");
+    fs::create_dir_all(&claims).expect("the claims' folder is made");
+    let claim = claims.join(format!("{machine}.lock"));
+    fs::write(&claim, "").expect("the claim's file is made");
+    let pid = std::process::id();
+    let process = socket.with_file_name("proc").join(pid.to_string());
+    for folder in ["fd", "fdinfo"] {
+        fs::create_dir_all(process.join(folder)).expect("its folder is made");
+    }
+    let before = "S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0";
+    fs::write(
+        process.join("stat"),
+        format!("{pid} (mycelium) {before} 4242 0 0\n"),
+    )
+    .expect("its stat is written");
+    let open = process.join("fd").join("7");
+    // Left as it is where the test stood it before.
+    let _ = std::os::unix::fs::symlink(&claim, &open);
+    fs::write(
+        process.join("fdinfo").join("7"),
+        "pos:\t0\nflags:\t0100001\nmnt_id:\t29\nino:\t7\n\
+         lock:\t1: FLOCK  ADVISORY  WRITE 31 00:1d:7 0 EOF\n",
+    )
+    .expect("its lock is written");
+    open
+}
+
+/// Says to the node at `socket`, as the end of a link with `machine`
+/// that runs apart from it, how each of `lines` fared there, and
+/// answers what the node said, as it wrote it.
+async fn fared(socket: &Path, machine: &str, lines: &[(&str, &str)]) -> Value {
+    let lines: Vec<Value> = lines.iter().map(|(id, how)| json!([id, how])).collect();
+    let ask = json!({"Fared": {"machine": machine, "lines": lines}});
+    let socket = socket.to_owned();
+    let asked = tokio::task::spawn_blocking(move || {
+        use std::io::{BufRead, Write};
+        let mut stream =
+            std::os::unix::net::UnixStream::connect(socket).expect("the node's socket opens");
+        writeln!(stream, "{ask}").expect("the ask is written");
+        let mut answer = String::new();
+        io::BufReader::new(stream)
+            .read_line(&mut answer)
+            .expect("the node answers");
+        serde_json::from_str(&answer).expect("an answer")
+    });
+    tokio::time::timeout(PATIENCE, asked)
+        .await
+        .expect("the node answers in time")
+        .expect("the ask is made")
+}
+
+/// A node of skiff on `store`, alone, with a session of its own that
+/// says lines and one of tern's, in reach by a link the node doesn't
+/// run, as the end of one tern dialled writes it; the node's socket.
+async fn skiff_beside_tern(
+    dir: &Path,
+    store: &Memory,
+) -> (
+    PathBuf,
+    tokio::sync::oneshot::Sender<()>,
+    tokio::task::JoinHandle<io::Result<()>>,
+) {
+    let socket = socket_in(dir, "skiff");
+    let (stop, node) = alone(store, "skiff", &socket);
+    started(dir, &["skiff"]).await;
+    store.start_here("s-own", answers_to("s-own", "OWN001"), true);
+    store.start_elsewhere("s-tern", "tern", answers_to("s-tern", "TERN01"));
+    (socket, stop, node)
+}
+
+// KP0L6A's ruling (c5937279, 5ec1b36f), 6 December 2026: on a machine
+// another dialled, its end of that link runs apart from its node,
+// which told nobody of any line bound past its store, so a room's
+// session never heard that its line was held back. That end says to
+// its node how each line fared there: sent, there already, or held
+// back. The node takes the link as its own for a line on that end's
+// word of that line alone, so one it held back is told of as any
+// line no link of its own sent is, one it sent is told of to nobody,
+// and one it said nothing of stays as it was.
+#[tokio::test(start_paused = true)]
+async fn a_line_an_end_apart_says_it_held_back_is_told_of_by_its_node() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (socket, _stop, _node) = skiff_beside_tern(dir.path(), &store).await;
+    holds_claim(&socket, "tern");
+
+    let held = says(&store, "OWN001", &["@TERN01"]);
+    let sent = says(&store, "OWN001", &["@TERN01"]);
+    let there = says(&store, "OWN001", &["@TERN01"]);
+    let unsaid = says(&store, "OWN001", &["@TERN01"]);
+    let nowhere = says(&store, "OWN002", &["@NOBODY"]);
+    let words = [
+        (held.as_str(), "held"),
+        (sent.as_str(), "sent"),
+        (there.as_str(), "there"),
+        (nowhere.as_str(), "held"),
+    ];
+    assert_eq!(
+        fared(&socket, "tern", &words).await,
+        json!({"Ok": "Noted"}),
+        "the node takes the word of the process that holds tern's claim"
+    );
+    let told_of = told_once(&store, &held).await;
+    assert!(
+        told_of.contains("tern, is in reach and no link has sent it there"),
+        "a line the end held back is told of as one no link sent: {told_of}"
+    );
+    let told_of = told_once(&store, &nowhere).await;
+    assert!(
+        told_of.contains("no session is known by that address"),
+        "and one for an address known nowhere, which that link didn't send on: {told_of}"
+    );
+    tokio::time::sleep(A_WHILE).await;
+    for (id, why) in [
+        (&sent, "one the end sent"),
+        (&there, "one its far end held already"),
+        (&unsaid, "one the end said nothing of"),
+    ] {
+        assert!(
+            told(&store, id).is_empty() && naming(&store, id).is_empty(),
+            "{why} is told of to nobody: {:?}",
+            naming(&store, id)
+        );
+    }
+}
+
+// The same ruling's first bar: who says a link's word is proved by
+// the process at the socket's other end holding that machine's
+// claim, never by a word in what it says, so a session here can't
+// say a line was sent that wasn't. A word from any other process is
+// refused, the log says so once an hour at most, and its lines are
+// judged as they were.
+#[tokio::test(start_paused = true)]
+async fn a_links_word_from_a_process_that_holds_no_claim_is_refused() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (socket, _stop, _node) = skiff_beside_tern(dir.path(), &store).await;
+
+    let unproven = says(&store, "OWN001", &["@NOBODY"]);
+    let anothers = says(&store, "OWN002", &["@NOBODY"]);
+    let refused = |answer: &Value| {
+        (answer["Err"].as_str()).is_some_and(|why| why.contains("holds no claim on"))
+    };
+    for _ in 0..2 {
+        let answer = fared(&socket, "tern", &[(&unproven, "held")]).await;
+        assert!(refused(&answer), "with no claim held: {answer}");
+    }
+    // Tern's claim proves nothing of wren's lines.
+    holds_claim(&socket, "tern");
+    let answer = fared(&socket, "wren", &[(&anothers, "held")]).await;
+    assert!(refused(&answer), "with another machine's claim: {answer}");
+    let said: Vec<String> = (crate::lines::said().into_iter())
+        .filter(|line| line.contains("holds no claim on"))
+        .collect();
+    assert_eq!(said.len(), 1, "the log says so once: {said:?}");
+
+    tokio::time::sleep(A_WHILE).await;
+    for id in [&unproven, &anothers] {
+        assert!(
+            naming(&store, id).is_empty(),
+            "a line a refused word named is judged as it was: {:?}",
+            naming(&store, id)
+        );
+    }
+}
+
+// The same ruling's fourth bar: an end that sends a line and dies
+// before it says so leaves its node holding its last word of that
+// line, that it was held back. So a word counts only while the
+// process that said it still holds the claim, and by its start as
+// it was read when it said so, since another may take its id; and
+// what an end said nothing of is told of to nobody while that end
+// said anything within two minutes of the line.
+#[tokio::test(start_paused = true)]
+async fn a_links_word_counts_only_while_its_end_holds_the_claim() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (socket, _stop, _node) = skiff_beside_tern(dir.path(), &store).await;
+    let open = holds_claim(&socket, "tern");
+
+    let dropped = says(&store, "OWN001", &["@NOBODY"]);
+    let answer = fared(&socket, "tern", &[(&dropped, "held")]).await;
+    assert_eq!(answer, json!({"Ok": "Noted"}), "the word is taken");
+    fs::remove_file(&open).expect("the end lets its claim go");
+    tokio::time::sleep(A_WHILE).await;
+    assert!(
+        naming(&store, &dropped).is_empty(),
+        "a line whose end holds the claim no longer is told of to nobody: {:?}",
+        naming(&store, &dropped)
+    );
+
+    holds_claim(&socket, "tern");
+    let retaken = says(&store, "OWN001", &["@NOBODY"]);
+    let answer = fared(&socket, "tern", &[(&retaken, "held")]).await;
+    assert_eq!(answer, json!({"Ok": "Noted"}), "the word is taken");
+    let stat = open.parent().and_then(Path::parent).expect("its folder");
+    let said = fs::read_to_string(stat.join("stat")).expect("its stat");
+    fs::write(stat.join("stat"), said.replace(" 4242 ", " 4243 ")).expect("another starts");
+    tokio::time::sleep(A_WHILE).await;
+    assert!(
+        naming(&store, &retaken).is_empty(),
+        "nor one whose end's id another process has taken since: {:?}",
+        naming(&store, &retaken)
+    );
+}
+
+// The same ruling's third bar: a word that comes once its line was
+// judged changes nothing told of it, either way.
+#[tokio::test(start_paused = true)]
+async fn a_links_word_of_a_line_already_judged_changes_nothing_told() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (socket, _stop, _node) = skiff_beside_tern(dir.path(), &store).await;
+    holds_claim(&socket, "tern");
+
+    let late = says(&store, "OWN001", &["@TERN01"]);
+    let told_of = says(&store, "OWN002", &["@TERN01"]);
+    let answer = fared(&socket, "tern", &[(&told_of, "held")]).await;
+    assert_eq!(answer, json!({"Ok": "Noted"}), "the word is taken");
+    told_once(&store, &told_of).await;
+    tokio::time::sleep(A_WHILE).await;
+    assert!(told(&store, &late).is_empty(), "one said nothing of");
+
+    let words = [(late.as_str(), "held"), (told_of.as_str(), "sent")];
+    assert_eq!(fared(&socket, "tern", &words).await, json!({"Ok": "Noted"}));
+    tokio::time::sleep(A_WHILE).await;
+    assert!(
+        naming(&store, &late).is_empty(),
+        "a line judged before its word came is told of no more for it: {:?}",
+        naming(&store, &late)
+    );
+    assert_eq!(
+        told(&store, &told_of).len(),
+        1,
+        "and one told of is told once, whatever is said of it after"
+    );
+}
+
+// The same ruling, over a link itself: kestrel is a room skiff
+// dialled, so its end of that link runs apart from its node, and a
+// session there says a line for a session on wren, which is out of
+// reach. Kestrel's end holds it back from skiff, where nobody
+// answers to it, and nothing told its sender. The end says so to
+// its node now, which tells the sender as it would of a link of its
+// own; of the line that link sent to skiff it tells nobody.
+#[tokio::test(start_paused = true)]
+async fn a_rooms_node_tells_of_a_line_its_dialled_link_held_back() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let far_socket = socket_in(dir.path(), "kestrel");
+    let far_store = Memory::default();
+    // Kept before kestrel's node starts, with no link to wren: out
+    // of reach.
+    far_store.start_elsewhere("s-wren", "wren", answers_to("s-wren", "WREN01"));
+    let _far = alone(&far_store, "kestrel", &far_socket);
+    // Kestrel's end is this process, which holds its claim on skiff.
+    holds_claim(&far_socket, "skiff");
+    let dial = Piped {
+        machine: "kestrel",
+        store: far_store.apart(),
+        socket: far_socket,
+        held: dir.path().join("held"),
+        proven: false,
+        asks_back: true,
+        shares: None,
+    };
+    let store = Memory::default();
+    let socket = socket_in(dir.path(), "skiff");
+    let _node = node(&store, "skiff", vec![dial], None, &socket);
+    started(dir.path(), &["kestrel", "skiff"]).await;
+    out_of_reach(&far_store, "s-wren").await;
+    store.start_here("s-own", answers_to("s-own", "OWN001"), true);
+    far_store.start_here("s-kes", answers_to("s-kes", "KES001"), true);
+    tokio::time::timeout(PATIENCE, async {
+        let knows = |store: &Memory, session: &str| {
+            (store.presences().iter()).any(|one| one.session == session)
+        };
+        while !knows(&store, "s-kes") || !knows(&far_store, "s-own") {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("each node hears of the other's session");
+
+    let sent = says(&far_store, "KES001", &["@OWN001"]);
+    let held = says(&far_store, "KES002", &["@WREN01"]);
+    tokio::time::timeout(PATIENCE, async {
+        while store.message(&sent).is_none() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("the link apart from kestrel's node sends the line for skiff");
+    let words = told_once(&far_store, &held).await;
+    assert!(
+        words.contains("wren, is out of reach"),
+        "kestrel's node tells of the line its link held back: {words}"
+    );
+    assert_eq!(told(&far_store, &held)[0]["from"], "mycelium@kestrel");
+    tokio::time::sleep(A_WHILE).await;
+    assert!(
+        told(&far_store, &sent).is_empty() && told(&store, &sent).is_empty(),
+        "and of the line that link sent, neither node tells"
+    );
+    assert!(
+        store.message(&held).is_none(),
+        "the line held back never crossed"
+    );
+}

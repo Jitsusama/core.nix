@@ -40482,4 +40482,276 @@ mod tests {
             );
         }
     }
+
+    /// How a stand-in node answers an end's word of how lines fared.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum Noting {
+        /// It notes each.
+        Noted,
+        /// As a node older than the word does: it can't read it.
+        Unread,
+        /// It takes the word and never answers.
+        Silent,
+    }
+
+    /// A node on `dir`'s `node.sock` that takes the asks an end apart
+    /// from it carries, tells `heard` each word of how lines fared
+    /// that an end says to it, as that end wrote it, and answers as
+    /// `noting` says when the word comes; it can read no other ask.
+    fn noting_node(
+        dir: &std::path::Path,
+        noting: watch::Receiver<Noting>,
+        heard: mpsc::UnboundedSender<Value>,
+    ) {
+        let listener =
+            tokio::net::UnixListener::bind(dir.join("node.sock")).expect("the node listens");
+        tokio::spawn(async move {
+            while let Ok((stream, _)) = listener.accept().await {
+                let (noting, heard) = (noting.clone(), heard.clone());
+                tokio::spawn(async move {
+                    let (reading, mut writing) = stream.into_split();
+                    let mut lines = BufReader::new(reading).lines();
+                    let Ok(Some(line)) = lines.next_line().await else {
+                        return;
+                    };
+                    let asked: Value = serde_json::from_str(&line).unwrap_or_default();
+                    let unread = json!({"Err": "not a request: unknown variant"});
+                    let answer = if asked.get("Carry").is_some() {
+                        json!({"Ok": "Carrying"})
+                    } else if asked.get("Fared").is_some() {
+                        let how = *noting.borrow();
+                        // The test hears of it however it is answered.
+                        let _ = heard.send(asked["Fared"].clone());
+                        match how {
+                            Noting::Noted => json!({"Ok": "Noted"}),
+                            Noting::Unread => unread,
+                            Noting::Silent => std::future::pending().await,
+                        }
+                    } else {
+                        unread
+                    };
+                    let _ = writing.write_all(format!("{answer}\n").as_bytes()).await;
+                    // An end that carries asks keeps its line open.
+                    while let Ok(Some(_)) = lines.next_line().await {}
+                });
+            }
+        });
+    }
+
+    /// Kestrel's end of a link skiff dialled, which runs apart from
+    /// kestrel's node on `dir`'s `node.sock`, as SSH starts it, with
+    /// skiff's end for a test to play: that has said its opening
+    /// words, holding the lines `has` and a session that answers to
+    /// OWN001, and kestrel's end has taken them.
+    async fn kestrel_apart(kestrel: &Memory, dir: &std::path::Path, has: &[&str]) -> SkiffsLink {
+        let starting = Starting {
+            asking: Some(Asking::Dialled),
+            ..steering(dir)
+        };
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let store = kestrel.clone();
+        let end = tokio::spawn(async move {
+            let skiff = connection(reading, writing);
+            run(store, &realm("kestrel"), skiff, None, Some(starting)).await
+        });
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        let have = Frame::Have {
+            messages: has.iter().map(|id| (*id).to_owned()).collect(),
+            living: Some(Vec::new()),
+        };
+        let own = reached_by("s-own", &["OWN001"]);
+        let frames = [Frame::Hello(realm("skiff").hello()), have, own];
+        says(&mut far_writing, &frames).await;
+        until(kestrel, |store| {
+            store.presences().iter().any(|one| one.session == "s-own")
+        })
+        .await;
+        (end, BufReader::new(far_reading).lines(), far_writing)
+    }
+
+    /// A kestrel with a session of its own, which answers to KES001,
+    /// that holds a session of wren's, which answers to WREN09.
+    fn kestrel_knowing_wren() -> Memory {
+        let kestrel = Memory::default();
+        let own = json!({"session": "s-kes", "addresses": ["KES001"]});
+        kestrel.start_here("s-kes", own, true);
+        let lane = json!({"session": "lane-9", "addresses": ["WREN09"]});
+        kestrel
+            .put_presence("lane-9", "wren", &lane)
+            .expect("a memory store puts");
+        kestrel
+    }
+
+    /// The next word of how lines fared that the stand-in node tells
+    /// `heard`: each line it names with what it says of it.
+    async fn fared_next(heard: &mut mpsc::UnboundedReceiver<Value>) -> BTreeMap<String, String> {
+        let word = tokio::time::timeout(PATIENCE, heard.recv())
+            .await
+            .expect("the end says to its node how its lines fared")
+            .expect("the node hears on");
+        assert_eq!(word["machine"], "skiff", "it names its far end: {word}");
+        let lines = word["lines"].as_array().expect("its lines");
+        let said =
+            |line: &Value| Some((line[0].as_str()?.to_owned(), line[1].as_str()?.to_owned()));
+        let fared: BTreeMap<String, String> = lines.iter().filter_map(said).collect();
+        assert_eq!(fared.len(), lines.len(), "each line is said once: {word}");
+        fared
+    }
+
+    /// Waits until `store` holds a mark, made within this hour, of a
+    /// link that stands apart from its node, or holds none such, as
+    /// `stands` says; whether it came to within [`PATIENCE`].
+    async fn stands_apart_comes_to(store: &Memory, stands: bool) -> bool {
+        let marked = || store.apart_until().is_some_and(|at| now() - at < 3_600_000);
+        tokio::time::timeout(PATIENCE, async {
+            while marked() != stands {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .is_ok()
+    }
+
+    // KP0L6A's ruling (c5937279, 5ec1b36f), 6 December 2026: on a
+    // machine another dialled, its end of that link runs apart from
+    // its node, which reads nothing that end notes and so told
+    // nobody of any line bound past its store: a room's session
+    // never heard that its line was held back. The end says to its
+    // node how each line it judged fared: sent, there already, or
+    // held back.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_apart_from_its_node_says_to_it_how_each_line_fared() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (_noting, noted) = watch::channel(Noting::Noted);
+        let (hearing, mut heard) = mpsc::unbounded_channel();
+        noting_node(dir.path(), noted, hearing);
+        let kestrel = kestrel_knowing_wren();
+        let there = line(&kestrel, "KES001", "OWN001", 1);
+        let (_end, mut lines, mut writing) = kestrel_apart(&kestrel, dir.path(), &[&there]).await;
+
+        let sent = line(&kestrel, "KES001", "OWN001", 2);
+        // Wren's session is known here and isn't skiff's: held back.
+        let held = line(&kestrel, "KES001", "WREN09", 3);
+        let heard_too = recent(0, "OWN001", 4);
+        let from_skiff = Frame::Message {
+            id: heard_too.clone(),
+            body: json!({"id": heard_too, "from": "OWN001", "to": ["@KES001"], "text": "said"}),
+            path: Vec::new(),
+        };
+        says(&mut writing, &[from_skiff]).await;
+        heard_until(
+            &mut lines,
+            |frame| matches!(frame, Frame::Message { id, .. } if *id == sent),
+        )
+        .await;
+
+        let mut fared = BTreeMap::new();
+        let all = [&there, &sent, &held, &heard_too];
+        while !all.iter().all(|id| fared.contains_key(*id)) {
+            fared.extend(fared_next(&mut heard).await);
+        }
+        let said: Vec<&str> = all.iter().map(|id| fared[*id].as_str()).collect();
+        assert_eq!(
+            said,
+            ["there", "sent", "held", "there"],
+            "one skiff said it holds, one sent it, one held back, one skiff said: {fared:?}"
+        );
+    }
+
+    // The same ruling's second bar: an end never waits on its node.
+    // Its word is out one at a time, in a task of its own, so a node
+    // that takes one and never answers holds back no line, costs the
+    // end that word alone, and hears in the next every line judged
+    // meanwhile.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_apart_sends_on_while_its_node_is_silent_and_says_the_rest_in_one_word() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (_noting, noted) = watch::channel(Noting::Silent);
+        let (hearing, mut heard) = mpsc::unbounded_channel();
+        noting_node(dir.path(), noted, hearing);
+        let kestrel = kestrel_knowing_wren();
+        let (_end, mut lines, _writing) = kestrel_apart(&kestrel, dir.path(), &[]).await;
+        let first = fared_next(&mut heard).await;
+        assert!(
+            first.is_empty(),
+            "it says it is there as it begins: {first:?}"
+        );
+
+        let sent: Vec<String> = (1..=3)
+            .map(|n| line(&kestrel, "KES001", "OWN001", n))
+            .collect();
+        for id in &sent {
+            heard_until(
+                &mut lines,
+                |frame| matches!(frame, Frame::Message { id: said, .. } if said == id),
+            )
+            .await;
+        }
+        assert!(
+            heard.try_recv().is_err(),
+            "no second word goes while the first is out"
+        );
+        let next = fared_next(&mut heard).await;
+        let named: Vec<&String> = next.keys().collect();
+        assert_eq!(
+            (named, next.values().all(|how| how == "sent")),
+            (sent.iter().collect(), true),
+            "the next word says all three as sent: {next:?}"
+        );
+    }
+
+    // The same ruling: the node took a link apart from it as one it
+    // can't see only by a mark that end kept, each minute, so it told
+    // of no line at all while any such link stood. An end whose node
+    // takes its word leaves the mark as it found it, since the node
+    // reads that word in its place; one whose node can't read the
+    // word, as a node older than it can't, stands apart as before,
+    // and so does one that leaves, since its last word may not have
+    // been heard.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_stands_apart_only_while_its_node_takes_no_word_of_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (noting, noted) = watch::channel(Noting::Noted);
+        let (hearing, _heard) = mpsc::unbounded_channel();
+        noting_node(dir.path(), noted, hearing);
+        let kestrel = kestrel_knowing_wren();
+        let (end, mut lines, writing) = kestrel_apart(&kestrel, dir.path(), &[]).await;
+        assert!(
+            stands_apart_comes_to(&kestrel, false).await,
+            "once its node took its word, the end leaves no mark of its own"
+        );
+
+        noting.send(Noting::Unread).expect("the node is told");
+        let unread = line(&kestrel, "KES001", "OWN001", 1);
+        heard_until(
+            &mut lines,
+            |frame| matches!(frame, Frame::Message { id, .. } if *id == unread),
+        )
+        .await;
+        assert!(
+            stands_apart_comes_to(&kestrel, true).await,
+            "an end whose node can't read its word stands apart as before"
+        );
+
+        noting.send(Noting::Noted).expect("the node is told");
+        let read = line(&kestrel, "KES001", "OWN001", 2);
+        heard_until(
+            &mut lines,
+            |frame| matches!(frame, Frame::Message { id, .. } if *id == read),
+        )
+        .await;
+        assert!(
+            stands_apart_comes_to(&kestrel, false).await,
+            "and no longer once its node takes one again"
+        );
+
+        drop((lines, writing));
+        let ended = tokio::time::timeout(PATIENCE, end).await;
+        assert!(ended.is_ok(), "the end leaves as skiff hangs up");
+        assert!(
+            stands_apart_comes_to(&kestrel, true).await,
+            "an end that leaves stands apart as it goes"
+        );
+    }
 }
