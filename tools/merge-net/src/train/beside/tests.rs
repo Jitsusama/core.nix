@@ -382,3 +382,142 @@ fn a_change_apart_from_the_riders_merges_and_any_other_does_as_before() {
          it shares: {said:?}, {told:?}"
     );
 }
+
+/// `head` merged onto `onto` in `repo` as GitHub merges a pull
+/// request, by a commit of its own, which it gives.
+fn merged(repo: &Path, onto: &str, head: &str) -> String {
+    git_in(repo, &["checkout", "--quiet", "--detach", onto]).unwrap();
+    git_in(
+        repo,
+        &["merge", "--quiet", "--no-ff", "-m", "a merge", head],
+    )
+    .unwrap();
+    git_in(repo, &["rev-parse", "HEAD"]).unwrap()
+}
+
+/// A landing of two riders on `main` with another change merged
+/// between the train's own merges: the commit the train tested, its
+/// two merges, and GitHub's merge of the other change.
+struct Around {
+    main: String,
+    riders: [String; 2],
+    tested: String,
+    made: [String; 2],
+    between: String,
+}
+
+impl Around {
+    /// The riders `one` and `two` landed on `main` in `repo`, with
+    /// `other` merged between the train's merges of them.
+    fn of(repo: &Path, main: &str, [one, two]: [&str; 2], other: &str) -> Self {
+        let first = merged(repo, main, one);
+        let between = merged(repo, &first, other);
+        Self {
+            main: main.to_owned(),
+            riders: [one.to_owned(), two.to_owned()],
+            tested: merged(repo, &first, two),
+            made: [first, merged(repo, &between, two)],
+            between,
+        }
+    }
+
+    /// What `moved_apart` makes of it in `repo`.
+    fn judged(&self, repo: &Path) -> Result<String, String> {
+        let made = self.made.each_ref().map(String::as_str);
+        let riders = self.riders.each_ref().map(String::as_str);
+        moved_apart(repo, (&self.main, &self.tested), &made, &riders)
+    }
+}
+
+/// Take away what `repo` holds of `file` at `commit`, so git can name
+/// it there and can't read it, as a checkout short of an object does.
+fn unreadable(repo: &Path, commit: &str, file: &str) {
+    let held = git_in(repo, &["rev-parse", &format!("{commit}:{file}")]).unwrap();
+    let (folder, name) = held.split_at(2);
+    fs::remove_file(repo.join(".git/objects").join(folder).join(name)).unwrap();
+}
+
+// What moves main between the train's merges reaches it as GitHub's
+// merge of a pull request, whose files all came through its second
+// parent: it is read against its first, so the whole change is
+// judged, and the train's log names that merge and no other commit.
+// And each rider is judged, the first as the last: every case shared
+// with the last alone, and a judge of that one passed them all.
+#[test]
+fn a_change_merged_between_the_trains_merges_is_judged_whole_against_each_rider() {
+    let (repo, main) = repository("beside-around");
+    let one = commit(
+        &repo,
+        &main,
+        &[("one.txt", "one, read beside shared\n")],
+        &[],
+    );
+    let two = commit(&repo, &main, &[("two.txt", "two\n")], &[]);
+    let own = commit(&repo, &main, &[("own.txt", "its own\n")], &[]);
+    let apart = Around::of(&repo, &main, [&one, &two], &own);
+    assert_eq!(
+        apart.judged(&repo),
+        Ok(format!(
+            "{} moved main between the train's own merges and shares nothing with any rider",
+            short(&apart.between)
+        )),
+        "a merge apart from both riders wasn't judged so, or wasn't named alone"
+    );
+    let takes = commit(&repo, &main, &[("own.txt", "its own\n")], &["shared"]);
+    let shares = Around::of(&repo, &main, [&one, &two], &takes).judged(&repo);
+    let told = format!("shares one.txt with the rider {}", short(&one));
+    assert!(
+        matches!(&shares, Err(why) if why.contains(&told)),
+        "a merge taking away a path the first rider names was judged apart, or the file \
+         and rider weren't named: {shares:?}"
+    );
+    fs::remove_dir_all(&repo).unwrap();
+}
+
+// The judge reads the crates at each side and the words of a file
+// that may name a path the other took away. Read for `ready`, what
+// git couldn't say was taken as nothing shared, at the cost of a run
+// the landing would make again. Here the judge is the landing's last
+// word, and a main no run saw stood on a read that failed: so what
+// can't be read isn't apart.
+#[test]
+fn a_change_between_the_trains_merges_that_cant_be_read_isnt_apart() {
+    let (repo, main) = repository("beside-around-unread");
+    let one = commit(&repo, &main, &[("one.txt", "one\n")], &[]);
+    let two = commit(&repo, &main, &[("two.txt", "two\n")], &["shared"]);
+    let manifest = "[package]\nname = \"theirs\"\n";
+    let words = "words of its own\n";
+    let other = commit(
+        &repo,
+        &main,
+        &[("theirs/Cargo.toml", manifest), ("theirs/notes.txt", words)],
+        &[],
+    );
+    let around = Around::of(&repo, &main, [&one, &two], &other);
+    for (file, what) in [
+        (
+            "theirs/notes.txt",
+            "a file that may name what a rider took away",
+        ),
+        ("theirs/Cargo.toml", "a manifest"),
+    ] {
+        assert!(
+            around.judged(&repo).is_ok(),
+            "a merge apart from both riders wasn't judged so: {:?}",
+            around.judged(&repo)
+        );
+        let kept = fs::read(repo.join(file)).ok();
+        unreadable(&repo, &around.between, file);
+        let unread = around.judged(&repo);
+        assert!(
+            unread.is_err(),
+            "a merge was judged apart with {what} of it unread: {unread:?}"
+        );
+        // Written again as it was, the file is the same object.
+        git_in(&repo, &["checkout", "--quiet", "--detach", &main]).unwrap();
+        fs::create_dir_all(repo.join("theirs")).unwrap();
+        fs::write(repo.join(file), kept.unwrap_or_default()).unwrap();
+        git_in(&repo, &["hash-object", "-w", file]).unwrap();
+    }
+    fs::remove_dir_all(&repo).unwrap();
+}

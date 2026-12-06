@@ -1370,8 +1370,25 @@ fn slug_of(url: &str) -> String {
         .join("/")
 }
 
+/// The bound a fetch is run under, as a call to GitHub is: git gives
+/// one none, and a link that stalls would hold the train, between its
+/// own merges where it fetches to judge what moved main.
+const FETCH_WITHIN: [&str; 4] = ["timeout", "-k", "5", "120"];
+
+/// A stand-in for the red: the bound git is run under for
+/// `arguments`, which is none yet.
+fn within(_arguments: &[&str]) -> &'static [&'static str] {
+    &FETCH_WITHIN[..0]
+}
+
 /// What git says in `folder`, or why it failed.
 fn run_git(folder: &Path, arguments: &[&str]) -> Result<String, String> {
+    run_git_within(within(arguments), folder, arguments)
+}
+
+/// A stand-in for the red: as `run_git`, under no bound whatever
+/// `_within` is.
+fn run_git_within(_within: &[&str], folder: &Path, arguments: &[&str]) -> Result<String, String> {
     let ran = Command::new("git")
         .arg("-C")
         .arg(folder)
