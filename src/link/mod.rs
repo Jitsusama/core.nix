@@ -4174,13 +4174,7 @@ impl<S: Store> End<S> {
             Frame::Start { ask, start } if self.asks_an_arrival(&start) => {
                 self.answer_arrival(ask, *start);
             }
-            Frame::Start { ask, start } if self.starts_for_a_sibling() => {
-                self.answer_sibling(ask, *start);
-            }
-            Frame::Start { ask, start } if self.hears_a_worker() => {
-                self.answer_gate(ask, &start);
-            }
-            Frame::Start { ask, start } => self.answer(ask, *start),
+            Frame::Start { ask, start } => self.answer_start(ask, *start),
             Frame::Steer {
                 ask,
                 address,
@@ -7055,13 +7049,22 @@ impl<S: Store> End<S> {
         });
     }
 
-    /// Hands on a start a proven sibling room asks that is no arrival
-    /// of a carry ([`Self::starts_for_a_sibling`]), never as the
-    /// person's carry: a sibling's word is no carry's but for the
-    /// arrival its maker told of ([`Self::answer_arrival`]).
-    fn answer_sibling(&self, ask: u64, mut start: Start) {
-        start.carries = false;
-        self.answer(ask, start);
+    /// Answers a start the other end asks that is no arrival of a
+    /// carry. A proven sibling room's goes whole to this machine's
+    /// node ([`Self::starts_for_a_sibling`]), never as the person's
+    /// carry: a sibling's word is no carry's but for the arrival its
+    /// maker told of ([`Self::answer_arrival`]). A worker's is
+    /// answered by the gates alone ([`Self::answer_gate`]), and any
+    /// other's goes whole to the node.
+    fn answer_start(&self, ask: u64, mut start: Start) {
+        if self.starts_for_a_sibling() {
+            start.carries = false;
+            self.answer(ask, start);
+        } else if self.hears_a_worker() {
+            self.answer_gate(ask, &start);
+        } else {
+            self.answer(ask, start);
+        }
     }
 
     /// Whether `start` is one a sibling room asks that opens as a
