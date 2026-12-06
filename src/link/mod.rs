@@ -30830,13 +30830,13 @@ mod tests {
         let (near, far) = tokio::io::duplex(1 << 16);
         let (reading, writing) = tokio::io::split(near);
         let _skiff_end = tokio::spawn(async move {
-            run_paced(
+            Box::pin(run_paced(
                 store,
                 &realm("skiff"),
                 connection(reading, writing),
                 (Some(home), Some(Arc::new(pace))),
                 starting,
-            )
+            ))
             .await
         });
         let (far_reading, far_writing) = tokio::io::split(far);
