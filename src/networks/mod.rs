@@ -353,6 +353,13 @@ pub struct Cell {
     /// Where `started_by` was read: `book` or `presence`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub started_by_from: Option<&'static str>,
+    /// Who asked for a session's cell, as its record names them: a cell
+    /// by its address, or the person. It is the asker's own word, which
+    /// nothing proves, so it is drawn and never weighed, and it is apart
+    /// from `started_by`, the hand that ran the start. Boxed, as each of
+    /// ten thousand cells pays for its room and few name one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub made_by: Option<Box<crate::wire::Maker>>,
     /// What a session's plan does next and what it chose last, as its
     /// presence's `doing` says: `plan`, `item`, `next`, `chose` and `at`.
     #[serde(skip_serializing_if = "Option::is_none")]

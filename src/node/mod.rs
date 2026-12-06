@@ -4005,8 +4005,9 @@ struct Shared<S> {
     runs: Arc<run::Given>,
     /// Each session it started or refused to, beside its runs.
     starts: Arc<starts::Starts>,
-    /// Told when a start's book line may name a session's starter, so the
-    /// node's loop has the sessions judged again, apart from it.
+    /// Told when a start's book line may name a session, its title, owner,
+    /// starter and maker with it, so the node's loop has the sessions
+    /// judged again, apart from it.
     rejudge: Arc<Notify>,
     /// Each start asked under a name, so an ask again joins it.
     onces: Arc<once::Onces>,
@@ -4410,6 +4411,31 @@ impl<S: Clone> Clone for Shared<S> {
     }
 }
 
+/// Fields of a session that change while it lives, as hello names them
+/// to a reader that keeps a record by its lasting words. What its
+/// node's book names of it, its title among them, comes once its
+/// start's line is kept and goes with the line. It is no whole list:
+/// what follows a hold joined later (`held`, `window`, `attach`) and
+/// `since` move too and aren't among them yet.
+const SESSION_LIVE: [&str; 16] = [
+    "state",
+    "step",
+    "title",
+    "started_by",
+    "owner",
+    "starter_quest",
+    "made_by",
+    "wants",
+    "landings",
+    "doing",
+    "events",
+    "working_on",
+    "presence",
+    "standing",
+    "told",
+    "fence_shown",
+];
+
 /// The node in the daemon interface: the realm's sessions, wherever they
 /// run, and its other machines, as `Sessions` and `Machines` answer, and
 /// each group's latest messages, as `Messages` does.
@@ -4448,20 +4474,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             (
                 sessions,
                 // A session's busy, worksOn and paused are its presence's.
-                vec![
-                    "state",
-                    "step",
-                    "title",
-                    "wants",
-                    "landings",
-                    "doing",
-                    "events",
-                    "working_on",
-                    "presence",
-                    "standing",
-                    "told",
-                    "fence_shown",
-                ],
+                SESSION_LIVE.to_vec(),
             ),
             (
                 machines,
@@ -8987,6 +9000,7 @@ impl<S: Store> Shared<S> {
             }
             Request::Found { .. } => Err("what a receptor found is answered by `found`".to_owned()),
             Request::Sensed { .. } => Err("what a cell senses is answered by `sensed`".to_owned()),
+            Request::RoomSenses { .. } => Err("this node answers no room's senses yet".to_owned()),
             Request::SensedWithin { .. } => Err("a cell's wait is answered by `serve`".to_owned()),
         }
     }
@@ -13982,6 +13996,13 @@ impl<S: Store> Shared<S> {
                     .map(|started| (started.machine.clone(), started.held.clone()))
                     .map_err(Clone::clone);
                 self.starts.keep(admitted, landed, 0);
+                if started.is_ok() {
+                    // Its session may be judged already, its presence
+                    // written before its holder answered, so it is
+                    // judged again now its book's line names it, as a
+                    // start asked here is.
+                    self.rejudge.notify_one();
+                }
             }
             // The book refuses the person's line nothing today, so this
             // is said only should it come to. The start goes ahead with
@@ -16528,7 +16549,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Fork(asked)) => shared.fork(asked).await.into(),
         Ok(Request::Places {}) => shared.places().await.into(),
         Ok(Request::Hypha { quest, document }) => shared.hypha(quest, document).await.into(),
-        Ok(Request::Steer { address, steer }) => shared.steer(&address, &steer).await.into(),
+        Ok(Request::Steer { address, steer, .. }) => shared.steer(&address, &steer).await.into(),
         Ok(Request::End { held, tree }) => shared.end(&held, tree).await.into(),
         Ok(Request::EndStart { held, from, cell }) => {
             shared.end_start(&held, &from, &cell, None).await.into()
@@ -18458,6 +18479,7 @@ mod tests {
         let asked = Request::Steer {
             address: "sak9fz".to_owned(),
             steer: json!({"text": "how goes it?", "from": "joel", "id": "t1"}),
+            proven: false,
         };
         // Nothing the near node can read tells it who asks, so it lets
         // the steer go but can't say it saw the person ask, and the far
@@ -18514,6 +18536,7 @@ mod tests {
         let nobody = Request::Steer {
             address: "NOPE".to_owned(),
             steer: json!({"text": "hello"}),
+            proven: false,
         };
         assert_eq!(
             ask(near_socket.to_owned(), nobody).await,
@@ -20667,6 +20690,28 @@ esac
     }
 
     #[tokio::test]
+    async fn hello_names_what_a_nodes_book_says_among_what_changes_while_a_record_lives() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let (_stop, _node) = alone(&store, "skiff", &socket);
+        let (_client, hello) = Speaking::hello(&socket).await;
+        // A start's line is kept once its holder answers, which may be
+        // after its session is first judged, and is let go later, so
+        // what the book names comes to a living record and leaves one.
+        let named = |kind: &str, fields: &[&str]| {
+            let live = hello["kinds"][kind]["live"].as_array();
+            live.is_some_and(|live| fields.iter().all(|field| live.contains(&json!(field))))
+        };
+        assert!(
+            named("cell", &["started_by", "started_by_from", "made_by"])
+                && named("session", &["started_by", "owner", "starter_quest"])
+                && named("session", &["made_by"]),
+            "in a cell's record and in its session's: {hello}"
+        );
+    }
+
+    #[tokio::test]
     async fn a_client_opening_with_hello_is_answered_in_the_daemon_interface() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
@@ -21268,6 +21313,7 @@ esac
             Request::Steer {
                 address: "HERE12".to_owned(),
                 steer: json!({"act": "pause", "from": "person"}),
+                proven: false,
             },
         )
         .await;
@@ -21716,6 +21762,7 @@ esac
                     address: "ospht4".to_owned(),
                     steer: json!({"act": "ordered-carry", "to": "tern",
                                   "why": "it needs the camera"}),
+                    proven: false,
                 },
             )
             .await,
@@ -24025,6 +24072,7 @@ esac
                 address: "harbor".to_owned(),
                 steer: json!({"act": "ordered-carry", "to": "tern",
                               "why": "it needs the camera"}),
+                proven: false,
             },
         )
         .await
@@ -25335,6 +25383,7 @@ esac
                         address: "harbor".to_owned(),
                         steer: json!({"act": "ordered-carry", "to": machine,
                                       "why": "it needs the camera"}),
+                        proven: false,
                     },
                 )
                 .await
@@ -25743,6 +25792,7 @@ esac
                 address: "harbor".to_owned(),
                 steer: json!({"act": "self-carry", "to": "tern",
                               "why": "skiff is short of memory"}),
+                proven: false,
             },
         )
         .await;
@@ -25799,6 +25849,7 @@ esac
                     address: "harbor".to_owned(),
                     steer: json!({"act": "ordered-carry", "to": "tern",
                                   "why": "skiff is short of memory"}),
+                    proven: false,
                 },
             )
         };
@@ -25859,6 +25910,7 @@ esac
                     address: "harbor".to_owned(),
                     steer: json!({"act": "self-carry", "to": "tern",
                                   "why": "skiff is short of memory"}),
+                    proven: false,
                 },
             )
             .await,
@@ -26961,6 +27013,7 @@ esac
                 Request::Steer {
                     address: "harbor".to_owned(),
                     steer: said,
+                    proven: false,
                 },
             )
         };
@@ -27294,6 +27347,7 @@ esac
             Request::Steer {
                 address: "harbor".to_owned(),
                 steer: json!({"act": "self-carry", "to": "tern", "why": "memory"}),
+                proven: false,
             },
         )
         .await;
@@ -27318,15 +27372,12 @@ esac
         let inbox = inboxes(&socket).join("HARBOR");
         let held = || held_in(&inbox);
         let kept = socket.with_file_name("carries.jsonl");
-        let order = |said: Value| {
-            ask(
-                socket.clone(),
-                Request::Steer {
-                    address: "harbor".to_owned(),
-                    steer: said,
-                },
-            )
+        let harbor = |steer: Value| Request::Steer {
+            address: "harbor".to_owned(),
+            steer,
+            proven: false,
         };
+        let order = |said: Value| ask(socket.clone(), harbor(said));
         let ordered = json!({"act": "ordered-carry", "to": "tern",
                              "why": "it needs the camera", "from": "person", "by": "OSPHT4"});
 
@@ -27464,6 +27515,7 @@ esac
                 Request::Steer {
                     address: address.to_owned(),
                     steer: said,
+                    proven: false,
                 },
             )
         };
@@ -27542,6 +27594,7 @@ esac
                 Request::Steer {
                     address: "harbor".to_owned(),
                     steer: json!({"act": "carry", "to": "tern", "from": "person"}),
+                    proven: false,
                 },
             )
             .await,
@@ -27573,7 +27626,15 @@ esac
         store.put_machine(&wren).expect("what it said is kept");
         let steer = json!({"act": "carry", "to": "wren", "from": "person"});
         let address = "harbor".to_owned();
-        let told = ask(socket.clone(), Request::Steer { address, steer }).await;
+        let told = ask(
+            socket.clone(),
+            Request::Steer {
+                address,
+                steer,
+                proven: false,
+            },
+        )
+        .await;
         assert!(told.is_ok(), "it is told all the same: {told:?}");
         assert!(
             !socket.with_file_name("carries.jsonl").exists(),
@@ -27605,6 +27666,7 @@ esac
                 Request::Steer {
                     address: "harbor".to_owned(),
                     steer: json!({"act": "carry", "to": "tern", "from": "person"}),
+                    proven: false,
                 },
             )
         };
@@ -27620,6 +27682,7 @@ esac
                 Request::Steer {
                     address: "harbor".to_owned(),
                     steer: json!({"act": "carry", "to": "skiff", "from": "person"}),
+                    proven: false,
                 },
             )
             .await
@@ -27676,6 +27739,7 @@ esac
                 Request::Steer {
                     address: "harbor".to_owned(),
                     steer: json!({"act": "pause", "from": "person"}),
+                    proven: false,
                 },
             )
             .await
@@ -28528,6 +28592,7 @@ esac
                     address: "harbor".to_owned(),
                     steer: json!({"act": "ordered-carry", "to": "tern",
                                   "why": "it needs the camera"}),
+                    proven: false,
                 },
             )
             .await,
@@ -30665,6 +30730,121 @@ esac
         );
     }
 
+    // The council on the record's maker (6 December 2026): a start
+    // relayed here as the person's kept its book's line and asked for
+    // no judgement, so a session whose presence was judged before its
+    // holder answered went without the title, the owner and the maker
+    // its line names until the node's next minute, or until another
+    // session moved. Its holder is given ten seconds to answer, so all
+    // that is done before the gate must fit in them: on a machine too
+    // loaded for that the start fails by its holder's silence, which
+    // the panic names, and says nothing of the judgement.
+    // The node's minute judges every session whoever asks, so the test
+    // must end before the first one after the node began, or that
+    // judgement would pass it with no start asking: it is held to that
+    // by the clock at its end. The held folder's watch judges too, as
+    // the holder's record lands before the gate; heard only after the
+    // line is kept it would pass this as well, which a watch that tells
+    // promptly, as Linux's does, never does.
+    #[tokio::test]
+    async fn a_session_judged_before_its_relayed_start_landed_is_judged_again_once_booked() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let mut given = given_beside(&socket, None, None);
+        let (held, gate) = (given.held.clone(), dir.path().join("gate"));
+        // A holder that keeps its hold's record and socket at once, and
+        // says it holds only once the gate is there.
+        let script = r#"#!/bin/sh
+while [ $# -gt 1 ] && [ "$1" != --id ]; do shift; done
+printf '{"id":"%s","command":["pi"],"folder":"/","holder":HOLDER,"pid":5151,"since":"2026-12-04T06:00:00Z"}' "$2" > HELD/."$2".json.tmp
+mv HELD/."$2".json.tmp HELD/"$2".json
+: > HELD/"$2".sock
+n=0
+while [ ! -e GATE ] && [ "$n" -lt 2000 ]; do sleep 0.01; n=$((n + 1)); done
+[ -e GATE ] || exit 1
+echo held
+exec sleep 30 >/dev/null 2>&1
+"#;
+        let holder = dir.path().join("slow-holder");
+        crate::stand_in::program(
+            &holder,
+            &script
+                .replace("HOLDER", &std::process::id().to_string())
+                .replace("HELD", &held.display().to_string())
+                .replace("GATE", &gate.display().to_string()),
+        );
+        given.starter = Some(Starter {
+            program: holder,
+            scope: start::Scope::None,
+            kit: None,
+            worker_socket: None,
+        });
+        let store = Memory::default();
+        let began = std::time::Instant::now();
+        let (_stop, _node) = alone_with(&store, &socket, given);
+        let start: Start = serde_json::from_value(json!({
+            "work": {}, "command": ["pi"], "title": "Draws the lane",
+            "made_by": {"cell": "OAR002"},
+        }))
+        .expect("a start with a title and a maker");
+        let relayed = Request::Relayed {
+            from: "tern".to_owned(),
+            proven: true,
+            start,
+        };
+        let asking = tokio::spawn(ask(socket.clone(), relayed));
+        // Nothing tells a test when a holder has written its record, so
+        // it looks again every few milliseconds until its socket stands,
+        // which the holder makes last and a hold is judged held by.
+        let recorded = || {
+            let mut records = fs::read_dir(&held).into_iter().flatten().flatten();
+            records.any(|entry| entry.path().extension().is_some_and(|kind| kind == "sock"))
+        };
+        tokio::time::timeout(PATIENCE, async {
+            while !recorded() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("the holder keeps its record and its socket");
+        let presence = json!({
+            "session": "0e50", "addresses": ["SAK9FZ"],
+            "at": "2026-12-04T06:00:00Z", "owner": {"pid": 5151},
+        });
+        store.start_here("0e50", presence, true);
+        let before = listed_as(socket.clone(), "0e50", |one| one.held.is_some()).await;
+        assert_eq!(before.title, None, "no line is kept of it yet: {before:?}");
+
+        fs::write(&gate, "").expect("the start may land");
+        let landed = held_by(&asking.await.expect("the start is answered"));
+        assert_eq!(
+            before.held.as_deref(),
+            Some(landed.as_str()),
+            "the one hold"
+        );
+        // An agent's relayed start asked for the judgement before this
+        // rule, so the test says nothing unless this one was the person's.
+        let book = fs::read_to_string(socket.with_file_name("starts.jsonl")).expect("a book");
+        let line: Value = serde_json::from_str(book.lines().last().expect("a line"))
+            .expect("the line is the book's");
+        assert_eq!(
+            line["by"],
+            json!("Person"),
+            "booked as the person's: {line}"
+        );
+        let after = listed_as(socket, "0e50", |one| one.title.is_some()).await;
+        assert_eq!(after.title.as_deref(), Some("Draws the lane"), "{after:?}");
+        assert_eq!(
+            json_of(&after.made_by),
+            json!({"cell": "OAR002"}),
+            "and its maker, as the line names it: {after:?}"
+        );
+        assert!(
+            began.elapsed() < LEAVING_EVERY,
+            "the node's minute came round, so its judgement may be what named the session"
+        );
+    }
+
     #[tokio::test]
     async fn a_start_whose_title_breaks_the_maps_line_is_refused_and_kept_untitled() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -30848,8 +31028,9 @@ esac
                 .expect("the node's folder");
         }
         // Kestrel's book says OAR001 asked for the hold SAK9FZ runs in,
-        // and that 7WRKR1 was said to have asked for its cell, which
-        // skiff's never says.
+        // and that 7WRKR1 was said to have asked for its cell. Skiff's
+        // book, where it names the hold, says OAR003 was: each node says
+        // its own book's word of that, and never the other's.
         let near = skiffs.unwrap_or("OAR001");
         let books = [(&far_socket, Some("OAR001")), (&near_socket, skiffs)];
         for (socket, by) in books
@@ -30860,9 +31041,12 @@ esac
                 "at": jiff::Timestamp::now().as_millisecond(), "by": {"Agent": "fence"},
                 "started_by": by, "machine": "kestrel", "held": "5e551011",
             });
-            if socket == &far_socket {
-                started["made_by"] = json!({"cell": "7WRKR1"});
-            }
+            let maker = if socket == &far_socket {
+                "7WRKR1"
+            } else {
+                "OAR003"
+            };
+            started["made_by"] = json!({"cell": maker});
             fs::write(
                 socket.with_file_name("starts.jsonl"),
                 format!("{started}\n"),
@@ -30910,36 +31094,54 @@ esac
             "the session carried says the starter skiff's own book holds, else kestrel's"
         );
         // Who asked for its cell is said by the node whose book names
-        // them alone: no link carries the word, so skiff names none.
+        // them alone: no link carries the word, so skiff names none
+        // where its own book doesn't.
         let own = listed_as(far_socket.clone(), "0e50", |one| one.started_by.is_some()).await;
         let said = |one: &Session| {
             let record = serde_json::to_value(one).expect("a record is said");
             record.get("made_by").cloned()
         };
+        let skiffs_maker = skiffs.map(|_| json!({"cell": "OAR003"}));
         assert_eq!(
             (said(&own), said(&carried)),
-            (Some(json!({"cell": "7WRKR1"})), None),
-            "kestrel's record names who its book says asked, and skiff's none"
+            (Some(json!({"cell": "7WRKR1"})), skiffs_maker.clone()),
+            "kestrel's record names who its book says asked, and skiff's who its own does"
         );
 
-        for (socket, by) in [(&far_socket, "OAR001"), (&near_socket, near)] {
-            let (mut client, _hello) = Speaking::hello(socket).await;
-            client
-                .ask(json!({"id": 2, "ask": "watch", "kind": "cell"}))
-                .await;
-            let cell = tokio::time::timeout(
-                PATIENCE,
-                watched_until(&mut client, "cell:SAK9FZ", |one| {
-                    one["started_by_from"] == "book"
-                }),
-            )
-            .await
-            .unwrap_or_else(|_| panic!("{} says SAK9FZ's starter in time", socket.display()));
+        let booked = Some(json!({"cell": "7WRKR1"}));
+        let cells = [
+            (&far_socket, "OAR001", booked),
+            (&near_socket, near, skiffs_maker),
+        ];
+        for (socket, by, maker) in cells {
+            let cell = cell_once_booked(socket, "cell:SAK9FZ").await;
+            let asked = cell.get("made_by").filter(|maker| !maker.is_null());
             assert_eq!(
-                cell["started_by"], by,
-                "each machine's cell record says its starter, from its book: {cell}"
+                (&cell["started_by"], asked),
+                (&json!(by), maker.as_ref()),
+                "each machine's cell says its starter, and who asked where its own book does: {cell}"
             );
         }
+    }
+
+    /// The cell record keyed `key` as the node at `socket` says it whole,
+    /// once it says its starter from a book. A watch tells a record that
+    /// moved by the fields that moved alone, so the record is read from
+    /// a watch begun after, whose first word is each record whole: a
+    /// field read off a change says only that it moved then.
+    async fn cell_once_booked(socket: &Path, key: &str) -> Value {
+        let booked = |one: &Value| one["started_by_from"] == "book";
+        let mut whole = Value::Null;
+        for (id, holds) in [(2, booked as fn(&Value) -> bool), (3, |_: &Value| true)] {
+            let (mut client, _hello) = Speaking::hello(socket).await;
+            client
+                .ask(json!({"id": id, "ask": "watch", "kind": "cell"}))
+                .await;
+            whole = tokio::time::timeout(PATIENCE, watched_until(&mut client, key, holds))
+                .await
+                .unwrap_or_else(|_| panic!("{} says {key}'s starter in time", socket.display()));
+        }
+        whole
     }
 
     // 259FDF08 (b7da977f) on #803, and #720's fix-after: nothing drove
@@ -31199,6 +31401,7 @@ esac
         let said = |address: &str| Request::Steer {
             address: address.to_owned(),
             steer: json!({"text": "how goes it?", "from": "joel", "id": "t1"}),
+            proven: false,
         };
         let unopened = || -> Vec<String> {
             let said = crate::lines::said().into_iter();
@@ -31411,6 +31614,7 @@ esac
         let said = Request::Steer {
             address: "OAR002".to_owned(),
             steer: json!({"text": "how goes it?", "from": "joel", "id": "t2"}),
+            proven: false,
         };
         let told = ask(socket.clone(), said).await;
         assert!(
@@ -34222,6 +34426,7 @@ esac
             Request::Takes(Taking {
                 starts: vec![held.clone()],
                 ordered: false,
+                proven: false,
             })
         };
         let book = socket.with_file_name("starts.jsonl");
@@ -34306,7 +34511,12 @@ esac
         };
         let takes = |starts, ordered| {
             let socket = socket.clone();
-            async move { ask(socket, Request::Takes(Taking { starts, ordered })).await }
+            let taking = Taking {
+                starts,
+                ordered,
+                proven: false,
+            };
+            async move { ask(socket, Request::Takes(taking)).await }
         };
         let book = socket.with_file_name("starts.jsonl");
         let kept = || fs::read_to_string(&book).map_or(0, |kept| kept.lines().count());
@@ -36139,7 +36349,8 @@ esac
             .expect("its folder is made, shut to others as the node's is");
         let booked = |held: &str, by: &str| {
             json!({"at": jiff::Timestamp::now().as_millisecond(), "by": {"Agent": "strict"},
-                   "started_by": by, "program": "pi", "machine": "tern", "held": held})
+                   "started_by": by, "program": "pi", "machine": "tern", "held": held,
+                   "made_by": {"cell": "OAR009"}})
         };
         fs::write(
             socket.with_file_name("starts.jsonl"),
@@ -36226,6 +36437,17 @@ esac
                  QEST-20261108-OSPHT4, one its orchestrator started, or the person"
             )),
             "a hold the book can't tie to one claimant is no orchestrator's start: {shared:?}"
+        );
+        // Nor does the book say who asked for either's cell, which it
+        // names by the hold too: one that claims a hold alone says it.
+        let mut makers = Vec::new();
+        for session in ["s-shared", "s-twin", "s-led"] {
+            makers.push(json_of(&listed(socket.clone(), session).await.made_by));
+        }
+        assert_eq!(
+            makers,
+            [Value::Null, Value::Null, json!({"cell": "OAR009"})],
+            "a hold two living sessions claim names neither's maker"
         );
         // KP0L6A's review (2026-11-22): one that ended still shares its
         // hold with the twin it left.
@@ -47328,6 +47550,7 @@ exec sleep 30 >/dev/null 2>&1
             let taking = Taking {
                 starts: vec![asked.clone()],
                 ordered: false,
+                proven: false,
             };
             for (door, refused) in [
                 (
@@ -48345,6 +48568,7 @@ esac
         let asked = Request::Takes(Taking {
             starts: vec![zoned(Some("areas/rows"), Vec::new())],
             ordered: false,
+            proven: false,
         });
         let taken = ask(socket.clone(), asked).await;
         let Ok(Response::Placement(Placement::Placed { machine, .. })) = &taken else {
@@ -48380,6 +48604,7 @@ esac
                 Request::Takes(Taking {
                     starts: vec![arrival],
                     ordered: false,
+                    proven: false,
                 }),
             )
         };
@@ -48736,7 +48961,15 @@ esac
         // (round 000059, F10).
         let steer = json!({"act": "carry", "to": "wren", "from": "person"});
         let address = "dory".to_owned();
-        let told = ask(socket.clone(), Request::Steer { address, steer }).await;
+        let told = ask(
+            socket.clone(),
+            Request::Steer {
+                address,
+                steer,
+                proven: false,
+            },
+        )
+        .await;
         assert!(told.is_ok(), "the person carries it: {told:?}");
         store.start_elsewhere("also-0", "wren", json!({"session": "s-dory"}));
         store
@@ -48776,7 +49009,11 @@ esac
             None,
         )];
         let ordered = false;
-        let taking = Request::Takes(Taking { starts, ordered });
+        let taking = Request::Takes(Taking {
+            starts,
+            ordered,
+            proven: false,
+        });
         let elsewhere = ask(socket.to_owned(), taking).await;
         assert!(
             matches!(
@@ -48845,6 +49082,7 @@ esac
             Request::Steer {
                 address: "harbor".to_owned(),
                 steer: json!({"act": "carry", "to": "wren", "from": "person"}),
+                proven: false,
             },
         )
         .await;
@@ -48881,7 +49119,15 @@ esac
         // held where HARBOR's record holds `s-ended`.
         let steer = json!({"act": "carry", "to": "wren", "from": "person"});
         let address = "harbor".to_owned();
-        let untold = ask(socket.clone(), Request::Steer { address, steer }).await;
+        let untold = ask(
+            socket.clone(),
+            Request::Steer {
+                address,
+                steer,
+                proven: false,
+            },
+        )
+        .await;
         assert!(
             matches!(&untold, Err(why) if why.contains("no session goes by")),
             "an address no session runs under is steered nowhere: {untold:?}"
@@ -48988,6 +49234,7 @@ esac
             Request::Steer {
                 address: "harbor".to_owned(),
                 steer: json!({"act": "carry", "to": "wren", "from": "person"}),
+                proven: false,
             },
         )
         .await;
@@ -49123,6 +49370,7 @@ esac
             Request::Takes(Taking {
                 starts: vec![arrival],
                 ordered,
+                proven: false,
             }),
         )
         .await
@@ -50125,6 +50373,7 @@ esac
         let taking = Taking {
             starts: vec![arrival],
             ordered: false,
+            proven: false,
         };
         shared.would_take(&taking).await
     }

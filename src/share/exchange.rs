@@ -2018,6 +2018,9 @@ pub struct Exchange {
     /// while it was refused passed over what wasn't taken up, and isn't
     /// said again until it changes.
     refused_holds: BTreeMap<String, BTreeMap<String, State>>,
+    /// The files sent as deleted that went here since the last look,
+    /// said at the next, or as this talk ends ([`SentDeleted`]).
+    deleted_whole: SentDeleted,
     /// What this end asks for of quests refused before and taken up since,
     /// said with the next look that stands or the next Shares heard, so a
     /// look that fails loses none of it: their Holds is heard only once.
@@ -2554,6 +2557,7 @@ impl Exchange {
     #[must_use]
     pub fn new(places: Places, machine: String, other: String) -> Self {
         let pieces = Pieces::from(&places.state, &other);
+        let deleted_whole = SentDeleted::at_the_word_of(&other);
         // Unread, none is known to be staged, so each is asked from its
         // start, which drops what was staged of it.
         let left = pieces.left(STAGED_FOR).unwrap_or_else(|error| {
@@ -2607,6 +2611,7 @@ impl Exchange {
             ended_said: BTreeSet::new(),
             unnamed: Unnamed::default(),
             refused_holds: BTreeMap::new(),
+            deleted_whole,
             above_again: true,
             named: BTreeSet::new(),
             worker: false,
@@ -4616,12 +4621,15 @@ impl Exchange {
     /// quest's files in its turn ([`Self::ask_in_turn`]), even where a
     /// quest's look fails, so one quest never stops every other's turns,
     /// and each outbox file passed over that the node's list now names
-    /// ([`Self::outbox_again`]).
+    /// ([`Self::outbox_again`]). It first says in the log the files
+    /// sent as deleted that went here since the last look
+    /// ([`SentDeleted::say`]).
     ///
     /// # Errors
     ///
     /// Where the look fails and no file was asked for in its turn.
     pub fn look(&mut self) -> io::Result<Vec<Say>> {
+        self.deleted_whole.say();
         // What a worker said of a quest given it since is asked for with
         // the turns, so a look that fails loses none of it.
         let mut turns = self.hear_ungiven_holds();
@@ -7117,22 +7125,27 @@ impl Exchange {
             return Ok(());
         };
         let quest = self.quest(id, &held.ledger);
-        let mut changed = false;
-        let each = self.held_each(id, files, wants, &mut held, &quest, &mut changed);
+        let mut took = Took::default();
+        let each = self.held_each(id, files, wants, &mut held, &quest, &mut took);
+        // Said where a file failed too, as what was deleted before it
+        // is, and before the ledger is kept, so that one that can't
+        // be written leaves the line said.
+        took.deleted.say(id, &self.other);
         // Kept once for the whole Holds, rather than once a file: each
         // keep writes the whole ledger, which runs to megabytes for a
         // quest of thousands of files, so keeping once a file held the
         // link for minutes. Kept where a file failed too, so what was
         // taken before it, a deletion included, isn't seen again.
-        if changed {
+        if took.changed {
             held.keep()?;
         }
         each
     }
 
     /// Settles each of `files` the other end holds against `held`, as
-    /// [`Self::held_into`] does, saying in `changed` whether the ledger
-    /// holds anything new to keep.
+    /// [`Self::held_into`] does, saying in `took` whether the ledger
+    /// holds anything new to keep and which files that were here went
+    /// at the other end's word.
     fn held_each(
         &mut self,
         id: &str,
@@ -7140,7 +7153,7 @@ impl Exchange {
         wants: &mut Vec<Say>,
         held: &mut Held,
         quest: &Quest,
-        changed: &mut bool,
+        took: &mut Took,
     ) -> io::Result<()> {
         // Each deletion this end takes or holds as the other end does, at
         // the state the two now share, said back so that end knows when
@@ -7156,7 +7169,7 @@ impl Exchange {
             } else {
                 held.ledger.scan_one(quest, &shared, &self.machine)?
             };
-            *changed |= sight.is_new();
+            took.changed |= sight.is_new();
             if sight == Sight::Changed {
                 self.unsay(id, &key);
             }
@@ -7192,12 +7205,12 @@ impl Exchange {
                 Settled::Keep if ours.hash.is_none() && theirs.hash.is_none() => {
                     let before = held.ledger.files.get(&key).cloned();
                     if let Some(state) = held.ledger.deleted_there(&self.other, &key, &theirs) {
-                        *changed |= held.ledger.files.get(&key) != before.as_ref();
+                        took.changed |= held.ledger.files.get(&key) != before.as_ref();
                         deleted.insert(key, state);
                     }
                 }
                 Settled::Keep => {
-                    *changed |= self.held_newer((id, &key), &mut held.ledger, &ours, &theirs);
+                    took.changed |= self.held_newer((id, &key), &mut held.ledger, &ours, &theirs);
                 }
                 Settled::Merge(_) | Settled::Beside if !self.settles() => {}
                 // One under what isn't a hash holds nothing any node
@@ -7212,7 +7225,14 @@ impl Exchange {
                     // from a record waiting to move aside, which isn't the
                     // shared one, nothing is deleted.
                     if !(held.ledger.aside && shared.place == Place::Record) {
+                        // Counted by the disk: the ledger still holds
+                        // each file of a scratch folder taken away
+                        // whole, and no word takes those away.
+                        let here = matches!(quest.seen_of(&shared), Ok(Some(_)));
                         quest.write(&shared, None, None)?;
+                        if here {
+                            took.deleted.count(&key);
+                        }
                     }
                     let entry = Entry {
                         hash: None,
@@ -7221,7 +7241,7 @@ impl Exchange {
                     };
                     deleted.insert(key.clone(), entry.state());
                     held.ledger.enter(key, entry);
-                    *changed = true;
+                    took.changed = true;
                 }
                 _ => match asked {
                     // Said again under the hash a crossing in pieces of it
@@ -8125,6 +8145,26 @@ impl Exchange {
         }
     }
 
+    /// Writes what was sent whole of file `key` of quest `id`, as
+    /// [`Quest::write`] does. One sent as deleted that is here goes at
+    /// the other end's word, so it is counted, by the disk as a Holds'
+    /// are ([`Self::held_each`]), to say at the next look or as this
+    /// talk ends ([`SentDeleted`]).
+    fn write_whole(
+        &mut self,
+        (id, key): (&str, &str),
+        (quest, shared): (&Quest, &Shared),
+        body: Option<&[u8]>,
+        mode: Option<u32>,
+    ) -> io::Result<Option<super::ledger::Seen>> {
+        let goes = body.is_none() && matches!(quest.seen_of(shared), Ok(Some(_)));
+        let written = quest.write(shared, body, mode)?;
+        if goes {
+            self.deleted_whole.count(id, key);
+        }
+        Ok(written)
+    }
+
     /// Takes a whole file as [`Self::take_file`] does, asking for nothing.
     fn take_whole(
         &mut self,
@@ -8184,7 +8224,7 @@ impl Exchange {
             Whole::As(Settled::Merge(_) | Settled::Beside) if !self.settles() => None,
             Whole::As(Settled::Take) => {
                 self.ends_by_worker((id, key), &mut held, body)?;
-                let written = quest.write(&shared, body, mode)?;
+                let written = self.write_whole((id, key), (&quest, &shared), body, mode)?;
                 self.counts(&mut held.ledger, &quest, &shared.path);
                 if is_journey(&shared) {
                     let text = body.map(|body| String::from_utf8_lossy(body).into_owned());
@@ -9000,6 +9040,111 @@ enum Whole {
     /// that adds nothing or a node's that only begins it, so this end's
     /// stands as it is, said newer than the other's, which takes it.
     Stands,
+}
+
+/// What settling a Holds took here ([`Exchange::held_each`]).
+#[derive(Default)]
+struct Took {
+    /// Whether the ledger holds anything new to keep.
+    changed: bool,
+    /// The files that were here and went at the other end's word.
+    deleted: Deleted,
+}
+
+/// How many folders a line of files deleted at another machine's word
+/// names ([`Deleted::say`]).
+const DELETED_UNDER: usize = 8;
+
+/// Files of one quest that were on this machine and went because the
+/// other end said it holds them deleted.
+#[derive(Default)]
+struct Deleted {
+    /// How many went.
+    files: usize,
+    /// The folders they went from: the record or the scratch, and
+    /// the folder of it a file was in or under, where it was in one.
+    under: BTreeSet<String>,
+}
+
+impl Deleted {
+    /// Counts file `key` as gone.
+    fn count(&mut self, key: &str) {
+        self.files += 1;
+        let mut names = key.split('/');
+        let folder = match (names.next(), names.next(), names.next()) {
+            (Some(place), Some(folder), Some(_)) => format!("{place}/{folder}"),
+            (place, ..) => place.unwrap_or_default().to_owned(),
+        };
+        self.under.insert(folder);
+    }
+
+    /// Says in the log what of quest `id`'s files, each one that was
+    /// here, went because `other`, the other end's machine, said it
+    /// holds them deleted, and nothing where none did: one line for
+    /// them all, so files lost to another machine's word can be
+    /// traced to the machine, the moment and the folders without a
+    /// line a file. The folders are that end's words, so each is
+    /// quoted, and [`DELETED_UNDER`] are named and the rest counted.
+    fn say(&self, id: &str, other: &str) {
+        if self.files == 0 {
+            return;
+        }
+        let files = if self.files == 1 { "file" } else { "files" };
+        let named: Vec<String> = (self.under.iter().take(DELETED_UNDER))
+            .map(|folder| format!("{folder:?}"))
+            .collect();
+        let more = match self.under.len() - named.len() {
+            0 => String::new(),
+            more => format!(" and {more} more"),
+        };
+        said!(
+            "deleted {} {files} of {id} here, under {}{more}, at the word of {other}, which \
+             holds each deleted",
+            self.files,
+            named.join(", "),
+        );
+    }
+}
+
+/// The files sent as deleted that went here since they were last said,
+/// by quest. A file asked for that went before it was sent comes so,
+/// one file a frame, and a folder swept while its files cross would
+/// say a line a file, so they are said together, a line a quest
+/// ([`Deleted::say`]): at each look, and as this is dropped, so that a
+/// talk that ends before its next look says what went all the same.
+struct SentDeleted {
+    /// The other end's machine, at whose word they went.
+    other: String,
+    /// What went of each quest.
+    quests: BTreeMap<String, Deleted>,
+}
+
+impl SentDeleted {
+    /// None yet, at the word of `other`.
+    fn at_the_word_of(other: &str) -> Self {
+        Self {
+            other: other.to_owned(),
+            quests: BTreeMap::new(),
+        }
+    }
+
+    /// Counts file `key` of quest `id` as gone.
+    fn count(&mut self, id: &str, key: &str) {
+        self.quests.entry(id.to_owned()).or_default().count(key);
+    }
+
+    /// Says what went since this was last said, once.
+    fn say(&mut self) {
+        for (id, deleted) in std::mem::take(&mut self.quests) {
+            deleted.say(&id, &self.other);
+        }
+    }
+}
+
+impl Drop for SentDeleted {
+    fn drop(&mut self) {
+        self.say();
+    }
 }
 
 /// Refuses file `key` of quest `id` where `body`, what was sent of it,
@@ -13087,6 +13232,369 @@ mod tests {
             kestrel.read("attachments/map.md"),
             None,
             "and its removal did"
+        );
+    }
+
+    /// The lines this thread said, from its line `since` on, of files
+    /// deleted at another machine's word.
+    fn deletions_said(since: usize) -> Vec<String> {
+        let of_it = |line: &&String| line.contains("at the word of");
+        let said = crate::lines::said();
+        said[since..].iter().filter(of_it).cloned().collect()
+    }
+
+    /// The line an end says of `files` of the quest it deleted at
+    /// skiff's word, `under` the folders named, each quoted.
+    fn deleted_at_skiffs_word(files: &str, under: &str) -> String {
+        format!(
+            "deleted {files} of {QUEST} here, under {under}, at the word of skiff, which \
+             holds each deleted"
+        )
+    }
+
+    /// File `key` of the quest as skiff would send it to `machine`
+    /// having deleted the copy that machine holds.
+    fn sent_deleted(machine: &Machine, key: &str) -> Say {
+        let ledger = machine.places.ledgers().read(QUEST).expect("its ledger");
+        let ours = ledger.files.get(key).expect("held there").state();
+        Say::File {
+            quest: QUEST.to_owned(),
+            file: key.to_owned(),
+            state: State {
+                hash: None,
+                version: ours.version.changed_on("skiff"),
+            },
+            body: None,
+            mode: None,
+        }
+    }
+
+    /// Where `path` of the quest's scratch is on `machine`.
+    fn scratch_of(machine: &Machine, path: &str) -> PathBuf {
+        machine.places.scratch.join(QUEST).join(path)
+    }
+
+    /// Writes `text` at `path` of the quest's scratch on `machine`.
+    fn put_in_scratch(machine: &Machine, path: &str, text: &str) {
+        let path = scratch_of(machine, path);
+        fs::create_dir_all(path.parent().expect("a file has a folder")).expect("made");
+        fs::write(path, text).expect("written");
+    }
+
+    // On 6 December a disk guard on one machine took away its copies
+    // of three shared scratch folders. Its node said each file deleted,
+    // and the machine the files were written on deleted 2,560 of them
+    // at that word, with no line of it in its log.
+    #[test]
+    fn a_deletion_taken_at_another_machines_word_is_said_in_the_log() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        for name in ["map.md", "chart.md", "notes.md", "sub/deep.md"] {
+            skiff.write(&format!("attachments/{name}"), "kept\n");
+        }
+        skiff.write("JOURNEY.md", "# Journey\n");
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        assert!(
+            kestrel.read("attachments/sub/deep.md").is_some()
+                && kestrel.read("JOURNEY.md").is_some(),
+            "the record crossed"
+        );
+        let taken = deletions_said;
+        // By hand: with every file taken whole said, this leg fails.
+        // The look is where files sent as deleted are said.
+        skiff.write("attachments/notes.md", "kept\nand changed\n");
+        talk(&mut near, &mut far);
+        assert_eq!(
+            kestrel.read("attachments/notes.md").as_deref(),
+            Some("kept\nand changed\n"),
+            "a change crossed too"
+        );
+        far.look().expect("kestrel looks");
+        let before = crate::lines::said().len();
+        assert!(
+            taken(0).is_empty(),
+            "nothing was deleted yet, so nothing is said: {:?}",
+            taken(0)
+        );
+
+        let deep = "attachments/sub/deep.md";
+        for name in [
+            "attachments/map.md",
+            "attachments/chart.md",
+            deep,
+            "JOURNEY.md",
+        ] {
+            fs::remove_file(skiff.places.quests.join(QUEST).join(name)).expect("removed");
+        }
+        talk(&mut near, &mut far);
+        assert_eq!(
+            (
+                kestrel.read("attachments/map.md"),
+                kestrel.read("attachments/chart.md"),
+                kestrel.read("attachments/notes.md").is_some(),
+            ),
+            (None, None, true),
+            "what skiff holds deleted is deleted on kestrel, and nothing else"
+        );
+        // By hand: with a line said for each file, this leg fails. So
+        // it does with a file beside the README named as a folder, and
+        // with one deeper named by the folder it is in.
+        assert_eq!(
+            taken(before),
+            [deleted_at_skiffs_word(
+                "4 files",
+                r#""record", "record/attachments""#
+            )],
+            "the log says the quest, the machine whose word it was, how many and from \
+             which folders, in one line a pass, so files lost to another machine's \
+             word can be traced"
+        );
+        // A talk begun anew says the quest whole, and nothing more
+        // goes at it, so nothing more is said.
+        let before = crate::lines::said().len();
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        assert!(
+            taken(before).is_empty(),
+            "a deletion both ends hold already takes nothing away, so it is said no \
+             more: {:?}",
+            taken(before)
+        );
+    }
+
+    // A file asked for that went before it was sent comes as a file
+    // sent deleted, so a folder swept while its files cross would say
+    // a line a file. They are said together at the next look instead.
+    #[test]
+    fn files_sent_as_deleted_are_said_in_one_line_at_the_next_look() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        for name in ["map.md", "chart.md"] {
+            skiff.write(&format!("attachments/{name}"), "kept\n");
+        }
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        let before = crate::lines::said().len();
+
+        for key in ["record/attachments/chart.md", "record/attachments/map.md"] {
+            let gone = sent_deleted(&kestrel, key);
+            far.hear(gone).expect("kestrel hears");
+        }
+        assert_eq!(
+            (
+                kestrel.read("attachments/map.md"),
+                kestrel.read("attachments/chart.md"),
+            ),
+            (None, None),
+            "a file sent as deleted is deleted at that word as it comes"
+        );
+        // By hand: said as each is taken, this leg fails.
+        assert!(
+            deletions_said(before).is_empty(),
+            "and none is said as it comes: {:?}",
+            deletions_said(before)
+        );
+        far.look().expect("kestrel looks");
+        // By hand: with a file sent as deleted never said, this fails.
+        assert_eq!(
+            deletions_said(before),
+            [deleted_at_skiffs_word("2 files", r#""record/attachments""#)],
+            "the next look says both in one line, as a Holds naming them would be"
+        );
+        // By hand: with what was said kept to say again, this fails.
+        far.look().expect("kestrel looks again");
+        assert_eq!(deletions_said(before).len(), 1, "and says it once");
+    }
+
+    // A talk may end before its next look, as it does where the other
+    // end's node goes down while its folders are swept, and what went
+    // by then went all the same.
+    #[test]
+    fn files_sent_as_deleted_are_said_though_the_talk_ends_before_a_look() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("attachments/map.md", "kept\n");
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        let before = crate::lines::said().len();
+
+        let gone = sent_deleted(&kestrel, "record/attachments/map.md");
+        far.hear(gone).expect("kestrel hears");
+        assert_eq!(kestrel.read("attachments/map.md"), None, "it went");
+        // By hand: with nothing said as a talk ends, this fails.
+        drop(far);
+        assert_eq!(
+            deletions_said(before),
+            [deleted_at_skiffs_word("1 file", r#""record/attachments""#)],
+            "a talk that ends says what went since its last look"
+        );
+    }
+
+    // The files lost on 6 December were scratch folders'. A scratch
+    // file the ledger still holds may be gone from the disk, where its
+    // folder was taken away whole: the other end's word takes no such
+    // file away, so the line that traces a loss leaves it out.
+    #[test]
+    fn a_scratch_file_deleted_is_said_and_one_already_gone_here_is_not() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Shared\n");
+        for name in ["plan.md", "old.md", "older.md", "oldest.md"] {
+            put_in_scratch(&skiff, &format!("notes/{name}"), "notes\n");
+        }
+        share(&skiff, QUEST);
+        skiff.places.name_scratch(QUEST, "notes").expect("named");
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        assert!(
+            scratch_of(&kestrel, "notes/older.md").exists(),
+            "the notes cross"
+        );
+
+        let before = crate::lines::said().len();
+        fs::remove_file(scratch_of(&skiff, "notes/old.md")).expect("removed");
+        talk(&mut near, &mut far);
+        assert_eq!(
+            (
+                scratch_of(&kestrel, "notes/old.md").exists(),
+                deletions_said(before),
+            ),
+            (
+                false,
+                vec![deleted_at_skiffs_word("1 file", r#""scratch/notes""#)]
+            ),
+            "a scratch file deleted at skiff's word is said, with its folder"
+        );
+
+        // By hand: counted by what the ledger holds, this leg fails.
+        fs::remove_dir_all(scratch_of(&kestrel, "notes")).expect("taken away");
+        let before = crate::lines::said().len();
+        fs::remove_file(scratch_of(&skiff, "notes/older.md")).expect("removed");
+        talk(&mut near, &mut far);
+        let ledger = kestrel.places.ledgers().read(QUEST).expect("its ledger");
+        let held = ledger.files.get("scratch/notes/older.md");
+        assert_eq!(
+            held.and_then(|entry| entry.state().hash),
+            None,
+            "kestrel takes the deletion of a file its ledger held"
+        );
+        assert!(
+            deletions_said(before).is_empty(),
+            "but the file was gone from its disk already, so none went at skiff's \
+             word and none is said: {:?}",
+            deletions_said(before)
+        );
+        // By hand: with a file sent as deleted counted by what the
+        // ledger holds, this leg fails.
+        let gone = sent_deleted(&kestrel, "scratch/notes/oldest.md");
+        far.hear(gone).expect("kestrel hears");
+        far.look().expect("kestrel looks");
+        let ledger = kestrel.places.ledgers().read(QUEST).expect("its ledger");
+        let held = ledger.files.get("scratch/notes/oldest.md");
+        assert_eq!(
+            held.and_then(|entry| entry.state().hash),
+            None,
+            "kestrel takes the one sent as deleted too"
+        );
+        assert!(
+            deletions_said(before).is_empty(),
+            "nor is one sent as deleted that was gone already: {:?}",
+            deletions_said(before)
+        );
+    }
+
+    // The folders are the other end's words, and it may name many.
+    #[test]
+    fn a_deletion_said_names_eight_folders_and_counts_the_rest() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Shared\n");
+        let folders: Vec<String> = (0..10).map(|at| format!("run{at}")).collect();
+        for folder in &folders {
+            put_in_scratch(&skiff, &format!("{folder}/log.md"), "log\n");
+        }
+        share(&skiff, QUEST);
+        for folder in &folders {
+            skiff.places.name_scratch(QUEST, folder).expect("named");
+        }
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        assert!(
+            scratch_of(&kestrel, "run9/log.md").exists(),
+            "the runs cross"
+        );
+
+        let before = crate::lines::said().len();
+        for folder in &folders {
+            fs::remove_file(scratch_of(&skiff, &format!("{folder}/log.md"))).expect("removed");
+        }
+        talk(&mut near, &mut far);
+        let named: Vec<String> = (0..8).map(|at| format!("\"scratch/run{at}\"")).collect();
+        let under = format!("{} and 2 more", named.join(", "));
+        // By hand: with every folder named, this fails.
+        assert_eq!(
+            deletions_said(before),
+            [deleted_at_skiffs_word("10 files", &under)],
+            "eight folders are named and the rest counted, so the line stays a line"
+        );
+    }
+
+    // What went before a file that can't be deleted went all the same,
+    // so it is said all the same: the line is what traces a loss.
+    #[test]
+    fn a_deletion_taken_is_said_though_a_later_file_of_the_holds_fails() {
+        use std::os::unix::fs::PermissionsExt;
+
+        /// Lets the folder named be written again as the case ends,
+        /// however it ends, so its temporary folder can be taken away.
+        struct Unlocks(PathBuf);
+        impl Drop for Unlocks {
+            fn drop(&mut self) {
+                let _ = fs::set_permissions(&self.0, fs::Permissions::from_mode(0o755));
+            }
+        }
+
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("attachments/map.md", "kept\n");
+        skiff.write("attachments/sub/deep.md", "kept\n");
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        // Nothing leaves a folder kestrel may not write, and its file
+        // is named after the other, so it is come to after it.
+        let sub = kestrel.places.quests.join(QUEST).join("attachments/sub");
+        let _unlocks = Unlocks(sub.clone());
+        fs::set_permissions(&sub, fs::Permissions::from_mode(0o555)).expect("locked");
+        if fs::create_dir(sub.join(".probe")).is_ok() {
+            fs::remove_dir(sub.join(".probe")).expect("taken away");
+            eprintln!("skipped: a folder locked 0o555 is writable here, as it is to root");
+            return;
+        }
+        let before = crate::lines::said().len();
+        for name in ["map.md", "sub/deep.md"] {
+            let file = skiff.places.quests.join(QUEST).join("attachments");
+            fs::remove_file(file.join(name)).expect("removed");
+        }
+        talk(&mut near, &mut far);
+
+        assert_eq!(
+            (
+                kestrel.read("attachments/map.md"),
+                kestrel.read("attachments/sub/deep.md").is_some(),
+            ),
+            (None, true),
+            "one went, and the one that couldn't be deleted stays"
+        );
+        // By hand: said only where the whole Holds was taken, this fails.
+        assert_eq!(
+            deletions_said(before),
+            [deleted_at_skiffs_word("1 file", r#""record/attachments""#)],
+            "the one that went is said, though the Holds it was named in failed after it"
         );
     }
 

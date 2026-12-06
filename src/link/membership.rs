@@ -146,6 +146,13 @@ pub struct Hello {
     /// and none is asked of it.
     #[serde(default)]
     pub hyphae: bool,
+    /// Whether it answers what a room asks to be told of an outside
+    /// source its machine reads ([`Frame::Senses`](super::Frame::Senses)),
+    /// or refuses it saying why; an end older than this skips the
+    /// frame, as one it can't read, so the asker would wait on an
+    /// answer that never comes, and none is asked of it.
+    #[serde(default)]
+    pub senses: bool,
     /// Whether it says the ways its machine holds to machines like its
     /// own and keeps those it is said ([`Frame::Ways`](super::Frame::Ways));
     /// an end older than this skips the frame, as one it can't read, so
@@ -385,6 +392,7 @@ impl Membership for Realm {
             patches: true,
             takes: true,
             hyphae: true,
+            senses: true,
             ways: true,
             many: true,
         }
@@ -510,6 +518,21 @@ mod tests {
         assert_eq!(said, Some(serde_json::Value::Bool(true)));
         let older: Hello = serde_json::from_value(older).expect("an older hello is read");
         assert!(!older.takes, "{older:?}");
+    }
+
+    #[test]
+    fn an_older_hello_answers_no_senses() {
+        // Proves a hello from a build before a room's senses were asked
+        // over a link, which names no `senses`, reads as answering
+        // none, so none is asked of an end that would skip the ask.
+        let mut older =
+            serde_json::to_value(realm("work", "kestrel").hello()).expect("a hello is written");
+        let said = older
+            .as_object_mut()
+            .and_then(|fields| fields.remove("senses"));
+        assert_eq!(said, Some(serde_json::Value::Bool(true)));
+        let older: Hello = serde_json::from_value(older).expect("an older hello is read");
+        assert!(!older.senses, "{older:?}");
     }
 
     #[test]
