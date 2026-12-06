@@ -1535,7 +1535,10 @@ Singleton {
             const asked = (going?.focusing ?? []).findIndex(now);
             const alone = root.focusingAlone.findIndex(now);
             if (going) {
-                going.focusing = asked < 0 ? [] : going.focusing.slice(asked + 1);
+                // One asked with no walk running was asked before any of
+                // the walk's, so carrying it out passes none of them.
+                going.focusing = asked >= 0 ? going.focusing.slice(asked + 1)
+                    : alone >= 0 ? going.focusing : [];
                 going.unlisted = null;
                 // Back where he began, by his move or a give-back niri
                 // carried out, every focus asked before is spent: only
@@ -1566,23 +1569,76 @@ Singleton {
             }
             if (once !== null && (ended || (asked < 0 && alone < 0)))
                 root.leftWhenFocused = null;
-            // Asked before that walk's focus of a place, the end's focus
-            // landing where it would leaves niri nothing to tell for it.
-            if (ended && going && root.walksLanding(going) === "last")
-                going.waiting.landsOn.told = true;
+            // The last walk's end carried out with neither list holding it
+            // any more is spent for the landing, but where it puts the keys
+            // may still be his, as it was before there were landings.
+            if ((ended || asked >= 0 || alone >= 0) && going)
+                root.askCarriedOut(going);
             if (asked >= 0 || alone >= 0)
                 return;
             // The walk's own focus of a place, as niri tells it, is none of
             // his, and keeps what the last walk left.
             const landing = going ? root.walksLanding(going) : null;
             if (landing === "last")
-                going.waiting.landsOn.told = true;
+                root.landingTold(going, Niri.current === null ? "niri told its empty workspace"
+                    : "niri told its last column", true);
             if (landing !== null)
                 return;
             if (root.leftOwn.length > 0 && !root.focusOnOne(root.leftOwn))
                 root.leftOwn = [];
             root.followJoel(going);
         }
+        // From one empty workspace to another, niri tells no focus, so the
+        // keys stay nowhere: its landing on an empty one is told by the
+        // workspace in front alone, which changes in place and is counted
+        // by `revision`. That's counted before Niri.qml follows the keys
+        // (follow), so `current` is where they were: it's told here only
+        // where they go nowhere, and a window they go to tells it as the
+        // keys do.
+        function onRevisionChanged() {
+            const going = root.reopening;
+            const keys = Niri.focused ?? Niri.workspace()?.active_window_id ?? null;
+            if (going && keys === null
+                && root.walksLanding(going) === "last")
+                root.landingTold(going, "niri told its empty workspace", true);
+        }
+    }
+    // A focus the shell asked, carried out while a landing is waited for.
+    // Asked before the landing's own two, where it puts the keys is what
+    // those two then move from (landsOnFor), since niri carries asks out in
+    // order, and those asked before it are passed. Asked after, landing in
+    // its last column, the landing's asks were carried out before it, and
+    // every one asked before them too.
+    function askCarriedOut(going) {
+        const on = going.waiting?.landsOn ?? null;
+        if (on === null)
+            return;
+        const now = id => String(id) === String(Niri.current);
+        const before = (on.before ?? []).findIndex(now);
+        if (before >= 0) {
+            on.before = on.before.slice(before + 1);
+            on.told = root.landingAt(on) === "last";
+            on.said = on.said === true && on.told;
+        } else if (on.told !== true && root.landingAt(on) === "last") {
+            on.told = true;
+        }
+        if (on.told === true)
+            root.landingTold(going, "a focus the shell asked put the keys there", before < 0);
+    }
+    // Says once per wait how its landing ended, so the journal tells a
+    // landing that took his move from one spent before the walk's own.
+    // Told by niri carrying out its own asks, or one after them, every ask
+    // before them is `spent` too, so none of them carried out later can
+    // open it again.
+    function landingTold(going, how, spent) {
+        const on = going.waiting.landsOn;
+        on.told = true;
+        if (spent)
+            on.before = [];
+        if (on.said === true)
+            return;
+        on.said = true;
+        console.info(`sessions: ${going.waiting.id}'s place focused, ${how}`);
     }
     // Where Joel goes while a walk can't take it from its joins and its
     // settling, as one kept idle, one begun in the window the last left the
@@ -1628,34 +1684,66 @@ Singleton {
         const on = going.waiting?.landsOn ?? null;
         return on === null || on.told === true ? null : root.landingAt(on);
     }
-    // Where the focus is against landing `on`: "last" in the last column
-    // of that workspace, or with none focused on it, as it may be empty;
-    // "on" in another of its windows, as niri may tell its active one
-    // between the two asks (reopenNext); and null anywhere else. A
-    // floating window there, in no column, ends it too, since whether
-    // niri focuses past one for the last column is unread, and a landing
-    // that never ends would take his moves there for the whole wait.
+    // Where the focus is against landing `on`: "last" where niri's last
+    // column puts it on that workspace, or with none focused on it, as it
+    // may be empty; "on" in another of its windows, as niri may tell its
+    // active one between the two asks (reopenNext); and null anywhere
+    // else. With a floating window active, niri's last column is the
+    // floating one furthest right (Workspace::focus_column_last), so one
+    // with another told further right is "on". The shell holds where
+    // floating windows sit only while something draws tiles (Niri.qml's
+    // tilesWanted), so an untold place reads as furthest right for the
+    // focused one and furthest left for another: with none told, as most
+    // often, any floating window is "last", a step early where it isn't
+    // niri's furthest right, rather than one never told.
     function landingAt(on) {
         const window = Niri.current === null ? null : Niri.windows[Niri.current] ?? null;
         const space = Niri.current === null ? Niri.workspace()
             : window !== null ? Niri.workspace(window.workspace_id) : null;
-        if (!space || space.output !== on.output || space.idx !== on.workspace)
+        if (!space || space.output !== on.output || space.idx !== root.landingIdx(on))
             return null;
-        const column = one => one.layout?.pos_in_scrolling_layout?.[0] ?? null;
-        if (window === null || column(window) === null)
+        if (window === null)
             return "last";
-        return Object.values(Niri.windows).filter(one => one.workspace_id === space.id)
-            .every(one => (column(one) ?? 0) <= column(window)) ? "last" : "on";
+        const column = one => one.layout?.pos_in_scrolling_layout?.[0] ?? null;
+        const left = one => one.layout?.tile_pos_in_workspace_view?.[0] ?? null;
+        const here = Object.values(Niri.windows).filter(one => one.workspace_id === space.id);
+        const last = column(window) !== null
+            ? here.every(one => (column(one) ?? 0) <= column(window))
+            : here.filter(one => column(one) === null)
+                .every(one => (left(one) ?? -Infinity) <= (left(window) ?? Infinity));
+        return last ? "last" : "on";
+    }
+    // The number niri focuses for landing `on`: its kept one, or the
+    // screen's last where that's past it (Monitor::switch_workspace), the
+    // empty one niri keeps there. Read from the workspaces as niri tells
+    // the focus, not as it was asked, since a screen just gone may still be
+    // moving its workspaces onto this one then.
+    function landingIdx(on) {
+        const listed = Object.values(Niri.workspaces)
+            .filter(one => one.output === on.output && Number.isInteger(one.idx))
+            .map(one => one.idx);
+        return listed.length === 0 ? null : Math.min(on.workspace, Math.max(...listed));
     }
     // The landing of a place focused on workspace number `workspace` of the
-    // screen in use, told already where the keys are there, as niri then
-    // has no move to tell; null with no screen in use known.
-    function landsOnFor(workspace) {
+    // screen in use (landingIdx). It's told already where the keys are
+    // there, as niri then has no move to tell, and the focuses the shell
+    // asked and niri hasn't carried out yet are kept in the order asked,
+    // since each moves the keys before the landing's asks do
+    // (askCarriedOut): those asked with no walk running first, then the
+    // walk's, a window asked twice kept twice. The last walk's end is
+    // asked into one of those lists (reopenDone), so it's added only where
+    // neither holds it. Null with no screen in use known.
+    function landsOnFor(workspace, going) {
         const output = Niri.workspace()?.output ?? null;
         if (output === null)
             return null;
-        const on = { output, workspace, told: false };
+        const asked = root.focusingAlone.concat(going?.focusing ?? []);
+        const end = root.leftWhenFocused?.to ?? null;
+        const before = end === null || asked.some(id => String(id) === String(end)) ? asked
+            : asked.concat([end]);
+        const on = { output, workspace, before, told: false };
         on.told = root.landingAt(on) === "last";
+        on.said = on.told;
         return on;
     }
     // A session Joel asked for by itself, opened in time or late, is where
@@ -2777,7 +2865,10 @@ Singleton {
             // opensOn finds a workspace whenever the kept screen lists one.
             let landsOn = null;
             if (focuses && next.at) {
-                landsOn = root.landsOnFor(next.at.workspace);
+                landsOn = root.landsOnFor(next.at.workspace, reopening);
+                if (landsOn?.told === true)
+                    console.info(`sessions: ${next.one.id}'s place focused, `
+                        + "the keys there already");
                 Niri.act({ FocusWorkspace: { reference: { Index: next.at.workspace } } });
                 Niri.act({ FocusColumnLast: {} });
             } else if (focuses && reopening.back !== null && Niri.windows[reopening.back]) {
