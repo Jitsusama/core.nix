@@ -2953,7 +2953,7 @@ pub(super) mod tests {
     // person while the cordoned one has room.
     #[test]
     fn a_room_kept_lively_takes_a_session_only_after_each_heard_with_room() {
-        let lively = || {
+        let kept = |room: Machine| {
             let ceiling = Lively {
                 cpu: 30,
                 memory_available: None,
@@ -2962,9 +2962,11 @@ pub(super) mod tests {
                 io_full_from: Vec::new(),
                 misshapen: Vec::new(),
             };
-            kept_lively(with_free(a_room("tern", 4.6), 64, 100), ceiling)
+            kept_lively(room, ceiling)
         };
+        let roomy = || with_free(a_room("tern", 4.6), 64, 100);
         let busier = || with_free(a_room("wren", 20.0), 16, 10);
+        let lively = || kept(roomy());
         let realm = vec![machine("skiff", 86.0), lively(), busier()];
         assert_eq!(
             carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
@@ -2976,6 +2978,51 @@ pub(super) mod tests {
             carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
             Some(("s1", "wren")),
             "and so does a cordoned one, as placement orders the two"
+        );
+        // Round 000084, F19: each step of placement's order past the
+        // first, the room that goes first given the less room, so that
+        // headroom never decides it.
+        let steps = [
+            (
+                kept(busier()),
+                over(roomy()),
+                "kept lively goes before one over",
+            ),
+            (
+                over(busier()),
+                kept(over(roomy())),
+                "over goes before one over and kept lively",
+            ),
+            (
+                kept(over(busier())),
+                saturated(roomy()),
+                "over and kept lively goes before one saturated",
+            ),
+            (
+                saturated(busier()),
+                kept(saturated(roomy())),
+                "saturated goes before one saturated and kept lively",
+            ),
+        ];
+        for (first, second, said) in steps {
+            let realm = vec![machine("skiff", 86.0), second, first];
+            assert_eq!(
+                carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+                Some(("s1", "wren")),
+                "with the less room, a room {said}"
+            );
+        }
+        // Unheard, a room shows no room for work, kept lively or not, so
+        // the two rank alike and what each last said it had decides.
+        let realm = vec![
+            machine("skiff", 86.0),
+            unheard(busier()),
+            kept(unheard(roomy())),
+        ];
+        assert_eq!(
+            carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+            Some(("s1", "tern")),
+            "unheard, a room kept lively ranks with one that isn't"
         );
     }
 
@@ -2994,6 +3041,28 @@ pub(super) mod tests {
             why.ends_with(" while tern takes it though it is cordoned, so being emptied"),
             "and the reason says it is being emptied: {why}"
         );
+        // Round 000084, F16 and F21: one of the person's own that
+        // declares itself cordoned is said so too, and how a machine
+        // stands is said before its cordon, as what the reader needs
+        // first.
+        let own = vec![machine("skiff", 86.0), cordoned(machine("osprey", 20.0))];
+        let unheard = vec![
+            machine("skiff", 86.0),
+            cordoned(unheard(a_room("tern", 4.6))),
+        ];
+        for (realm, to, stands) in [
+            (own, "osprey", "is cordoned, so being emptied"),
+            (unheard, "tern", "hasn't said its room lately"),
+        ] {
+            let Choice::Carry { why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
+            else {
+                panic!("expected a carry");
+            };
+            assert!(
+                why.ends_with(&format!(" while {to} takes it though it {stands}")),
+                "the reason says how {to} stands: {why}"
+            );
+        }
     }
 
     // #619's second Mac round, F28/F17: why the room was passed over is
