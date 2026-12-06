@@ -15397,11 +15397,9 @@ impl<S: Store> Shared<S> {
         self.holdable(&machine, &folder, launched)?;
         // One carrying a zone begins in a tree cut for it, where this
         // machine declares how, within the same launcher, each run of it
-        // (WCJQSG 3f5ed791).
-        let cut_for = (
-            asked.zone.as_deref(),
-            asked.strict && asked.folder.is_none(),
-        );
+        // (WCJQSG 3f5ed791). A strict one at home for want of a folder,
+        // naming none or one that isn't here, has nowhere else to begin.
+        let cut_for = (asked.zone.as_deref(), asked.strict && folder == home);
         let within = cut::within_as_declared(declared.as_ref(), cut_for, (within, launched));
         // A sprout's folder was judged within its asker's tree, which the
         // asker writes, so the holder enters it only as it was judged.

@@ -12,10 +12,11 @@
 //! the command begins in the zone's folder within it. A cut that fails
 //! says why and leaves the command to begin where it would have, since a
 //! session in the wrong folder can still cut a tree, where one that never
-//! began can't. A start held strict that names no folder is the one
-//! that doesn't: it would have begun where its launcher did, the
-//! sessions' home, which is no place of its work, so its command isn't
-//! run at all (KP0L6A 855a6a07).
+//! began can't. A start held strict that is at home for want of a
+//! folder, naming none or one that isn't there, is the one that
+//! doesn't: it would have begun where its launcher did, the sessions'
+//! home, which is no place of its work, so its command isn't run at
+//! all (KP0L6A 855a6a07), at its first run or at one after a park.
 
 use std::path::{Component, Path};
 use std::time::Duration;
@@ -85,9 +86,9 @@ const CUTS_OR_ENDS: &str = cuts_or!(
 /// a start `launched` within this machine's launcher cuts one, so the cut
 /// runs in the fence that launcher keeps; any other, one pi fences
 /// itself among them, runs its first words in none. One with `nowhere`
-/// else to begin, held strict and naming no folder, runs no command
-/// where no tree is cut ([`CUTS_OR_ENDS`]); any other begins where it
-/// would have.
+/// else to begin, held strict and at home for want of a folder, runs no
+/// command where no tree is cut ([`CUTS_OR_ENDS`]), at any run of it;
+/// any other begins where it would have.
 pub(super) fn within_as_declared(
     declared: Option<&Declared>,
     (zone, nowhere): (Option<&Path>, bool),
