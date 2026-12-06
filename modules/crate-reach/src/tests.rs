@@ -21,7 +21,7 @@ impl Drop for Tree {
 /// case run under one would commit there, not in its own tree.
 fn git(top: &Path, words: &[&str]) {
     let mut git = Command::new("git");
-    for named in UNHEEDED {
+    for named in UNHEEDED.split(' ') {
         git.env_remove(named);
     }
     let ran = git
@@ -262,7 +262,8 @@ fn the_search_heeds_no_name_git_says_is_a_repositorys() {
     let names = String::from_utf8_lossy(&said.stdout);
     let heeded: Vec<&str> = names
         .lines()
-        .filter(|name| !UNHEEDED.contains(name) && *name != "GIT_NO_REPLACE_OBJECTS")
+        .filter(|name| UNHEEDED.split(' ').all(|unheeded| unheeded != *name))
+        .filter(|name| *name != "GIT_NO_REPLACE_OBJECTS")
         .collect();
     assert!(
         names.contains("GIT_DIR") && heeded.is_empty(),

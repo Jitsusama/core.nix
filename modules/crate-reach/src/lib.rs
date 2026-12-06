@@ -78,25 +78,12 @@ const SHAPED: [&str; 9] = [
 /// a worktree too, and with one of a pair gone the other names a
 /// repository nobody set. And the two ways of reading pathspecs
 /// under which the one given here matches other files: the search
-/// says its own pathspec's magic, which outranks the rest.
-const UNHEEDED: [&str; 16] = [
-    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
-    "GIT_COMMON_DIR",
-    "GIT_CONFIG",
-    "GIT_CONFIG_COUNT",
-    "GIT_CONFIG_PARAMETERS",
-    "GIT_DIR",
-    "GIT_GRAFT_FILE",
-    "GIT_IMPLICIT_WORK_TREE",
-    "GIT_INDEX_FILE",
-    "GIT_OBJECT_DIRECTORY",
-    "GIT_PREFIX",
-    "GIT_REPLACE_REF_BASE",
-    "GIT_SHALLOW_FILE",
-    "GIT_WORK_TREE",
-    "GIT_ICASE_PATHSPECS",
-    "GIT_LITERAL_PATHSPECS",
-];
+/// says its own pathspec's magic, which outranks the rest. They
+/// are words of one line, a space between each.
+const UNHEEDED: &str = "GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR GIT_CONFIG \
+    GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS GIT_DIR GIT_GRAFT_FILE GIT_IMPLICIT_WORK_TREE \
+    GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_PREFIX GIT_REPLACE_REF_BASE GIT_SHALLOW_FILE \
+    GIT_WORK_TREE GIT_ICASE_PATHSPECS GIT_LITERAL_PATHSPECS";
 
 /// What the search is told whatever its asker's environment says:
 /// to read no object in another's place, as a replace ref has it
@@ -110,7 +97,7 @@ const MANIFESTS: &str = ":(top,glob)**/Cargo.toml";
 
 /// `git` as `searched` asks it, of the folder `within` at `commit`.
 fn asking(mut git: Command, within: &Path, commit: &str) -> Command {
-    for named in UNHEEDED {
+    for named in UNHEEDED.split(' ') {
         git.env_remove(named);
     }
     git.envs(TOLD)
