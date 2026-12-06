@@ -3,6 +3,10 @@
 //! root though it was told them from where it stood, and the rest as
 //! its own environment places them: what a process standing elsewhere,
 //! in another login's environment, asks it for.
+//!
+//! Long because each test starts a node of its own, or stands
+//! something in where one serves, and runs a link's end or the word
+//! that holds a machine off against it.
 
 use std::ffi::OsStr;
 use std::fs;
@@ -766,4 +770,56 @@ fn the_word_says_when_its_node_reads_holds_elsewhere() {
         more.contains(read) && more.contains("stands"),
         "it doesn't say a hold its node reads stands: {said}"
     );
+}
+
+// A node's answer is read only where each folder it says is whole
+// from the root, and `holds` joined those folders with no test that
+// asked it of that one: a hand mutant that let through a `holds` not
+// whole from the root passed every test (the owner's condition on
+// this word's go, 6 December 2026).
+#[test]
+fn a_node_whose_holds_isnt_whole_from_the_root_isnt_read() {
+    let folders = |state: &Path, holds: &Path| {
+        json!({"Ok": {"Keeps": {
+            "steers": "/st", "waiting": "/w", "parked": "/p",
+            "held": "/h", "mesh": "/m", "state": state, "holds": holds,
+        }}})
+        .to_string()
+    };
+    for whole in [true, false] {
+        let home = tempfile::tempdir().expect("a home");
+        let home = home.path();
+        runtime_in(home);
+        let state = home.join("told");
+        let holds = if whole {
+            state.join("held-off")
+        } else {
+            PathBuf::from("held-off")
+        };
+        let asked = stood_in(home, Some(folders(&state, &holds)));
+
+        let (held, said) = held_off(home, &["osprey", "--minutes", "10"]);
+        assert!(asked.try_recv().is_ok(), "its node wasn't asked: {said}");
+        let kept = state.join("held-off").join("osprey").is_file();
+        if whole {
+            assert!(
+                held && kept,
+                "a node that says its holds whole isn't read: {said}"
+            );
+            assert_eq!(
+                said.lines().count(),
+                1,
+                "it says more than the hold: {said}"
+            );
+        } else {
+            assert!(
+                !held && !kept,
+                "a machine is held off by a node whose holds isn't whole from the root: {said}"
+            );
+            assert!(
+                said.contains("isn't whole from the root, held-off"),
+                "it doesn't say which folder its node said in part: {said}"
+            );
+        }
+    }
 }
