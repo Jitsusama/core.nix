@@ -303,34 +303,8 @@ fn only_a_room_passes_a_build_on_and_only_one_of_mycelium() {
     );
 }
 
-// KP0L6A 026da270, 6 December 2026: one room's take of a build went
-// on to every room in its reach, a room a minute, whoever asked it
-// and whatever they meant by it, seats that had said no to a restart
-// among them. Nothing a take says asks for that, so a proof passes
-// its build to no room.
 #[tokio::test]
-async fn a_build_proved_is_passed_to_no_room_where_its_take_asked_for_no_passing() {
-    let (tern, _, path) = restarted_on("jjj-mycelium");
-    let Started::Proving(was) = started::started(&tern.given) else {
-        panic!("its first start proves it");
-    };
-    let taken = started::settle(&tern.given, &was, async { Ok(()) }).await;
-    assert_eq!(taken.ended, "took", "the build stands");
-    assert_eq!(
-        told(&tern.given).await,
-        None,
-        "its node is told of no proof, so it asks no room"
-    );
-    assert_eq!(
-        said_of_passing(),
-        [format!(
-            "take passed on no further: mycelium at {}, which this node proved: its take \
-             asked for no passing, and a build goes onward only where its take asks",
-            path.display()
-        )],
-        "and its log says once that the build stays, and why"
-    );
-
+async fn a_build_that_stands_unproved_is_told_to_its_node_as_none() {
     let (tern, _, _) = restarted_on("kkk-mycelium");
     let Started::Proving(was) = started::started(&tern.given) else {
         panic!("its first start proves it");
@@ -362,8 +336,8 @@ async fn a_build_proved_is_passed_to_no_room_where_its_take_asked_for_no_passing
         "a build that stands unproved is told as none"
     );
     assert_eq!(
-        said_of_passing().len(),
-        1,
+        said_of_passing(),
+        [String::new(); 0],
         "and a build that proved nothing says nothing of a passing"
     );
 }
@@ -419,6 +393,35 @@ fn a_mark_that_cant_be_read_for_what_it_is_holds_too() {
         file.join("mycelium.alone").display()
     );
     assert!(held.starts_with(&opens), "it says why: {held}");
+}
+
+// KP0L6A 026da270, 6 December 2026: one room's take of a build went
+// on to every room in its reach, a room a minute, whoever asked it
+// and whatever they meant by it, seats that had said no to a restart
+// among them. Nothing a take says asks for that, so a proof passes
+// its build to no room.
+#[tokio::test]
+async fn a_build_proved_is_passed_to_no_room_where_its_take_asked_for_no_passing() {
+    let (tern, _, path) = restarted_on("jjj-mycelium");
+    let Started::Proving(was) = started::started(&tern.given) else {
+        panic!("its first start proves it");
+    };
+    let taken = started::settle(&tern.given, &was, async { Ok(()) }).await;
+    assert_eq!(taken.ended, "took", "the build stands");
+    assert_eq!(
+        told(&tern.given).await,
+        None,
+        "its node is told of no proof, so it asks no room"
+    );
+    assert_eq!(
+        said_of_passing(),
+        [format!(
+            "take passed on no further: mycelium at {}, which this node proved: its take \
+             asked for no passing, and a build goes onward only where its take asks",
+            path.display()
+        )],
+        "and its log says once that the build stays, and why"
+    );
 }
 
 /// The next room asked, within [`PATIENCE`].
