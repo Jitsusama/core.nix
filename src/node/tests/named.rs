@@ -38,24 +38,12 @@ fn own() -> Option<i32> {
     i32::try_from(std::process::id()).ok()
 }
 
-/// Skiff's node under `dir` where a person works, sharing a store
-/// that holds [`QUEST`], as it answers its own process asking as this
-/// account: the end of a link it dialled.
-fn skiff(dir: &Path) -> Shared<Memory> {
-    let kernel = Processes::Folder(dir.join("proc"));
-    let mut shared = holding_skiff(dir, Memory::default(), Some(sharing(dir)), kernel);
-    shared.client = own();
-    shared.client_user = Some(rustix::process::geteuid().as_raw());
-    shared
-}
-
-/// Skiff as a room under `dir`, where no person works and sessions
-/// run as an account of their own, sharing the same store, as it
-/// answers process 31 of this account: the end of a link another
-/// machine dialled, which SSH started. Process 50 there is a session's,
+/// The kernel's folder of processes under `dir`, as a test stands in
+/// for it: process 31 is the end of a link another machine dialled,
+/// which SSH started and nothing marks; process 50 is a session's,
 /// forked from the pi that fenced it and barred from gaining
 /// privileges still.
-fn a_room(dir: &Path) -> Shared<Memory> {
+fn processes(dir: &Path) -> PathBuf {
     let procs = dir.join("proc");
     for (pid, status) in [
         (30, "Name:\tsshd\nPPid:\t1\n"),
@@ -70,7 +58,26 @@ fn a_room(dir: &Path) -> Shared<Memory> {
         let stat = format!("{pid} (x) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 {pid}0 0\n");
         fs::write(process.join("stat"), stat).expect("its stat is written");
     }
-    let kernel = Processes::Folder(procs).unattended();
+    procs
+}
+
+/// Skiff's node under `dir` where a person works, sharing a store
+/// that holds [`QUEST`], as it answers its own process asking as this
+/// account: the end of a link it dialled.
+fn skiff(dir: &Path) -> Shared<Memory> {
+    let kernel = Processes::Folder(processes(dir));
+    let mut shared = holding_skiff(dir, Memory::default(), Some(sharing(dir)), kernel);
+    shared.client = own();
+    shared.client_user = Some(rustix::process::geteuid().as_raw());
+    shared
+}
+
+/// Skiff as a room under `dir`, where no person works and sessions
+/// run as an account of their own, sharing the same store, as it
+/// answers process 31 of this account ([`processes`]): the end of a
+/// link another machine dialled.
+fn a_room(dir: &Path) -> Shared<Memory> {
+    let kernel = Processes::Folder(processes(dir)).unattended();
     let mut room = holding_skiff(dir, Memory::default(), Some(sharing(dir)), kernel);
     room.starts_apart = true;
     room.client = Some(31);
@@ -81,7 +88,7 @@ fn a_room(dir: &Path) -> Shared<Memory> {
 
 /// What `shared` answers the line `said`, as its socket reads one.
 async fn heard(shared: &Shared<Memory>, said: Value) -> Answer {
-    let request = serde_json::from_value::<Request>(said);
+    let request = serde_json::from_str::<Request>(&said.to_string());
     answered(shared, request.map_err(|error| error.to_string())).await
 }
 
@@ -208,8 +215,8 @@ fn a_nodes_log_names_the_machine_and_session_a_links_end_says_asked() {
 // KP0L6A's term (3a8e57f3): a seat's own say is never written as a
 // link's end's word. Where a person works the sessions run as the
 // node's own account and can open its socket, so the account alone
-// tells nothing: the asker must be the node's own process, or one
-// judged the person's.
+// tells nothing, and nor does what the kernel tells of a process,
+// which a session may shed: the asker must be the node's own process.
 #[test]
 fn only_a_links_end_is_written_of_as_one_where_a_person_works() {
     reading_on_one().block_on(async {
@@ -222,20 +229,24 @@ fn only_a_links_end_is_written_of_as_one_where_a_person_works() {
         let other = "it is no process of this node's account";
         let person = "a person works here, where only this node's own process is believed";
         // A process of another account, one of none the kernel names,
-        // and one of this account that isn't the node's own, as a
-        // session's is and the end SSH started: nothing the kernel
-        // tells of it is weighed there, since a session may shed it.
+        // and one of this account that isn't the node's own: the end
+        // SSH started, which the kernel tells whole and nothing marks,
+        // as a session that shed its marks would be told. Each asks
+        // twice, and the log says why once.
+        shared.client_started = Some(310);
         for (client, uid, why) in [
             (shared.client, Some(own + 1), other),
             (shared.client, None, other),
             (Some(31), Some(own), person),
         ] {
             (shared.client, shared.client_user) = (client, uid);
-            assert_eq!(
-                asked(&shared, None, TERNS).await,
-                answer,
-                "an asker that is no link's end is answered alike: {client:?} {uid:?}"
-            );
+            for _again in 0..2 {
+                assert_eq!(
+                    asked(&shared, None, TERNS).await,
+                    answer,
+                    "an asker that is no link's end is answered alike: {client:?} {uid:?}"
+                );
+            }
             unnamed.push(line(&shared, ""));
             why_not.push(left(&shared, why));
         }
@@ -369,12 +380,12 @@ fn a_machine_has_thirty_lines_a_minute_that_name_who_its_end_says_asked() {
         assert_eq!(self::told().await.last(), Some(&ospreys));
         // Tern's isn't while its minute lasts, and is once it is over.
         tokio::time::pause();
-        tokio::time::advance(Duration::from_secs(50)).await;
+        tokio::time::advance(Duration::from_secs(40)).await;
         tokio::time::resume();
         asked(&shared, None, Some(("tern", "lane 30"))).await;
-        assert_eq!(self::told().await.len(), 34, "fifty seconds on");
+        assert_eq!(self::told().await.len(), 34, "forty seconds on");
         tokio::time::pause();
-        tokio::time::advance(Duration::from_secs(11)).await;
+        tokio::time::advance(Duration::from_secs(21)).await;
         tokio::time::resume();
         asked(&shared, None, Some(("tern", "lane 30"))).await;
         let terns = line(&shared, &format!(", for \"lane 30\" of \"tern\" {WORD}"));
