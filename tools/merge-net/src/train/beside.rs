@@ -20,6 +20,9 @@
 //! A head judged apart here that the landing then judges otherwise
 //! costs the train a run again, as any merge beside it did before the
 //! right of way, and breaks nothing: the landing's judging stands.
+//! What git can't read, a crate's manifest or a file's words, is not
+//! apart: the same judge is the landing's last word on a merge it
+//! keeps (`moved_apart`), where nothing stands behind it.
 //!
 //! A change merges so only where the train says one may: by a mark of
 //! its own, written as its clear run begins and naming that run. A
@@ -38,11 +41,19 @@
 //! train's own gives main a tree no run saw, which the train reverts
 //! (`landing::through`): the landing takes the mark away before its
 //! first look at main, which needs no room on a full disk, and the
-//! run's end does too. A change told it may merge that merges only
-//! once the landing began isn't held by that, as one told so before
-//! the run began never was. And where a rider's head can't be had to
+//! run's end does too. And where a rider's head can't be had to
 //! judge.
+//!
+//! A change told it may merge that merges only once the landing began
+//! isn't held by that, as one told so before the run began never
+//! was, and may land between the train's own merges. The landing
+//! judges it then as it was judged here (`moved_apart`): apart from
+//! every rider of the run, and each file it wrote still as it left
+//! it, the train's merges stand around it, and else they are reverted
+//! as they were.
 
+use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -197,17 +208,72 @@ impl<'a> Change<'a> {
     }
 }
 
+/// A change and the crates at its head, read once for every change
+/// it is judged against.
+struct Judged<'a> {
+    change: Change<'a>,
+    crates: Crates,
+}
+
+impl<'a> Judged<'a> {
+    /// What `head` changes from where it branched from `main`, in the
+    /// checkout `repo`, and the crates there; why not, where git
+    /// couldn't say either.
+    fn of(repo: &Path, main: &str, head: &'a str) -> Result<Self, String> {
+        Ok(Self {
+            change: Change::of(repo, main, head)?,
+            crates: Crates::read(repo, head)?,
+        })
+    }
+}
+
+/// What `file`, named from the checkout's top, holds at `at` in the
+/// checkout `repo`: nothing where it is no file there, as one its
+/// change took away, and why not where git couldn't say. `ready`
+/// asks in whatever folder it was asked from, and `ls-tree` lists
+/// from the folder it is asked in unless told the whole tree: from
+/// one below the top every file was listed as none, and named
+/// nothing (`ready/built.rs` met the same).
+fn words(repo: &Path, at: &str, file: &str) -> Result<String, String> {
+    let listed = crate::git_at(repo, &["ls-tree", "--full-tree", at, "--", file])?;
+    if !listed
+        .split('\t')
+        .next()
+        .is_some_and(|kind| kind.contains(" blob "))
+    {
+        return Ok(String::new());
+    }
+    crate::git_at(repo, &["show", &format!("{at}:{file}")])
+}
+
 /// The files `ours` shares with `theirs`, a rider's change, in the
 /// checkout `repo`, as the landing would judge a main moved by ours
-/// beside a candidate holding theirs (`earlier::judged_among`), `crates`
-/// being those at our head: none where the two stand apart.
-fn shared(repo: &Path, crates: &Crates, ours: &Change, theirs: &Change) -> Vec<String> {
+/// beside a candidate holding theirs (`earlier::judged_among`): none
+/// where the two stand apart, and why they couldn't be judged where
+/// git couldn't read a file's words.
+fn shared(repo: &Path, ours: &Judged, theirs: &Judged) -> Result<Vec<String>, String> {
+    let (ours, our_crates) = (&ours.change, &ours.crates);
+    let (theirs, their_crates) = (&theirs.change, &theirs.crates);
+    // What git couldn't read, which is no word that it names nothing.
+    let unread = RefCell::new(None);
     let text = |at: &str, file: &str| {
-        crate::git_at(repo, &["show", &format!("{at}:{file}")]).unwrap_or_default()
+        words(repo, at, file).unwrap_or_else(|why| {
+            unread.borrow_mut().get_or_insert(why);
+            String::new()
+        })
+    };
+    // A file's words are read for the paths the other side took away,
+    // so where it took none away they aren't read at all.
+    let read = |gone: &[String], at: &str, file: &str| {
+        if gone.is_empty() {
+            String::new()
+        } else {
+            text(at, file)
+        }
     };
     let (our_text, their_text) = (
-        |file: &str| text(ours.head, file),
-        |file: &str| text(theirs.head, file),
+        |file: &str| read(&theirs.gone, ours.head, file),
+        |file: &str| read(&ours.gone, theirs.head, file),
     );
     let us = Side {
         changed: &ours.files,
@@ -220,14 +286,17 @@ fn shared(repo: &Path, crates: &Crates, ours: &Change, theirs: &Change) -> Vec<S
         text: &their_text,
     };
     let mut shared = ready::shared(&them, &us);
+    if let Some(why) = unread.into_inner() {
+        return Err(why);
+    }
     // A crate one side added is in that side's manifests alone.
-    for crates in [crates, &Crates::at(repo, theirs.head)] {
+    for crates in [our_crates, their_crates] {
         shared.extend(crates.beside(&theirs.files, &ours.files));
     }
     shared.extend(quarantine_list::judged_anew(&theirs.files, &ours.files).cloned());
     shared.sort();
     shared.dedup();
-    shared
+    Ok(shared)
 }
 
 /// Whether the change at `head` stands apart from each of `riders`,
@@ -257,11 +326,10 @@ fn apart(repo: &Path, main: &str, head: &str, riders: &[String]) -> Result<(), S
             )
         })?;
     }
-    let ours = Change::of(repo, main, head)?;
-    let crates = Crates::at(repo, head);
+    let ours = Judged::of(repo, main, head)?;
     for rider in riders {
-        let theirs = Change::of(repo, main, rider)?;
-        let shared = shared(repo, &crates, &ours, &theirs);
+        let theirs = Judged::of(repo, main, rider)?;
+        let shared = shared(repo, &ours, &theirs)?;
         if let Some(file) = shared.first() {
             let more = match shared.len() - 1 {
                 0 => String::new(),
@@ -275,6 +343,95 @@ fn apart(repo: &Path, main: &str, head: &str, riders: &[String]) -> Result<(), S
         }
     }
     Ok(())
+}
+
+/// Whether what moved main between the train's own merges, `made`,
+/// its last last, stands apart from each of `riders`, the heads of
+/// its run, judged in the checkout `repo`, which holds main as it
+/// stands: what moved it, for the train to say, or why its merges
+/// don't stand. `base` is the main the candidate was cut on, and
+/// `tested` the commit whose tree the train tested. A last merge that
+/// differs from that tree in a file no such change wrote, or that
+/// holds a file otherwise than the last such change to write it left
+/// it, is somebody else's doing, which nothing here excuses: no rider
+/// may have touched a file such a change wrote, so each stands as it
+/// was left. What git can't read is not apart. Every rider is judged,
+/// one GitHub refused and those behind it too, though main holds
+/// none of them: the run spoke for the riders together, and the
+/// stricter list is the one no later change can narrow by mistake.
+pub(super) fn moved_apart(
+    repo: &Path,
+    (base, tested): (&str, &str),
+    made: &[&str],
+    riders: &[&str],
+) -> Result<String, String> {
+    let last = made.last().ok_or("the train made no merge")?;
+    let since = format!("{base}..{last}");
+    let line = crate::git_at(repo, &["rev-list", "--first-parent", &since])?;
+    let mut moved = Vec::new();
+    // Each read against its first parent: GitHub lands a change as a
+    // merge, whose files all came through its second.
+    for commit in line.lines().filter(|commit| !made.contains(commit)) {
+        let before = format!("{commit}^");
+        let change = Change {
+            head: commit,
+            files: crate::touched_in(repo, &before, commit)?,
+            gone: ready::gone_in(repo, &before, commit)?,
+        };
+        let crates = Crates::read(repo, commit)?;
+        moved.push(Judged { change, crates });
+    }
+    if moved.is_empty() {
+        return Err("nothing but the train's own merges moved main".to_owned());
+    }
+    // The files that differ, by the last change between the merges to
+    // write each: the line is listed newest first.
+    let mut left: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    let differs = crate::touched_in(repo, tested, last)?;
+    for file in &differs {
+        let Some(wrote) = moved.iter().find(|moved| moved.change.files.contains(file)) else {
+            return Err(format!(
+                "its last merge differs from the tree it tested in {}, which nothing else \
+                 that moved main changed",
+                super::manager::said_on(file)
+            ));
+        };
+        left.entry(wrote.change.head).or_default().push(file);
+    }
+    for (wrote, files) in left {
+        let mut otherwise = vec!["--literal-pathspecs", "diff", "--name-only", "--no-renames"];
+        otherwise.extend([wrote, last, "--"]);
+        otherwise.extend(files);
+        if let Some(file) = crate::git_at(repo, &otherwise)?.lines().next() {
+            return Err(format!(
+                "its last merge holds {} otherwise than {}, the last change between its \
+                 merges to write it, left it",
+                super::manager::said_on(file),
+                short(wrote)
+            ));
+        }
+    }
+    let riders = riders
+        .iter()
+        .map(|rider| Judged::of(repo, base, rider))
+        .collect::<Result<Vec<_>, _>>()?;
+    for ours in &moved {
+        for theirs in &riders {
+            if let Some(file) = shared(repo, ours, theirs)?.first() {
+                return Err(format!(
+                    "{}, merged between the train's own merges, shares {} with the rider {}",
+                    short(ours.change.head),
+                    super::manager::said_on(file),
+                    short(theirs.change.head)
+                ));
+            }
+        }
+    }
+    let moved: Vec<&str> = moved.iter().map(|moved| short(moved.change.head)).collect();
+    Ok(format!(
+        "{} moved main between the train's own merges and shares nothing with any rider",
+        moved.join(", ")
+    ))
 }
 
 #[cfg(test)]
