@@ -1,0 +1,9 @@
+{
+  "units": [[["channels"], "id"], [["channels"], "id", "stamp"], [["mentions"], "id"]],
+  "fields": {
+    "latest": "stamp",
+    "replies": "count",
+    "waiting": "count",
+    "where": "id"
+  }
+}

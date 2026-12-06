@@ -24,7 +24,12 @@
   that it knows no channel by a name not yet held; and reads for the cells that sense Slack
   only the units a stand-in mycelium says they want, handing it a channel's newest stamp, a
   thread's with its count of replies and what waits on Joel with where, asking Slack nothing
-  while nothing is wanted, with no word of a message planted in the stand-in Slack, of who
-  said it or of its channel's name in any file the daemon or its mycelium wrote, the journal
-  among them
+  while nothing is wanted; reads a direct message, one person's or a group's and however its
+  id is lettered, for no cell, what sort a conversation is being Slack's to say, and tells of
+  one that waits only that one more does; keeps reading Joel's own unreads through a wait
+  Slack asks for while reading for cells; reads nothing for cells with a sign-in of another
+  workspace than the machine names; says its receptor failing while nothing a cell wants was
+  read or taken; takes every unit and hands on every field as the machine's table says them;
+  with no word of a message planted in the stand-in Slack, of who said it or of its channel's
+  name in any file the daemon or its mycelium wrote, the journal among them
 ''

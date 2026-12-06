@@ -262,6 +262,93 @@ fn a_receptor_of_counts_alone_says_how_it_stands_and_names_no_change() {
 }
 
 #[test]
+fn how_reading_for_cells_went_is_how_the_receptor_stands() {
+    let quiet = said(Asked::Ok, Vec::new());
+    let waiting = said(
+        Asked::Ok,
+        vec![message("1.000100", NOW - 60_000, REVIEW_ASKED)],
+    );
+    let receptor = receptor("/bin/mycelium");
+    let state = |round: &Said, cells: Went| {
+        words(&receptor.arguments_after(round, NOW, 7, cells))[6].to_owned()
+    };
+    assert_eq!(
+        (state(&quiet, Went::Idle), state(&waiting, Went::Idle)),
+        ("quiet".to_owned(), "reading".to_owned()),
+        "with nothing read for cells it stands as what waits on Joel does"
+    );
+    assert_eq!(
+        state(&quiet, Went::Read),
+        "reading",
+        "a daemon reading a cell's unit reads, though nothing waits on Joel"
+    );
+    assert_eq!(
+        (state(&quiet, Went::Failed), state(&waiting, Went::Failed)),
+        ("failing".to_owned(), "failing".to_owned()),
+        "one that read nothing it was asked to is failing, whatever waits on him"
+    );
+    let signed_out = said(Asked::SignedOut, Vec::new());
+    assert_eq!(
+        state(&signed_out, Went::Read),
+        "failing",
+        "and Slack unread is failing however the cells' round is said to have gone"
+    );
+    let named = receptor.arguments_after(&waiting, NOW, 7, Went::Failed);
+    let named = words(&named);
+    assert_eq!(
+        (&named[7..17], &named[named.len() - 2..]),
+        (&ONE_COUNTED[7..], &["--item", "acme/world#2533597"][..]),
+        "the counts and the changes are still those of what waits on him, which the \
+         round did read: {named:?}"
+    );
+}
+
+#[test]
+fn hosts_or_owners_declared_and_unusable_are_known_where_only_counts_are_said() {
+    let declared = |hosts: Option<&str>, owners: Option<&str>, senses: bool| {
+        Receptor::declared(
+            Some("/bin/mycelium".into()),
+            Some("work".into()),
+            hosts.map(Into::into),
+            owners.map(Into::into),
+            senses,
+        )
+    };
+    let whole = declared(Some("code.example"), Some(DECLARED), true).expect("declared whole");
+    assert!(!whole.amiss(), "hosts and owners whole name changes");
+    let plain = declared(None, None, true).expect("a receptor of counts alone");
+    assert!(
+        !plain.amiss(),
+        "a machine that declares neither meant no change to be named"
+    );
+    for (hosts, owners) in [
+        (Some("forge"), Some(DECLARED)),
+        (Some("code.example"), Some("personal=jsama")),
+        (Some("code.example"), None),
+        (None, Some(DECLARED)),
+    ] {
+        let counting = declared(hosts, owners, true).expect("a receptor of counts alone");
+        assert!(
+            counting.amiss(),
+            "hosts {hosts:?} and owners {owners:?} were meant to name changes and can't"
+        );
+        let round = said(
+            Asked::Ok,
+            vec![message("1.000100", NOW - 60_000, REVIEW_ASKED)],
+        );
+        assert_eq!(
+            words(&counting.arguments(&round, NOW, 7)),
+            ONE_COUNTED,
+            "and it says its counts all the same, naming nothing"
+        );
+        assert!(
+            declared(hosts, owners, false).is_none(),
+            "where nothing is read for cells, no receptor is said, as before"
+        );
+    }
+}
+
+#[test]
 fn a_message_done_counts_nowhere_and_names_nothing() {
     let mut done = message("1.000100", NOW, REVIEW_ASKED);
     done.done = Some(Done {

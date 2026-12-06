@@ -1,13 +1,19 @@
 //! slack-unreads reading Slack for the cells that sense it: what the
 //! node's cells want is asked of a stand-in mycelium, read from the
 //! stand-in Slack and handed back as stamps, counts and ids; a direct
-//! message and what waits on somebody else are read for nobody; Slack
-//! is asked of six units a round at most and of none once it stops a
+//! message, one person's or a group's and however its id is lettered,
+//! and what waits on somebody else are read for nobody; a sign-in of
+//! another workspace than the machine names reads nothing; Slack is
+//! asked of six units a round at most and of none once it stops a
 //! round, while no cell wants anything or while it refuses the sign-in;
-//! a node that won't answer is said once; a daemon that only senses
-//! still says Slack's receptor; and no word of a planted message, its
-//! author or its channel shows in anything the daemon writes or says to
-//! mycelium or its journal.
+//! a wait Slack asks for while reading for cells leaves Joel's unreads
+//! read; a node that won't answer is said once; the receptor says
+//! itself failing whenever nothing a cell wants was read or taken; and
+//! no word of a planted message, its author or its channel shows in
+//! anything the daemon writes or says to mycelium or its journal. What
+//! keeps Slack from being read for cells has its cases in failing.rs.
+
+mod failing;
 
 use std::collections::BTreeSet;
 use std::fs::File;
@@ -15,7 +21,10 @@ use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use super::{Heard, Running, StandIn, credentials, forget, listed, socket, unreads_command, until};
+use super::{
+    Heard, Running, StandIn, asked as asked_of_the_socket, credentials, forget, listed, socket,
+    unreads_command, until,
+};
 
 /// The words planted in Slack: a message's, its link's label, a
 /// thread's, a person's name and a channel's. None is a word of the
@@ -35,8 +44,12 @@ const PLANTED: [&str; 9] = [
 /// Slack holding the planted message: a direct message from Peregrine
 /// Saltmarsh, unread, linking a change under a label of its own; a
 /// channel named for a ledger room, read, with a thread of four
-/// replies; and a channel the person reads nothing of, whose newest
-/// message says the same words.
+/// replies, whose history Slack fails to give; a group's direct
+/// message it lists, `G1`, and one it doesn't, `C7`, lettered as a
+/// channel is; and two channels it lists nowhere, `C3`, whose newest
+/// message says the same words, and `C9`, whose history it refuses.
+/// Every conversation's history says the planted words, a direct
+/// message's too, so one read for a cell would show.
 fn planted(line: &str) -> String {
     let message = concat!(
         r#"{"ts": "1796497200.000200", "user": "U7", "text": "marmalade quokka "#,
@@ -46,7 +59,9 @@ fn planted(line: &str) -> String {
         concat!(
             r#"{"ok": true, "ims": [{"id": "D1", "has_unreads": true, "mention_count": 1,"#,
             r#""latest": "1796497200.000200", "last_read": "1796400000.000100"}],"#,
-            r#""mpims": [], "channels": [{"id": "C2", "has_unreads": false,"#,
+            r#""mpims": [{"id": "G1", "has_unreads": false, "mention_count": 0,"#,
+            r#""last_read": "1796400000.000100"}],"#,
+            r#""channels": [{"id": "C2", "has_unreads": false,"#,
             r#""mention_count": 0, "last_read": "1796490000.000100"}],"#,
             r#""threads": {"has_unreads": false, "mention_count": 0}}"#
         )
@@ -55,11 +70,30 @@ fn planted(line: &str) -> String {
         r#"{"ok": true, "channel": {"id": "D1", "is_im": true, "user": "U7"}}"#.into()
     } else if line.contains("conversations.info?channel=C2") {
         r#"{"ok": true, "channel": {"id": "C2", "is_channel": true, "name": "ledger-room"}}"#.into()
+    } else if line.contains("conversations.info?channel=G1") {
+        concat!(
+            r#"{"ok": true, "channel": {"id": "G1", "is_mpim": true, "is_group": true,"#,
+            r#""name": "mpdm-peregrine--thistle-1"}}"#
+        )
+        .into()
+    } else if line.contains("conversations.info?channel=C7") {
+        concat!(
+            r#"{"ok": true, "channel": {"id": "C7", "is_mpim": true, "is_channel": true,"#,
+            r#""name": "mpdm-wombat--lantern-1"}}"#
+        )
+        .into()
+    } else if line.contains("conversations.info?channel=C3") {
+        r#"{"ok": true, "channel": {"id": "C3", "is_channel": true, "name": "saltmarsh"}}"#.into()
+    } else if line.contains("conversations.info?channel=C9") {
+        r#"{"ok": true, "channel": {"id": "C9", "is_channel": true, "name": "zeppelin"}}"#.into()
     } else if line.contains("users.info?user=U7") {
         r#"{"ok": true, "user": {"id": "U7", "profile": {"real_name": "Peregrine Saltmarsh"}}}"#
             .into()
-    } else if line.contains("conversations.history?channel=D1")
-        || line.contains("conversations.history?channel=C3")
+    } else if line.contains("conversations.history?channel=C2") {
+        "HTTP/1.1 500 Internal Server Error".into()
+    } else if ["D1", "C3", "G1", "C7"]
+        .iter()
+        .any(|id| line.contains(&format!("conversations.history?channel={id}")))
     {
         format!(r#"{{"ok": true, "messages": [{message}]}}"#)
     } else if line.contains("conversations.replies?channel=C2") {
@@ -76,15 +110,24 @@ fn planted(line: &str) -> String {
     }
 }
 
-/// Slack with nothing unread and a message in every channel it is asked
-/// the history of.
+/// Slack with nothing unread, eight channels the person has never read
+/// and a message in every channel it is asked the history of.
 fn quiet(line: &str) -> String {
     if line.contains("client.counts") {
-        concat!(
-            r#"{"ok": true, "ims": [], "mpims": [], "channels": [],"#,
-            r#""threads": {"has_unreads": false, "mention_count": 0}}"#
+        let channels: Vec<String> = (1..=8)
+            .map(|channel| {
+                format!(r#"{{"id": "C{channel}", "has_unreads": false, "mention_count": 0}}"#)
+            })
+            .collect();
+        format!(
+            concat!(
+                r#"{{"ok": true, "ims": [], "mpims": [], "channels": [{}],"#,
+                r#""threads": {{"has_unreads": false, "mention_count": 0}}}}"#
+            ),
+            channels.join(", ")
         )
-        .into()
+    } else if line.contains("conversations.info?channel=C") {
+        r#"{"ok": true, "channel": {"is_channel": true, "name": "quiet"}}"#.into()
     } else if line.contains("conversations.history?channel=C") {
         r#"{"ok": true, "messages": [{"ts": "1796497200.000200"}]}"#.into()
     } else {
@@ -92,11 +135,21 @@ fn quiet(line: &str) -> String {
     }
 }
 
-/// `quiet`, but asking to be left alone whenever it is asked of the
-/// first channel.
+/// `quiet`, but answering a fault of its own whenever it is asked of
+/// the first channel.
+fn faulting(line: &str) -> String {
+    if line.contains("conversations.history?channel=C1&") {
+        r#"{"ok": false, "error": "internal_error"}"#.into()
+    } else {
+        quiet(line)
+    }
+}
+
+/// `quiet`, but asking to be left alone for five minutes, as Slack
+/// does, whenever it is asked of the first channel.
 fn limiting(line: &str) -> String {
     if line.contains("conversations.history?channel=C1&") {
-        r#"{"ok": false, "error": "ratelimited"}"#.into()
+        "HTTP/1.1 429 Too Many Requests\r\nRetry-After: 300".into()
     } else {
         quiet(line)
     }
@@ -113,6 +166,12 @@ struct Odd {
     /// Whether the machine says no workspace's word, so the daemon
     /// reads nothing for cells.
     senses_nothing: bool,
+    /// The id the machine names the workspace read for cells by, where
+    /// it names one.
+    team: Option<&'static str>,
+    /// The hosts the machine declares changes on, where not the plain
+    /// one.
+    hosts: Option<&'static str>,
 }
 
 /// A slack-unreads reading for cells, with what it and its stand-in
@@ -159,6 +218,11 @@ impl Sensing {
                 "printf '%s\\n' \"$@\" '' >> \"$here/asked\"\n",
                 "if [ -e \"$here/fails-$4\" ]; then\n",
                 "  cat > /dev/null\n",
+                // As mycelium does where it refuses a line of what was
+                // found: what it took, counted, which turns each round.
+                "  if [ \"$4\" = found ]; then\n",
+                "    echo \"moved $(grep -c . \"$here/asked\"), same 0, unwanted 0, refused 1\"\n",
+                "  fi\n",
                 "  echo 'no node answers' >&2\n",
                 "  exit 1\n",
                 "fi\n",
@@ -184,13 +248,19 @@ impl Sensing {
         } else {
             command.env("SLACK_SENSE_WORKSPACE", "harbour");
         }
+        // Never taken from whoever runs the tests, which would read
+        // nothing for cells in every case here.
+        match odd.team {
+            Some(team) => command.env("SLACK_SENSE_TEAM", team),
+            None => command.env_remove("SLACK_SENSE_TEAM"),
+        };
         if odd.only_senses {
             command
                 .env_remove("SLACK_RECEPTOR_HOSTS")
                 .env_remove("SLACK_RECEPTOR_OWNERS");
         } else {
             command
-                .env("SLACK_RECEPTOR_HOSTS", "code.example")
+                .env("SLACK_RECEPTOR_HOSTS", odd.hosts.unwrap_or("code.example"))
                 .env("SLACK_RECEPTOR_OWNERS", "work=acme");
         }
         let mut command = unreads_command(command, stand_in, &credentials, &run);
@@ -296,20 +366,57 @@ fn methods(heard: &[Heard]) -> BTreeSet<String> {
 
 /// What cells want of the planted Slack: a channel, a thread and what
 /// waits on the person signed in, each read; a channel Slack won't read
-/// with the sign-in; and three units nothing here reads, a direct
-/// message, what waits on somebody else and a unit of another
-/// workspace.
+/// with the sign-in; and six units nothing here reads: one person's
+/// direct message, a group's that Slack lists, a thread of a group's
+/// that it doesn't list and letters as a channel, that one's newest,
+/// what waits on somebody else and a unit of another workspace.
 const WANTS: &str = "slack/harbour/channels/C3\n\
                      slack/harbour/channels/C2/1796490000.000100\n\
                      slack/harbour/mentions/U0\n\
                      slack/harbour/channels/C9\n\
                      slack/harbour/channels/D1\n\
+                     slack/harbour/channels/G1\n\
+                     slack/harbour/channels/C7/1796497200.000200\n\
+                     slack/harbour/channels/C7\n\
                      slack/harbour/mentions/U7\n\
                      slack/quay/channels/C2\n";
 
 /// What the journal says of a round over `WANTS`.
-const ROUND: &str = "<5>cells sense 7 units of Slack: 3 of no unit read here, 1 Slack wouldn't \
+const ROUND: &str = "<5>cells sense 10 units of Slack: 6 of no unit read here, 1 Slack wouldn't \
                      read with this sign-in, the rest read for the node as they change";
+
+/// What a cell is handed of what waits on the person in the planted
+/// Slack: that one message does, and nothing of the direct message it
+/// is, neither when it was said nor which conversation it is in.
+fn one_waits() -> String {
+    line(
+        "slack/harbour/mentions/U0",
+        serde_json::json!({"waiting": 1}),
+    )
+}
+
+/// Whether `heard` holds a read made for a cell of the conversation
+/// `id`: its history by one message, or a thread's replies.
+fn read_for_a_cell(heard: &[Heard], id: &str) -> bool {
+    times(
+        heard,
+        &format!("conversations.history?channel={id}&limit=1 "),
+    ) > 0
+        || times(heard, &format!("conversations.replies?channel={id}&")) > 0
+}
+
+/// How the receptor was said to stand, each state once.
+fn states(sensing: &Sensing) -> BTreeSet<String> {
+    let asked = sensing.kept("asked");
+    let mut words = asked.lines();
+    let mut states = BTreeSet::new();
+    while let Some(word) = words.next() {
+        if word == "--state" {
+            states.extend(words.next().map(str::to_owned));
+        }
+    }
+    states
+}
 
 #[test]
 fn what_cells_sense_of_slack_is_read_and_handed_on_as_stamps_counts_and_ids() {
@@ -324,16 +431,18 @@ fn what_cells_sense_of_slack_is_read_and_handed_on_as_stamps_counts_and_ids() {
             "slack/harbour/channels/C2/1796490000.000100",
             serde_json::json!({"latest": "1796497900.000700", "replies": 4}),
         ),
-        line(
-            "slack/harbour/mentions/U0",
-            serde_json::json!({"waiting": 1, "latest": "1796497200.000200", "where": "D1"}),
-        ),
+        one_waits(),
     ]);
     until("what was read was never handed to the node", || {
         sensing.found() == handed
     });
     until("the round was never said in the journal", || {
         sensing.journalled(ROUND) > 0
+    });
+    // Rounds enough for each unit to have had its turn many times.
+    let rounds = sensing.asked("wants");
+    until("the daemon made no more rounds", || {
+        sensing.asked("wants") >= rounds + 8
     });
     // A channel Slack won't read with the sign-in is asked of it; a
     // direct message and a unit of another workspace are asked of
@@ -343,10 +452,25 @@ fn what_cells_sense_of_slack_is_read_and_handed_on_as_stamps_counts_and_ids() {
         times(&heard, "conversations.history?channel=C9&limit=1 ") > 0,
         "a channel of this workspace is asked of Slack, which refuses it: {heard:?}"
     );
+    for direct in ["D1", "G1", "C7"] {
+        assert!(
+            !read_for_a_cell(&heard, direct),
+            "{direct} is a direct message by what Slack says, read for no cell: {heard:?}"
+        );
+    }
     assert_eq!(
-        times(&heard, "channel=D1&limit=1 "),
-        0,
-        "a direct message is read for no cell: {heard:?}"
+        (
+            times(&heard, "conversations.info?channel=C7 "),
+            times(&heard, "conversations.info?channel=C3 ")
+        ),
+        (1, 1),
+        "a conversation Slack's lists don't hold is asked what it is once, and that is \
+         kept: {heard:?}"
+    );
+    assert_eq!(
+        sensing.found(),
+        handed,
+        "and nothing more was ever handed on, of a direct message least of all"
     );
     assert_eq!(
         times(&heard, "channel=C2&limit=1 "),
@@ -394,10 +518,7 @@ fn what_waits_on_the_person_costs_slack_no_read_of_its_own() {
         ..Odd::default()
     };
     let unsensing = Sensing::odd("plain", &plain, "", odd);
-    let handed = BTreeSet::from([line(
-        "slack/harbour/mentions/U0",
-        serde_json::json!({"waiting": 1, "latest": "1796497200.000200", "where": "D1"}),
-    )]);
+    let handed = BTreeSet::from([one_waits()]);
     until("what waits was never handed to the node", || {
         sensing.found() == handed
     });
@@ -456,124 +577,16 @@ fn slack_is_asked_of_six_units_a_round_and_each_gets_its_turn() {
             "C{channel} never had its turn: {heard:?}"
         );
     }
-}
-
-#[test]
-fn once_slack_stops_a_round_what_was_read_is_handed_on_and_it_is_left_alone() {
-    let stand_in = StandIn::new(limiting);
-    let wants = "slack/harbour/channels/C1\n\
-                 slack/harbour/channels/C2\n\
-                 slack/harbour/channels/C3\n\
-                 slack/harbour/mentions/U0\n";
-    let sensing = Sensing::started("stops", &stand_in, wants);
-    // Long enough for the rest after a stop to end and Slack to stop
-    // the next round too.
-    until("Slack was never asked again after its rest", || {
-        times(&stand_in.heard(), "channel=C1&limit=1 ") >= 2
-    });
-    let heard = stand_in.heard();
-    let (asked, rounds) = (times(&heard, "limit=1 "), times(&heard, "client.counts"));
     assert_eq!(
-        (
-            times(&heard, "channel=C2&limit=1 "),
-            times(&heard, "channel=C3&limit=1 ")
-        ),
-        (0, 0),
-        "a round Slack stopped asks it nothing more: {heard:?}"
-    );
-    assert!(
-        rounds >= asked + 10,
-        "after a stop Slack is asked nothing for cells for ten rounds: {asked} asked \
-         in {rounds} rounds"
-    );
-    assert_eq!(
-        sensing.found(),
-        BTreeSet::from([line(
-            "slack/harbour/mentions/U0",
-            serde_json::json!({"waiting": 0})
-        )]),
-        "what the round held before the stop is still handed to the node"
-    );
-    assert_eq!(
-        sensing.journalled("<4>Slack stopped a round of reading for cells"),
-        1,
-        "a stop is said once until Slack answers: {}",
-        sensing.kept("journal")
-    );
-}
-
-#[test]
-fn while_slack_refuses_the_sign_in_the_node_is_asked_nothing() {
-    let stand_in = StandIn::new(|_| r#"{"ok": false, "error": "invalid_auth"}"#.into());
-    let sensing = Sensing::started("refused", &stand_in, WANTS);
-    until("the receptor was never said while signed out", || {
-        sensing.asked("say") >= 3
-    });
-    assert_eq!(
-        (sensing.asked("wants"), sensing.asked("found")),
-        (0, 0),
-        "with no sign-in Slack takes, nothing can be read, so nothing is asked"
-    );
-    let heard = stand_in.heard();
-    assert!(
-        !heard
-            .iter()
-            .any(|heard| heard.line.contains("limit=1 ") || heard.line.contains("replies")),
-        "nor is Slack asked anything for a cell: {heard:?}"
-    );
-}
-
-#[test]
-fn a_node_that_wont_say_what_is_wanted_is_said_once_and_slack_is_left_alone() {
-    let stand_in = StandIn::new(planted);
-    let odd = Odd {
-        fails: Some("wants"),
-        ..Odd::default()
-    };
-    let sensing = Sensing::odd("unasked", &stand_in, WANTS, odd);
-    until("the node was never asked what its cells want", || {
-        sensing.asked("wants") >= 5
-    });
-    assert_eq!(
-        sensing.journalled(
-            "<4>the node didn't say what its cells sense of Slack: it ended 1: no node answers"
-        ),
-        1,
-        "the node's own reason is said, once: {}",
-        sensing.kept("journal")
-    );
-    let heard = stand_in.heard();
-    assert_eq!(
-        (times(&heard, "limit=1 "), sensing.asked("found")),
-        (0, 0),
-        "what nobody is known to want is neither read nor handed on: {heard:?}"
-    );
-}
-
-#[test]
-fn a_node_that_wont_take_what_was_found_is_said_once() {
-    let stand_in = StandIn::new(planted);
-    let odd = Odd {
-        fails: Some("found"),
-        ..Odd::default()
-    };
-    let sensing = Sensing::odd("untaken", &stand_in, WANTS, odd);
-    until("the node was never handed what was found", || {
-        sensing.asked("found") >= 5
-    });
-    assert_eq!(
-        sensing.journalled(
-            "<4>the node didn't take what its cells sense of Slack: it ended 1: no node answers"
-        ),
-        1,
-        "the node's own reason is said, once: {}",
-        sensing.kept("journal")
-    );
-    assert_eq!(
-        sensing.journalled("<5>cells sense"),
+        times(&heard, "conversations.info"),
         0,
-        "a round the node didn't take isn't said to have gone well: {}",
-        sensing.kept("journal")
+        "a channel Slack lists as one is asked nothing more of: {heard:?}"
+    );
+    until("the receptor was never said", || sensing.asked("say") >= 3);
+    assert_eq!(
+        states(&sensing),
+        BTreeSet::from(["reading".to_owned()]),
+        "a daemon reading cells' units says it reads, though nothing waits on the person"
     );
 }
 
@@ -597,6 +610,34 @@ fn a_daemon_that_only_senses_still_says_slacks_receptor_naming_no_change() {
     assert!(
         !asked.contains("acme") && !asked.contains("code.example"),
         "with no host declared, no change is named: {asked}"
+    );
+    assert_eq!(
+        sensing.journalled("Slack's receptor names no change"),
+        0,
+        "a machine that declared no host meant none, so nothing is said of it: {}",
+        sensing.kept("journal")
+    );
+}
+
+#[test]
+fn a_host_declared_and_unusable_is_said_where_the_daemon_says_its_counts_all_the_same() {
+    let stand_in = StandIn::new(planted);
+    let odd = Odd {
+        hosts: Some("forge"),
+        ..Odd::default()
+    };
+    let sensing = Sensing::odd("amiss", &stand_in, WANTS, odd);
+    until("the receptor was never said", || sensing.asked("say") >= 3);
+    assert_eq!(
+        sensing.journalled("<4>Slack's receptor names no change: the machine declares a host"),
+        1,
+        "why no review request feeds a cell is said at the start: {}",
+        sensing.kept("journal")
+    );
+    let asked = sensing.kept("asked");
+    assert!(
+        asked.contains("--state\nreading\n") && !asked.contains("--item"),
+        "the counts are said, and no change is named: {asked}"
     );
 }
 
@@ -633,6 +674,21 @@ fn no_word_of_a_message_shows_in_anything_the_daemon_writes_or_says() {
             "{word:?} of the plant never reached the daemon: {served}"
         );
     }
+    // A notice asked of by the planted channel's name, whose history
+    // Slack fails to give: the daemon says so in its journal, by the
+    // channel's id and never by the name it was asked with.
+    until("the planted channel was never named", || {
+        let posted = asked_of_the_socket(
+            &sensing.program.run,
+            &serde_json::json!({"id": 1, "ask": "posted", "channel": "#ledger-room",
+                "words": "wombat lantern", "at": 1_796_490_000_000_u64}),
+        );
+        posted["error"]["code"] == "refused"
+    });
+    until(
+        "the history Slack failed to give was never journalled",
+        || sensing.journalled("<4>couldn't read the history of the channel C2") > 0,
+    );
     let written = files(&sensing.folder);
     for name in ["found", "asked", "journal"] {
         assert!(

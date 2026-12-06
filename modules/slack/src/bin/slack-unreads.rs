@@ -27,17 +27,24 @@
 //! itself. Slack out of reach leaves it as it stood, since that says
 //! nothing of the sign-in.
 //!
-//! Each round that says what's unread also says Slack's receptor to the
-//! realm's mycelium node, when the service declares one (lib's
-//! `receptor`): counts, and each change a waiting message links to.
-//! And where the service declares the workspace's word, it then asks the
-//! node which units of Slack its cells sense, reads those and no others,
-//! and hands the node what each holds now, stamps, counts and ids
-//! alone (lib's `sense`), so a cell waiting on a thread is told as it
-//! moves and asks Slack nothing itself. A service that reads for cells
-//! always says the receptor, of counts alone where it declares no host
-//! and owner, so while Slack refuses the sign-in or can't be reached,
-//! when nothing is read for a cell, the receptor says itself failing.
+//! Where the service declares the workspace's word, each round that
+//! read what's unread then asks the realm's mycelium node which units
+//! of Slack its cells sense, reads those and no others, and hands the
+//! node what each holds now, stamps, counts and ids alone (lib's
+//! `sense`), so a cell waiting on a thread is told as it moves and asks
+//! Slack nothing itself. Cells are read for through a `Slack` of their
+//! own, so a wait Slack asks for there never holds up Joel's unreads.
+//!
+//! Each round that says what's unread then says Slack's receptor to
+//! the node, when the service declares one (lib's `receptor`): counts,
+//! and each change a waiting message links to. A service that reads
+//! for cells always says the receptor, of counts alone where it
+//! declares no host and owner, and says it after reading for them, so
+//! it says itself failing whenever nothing a cell wants was read or
+//! taken: while Slack refuses the sign-in or can't be reached, while
+//! the sign-in is of another workspace, while the node won't say what
+//! is wanted or take what was found, and while Slack has stopped the
+//! reading for cells.
 //!
 //! Run by systemd, it tells its watchdog after each ask, so one that hangs
 //! is restarted; a count said "ok" never outlives the program that read
@@ -64,7 +71,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use slack_people::messages::Messages;
 use slack_people::receptor::{Crowding, MOST_ITEMS, Receptor, Refusals, Turn};
 use slack_people::rows::Words;
-use slack_people::sense::{self, Sense};
+use slack_people::sense::{self, Listed, Sense, Went};
 use slack_people::unreads::{
     self, Conversation, Counted, Counts, Kind, Said, State, link, sign_in_waits,
 };
@@ -153,6 +160,9 @@ fn serve(
             Err(why) => eprintln!("<3>serving no rows, {}: {why}", path.display()),
         }
     }
+    // Cells are read for through a Slack of their own, so a wait it is
+    // asked for quiets the reading for cells and never Joel's unreads.
+    let for_cells = Slack::new(origin.clone());
     let slack = Slack::new(origin);
     let credentials = PathBuf::from(credentials);
     let mut names = HashMap::new();
@@ -161,14 +171,8 @@ fn serve(
     // Who each person is, shared with the daemon's searches.
     let mut messages = Messages::sharing(daemon.people());
     let mut misses = 0;
-    let mut sense = Sense::from_env();
+    let mut sense = sensing();
     let mut receptor = Telling::declared();
-    if sense.is_none() {
-        eprintln!(
-            "<5>cells' senses of Slack aren't read: the machine doesn't declare a mycelium, \
-             a realm and the workspace's word whole"
-        );
-    }
     loop {
         // The file is read each time, so signing in again from pi is
         // taken without a restart. Waiting on one is no hang, so the
@@ -186,12 +190,19 @@ fn serve(
                  unread,
                  recent,
                  read,
+                 direct,
              }| {
                 let conversations = named(&slack, &account, &mut names, unread)?;
                 let recent = named(&slack, &account, &mut names, recent)?;
                 messages.heard(&slack, &account, &conversations, &read, checked)?;
                 name_more(&slack, &account, &mut names, &mut nameless, &read)?;
-                Ok((conversations, recent, unreads::seen(&read, &names)))
+                let seen = unreads::seen(&read, &names);
+                Ok((
+                    conversations,
+                    recent,
+                    seen,
+                    Listed::new(read.into_keys(), direct),
+                ))
             },
         );
         // The messages wanting Joel are kept through Slack refusing or out
@@ -206,9 +217,13 @@ fn serve(
             seen: Vec::new(),
             whole: false,
         };
+        // Joel's conversations as Slack listed them this round, by which
+        // a direct message is told from a channel for cells.
+        let mut listed = None;
         let said = match asked {
-            Ok((conversations, recent, seen)) => {
+            Ok((conversations, recent, seen, lists)) => {
                 misses = 0;
+                listed = Some(lists);
                 Some(Said {
                     state: State::Ok,
                     conversations,
@@ -233,21 +248,57 @@ fn serve(
         }
         if let Some(said) = &said {
             daemon.say(Some(said), checked);
+            // A round that didn't read Slack says its receptor failing
+            // by that alone, and reads nothing for cells.
+            let cells = match (&mut sense, &listed) {
+                (Some(sense), Some(listed)) => {
+                    read_for_cells(sense, &for_cells, &account, said, listed)
+                }
+                _ => Went::Idle,
+            };
             if let Some(receptor) = &mut receptor {
-                receptor.say(said, checked);
-            }
-            if let Some(sense) = &mut sense
-                && sense::may_ask(&slack, said)
-            {
-                // The round before it may have run long, and this one
-                // waits on the node and on Slack again.
-                alive();
-                sense.round(&slack, &account, said, &mut std::io::stderr());
+                receptor.say(said, checked, cells);
             }
         }
         alive();
         std::thread::sleep(every);
     }
+}
+
+/// What reads Slack for cells, where the machine declares it whole. That
+/// it doesn't is said only of a machine that meant cells to be read for:
+/// one that declares no word of it reads for none, which is no news.
+fn sensing() -> Option<Sense> {
+    let sense = Sense::from_env();
+    let meant = ["SLACK_SENSE_WORKSPACE", "SLACK_SENSE_TEAM"]
+        .iter()
+        .any(|name| std::env::var_os(name).is_some());
+    if sense.is_none() && meant {
+        eprintln!(
+            "<4>cells' senses of Slack aren't read: the machine doesn't declare a mycelium, \
+             a realm, the workspace's word and, where it names one, its id whole"
+        );
+    }
+    sense
+}
+
+/// Reads what cells sense of Slack, through `slack`, after a round that
+/// said `said` of Joel's own unreads and listed his conversations as
+/// `listed`, and says how it went: idle where that round may ask nothing.
+fn read_for_cells(
+    sense: &mut Sense,
+    slack: &Slack,
+    account: &Account,
+    said: &Said,
+    listed: &Listed,
+) -> Went {
+    if !sense::may_ask(said) {
+        return Went::Idle;
+    }
+    // The round before it may have run long, and this one waits on the
+    // node and on Slack again.
+    alive();
+    sense.round(slack, account, said, listed, &mut std::io::stderr())
 }
 
 /// Slack's receptor and what's been said of how mycelium takes it, so
@@ -263,11 +314,18 @@ impl Telling {
     /// off at the start when it doesn't.
     fn declared() -> Option<Self> {
         let receptor = Receptor::from_env();
-        if receptor.is_none() {
-            eprintln!(
+        match &receptor {
+            None => eprintln!(
                 "<5>Slack's receptor is off: the machine doesn't declare a mycelium and a realm \
                  with hosts and owners whole, or with a workspace read for cells"
-            );
+            ),
+            Some(receptor) if receptor.amiss() => eprintln!(
+                "<4>Slack's receptor names no change: the machine declares a host or an owner \
+                 and they aren't whole, as a host with no dot or an owner listed for another \
+                 realm or for two, so no review request feeds a cell; it says its counts and \
+                 how reading for cells goes"
+            ),
+            Some(_) => {}
         }
         receptor.map(|receptor| Self {
             receptor,
@@ -276,13 +334,16 @@ impl Telling {
         })
     }
 
-    /// Says `said`, as read at `checked`, to mycelium. mycelium refusing,
+    /// Says `said`, as read at `checked`, to mycelium, after the round's
+    /// reading for cells went `cells`. mycelium refusing,
     /// missing or hung costs the shell nothing, since the shell was told
     /// first and receptor-say stops a hung one within its time, so it's
     /// only said. Crowding is judged only on a round mycelium took, so
     /// it's said of what was named.
-    fn say(&mut self, said: &Said, checked: u64) {
-        let taken = self.receptor.say(said, checked, std::process::id());
+    fn say(&mut self, said: &Said, checked: u64, cells: Went) {
+        let taken = self
+            .receptor
+            .say_after(said, checked, std::process::id(), cells);
         match self
             .refusals
             .after(taken.as_ref().err().map(String::as_str))

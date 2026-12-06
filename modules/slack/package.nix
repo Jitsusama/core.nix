@@ -21,6 +21,9 @@ rustPlatform.buildRustPackage rec {
       ./Cargo.toml
       ./Cargo.lock
       ./src
+      # The units and fields the machine says of Slack to its nodes
+      # (source.nix), which the reader's own cases hold it to.
+      ./senses.json
       # The stand-in's cases (Cargo's test binary) and the launcher's words
       # they read. The QML cases beside them aren't the crate's, and nor is
       # tests/stand-ins, which holds the QML checks' stand-ins.
