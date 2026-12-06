@@ -512,7 +512,7 @@ impl Round<'_> {
             })
             .collect();
         silent.keep_only(|realm| self.realms.iter().any(|named| named == realm));
-        let mut kept = true;
+        let mut written = true;
         if (!read || silent != before)
             && let Err(why) = silent.keep(&file)
         {
@@ -520,10 +520,10 @@ impl Round<'_> {
                 "{} couldn't be kept, {uncounted}: {why}",
                 file.display()
             ));
-            kept = false;
+            written = false;
         }
         // A count kept anew says nothing of when a silence began.
-        let counted = read && kept;
+        let counted = read && written;
         for ((realm, why), lasted) in unanswered.iter().zip(lasted) {
             let (Unanswered::Silent(why) | Unanswered::Failed(why)) = why;
             let lasted = lasted.filter(|_| counted);
@@ -547,7 +547,7 @@ impl Round<'_> {
                 "the {realm} realm's node didn't say what its cells sense{how}: {why}"
             ));
         }
-        kept.then_some(silent)
+        written.then_some(silent)
     }
 
     /// Holds each silence this round met, of `met`, as met until the
