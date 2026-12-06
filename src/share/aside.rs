@@ -5,6 +5,12 @@
 //! A copy moves into mycelium's own folder where it can, and beside itself
 //! where that folder is on another filesystem ([`aside`]). What moves it is
 //! a [`Mover`], so a test can fail a move as a machine's filesystems would.
+//!
+//! A file that goes at another machine's word is kept there too: one
+//! deleted moves there, or is copied there where the folder is on another
+//! filesystem ([`aside_file`]), and one cut to nothing is copied
+//! ([`copy_aside`]). What is kept so of a quest is held to a size, the
+//! oldest going first ([`held_to`]).
 
 use std::fs;
 use std::io;
@@ -58,6 +64,221 @@ pub fn aside(
     let beside_itself = folder.with_file_name(beside(&name.to_string_lossy(), stamp));
     mover.rename(folder, &beside_itself)?;
     Ok(beside_itself)
+}
+
+/// Where a file that goes at another machine's word is kept rather
+/// than lost.
+pub struct Keeping<'a> {
+    /// The folder it is kept under, by its place and its path there.
+    pub under: &'a Path,
+    /// Mycelium's folder of what was moved aside, which `under` is in.
+    pub root: &'a Path,
+    /// What moves it there.
+    pub mover: &'a dyn Mover,
+}
+
+impl Keeping<'_> {
+    /// Keeps `file` as `kept`, a path under [`Self::under`]: copied
+    /// where `copied` says it is about to be written over
+    /// ([`copy_aside`]), and moved where it is to go ([`aside_file`]).
+    /// Answers where a copy was made, to be taken away should that
+    /// write fail, so no copy stays kept of a file that is whole in
+    /// its place.
+    ///
+    /// # Errors
+    ///
+    /// When it can't be kept, naming the file and where, under the
+    /// kind the failure had: one that says the file isn't found may
+    /// mean it went meanwhile.
+    pub fn keep(&self, file: &Path, kept: &Path, copied: bool) -> io::Result<Option<PathBuf>> {
+        let done = if copied {
+            copy_aside(file, kept, self.root).map(Some)
+        } else {
+            aside_file(file, kept, self.root, self.mover).map(|()| None)
+        };
+        done.map_err(|error| {
+            let (file, kept) = (file.display(), kept.display());
+            io::Error::new(
+                error.kind(),
+                format!("{file} can't be kept as {kept}: {error}"),
+            )
+        })
+    }
+}
+
+/// What a write took from this machine.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Went {
+    /// Nothing: no file was here to go, or what was written holds bytes,
+    /// as a change does.
+    Nothing,
+    /// The file, deleted, and whether it is kept.
+    Deleted {
+        /// Whether it was moved aside rather than removed.
+        kept: bool,
+    },
+    /// What the file held, cut to nothing, and whether it is kept.
+    Cut {
+        /// Whether what it held was copied aside before the empty one
+        /// was written.
+        kept: bool,
+    },
+}
+
+/// How many files that went at another machine's word are kept of one
+/// quest ([`held_to`]).
+pub const KEPT_FILES: usize = 8_192;
+
+/// How many bytes of files that went at another machine's word are kept
+/// of one quest ([`held_to`]).
+pub const KEPT_BYTES: u64 = 1 << 30;
+
+/// Moves `file` to `kept`, under `root`, by `mover`, or to the name
+/// after it that is free where something is kept as `kept` already
+/// ([`unheld`]). Where that fails for crossing filesystems the file is
+/// copied there, the copy written through to its disk, and removed
+/// instead: left beside itself, as a folder is ([`aside`]), each file
+/// would stay in the quest's own folder, where nothing holds what is
+/// kept to a size. Any failure is answered as it is, with `file` where
+/// it was, nothing kept of it and the folders this made for it taken
+/// away again.
+pub fn aside_file(file: &Path, kept: &Path, root: &Path, mover: &dyn Mover) -> io::Result<()> {
+    let made = made_for(kept.parent().unwrap_or(kept), root)?;
+    let kept = &unheld(kept);
+    let went = match mover.rename(file, kept) {
+        Err(error) if error.kind() == io::ErrorKind::CrossesDevices => fs::copy(file, kept)
+            .and_then(|_| fs::File::open(kept)?.sync_all())
+            .and_then(|()| fs::remove_file(file))
+            .inspect_err(|_| {
+                let _ = fs::remove_file(kept);
+            }),
+        went => went,
+    };
+    if went.is_err() {
+        take_away(&made);
+    }
+    went
+}
+
+/// Copies `file` to `kept`, under `root`, or to the name after it
+/// that is free ([`unheld`]), leaving it where it is: for a file
+/// about to be written over, which stays whole should that write
+/// fail. Answers where the copy is. Any failure is answered as it is,
+/// with nothing kept of it and the folders this made for it taken
+/// away again.
+pub fn copy_aside(file: &Path, kept: &Path, root: &Path) -> io::Result<PathBuf> {
+    let made = made_for(kept.parent().unwrap_or(kept), root)?;
+    let kept = unheld(kept);
+    let copied = fs::copy(file, &kept).inspect_err(|_| {
+        let _ = fs::remove_file(&kept);
+    });
+    if copied.is_err() {
+        take_away(&made);
+    }
+    copied.map(|_| kept)
+}
+
+/// `kept`, or where something is kept under that name already, the
+/// first name after it that is free: `kept` with `.1` after it, then
+/// `.2`, and so on. What was kept first is never written over by what
+/// goes later, as a file cut to nothing and deleted within the second
+/// would be, and a keep that fails takes away only what it made.
+fn unheld(kept: &Path) -> PathBuf {
+    let held = |at: &Path| fs::symlink_metadata(at).is_ok();
+    let Some(name) = kept.file_name().filter(|_| held(kept)) else {
+        return kept.to_owned();
+    };
+    let name = name.to_string_lossy();
+    (1..=u32::MAX)
+        .map(|nth| kept.with_file_name(format!("{name}.{nth}")))
+        .find(|at| !held(at))
+        .unwrap_or_else(|| kept.to_owned())
+}
+
+/// How many seconds before the lot just made another is kept with
+/// it, whatever the size ([`held_to`]).
+const KEPT_WITH: i64 = 60 * 60;
+
+/// Whether the lot named `stamp` is kept with the one named
+/// `newest`, just made: itself, one made less than [`KEPT_WITH`]
+/// before it, or one made after it, as another link makes one
+/// meanwhile. One whose name says no time is kept with none.
+fn kept_with(stamp: &str, newest: &str) -> bool {
+    let made = |stamp: &str| {
+        let at = jiff::civil::DateTime::strptime("%Y%m%dT%H%M%SZ", stamp).ok()?;
+        let at = at.to_zoned(jiff::tz::TimeZone::UTC).ok()?;
+        Some(at.timestamp().as_second())
+    };
+    stamp == newest
+        || matches!(
+            (made(stamp), made(newest)),
+            (Some(at), Some(newest)) if at > newest - KEPT_WITH
+        )
+}
+
+/// Holds what is kept of one quest's files that went at another
+/// machine's word to `files` files and `bytes` bytes. Each folder of
+/// `quest` is named by the stamp of when its files went, and the
+/// oldest are taken away, whole, until the rest is within both; never
+/// `newest`, the one just made, so what went last is kept whatever its
+/// size, nor one made within the hour before it ([`kept_with`]): a
+/// sweep that takes more than a second is heard as several words and
+/// kept as several lots, and held to size by the last alone, the
+/// first of them went as it was made. So within that hour what is
+/// kept is held to no size. Answers each stamp taken away with how
+/// many files it held.
+pub fn held_to(
+    quest: &Path,
+    newest: &str,
+    (files, bytes): (usize, u64),
+) -> io::Result<Vec<(String, usize)>> {
+    let mut stamps = Vec::new();
+    for entry in fs::read_dir(quest)? {
+        let entry = entry?;
+        let (held, size) = holds(&entry.path())?;
+        stamps.push((entry.file_name().to_string_lossy().into_owned(), held, size));
+    }
+    stamps.sort();
+    let mut all = stamps.iter().map(|(_, held, _)| held).sum::<usize>();
+    let mut sized = (stamps.iter()).fold(0_u64, |sized, (_, _, size)| sized.saturating_add(*size));
+    let mut taken = Vec::new();
+    for (stamp, held, size) in stamps {
+        if all <= files && sized <= bytes {
+            break;
+        }
+        if kept_with(&stamp, newest) {
+            continue;
+        }
+        let at = quest.join(&stamp);
+        if at.is_dir() {
+            fs::remove_dir_all(at)?;
+        } else {
+            fs::remove_file(at)?;
+        }
+        all -= held;
+        sized = sized.saturating_sub(size);
+        taken.push((stamp, held));
+    }
+    Ok(taken)
+}
+
+/// How many files `at` holds, at any depth, and their bytes: itself
+/// where it is no folder. A link is counted as the link it is.
+fn holds(at: &Path) -> io::Result<(usize, u64)> {
+    let (mut files, mut bytes) = (0, 0_u64);
+    let mut left = vec![at.to_owned()];
+    while let Some(at) = left.pop() {
+        let found = fs::symlink_metadata(&at)?;
+        if found.is_dir() {
+            for entry in fs::read_dir(&at)? {
+                left.push(entry?.path());
+            }
+        } else {
+            files += 1;
+            bytes = bytes.saturating_add(found.len());
+        }
+    }
+    Ok((files, bytes))
 }
 
 /// Makes `folder` and each folder above it that is missing, answering those
@@ -162,6 +383,91 @@ mod tests {
     use crate::share::tree::may_name;
 
     const QUEST: &str = "QEST-20261013-4UHC5Q";
+
+    // What went last is kept whatever its size: a sweep of more than
+    // a quest's are held to would otherwise take away the very files
+    // it just kept.
+    #[test]
+    fn what_is_kept_is_held_to_a_size_but_for_the_lot_just_kept() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let quest = dir.path().join("before-share/deleted").join(QUEST);
+        let put = |stamp: &str, name: &str, text: &str| {
+            let folder = quest.join(stamp).join("scratch/notes");
+            fs::create_dir_all(&folder).expect("made");
+            fs::write(folder.join(name), text).expect("written");
+        };
+        let (old, new) = ("20261201T000000Z", "20261202T000000Z");
+        put(old, "a.md", "a\n");
+        for name in ["b.md", "c.md", "d.md"] {
+            put(new, name, "more\n");
+        }
+
+        let taken = held_to(&quest, new, (2, 4)).expect("held");
+
+        // By hand: with the lot just kept taken away as any other is
+        // while the rest is past the size, this fails.
+        let just_kept = fs::read_dir(quest.join(new).join("scratch/notes"));
+        assert_eq!(
+            (
+                taken,
+                quest.join(old).exists(),
+                just_kept.map(Iterator::count).ok(),
+            ),
+            (vec![(old.to_owned(), 1)], false, Some(3)),
+            "the older lot goes, and the one just kept stays, though it alone is \
+             past both the files and the bytes"
+        );
+        // By hand: with a lot read as holding its folders too, this
+        // fails.
+        assert_eq!(
+            held_to(&quest, new, (3, 15)).expect("held"),
+            Vec::new(),
+            "and nothing goes while what is kept is within both"
+        );
+    }
+
+    // A sweep that takes more than a second is heard as several words
+    // and kept as several lots, and a quest may share more than its
+    // kept files are held to: held to that size by the last lot alone,
+    // the lots kept seconds before it of the same sweep went as it was
+    // made (council 000006 of 6 December). So a lot kept within the
+    // hour before the one just made stays with it, as one made after
+    // it by another link does, whatever the size.
+    #[test]
+    fn a_lot_kept_within_the_hour_before_the_one_just_kept_stays_with_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let quest = dir.path().join("before-share/deleted").join(QUEST);
+        let (before, hour, within) = ("20261231T225959Z", "20261231T230000Z", "20261231T230001Z");
+        let (new, after, unread) = ("20270101T000000Z", "20270101T000001Z", "kept");
+        for stamp in [before, hour, within, new, after, unread] {
+            let folder = quest.join(stamp).join("scratch/notes");
+            fs::create_dir_all(&folder).expect("made");
+            fs::write(folder.join("a.md"), "a\n").expect("written");
+        }
+
+        let taken = held_to(&quest, new, (1, u64::MAX)).expect("held");
+
+        let left = |stamp: &str| quest.join(stamp).exists();
+        // By hand: with only the lot just kept staying, this fails; so
+        // it does with one kept the hour before to the second staying,
+        // with one made after it going, and with one whose name is no
+        // stamp staying.
+        assert_eq!(
+            (taken, left(within), left(new), left(after)),
+            (
+                vec![
+                    (before.to_owned(), 1),
+                    (hour.to_owned(), 1),
+                    (unread.to_owned(), 1),
+                ],
+                true,
+                true,
+                true,
+            ),
+            "what was kept an hour before or more goes, as does a lot whose name \
+             says no time; one kept within the hour stays, as does one made after"
+        );
+    }
 
     #[test]
     fn a_copy_that_cant_cross_filesystems_moves_aside_beside_itself() {
