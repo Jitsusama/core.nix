@@ -21254,6 +21254,192 @@ mod tests {
         dialled
     }
 
+    /// What a room's node holds, as it dials wren, that says wren is a
+    /// room beside it; each of the rest takes one part of that away.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum Wren {
+        /// A room beside this one: each declares itself a worker,
+        /// kestrel made this one, and this node was given wren.
+        Beside,
+        /// This node made wren.
+        Made,
+        /// Wren came in as this machine's own worker.
+        ItsWorker,
+        /// Wren made this machine.
+        ItsMaker,
+        /// Nothing says which machine made this one.
+        NoMaker,
+        /// This machine declares itself no worker.
+        LastingHere,
+        /// Wren said it declares itself no worker.
+        Lasting,
+    }
+
+    /// A room's node keeping wren linked over one way in, while wren's
+    /// own dial of that room stands.
+    struct RoomBeside {
+        keeping: tokio::task::JoinHandle<Linked>,
+        /// Each time its way to wren is dialled.
+        dials: mpsc::UnboundedReceiver<&'static str>,
+        /// The room's store.
+        near: Memory,
+        /// Wren's claim here, held as the end serving wren's own dial
+        /// holds it, for as long as that dial stands.
+        theirs: Option<store::Claim>,
+    }
+
+    impl RoomBeside {
+        /// How often wren is dialled in the next `within`.
+        async fn dialled_within(&mut self, within: Duration) -> usize {
+            dialled_within(&mut self.dials, within).await.len()
+        }
+
+        /// Wren's own dial comes again: the end serving it asks for
+        /// wren's claim here and holds it once this room's link lets
+        /// it go.
+        async fn theirs_comes_again(&mut self) {
+            self.near.supersede("wren").expect("a memory store asks");
+            let near = self.near.clone();
+            let taken = tokio::time::timeout(PATIENCE, async move {
+                loop {
+                    if let Some(claim) = near.claim("wren").expect("a memory store claims") {
+                        break claim;
+                    }
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                }
+            });
+            self.theirs = Some(taken.await.expect("this room's link lets wren's claim go"));
+        }
+    }
+
+    impl Drop for RoomBeside {
+        fn drop(&mut self) {
+            self.keeping.abort();
+        }
+    }
+
+    /// The node of a room named `here` keeping `wren` linked, with what
+    /// it kept of wren when they last linked and wren's own dial of it
+    /// standing.
+    fn room_beside(dir: &Path, here: &'static str, wren: Wren) -> RoomBeside {
+        let (dialled, dials) = mpsc::unbounded_channel();
+        let (near, far) = (Memory::default(), Memory::default());
+        let declares = |works: bool| crate::declared::Declared {
+            costs_money: works,
+            ..crate::declared::Declared::default()
+        };
+        // What wren says it declares over a link, and said over the last.
+        let said = declares(wren != Wren::Lasting);
+        fs::create_dir_all(dir.join("wren")).expect("wren's folder is made");
+        let written = serde_json::to_vec(&said).expect("a declaration");
+        fs::write(dir.join("wren").join("declared.json"), written)
+            .expect("what wren declares is written");
+        let mut kept = fenced("wren", &[]);
+        kept.declared = Some(said);
+        near.put_machine(&kept).expect("wren is kept");
+        near.mark_worker("wren", wren == Wren::ItsWorker);
+        let shares = Places {
+            quests: dir.join("quests"),
+            scratch: dir.join("scratch"),
+            home: dir.join("home"),
+            state: dir.join("state"),
+        };
+        for folder in [&shares.quests, &shares.scratch, &shares.home, &shares.state] {
+            fs::create_dir_all(folder).expect("the room's folders are made");
+        }
+        let maker = match wren {
+            Wren::NoMaker => None,
+            Wren::ItsMaker => Some("wren"),
+            _ => Some("kestrel"),
+        };
+        if let Some(maker) = maker {
+            fs::write(shares.state.join("made-by"), maker).expect("its maker is kept");
+        }
+        let mut own = fenced(here, &[]);
+        own.declared = Some(declares(wren != Wren::LastingHere));
+        let mut starting = starting_in(dir);
+        starting.measure = Some(Arc::new(move || own.clone()));
+        let theirs = near.claim("wren").expect("a memory store claims");
+        assert!(theirs.is_some(), "nothing held wren's claim before");
+        let whose = if wren == Wren::Made {
+            Whose::Made
+        } else {
+            Whose::Given(Named::for_good())
+        };
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: here.to_owned(),
+        };
+        let keeping = tokio::spawn(keep_linked(
+            Arc::new(WayToWren::over(dir, &far, ("the way", true), &dialled)),
+            near.clone(),
+            membership,
+            (Some(shares), starting, Refusals::default()),
+            whose,
+            || false,
+        ));
+        RoomBeside {
+            keeping,
+            dials,
+            near,
+            theirs,
+        }
+    }
+
+    // On 6 December each pair of rooms replaced its link about every 64
+    // seconds: each was told of the other and dialled it, and each dial
+    // took the other's over as a newer link from its machine, so three
+    // runs of two minutes asked by one room on the other were let go at
+    // 53 seconds. Of two rooms beside each other the name that sorts
+    // first dials, and the other rests on that link.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_rests_on_the_dial_of_a_room_beside_it_whose_name_sorts_first() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        // Wrentit sorts after wren, whose own dial of it stands.
+        let mut room = room_beside(dir.path(), "wrentit", Wren::Beside);
+        assert_eq!(
+            room.dialled_within(Duration::from_secs(600)).await,
+            0,
+            "wren's own dial carries it here, so wren isn't dialled"
+        );
+        // Wren's dial drops, and the end serving it lets its claim go.
+        room.theirs = None;
+        assert_eq!(
+            room.dialled_within(Duration::from_millis(1500)).await,
+            1,
+            "wren is dialled within a second of its own link dropping"
+        );
+        assert_eq!(
+            room.dialled_within(Duration::from_secs(600)).await,
+            0,
+            "and not again while that link stands"
+        );
+        assert!(
+            room.near.claimed_here().contains("wren"),
+            "this room's own link carries wren now"
+        );
+    }
+
+    // The swap the rest leaves: the dial a room made while the other's
+    // was down is taken over when the other's comes again, the once.
+    #[tokio::test(start_paused = true)]
+    async fn a_dial_made_while_the_other_room_s_was_down_is_taken_over_once_and_rests_after() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut room = room_beside(dir.path(), "wrentit", Wren::Beside);
+        room.theirs = None;
+        assert_eq!(room.dialled_within(Duration::from_secs(60)).await, 1);
+        room.theirs_comes_again().await;
+        assert_eq!(
+            room.dialled_within(Duration::from_secs(600)).await,
+            0,
+            "taken over by wren's own dial, this room rests on it and dials no more"
+        );
+        assert!(
+            !room.near.claimed_here().is_empty() && room.theirs.is_some(),
+            "wren's dial carries it"
+        );
+    }
+
     // On 4 December a room was named by the node's own provider and by a
     // line of its links file, under two paths to one program. Each link
     // took the other's over as a newer link from its machine, 41 to 57
