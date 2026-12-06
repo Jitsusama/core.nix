@@ -169,7 +169,8 @@ struct Daemon {
     waited: Vec<WatchDescriptor>,
     /// The folders kept for the shell, each as the kernel knew it at
     /// the start, for a tick toward one that can't ask for its watch:
-    /// whatever name reaches it, it is that folder while it is there.
+    /// whatever name reaches it, it is that folder for as long as the
+    /// one that stood at the start does.
     shells: Vec<(Inode, WatchDescriptor)>,
     /// Its own folder and the file beside's, each as last named, kept
     /// for a tick that can't name one afresh.
@@ -725,6 +726,10 @@ struct Told {
     folder: PathBuf,
     watch: WatchDescriptor,
     only: Option<OsString>,
+    /// The names there of the folders the daemon reads its to-dos and
+    /// sign-ins in, each heard as a change: made again, the shell is
+    /// told it stands.
+    own: Vec<OsString>,
 }
 
 /// A folder the daemon writes verdicts in, as the watch the kernel
@@ -793,14 +798,16 @@ fn hear(
                 // folder itself gone or changed has no name, and is
                 // heard as any change; the looks' is said as a name
                 // there is, so a tick watches what is there now while
-                // a to-do waits in it.
+                // a to-do waits in it. The name of a folder the daemon
+                // itself reads is a change too, whoever waits.
                 let for_the_shell = told.iter().find(|t| t.watch == event.wd);
                 if signals.contains(&event.wd) {
                     signal = true;
                 } else if let Some(told) = for_the_shell {
                     let only = told.only.as_deref();
                     said |= only.is_none_or(|only| event.name == Some(only));
-                    if event.name.is_none() && only.is_some() {
+                    let own = |name| told.own.iter().any(|own| own == name);
+                    if event.name.is_some_and(own) || (event.name.is_none() && only.is_some()) {
                         changed = true;
                     } else if !beside.contains(&event.wd) {
                         beside.push(event.wd.clone());
@@ -942,6 +949,7 @@ fn watch_for_the_shell(
             folder: looks.clone(),
             watch: watches.add(looks, mask)?,
             only: None,
+            own: Vec::new(),
         });
     }
     if let Some(settled) = &paths.settled
@@ -952,7 +960,14 @@ fn watch_for_the_shell(
             folder: folder.to_owned(),
             watch: watches.add(folder, mask)?,
             only: Some(name.to_owned()),
+            own: Vec::new(),
         });
+    }
+    for told in &mut told {
+        let there = [&paths.waiting, &paths.signins].into_iter();
+        let there = there.filter(|own| own.parent() == Some(&told.folder));
+        let names = there.filter_map(|own| own.file_name()).map(OsString::from);
+        told.own = names.collect();
     }
     Ok(told)
 }
