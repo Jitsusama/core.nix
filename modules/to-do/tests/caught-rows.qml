@@ -80,6 +80,9 @@ QtObject {
                 .map(told => Caught.changes(told).map(change => change.repo)),
             [0, 1].map(() => ["a/old", "a/mid", "b/mid", "a/new"]));
 
+        expect("a time to the nanosecond, as the GitHub receptor writes one, is a time",
+            Caught.changes([record({ since: "2026-12-05T06:12:09.039353343Z" })])[0].since,
+            Date.parse("2026-12-05T06:12:09.039Z"));
         expect("a time in milliseconds is a time, as the daemon's others are",
             Caught.changes([record({ since: 1700000000000 })])[0].since, 1700000000000);
         expect("and an owner or a name the receptors take is a change",
