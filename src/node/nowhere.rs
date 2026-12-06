@@ -45,6 +45,16 @@
 //! such a line, each room among them, and the node that dialled it,
 //! whose end of the link is its own, tells of one that ends there.
 //!
+//! A worker's own links are none this node runs either. A room
+//! sends what its sessions say to each machine a person works at, so
+//! that machine keeps a line one room's session said to a session
+//! on another room, which the rooms' own link carries: on 6 December
+//! our round found its node told the sender that such a line reached
+//! nobody where it could not itself reach the other room. So where a
+//! line kept as said on a worker names a session known on another
+//! machine, the node can't know and tells nobody
+//! ([`past_its_worker`]).
+//!
 //! A link that drops marks its far machine's sessions out of reach,
 //! so the presences alone don't say a link apart ever stood: the
 //! round's second reading found the node then told of a line that
@@ -399,6 +409,17 @@ fn why(
     })
 }
 
+/// Whether the line `body`, for `address`, may have gone past this
+/// store over a link its node doesn't run: it is kept as said on a
+/// worker machine, as a link marks what it keeps of one, and a
+/// session known by the address is on another machine than this, in
+/// reach or not. The worker's own link with that machine may have
+/// carried it, and nothing here notes what that link sent.
+fn past_its_worker(body: &Value, address: &str, presences: &[Presence]) -> bool {
+    let on_a_worker = body.get("worker").and_then(Value::as_str).is_some();
+    on_a_worker && (presences.iter()).any(|one| one.elsewhere.is_some() && answers(one, address))
+}
+
 /// Whether a line told of for each reason of `whys` may have been
 /// read by a session that has ended since.
 fn maybe_read(whys: &[String]) -> bool {
@@ -613,7 +634,8 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// here among them, and tells the sender of one that reached
     /// nobody: no link sent it on, it is none that stays on this
     /// machine, and none it names is answered to here, holds it
-    /// already or lies past a link this node doesn't run ([`why`]).
+    /// already or lies past a link this node doesn't run ([`why`],
+    /// [`past_its_worker`]).
     /// A sender's lines are told together, in the order given. One
     /// whose far ends the store can't say is passed over, and so
     /// said.
@@ -630,14 +652,18 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             if far.iter().any(|(_, sent)| *sent) {
                 continue;
             }
-            let stays = (self.store.message(&line.id))
-                .is_none_or(|body| mesh::stays_here(&body, |earlier| self.store.message(earlier)));
-            if stays {
+            let Some(body) = self.store.message(&line.id) else {
+                continue;
+            };
+            if mesh::stays_here(&body, |earlier| self.store.message(earlier)) {
                 continue;
             }
             let apart = apart_until.is_some_and(|until| until >= line.sent - APART_WITHIN);
             let whys: Option<Vec<String>> = (line.to.iter().enumerate())
                 .map(|(at, to)| {
+                    if past_its_worker(&body, to, presences) {
+                        return None;
+                    }
                     let stood = line.stood_for(at);
                     why(to, presences, standing, &far, &own, apart, stood)
                 })

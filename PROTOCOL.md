@@ -818,7 +818,11 @@ The lines are:
    which can't read what the link sent. So a node tells nobody of a
    line for a session on a machine in reach by a link it doesn't run,
    nor, where such a machine is in reach, of a line for an address no
-   session here ever went by, which a link sends on. Every dialled
+   session here ever went by, which a link sends on. Nor does it
+   tell of a line it keeps as said on a worker machine for a session
+   known on another machine, in reach or not: the worker's own link
+   with that machine, which this node doesn't run, may have carried
+   it. Every dialled
    machine tells nothing of a line bound past its own store, each
    room among them; the node that dialled it, whose end of the link
    is its own, tells of one that ends there.
