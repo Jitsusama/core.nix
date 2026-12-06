@@ -15502,6 +15502,27 @@ impl<S: Store> Shared<S> {
         }
     }
 
+    /// Why a run sent nowhere for `misses` doesn't run: as one `refused`
+    /// says of itself and who asks ([`Self::run_refused`]), or as one
+    /// only a machine out of reach would take ([`nowhere_now`]), said
+    /// as it was `recast` or not ([`sent_as`]). It opens with
+    /// [`CORES_TAKEN_NOW`] where the misses say so of a machine as it
+    /// is now, whichever the rest says, since `mycelium run` reads the
+    /// words there alone.
+    fn sent_nowhere(
+        &self,
+        misses: &[Miss],
+        recast: Option<Recast>,
+        refused: Option<(&Run, By)>,
+    ) -> String {
+        let why = match refused {
+            Some((asked, by)) => self.run_refused(asked, by, misses),
+            None => nowhere_now(misses),
+        };
+        let first = taken_now(misses, &self.machines(), jiff::Timestamp::now());
+        format!("{first}{}", sent_as(recast, why))
+    }
+
     /// Why the run `asked`, asking as `by`, goes nowhere, every machine
     /// missed for `misses`: plainly for a machine it names that refused it
     /// for looser ground or a fence that runs nothing, and otherwise among
@@ -15656,9 +15677,9 @@ impl<S: Store> Shared<S> {
         let (placed, counted) = self.placed_to_run(&asked.work, fence, &admits);
         let machine = match placed {
             Placement::Placed { machine, .. } => machine,
-            Placement::Pending { misses } => return Err(sent_as(recast, nowhere_now(&misses))),
+            Placement::Pending { misses } => return Err(self.sent_nowhere(&misses, recast, None)),
             Placement::Refused { misses } => {
-                return Err(sent_as(recast, self.run_refused(&asked, by, &misses)));
+                return Err(self.sent_nowhere(&misses, recast, Some((&asked, by))));
             }
         };
         let from = asked.from.clone().unwrap_or_else(|| self.machine.clone());
@@ -16847,10 +16868,29 @@ fn awaiting_redial(placement: Placement, awaited: Option<&str>) -> Placement {
 pub const CORES_TAKEN_NOW: &str = "the cores it needs are taken now, so ask again later; ";
 
 /// [`CORES_TAKEN_NOW`] where `misses` say so of one of `machines` as of
-/// `now`, and otherwise nothing.
-#[cfg(test)]
-fn taken_now(_: &[Miss], _: &[facts::Machine], _: jiff::Timestamp) -> &'static str {
-    ""
+/// `now`, and otherwise nothing: where one missed for cores alone and
+/// has as many in all as were asked. Only a machine in reach whose room
+/// says its runs in hand lately misses for lacking cores free, so one
+/// away, one unheard and one that says none never count, nor does one
+/// that misses for anything besides, which no cores freed would mend.
+fn taken_now(misses: &[Miss], machines: &[facts::Machine], now: jiff::Timestamp) -> &'static str {
+    let has = |name: &str, asked: u32| {
+        let said = machines.iter().find(|one| one.name == name);
+        let taken = said.and_then(|one| placement::cores_taken(one, now));
+        taken.is_some_and(|(cores, _)| asked <= cores)
+    };
+    let for_cores_alone = |miss: &Miss| {
+        let cores = |why: &placement::Because| {
+            matches!(why, placement::Because::Lacks(Need::Cores(asked))
+                if has(&miss.machine, asked.get()))
+        };
+        !miss.because.is_empty() && miss.because.iter().all(cores)
+    };
+    if misses.iter().any(for_cores_alone) {
+        CORES_TAKEN_NOW
+    } else {
+        ""
+    }
 }
 
 /// Why work that `misses` say only a machine out of reach would take

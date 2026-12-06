@@ -8441,8 +8441,20 @@ needing another machine than the one it is held to. Such a run goes to
 another only where it needs another worker by name, a network no
 machine of the person's own reaches, or `"cloud"`, which holds it to
 the paid machines. A run the node never sent anywhere still ends 255,
-and one whose first asking no node could be reached for fails as any
-command its node doesn't answer.
+but for one sent nowhere only for cores taken now: where some machine
+in reach missed it for nothing but cores it has in all and hasn't
+free, the node's refusal opens with
+`the cores it needs are taken now, so ask again later;` and a space,
+before its reasons, and `mycelium run` ends 75, whatever the run
+needs, since a later asking may find them free. A
+machine that misses for anything besides, one out of reach, one whose
+room says no runs in hand and one with fewer cores in all than asked
+make no such refusal, however many there are. Only a refusal that
+opens with the words is read by them: a node from before them never
+says them, and one another machine's node made of a run handed to it
+is said after that machine's name, so each still ends 255. A run
+whose first asking no node could be reached for fails as any command
+its node doesn't answer.
 
 A watch sends the whole state first, `SessionsChanged` and
 `MessagesChanged`, then each change: `SessionChanged`, `SessionForgotten`

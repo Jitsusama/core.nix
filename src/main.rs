@@ -681,9 +681,11 @@ enum Action {
     /// once: where it ends 75, as a machine's queue turns away a run past
     /// its cores, it is asked of the next machine that says them free,
     /// and this ends 75 once none is left. Name a machine to be asked
-    /// once. Asked on a machine lent or paid for, a run stays there
-    /// unless it needs another such machine by name, a network only
-    /// such machines reach, or `cloud`, which holds it to the paid ones.
+    /// once. Any run ends 75 too where the node sends it nowhere only
+    /// because the cores it needs are taken now. Asked on a machine
+    /// lent or paid for, a run stays there unless it needs another
+    /// such machine by name, a network only such machines reach, or
+    /// `cloud`, which holds it to the paid ones.
     #[command(after_help = "Example:\n  mycelium run --need machine=kestrel -- nix flake check")]
     Run(Running),
     /// Steers a session by its address, from standard input.
@@ -6628,8 +6630,11 @@ enum Went {
 /// but a machine that hasn't turned it away yet, in the node's words,
 /// which may be of no machine at all, or can't be reached to be asked,
 /// said with why. A run no machine turned away that the node sends
-/// nowhere couldn't run, and one whose first asking no node could be
-/// reached for fails with that. An asking that fails once the node was
+/// nowhere couldn't run, unless the node's words open by saying that
+/// only the cores it needs are taken now ([`node::CORES_TAKEN_NOW`]),
+/// which ends it turned away too; and one whose first asking no node
+/// could be reached for fails with that. An asking that fails once
+/// the node was
 /// asked fails with that whatever came before, since a machine may
 /// have the run.
 fn run_where_taken(
@@ -6664,9 +6669,13 @@ fn run_where_taken(
                 turned.push(machine);
             }
             Went::Ended { code, .. } => return Ok(code),
+            // Sent nowhere only for cores taken now, as the node's
+            // words open by saying, it may be asked again later, as a
+            // run a machine's queue turned away may.
             Went::Refused(why) if turned.is_empty() => {
+                let later = why.starts_with(node::CORES_TAKEN_NOW);
                 say(why);
-                return Ok(DIDNT_RUN);
+                return Ok(if later { TURNED_AWAY } else { DIDNT_RUN });
             }
             Went::Refused(why) => {
                 say(format!(
