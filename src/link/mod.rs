@@ -2553,8 +2553,8 @@ impl Beside {
             )),
             Self::Unproven => Some(format!(
                 "{here} answers a machine beside it only over a link that came in by that \
-                 machine's own key, or one {here} dialled by a line of its SSH file, and \
-                 this one with {other} is neither"
+                 machine's own key, or one it dialled by a line of its SSH file, and this \
+                 one with {other} is neither"
             )),
             Self::Neither => Some(format!(
                 "{here} answers a quest only for its workers and the machines it made, and \
@@ -2574,12 +2574,19 @@ impl Beside {
 /// holds is its maker's word. The record is read under the asker's
 /// name, so that name must be more than its hello's word: the link
 /// came in by a key pinned to it, or this node dialled it by a line
-/// of its SSH file ([`End::hears_a_proven_sibling`]), which on a room
-/// its maker told it. Of two rooms only one dials, so the key alone
-/// left the one that dialled answering the other nothing (KP0L6A
-/// 08e261f9). The dial proves a place and not a name (20JEF4
-/// 85e24afc): the name is the one that line's far end first said,
-/// held to the line after.
+/// of its SSH file ([`End::proved`]), which on a room its maker told
+/// it. Of two rooms only one dials, so the key alone left the one
+/// that dialled answering the other nothing (KP0L6A 08e261f9).
+///
+/// The dial proves a place and not a name (20JEF4 85e24afc): the
+/// name is the one that line's far end first said, held to the line
+/// after. So a room takes each machine its SSH file names at its own
+/// word for its name: a room beside it that says another's name
+/// there is answered the quests the maker said that other was given
+/// and this room holds, where over the key alone it was refused
+/// (our council 000075; KP0L6A 5eb7aa43 lands it so). What closes it
+/// is a dialled name proven only where the way kept under that name
+/// holds the address dialled.
 const fn stands_beside((here, there): (Here, There), made: bool, proven: bool) -> Beside {
     if made || !matches!(there, There::Worker) {
         return Beside::Neither;
@@ -5382,8 +5389,7 @@ impl<S: Store> End<S> {
         let (here, other) = (&self.here, &self.other);
         let stands = if matches!(self.lender, Lending::NotToIt) {
             let homed = &self.homed;
-            let proven = self.hears_a_proven_sibling();
-            stands_beside((homed.here, homed.there), homed.made, proven)
+            stands_beside((homed.here, homed.there), homed.made, self.proved())
         } else {
             Beside::Given
         };
@@ -5603,9 +5609,18 @@ impl<S: Store> End<S> {
         self.worker || self.homed.hears_a_worker()
     }
 
-    /// Whether the other end is a sibling a pinned key proved, whose
-    /// start is let in ([`Self::starts_for_a_sibling`]) and whose ask
-    /// for a quest is answered ([`stands_beside`]): both
+    /// Whether the other end's name is more than its hello's word:
+    /// the key its link came in by proved it ([`Self::proven`]), or it
+    /// is the machine this node's own dial of a line of its SSH file
+    /// reached ([`Dialled::Line`]). What a sibling's start is let in
+    /// by ([`Self::hears_a_proven_sibling`]) and what a machine beside
+    /// is answered a quest by ([`stands_beside`]), each judging for
+    /// itself who is a sibling.
+    const fn proved(&self) -> bool {
+        self.proven || matches!(self.dialled, Dialled::Line)
+    }
+
+    /// Whether the other end is a sibling a pinned key proved: both
     /// machines declare themselves workers, the other neither made this
     /// one nor is its worker by its way in ([`Homed::keeps_few`]), and
     /// either the key its link came in by proved its name
@@ -5621,9 +5636,7 @@ impl<S: Store> End<S> {
     /// machine passed on would read the same here, so what first
     /// writes one must hold this to the way kept for that name.
     const fn hears_a_proven_sibling(&self) -> bool {
-        !self.worker
-            && self.homed.keeps_few()
-            && (self.proven || matches!(self.dialled, Dialled::Line))
+        !self.worker && self.homed.keeps_few() && self.proved()
     }
 
     /// Whether a start the other end asks goes whole to this machine's
