@@ -138,7 +138,9 @@ fn a_child_run_as_the_ask_is_sees_only_the_empty_cache_made_for_it() {
         let mut child = Command::new("sh");
         child
             .args(["-c", CHILD, "timeout"])
-            .args(command.get_args());
+            .args(command.get_args())
+            // Set, as on a machine that names it, so the ask must drop it.
+            .env("NIX_CACHE_HOME", parent.join("users"));
         for (name, value) in command.get_envs() {
             match value {
                 Some(value) => child.env(name, value),
@@ -251,30 +253,64 @@ fn a_cache_that_cant_be_made_or_removed_is_a_refusal_that_says_why() {
         "an ask whose cache couldn't be made gave {unmade:?}"
     );
     assert!(!asked.get(), "Nix was asked with no cache of its own");
-    let unremoved = with_its_own_cache(&parent, |cache| {
-        fs::remove_dir(cache).unwrap();
-        Ok("said".to_owned())
-    });
-    assert!(
-        matches!(
-            &unremoved,
-            Err(why) if why.contains("its own fetcher cache") && why.contains("couldn't be removed")
-        ),
-        "an ask whose cache couldn't be removed gave {unremoved:?}"
-    );
-    // An ask that failed says so, and that its cache was left, both.
-    let neither = with_its_own_cache(&parent, |cache| {
-        fs::remove_dir(cache).unwrap();
-        Err("nix didn't answer within 90 s".to_owned())
-    });
-    assert!(
-        matches!(
-            &neither,
-            Err(why) if why.contains("didn't answer within 90 s")
-                && why.contains("couldn't be removed")
-        ),
-        "an ask that failed and whose cache couldn't be removed gave {neither:?}"
-    );
+    // A cache Nix used and left a folder in that can't be emptied: the
+    // copy of the pinned repo stays, which is what the refusal is for.
+    for said in [
+        Ok("said".to_owned()),
+        Err("nix didn't answer within 90 s".to_owned()),
+    ] {
+        let kept = Cell::new(None);
+        let unremoved = with_its_own_cache(&parent, |cache| {
+            used(cache);
+            let held = cache.join("held");
+            fs::create_dir(&held).unwrap();
+            fs::write(held.join("file"), "kept").unwrap();
+            fs::set_permissions(&held, fs::Permissions::from_mode(0o500)).unwrap();
+            kept.set(Some(held));
+            said.clone()
+        });
+        let held = kept.take().expect("Nix was never asked");
+        assert!(
+            matches!(
+                &unremoved,
+                Err(why) if why.contains("its own fetcher cache")
+                    && why.contains("couldn't be removed")
+                    && said.as_ref().err().is_none_or(|failed| why.contains(failed))
+            ),
+            "an ask that said {said:?} and whose cache couldn't be removed gave {unremoved:?}"
+        );
+        assert!(held.join("file").is_file(), "the cache wasn't left");
+        fs::set_permissions(&held, fs::Permissions::from_mode(0o700)).unwrap();
+    }
+    fs::remove_dir_all(&parent).unwrap();
+}
+
+// An ask stopped or asleep past the hour a leftover is given has its
+// folder swept by the next ask. It is refused, as it kept no cache it
+// can be held to, and told what happened and that asking again cures
+// it, not that a folder that is gone couldn't be removed.
+#[test]
+fn a_cache_gone_before_its_ask_ends_says_it_may_have_been_swept() {
+    let parent = parent("gone");
+    for said in [
+        Ok("said".to_owned()),
+        Err("nix didn't answer within 90 s".to_owned()),
+    ] {
+        let gone = with_its_own_cache(&parent, |cache| {
+            fs::remove_dir(cache).unwrap();
+            said.clone()
+        });
+        assert!(
+            matches!(
+                &gone,
+                Err(why) if why.contains("was gone before its ask ended")
+                    && why.contains("ask again")
+                    && !why.contains("couldn't be removed")
+                    && said.as_ref().err().is_none_or(|failed| why.contains(failed))
+            ),
+            "an ask that said {said:?} and whose cache was gone at its end gave {gone:?}"
+        );
+    }
     fs::remove_dir_all(&parent).unwrap();
 }
 
@@ -340,6 +376,20 @@ fn a_cache_a_killed_ask_left_long_ago_goes_at_the_next_ask_and_nothing_else_does
     let aside = left(&parent, "aside", hours);
     let link = parent.join("merge-net-prefetch-3-0-3");
     symlink(&aside, &link).unwrap();
+    // The link's own time, which std can't set, is made old too, so it
+    // is spared for being a link and not for being new.
+    let aged = Command::new("touch")
+        .args(["-h", "-t", "200001010000"])
+        .arg(&link)
+        .status();
+    let age = fs::symlink_metadata(&link)
+        .and_then(|own| own.modified())
+        .ok()
+        .and_then(|at| at.elapsed().ok());
+    assert!(
+        aged.is_ok_and(|ended| ended.success()) && age.is_some_and(|ago| ago > hours),
+        "the link's own time couldn't be made old"
+    );
     let said = with_its_own_cache(&parent, |cache| {
         used(cache);
         Ok("said".to_owned())
