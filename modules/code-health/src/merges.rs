@@ -136,21 +136,27 @@ pub fn shared_files(merged: &[Merged]) -> Option<(f64, Vec<String>)> {
 /// one under a folder named `test` and one named `tests` or `test`
 /// before its dot: `test` alone also names an environment, so
 /// `environments/test/main.tf` and `test.tfvars` are behaviour, as an
-/// interface's `openapi.spec.yaml` is. Nor do its notes, a `.md` by
-/// one of the names in `NOTES`, in any case (`README.md`), or a lock a
-/// tool wrote (`.lock`).
+/// interface's `openapi.spec.yaml` is. Nor do its notes, a `.md`
+/// whose whole name before that is `README`, in any case, or one of
+/// `NOTES` in capitals, as a repository writes its own documents, or a
+/// lock a tool wrote (`.lock`).
 ///
 /// Everything else is behaviour. A name that only mentions tests is:
 /// code-health's own `terraform_tests.rs` measures them, and nothing in
 /// `x_tests.rs`, `x_test.py` or `test_x.py` tells tests of x from x
 /// about tests. So is every other `.md`: one an agent is run by
 /// (`SKILL.md`, `AGENTS.md`), a contract programs are held to
-/// (mycelium's `PROTOCOL.md`), a prompt a program holds. What that
+/// (mycelium's `PROTOCOL.md`), a prompt a program holds, which is
+/// named for its subject in small letters, so `prompts/security.md`
+/// is one, and so is a name with more before its `.md`, as
+/// `TODO.prompt.md` and `security.instructions.md`. What that
 /// costs is known: core's `x_tests.rs` and `x-test.sh` are counted, as
 /// are a check's wiring in `checks.nix`, what it proves, kept in a
-/// `.nix` file, and its notes under `docs`; a file a program ships
-/// from under `tests` isn't, nor the rules core hands other
-/// repositories from there. A file that keeps its tests beside its
+/// `.nix` file, its notes under `docs`, and a note about the work
+/// that a repository names in small letters (`changelog.md`); a file
+/// a program ships from under `tests` isn't, nor the rules core hands
+/// other repositories from there, nor a `README.md` a measure reads.
+/// A file that keeps its tests beside its
 /// code is behaviour whichever of the two a change touched: what was
 /// changed inside a file isn't read.
 pub fn behaves(path: &str) -> bool {
@@ -170,7 +176,9 @@ pub fn behaves(path: &str) -> bool {
     }) || (program && matches!(stem, "tests" | "test"))
         || name.ends_with("_test.go")
         || (script && matches!(marked, Some("test" | "spec")));
-    let note = extension == "md" && NOTES.iter().any(|note| stem.eq_ignore_ascii_case(note));
+    // The three bytes of its `.md`, in whatever case, end its name.
+    let whole = name.get(..name.len().saturating_sub(3)).unwrap_or(name);
+    let note = extension == "md" && (whole.eq_ignore_ascii_case(README) || NOTES.contains(&whole));
     !tests && !note && extension != "lock"
 }
 
@@ -184,10 +192,14 @@ const PROGRAMS: [&str; 15] = [
     "rs", "go", "py", "rb", "sh", "java", "kt", "c", "h", "ts", "tsx", "js", "jsx", "mjs", "cjs",
 ];
 
-/// The names every repository gives its notes, before `.md`: a note
-/// about the work, which no program or agent is run by.
-const NOTES: [&str; 12] = [
-    "README",
+/// A folder's own note, before `.md`, which is written in any case.
+const README: &str = "README";
+
+/// The other names a repository gives its notes about the work,
+/// before `.md`, as it writes them, in capitals: in small letters each
+/// is an ordinary word for a prompt or a lens (`security.md`,
+/// `todo.md`), which a program or an agent is run by.
+const NOTES: [&str; 11] = [
     "CHANGELOG",
     "CHANGES",
     "HISTORY",
@@ -453,7 +465,19 @@ mod tests {
             "readme.md",
             "README.MD",
             "CHANGELOG.md",
+            "CHANGES.md",
+            "HISTORY.md",
+            "LICENSE.md",
+            "LICENCE.md",
+            "NOTICE.md",
+            "AUTHORS.md",
+            "CONTRIBUTING.md",
             "CODE_OF_CONDUCT.md",
+            "docs/SECURITY.md",
+            "TODO.md",
+            "tests/rules/held-counts.nix",
+            "modules/quickshell/tests/notice.qml",
+            "panels/__tests__/guard.snap",
             "flake.lock",
             "modules/cadence/Cargo.lock",
         ];
@@ -492,6 +516,15 @@ mod tests {
             "modules/neovim/KEYBINDINGS.md",
             "docs/Design.md",
             "README-dev.md",
+            "README.tmpl.md",
+            "TODO.prompt.md",
+            ".github/instructions/security.instructions.md",
+            "modules/review/prompts/security.md",
+            "prompts/todo.md",
+            "skills/release/changelog.md",
+            "Changelog.md",
+            "jobs/load.test.py",
+            "rules/guard.spec.rb",
             "docs/\u{8a2d}\u{8a08}.md",
             "api/openapi.spec.yaml",
             "deploy/values.test.yaml",
