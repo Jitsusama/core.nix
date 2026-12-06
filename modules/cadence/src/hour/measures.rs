@@ -14,6 +14,7 @@ use serde_json::Value;
 
 pub(crate) use owner::{
     KEPT as OWNER_LINES, first_owner, kept as owner_lines, laid, laying_none, line as owner_line,
+    naming as owner_naming,
 };
 
 use crate::card::one_line;

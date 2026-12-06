@@ -30,6 +30,17 @@ pub fn line(said: &str) -> Option<(String, String)> {
         .map(|(prefix, address)| (prefix.to_owned(), address.to_owned()))
 }
 
+/// An owner line that names a session, as the tick and the day take
+/// one: [`line`], less one naming no address. Such a line is the hour's
+/// alone, where it keeps a measure with its own owner out of a wider
+/// line. Taken by the tick or the day it named nobody as the owner of
+/// every unit and finding its prefix opens, an owner the day then found
+/// gone and flagged to the watcher each day.
+#[must_use]
+pub fn naming(said: &str) -> Option<(String, String)> {
+    line(said).filter(|(_, address)| !address.trim().is_empty())
+}
+
 /// The owner lines `file`, the machine's [`KEPT`], holds: what a run
 /// given no `--owner` lays by, so a look by hand names whom the timer's
 /// hour asks.
