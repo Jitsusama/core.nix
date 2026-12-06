@@ -126,7 +126,54 @@ pub fn one(machine: &Machine, look: &Look) -> String {
     for line in worth_a_look(machine, look) {
         out.push_str(&wrapped(&line, HANGING, "    ", look.width));
     }
+    // What it took for the rooms beside it is said of it alone though
+    // none goes now: under the table that would be a line for every
+    // room for good.
+    if let Some(took) = took_beside(machine) {
+        out.push_str(&wrapped(&unmarked(&took), HANGING, "    ", look.width));
+    }
     out
+}
+
+/// How many commands `count` is, in words.
+fn commands(count: u64) -> String {
+    let noun = if count == 1 { "command" } else { "commands" };
+    format!("{count} {noun}")
+}
+
+/// What `machine` runs now for the rooms beside it, as it says in its
+/// own facts: how many, for which room each, and how many it has taken
+/// since its node started. Nothing where none goes.
+fn runs_beside(machine: &Machine) -> Option<String> {
+    let beside = machine.beside.as_ref()?;
+    let going: u64 = beside.going.values().map(|count| u64::from(*count)).sum();
+    if going == 0 {
+        return None;
+    }
+    let rooms: Vec<String> = (beside.going.iter())
+        .map(|(room, count)| format!("{room} {count}"))
+        .collect();
+    Some(format!(
+        "{} runs {} for the rooms beside it now ({}), and has taken {} since its node started",
+        machine.name,
+        commands(going),
+        rooms.join(", "),
+        beside.ran
+    ))
+}
+
+/// What `machine` has taken for the rooms beside it since its node
+/// started, where none goes now ([`runs_beside`] says it where one
+/// does) and it says it took any.
+fn took_beside(machine: &Machine) -> Option<String> {
+    let beside = machine.beside.as_ref()?;
+    (beside.going.values().all(|count| *count == 0) && beside.ran > 0).then(|| {
+        format!(
+            "{} has taken {} for the rooms beside it since its node started",
+            machine.name,
+            commands(beside.ran)
+        )
+    })
 }
 
 /// `builder` said in a few lines, wrapped to `look`'s width.
@@ -242,8 +289,8 @@ fn builder_row(builder: &Builder) -> Vec<String> {
 }
 
 /// What about `machine` is worth a person's look, a line each: an update
-/// that ended unsettled, its own health ailing, a disk filling, or the
-/// queue's limits it is at. Each line is the machine's own words too, so
+/// that ended unsettled, its own health ailing, a disk filling, the
+/// queue's limits it is at, or what it runs for the rooms beside it. Each line is the machine's own words too, so
 /// it is held to one line and drops what draws nothing.
 fn worth_a_look(machine: &Machine, look: &Look) -> Vec<String> {
     let mut worth = Vec::new();
@@ -290,6 +337,7 @@ fn worth_a_look(machine: &Machine, look: &Look) -> Vec<String> {
             limits.join(" and ")
         ));
     }
+    worth.extend(runs_beside(machine));
     worth.iter().map(|line| unmarked(line)).collect()
 }
 
