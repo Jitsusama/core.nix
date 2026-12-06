@@ -215,8 +215,10 @@ impl Fared {
     /// word is out already, one the node didn't take went within
     /// [`SAID_AGAIN_AFTER`], or nothing waits and the last went
     /// within [`SAID_EVERY`]; its answer comes out where
-    /// [`Self::new`] said.
-    pub(super) fn say(&mut self) {
+    /// [`Self::new`] said. The word says it was made at `wall`, the
+    /// clock [`Self::answered`] marks by, so its node counts a line
+    /// held back from then and not from when the word reached it.
+    pub(super) fn say(&mut self, wall: i64) {
         let now = Instant::now();
         if self.saying || self.again.is_some_and(|again| now < again) {
             return;
@@ -242,6 +244,7 @@ impl Fared {
         let word = wire::Fared {
             machine: self.machine.clone(),
             lines,
+            made: Some(wall),
         };
         let answers = self.answers.clone();
         tokio::spawn(async move {
@@ -424,7 +427,7 @@ mod tests {
         fared.note(&went, Fare::Sent, wall);
         fared.note(&stays, Fare::Sent, wall);
         fared.note(&stays, Fare::Held, wall);
-        fared.say();
+        fared.say(wall);
 
         assert_eq!(
             word(&listener).await,

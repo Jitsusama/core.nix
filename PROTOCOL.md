@@ -1273,10 +1273,12 @@ The lines are:
    The end of a link that runs apart from its node says to it how
    each line fared there, on the node's socket and apart from the
    link's other work: `{"Fared": {"machine", "lines": [[id,
-   fare]]}}`, where `machine` is the link's far end and `fare` is
-   `"sent"`, `"there"` for a line the far end holds already, or
+   fare]], "made"}}`, where `machine` is the link's far end, `fare`
+   is `"sent"`, `"there"` for a line the far end holds already, or
    `"held"` for one the end held back, as one nobody there answers
-   to. It says a word as it begins and each minute, naming no line
+   to, and `made` is when the end made the word, by the wall clock
+   in milliseconds. It says a word as it begins and each minute,
+   naming no line
    where none moved, and one with what is new as soon as the last
    is answered, 512 lines a word; a line it still holds back is
    named again every 30 seconds at most, and one whose id says it
@@ -1303,13 +1305,14 @@ The lines are:
    that frame goes and until its node takes a word that says so,
    and the node counts no word of a line held back from before the
    time `.apart` holds: so the word that it was sent, come late,
-   has no sender told that no link sent it. One ordering is left
-   open: a word that the line was held back, still on its way as
-   the line goes, is taken after that time and counts until the
-   word that it was sent is taken, a round trip where the node is
-   quick and some fifteen seconds where it is slow. The end writes
-   `.apart` so for three minutes too where a bound made it drop
-   such a word. Nothing is read from what an end
+   has no sender told that no link sent it. The node counts a
+   line held back from the word's `made`, the clock `.apart` is
+   written by, or from when it took the word where that is sooner
+   or the word says none, as an end from before this does: so a
+   word that the line was held back, still on its way as the line
+   goes, counts as from before that time though it is taken after
+   it. The end writes `.apart` so for three minutes too where a
+   bound made it drop such a word. Nothing is read from what an end
    didn't say: a line it named in no word is told of to nobody
    while that end said anything since two minutes before the line
    was sent, as under `.apart`, and a word that comes once a line
@@ -6439,7 +6442,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `"Machines"` | `{"Machines": [machine]}`, this machine first, then each other |
 | `"Builders"` | `{"Builders": [builder]}`, the builders it sends Nix builds to |
 | `{"StartedBy": [held]}` | `{"StartedBy": {held: address}}`, the starter its book names for each held id here, the rest left out |
-| `{"Fared": {"machine", "lines": [[id, fare]]}}` | `"Noted"`: how lines fared on its link with `machine`, said by an end that runs apart from the node, and refused from a process that doesn't hold that machine's claim (A Link) |
+| `{"Fared": {"machine", "lines": [[id, fare]], "made"}}` | `"Noted"`: how lines fared on its link with `machine`, in a word made at `made`, said by an end that runs apart from the node, and refused from a process that doesn't hold that machine's claim (A Link) |
 | `"Offers"` | `{"Offers": {"offers", "unanswered"}}`, asked of each provider now |
 | `{"Place": work}` | `{"Placement": placement}`, where the work goes |
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |

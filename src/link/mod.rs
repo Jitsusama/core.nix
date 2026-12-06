@@ -10231,7 +10231,7 @@ impl<S: Store> End<S> {
     /// how lines fared since its last word.
     fn say_fared(&mut self) {
         if let Some(fared) = &mut self.fared {
-            fared.say();
+            fared.say(now());
         }
     }
 
