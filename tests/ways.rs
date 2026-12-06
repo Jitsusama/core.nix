@@ -704,3 +704,82 @@ fn a_link_says_when_a_way_is_passed_on_with_no_maker_kept() {
         .count();
     assert_eq!(said, 1, "its log says it other than once: {log}");
 }
+
+// A machine's name is one whatever the case of its letters, to what
+// dials and lets keys in by the ways a node holds. A sibling that said
+// a way under the maker's name in other letters was past the rule that
+// keeps the maker's way its own word (our council, 6 December 2026).
+#[test]
+fn a_sibling_passes_on_no_way_to_its_maker_in_other_letters() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let (_node, ways) = kestrel(home);
+    let maker = linked(home, "skiff", true);
+    assert_eq!(maker.ways(), [way("kestrel", "10.0.0.7")]);
+    let mut far = linked(home, "osprey", false);
+    far.declares_as_it_does("osprey");
+
+    let minute = SignedDuration::from_mins(1);
+    far.say(&saying(&[
+        (way("osprey", "192.0.2.8"), minute),
+        (way("Skiff", "192.0.2.66"), minute),
+        (way("tern", "192.0.2.10"), minute),
+    ]));
+
+    // Kept in the order said, so the one before it was judged.
+    assert_eq!(
+        kept(home, &ways.join("tern")),
+        ("osprey".to_owned(), way("tern", "192.0.2.10")),
+        "a way a sibling passed on after its own is kept"
+    );
+    assert!(
+        !ways.join("Skiff").exists(),
+        "a way to the machine that made this one is kept from a sibling"
+    );
+    let log = far.ended();
+    assert!(
+        log.contains("it is a way to Skiff, the machine that made this one"),
+        "its log says nothing of the way let go: {log}"
+    );
+}
+
+// The record of which machine made this one is written whole by the
+// node, under a name a machine goes by. One that reads and names none,
+// as a hand or a failing disk leaves it, read as a maker no way could
+// name, so the rule was off with nothing said. It is no record of a
+// maker, and every way passed on is let go as where it can't be read
+// (our council, 6 December 2026).
+#[test]
+fn a_record_of_the_maker_that_names_no_machine_keeps_no_way_passed_on() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let (_node, ways) = kestrel(home);
+    fs::write(home.join("s").join("mycelium").join("made-by"), "\n")
+        .expect("a record that names no machine");
+    let mut far = linked(home, "osprey", false);
+    far.declares_as_it_does("osprey");
+
+    let minute = SignedDuration::from_mins(1);
+    far.say(&saying(&[
+        (way("osprey", "192.0.2.8"), minute),
+        (way("tern", "192.0.2.10"), minute),
+    ]));
+
+    // Its own way is its own word, kept whatever the record says.
+    assert_eq!(
+        kept(home, &ways.join("osprey")),
+        ("osprey".to_owned(), way("osprey", "192.0.2.8")),
+        "the far end's own way is kept"
+    );
+    let log = far.ended();
+    assert!(
+        log.contains("it is a way to tern, passed on while the maker's record can't be read"),
+        "its log says nothing of the way let go: {log}"
+    );
+    assert!(
+        !ways.join("tern").exists(),
+        "a way is kept passed on while the record names no machine"
+    );
+}
