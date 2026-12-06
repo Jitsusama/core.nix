@@ -13,6 +13,7 @@ mod command;
 mod evaluating;
 mod keeping;
 mod lending;
+mod moving;
 mod obtaining;
 
 use std::fs;
@@ -112,7 +113,10 @@ esac
 /// collecting between two builds does. A build of a check `throws` lists builds nothing, saying
 /// `throws.said`, as a flake that fails as it is evaluated. Asked how many
 /// checks each system has, it answers `systems.json`, or x86_64-linux's
-/// alone. Every evaluation and build must be pure and take no flake's
+/// alone. Once the tree's derivations were evaluated its commit becomes
+/// what `head-once-evaluated` holds, where a test wrote it, as a
+/// checkout that moves while it is evaluated does.
+/// Every evaluation and build must be pure and take no flake's
 /// config, since a fenced session's flake is evaluated on a lent builder.
 /// The flake's source is `source`, and evaluated from it as a plain path
 /// it gives the base's checks.
@@ -234,6 +238,9 @@ case "$5" in
             sleep 0.05
           done ;;
       esac
+    fi
+    if [ "$side" = working ] && [ -e "$STAND_IN/head-once-evaluated" ]; then
+      mv "$STAND_IN/head-once-evaluated" "$STAND_IN/head"
     fi
     cat "$STAND_IN/$side.json" ;;
 esac
