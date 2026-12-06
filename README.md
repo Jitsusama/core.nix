@@ -141,7 +141,14 @@ The harness mesh's messages and presence, carried between machines:
   them, which is the cores of the largest of them (`overhead_by`
   `largest`) until a realm declares the number; and the `emptiest`,
   the one holding the fewest sessions, then with the fewest cores
-  taken, then first by name, where there are two or more. Its
+  taken, then first by name, where there are two or more, passing
+  over each that declares itself `kept`, which is never the one to
+  go. Those are named in `kept`, in order, whatever else is said,
+  and where every one is kept the `emptiest` is null and the verdict
+  `as_is`, unless they want one more. A machine's word reaches the
+  reading only through builds that say it, so `kept` is where to
+  check that it arrived, and a machine that runs within another
+  keeps nothing by it: its host says it. Its
   `verdict` is `one_more` where fewer cores than the overhead are free
   between them or none of them has room, so one machine alone wants
   another as soon as a core of it is taken; `one_fewer` where there
@@ -163,13 +170,45 @@ The harness mesh's messages and presence, carried between machines:
   memory stay lacking until its node says them. Runs in hand stay
   lacking for good where no queue's record is read there or its node
   is too old to pass them on, and otherwise until its room is heard
-  again or a run in hand that named no cores is done. Nothing acts on
-  it: it is one minute's word, kept in each line `--follow` writes for
-  whatever drains a machine or has one made to hold over several. A
+  again or a run in hand that named no cores is done. Its `weighed`
+  names the machines it is of, in order. Nothing acts on
+  it here, and a verdict is one minute's word, which one run starting
+  or ending turns. So in each line `--follow` writes, the pack's
+  `held` says what the follower's watch holds of it, as `{"verdict":
+  "one_fewer", "machine": "skiff", "readings": 9}`. Its `readings` is
+  in how many of the last ten readings, the line's own among them and
+  none from ten minutes before it or more, the line's verdict was
+  said of the same machines and, where it is `one_fewer`, of the same
+  emptiest; its `verdict` is that verdict where that is eight or more,
+  and null otherwise; its `machine` is the emptiest, said only where
+  `one_fewer` is held. `one_fewer` isn't held while any of those
+  readings said `one_more` or kept the machine it names; `one_more`
+  is held whatever they said. A
+  minute that says no verdict counts for none, and so does a minute
+  nobody read, since only readings of the last ten minutes count: so
+  nothing is held on a guess, nor with more than two of those minutes
+  unread or saying otherwise, and a verdict said of other machines,
+  as before one was made or let go, earns its eight again. The
+  minutes are the follower's clock's, as each line's `at` says them:
+  a reading dated before the one it follows, as by a clock set back,
+  begins the count again, and so does one that says no time.
+  A `pack` with no `held` was written with no watch that holds one: a
+  reading that isn't followed, or a follower of an older build; and a
+  `held` with a part this build doesn't know reads as none.
+  Whatever drains a machine or has one made begins only on a
+  `verdict` held in a line whose `at` is within two minutes of now,
+  since the latest line outlives a follower that stopped, and from
+  one follower's lines, since two on one folder each hold their own.
+  `held` says when to begin and never whether to go on: it is gone the
+  minute its verdict isn't said. It knows nothing of what is under
+  way either: a machine being made isn't weighed until it is ready,
+  so `one_more` stays held while it starts, and each figure is the
+  machines' own word. A
   `pack` this build can't read, as one a later build wrote, reads as
   none, and the rest of its line stands.
   `--follow` reads
-  each minute, says the flags seen in most of the last ten, and keeps
+  each minute, a minute after the reading before began however long
+  that took, says the flags seen in most of the last ten, and keeps
   each reading as a JSON line in the state folder's `balance`, one file
   a day, and the latest whole in `now.json` beside them, written and
   renamed into place, for a node to serve as a kind. `--hours N` reads

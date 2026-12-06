@@ -192,6 +192,7 @@ fn lean(session: &Session, machine: &str, standing: Option<&str>) -> Value {
     put("step", session.step.as_deref().into());
     put("quest", session.quest.as_deref().into());
     put("started_by", session.started_by.as_deref().into());
+    put("made_by", json_of(&session.made_by));
     put("orchestrated_by", session.orchestrated_by.as_deref().into());
     put("wants", json_of(&session.wants));
     put("doing", json_of(&session.doing));
@@ -227,6 +228,222 @@ mod tests {
             lean(&session, "kestrel", Some("running"))["doing"],
             doing,
             "the node's session keeps its plan as the command's does"
+        );
+    }
+
+    // The council on the cell's maker (6 December 2026): the networks
+    // read a session made lean for them, and the lean one left out who
+    // asked, so no cell the node made ever said it.
+    #[test]
+    fn the_nodes_cell_says_who_asked_for_it_as_its_sessions_record_names_them() {
+        let asked = |address: &str, made_by: Value| -> Session {
+            serde_json::from_value(json!({
+                "id": format!("019a0000-0000-7000-8000-0000000000{}", &address[4..]),
+                "address": address,
+                "machine": "kestrel",
+                "groups": [],
+                "state": "busy",
+                "started_by": "HAND09",
+                "made_by": made_by,
+                "at": "2026-11-15T15:50:00Z",
+            }))
+            .expect("a session")
+        };
+        let sessions = [
+            asked("CELL01", json!({"cell": "OAR002"})),
+            asked("PERS03", json!("person")),
+            asked("NONE04", Value::Null),
+        ];
+        let none = BTreeMap::new();
+        let dir = tempfile::tempdir().expect("a folder");
+        let formed = Formed::at(dir.path().join("formed.json"));
+        let held = Holding {
+            machine: "kestrel",
+            teams: &none,
+            sessions: &sessions,
+            machines: &none,
+            receptors: &none,
+            builders: &none,
+            formed: &formed,
+            woven: &[],
+        };
+        let made = made(&held, &|_: &Session| Some("running"));
+        let said = |address: &str| {
+            let cell = (made.mycelium.cells.iter())
+                .find(|cell| cell.name == address)
+                .expect("its cell");
+            json_of(cell)
+        };
+        assert_eq!(
+            (&said("CELL01")["made_by"], &said("CELL01")["started_by"]),
+            (&json!({"cell": "OAR002"}), &json!("HAND09")),
+            "the cell that asked, apart from the hand that ran its start"
+        );
+        assert_eq!(said("PERS03")["made_by"], json!("person"), "the person");
+        assert_eq!(
+            said("NONE04").get("made_by"),
+            None,
+            "none where none is named"
+        );
+    }
+
+    /// Sessions that between them make a cell read each field the
+    /// networks read of one. A field stands in another's way, as a
+    /// title does in what a session works on, a want in its step and a
+    /// book's starter in its orchestrator, so each such pair is said
+    /// apart: by REEF01, which says the first of each, REEF03 the
+    /// second, REEF04 a quest's title, a pause and a maker it goes by
+    /// itself, and REEF06 a park said only by its presence elsewhere.
+    fn reefs() -> Vec<Session> {
+        let reef = |address: &str, more: Value| -> Session {
+            let mut said = json!({
+                "id": format!("019a0000-0000-7000-8000-0000000000{}", &address[4..]),
+                "address": address, "machine": "kestrel", "groups": ["reef"],
+                "state": "busy", "since": "2026-11-15T15:40:00Z",
+                "quest": "QEST-20261115-REEF01", "at": "2026-11-15T15:50:00Z",
+            });
+            let fields = said.as_object_mut().expect("an object");
+            fields.extend(more.as_object().expect("an object").clone());
+            serde_json::from_value(said).expect("a session")
+        };
+        vec![
+            reef(
+                "REEF01",
+                json!({
+                    "title": "Reads the reef", "working_on": "the reef's edge",
+                    "groups": ["reef", "quest-reef01"], "step": "reading",
+                    "orchestrated_by": "OAR003",
+                    "wants": {"kind": "question", "since": "2026-11-15T15:45:00Z",
+                              "said": "Which reef?", "asked": "Which reef?\n\nThe near one."},
+                    "doing": {"plan": "PLAN-20261115-8CYRTK", "item": 9,
+                              "next": "Serve the events", "at": "2026-11-15T15:50:00Z"},
+                    "started_by": "HAND09", "made_by": {"cell": "OAR002"},
+                    "presence": {
+                        "addresses": ["REEF01", "REEF02"], "repo": "skiff",
+                        "cwd": "/home/someone/src/skiff", "subjects": ["the reef"],
+                        "usage": {"turns": {"today": 12}},
+                    },
+                }),
+            ),
+            reef(
+                "REEF03",
+                json!({
+                    "working_on": "the far reef", "step": "sounding",
+                    "orchestrated_by": "OAR003",
+                    "presence": {
+                        "addresses": ["REEF03"],
+                        "shares": [{"key": "quest:QEST-20261115-REEF01", "for": "The reef",
+                                    "folder": "/shared/reef"}],
+                        "usage": {"context": {"used": 80_000, "limit": 1_000_000},
+                                  "pi.cost.usd": {"today": 1.5},
+                                  "turns": {"today": 3, "last": {"at": "2026-11-15T15:49:00Z"}}},
+                    },
+                }),
+            ),
+            reef(
+                "REEF04",
+                json!({
+                    "title": "a window's name", "step": "charting",
+                    "made_by": {"cell": "REEF05"},
+                    "presence": {
+                        "addresses": ["REEF04", "REEF05"], "paused": true,
+                        "questInfo": {"short": "far reef", "title": "Chart the far reef"},
+                    },
+                }),
+            ),
+            reef(
+                "REEF06",
+                json!({
+                    "machine": "skiff", "state": "idle", "presence": {"state": "parked"},
+                }),
+            ),
+        ]
+    }
+
+    // The council on the node's cell (6 December 2026): the lean
+    // session is a second list of what the networks read, kept by hand
+    // beside the fields a client asks for, and nothing held it to the
+    // whole record, so a field one list gained went missing from the
+    // node's cells alone. The sessions here are a third list by hand:
+    // a field all three lack is held by nothing, which the last
+    // assertion narrows by asking that each field said here shows.
+    #[test]
+    fn the_nodes_cell_is_the_cell_its_sessions_whole_record_makes() {
+        let none = BTreeMap::new();
+        let dir = tempfile::tempdir().expect("a folder");
+        let formed = Formed::at(dir.path().join("formed.json"));
+        let sessions = reefs();
+        let held = Holding {
+            machine: "kestrel",
+            teams: &none,
+            sessions: &sessions,
+            machines: &none,
+            receptors: &none,
+            builders: &none,
+            formed: &formed,
+            woven: &[],
+        };
+        let made = made(&held, &|_: &Session| Some("running"));
+        let whole: Vec<Value> = (sessions.iter())
+            .map(|session| {
+                let mut whole = json_of(session);
+                whole["standing"] = json!("running");
+                whole["here"] = json!(session.machine == "kestrel");
+                whole
+            })
+            .collect();
+        let read = Mycelium::of("", &[], &whole, &[]);
+        let cells = |mycelium: &Mycelium| -> BTreeMap<String, Value> {
+            (mycelium.cells.iter())
+                .filter(|cell| cell.name.starts_with("REEF"))
+                .map(|cell| (cell.name.clone(), json_of(cell)))
+                .collect()
+        };
+        let (lean, read) = (cells(&made.mycelium), cells(&read));
+        assert_eq!(
+            lean, read,
+            "each field the networks read of a session reaches the node's cell"
+        );
+        assert_eq!(
+            read.keys().collect::<Vec<_>>(),
+            ["REEF01", "REEF03", "REEF04", "REEF06"],
+            "and the records make a cell each to hold it to"
+        );
+        assert_eq!(
+            (&read["REEF01"]["made_by"], &read["REEF01"]["started_by"]),
+            (&json!({"cell": "OAR002"}), &json!("HAND09")),
+            "one says what its book names"
+        );
+        assert_eq!(
+            (&read["REEF03"]["started_by"], &read["REEF04"]["made_by"]),
+            (&json!("OAR003"), &Value::Null),
+            "one its orchestrator, and one no maker it goes by itself"
+        );
+        // Each word a session says that no other stands in the way of.
+        let shown = |cell: &str, word: &str| read[cell].to_string().contains(word);
+        let unshown = [
+            ("REEF01", "Reads the reef"),
+            ("REEF01", "Which reef?"),
+            ("REEF01", "PLAN-20261115-8CYRTK"),
+            ("REEF01", "the reef"),
+            ("REEF03", "the far reef"),
+            ("REEF03", "sounding"),
+            ("REEF03", "/shared/reef"),
+            ("REEF03", "1000000"),
+            ("REEF03", "2026-11-15T15:49:00Z"),
+            ("REEF04", "Chart the far reef"),
+            ("REEF04", "paused"),
+        ]
+        .into_iter()
+        .filter(|(cell, word)| !shown(cell, word))
+        .collect::<Vec<_>>();
+        assert!(
+            unshown.is_empty(),
+            "each shows its word: {unshown:?} of {read:?}"
+        );
+        assert_ne!(
+            read["REEF06"]["standing"], read["REEF03"]["standing"],
+            "and one parked elsewhere stands as its presence says"
         );
     }
 

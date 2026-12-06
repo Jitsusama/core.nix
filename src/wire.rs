@@ -142,6 +142,17 @@ pub enum Request {
         address: String,
         /// What is said, as the launcher writes it.
         steer: serde_json::Value,
+        /// Whether the end of a link says it for the person, as the
+        /// tell of a carry that end runs: the link's key proved the
+        /// other end the machine that made this one, and that
+        /// machine's node said it checked the person asked. Only a
+        /// link's end is to say it, and a node is to believe it only
+        /// of an asker that speaks for a link, reading it here and
+        /// never in what `steer` holds; no node believes it yet. Left
+        /// out when not, so a node built before it reads the steer as
+        /// before, and one that says it as one that doesn't.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        proven: bool,
     },
     /// End the session held as `held` for good, on the machine holding
     /// it: here, or through the link reaching that machine. Only the
@@ -353,6 +364,49 @@ pub enum Request {
         /// The count the asker has read up to, or none for all.
         #[serde(default)]
         after: u64,
+    },
+    /// What the room `room`, a machine this node made or holds as a
+    /// worker, wants told of `source`: the units its own cells sense
+    /// there, said whole in place of all it said of that source
+    /// before, answered [`Response::RoomSensed`] with what moved of
+    /// them after the count `after`, at once or once something does.
+    /// Only the end of the link to that room is to ask it, naming
+    /// `room` as its way in pinned it: the request proves nothing of
+    /// who asks, so a node is to take it only from a process it reads
+    /// as a link's end. `ask` and `opened` tell a later ask of one
+    /// room and source from an earlier one, whichever reaches the
+    /// node first: the later came over the link that opened later,
+    /// or over one link bears the greater number. That holds of the
+    /// asks a node holds at once and no further, so a node is to
+    /// keep neither word past the ask that said it: a clock set back
+    /// makes a later link read as the earlier, and two links that
+    /// opened within a millisecond, as an end built before the
+    /// words, say nothing that tells their asks apart.
+    RoomSenses {
+        /// The room, as its link's way in names it.
+        room: String,
+        /// The source, as a unit opens with it.
+        source: String,
+        /// The units its cells sense of that source.
+        units: Vec<String>,
+        /// The count the room has read up to, or none for all.
+        #[serde(default)]
+        after: u64,
+        /// The number the room's end gave the ask, which an end that
+        /// asks is to count upward over one link; nought from an end
+        /// built before the word.
+        #[serde(default)]
+        ask: u64,
+        /// When the link the ask came over opened, in milliseconds of
+        /// the wall clock of the machine whose node is asked: a
+        /// link's numbers start over as it opens again, so this
+        /// tells one link's asks from the next's, unless that clock
+        /// was set back between the two or both opened within a
+        /// millisecond. It is the asked node's own machine's clock,
+        /// so one ahead of that clock is no link's. Nought from an
+        /// end built before the word.
+        #[serde(default)]
+        opened: i64,
     },
     /// As `Sensed`, held open: answered once a record of the cell's
     /// own has moved after `after`, or with none once `within` seconds
@@ -589,6 +643,11 @@ pub struct Taking {
     /// would free it. Only words: the start itself is held to that line.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ordered: bool,
+    /// Whether the end of a link asks it for the person, of a carry
+    /// that end runs, as [`Request::Steer`]'s `proven` says of its
+    /// tell. Left out when not, as there.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub proven: bool,
 }
 
 /// New work to start a session on: the session's first words come from
@@ -717,6 +776,16 @@ pub struct Run {
     /// cleared, and set from the session it proves.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quest: Option<String>,
+    /// Whether a link's end, handing this run to its own node, let it
+    /// as one a room beside this machine asked: a pinned key proved
+    /// that room, and the machine that made this one said the room
+    /// was given the run's quest. Left out where false, so a node
+    /// from before it reads a run as it did. Only a link's end says
+    /// it: what a far end says of it is dropped as the run is heard.
+    /// No node believes it of any asker yet; one that does must take
+    /// it only of an asker that speaks for a link.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub proven: bool,
 }
 
 /// What is asked of a node's book of starts.
@@ -1108,6 +1177,16 @@ pub enum Response {
     },
     /// What a cell is told of what it senses, a record a sense.
     Sensed(Vec<serde_json::Value>),
+    /// What a room is told of the units it said its cells sense.
+    RoomSensed {
+        /// What each unit that moved holds, a line each.
+        lines: Vec<serde_json::Value>,
+        /// The count to ask after next.
+        count: u64,
+        /// The units this machine opens to no room.
+        #[serde(default)]
+        shut: Vec<String>,
+    },
     /// The asker isn't the session that holds what it asked to read,
     /// and why it can't be told to be.
     Unheld(String),
@@ -1220,6 +1299,129 @@ mod tests {
                 .expect("a run writes")
                 .contains("asked_by"),
             "a run no node recast says nothing of it"
+        );
+    }
+
+    #[test]
+    fn a_run_says_a_link_proved_it_only_where_one_did() {
+        let said = r#"{"Run":{"work":{},"command":["true"],"from":"tern"}}"#;
+        let Request::Run(run) = serde_json::from_str::<Request>(said).expect("a run reads") else {
+            panic!("a run: {said}");
+        };
+        assert!(
+            !run.proven,
+            "a run saying nothing of it is proven by no link"
+        );
+        assert!(
+            !serde_json::to_string(&run)
+                .expect("a run writes")
+                .contains("proven"),
+            "and says nothing of it, as nodes before it wrote runs"
+        );
+        let proven = Run {
+            proven: true,
+            ..run
+        };
+        let written = serde_json::to_string(&proven).expect("a run writes");
+        assert!(written.contains(r#""proven":true"#), "{written}");
+        assert_eq!(
+            serde_json::from_str::<Run>(&written).expect("it reads back"),
+            proven
+        );
+    }
+
+    // KP0L6A's 45a01eb2, 6 December 2026: a carry the machine that
+    // made a room asks of it for the person was refused by the room's
+    // node, where no person works, before any session was told, since
+    // nothing said what the link's end had proved of who asked. This
+    // holds the word's shape alone: the refusal stands until an end
+    // says the word and a node reads it.
+    #[test]
+    fn a_steer_and_a_carrys_takes_say_a_link_proved_them_only_where_one_did() {
+        let steer = |proven| Request::Steer {
+            address: "@20KSI7".to_owned(),
+            steer: serde_json::json!({"act": "carry", "from": "person"}),
+            proven,
+        };
+        let takes = |proven| {
+            Request::Takes(Taking {
+                starts: Vec::new(),
+                ordered: false,
+                proven,
+            })
+        };
+        for (kind, said) in [
+            ("Steer", &steer as &dyn Fn(bool) -> Request),
+            ("Takes", &takes),
+        ] {
+            let unproven = serde_json::to_value(said(false)).expect("it writes");
+            assert_eq!(
+                unproven[kind].get("proven"),
+                None,
+                "{kind}: one no link proved leaves it out, as nodes before it wrote one"
+            );
+            assert_eq!(
+                serde_json::from_value::<Request>(unproven).expect("it reads back"),
+                said(false),
+                "{kind}: and one that leaves it out reads as proven by no link"
+            );
+            let proven = serde_json::to_value(said(true)).expect("it writes");
+            assert_eq!(
+                proven[kind]["proven"],
+                serde_json::json!(true),
+                "{kind}: one a link's end proved says so"
+            );
+            assert_eq!(
+                serde_json::from_value::<Request>(proven).expect("it reads back"),
+                said(true),
+                "{kind}: and reads back as said"
+            );
+        }
+    }
+
+    // J181AW's 14e6c0d2 and KP0L6A's afd99a88, 6 December 2026: a node
+    // asked what a room senses couldn't tell a later ask of a source
+    // from the one it took the place of, nor one link's asks from the
+    // next's, since the request said neither the ask's number nor its
+    // link.
+    #[test]
+    fn a_rooms_senses_say_their_asks_number_and_when_their_link_opened() {
+        let asked = Request::RoomSenses {
+            room: "tern".to_owned(),
+            source: "threads".to_owned(),
+            units: vec!["threads/harbour/rooms/1".to_owned()],
+            after: 7,
+            ask: 3,
+            opened: 1_796_500_000_000,
+        };
+        let written = serde_json::to_value(&asked).expect("it writes");
+        assert_eq!(
+            written["RoomSenses"]["ask"],
+            serde_json::json!(3),
+            "the number the room's end gave the ask"
+        );
+        assert_eq!(
+            written["RoomSenses"]["opened"],
+            serde_json::json!(1_796_500_000_000_i64),
+            "and when the link it came over opened"
+        );
+        assert_eq!(
+            serde_json::from_value::<Request>(written).expect("it reads back"),
+            asked,
+            "both read back as said"
+        );
+        let older = r#"{"RoomSenses":{"room":"tern","source":"threads","units":[]}}"#;
+        assert_eq!(
+            serde_json::from_str::<Request>(older).expect("an older end's reads"),
+            Request::RoomSenses {
+                room: "tern".to_owned(),
+                source: "threads".to_owned(),
+                units: Vec::new(),
+                after: 0,
+                ask: 0,
+                opened: 0,
+            },
+            "one an end built before the words wrote reads as nought of each"
         );
     }
 

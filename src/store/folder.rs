@@ -20,6 +20,8 @@ use std::time::SystemTime;
 
 use rustix::fs::{AtFlags, FileType, Mode, OFlags};
 
+mod closed;
+
 /// The most a file of the mesh's is read to: a message or a presence is a
 /// few kilobytes, so one past this was put there to be read, not written by
 /// the mesh.
@@ -42,9 +44,10 @@ pub enum Kind {
     Other,
 }
 
-/// A folder of the mesh's, opened.
+/// A folder of the mesh's, opened, and what closes it, where other
+/// accounts may write in it ([`Folder::closed_by`]).
 #[derive(Debug)]
-pub struct Folder(OwnedFd);
+pub struct Folder(OwnedFd, Option<closed::Closing>);
 
 /// What moves whenever a plain file is written or its standing changes:
 /// written whole by rename, a file is a new inode; written in place, its
@@ -193,11 +196,12 @@ impl Folder {
     /// below it opened from the one above, never through a link.
     pub fn open(root: &Path, inside: &[&str]) -> io::Result<Self> {
         reached_safely(root)?;
-        let mut folder = Self(rustix::fs::open(
+        let opened = rustix::fs::open(
             root,
             OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC,
             Mode::empty(),
-        )?);
+        )?;
+        let mut folder = Self(opened, None);
         for name in inside {
             folder = folder.folder(name)?;
         }
@@ -206,16 +210,19 @@ impl Folder {
 
     /// The folder `name` in this one, opened never through a link.
     pub fn folder(&self, name: &str) -> io::Result<Self> {
-        Ok(Self(rustix::fs::openat(
+        let opened = rustix::fs::openat(
             &self.0,
             name,
             OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
             Mode::empty(),
-        )?))
+        )?;
+        Ok(Self(opened, None))
     }
 
     /// Each name in this folder and what it is, without following any.
     /// A name that isn't text is left out, since the mesh names none so.
+    /// Where the folder is closed, each copy kept of a file written
+    /// here is a plain file of its name, whatever stands under it.
     pub fn names(&self) -> io::Result<Vec<(String, Kind)>> {
         let mut names = Vec::new();
         for entry in rustix::fs::Dir::read_from(&self.0)? {
@@ -236,7 +243,7 @@ impl Folder {
             };
             names.push((name.to_owned(), kind));
         }
-        Ok(names)
+        self.with_copies(names)
     }
 
     /// What `name` in this folder is, looked at without following it; a
@@ -269,8 +276,14 @@ impl Folder {
 
     /// The stamp of the plain file `name` in this folder, looked at without
     /// opening or following it; none where it isn't there. Anything else of
-    /// that name is refused.
+    /// that name is refused. Where the folder is closed and a copy is
+    /// kept of the name, the stamp is the copy's.
     pub fn stamp(&self, name: &str) -> io::Result<Option<Stamp>> {
+        if let Some(own) = self.copied()
+            && let Some(stamp) = own.stamp(name)?
+        {
+            return Ok(Some(stamp));
+        }
         stamped(
             rustix::fs::statat(&self.0, name, AtFlags::SYMLINK_NOFOLLOW),
             name,
@@ -279,8 +292,22 @@ impl Folder {
 
     /// The plain file `name` in this folder, opened to read, never through
     /// a link nor waiting on a pipe's writer; none where it isn't there.
-    /// Anything else of that name is refused.
+    /// Anything else of that name is refused. Where the folder is closed
+    /// it is the copy kept of the name, or a file this account vouches
+    /// for ([`Self::vouched`]).
     pub fn file(&self, name: &str) -> io::Result<Option<fs::File>> {
+        let Some(own) = self.copied() else {
+            return self.opened(name);
+        };
+        match own.opened(name)? {
+            None => Ok(self.vouched(name)?.map(|(file, _)| file)),
+            copy => Ok(copy),
+        }
+    }
+
+    /// The plain file `name` in this very folder, as [`Self::file`]
+    /// opens one, whatever closes the folder.
+    fn opened(&self, name: &str) -> io::Result<Option<fs::File>> {
         let file = match rustix::fs::openat(
             &self.0,
             name,
@@ -298,13 +325,32 @@ impl Folder {
     /// What the plain file `name` in this folder holds; none where it
     /// isn't there.
     pub fn read(&self, name: &str) -> io::Result<Option<Vec<u8>>> {
+        if self.closed() {
+            return match self.kept(name)? {
+                None => Ok(self.vouched(name)?.map(|(_, bytes)| bytes)),
+                kept => Ok(kept),
+            };
+        }
         self.file(name)?.map(|file| whole(file, name)).transpose()
     }
 
     /// Writes `bytes` as `name` in this folder, whole: staged under a name
     /// no other write shares, made new so nothing there is written
     /// through, then renamed into place over whatever had the name.
+    /// Where the folder is closed its copy is written with it
+    /// ([`Self::write_copied`]).
     pub fn write_whole(&self, name: &str, bytes: &[u8]) -> io::Result<()> {
+        if let Some(own) = self.copied() {
+            return self.write_copied(own, name, bytes);
+        }
+        let staged = self.staged(name, bytes)?;
+        self.placed(&staged, name)
+    }
+
+    /// Stages `bytes` in this folder for `name`, under a name no other
+    /// write shares, made new so nothing there is written through: the
+    /// name it is staged under, for [`Self::placed`].
+    fn staged(&self, name: &str, bytes: &[u8]) -> io::Result<String> {
         let staged = format!(
             ".{name}.{}.{}.mycelium.tmp",
             std::process::id(),
@@ -317,22 +363,36 @@ impl Folder {
             Mode::from_raw_mode(0o666),
         )
         .map_err(io::Error::from)
-        .and_then(|file| fs::File::from(file).write_all(bytes))
-        .and_then(|()| {
-            rustix::fs::renameat(&self.0, staged.as_str(), &self.0, name).map_err(io::Error::from)
-        });
+        .and_then(|file| fs::File::from(file).write_all(bytes));
         if written.is_err() {
-            // A staged file left behind is only clutter, which the mesh's
-            // own sweep clears; the write's own error is the one worth
-            // telling.
-            let _ = rustix::fs::unlinkat(&self.0, staged.as_str(), AtFlags::empty());
+            self.unstaged(&staged);
         }
-        written
+        written.map(|()| staged)
+    }
+
+    /// Renames the file `staged` in this folder into place as `name`,
+    /// over whatever had the name, or takes it away where it can't.
+    fn placed(&self, staged: &str, name: &str) -> io::Result<()> {
+        let placed = rustix::fs::renameat(&self.0, staged, &self.0, name);
+        if placed.is_err() {
+            self.unstaged(staged);
+        }
+        placed.map_err(io::Error::from)
+    }
+
+    /// Takes the file `staged` in this folder away, its write having
+    /// failed. One left behind is only clutter, which the mesh's own
+    /// sweep clears; the write's own error is the one worth telling.
+    fn unstaged(&self, staged: &str) {
+        let _ = rustix::fs::unlinkat(&self.0, staged, AtFlags::empty());
     }
 
     /// Sets when the plain file `name` in this folder was last written to
     /// `at`, as the mesh reads when a session was last vouched for.
     pub fn touch(&self, name: &str, at: SystemTime) -> io::Result<()> {
+        if self.closed() {
+            return self.touch_vouched(name, at);
+        }
         let file = fs::File::from(rustix::fs::openat(
             &self.0,
             name,
@@ -344,8 +404,16 @@ impl Folder {
     }
 
     /// Takes `name` out of this folder, whatever it is but a folder; one
-    /// already gone is no error.
+    /// already gone is no error. Where the folder is closed the copy
+    /// kept of the name goes first, and what stands here under it only
+    /// where it is this account's: another's is that one's to take.
     pub fn remove(&self, name: &str) -> io::Result<()> {
+        if let Some(own) = self.copied() {
+            own.remove(name)?;
+            if !self.ours(name) {
+                return Ok(());
+            }
+        }
         match rustix::fs::unlinkat(&self.0, name, AtFlags::empty()) {
             Ok(()) | Err(rustix::io::Errno::NOENT) => Ok(()),
             Err(error) => Err(error.into()),
@@ -410,7 +478,7 @@ fn plain(file: &fs::File, name: &str) -> io::Result<()> {
 
 /// All `file`, opened as `name`, holds, so long as that is no more than
 /// [`LARGEST_FILE`].
-fn whole(file: fs::File, name: &str) -> io::Result<Vec<u8>> {
+fn whole(file: impl Read, name: &str) -> io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
     file.take(LARGEST_FILE + 1).read_to_end(&mut bytes)?;
     if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > LARGEST_FILE {

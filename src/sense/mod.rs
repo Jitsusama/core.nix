@@ -372,6 +372,10 @@ pub struct Refused {
     pub id: String,
     /// Why it isn't taken, for its cell to read.
     pub why: String,
+    /// Why it isn't taken, for a reader not known to be its cell, where
+    /// `why` holds what its cell alone may read; none where any reader
+    /// of the refusal may read `why`.
+    pub named: Option<String>,
 }
 
 /// What one cell's presence says it senses.
@@ -419,6 +423,7 @@ pub fn asked(presence: &Value) -> Asked {
             Err(why) => said.refused.push(Refused {
                 id: id.to_owned(),
                 why,
+                named: None,
             }),
         }
     }

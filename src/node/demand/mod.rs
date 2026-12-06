@@ -317,8 +317,7 @@ pub fn marked(
     }
 }
 
-/// A machine's word that says nothing, to carry its maker's marks where
-/// it has said nothing of itself.
+/// A machine's word saying nothing of itself, to carry its maker's marks.
 fn said_nothing() -> Declared {
     Declared {
         reach: Vec::new(),
@@ -335,6 +334,7 @@ fn said_nothing() -> Declared {
         fence: None,
         pi_fences_itself: false,
         takes_carries: false,
+        kept: crate::declared::Kept::No,
         basin: None,
         kept_lively: None,
         needs_in: Vec::new(),

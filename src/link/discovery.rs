@@ -107,6 +107,11 @@ impl Naming {
     pub fn unname(&self) {
         self.0.send_replace(None);
     }
+
+    /// The write that names the machine now, none once it is unnamed.
+    fn write(&self) -> u64 {
+        self.0.borrow().unwrap_or_default()
+    }
 }
 
 /// A machine named by `write`, and what names it.
@@ -179,9 +184,10 @@ pub struct Filed {
 /// holding a space, is said on the log once and never dialled. Each
 /// may have a writer of its own. They are read in the order given, so
 /// a destination two of them name is dialled once, for the one given
-/// first: taken out of the file that dialled it, its link ends and the
-/// next read dials it afresh for the other. One that isn't there, or
-/// can't be read, is passed over until it can, and holds up no other.
+/// first: taken out of the file that dialled it, it is the first
+/// other's that names it at that read, its link going on, and where
+/// none does its link ends. One that isn't there, or can't be read, is
+/// passed over until it can, holds up no other and takes no line.
 #[derive(Debug, Clone)]
 pub struct SshFile {
     /// The files.
@@ -269,10 +275,13 @@ impl Reading {
 /// as `reading` takes its lines, dialling each line not `dialled` yet
 /// and ending the link of each line its file no longer names, until the
 /// node stops. A line two files name is dialled for the first of them
-/// to be read naming it, so at one read for the one given first; once
-/// that file names it no longer its link ends, and the next read dials
-/// it afresh for another that names it, never the same read, so the
-/// link that ends is over before its machine is dialled again.
+/// to be read naming it, so at one read for the one given first. Once
+/// that file names it no longer, the line is the first other file's
+/// that names it at that read, its link going on; where none does, or
+/// the one that did can't be read, its link ends, and should a file
+/// come to name it, the next read dials it afresh, never the same
+/// read, so the link that ends is over before its machine is dialled
+/// again.
 fn follow(
     files: Vec<PathBuf>,
     reading: Reading,
@@ -289,15 +298,28 @@ fn follow(
                 () = sender.closed() => return,
             }
             let mut ended: HashSet<String> = HashSet::new();
+            // Each is read before a line changes hands, so what a
+            // file names, and whether it can be read, is this read's.
+            let mut read = Vec::with_capacity(files.len());
             for file in &mut files {
+                let taken = file.read().await;
+                if let Some(taken) = &taken {
+                    file.names(taken, &reading);
+                }
+                read.push(taken);
+            }
+            for (at, taken) in read.into_iter().enumerate() {
                 // One that can't be read holds up none after it.
-                let Some(taken) = file.read().await else {
+                let Some(taken) = taken else {
                     continue;
                 };
-                for gone in file.gone(&taken, &reading) {
-                    dialled.remove(&gone);
-                    ended.insert(gone);
+                for (gone, naming) in files[at].gone(&taken) {
+                    if let Some(ends) = passed_on(&mut files, at, gone, naming) {
+                        dialled.remove(&ends);
+                        ended.insert(ends);
+                    }
                 }
+                let file = &mut files[at];
                 for dial in file.dials(taken, &reading) {
                     let described = dial.describe();
                     if ended.contains(&described) || !dialled.insert(described.clone()) {
@@ -316,6 +338,32 @@ fn follow(
     });
 }
 
+/// Passes the line `gone`, which the file at `from` of `files` names
+/// no longer, to the first other of them that was read this time and
+/// names it, with what names its machine, `naming`, so its link goes
+/// on as that file's. One that can't be read takes none, since nothing
+/// could take the line out of it after. Where no other names it, its
+/// machine is named no longer, its link ends, and the line comes back.
+fn passed_on(files: &mut [Followed], from: usize, gone: String, naming: Naming) -> Option<String> {
+    let left = files[from].file.display().to_string();
+    let other = files
+        .iter_mut()
+        .enumerate()
+        .filter(|(at, file)| *at != from && file.unreadable.is_none())
+        .find(|(_, file)| file.named.contains(&gone));
+    let Some((_, other)) = other else {
+        said!("the links file {left} no longer names {gone}, so its link ends");
+        naming.unname();
+        return Some(gone);
+    };
+    said!(
+        "the links file {left} no longer names {gone}, which {} names, so its link goes on",
+        other.file.display()
+    );
+    other.filed.takes(gone, naming);
+    None
+}
+
 /// One links file as it is followed: what it said, read after read.
 struct Followed {
     /// The file.
@@ -326,6 +374,8 @@ struct Followed {
     unreadable: Option<String>,
     /// The lines it said.
     lines: Lines,
+    /// What the last read that took it named, each as it is known.
+    named: HashSet<String>,
     /// What names each machine dialled from it.
     filed: Filing,
 }
@@ -347,6 +397,7 @@ impl Followed {
             misread: HashSet::new(),
             unreadable: None,
             lines: Lines::default(),
+            named: HashSet::new(),
             filed: Filing::default(),
         }
     }
@@ -355,7 +406,7 @@ impl Followed {
     /// once it can.
     async fn read(&mut self) -> Option<Taken> {
         // Read on a thread of its own, so a file on a stalled disk
-        // holds up no link.
+        // holds up nothing but the files of links.
         let path = self.file.clone();
         let said = tokio::task::spawn_blocking(move || read(&path))
             .await
@@ -378,20 +429,17 @@ impl Followed {
         Some(Taken { said, lines })
     }
 
-    /// Each line dialled from the file that `taken` names no longer,
-    /// its link ended.
-    fn gone(&mut self, taken: &Taken, reading: &Reading) -> Vec<String> {
+    /// Keeps what `taken`, this read of the file, names.
+    fn names(&mut self, taken: &Taken, reading: &Reading) {
         let still = taken.lines.iter().map(String::as_str);
         let still = still.chain(self.lines.unended());
-        let still = still.filter_map(|line| reading.described(line));
-        let gone = self.filed.read(&taken.said, still);
-        for gone in &gone {
-            said!(
-                "the links file {} no longer names {gone}, so its link ends",
-                self.file.display()
-            );
-        }
-        gone
+        self.named = still.filter_map(|line| reading.described(line)).collect();
+    }
+
+    /// Each line dialled from the file that `taken`, the read just
+    /// kept, names no longer, with what names its machine.
+    fn gone(&mut self, taken: &Taken) -> Vec<(String, Naming)> {
+        self.filed.read(&taken.said, self.named.iter().cloned())
     }
 
     /// How each line `taken` names is dialled, one that can't be said
@@ -430,11 +478,12 @@ impl Filing {
     /// file's text changed, each line it still has is named afresh, but
     /// none it lacks, so a stopped machine's line taken out isn't dialled
     /// again on its way out. A line no longer
-    /// there is unnamed, and answered, only once the read before didn't
-    /// name it either, since one read may have caught a write part-way;
-    /// what else changed between the two doesn't matter, so a file a
-    /// tool writes afresh each time still has its lines leave.
-    fn read(&mut self, said: &str, still: impl Iterator<Item = String>) -> Vec<String> {
+    /// there is answered, with what names its machine, for the caller
+    /// to unname or pass to another file, only once the read before
+    /// didn't name it either, since one read may have caught a write
+    /// part-way; what else changed between the two doesn't matter, so
+    /// a file a tool writes afresh each time still has its lines leave.
+    fn read(&mut self, said: &str, still: impl Iterator<Item = String>) -> Vec<(String, Naming)> {
         let still: HashSet<String> = still.collect();
         if self.said.as_deref() != Some(said) {
             self.said = Some(said.to_owned());
@@ -454,13 +503,22 @@ impl Filing {
         let mut gone: Vec<String> = absent.intersection(&self.missing).cloned().collect();
         gone.sort();
         self.missing = absent;
-        for line in &gone {
-            self.missing.remove(line);
-            if let Some(naming) = self.naming.remove(line) {
-                naming.unname();
-            }
-        }
-        gone
+        let gone = gone.into_iter().filter_map(|line| {
+            self.missing.remove(&line);
+            let naming = self.naming.remove(&line)?;
+            Some((line, naming))
+        });
+        gone.collect()
+    }
+
+    /// Takes `line`, dialled for another file that names it no longer,
+    /// as this file's, with what names its machine, `naming`. This
+    /// file's writes count on from the write that names it, so the
+    /// next change of its text names the machine afresh.
+    fn takes(&mut self, line: String, naming: Naming) {
+        self.writes = self.writes.max(naming.write());
+        self.missing.remove(&line);
+        self.naming.insert(line, naming);
     }
 
     /// What names `line`, dialled now, as of the last read.
@@ -881,7 +939,8 @@ mod tests {
     #[test]
     fn a_line_is_taken_out_only_once_two_reads_running_find_it_gone() {
         fn read(filing: &mut Filing, said: &str) -> Vec<String> {
-            filing.read(said, said.lines().map(str::to_owned))
+            let gone = filing.read(said, said.lines().map(str::to_owned));
+            gone.into_iter().map(|(line, _)| line).collect()
         }
         let mut filing = Filing::default();
         let (whole, half) = ("tern\nskiff\n", "tern\n");
@@ -914,7 +973,8 @@ mod tests {
     fn a_line_gone_two_reads_running_is_taken_out_whatever_else_changed() {
         fn read(filing: &mut Filing, said: &str) -> Vec<String> {
             let lines = said.lines().filter(|line| !line.starts_with('#'));
-            filing.read(said, lines.map(str::to_owned))
+            let gone = filing.read(said, lines.map(str::to_owned));
+            gone.into_iter().map(|(line, _)| line).collect()
         }
         let mut filing = Filing::default();
         assert_eq!(read(&mut filing, "# at 1\ntern\nskiff\n"), NONE);
@@ -938,7 +998,8 @@ mod tests {
     #[test]
     fn a_line_a_changed_file_lacks_is_not_named_afresh() {
         fn read(filing: &mut Filing, said: &str) -> Vec<String> {
-            filing.read(said, said.lines().map(str::to_owned))
+            let gone = filing.read(said, said.lines().map(str::to_owned));
+            gone.into_iter().map(|(line, _)| line).collect()
         }
         let mut filing = Filing::default();
         assert_eq!(read(&mut filing, "tern\nskiff\n"), NONE);
@@ -1002,6 +1063,119 @@ mod tests {
 
         assert_eq!(described(&mut found, 1).await, ["aquifer-link kestrel"]);
         assert!(found.recv().await.is_none(), "and nothing after");
+    }
+
+    /// Writes the links file `file` as `said`: aside and moved in
+    /// whole, so no read finds half, and for its owner alone to write
+    /// whatever the mask of whoever runs this, since none else is read.
+    fn put(file: &Path, said: &str) {
+        use std::os::unix::fs::PermissionsExt as _;
+        let aside = file.with_extension("new");
+        std::fs::write(&aside, said).expect("written");
+        std::fs::set_permissions(&aside, std::fs::Permissions::from_mode(0o644)).expect("set");
+        std::fs::rename(&aside, file).expect("moved in");
+    }
+
+    // What reads a room's ways leaves out of its file each machine
+    // home's list comes to name. A machine dialled for the ways' file
+    // while home slept was unnamed as that file let it go: its link
+    // ended and its sessions left the realm, though the file of home's
+    // list named it by then, and the read after dialled it again (our
+    // round on the pull that read several files: F2, F13, F18).
+    #[tokio::test]
+    async fn a_machine_another_file_names_stays_named_as_the_file_it_was_dialled_for_lets_it_go() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (homes, ways) = (dir.path().join("homes"), dir.path().join("ways"));
+        put(&ways, "mycelium@192.0.2.7\n");
+        let mut found = Filed {
+            listed: Vec::new(),
+            file: None,
+            ssh_file: Some(SshFile {
+                files: vec![homes.clone(), ways.clone()],
+                options: Vec::new(),
+                command: "/bin/mycelium".to_owned(),
+            }),
+            every: Duration::from_millis(10),
+        }
+        .found();
+        let (machine, held) = named(&mut found, 1).await.remove(0);
+        assert_eq!(
+            machine, "ssh mycelium@192.0.2.7",
+            "dialled for the ways' file"
+        );
+
+        // Home's list comes to name it, with one more whose dial says
+        // that file was read. Then the ways' file lets it go, each of
+        // two reads of that shown by the dial of a line new to it.
+        put(&homes, "mycelium@192.0.2.7\nmycelium@192.0.2.8\n");
+        assert_eq!(described(&mut found, 1).await, ["ssh mycelium@192.0.2.8"]);
+        put(&ways, "mycelium@192.0.2.9\n");
+        assert_eq!(described(&mut found, 1).await, ["ssh mycelium@192.0.2.9"]);
+        put(&ways, "mycelium@192.0.2.9\nmycelium@192.0.2.10\n");
+        assert_eq!(
+            described(&mut found, 1).await,
+            ["ssh mycelium@192.0.2.10"],
+            "and it is dialled no second time"
+        );
+        assert!(
+            held.write() > 0,
+            "named still, by the file of home's list, so its link never ended"
+        );
+
+        // It is that file's now: let go there too, nothing names it.
+        put(&homes, "mycelium@192.0.2.8\n");
+        tokio::time::timeout(PATIENCE, held.unnamed())
+            .await
+            .expect("named no longer once no file names it");
+    }
+
+    // A file that could be read no longer took a line on the word of
+    // its last read, and nothing took it out after: a machine taken out
+    // of the one file that could be read stayed linked until the node
+    // started again (our round on the pull that passed lines on: F1,
+    // F9, F17, F20).
+    #[tokio::test]
+    async fn a_line_passes_to_no_file_that_can_be_read_no_longer() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = |name: &str| dir.path().join(name);
+        let (homes, lost, ways) = (file("homes"), file("lost"), file("ways"));
+        put(&ways, "mycelium@192.0.2.7\nmycelium@192.0.2.8\n");
+        let mut found = Filed {
+            listed: Vec::new(),
+            file: None,
+            ssh_file: Some(SshFile {
+                files: vec![homes.clone(), lost.clone(), ways.clone()],
+                options: Vec::new(),
+                command: "/bin/mycelium".to_owned(),
+            }),
+            every: Duration::from_millis(10),
+        }
+        .found();
+        let mut dialled = named(&mut found, 2).await;
+        let (_, kept) = dialled.remove(1);
+        let (_, let_go) = dialled.remove(0);
+
+        // Two more files come to name one each, with one more apiece
+        // whose dial says the file was read. Then one of them is gone.
+        put(&homes, "mycelium@192.0.2.8\nmycelium@192.0.2.20\n");
+        assert_eq!(described(&mut found, 1).await, ["ssh mycelium@192.0.2.20"]);
+        put(&lost, "mycelium@192.0.2.7\nmycelium@192.0.2.21\n");
+        assert_eq!(described(&mut found, 1).await, ["ssh mycelium@192.0.2.21"]);
+        std::fs::remove_file(&lost).expect("taken away");
+
+        // The ways' file lets both go, each of two reads of that shown
+        // by the dial of a line new to it.
+        put(&ways, "mycelium@192.0.2.9\n");
+        assert_eq!(described(&mut found, 1).await, ["ssh mycelium@192.0.2.9"]);
+        put(&ways, "mycelium@192.0.2.9\nmycelium@192.0.2.10\n");
+        assert_eq!(described(&mut found, 1).await, ["ssh mycelium@192.0.2.10"]);
+        assert!(
+            kept.write() > 0,
+            "the one a file that can be read names is named still"
+        );
+        tokio::time::timeout(PATIENCE, let_go.unnamed())
+            .await
+            .expect("the one only a file gone names is named no longer");
     }
 
     // Rooms made by one machine each linked only to it, so a session on

@@ -85,3 +85,43 @@ impl Asks {
         lends
     }
 }
+
+impl Asks {
+    /// Stands in for a link reaching `machine`, whose far end answers
+    /// each start asked of it as begun there, held as `held`, and
+    /// refuses anything else. What this answers holds each start it
+    /// was asked, in order. The link stands for as long as these asks
+    /// do.
+    pub(crate) fn starting_as(
+        &self,
+        machine: &str,
+        held: &str,
+    ) -> Arc<Mutex<Vec<crate::wire::Start>>> {
+        let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let (mut asked, reaching) = self.reach(machine, there);
+        let starts = Arc::new(Mutex::new(Vec::new()));
+        let (kept, machine, held) = (starts.clone(), machine.to_owned(), held.to_owned());
+        tokio::spawn(async move {
+            while let Some(Ask { asked, answer }) = asked.recv().await {
+                let Asked::Start(start) = asked else {
+                    let _ = answer.send(Err("only a start is answered here".to_owned()));
+                    continue;
+                };
+                // Kept before it is answered, so the asker never reads
+                // an answer to a start not kept yet.
+                kept.lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .push(start);
+                let started = crate::wire::Started {
+                    machine: machine.clone(),
+                    held: held.clone(),
+                    folder: std::path::PathBuf::from("/world/trees/cut"),
+                    attach: Vec::new(),
+                };
+                let _ = answer.send(Ok(Response::Started(started)));
+            }
+            drop(reaching);
+        });
+        starts
+    }
+}
