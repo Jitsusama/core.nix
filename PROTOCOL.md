@@ -9847,28 +9847,60 @@ holds it only to take them.
 
 A find ties too. Where what a receptor found moves a record of a cell
 ([Sensing](#sensing)), the node ties that source's receptor to the
-cell: `tie:<CELL>~receptor:<source>@<machine>`, the receptor's end its
-cell's name ([Receptors](#receptors)) under `receptor:`, in lower
-case, which no session's address is and which never holds a `~`, so
-the cell's end is always the first and a reader tells a feeding from
-talk by the key alone. Such a tie says `hour` and `today` as
-`[0, fed]`, how often the receptor fed the cell, the cell's own count
-left at 0; `intents` as `["sense"]`, which no message's intent is;
-`groups` as none; and `strength`, one for each feeding counted, faded
-as talk's is; and it is heard at the last feeding. It holds who, when
-and how many, never a unit, a field or a word of what was found. One
-find counts once for a cell however many of its records it moved, and
-a cell is counted fed at most once a minute, so no source adds more
-to a cell's tie than 1,440 a day. The receptor has a record of its
-own, `tie:receptor:<source>@<machine>`, saying what it fed all cells
-in the last `hour` and `today` and how many `ties` it has: at most
-128, as many as a cell brings to another machine, the cell fed longest
-ago going first. A cell's own `tie:<CELL>` record counts none of it.
-These ties are held only while the node runs, so a node that starts
-again says none until a find next moves a record. They are woven into
-no network, since a source that feeds two cells is no talk between
-them, and a cell that moves to another machine brings none, since
-what fed it was where it was.
+cell: `tie:<CELL>~receptor:<source>@<machine>`. The receptor's end is
+its cell's name ([Receptors](#receptors)) under `receptor:`, in lower
+case, which no session's address is. The cell's end is the cell as
+its ties of talk name it, by its session's own address whichever it
+senses by, in capitals, and comes first. A cell whose name isn't 1 to
+32 capitals, digits, `-` and `_` is tied so to nothing, and a machine
+whose name holds a `~` has no such end. So a reader tells a find's tie
+from talk by the key alone. It is apart from [Feeding](#feeding),
+where a receptor's node speaks to a cell: that is a message, which
+ties the cell to the receptor as talk, named `<SOURCE>@<MACHINE>` as
+any sender is, and is woven. So one receptor is `<source>@<machine>`
+among the cells, that in capitals at an end of talk, and that under
+`receptor:` at the end of a find's tie; a reader joins the three by
+dropping `receptor:` and the case.
+
+Such a tie says `hour` and `today` as `[0, fed]`, how often the
+receptor's finds fed the cell, the cell's own count left at 0;
+`intents` as `["sense"]`, which no message's intent is; `groups` as
+none; and `strength`, one for each feeding counted, faded as talk's
+is. It is heard at the last feeding and never after now: a feeding
+counted by a clock since set back is taken as of now. It holds who,
+when and how many, never a unit, a field or a word of what was found,
+so a reader of ties learns which cells a source's finds reach, and
+when, and nothing of which unit. Where the lanes of a room said what
+was found ([The Worker Socket](#the-worker-socket)), every such record
+says `"by": "worker"` from then on, as the tray's do: a lane's word,
+never the source's own.
+
+One find counts once for a cell however many of its records it moved,
+and a cell is counted fed at most once a minute, so no source adds
+more to a cell's tie than 1,440 a day. A receptor is tied to at most
+128 cells, as many as a cell brings to another machine. Past them a
+cell newly fed takes the place of the one fed longest ago, the first
+by address of those, only where that one went an hour unfed, and is
+otherwise tied to nothing: a cell held keeps its count and its minute
+however many cells a find names. The receptor has a record of its
+own, `tie:receptor:<source>@<machine>`, saying what it fed the cells
+it is tied to in the last `hour` and `today` and how many `ties` it
+has, heard at the last feeding of any. A cell's own `tie:<CELL>`
+record counts none of it, and no hub is made by it. A tie fed by
+nothing in a day is gone, and the receptor's own record with its
+last. The kind is told as a feeding counts, too.
+
+These ties are held only while the node runs, as the time of each
+feeding counted: within 2.5 MB a source, so within 43 MB for the
+seventeen a node takes finds of. A node that starts again says none
+until a find next moves a record, and a find that moves nothing ties
+nothing. So a receptor tied to no cell fed none since its node
+started or in the last day, which is not to say it reads nothing: its
+own record's `wanted` ([Receptors](#receptors)) says what cells want
+of its source whether or not anything moved. These ties are woven
+into no network, since a source that feeds two cells is no talk
+between them, and a cell that moves to another machine brings none,
+since what fed it was where it was.
 
 The `hub` kind holds, for each subject the realm's cells declare, the
 cells a need on it goes to first, keyed `hub:<subject>`, the subject in
