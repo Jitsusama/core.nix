@@ -5,7 +5,7 @@ use std::io::Read;
 use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// Runs a program to its end: what it printed, or why it failed.
 pub trait Runs {
@@ -23,6 +23,13 @@ pub trait Runs {
         runs.iter()
             .map(|(program, args)| self.run(program, args))
             .collect()
+    }
+
+    /// The time now, in milliseconds since the epoch, as a failure is
+    /// counted from once its run answers; none where the caller's own
+    /// time stands for it, as a runner whose runs take no time.
+    fn now_ms(&self) -> Option<u64> {
+        None
     }
 }
 
@@ -54,6 +61,13 @@ impl Runs for System {
         runs.chunks(AT_ONCE)
             .flat_map(|lot| self.run_together(lot))
             .collect()
+    }
+
+    /// The wall clock, read as each lot has answered or been killed, so a
+    /// run killed at its limit counts its minute from then.
+    fn now_ms(&self) -> Option<u64> {
+        let since = SystemTime::now().duration_since(UNIX_EPOCH).ok()?;
+        u64::try_from(since.as_millis()).ok()
     }
 }
 

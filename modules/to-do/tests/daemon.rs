@@ -90,6 +90,19 @@ fn take(held: &mut BTreeMap<String, Value>, said: &Value) {
     }
 }
 
+/// How the verdicts written in `folder` say `key` stands now.
+fn stands(folder: &Path, key: &str) -> Option<String> {
+    let text = fs::read_to_string(folder.join("verdicts.json")).ok()?;
+    let said: Value = serde_json::from_str(&text).ok()?;
+    state(&said, key).map(str::to_owned)
+}
+
+/// How the daemon says one of its sources stands to a shell that asks.
+fn source(daemon: &Daemon, name: &str) -> Value {
+    let hello = daemon.client().ask(&json!({"id": 0, "ask": "hello"}));
+    hello["sources"][name].clone()
+}
+
 /// The shell on PATH, which runs a stand-in's script.
 fn shell() -> PathBuf {
     std::env::split_paths(&std::env::var_os("PATH").unwrap())
@@ -136,10 +149,9 @@ fn a_passing_check_is_done_and_a_failing_one_waits_with_its_figures() {
 fn a_file_waited_on_is_done_as_it_comes() {
     let dir = tempfile::tempdir().unwrap();
     let running = start(dir.path());
-    // Away from the folder its verdicts are written in, where nothing
-    // wakes it but the shell's word.
-    let apart = tempfile::tempdir().unwrap();
-    let wanted = apart.path().join("deep/er/here");
+    // In the folder its verdicts are written in, where only the names
+    // it writes by go unheard.
+    let wanted = dir.path().join("deep/er/here");
     to_dos(
         dir.path(),
         "QEST-2",
@@ -152,6 +164,63 @@ fn a_file_waited_on_is_done_as_it_comes() {
     fs::create_dir_all(wanted.parent().unwrap()).unwrap();
     fs::write(&wanted, "").unwrap();
     until(&running, |v| state(v, "QEST-2:f") == Some("done"));
+}
+
+#[test]
+fn a_file_waited_on_beside_joels_word_is_done_as_it_comes() {
+    let dir = tempfile::tempdir().unwrap().keep();
+    fs::create_dir_all(dir.join("waiting")).unwrap();
+    let wanted = dir.join("deep/er/here");
+    to_dos(
+        &dir,
+        "QEST-2",
+        &format!(
+            r#"{{"id":"f","title":"F","doneWhen":{{"signal":"file:{}"}}}}"#,
+            wanted.display()
+        ),
+    );
+    // As its unit runs it: Joel's word is kept in the folder the
+    // verdicts are written in, which is heard for the shell of his
+    // word's file, and for a to-do of every other but the two names
+    // the daemon writes by.
+    let daemon = served(dir);
+    let stands = |how: &str| stands(daemon.folder(), "QEST-2:f").as_deref() == Some(how);
+    daemon_client::until("the to-do never waited", || stands("waiting"));
+    fs::create_dir_all(wanted.parent().unwrap()).unwrap();
+    fs::write(&wanted, "").unwrap();
+    daemon_client::until("a file beside Joel's word wasn't heard as it came", || {
+        stands("done")
+    });
+}
+
+#[test]
+fn the_looks_folder_removed_is_told_as_gone() {
+    let dir = tempfile::tempdir().unwrap().keep();
+    fs::create_dir_all(dir.join("waiting")).unwrap();
+    let daemon = served(dir);
+    daemon_client::until("the looks' folder never answered", || {
+        source(&daemon, "looks") == "answering"
+    });
+    // Empty, so no file leaving says it first: the kernel letting the
+    // watch go is the one word that the folder went.
+    fs::remove_dir(daemon.folder().join("looks")).unwrap();
+    daemon_client::until("the shell wasn't told the looks' folder went", || {
+        source(&daemon, "looks") == "absent"
+    });
+}
+
+#[test]
+fn the_folder_of_its_to_dos_removed_is_told_as_gone() {
+    let dir = tempfile::tempdir().unwrap().keep();
+    fs::create_dir_all(dir.join("waiting")).unwrap();
+    let daemon = served(dir);
+    daemon_client::until("the to-dos' folder never answered", || {
+        source(&daemon, "waiting") == "answering"
+    });
+    fs::remove_dir(daemon.folder().join("waiting")).unwrap();
+    daemon_client::until("the shell wasn't told the to-dos' folder went", || {
+        source(&daemon, "waiting") == "absent"
+    });
 }
 
 #[test]

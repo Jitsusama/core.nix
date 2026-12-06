@@ -27,13 +27,17 @@
 //!
 //! Nix names what it built only where every build passed: under
 //! `--keep-going` with one build failed, nix 2.35.6 names none, so a
-//! build that failed is told by how it ended alone.
+//! build that failed is told by how it ended alone. Where it read a
+//! tree no commit pins, it can be held to nothing: its log may be of
+//! a derivation the run never compared, as an unmet build's is, so
+//! no test either log names is left for a quarantine entry to excuse
+//! (`Outcome`), and only an entry of the whole check excuses it.
 
 use std::collections::BTreeSet;
 
 use serde_json::Value;
 
-use super::named;
+use super::{named, written_as_a_path};
 
 /// How much of a line of Nix's, or of a derivation, is said again.
 const SAID_AT_MOST: usize = 300;
@@ -78,19 +82,58 @@ const UNHELD: &str = "in a build that failed, which Nix names nothing of, so a f
                       since this run compared the tree may be what failed and running again \
                       tells";
 
-/// Say which of `targets`, each handed to Nix by the word beside it
-/// in `words`, a build that failed built from the tree as it stands.
-/// Nix names nothing of such a build, so it is held to nothing, and
-/// its reader would look for the failure in the change compared.
-pub(super) fn unheld(targets: &[&str], words: &[String]) {
-    let read: Vec<&str> = targets
-        .iter()
-        .zip(words)
-        .filter(|(_, word)| !word.ends_with("^*"))
+/// What is said in place of a compared derivation that isn't written
+/// as a path in a store: the flake chooses that word, and any prose
+/// can be one.
+const UNWRITTEN: &str = "a word not written as a path in a store";
+
+/// How the build a run ends on ended, for what may excuse it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Outcome {
+    /// It passed, as what the run compared wherever it was held.
+    Passed,
+    /// It failed as what the run compared, so a test its log names
+    /// failed in a check compared.
+    Failed,
+    /// It passed as other derivations than the run compared, or
+    /// failed reading a tree no commit pins: taken as failed, and no
+    /// test its log names is known to be a compared check's.
+    Unknown,
+}
+
+/// Those of `targets`, each handed to Nix by the word beside it in
+/// `words`, a build reads from the tree as it stands: by a flake's
+/// word, where the tree was no `commit` to pin it to.
+pub(super) fn as_it_stands<'a>(
+    commit: Option<&str>,
+    targets: &[&'a str],
+    words: &[String],
+) -> Vec<&'a str> {
+    let read = targets.iter().zip(words);
+    read.filter(|(_, word)| commit.is_none() && !word.ends_with("^*"))
         .map(|(name, _)| *name)
-        .collect();
-    let said = named(&format!("{AS_IT_STANDS} {UNHELD}"), &read);
+        .collect()
+}
+
+/// How a run ended on a build that failed, having built `read` from
+/// the tree as it stands, which is said here, once, of the build the
+/// run ends on. Nix names nothing of such a build, so it is held to
+/// nothing, and its reader would look for the failure in the change
+/// compared.
+pub(super) fn failed(read: &[&str]) -> Outcome {
+    if read.is_empty() {
+        return Outcome::Failed;
+    }
+    let said = named(&format!("{AS_IT_STANDS} {UNHELD}"), read);
     eprintln!("changed-checks: {said}");
+    Outcome::Unknown
+}
+
+/// What a derivation is named, after its hash; none where it has
+/// none.
+fn name(derivation: &str) -> Option<&str> {
+    let (_, file) = derivation.rsplit_once('/')?;
+    file.split_once('-').map(|(_, name)| name)
 }
 
 /// The derivations Nix said a build built, in `said`, what it wrote on
@@ -158,21 +201,40 @@ impl Compared<'_> {
     /// two a reader tells a tree that moved from a Nix that names a
     /// derivation in another spelling than its evaluation wrote: one
     /// real build showed nix 2.35.6 names it letter for letter, and
-    /// no case can show that of every Nix. None where each check was
-    /// built as compared, or Nix named nothing this can read, which
-    /// that line says.
+    /// no case can show that of every Nix. A change to a shared file
+    /// moves many checks at once, so the one said beside the check
+    /// is of its derivation's name, and where none is, one is said
+    /// as no pair. The compared word is said where it is written as
+    /// a path (`written_as_a_path`). None where each check was built
+    /// as compared, or Nix named nothing this can read, which that
+    /// line says.
     pub fn spelled(&self, said: &[u8]) -> Option<String> {
         let built = derivations(said)?;
         let moved = |(_, compared): &&(&str, &str)| !built.contains(*compared);
-        let (name, compared) = self.checks.iter().find(moved)?;
-        let named = match built.iter().find(|built| self.compared_for_none(built)) {
-            Some(stranger) => again_said(stranger),
-            None if built.is_empty() => "none".to_owned(),
-            None => "only derivations compared for other checks".to_owned(),
+        let (check, compared) = self.checks.iter().find(moved)?;
+        let written = written_as_a_path(compared);
+        let its_name = name(compared).filter(|_| written);
+        let strangers: Vec<&String> = built
+            .iter()
+            .filter(|built| self.compared_for_none(built))
+            .collect();
+        let of_its_name = |stranger: &&&String| its_name.is_some() && name(stranger) == its_name;
+        let named = match (strangers.iter().find(of_its_name), strangers.first()) {
+            (Some(pair), _) => again_said(pair),
+            (None, Some(stranger)) => format!(
+                "none of its name, {} among those compared for no check",
+                again_said(stranger)
+            ),
+            (None, None) if built.is_empty() => "none".to_owned(),
+            (None, None) => "only derivations compared for other checks".to_owned(),
         };
-        let compared = again_said(compared);
+        let compared = if written {
+            again_said(compared)
+        } else {
+            UNWRITTEN.to_owned()
+        };
         Some(format!(
-            "{name} was compared as {compared}, and Nix named {named}"
+            "{check} was compared as {compared}, and Nix named {named}"
         ))
     }
 
@@ -188,5 +250,18 @@ impl Compared<'_> {
             }
         }
         unmet.is_none()
+    }
+}
+
+/// How a run ended on a first build that passed, having built `read`
+/// from the tree as it stands and written `said` on its standard
+/// output: where it read any, it is held to `checks`, each with the
+/// derivation the run compared for it.
+pub(super) fn passed(read: &[&str], checks: Vec<(&str, &str)>, said: &[u8]) -> Outcome {
+    let how = AS_IT_STANDS;
+    if read.is_empty() || (Compared { how, checks }).met(said) {
+        Outcome::Passed
+    } else {
+        Outcome::Unknown
     }
 }
