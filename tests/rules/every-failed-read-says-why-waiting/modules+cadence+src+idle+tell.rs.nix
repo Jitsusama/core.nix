@@ -1,1 +1,1 @@
-{ "modules/cadence/src/idle/tell.rs" = 3; }
+{ "modules/cadence/src/idle/tell.rs" = 2; }

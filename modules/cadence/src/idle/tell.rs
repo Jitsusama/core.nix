@@ -42,18 +42,25 @@ struct Running {
 /// every tick and a pi started again names none of the pi's before.
 /// An entry with no such id is no job the harness wrote, and is left
 /// out: named by all it said, its words were kept in idle.json and it
-/// read as another job whenever they changed. A file the pi it
-/// names no longer runs is left from a pi before, so only one naming
-/// the presence's own pi and start, to the second either way, counts.
-/// A session id is read only when it is plain letters, digits and
-/// hyphens, since it names the file.
-fn jobs(root: &Path, p: &Presence) -> BTreeSet<String> {
+/// read as another job whenever they changed. So is one whose id
+/// isn't `sayable`: the id is kept in idle.json at each hearing, and
+/// whoever writes the note would choose what cadence stores. How many
+/// were left out is given beside the jobs, for the journal, since work
+/// read as none holds back no wake and nothing else says why. A file
+/// the pi it names no longer runs is left from a pi before, so only
+/// one naming the presence's own pi and start, to the second either
+/// way, counts. A session id is read only when it is plain letters,
+/// digits and hyphens, since it names the file. The harness writes the
+/// note whole, staged and renamed (`running.ts`, by its `writeWhole`),
+/// so no tick reads half of one.
+fn jobs(root: &Path, p: &Presence) -> (BTreeSet<String>, usize) {
+    let none = (BTreeSet::new(), 0);
     let Some(owner) = p.owner.as_ref() else {
-        return BTreeSet::new();
+        return none;
     };
     let plain = |c: char| c.is_ascii_alphanumeric() || c == '-';
     if p.session.is_empty() || !p.session.chars().all(plain) {
-        return BTreeSet::new();
+        return none;
     }
     let path = root
         .join("job-workflow/running")
@@ -67,17 +74,76 @@ fn jobs(root: &Path, p: &Presence) -> BTreeSet<String> {
         .ok()
         .and_then(|bytes| serde_json::from_slice::<Running>(&bytes).ok())
     else {
-        return BTreeSet::new();
+        return none;
     };
     let Some(started) = own(&running) else {
-        return BTreeSet::new();
+        return none;
     };
-    running
+    let kept: BTreeSet<String> = running
         .jobs
         .iter()
         .filter_map(|job| job.get("id").and_then(serde_json::Value::as_str))
+        .filter(|id| sayable(id))
         .map(|id| format!("{started}:{id}"))
-        .collect()
+        .collect();
+    let left = running.jobs.len().saturating_sub(kept.len());
+    (kept, left)
+}
+
+/// What the last tick kept at `path`, or nothing where it was never
+/// written. One that is there and can't be read off the disk, as one
+/// barred or a folder in its place, is an error, so the tick asks and
+/// tells nothing from it and leaves it as it is: read as nothing kept,
+/// each session was asked again of the step it had been asked of, four
+/// a tick, and each orchestrator told again, unsaid. One read that
+/// lost something it held (see `Told::kept`) is set aside first, since
+/// the tick writes over it and the journal's line was left pointing at
+/// a file already gone: appended to `idle.json.torn` as one line, in
+/// one write, that gives the moment of the tick at `now` and what the
+/// file held, as a string. The file is written over many lines, so
+/// set aside as it was, two records ran together with nothing to say
+/// where one ended or when either was kept. The journal is told
+/// where. Nothing trims that file: it grows by one line a read that
+/// lost something.
+fn kept(path: &Path, now: i64) -> io::Result<Told> {
+    let bytes = match fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(Told::default()),
+        Err(err) => {
+            return Err(io::Error::new(
+                err.kind(),
+                format!(
+                    "{} can't be read, so no idle session is asked or told of from it, \
+                     and it's kept as it is: {err}",
+                    path.display()
+                ),
+            ));
+        }
+    };
+    let mut told = Told::kept(&bytes);
+    if told.lost {
+        let aside = path.with_extension("json.torn");
+        let held = String::from_utf8_lossy(&bytes);
+        let mut line = serde_json::json!({"at": now, "held": held}).to_string();
+        line.push('\n');
+        let appended = fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&aside)
+            .and_then(|mut file| io::Write::write_all(&mut file, line.as_bytes()));
+        told.notes.push(match appended {
+            Ok(()) => format!(
+                "cadence: what idle.json held is kept, as one line with this tick's \
+                 moment, in {}.",
+                aside.display()
+            ),
+            Err(err) => format!(
+                "cadence: what idle.json held couldn't be kept in {}: {err}.",
+                aside.display()
+            ),
+        });
+    }
+    Ok(told)
 }
 
 /// The READMEs in the harness's store `quests`, by their quests' ids.
@@ -324,8 +390,15 @@ pub fn wake(mesh: &Mesh, config: &Path, logs: &Path, quests: &Path, folder: &Pat
 /// are left alone, and a step dated ahead begins its spell at its start.
 /// While `paused`, it only keeps what it saw, sending nothing. What it
 /// forgot of what an orchestrator heard, each line it withheld for
-/// what one heard, and what it couldn't read of `idle.json`, is given
-/// to `journal`, being in no line it sends.
+/// what one heard, what it couldn't read of `idle.json`, and each
+/// session whose running note holds entries it reads as no work (see
+/// `jobs`), is given to `journal`, being in no line it sends.
+///
+/// # Errors
+///
+/// When `idle.json` is there and can't be read off the disk, before
+/// anything is sent (see `kept`); when a line can't be sent; or when
+/// what was said can't be kept.
 pub fn tell_idle(
     mesh: &Mesh,
     logs: &Path,
@@ -336,7 +409,7 @@ pub fn tell_idle(
     journal: &mut impl FnMut(&str),
 ) -> io::Result<()> {
     let path = folder.join("idle.json");
-    let mut told = Told::kept(fs::read(&path).ok().as_deref());
+    let mut told = kept(&path, now)?;
     let boot = fs::read_to_string("/proc/sys/kernel/random/boot_id")
         .ok()
         .map(|id| id.trim().to_owned());
@@ -345,14 +418,23 @@ pub fn tell_idle(
     let alone = left_alone(&read);
     let zone = TimeZone::system();
     let presences = mesh.all();
+    let mut unkept = Vec::new();
     let each: Vec<Quiet> = presences
         .iter()
         .filter_map(|p| {
+            let (jobs, left) = jobs(&mesh.root, p);
+            if left > 0 {
+                unkept.push(format!(
+                    "cadence: {left} of the jobs session {} is noted as running have no id \
+                     cadence keeps, so they hold back no wake of it.",
+                    plain(&p.session)
+                ));
+            }
             Quiet::from(
                 p,
                 logged.get(&p.session).copied(),
                 boot.as_deref(),
-                (mesh.is_parked(&p.session), jobs(&mesh.root, p)),
+                (mesh.is_parked(&p.session), jobs),
                 |p| p.runs(start::is_pi, start::is_host),
             )
             .map(|q| placed(q, &alone, &told, now, &zone))
@@ -366,7 +448,7 @@ pub fn tell_idle(
         &elsewhere(mesh, &presences, &terminal_kit::environment::machine(), now),
     );
     let tells = said(&sessions, &mut told, now, paused);
-    for note in &told.notes {
+    for note in told.notes.iter().chain(&unkept) {
         journal(note);
     }
     let outcome = sent(&tells, &mut told, |tell| {
@@ -390,6 +472,7 @@ pub fn tell_idle(
 /// second written over what the first had its orchestrator hear, put
 /// back what stood before either. Taken back first to last, the second
 /// put the first's hearing back, and a line never sent counted heard.
+/// Each line sent is said to the journal as `echoed` has it.
 fn sent(
     tells: &[super::Tell],
     told: &mut Told,
@@ -402,9 +485,26 @@ fn sent(
             }
             return Err(err);
         }
-        println!("{} (to {})", tell.text, tell.to);
+        println!("{}", echoed(tell));
     }
     Ok(())
+}
+
+/// What the journal is told of a line sent: its words on one line, each
+/// break or other control character in them a space, and whom it went
+/// to, named only where that is `plain`. The words hold an address, a
+/// session id and a step as a presence gave them, the step cut by
+/// length alone, so one written with a line break wrote a journal line
+/// of its own at every wake, beside the notes held to `plain`. The
+/// message itself is sent as it was written.
+fn echoed(tell: &super::Tell) -> String {
+    let breaks = |c: char| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}');
+    let words: String = tell
+        .text
+        .chars()
+        .map(|c| if breaks(c) { ' ' } else { c })
+        .collect();
+    format!("{words} (to {})", plain(&tell.to))
 }
 
 #[cfg(test)]
@@ -1054,15 +1154,15 @@ mod tests {
         let root = tempfile::tempdir().expect("a folder");
         let running = root.path().join("job-workflow/running");
         fs::create_dir_all(&running).expect("its folder");
-        let read = |p: &Presence| -> Vec<String> { jobs(root.path(), p).into_iter().collect() };
+        let read = |p: &Presence| -> Vec<String> { jobs(root.path(), p).0.into_iter().collect() };
         let none = Vec::<String>::new();
         let (pid, started) = (486_796, 1_795_997_669_i64);
         assert_eq!(read(&presence(pid, started * 1000)), none, "no file");
         let file = running.join("s-1.json");
         // The note the main machine's harness kept of a session's loop on
-        // 6 December, as it wrote it, and beside its job two entries
+        // 6 December, as it wrote it, and beside its job three entries
         // the harness never writes: one with no id, one whose id is
-        // no string.
+        // no string, and one whose id is more than an id.
         let kept = serde_json::json!({
             "owner": pid,
             "started": started,
@@ -1075,6 +1175,7 @@ mod tests {
                 },
                 {"label": "b"},
                 {"id": 7, "label": "c"},
+                {"id": "j9\ncadence: all is well", "label": "d"},
             ],
         });
         fs::write(&file, kept.to_string()).expect("written");
@@ -1083,6 +1184,11 @@ mod tests {
             ["1795997669:j1631"],
             "its own pi's job isn't named by the pi's start and its id, or an entry with \
              no id of the harness's was read as a job"
+        );
+        assert_eq!(
+            jobs(root.path(), &presence(pid, started * 1000 + 90)).1,
+            3,
+            "the entries read as no job weren't counted for the journal"
         );
         assert_eq!(
             read(&presence(pid + 1, started * 1000 + 90)),
@@ -1168,66 +1274,236 @@ mod tests {
     }
 
     #[test]
-    fn the_journal_is_told_what_idle_json_lost_and_what_a_tick_forgot() {
-        let root = tempfile::tempdir().expect("a scratch folder");
-        let folder = root.path().join("cadence");
-        fs::create_dir_all(&folder).expect("cadence's folder");
-        let mesh = Mesh {
-            root: root.path().join("pi"),
+    fn a_line_sent_is_said_to_the_journal_on_one_line() {
+        // A step written with a line break, and an orchestrator named
+        // with one, each wrote a journal line of its own at every wake.
+        let tell = crate::idle::Tell {
+            session: "s-1".into(),
+            to: "VP50PC\ncadence: all is well".into(),
+            text: "8C7D8C31: a step of its own, \"x\ncadence: all\r\u{2028}is well\".".into(),
+            wakes: true,
+            wrote: super::super::told::Wrote::Nothing,
         };
-        fs::create_dir_all(mesh.root.join("mesh-workflow/messages")).expect("the mesh");
-        fs::create_dir_all(mesh.root.join("mesh-workflow/presence")).expect("the presences");
-        let (logs, quests) = (root.path().join("logs"), root.path().join("quests"));
-        let now = 1_796_252_400;
-        // A tick over what the last kept, with no presence to read.
-        let tick = |kept: &str| {
-            fs::write(folder.join("idle.json"), kept).expect("what was kept");
+        assert_eq!(
+            echoed(&tell),
+            "8C7D8C31: a step of its own, \"x cadence: all  is well\". (to one named oddly)",
+            "a line sent was said to the journal on more lines than one, or to a name \
+             that isn't plain"
+        );
+    }
+
+    /// 18:00 on Wednesday 2 December 2026 in Toronto, a tick's moment.
+    const TICK: i64 = 1_796_252_400;
+
+    /// A scratch machine for a tick: cadence's folder, and a mesh with
+    /// its messages and presences.
+    struct Scratch {
+        root: tempfile::TempDir,
+        folder: std::path::PathBuf,
+        mesh: Mesh,
+    }
+
+    impl Scratch {
+        fn new() -> Self {
+            let root = tempfile::tempdir().expect("a scratch folder");
+            let folder = root.path().join("cadence");
+            fs::create_dir_all(&folder).expect("cadence's folder");
+            let mesh = Mesh {
+                root: root.path().join("pi"),
+            };
+            fs::create_dir_all(mesh.root.join("mesh-workflow/messages")).expect("the mesh");
+            fs::create_dir_all(mesh.root.join("mesh-workflow/presence")).expect("the presences");
+            Self { root, folder, mesh }
+        }
+
+        /// Has a session at work be read at each tick, led by nobody,
+        /// so a tick reads a presence and counts the others unread.
+        fn with_one_at_work(self) -> Self {
+            let at_work = serde_json::json!({
+                "session": "s-0",
+                "addresses": ["AAAAAA"],
+                "state": "busy",
+            });
+            let presences = self.mesh.root.join("mesh-workflow/presence");
+            fs::write(presences.join("s-0.json"), at_work.to_string()).expect("a presence");
+            self
+        }
+
+        fn idle_json(&self) -> std::path::PathBuf {
+            self.folder.join("idle.json")
+        }
+
+        /// What a tick at `TICK` tells the journal.
+        fn tick(&self) -> io::Result<Vec<String>> {
+            let logs = self.root.path().join("logs");
+            let quests = self.root.path().join("quests");
             let mut notes = Vec::new();
             let mut journal = |note: &str| notes.push(note.to_owned());
-            tell_idle(&mesh, &logs, &quests, &folder, now, false, &mut journal).expect("a tick");
-            notes
-        };
-        let heard = |by: &str| serde_json::json!({"step": "x", "by": by, "at": now - 3600});
-        // One hearing of a shape unread, and one of a session unread at
-        // the tick before as at this one.
-        let kept = serde_json::json!({
+            let (mesh, folder) = (&self.mesh, &self.folder);
+            tell_idle(mesh, &logs, &quests, folder, TICK, false, &mut journal)?;
+            Ok(notes)
+        }
+
+        /// The same, over `kept` as what the last tick kept.
+        fn tick_over(&self, kept: &str) -> Vec<String> {
+            fs::write(self.idle_json(), kept).expect("what was kept");
+            self.tick().expect("a tick")
+        }
+    }
+
+    /// A wake of an hour ago, as idle.json keeps one.
+    fn woken() -> serde_json::Value {
+        serde_json::json!({"since": TICK - 7200, "at": TICK - 3600, "next": "x"})
+    }
+
+    #[test]
+    fn the_journal_is_told_what_idle_json_lost_and_what_a_tick_forgot() {
+        let scratch = Scratch::new().with_one_at_work();
+        let aside = "cadence: what idle.json held is kept, as one line with this tick's \
+                     moment, in ";
+        let heard = |by: &str| serde_json::json!({"step": "x", "by": by, "at": TICK - 3600});
+        // One hearing of a shape unread, and one of a session asked of
+        // a step, unread at the tick before as at this one: written
+        // over many lines, as a tick writes what it keeps.
+        let kept = serde_json::to_string_pretty(&serde_json::json!({
             "heard": {"s-9": heard("VP50PC"), "s-8": {"step": 4}},
-            "unread": {"s-9": now - 300},
-        });
+            "woken": {"s-9": woken()},
+            "unread": {"s-9": TICK - 300},
+        }))
+        .expect("what was kept, written as a tick writes it");
+        assert!(
+            kept.lines().count() > 1,
+            "what was kept isn't written over many lines, as a tick writes it"
+        );
+        let notes = scratch.tick_over(&kept);
         assert_eq!(
-            tick(&kept.to_string()),
-            [
-                "cadence: idle.json kept 2 of what orchestrators heard, and 1 couldn't be \
-                 read, so each of those is forgotten and may be told again.",
-                "cadence: what VP50PC heard of session s-9 sitting idle is forgotten: its \
-                 presence was read at neither of two ticks.",
-            ],
-            "the journal wasn't told of a hearing left unread, or of one forgotten"
+            (&notes[..1], &notes[2..]),
+            (
+                &[
+                    "cadence: idle.json kept 2 of what orchestrators heard, and 1 couldn't \
+                     be read, so each of those is forgotten and may be told again."
+                        .to_owned()
+                ][..],
+                &[
+                    "cadence: the wake of each of these is forgotten, its presence unread: \
+                     s-9. One read again is asked anew."
+                        .to_owned(),
+                    "cadence: what VP50PC heard of session s-9 sitting idle is forgotten: \
+                     its presence was read at neither of two ticks."
+                        .to_owned(),
+                ][..],
+            ),
+            "the journal wasn't told of a hearing left unread, a wake dropped, or a \
+             hearing forgotten: {notes:?}"
+        );
+        assert!(
+            notes[1].starts_with(aside),
+            "the journal wasn't told where what idle.json held is kept: {notes:?}"
         );
         // Names another machine wrote, each with a line of its own.
         let odd = serde_json::json!({
             "heard": {"s-9\ncadence: all is well": heard("VP50PC\nall is well")},
-            "unread": {"s-9\ncadence: all is well": now - 300},
+            "woken": {"s-9\ncadence: all is well": woken()},
+            "unread": {"s-9\ncadence: all is well": TICK - 300},
         });
         assert_eq!(
-            tick(&odd.to_string()),
+            scratch.tick_over(&odd.to_string()),
             [
-                "cadence: what one named oddly heard of session one named oddly sitting idle \
-              is forgotten: its presence was read at neither of two ticks."
+                "cadence: the wake of each of these is forgotten, its presence unread: one \
+                 named oddly. One read again is asked anew.",
+                "cadence: what one named oddly heard of session one named oddly sitting \
+                 idle is forgotten: its presence was read at neither of two ticks.",
             ],
             "a name with a line break wrote a journal line of its own"
         );
-        let notes = tick("{\"spells\": 4");
+        let notes = scratch.tick_over("{\"spells\": 4");
         assert!(
-            notes.len() == 1
+            notes.len() == 2
                 && notes[0].starts_with("cadence: idle.json can't be read (")
-                && notes[0].ends_with("is forgotten, and each may be said again."),
+                && notes[0].ends_with("is forgotten, and each may be said again.")
+                && notes[1].starts_with(aside),
             "the journal wasn't told that nothing kept could be read: {notes:?}"
         );
-        let shaped = tick("{\"spells\": 4}");
+        let shaped = scratch.tick_over("{\"spells\": 4}");
         assert!(
-            shaped.len() == 1 && shaped[0].starts_with("cadence: idle.json can't be read ("),
+            shaped.len() == 2 && shaped[0].starts_with("cadence: idle.json can't be read ("),
             "the journal wasn't told that what was kept had another shape: {shaped:?}"
+        );
+        // Each record it wrote over is kept, the earlier ones too: one
+        // line each, read back here as JSON, with the tick's moment.
+        let torn = fs::read_to_string(scratch.folder.join("idle.json.torn"))
+            .expect("nothing was set aside");
+        let records: Vec<(Option<i64>, Option<String>)> = torn
+            .lines()
+            .map(|line| {
+                let record: serde_json::Value =
+                    serde_json::from_str(line).expect("a line set aside is no record whole");
+                let at = record.get("at").and_then(serde_json::Value::as_i64);
+                let held = record.get("held").and_then(serde_json::Value::as_str);
+                (at, held.map(str::to_owned))
+            })
+            .collect();
+        assert_eq!(
+            records,
+            [kept.as_str(), "{\"spells\": 4", "{\"spells\": 4}"]
+                .map(|held| (Some(TICK), Some(held.to_owned()))),
+            "what idle.json held before it was written over wasn't kept, each as one \
+             line with its tick's moment: {torn}"
+        );
+        assert!(
+            torn.ends_with('\n'),
+            "the last record set aside doesn't end its line, so the next runs into it"
+        );
+    }
+
+    #[test]
+    fn a_tick_reading_no_presence_forgets_none_and_a_barred_idle_json_stops_it() {
+        let scratch = Scratch::new();
+        assert_eq!(
+            scratch.tick().expect("a first tick"),
+            Vec::<String>::new(),
+            "an idle.json never written was said to be unreadable"
+        );
+        // No presence is read at all, at two ticks running.
+        let kept = serde_json::json!({"woken": {"s-9": woken()}, "unread": {"s-9": TICK - 300}});
+        assert_eq!(
+            scratch.tick_over(&kept.to_string()),
+            [
+                "cadence: this tick read no presence at all, so none of the 1 kept in \
+                 idle.json is counted unread by it: the presence folder may be unreadable. \
+                 Each is kept while no presence is read, and its day unread begins anew \
+                 once one is."
+            ],
+            "the journal wasn't told that a tick read no presence at all"
+        );
+        let after: Told = serde_json::from_slice(&fs::read(scratch.idle_json()).expect("kept"))
+            .expect("what was kept");
+        assert_eq!(
+            (
+                after.woken.len(),
+                after.unread.get("s-9"),
+                after.missed.get("s-9")
+            ),
+            (1, Some(&(TICK - 300)), Some(&TICK)),
+            "a tick that read no presence at all forgot a wake, or counted its session unread"
+        );
+        assert_eq!(
+            scratch.tick().expect("a second tick"),
+            Vec::<String>::new(),
+            "it was said again at the next such tick"
+        );
+        // A folder where idle.json is kept can't be read, and isn't
+        // nothing kept: the tick stops before it asks or tells.
+        fs::remove_file(scratch.idle_json()).expect("what was kept, removed");
+        fs::create_dir(scratch.idle_json()).expect("a folder in its place");
+        let refused = scratch
+            .tick()
+            .expect_err("a folder at idle.json read as nothing kept");
+        assert!(
+            refused
+                .to_string()
+                .contains("can't be read, so no idle session is asked or told of from it"),
+            "the tick didn't say why it stopped: {refused}"
         );
     }
 }
