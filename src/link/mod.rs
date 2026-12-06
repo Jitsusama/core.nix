@@ -36981,6 +36981,27 @@ mod tests {
         heard
     }
 
+    /// What skiff says over `lines` through two of its keeps and on,
+    /// two more at most, until its record of what it holds back from
+    /// `far` names `id`. A keep writes that record before it says
+    /// its machine, and a machine is said between keeps too, as its
+    /// node answers, so two of them need not hold a keep: two runs in
+    /// a hundred read the record before any had.
+    async fn until_kept_as_held(
+        skiff: &Memory,
+        lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        (far, id): (&str, &str),
+    ) -> Vec<Frame> {
+        let mut heard = through_keeps(lines, 2).await;
+        for _ in 0..2 {
+            if skiff.held_back(far, 0).contains(id) {
+                break;
+            }
+            heard.extend(through_keeps(lines, 1).await);
+        }
+        heard
+    }
+
     /// A skiff among rooms, linked a minute ago with each machine it
     /// comes to link: its own session answers to TIDE01, and it holds
     /// a session of wren's, which answers to WREN09.
@@ -37283,6 +37304,43 @@ mod tests {
         );
     }
 
+    // Council 20261206T064625345-000038, 6 December 2026: a keep can
+    // come before a machine first says a person works at it, as where
+    // its node is slow to answer, and sets aside what was held over
+    // an hour. What was read again as the word came left those out,
+    // and no later link reaches so far back, so the person never read
+    // them. It goes as the word comes, too, and not a minute on.
+    #[tokio::test(start_paused = true)]
+    async fn a_word_set_aside_past_the_hour_goes_as_a_person_is_first_said_to_work_there() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        let skiff = skiff_among_rooms();
+        let untold = Far {
+            attended: None,
+            ..HOME
+        };
+        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), untold).await;
+        let (old, marker) = (recent(2 * 3_600_000, "TIDE01", 0), recent(0, "TIDE01", 1));
+        said(&skiff, &old, "@WREN09");
+        said(&skiff, &marker, "@N0B0DY");
+        let mut early = heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
+        // A keep sets the old one aside: two machines said, since
+        // one is said between keeps as skiff's node answers.
+        early.extend(through_keeps(&mut lines, 2).await);
+        assert!(
+            !went(&early, &[&old]),
+            "an end yet to say a person works at it was sent a word for a room beside: {early:?}"
+        );
+        let began = tokio::time::Instant::now();
+        says(&mut writing, &[HOME.declaring()]).await;
+        heard_until(&mut lines, |frame| message_of(frame, &old)).await;
+        assert!(
+            began.elapsed() < LOOK_EVERY,
+            "what was set aside waited {:?} for the word that a person works there",
+            began.elapsed()
+        );
+    }
+
     // The machine a person works at holds the word then, and says it
     // on to the room its peer lives on where that room's Have named
     // none of it, since it can't know the rooms' own link carried it.
@@ -37370,7 +37428,7 @@ mod tests {
         skiff.send_here(&wrens, said_on_worker(body, "gull"));
         let room = dir.path().join("desk");
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), DESK).await;
-        let heard = through_keeps(&mut lines, 2).await;
+        let heard = until_kept_as_held(&skiff, &mut lines, ("osprey", &wrens)).await;
         assert_eq!(
             times(&heard, &wrens),
             0,
@@ -37404,9 +37462,16 @@ mod tests {
             attended: None,
             ..HOME
         };
+        // One skiff reached as a worker by its way in, which says of
+        // itself all a machine a person works at does.
+        let reached = Far {
+            reached_as_a_worker: true,
+            ..DESK
+        };
         let ends = [
             ("beside", beside, true),
             ("claims", claims, true),
+            ("reached", reached, true),
             ("unattended", unattended, true),
             ("untold", untold, true),
             ("lasting", HOME, false),
@@ -37415,7 +37480,7 @@ mod tests {
             let room = dir.path().join(case);
             let (skiff, own) = skiff_said_to_wrens(n);
             let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, costs), far).await;
-            let heard = through_keeps(&mut lines, 2).await;
+            let heard = until_kept_as_held(&skiff, &mut lines, (far.machine, &own)).await;
             assert_eq!(
                 times(&heard, &own),
                 0,
