@@ -5658,9 +5658,10 @@ impl<S: Store> End<S> {
         {
             let answered: String = why.chars().take(200).collect();
             said!(
-                "run: {}'s node is too old to run a command, as it answered ({}); it is sent \
-                 one each ten minutes at most until a link this node keeps to it says a \
-                 different hello",
+                "run: {}'s node is too old to run a command, as it answered ({}); none is \
+                 sent it for ten minutes after it answers so, unless a link this node keeps \
+                 to it says a different hello first, and its node started on a newer build \
+                 mends it",
                 self.other,
                 answered.escape_debug()
             );

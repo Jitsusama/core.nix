@@ -357,9 +357,10 @@ impl Asks {
     pub async fn run(&self, machine: &str, mut run: Run) -> Result<mpsc::Receiver<Ran>, String> {
         if self.is_runless(machine) {
             return Err(format!(
-                "{machine}'s node was too old to run a command when last asked; it is asked \
-                 again within ten minutes, or once a link this node keeps to it says a \
-                 different hello"
+                "{machine}'s node was too old to run a command when last asked; none is \
+                 sent it for ten minutes after that, unless a link this node keeps to it \
+                 says a different hello first, and its node started on a newer build \
+                 mends it"
             ));
         }
         run.work = run.work.asked_there();
