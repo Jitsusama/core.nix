@@ -219,6 +219,8 @@ struct Told {
     node: Option<(String, u32)>,
     /// The last line of counts.
     round: Option<String>,
+    /// Whether a cell has wanted a unit since the daemon started.
+    wanted: bool,
     /// Whether Slack stopped a round with none answered since.
     stopped: bool,
     /// Whether the sign-in was last of another workspace than is read.
@@ -418,7 +420,8 @@ impl Sense {
             unread: units.len() - read,
             refused: at_rest,
         };
-        let line = round.line();
+        self.told.wanted |= !units.is_empty();
+        let line = round.line(self.told.wanted);
         if self.told.round.as_ref() != Some(&line) {
             say(notes, &line);
             self.told.round = Some(line);

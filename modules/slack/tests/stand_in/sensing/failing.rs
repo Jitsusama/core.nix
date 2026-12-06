@@ -531,3 +531,40 @@ fn a_node_that_wont_take_what_was_found_is_said_once() {
         "a daemon whose node won't take what was found says itself failing"
     );
 }
+
+#[test]
+fn once_a_cell_has_wanted_a_unit_the_idle_line_says_nothing_of_the_node() {
+    let stand_in = StandIn::new(planted);
+    let sensing = Sensing::started("idle-after", &stand_in, "");
+    let (idle, hint) = (
+        "<5>cells sense no unit of Slack",
+        "opens none until its next start",
+    );
+    until("the daemon never said its cells sense nothing", || {
+        sensing.journalled(idle) == 1
+    });
+    assert_eq!(
+        sensing.journalled(hint),
+        1,
+        "while no cell has wanted a unit since the daemon started, a node that opens \
+         none may be why, so where to look is said: {}",
+        sensing.kept("journal")
+    );
+    let wants = sensing.folder.join("wants");
+    std::fs::write(&wants, "slack/harbour/channels/C3\n").unwrap();
+    until("the daemon never said a cell wants a unit", || {
+        sensing.journalled("<5>cells sense 1 unit of Slack") == 1
+    });
+    std::fs::write(&wants, "").unwrap();
+    until(
+        "the daemon never said its cells sense nothing again",
+        || sensing.journalled(idle) == 2,
+    );
+    assert_eq!(
+        sensing.journalled(hint),
+        1,
+        "a node that said a unit is wanted opens them, so cells wanting none again \
+         points nobody at its table: {}",
+        sensing.kept("journal")
+    );
+}
