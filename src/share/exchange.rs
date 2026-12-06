@@ -843,6 +843,9 @@ impl Places {
         };
         match fs::read_to_string(self.state.join(MADE_BY)) {
             Ok(maker) if sibling_name(maker.trim()) => {}
+            // An empty record names none, as no record does
+            // ([`Self::maker`]).
+            Ok(maker) if maker.trim().is_empty() => return Ok(false),
             Ok(_) => {
                 let unfit = format!("{MADE_BY}: names no machine");
                 return Err(io::Error::new(io::ErrorKind::InvalidData, unfit));
@@ -891,13 +894,17 @@ impl Places {
 
     /// Which machine is kept as the one that made this one
     /// ([`Self::made_by`]), and none where no end has said it did.
+    /// A record with no name in it is none kept: a build that didn't
+    /// write the name through to the disk before putting it in place
+    /// could leave one so at a power loss, and an empty name is no
+    /// end's, so read as one it would stand for good.
     ///
     /// # Errors
     ///
     /// When the record of it can't be read.
     pub fn maker(&self) -> io::Result<Option<String>> {
         match fs::read_to_string(self.state.join(MADE_BY)) {
-            Ok(maker) => Ok(Some(maker.trim().to_owned())),
+            Ok(maker) => Ok(Some(maker.trim().to_owned()).filter(|maker| !maker.is_empty())),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
             Err(error) => Err(error),
         }
@@ -909,9 +916,14 @@ impl Places {
     /// releases this machine, in the file `made-by` under the shares'
     /// state. A machine is made once, and any end can say that word
     /// in its hello, so no end that says it later is taken for the
-    /// one that did first. The file is put in place whole, so no
-    /// reader finds it half written, and two ends that say it at once
-    /// keep one of them.
+    /// one that did first. The file is written through to the disk
+    /// and then put in place whole, so no reader finds it half
+    /// written, a power loss leaves the whole name or no record, and
+    /// two ends that say it at once keep one of them. An empty
+    /// record, which names none ([`Self::maker`]), is written over
+    /// by the first end that says it after; two that say it in the
+    /// same moment over one may each be kept for that link's life,
+    /// and the record keeps the later.
     ///
     /// # Errors
     ///
@@ -923,27 +935,37 @@ impl Places {
             return Err(io::Error::new(io::ErrorKind::InvalidInput, unfit));
         }
         let kept = self.state.join(MADE_BY);
-        let read = || self.maker();
         let another = |maker: String| (maker != other).then_some(maker);
-        if let Some(maker) = read()? {
+        if let Some(maker) = self.maker()? {
             return Ok(another(maker));
         }
         fs::create_dir_all(&self.state)?;
         let new = self
             .state
             .join(format!("{MADE_BY}.{}.{other}", std::process::id()));
-        fs::write(&new, other)?;
+        let written = fs::File::create(&new).and_then(|mut file| {
+            io::Write::write_all(&mut file, other.as_bytes())?;
+            file.sync_all()
+        });
         // A hard link never replaces a file, so the first to put its
         // name there is the one kept.
-        let put = fs::hard_link(&new, &kept);
-        let _ = fs::remove_file(&new);
-        match put {
-            Ok(()) => Ok(None),
+        let put = written.and_then(|()| match fs::hard_link(&new, &kept) {
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
-                Ok(read()?.and_then(another))
+                match self.maker()? {
+                    Some(maker) => Ok(another(maker)),
+                    // An empty record stands there and names none:
+                    // this name takes its place, whole.
+                    None => {
+                        fs::rename(&new, &kept)?;
+                        Ok(None)
+                    }
+                }
             }
+            Ok(()) => Ok(None),
             Err(error) => Err(error),
-        }
+        });
+        let _ = fs::remove_file(&new);
+        put
     }
 
     /// This machine's ledgers.
