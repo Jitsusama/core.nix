@@ -1751,6 +1751,43 @@ async fn a_links_word_is_refused_to_a_session_and_to_a_lock_on_another_file() {
     assert_eq!(answer, json!({"Ok": "Noted"}), "the end itself is taken");
 }
 
+// The council at the merged head (000047, F9, F23): a session's
+// claim on the asker is the third thing that bars a word, and no
+// test stood a presence that claims it, so the node could hand the
+// proof no claims at all and every test stayed green. A process a
+// session's presence names as its own is no link's end, whatever
+// claim it holds.
+#[tokio::test(start_paused = true)]
+async fn a_links_word_is_refused_to_a_process_a_sessions_presence_claims() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (socket, _stop, _node) = skiff_beside_tern(dir.path(), &store).await;
+    holds_claim(&socket, "tern");
+    let line = says(&store, "OWN001", &["@TERN01"]);
+    let mut claiming = answers_to("s-claims", "CLAIM1");
+    claiming["owner"] = json!({"pid": std::process::id(), "startTicks": 4242});
+    store.start_here("s-claims", claiming, true);
+
+    let answer = fared(&socket, "tern", &[(&line, "sent")]).await;
+    assert!(
+        (answer["Err"].as_str()).is_some_and(|why| why.contains("holds no claim on")),
+        "from a process a session's presence claims: {answer}"
+    );
+    assert_eq!(
+        store.far_has(&line),
+        Some(Vec::new()),
+        "and its line is not noted as sent"
+    );
+
+    store.start_here("s-claims", answers_to("s-claims", "CLAIM1"), true);
+    let answer = fared(&socket, "tern", &[(&line, "sent")]).await;
+    assert_eq!(
+        answer,
+        json!({"Ok": "Noted"}),
+        "taken once no presence claims it"
+    );
+}
+
 // The same round (F8, F21): the stand-in for what the kernel says of
 // a claim held is written by hand, so nothing held the node to what
 // the kernel says of a lock really taken, as a store takes a claim
