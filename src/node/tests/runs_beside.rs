@@ -519,6 +519,69 @@ async fn a_room_besides_run_begins_in_no_work_tree() {
     );
 }
 
+/// What skiff says in its own facts of the runs it takes for the
+/// rooms beside it.
+fn says_beside(link: &Shared<Memory>) -> Value {
+    let facts = serde_json::to_value(link.measure()).expect("its facts write");
+    facts["beside"].clone()
+}
+
+/// Waits until skiff says `wanted` of the runs it takes for the rooms
+/// beside it: a place is given back a moment after a run's asker
+/// hears how it ended.
+async fn says_beside_in_time(link: &Shared<Memory>, wanted: &Value) {
+    let saying = async {
+        while says_beside(link) != *wanted {
+            tokio::task::yield_now().await;
+        }
+    };
+    let said = tokio::time::timeout(PATIENCE, saying).await;
+    assert!(
+        said.is_ok(),
+        "it says {wanted} in time, not {}",
+        says_beside(link)
+    );
+}
+
+// The person's words, 6 December 2026, passed on by WCJQSG (a4abfcb4):
+// "i go days and sometimes a week without seeing anything actually
+// wired through". A build a full room's door turns away runs on the
+// room beside it, and until now only that room's record of runs said
+// so. A room says in its own facts, which every machine of the realm
+// hears, how many runs go on it for each room beside and how many it
+// has taken since its node started, so the machine the person works
+// on can say where such a build went. One that has taken none says
+// nothing of it, as every node before this one does.
+#[tokio::test]
+async fn a_room_says_what_it_runs_for_the_rooms_beside_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let link = a_room_sharing(dir.path());
+    assert_eq!(says_beside(&link), Value::Null, "none taken, none said");
+    let (_, going) = (link.run(handed_on(BESIDE, GOES_ON)).await).expect("it is taken");
+    assert_eq!(
+        says_beside(&link),
+        json!({"going": {BESIDE: 1}, "ran": 1}),
+        "one goes for the room that asked"
+    );
+    let (_, quick) = (link.run(handed_on(OTHERS[0], "true")).await).expect("it is taken");
+    let (_, ended) = heard(quick).await;
+    assert_eq!(ended, Ran::Exited(0), "another room's ran to its end");
+    says_beside_in_time(&link, &json!({"going": {BESIDE: 1}, "ran": 2})).await;
+    drop(going);
+    says_beside_in_time(&link, &json!({"ran": 2})).await;
+    // One refused is none taken.
+    let unlet = Run {
+        quest: None,
+        ..handed_on(BESIDE, "true")
+    };
+    refused(&link, unlet).await;
+    assert_eq!(
+        says_beside(&link),
+        json!({"ran": 2}),
+        "one refused isn't counted"
+    );
+}
+
 // The same row: a room beside's runs are counted apart from what this
 // room's own seats ask, four at once for one room and eight for all of
 // them, so no sibling fills a room its own seats work on, and a place

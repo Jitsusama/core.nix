@@ -42,7 +42,8 @@ module of its `tests` that shares its helpers:
   the quest it names and nowhere else, counted apart from what is
   asked here until nothing it started is left, and stopped once it
   says too much or runs too long. Its quest counts on the word of the link's
-  end, where the room shares it itself.
+  end, where the room shares it itself. The room says in its own facts
+  how many go for each room beside and how many it has taken.
 - `nowhere.rs`: a line that reached nobody. Its sender is told a minute
   after the node kept it, and which it is; one that reached a session
   here or a far end, a group's and the node's own are never told; a
