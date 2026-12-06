@@ -40,6 +40,19 @@ fn told_every(every: u64) -> Machine {
     machine
 }
 
+/// Has a round of `machine` read, for home's cells, a program that
+/// puts a folder where the count's draft goes: a count kept as the
+/// round began can't be kept as it ends.
+fn spoiled_as_it_reads(machine: &mut Machine) {
+    machine.wants("home", &[TERN]);
+    let spoils = machine.at("spoils");
+    executable(
+        &spoils,
+        "#!/bin/sh\ncat > /dev/null\nmkdir \"$(dirname \"$0\")/state/silent.json.new\"\n",
+    );
+    machine.reads("git.example", vec![spoils], None);
+}
+
 /// What a round for home and work at `now` fell short by, and its
 /// notes.
 fn round_at(machine: &Machine, now: u64) -> (Option<String>, String) {
@@ -329,16 +342,7 @@ fn a_round_that_ran_long_lets_no_silence_go_by_its_own_length() {
 fn a_silence_that_cant_be_held_to_the_rounds_end_is_given_no_time_after_all() {
     let mut machine = told_every(60);
     machine.ran = Duration::from_secs(1);
-    machine.wants("home", &[TERN]);
-    // A program that, while the round reads, puts a folder where the
-    // count's draft goes: kept as the round began, it can't be kept as
-    // the round ends.
-    let spoils = machine.at("spoils");
-    executable(
-        &spoils,
-        "#!/bin/sh\ncat > /dev/null\nmkdir \"$(dirname \"$0\")/state/silent.json.new\"\n",
-    );
-    machine.reads("git.example", vec![spoils], None);
+    spoiled_as_it_reads(&mut machine);
 
     let (short, notes) = round_at(&machine, 1000);
 
@@ -354,6 +358,35 @@ fn a_silence_that_cant_be_held_to_the_rounds_end_is_given_no_time_after_all() {
              as a start after all"
         ),
         "and the round says why: {notes}"
+    );
+}
+
+#[test]
+fn a_count_kept_anew_that_cant_be_held_to_the_rounds_end_takes_back_no_start() {
+    let mut machine = told_every(60);
+    machine.ran = Duration::from_secs(1);
+    fs::write(machine.at("state/silent.json"), "{\"work\": ").expect("half a file");
+    spoiled_as_it_reads(&mut machine);
+
+    let (short, notes) = round_at(&machine, 1000);
+
+    assert_eq!(
+        short.as_deref(),
+        SHORT,
+        "a count that can't be read gives no silence any time: {notes}"
+    );
+    assert!(
+        notes.contains("silent.json couldn't be read, so no node's silence is taken as a start")
+            && notes.contains(
+                "silent.json couldn't be kept as the round ended, so no node's silence is \
+                 taken as a start: "
+            ),
+        "the round says both that it couldn't read the count and that it couldn't hold \
+         the one it kept anew to its end: {notes}"
+    );
+    assert!(
+        !notes.contains("after all"),
+        "and takes back no start, having given none: {notes}"
     );
 }
 
