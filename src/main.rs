@@ -6310,14 +6310,10 @@ fn sprout(socket: &Path, below: Option<&Path>, asked: Sprouting) -> io::Result<(
         return Err(io::Error::new(io::ErrorKind::InvalidInput, why));
     }
     let cwd = std::env::current_dir()?;
-    // A place's name goes to the node as said, since made whole it would
-    // name a folder here rather than the place.
-    let folder = match asked.folder {
-        Some(named) if sprout::place_named(&named, &cwd, &sprout::ThisDisk).is_some() => {
-            Some(named)
-        }
-        named => named.map(std::path::absolute).transpose()?,
-    };
+    let folder = asked
+        .folder
+        .map(|named| folder_named(named, &cwd))
+        .transpose()?;
     let sprouting = Sprout {
         words: asked.words,
         folder,
@@ -6407,6 +6403,34 @@ fn sprout(socket: &Path, below: Option<&Path>, asked: Sprouting) -> io::Result<(
     } else {
         Ok(())
     }
+}
+
+/// The folder or place a sprout's `--in` names as `named`, said from
+/// `cwd`. A place's name goes to the node as said, since made whole it
+/// would name a folder here rather than the place. A folder is made
+/// whole from `cwd`, so one said from there that isn't on this machine
+/// is refused before anything is asked: said from within a zone of a
+/// tree, a zone's path names that path again below it, and a room told
+/// to cut a tree with such a zone cuts none (KP0L6A 1997422e). One
+/// said whole is left to the node, which may know it on the machine
+/// the sprout goes to.
+fn folder_named(named: PathBuf, cwd: &Path) -> io::Result<PathBuf> {
+    if mycelium::sprout::place_named(&named, cwd, &mycelium::sprout::ThisDisk).is_some() {
+        return Ok(named);
+    }
+    let whole = std::path::absolute(&named)?;
+    if named.is_relative() && !whole.is_dir() {
+        let why = format!(
+            "--in {} names no place, and {} is no folder on this machine: --in names a \
+             folder as said from where the command stands, or a place by name; a zone \
+             of the tree it stands in is named from that tree's top, or by standing in \
+             it with no --in",
+            named.display(),
+            whole.display()
+        );
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, why));
+    }
+    Ok(whole)
 }
 
 /// The folders the sprout `judged` here, as `asked` from `home`, may begin
