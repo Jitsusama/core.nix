@@ -4161,7 +4161,9 @@ struct Shared<S> {
     rejudge: Arc<Notify>,
     /// Each start asked under a name, so an ask again joins it.
     onces: Arc<once::Onces>,
-    /// Why runs here were told no session, said once for each reason.
+    /// Why runs here were told no session, kept the node's temporary
+    /// folder, or were granted nothing on a maker's word
+    /// ([`Shared::is_its_makers`]), said once for each reason.
     untold: Arc<run::Untold>,
     /// Each hosted session's spawner, as its host said it.
     spawners: Arc<asker::Spawners>,
@@ -14196,7 +14198,7 @@ impl<S: Store> Shared<S> {
         // led: one under no such name is judged below before it leads.
         if let Some(said) = asked.once.as_deref() {
             // Under the name its start leads by ([`Self::relayed_start`]).
-            let (_, (by, ..)) = self.judged_relaying((proven, made), &asked).await?;
+            let (_, (by, ..)) = self.judged_relaying((from, proven, made), &asked).await?;
             let name = once::Name::of(by, None, said)?;
             let now = jiff::Timestamp::now().as_millisecond();
             match self.onces.joins(&name, now) {
@@ -14528,7 +14530,12 @@ impl<S: Store> Shared<S> {
     /// ([`link_end::speaks_for_a_link`]), which no session or fenced
     /// process here is, and only where sessions run as an account of
     /// their own, so none of them opens this socket to say the word.
-    fn is_its_makers(&self, made: bool, by: By, claims: &[String]) -> bool {
+    /// There the word buys the person's starts and runs, so it grants
+    /// only where this node reads `from`, the machine it is said of,
+    /// as its maker for itself ([`Self::unread_as_its_maker`]), and
+    /// the log says what it read where it doesn't, once for each
+    /// reason while the node runs, since a maker asks again and again.
+    fn is_its_makers(&self, (made, from): (bool, &str), by: By, claims: &[String]) -> bool {
         if !made {
             return false;
         }
@@ -14536,7 +14543,72 @@ impl<S: Store> Shared<S> {
             return asker::relays(self.client, by);
         }
         let (client, began) = (self.client, self.client_started);
-        self.starts_apart && link_end::speaks_for_a_link(client, began, claims, &self.processes)
+        if !(self.starts_apart
+            && link_end::speaks_for_a_link(client, began, claims, &self.processes))
+        {
+            return false;
+        }
+        let unread = self.unread_as_its_maker(from);
+        if let Some(why) = &unread {
+            // Quoted, since its asker names it.
+            let line = format!(
+                "the word of this machine's end of a link that {from:?} made it grants \
+                 nothing where no person works: {why}"
+            );
+            if self.untold.first(&line) {
+                said!("{line}");
+            }
+        }
+        unread.is_none()
+    }
+
+    /// Why this node doesn't read `from` for itself as the machine
+    /// that made this one, and nothing where it does. Where no person
+    /// works the word of its link's end grants the person's starts and
+    /// runs ([`Self::is_its_makers`]), so it is believed only on a
+    /// reading that says so, never on [`Self::keeps_a_maker`], whose
+    /// stricter reading of a record or a declaration it can't read is
+    /// there to deny. So: its record names `from`; that record was
+    /// laid as this machine was made, not kept on the first word of an
+    /// end that said it made it ([`Places::maker_said_first`]), which
+    /// a room beside this one says as readily as its maker; and what
+    /// this machine declares was read and is a worker's.
+    fn unread_as_its_maker(&self, from: &str) -> Option<String> {
+        let Some(places) = self.shares.as_deref() else {
+            return Some("it shares nothing, so it keeps no record of which made it".to_owned());
+        };
+        let named = match places.maker() {
+            Ok(named) => named,
+            Err(error) => {
+                return Some(format!(
+                    "its record of which machine made it couldn't be read: {error}"
+                ));
+            }
+        };
+        if named.as_deref() != Some(from) {
+            let named = named.map_or_else(|| "none".to_owned(), |maker| format!("{maker:?}"));
+            return Some(format!("its record of which machine made it names {named}"));
+        }
+        match places.maker_said_first() {
+            Err(error) => {
+                return Some(format!(
+                    "whether its record of which machine made it was laid as it was made \
+                     couldn't be read: {error}"
+                ));
+            }
+            Ok(true) => {
+                return Some(
+                    "its record of which machine made it was kept on the first word of an \
+                     end that said it did, not laid as this machine was made: a hand that \
+                     knows its maker checks the name and takes the mark `said-made-by` \
+                     away, with the node stopped"
+                        .to_owned(),
+                );
+            }
+            Ok(false) => {}
+        }
+        let a_workers = crate::declared::read(&self.declared).is_some_and(|said| said.is_worker());
+        (!a_workers).then(|| "what this machine declares wasn't read as a worker's".to_owned())
     }
 
     /// How `asked`, relayed here and said `proven` and `made` or not by
@@ -14556,12 +14628,12 @@ impl<S: Store> Shared<S> {
     /// judged as its asker's still, so its start is too.
     async fn judged_relaying(
         &self,
-        marked: (bool, bool),
+        (from, proven, made): (&str, bool, bool),
         asked: &Start,
     ) -> Result<(Taken, (By, Vec<String>, Option<String>)), String> {
         let (by, claims, charged) = self.judged_charging().await?;
         if !self.keeps_a_maker() {
-            let taken = if self.relays_as_the_persons(by, marked.0) {
+            let taken = if self.relays_as_the_persons(by, proven) {
                 Taken::ThePersons
             } else {
                 Taken::AnAgents { kept: false }
@@ -14569,7 +14641,7 @@ impl<S: Store> Shared<S> {
             return Ok((taken, (by, claims, charged)));
         }
         let looked_at = asked.carries && self.processes.is_unattended();
-        let made = marked.0 && marked.1;
+        let made = (proven && made, from);
         let (taken, by) = if !looked_at && self.is_its_makers(made, by, &claims) {
             (Taken::ItsMakers, By::Person)
         } else {
@@ -14593,7 +14665,8 @@ impl<S: Store> Shared<S> {
     /// declares and no other, one declaring none as the person's own
     /// start begins here, and booked as relayed from `from`.
     async fn relayed_start(&self, (from, proven, made): (&str, bool, bool), asked: Start) -> Reply {
-        let (taken, (by, claims, charged)) = self.judged_relaying((proven, made), &asked).await?;
+        let judged = self.judged_relaying((from, proven, made), &asked).await?;
+        let (taken, (by, claims, charged)) = judged;
         match taken {
             Taken::AnAgents { kept } => {
                 return self
@@ -16323,10 +16396,10 @@ impl<S: Store> Shared<S> {
     /// says. A run asked here, or on a machine keeping none, is as it
     /// was judged.
     fn run_taken(&self, asked: &mut Run, judged: By, sessions: &[String]) -> (By, bool) {
-        if asked.from.is_none() || !self.keeps_a_maker() {
+        let Some(from) = asked.from.clone().filter(|_| self.keeps_a_maker()) else {
             return (judged, false);
-        }
-        if self.is_its_makers(asked.made, judged, sessions) {
+        };
+        if self.is_its_makers((asked.made, &from), judged, sessions) {
             return (By::Person, true);
         }
         asked.by = Some(By::Agent(crate::declared::Kind::Strict));

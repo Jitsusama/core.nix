@@ -1095,6 +1095,39 @@ impl Places {
         }
     }
 
+    /// Whether the record of which machine made this one was kept on
+    /// the first word of an end that said it did ([`Self::made_by`]),
+    /// which leaves its mark beside the record, and not laid as the
+    /// machine was made, which leaves none. A room beside this one may
+    /// say that word before its maker does, so where the word buys
+    /// more than what a maker tells, a record so kept is as good as
+    /// no record until a hand that knows the maker has checked the
+    /// name and taken the mark away. One kept by a build older than
+    /// the mark has none, and reads as laid.
+    ///
+    /// # Errors
+    ///
+    /// When the mark can't be looked for.
+    pub fn maker_said_first(&self) -> io::Result<bool> {
+        match fs::symlink_metadata(self.state.join(SAID_MADE_BY)) {
+            Ok(_) => Ok(true),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Marks that `other` is about to be kept as the machine that
+    /// made this one on its own first word ([`Self::maker_said_first`]):
+    /// its name in a file beside the record, written through to the
+    /// disk with the folder that names it before the record is put in
+    /// place, so a power loss leaves no record without its mark.
+    fn mark_said_first(&self, other: &str) -> io::Result<()> {
+        let mut mark = fs::File::create(self.state.join(SAID_MADE_BY))?;
+        io::Write::write_all(&mut mark, other.as_bytes())?;
+        mark.sync_all()?;
+        fs::File::open(&self.state)?.sync_all()
+    }
+
     /// Which machine is kept as the one that made this, as `other`,
     /// an end that says it did, finds it ([`Maker`]). Where none was
     /// yet, `other` is kept as it only where `proven` says a pinned
@@ -1126,7 +1159,10 @@ impl Places {
     /// its link opens, and the record keeps the later, so the
     /// other's link ends as it is next weighed. The log says
     /// which end is kept as its name is written, since any end a key
-    /// proved can say the word.
+    /// proved can say the word, and for the same reason a record so
+    /// kept is marked as said before it stands
+    /// ([`Self::mark_said_first`]), which one laid as the machine was
+    /// made never is.
     ///
     /// # Errors
     ///
@@ -1157,6 +1193,9 @@ impl Places {
             return Ok(Maker::NoneKept);
         }
         fs::create_dir_all(&self.state)?;
+        // Marked first: a record standing unmarked reads as one laid
+        // as the machine was made.
+        self.mark_said_first(other)?;
         // A name of this call's own, so no two links of one process
         // that hear the same end write through one file.
         let call = MADE_BY_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -2407,6 +2446,11 @@ const SIBLING_REACHES: &str = "reaches";
 /// The file, under the shares' state, that names the machine that
 /// made this one ([`Places::made_by`]).
 const MADE_BY: &str = "made-by";
+
+/// The file, beside that record, that says it was kept on the first
+/// word of an end that said it made this machine, and holds the name
+/// that end gave ([`Places::maker_said_first`]).
+const SAID_MADE_BY: &str = "said-made-by";
 
 /// How many times this process has gone to write that record
 /// ([`Places::made_by`]), which names the file each writes through.
