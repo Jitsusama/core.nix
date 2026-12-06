@@ -648,7 +648,7 @@ fn a_first_build_nix_itself_named_is_held_to_the_word_its_evaluation_wrote() {
     );
     let two = Compared {
         how: ONCE_MORE,
-        checks: vec![("a", "/nix/store/a.drv"), ("new", NEW_EVALUATED)],
+        checks: vec![("new", NEW_EVALUATED), ("a", "/nix/store/a.drv")],
     };
     assert_eq!(
         (two.spelled(NEW_BUILT.as_bytes()), two.spelled(b"[]")),
@@ -658,9 +658,11 @@ fn a_first_build_nix_itself_named_is_held_to_the_word_its_evaluation_wrote() {
                  for other checks"
                     .to_owned()
             ),
-            Some("a was compared as /nix/store/a.drv, and Nix named none".to_owned()),
+            Some(format!(
+                "new was compared as {NEW_EVALUATED}, and Nix named none"
+            )),
         ),
-        "what Nix named beside a check it built as no other derivation wasn't said"
+        "the first check built as another derivation, and what Nix named, weren't said"
     );
 }
 
