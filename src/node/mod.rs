@@ -17762,7 +17762,11 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Fork(asked)) => shared.fork(asked).await.into(),
         Ok(Request::Places {}) => shared.places().await.into(),
         Ok(Request::Fared(word)) => shared.fared(word).await.into(),
-        Ok(Request::Hypha { quest, document }) => shared.hypha(quest, document).await.into(),
+        Ok(Request::Hypha {
+            quest,
+            document,
+            asked_by,
+        }) => shared.hypha(quest, document, asked_by).await.into(),
         Ok(Request::Steer {
             address,
             steer,
@@ -19080,6 +19084,8 @@ mod tests {
     // And a room's hand lent a room beside it.
     mod borrows_beside;
     mod lends_beside;
+    // And who a link's end says asked for a quest.
+    mod named;
     // And a line that reached nobody.
     mod nowhere;
     // And a run a room's seat asks to its end on the room beside.
@@ -31509,6 +31515,7 @@ esac
             let asked = Request::Hypha {
                 quest: quest.to_owned(),
                 document: document.map(str::to_owned),
+                asked_by: None,
             };
             ask(socket.clone(), asked)
         };
