@@ -2689,7 +2689,7 @@ pub struct Exchange {
     /// Which machine reaches which quest, by this machine's marks
     /// ([`Self::judged_by`]); none where no link handed one in.
     judge: Option<Judge>,
-    /// Which machines a link of this node reaches now
+    /// Which machines a link of this node reaches now or did lately
     /// ([`Self::linked_by`]); none where no link handed one in, as
     /// where another process than the node carries the link.
     linked: Option<Linked>,
@@ -2746,7 +2746,7 @@ const README: &str = "record/README.md";
 const JOURNEY: &str = "record/JOURNEY.md";
 
 /// How many machines an end names as given one quest: those a link
-/// of its node reaches now, then the first by name
+/// of its node reaches now or did lately, then the first by name
 /// ([`linked_first`]). And how many a machine keeps of one: the
 /// first by name of those it is told, which the sayer cut already.
 /// A quest's lanes sit on a few rooms, so a set past this is no
@@ -3636,7 +3636,8 @@ impl Exchange {
     }
 
     /// This end's talk where `linked` says which machines a link of
-    /// this machine's node reaches now. The end that made a machine
+    /// this machine's node reaches now or did lately, which is the
+    /// reader's to keep. The end that made a machine
     /// names those first among the machines given a quest or
     /// reaching it ([`Self::name_given`]), so a machine told at most
     /// [`MOST_SIBLINGS`] a quest is told the ones that answer today.
@@ -3723,7 +3724,8 @@ impl Exchange {
     /// given each quest, where this end made the other's machine and
     /// serves it as a worker, which is given its quests one by one:
     /// no more than [`MOST_SIBLINGS`] a quest, those a link here
-    /// reaches now and then the first by name ([`linked_first`]), a
+    /// reaches now or did lately and then the first by name
+    /// ([`linked_first`]), a
     /// cut logged once a link and again as the counts it says move
     /// ([`Cuts::cut`]). A machine made for the person is
     /// served every quest and named none. Who was given what is

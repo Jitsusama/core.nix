@@ -4244,8 +4244,9 @@ The end that made a worker, the one whose hello says its way in
 `Shares` the other machines it gave each of those quests, in `given`,
 by the quest's id: at most 32 a quest, since a quest's lanes sit on a
 few rooms and each name is a folder the hearer keeps. Where more were
-given it, the machines a link of its node reaches now are named
-first, and then the first by name. A mark stands for every machine
+given it, the machines a link of its node reaches now or did lately
+are named first, and then the first by name. A mark stands for every
+machine
 ever given a quest and a room made later is named later, so the first
 by name alone were the oldest, stopped or gone as they may be, and
 the rooms that answer today went unnamed. Only an end its node keeps
@@ -4273,8 +4274,9 @@ as linked for as long as any other does; a node that starts again
 knows of none that went before. A set that names the same
 machines is not said again, so where 32 or fewer were given a quest
 a link that comes or goes says nothing. What a room is told so says
-which of the machines beside it its maker's node keeps a link to,
-and by when it is said, when one linked. The machine made keeps them
+which of the machines beside it its maker's node keeps a link to or
+did lately, and by when it is said, when one linked. The machine made
+keeps them
 under its shares' state, an empty file
 `siblings/<machine>/<quest>/given` a pair, so the record stands while
 its maker can't be reached: whole as last said, a name left out taken
