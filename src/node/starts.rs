@@ -1183,12 +1183,13 @@ impl Starts {
     /// The machine that relayed the newest start the book keeps as `held`
     /// landed on `here`, where it let that start go ahead as relayed from
     /// there, an agent's or the person's: none for one refused, one that
-    /// landed elsewhere, or one asked here.
+    /// landed elsewhere, or one asked here. Read of `here`'s hold alone:
+    /// a start another machine holds under the id, which a far end may
+    /// choose, says nothing of who may end this one.
     #[must_use]
     pub fn relayed_from(&self, held: &str, here: &str) -> Option<String> {
         self.lock()
-            .newest_as(held)
-            .filter(|one| one.machine.as_deref() == Some(here))
+            .newest_on(here, held)
             .filter(|one| one.refused.is_none())
             .and_then(|one| one.relayed_from.clone())
     }

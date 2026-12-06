@@ -202,6 +202,16 @@ impl Book {
             .max_by_key(|one| (one.at, one.machine.as_deref()))
     }
 
+    /// The newest start the book holds of the hold `held` on
+    /// `machine`: the one past the bound, else the one kept last,
+    /// whatever another machine holds under that id.
+    pub(super) fn newest_on(&self, machine: &str, held: &str) -> Option<&Kept> {
+        let within = || (self.kept.iter().rev()).find(|one| landed(one) == Some((machine, held)));
+        (self.past.kept)
+            .get(&(machine.to_owned(), held.to_owned()))
+            .or_else(within)
+    }
+
     /// What the book holds within its bound and what is still landing,
     /// without what it holds past the bound: all an ask is judged by,
     /// so judging one copies no more than the bound.
@@ -248,6 +258,8 @@ impl Book {
     /// was last written whole, asked as it is about to be written or
     /// left: the file still names them, and a node started again
     /// would read each back, hold it an hour and say it let go again.
+    /// Asked once: a writing that fails is tried again only once the
+    /// file has doubled, as any is, and until then the file names them.
     pub(super) fn thinned(&mut self) -> bool {
         std::mem::take(&mut self.past.thinned)
     }

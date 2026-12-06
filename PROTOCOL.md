@@ -8472,7 +8472,10 @@ started again knows of no naming before it and each link needs a while
 to bring its machine's sessions; a hold nobody names by then gets no new
 day. A node that judged nothing for a day or more, as a machine asleep
 does, holds no naming fresh enough to keep a line by, so it lets nothing
-go for an hour again. Within such an hour the book holds so what its
+go for an hour again. A shorter sleep is read as none, so an hour slept
+through is spent: the first judgement after it lets go a start over a
+day old whose hold no session has named to this node yet. Within such an
+hour the book holds so what its
 file held and what was started since, however many, so a node that is
 never up an hour lets none go; past it at most 16,384, far past any
 count of living holds a node has had: over that, those whose holds were
@@ -8481,7 +8484,10 @@ over an hour ahead taken as long ago here too, down to 14,336, and the
 log says how many, opening `the book of starts held more starts past its
 bound than it may`; the file is then written again at the next start
 kept, whatever its size, so a node started again reads none of them back
-to let go and say a second time. Where the first judgement past such an
+to let go and say a second time. A writing that fails is tried again
+only once the file has doubled, as any is, and a node started again
+before then reads them back and says so again. Where the first judgement
+past such an
 hour lets any go, the file is written again at the next start kept if it
 is over 8 MiB, and not only once it has doubled: it may have been
 written within the hour, with every start read back. A naming is kept
@@ -8497,7 +8503,10 @@ within one that had gone, the oldest of the person's going past the
 Of two machines' holds under one held id, the later dated start is the
 newest, and of two dated alike the one whose machine's name sorts last,
 wherever each is held, so the machine an end goes to never moves as a
-line goes for room. The day and the hour are read from the node's clock,
+line goes for room. Which machine relayed a hold's start, and so may end
+it from afar, is read of that machine's hold alone, whatever another
+machine holds under the id. The day and the hour are read from the
+node's clock,
 as the hour's count is, so a clock set forward spends both at once, but
 for one set a day or more ahead, which is read as a sleep and settles an
 hour again. One set back over an hour leaves every naming dated far
