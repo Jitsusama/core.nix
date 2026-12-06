@@ -661,7 +661,10 @@ pub struct Taking {
     pub ordered: bool,
     /// Whether the end of a link asks it for the person, of a carry
     /// that end runs, as [`Request::Steer`]'s `proven` says of its
-    /// tell. Left out when not, as there.
+    /// tell. Left out when not, as there. A node where no person
+    /// works takes the arrival of a carry home as the person's on
+    /// it, by the clauses that tell is held to, and never of a
+    /// carry said `ordered`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub proven: bool,
 }

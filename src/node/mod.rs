@@ -1163,6 +1163,20 @@ fn parked_presence(session: &Session) -> bool {
             == Some("parked")
 }
 
+/// `session` as a carry knows it, and the one quest among `quests`
+/// whose record holds it ([`ordered::quest_of`]); none where its
+/// presence names no session, or no one record holds it.
+fn recorded_quest<'a>(
+    session: &'a Session,
+    quests: &[serde_json::Value],
+) -> Option<(ordered::Known<'a>, String)> {
+    let known = ordered::Known {
+        session: crate::carry::session_id(session)?,
+        address: &session.address,
+    };
+    Some((known, ordered::quest_of(known, quests).ok()?))
+}
+
 /// Where `sessions`, and the sessions other machines ran that were let go
 /// here as `gone`, are seen, for judging carries: each running or parked,
 /// by its pi session's id where its presence names one, on its machine;
@@ -9757,7 +9771,11 @@ impl<S: Store> Shared<S> {
     /// and each says what it will of who works there, so only the
     /// record of its making tells this one which machine is home.
     fn carried_home(&self, said: &serde_json::Value) -> Option<bool> {
-        let to = said.get("to").and_then(serde_json::Value::as_str)?;
+        self.is_home(said.get("to").and_then(serde_json::Value::as_str)?)
+    }
+
+    /// As [`Self::carried_home`], of the machine `to`.
+    fn is_home(&self, to: &str) -> Option<bool> {
         let maker = self.shares.as_ref()?.maker().ok().flatten()?;
         (maker == to).then(|| {
             (self.store.machines().iter())
@@ -10539,25 +10557,11 @@ impl<S: Store> Shared<S> {
         let Some(to) = to.filter(|to| *to != self.machine) else {
             return unkept("it names no other machine to go to");
         };
-        let quests: Vec<serde_json::Value> = self
-            .served
-            .records("quest")
-            .map(|records| records.into_values().collect())
-            .unwrap_or_default();
-        let Some((known, quest, fence)) = sessions
-            .iter()
-            .filter(|session| self.told_here(session))
-            .find_map(|session| {
-                let known = ordered::Known {
-                    session: crate::carry::session_id(session)?,
-                    address: &session.address,
-                };
-                let quest = ordered::quest_of(known, &quests).ok()?;
-                Some((known, quest, self.carried_in(Some(session))))
-            })
-        else {
+        let quests = self.served_quests();
+        let Some((session, known, quest)) = self.kept_of_a_tell(sessions, &quests) else {
             return unkept("no quest's record holds a session of it running here");
         };
+        let fence = self.carried_in(Some(session));
         let kept = serde_json::json!({
             "at": jiff::Timestamp::now().to_string(),
             "by": "person",
@@ -10575,6 +10579,58 @@ impl<S: Store> Shared<S> {
         self.said.sessions.send_modify(|said| *said += 1);
         self.tell_carries();
         Ok(())
+    }
+
+    /// The quests' records the node serves, as a carry's quest is read
+    /// of them; none where they can't be read.
+    fn served_quests(&self) -> Vec<serde_json::Value> {
+        self.served
+            .records("quest")
+            .map(|records| records.into_values().collect())
+            .unwrap_or_default()
+    }
+
+    /// The session a carry told to the address `sessions` go by keeps
+    /// a line of, with the quest it is kept in: the first of them told
+    /// here that one quest's record holds, one line a tell however
+    /// many go by that address.
+    fn kept_of_a_tell<'a>(
+        &self,
+        sessions: &'a [Session],
+        quests: &[serde_json::Value],
+    ) -> Option<(&'a Session, ordered::Known<'a>, String)> {
+        (sessions.iter())
+            .filter(|session| self.told_here(session))
+            .find_map(|session| {
+                let (known, quest) = recorded_quest(session, quests)?;
+                Some((session, known, quest))
+            })
+    }
+
+    /// Whether a carry told now would keep the line
+    /// [`Self::told_home_as_the_persons`] finds of `arrives`, as
+    /// [`Self::keep_persons_carry`] keeps it. A carry tells each
+    /// session here whose presence names its quest, by its address,
+    /// and each tell keeps one line ([`Self::kept_of_a_tell`]): so
+    /// some session told here names the quest `arrives` in, and the
+    /// line a tell of its address keeps is of the session arriving,
+    /// in that quest. A quest's own trees are held to any such line.
+    fn tell_would_keep_the_persons(&self, arrives: &crate::carry::Arrives<'_>) -> bool {
+        let own = arrives.session == arrives.quest;
+        let quests = self.served_quests();
+        let sessions = self.lock().state.sessions();
+        let mut found = sessions.iter().filter(|session| {
+            self.told_here(session) && session.quest.as_deref() == Some(arrives.quest)
+        });
+        found.any(|told| {
+            let by_its_address: Vec<Session> = (sessions.iter())
+                .filter(|one| one.address.eq_ignore_ascii_case(&told.address))
+                .cloned()
+                .collect();
+            (self.kept_of_a_tell(&by_its_address, &quests)).is_some_and(|(_, known, quest)| {
+                (own || known.session == arrives.session) && quest == arrives.quest
+            })
+        })
     }
 
     /// Whether `session` runs here, or is parked here by its presence,
@@ -13053,8 +13109,8 @@ impl<S: Store> Shared<S> {
         if let Some(why) = start_names_cores(&asked.work) {
             return Err(why);
         }
-        let asked = self.brought_back_declaring(asked);
-        let (by, _, charged) = self.judged_declaring(asked.work.fence).await?;
+        let mut asked = self.brought_back_declaring(asked);
+        let (by, _, charged) = self.judged_arriving(&mut asked, None).await?;
         self.counted((by, charged), asked, waits, Whither::Placed, None)
             .await
     }
@@ -14519,8 +14575,11 @@ impl<S: Store> Shared<S> {
         // realm's machines.
         let there = self.as_carried(self.others());
         for one in &asked.starts {
-            let one = &self.declaring_back(one.clone(), true);
-            let judged = match self.judged_declaring(one.work.fence).await {
+            let mut one = self.declaring_back(one.clone(), true);
+            let marked = asked.proven && !asked.ordered;
+            let judged = self.judged_arriving(&mut one, Some(marked)).await;
+            let one = &one;
+            let judged = match judged {
                 Ok((by, asks, charged)) => {
                     // An ordered carry, or a session's of itself, is told
                     // next by this node, whose own look judges it then,
@@ -16698,6 +16757,139 @@ impl<S: Store> Shared<S> {
     ) -> Result<(By, By, Option<String>), String> {
         let (by, _, charged) = self.judged_charging().await?;
         Ok((asker::declaring(by, declared), by, charged))
+    }
+
+    /// Who asks `asked`, a start or the look ahead of one, as
+    /// [`Self::judged_declaring`] tells it by the fence it declares:
+    /// but the person, where this node tells every asker an agent's and
+    /// `asked` is the arrival of a carry home it takes on its link's
+    /// word ([`Self::arrives_home_on_a_links_word`]). `marked` is the
+    /// look's own mark, and none for a start, which says nothing of
+    /// it and is held to the carry this node kept as it was told; the
+    /// log says each start so taken, the one record of it. The
+    /// judgement before a declaration raised it comes second, as
+    /// there. A session so brought has `asked` declare the agent
+    /// fence at least: where no person works none ran looser, so one
+    /// whose presence claims no fence, which no process of its own
+    /// proved, isn't started at home unfenced on that claim, as the
+    /// strict fence every asker here starts in kept it before. Its
+    /// quest's own trees start no agent, and declare what they did.
+    /// What is so taken is the person's in all that follows: charged
+    /// to no cell, uncounted, marked a carry, and one that may cost,
+    /// as the person's start naming a machine is.
+    async fn judged_arriving(
+        &self,
+        asked: &mut Start,
+        marked: Option<bool>,
+    ) -> Result<(By, By, Option<String>), String> {
+        let (by, claims, charged) = self.judged_charging().await?;
+        if by != By::Person && self.arrives_home_on_a_links_word(asked, &claims, marked) {
+            let arrives = crate::carry::unordered_arrival(&asked.command);
+            let (session, quest) = arrives.map_or(("", ""), |one| (one.session, one.quest));
+            let (session, own) = (session.to_owned(), session == quest);
+            if marked.is_none() {
+                // Quoted, since its asker names it.
+                said!(
+                    "the start that brings {session:?} home is taken as the person's: its \
+                     carry was told here on the word of this machine's end of a link"
+                );
+            }
+            if !own {
+                let floor = Some(crate::declared::Kind::Fence);
+                asked.work.fence = declaring_at_least(asked.work.fence, floor);
+            }
+            return Ok((By::Person, By::Person, charged));
+        }
+        Ok((asker::declaring(by, asked.work.fence), by, charged))
+    }
+
+    /// Whether `asked` is the arrival of a carry home that this node,
+    /// where no person works, takes as the person's on the word of its
+    /// own end of a link, as it takes the tell of that carry
+    /// ([`Self::told_by_its_link`]) and by the same clauses: an asker
+    /// that speaks for a link, where sessions run as an account of
+    /// their own, and an arrival bound for the machine that made this
+    /// one, which says a person works there ([`Self::is_home`]). It is
+    /// word for word the start a carry nobody ordered asks of a
+    /// session, or of its quest's own trees, leaving here
+    /// ([`crate::carry::arriving`]), apart from the fence this node
+    /// read for it and the name it is asked once under, so no other
+    /// work rides on the word. A start says nothing of the word, and
+    /// is taken where the newest carry this node kept of its session
+    /// is the person's, told from here to that machine in that quest
+    /// within [`crate::carry::ORDERED_ARRIVES_WITHIN`], which on such
+    /// a machine only a tell taken on a link's word keeps. A look
+    /// says the word itself (`marked`), and promises no more than
+    /// the start after it is given: it is taken where that line is
+    /// kept already, or the tell between them would keep it
+    /// ([`Self::tell_would_keep_the_persons`]). So a session whose
+    /// tell keeps no line is looked at as an agent's, and refused
+    /// where home's strict fence holds none, before any is told.
+    /// The tell and the look are held to the end of the link to the
+    /// machine that made this one, by their mark; the start is held
+    /// to the line instead, so any end that speaks for a link here
+    /// asks it, and it is the start that carry asked, word for word.
+    fn arrives_home_on_a_links_word(
+        &self,
+        asked: &Start,
+        claims: &[String],
+        marked: Option<bool>,
+    ) -> bool {
+        if !self.processes.is_unattended() || !self.starts_apart {
+            return false;
+        }
+        let Some(arrives) = crate::carry::unordered_arrival(&asked.command) else {
+            return false;
+        };
+        let [Need::Machine(to)] = asked.work.needs.as_slice() else {
+            return false;
+        };
+        let one = crate::carry::Done {
+            session: arrives.session.to_owned(),
+            started_before: None,
+        };
+        let mut bare = crate::carry::arriving(arrives.quest, &self.machine, to, &one, None);
+        bare.work.fence = asked.work.fence;
+        bare.once.clone_from(&asked.once);
+        if bare != *asked || self.is_home(to) != Some(true) {
+            return false;
+        }
+        let kept = || self.told_home_as_the_persons(&arrives, to);
+        let taken = match marked {
+            None => kept(),
+            Some(marked) => marked && (kept() || self.tell_would_keep_the_persons(&arrives)),
+        };
+        taken
+            && link_end::speaks_for_a_link(
+                self.client,
+                self.client_started,
+                claims,
+                &self.processes,
+            )
+    }
+
+    /// Whether the newest carry this node kept of the session that
+    /// `arrives` is the person's, told from here to `to` in its quest
+    /// within [`crate::carry::ORDERED_ARRIVES_WITHIN`] and never dated
+    /// ahead of now. A quest's own trees arrive held to the newest
+    /// such carry of any of its sessions, as an ordered carry's do
+    /// ([`Self::carried_by_order`]).
+    fn told_home_as_the_persons(&self, arrives: &crate::carry::Arrives<'_>, to: &str) -> bool {
+        let own = arrives.session == arrives.quest;
+        let now = jiff::Timestamp::now();
+        let since = now
+            .checked_sub(crate::carry::ORDERED_ARRIVES_WITHIN)
+            .unwrap_or(now);
+        settle::newest_each(self.carries_looked_at())
+            .into_iter()
+            .any(|carry| {
+                (since..=now).contains(&carry.at)
+                    && (own || carry.said("session") == arrives.session)
+                    && carry.said("by") == "person"
+                    && carry.said("from") == self.machine
+                    && carry.said("to") == to
+                    && carry.said("quest") == arrives.quest
+            })
     }
 
     /// Starts a watch: its first events are the whole state, taken under
