@@ -3656,7 +3656,9 @@ struct End<S: Store> {
     /// than [`TOLD_A_MINUTE`] are written so.
     told_by_id: VecDeque<(i64, String)>,
     /// When this link opened, in milliseconds of the wall clock, which
-    /// tells a worker's word said since from one its catch-up brings.
+    /// tells a worker's word said since from one its catch-up brings,
+    /// and this machine's node one link's asks of what a room senses
+    /// from the next's ([`Self::senses_here`]).
     opened: i64,
     /// Each session the other end wasn't told of as a stub and the log
     /// was told why, so it is said once for as long as the link stands;
@@ -5709,8 +5711,10 @@ impl<S: Store> End<S> {
     /// of an outside source this machine reads, away from the link's
     /// own work: refused where [`Self::lets_senses`] says why, and
     /// else asked of this machine's node under the name the other
-    /// end's way in pinned, never one the frame says, and held until
-    /// the node answers ([`sensed_by_node`]). A later ask of a source
+    /// end's way in pinned, never one the frame says, with the ask's
+    /// number and when this link opened, which tell the node a later
+    /// ask from an earlier one, and held until the node answers
+    /// ([`sensed_by_node`]). A later ask of a source
     /// takes the place of the one held of it, which is answered that
     /// it was let go. An end that never said it carries senses is
     /// answered nothing: it couldn't have asked, and an answer whose
@@ -5752,6 +5756,8 @@ impl<S: Store> End<S> {
             source,
             units,
             after,
+            ask,
+            opened: self.opened,
         };
         tokio::spawn(sensed_by_node(
             (node, here),
@@ -33751,14 +33757,22 @@ mod tests {
                 Some(&Ok(sensed())),
                 "{room:?}: answered as skiff's node answers it"
             );
+            // Each word is named, so one the request gains is weighed
+            // here; when the link opened is held by the test after.
+            let crate::wire::Request::RoomSenses {
+                room: named,
+                source,
+                units,
+                after,
+                ask,
+                opened: _,
+            } = told(&mut sensing.asks).await
+            else {
+                panic!("{room:?}: skiff's node hears an ask of what a room senses");
+            };
             assert_eq!(
-                told(&mut sensing.asks).await,
-                crate::wire::Request::RoomSenses {
-                    room: "tern".to_owned(),
-                    source: "threads".to_owned(),
-                    units: vec![SENSED.to_owned()],
-                    after: 7,
-                },
+                (named.as_str(), source.as_str(), units, after, ask),
+                ("tern", "threads", vec![SENSED.to_owned()], 7, 1),
                 "{room:?}: under the name its way in pinned, with what it said and no more"
             );
             // An ask answered holds its source's place no longer, so
@@ -33772,6 +33786,56 @@ mod tests {
                 assert_eq!(answer, Some(Ok(sensed())), "{room:?}: {source} in its turn");
             }
         }
+    }
+
+    // J181AW's 14e6c0d2 and KP0L6A's afd99a88, 6 December 2026: a node
+    // asked what a room senses couldn't tell a later ask of a source
+    // from the one it took the place of, nor one link's asks from the
+    // next's, where numbers start over, since the end said neither
+    // the ask's number nor its link.
+    #[tokio::test]
+    async fn a_rooms_ask_reaches_the_node_with_its_number_and_when_its_link_opened() {
+        let began = now();
+        let mut opened = Vec::new();
+        for link in 1..=2 {
+            let mut sensing = skiff_sensing_for(Room::Made, Some(Ok(sensed()))).await;
+            for ask in [3, 9] {
+                says(&mut sensing.far, &[senses_asked(ask, "threads", &[SENSED])]).await;
+                let crate::wire::Request::RoomSenses {
+                    ask: numbered,
+                    opened: at,
+                    ..
+                } = told(&mut sensing.asks).await
+                else {
+                    panic!("link {link}: skiff's node hears an ask of what a room senses");
+                };
+                assert_eq!(
+                    numbered, ask,
+                    "link {link}: the node hears the number the room's end gave the ask"
+                );
+                opened.push(at);
+                started_for(&mut sensing.lines, &[ask]).await;
+                // The clock moves on between asks, so a time read as
+                // each is asked would differ from the last's; after a
+                // link's last ask it moves on before the next link
+                // opens, which alone makes that link's opening later:
+                // two that open within a millisecond say one time.
+                let asked_at = now();
+                while now() == asked_at {
+                    tokio::task::yield_now().await;
+                }
+            }
+        }
+        assert_eq!(
+            opened[0], opened[1],
+            "each ask of a link says its one opening"
+        );
+        assert_eq!(opened[2], opened[3], "as does each of the link after it");
+        assert!(
+            began <= opened[0] && opened[0] < opened[2] && opened[2] <= now(),
+            "when each link opened by skiff's clock, the later link's later: {opened:?} \
+             since {began}"
+        );
     }
 
     #[tokio::test]
@@ -33951,6 +34015,8 @@ mod tests {
             source: "threads".to_owned(),
             units: vec![SENSED.to_owned()],
             after: 0,
+            ask: 4,
+            opened: 0,
         };
         let within = Duration::from_millis(50);
         let node = (socket, "skiff".to_owned());
@@ -34009,6 +34075,8 @@ mod tests {
                 source: "threads".to_owned(),
                 units: vec![SENSED.to_owned()],
                 after: 0,
+                ask: 4,
+                opened: 0,
             };
             let node = (socket, "skiff".to_owned());
             tokio::spawn(sensed_by_node(node, asked, (4, back), PATIENCE, stopped));

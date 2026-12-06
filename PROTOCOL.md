@@ -1488,8 +1488,25 @@ The lines are:
     saying which and never a unit back, and the log says each reason
     once a link. One taken is handed to the
     answering end's node as `{"RoomSenses": {"room", "source",
-    "units", "after"}}`, `room` the name the way in pinned and never
-    a word of the frame, and answered by `Started`, its reply
+    "units", "after", "ask", "opened"}}`: `room` is the name the way
+    in pinned and never a word of the frame, `ask` the frame's own
+    number, and `opened` when this link opened, in milliseconds of
+    the answering machine's wall clock. A link's numbers start over
+    as it opens again, so `opened` tells one link's asks from the
+    next's, unless that clock was set back between the two or both
+    opened within one millisecond; and an
+    end that asks is to count its asks upward over one link, so of
+    two asks of one room and source the later is the one whose link
+    opened later, or over one link the one numbered higher,
+    whichever reaches the node first. Both read nought where left
+    out, as an end built before them leaves them, and then tell
+    nothing apart. So a node is to order by them only the asks it
+    holds at once, and to keep neither word past the ask that said
+    it: a mark kept longer would, once a clock was set back, leave
+    a room told nothing of a source until that clock passed it.
+    `opened` is the node's own machine's clock, so a node may refuse
+    one ahead of it. It is answered by `Started`,
+    its reply
     `{"RoomSensed": {"lines", "count", "shut"}}` as that node said
     it: at most 1,024 lines, the count to ask after next, and at
     most 1,024 units shut, in a line of at most 1 MiB, its end
@@ -5371,7 +5388,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares"}}`, the folders the node was started with |
 | `{"Hypha": {"quest", "document"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](#hyphae)) |
-| `{"RoomSenses": {"room", "source", "units", "after"}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24); every node refuses it yet |
+| `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened"}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24); every node refuses it yet |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Steer": {"address", "steer", "proven"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with"}}`, where it was put, who ordered a carry, whether the node carries it on, and whether with those it named |
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
