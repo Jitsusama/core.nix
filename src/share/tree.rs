@@ -584,6 +584,23 @@ mod tests {
             ["notes/ttc"],
             "and the clone beside the folder is found"
         );
+        // Two mutants of the mend's that stood: by hand, with the
+        // record's files counted as the scratch's are, or a folder of
+        // the record it may not list refused as one of the scratch
+        // is, this leg fails.
+        let mut counted = Vec::new();
+        let refused = quest
+            .each_counted(&mut |shared| {
+                counted.push(shared.place);
+                Ok(())
+            })
+            .expect_err("a scratch folder it may not list can't be counted");
+        let named = scratch.join("notes/shut").display().to_string();
+        assert!(
+            refused.to_string().contains(&named) && !counted.contains(&Place::Record),
+            "a count is of the scratch alone, and names the folder of it that \
+             can't be listed: {refused} {counted:?}"
+        );
         drop(shut);
     }
 
