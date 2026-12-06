@@ -32395,26 +32395,24 @@ mod tests {
     async fn a_maker_tells_a_machine_it_made_only_the_carries_that_go_to_it() {
         let skiff = Memory::default();
         skiff.start_here("launcher", json!({"session": "launcher"}), true);
-        let carry = |to: &str, session: Option<&str>| {
-            let mut carry = json!({
+        // One skiff's node asks of wren's still, as it tells of one
+        // until that node answers.
+        let carry = |to: &str| {
+            json!({
                 "at": "2026-11-16T08:00:00Z", "by": "WCJQSG", "quest": CARRIED,
                 "from": "wren", "to": to, "why": "it needs the camera", "left": false,
-            });
-            if let Some(session) = session {
-                carry["session"] = json!(session);
-            }
-            carry
+            })
         };
-        // The last is skiff's own session going to tern, which no
-        // sibling's arrival starts.
-        let mut own = carry("tern", Some("s3"));
-        own["from"] = json!("skiff");
-        let told = [
-            carry("tern", Some("s1")),
-            carry("osprey", Some("s2")),
-            carry("tern", None),
-            own,
-        ];
+        // One wren's node answered is kept by its session as left and
+        // timed at the answer, and lets no more arrive; nor does one
+        // of skiff's own sessions going to tern, which no sibling's
+        // arrival starts.
+        let mut answered = carry("tern");
+        answered["at"] = json!("2026-11-16T08:05:00Z");
+        (answered["session"], answered["left"]) = (json!("s1"), json!(true));
+        let mut own = carry("tern");
+        (own["from"], own["session"]) = (json!("skiff"), json!("s3"));
+        let told = [carry("tern"), carry("osprey"), answered, own];
         skiff
             .put_told_carries("skiff", &told)
             .expect("the carries are kept");
@@ -32444,8 +32442,8 @@ mod tests {
         })];
         assert_eq!(
             *carries, going,
-            "only those that go to tern from another machine, and of each only what an \
-             arrival is held to, said once"
+            "only those asked still that go to tern from another machine, and of each \
+             only what an arrival is held to"
         );
         skiff
             .put_told_carries("skiff", &told[1..2])
@@ -32491,10 +32489,14 @@ mod tests {
         skiff: &Memory,
         kept: &std::path::Path,
         (machine, living): (&str, &str),
-    ) -> (ReadHalf<DuplexStream>, WriteHalf<DuplexStream>) {
+    ) -> (
+        ReadHalf<DuplexStream>,
+        WriteHalf<DuplexStream>,
+        tokio::task::JoinHandle<io::Result<Ending>>,
+    ) {
         let (near, far) = tokio::io::duplex(1 << 16);
         let (store, shares) = (skiff.clone(), places_in(kept));
-        tokio::spawn(async move {
+        let link = tokio::spawn(async move {
             let (reading, writing) = tokio::io::split(near);
             let end = connection(reading, writing);
             run(store, &realm("skiff"), end, Some(shares), None).await
@@ -32509,14 +32511,14 @@ mod tests {
             living: Some(vec![living.to_owned()]),
         };
         says(&mut far_writing, &[Frame::Hello(hello), have]).await;
-        (far_reading, far_writing)
+        (far_reading, far_writing, link)
     }
 
     #[tokio::test(start_paused = true)]
     async fn a_machine_keeps_the_carries_to_it_that_its_maker_tells_as_its_makers() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = Memory::default();
-        let (_far_reading, mut far_writing) =
+        let (_far_reading, mut far_writing, _) =
             says_it_made_skiff(&skiff, dir.path(), ("kestrel", "walgit")).await;
         let makers = told_to_skiff(jiff::SignedDuration::from_mins(5));
         let mut plain = makers.clone();
@@ -32544,7 +32546,11 @@ mod tests {
         // One that goes elsewhere is refused with what is told beside it.
         let mut elsewhere = plain.clone();
         elsewhere["to"] = json!("osprey");
-        let carries = vec![elsewhere, plain.clone()];
+        // The one beside it comes here and isn't the one kept, so only
+        // a telling refused whole leaves what was kept as it was.
+        let mut beside = plain.clone();
+        beside["quest"] = json!("QEST-20261124-OTHER1");
+        let carries = vec![elsewhere, beside];
         says(
             &mut far_writing,
             &[Frame::Carries { carries }, present("walgit")],
@@ -32561,7 +32567,7 @@ mod tests {
         );
         // An end that says after kestrel that it made skiff isn't the
         // one kept as having made it, so what it tells is no maker's.
-        let (_ospreys_reading, mut osprey) =
+        let (_ospreys_reading, mut osprey, _) =
             says_it_made_skiff(&skiff, dir.path(), ("osprey", "gull")).await;
         let carries = vec![plain];
         says(&mut osprey, &[Frame::Carries { carries }, present("gull")]).await;
@@ -32977,7 +32983,7 @@ mod tests {
             |store: &Memory| store.told_carries().get("kestrel") == Some(&vec![makers.clone()]);
         let let_go = |store: &Memory| !store.told_carries().contains_key("kestrel");
         let first = says_it_made_skiff(&skiff, dir.path(), ("kestrel", "walgit")).await;
-        let (far_reading, mut far_writing) = first;
+        let (far_reading, mut far_writing, link) = first;
         let carries = vec![plain.clone()];
         says(&mut far_writing, &[Frame::Carries { carries }]).await;
         until(&skiff, kept).await;
@@ -32988,11 +32994,137 @@ mod tests {
         let carries = vec![plain];
         says(&mut far_writing, &[Frame::Carries { carries }]).await;
         until(&skiff, kept).await;
-        // The link ends, and the next one opens with no telling: a
-        // maker with none left to tell says nothing.
+        // The link ends, and what kestrel told stays kept while none
+        // stands, to let an arrival with kestrel out of reach.
         drop((far_reading, far_writing));
+        let _ended = link.await.expect("skiff's end ran to its end");
+        assert!(
+            kept(&skiff),
+            "what its maker told stays while no link to it stands"
+        );
+        // The next one opens with no telling: a maker with none left
+        // to tell says nothing.
         let _again = says_it_made_skiff(&skiff, dir.path(), ("kestrel", "walgit")).await;
         until(&skiff, let_go).await;
+    }
+
+    // The second council on the maker's telling, 6 December 2026: a
+    // link opened while the file of which end made this machine
+    // couldn't be read let nothing go, and refused that end's telling
+    // of none for as long as it stood.
+    #[tokio::test(start_paused = true)]
+    async fn a_machine_lets_go_of_what_its_maker_told_though_which_end_made_it_cant_be_read() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let makers = told_to_skiff(jiff::SignedDuration::from_mins(5));
+        let mut plain = makers.clone();
+        plain.as_object_mut().expect("a line").remove("maker");
+        let (far_reading, mut far_writing, link) =
+            says_it_made_skiff(&skiff, dir.path(), ("kestrel", "walgit")).await;
+        let carries = vec![plain];
+        says(&mut far_writing, &[Frame::Carries { carries }]).await;
+        until(&skiff, |store| {
+            store.told_carries().get("kestrel") == Some(&vec![makers.clone()])
+        })
+        .await;
+        drop((far_reading, far_writing));
+        let _ended = link.await.expect("skiff's end ran to its end");
+        let made_by = places_in(dir.path()).state.join("made-by");
+        std::fs::remove_file(&made_by).expect("its maker's name let go");
+        std::fs::create_dir(&made_by).expect("a folder in its place");
+        let _again = says_it_made_skiff(&skiff, dir.path(), ("kestrel", "walgit")).await;
+        until(&skiff, |store| {
+            !store.told_carries().contains_key("kestrel")
+        })
+        .await;
+    }
+
+    // The same council: this end told again only as its store's watch
+    // said its node's carries changed, and a watch can miss a change,
+    // so one withdrawn unseen stood on the machine told for the rest
+    // of its hour; and carries that failed to read were told as none.
+    #[tokio::test(start_paused = true)]
+    async fn a_maker_tells_again_what_a_watch_missed_and_nothing_new_while_its_carries_dont_read() {
+        let skiff = Memory::default();
+        let put = |quests: &[&str]| {
+            let asking = |quest: &&str| {
+                json!({
+                    "at": "2026-11-16T08:00:00Z", "by": "person", "quest": quest,
+                    "from": "wren", "to": "tern", "left": false,
+                })
+            };
+            let told: Vec<Value> = quests.iter().map(asking).collect();
+            skiff
+                .put_told_carries("skiff", &told)
+                .expect("the carries are kept");
+        };
+        put(&[CARRIED]);
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let store = skiff.clone();
+        let _end = tokio::spawn(async move {
+            let (reading, writing) = tokio::io::split(near);
+            let made = Connection {
+                releases: true,
+                worker: true,
+                ..connection(reading, writing)
+            };
+            run(store, &realm("skiff"), made, None, None).await
+        });
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        says(&mut far_writing, &[Frame::Hello(realm("tern").hello())]).await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let tells = |frame: &Frame| matches!(frame, Frame::Carries { .. });
+        let quests = |heard: &[Frame]| -> Vec<String> {
+            let Some(Frame::Carries { carries }) = heard.last() else {
+                panic!("skiff tells tern of carries: {heard:?}");
+            };
+            let quest = |carry: &Value| carry["quest"].as_str().map(str::to_owned);
+            carries.iter().filter_map(quest).collect()
+        };
+        assert_eq!(quests(&heard_until(&mut lines, tells).await), [CARRIED]);
+        // A change its watch tells is told, the link past its opening.
+        let other = "QEST-20261124-OTHER1";
+        put(&[CARRIED, other]);
+        assert_eq!(
+            quests(&heard_until(&mut lines, tells).await),
+            [CARRIED, other]
+        );
+        // Its carries stop reading as one goes: each change is told
+        // and a minute passes, and unread is not none.
+        let minute = |frame: &Frame| matches!(frame, Frame::Machine(_));
+        skiff.fail_told_reads(true);
+        put(&[other]);
+        tokio::time::advance(KEEP_EVERY).await;
+        let unread = heard_until(&mut lines, minute).await;
+        assert!(
+            !unread.iter().any(tells),
+            "carries that don't read are not told as none: {unread:?}"
+        );
+        // They read again with no change told, as a watch that missed
+        // it leaves them, and its rescan tells what they are now.
+        skiff.mend_told_reads_unseen();
+        skiff.overflow();
+        assert_eq!(
+            quests(&heard_until(&mut lines, tells).await),
+            [other],
+            "what a watch missed is told at its rescan"
+        );
+        // A minute with nothing changed tells nothing again.
+        tokio::time::advance(KEEP_EVERY).await;
+        let quiet = heard_until(&mut lines, minute).await;
+        assert!(
+            !quiet.iter().any(tells),
+            "nothing changed, nothing told: {quiet:?}"
+        );
+        // One withdrawn unseen is told as none by the minute after.
+        skiff.fail_told_reads(true);
+        put(&[]);
+        tokio::time::advance(KEEP_EVERY).await;
+        heard_until(&mut lines, minute).await;
+        skiff.mend_told_reads_unseen();
+        tokio::time::advance(KEEP_EVERY).await;
+        let none = quests(&heard_until(&mut lines, tells).await);
+        assert!(none.is_empty(), "it is told of none: {none:?}");
     }
 
     // A council on the grant, 5 December 2026: an arrival was let on
@@ -33014,6 +33146,12 @@ mod tests {
             (MadeBy::Kept("kestrel"), vec![gulls(5)], untold),
             (MadeBy::Kept("kestrel"), vec![gulls(5), kestrels(61)], late),
             (MadeBy::Kept("osprey"), vec![kestrels(5)], untold),
+            // The room that asks is never the end whose word lets it.
+            (
+                MadeBy::Kept("tern"),
+                vec![("tern", told_to_skiff(mins(5)))],
+                untold,
+            ),
             (MadeBy::Unkept, vec![kestrels(5)], unkept),
             (MadeBy::Kept(""), vec![kestrels(5)], unkept),
             (
