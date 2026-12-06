@@ -228,7 +228,7 @@ pub(crate) fn hidden(proc: &Path, pid: u32, start: u64) {
     text(proc, &at("cmdline"), "");
 }
 
-fn offer(path: &Path, class: Class, action: Action) -> Offer {
+pub(crate) fn offer(path: &Path, class: Class, action: Action) -> Offer {
     Offer {
         candidate: Candidate {
             path: path.to_owned(),
@@ -246,7 +246,7 @@ fn offer(path: &Path, class: Class, action: Action) -> Offer {
 
 /// A scan of a `/proc` with nothing in it, so nothing is in use, that
 /// reads the real lock listing as this process, which takes the locks.
-fn empty_scan(proc: &Path) -> Scan {
+pub(crate) fn empty_scan(proc: &Path) -> Scan {
     Scan::new(
         proc,
         Path::new("/proc/locks"),
@@ -535,27 +535,6 @@ fn a_reaching_pass_waits_with_a_system_daemon_whose_deletes_wait() {
         "a wait was counted reclaimed: {outcome:?}"
     );
     assert!(reclaim.waiting(), "the pass went on past the wait");
-}
-
-#[test]
-fn a_workspace_goes_and_its_worktrees_are_pruned() {
-    use crate::finished::git;
-    let proc = tempfile::tempdir().unwrap();
-    let root = tempfile::tempdir().unwrap();
-    let root = fs::canonicalize(root.path()).unwrap();
-    let (repo, workspace) = crate::workspaces::linked_fixture(&root);
-    let offers = [offer(
-        &workspace,
-        Class::Workspace,
-        Action::Workspace { root: root.clone() },
-    )];
-    let mut scan = empty_scan(proc.path());
-    let mut reclaim = Reclaim::new(&offers, &mut scan);
-    assert_eq!(reclaim.reclaim(&offers[0].candidate), Outcome::Reclaimed);
-    assert!(!workspace.exists(), "the workspace stayed");
-    let listed = git(&repo, &["worktree", "list", "--porcelain"]);
-    assert_eq!(listed.matches("worktree ").count(), 1, "{listed}");
-    assert_eq!(reclaim.notes(), [] as [String; 0]);
 }
 
 #[test]
