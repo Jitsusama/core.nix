@@ -1,7 +1,8 @@
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::process::ExitStatus;
 
-use super::once_more::{Lost, derivations, lost};
+use super::compared::{AS_IT_STANDS, Compared, ONCE_MORE, derivations};
+use super::once_more::{Lost, lost};
 use super::*;
 
 /// The processes a child started in a group of its own, ended when this
@@ -525,4 +526,64 @@ fn the_checks_passed_over_are_named_eight_at_most_and_the_derivations_counted_as
         "the store couldn't be asked which of the 2 derivations kept as files it holds, so \
          each built here is built from its file: why"
     );
+}
+
+// A build that passed is held to the derivations compared for its
+// checks: each of them, and no other. Two checks compared as one
+// derivation are met by that one, however many entries Nix wrote of
+// it. Where one of the two moved, the other still names the
+// derivation compared for both, and only the stranger beside it
+// tells. A check built as another derivation is named, and where Nix
+// named nothing, every check is.
+#[test]
+fn a_build_is_met_by_the_derivations_compared_for_its_checks_and_no_other() {
+    let (a, c) = (
+        "/nix/store/llfsdd7zryijgz0h2hznllj2796s7xj7-a.drv",
+        "/nix/store/3z164ry30pqd5ig2i0s37kryafmsfqgd-c.drv",
+    );
+    let taken = "that build is taken as failed though it passed";
+    let two = Compared {
+        how: ONCE_MORE,
+        checks: vec![("a", a), ("c", c)],
+    };
+    assert_eq!(
+        two.unmet(TWO_BUILT.as_bytes()),
+        None,
+        "a build of each derivation compared, and no other, wasn't met"
+    );
+    let as_one = Compared {
+        how: AS_IT_STANDS,
+        checks: vec![("a", a), ("also-a", a)],
+    };
+    let thrice = format!("[{}]\n", [A_BUILT; 9].join(","));
+    assert_eq!(
+        as_one.unmet(thrice.as_bytes()),
+        None,
+        "two checks compared as one derivation weren't met by that one"
+    );
+    assert_eq!(
+        as_one.unmet(TWO_BUILT.as_bytes()),
+        Some(format!(
+            "built from the tree as it stands, the checks came to derivations this run \
+             compared for none of them, so the tree has moved since, and {taken}: {c}"
+        )),
+        "a derivation compared for no check, beside the one compared for both, wasn't named"
+    );
+    assert_eq!(
+        two.unmet(format!("[{A_BUILT}]\n").as_bytes()),
+        Some(format!(
+            "built once more, they came to other derivations than this run compared, so the \
+             tree has moved since, and {taken}: c"
+        )),
+        "a check Nix didn't name the compared derivation of wasn't named"
+    );
+    assert_eq!(
+        two.unmet(b""),
+        Some(format!(
+            "built once more, Nix didn't say as which derivations, so whether they are the \
+             ones this run compared isn't known, and {taken}: a, c"
+        )),
+        "a build Nix named no derivation of wasn't said of every check"
+    );
+    assert!(two.met(TWO_BUILT.as_bytes()) && !two.met(b"[]"));
 }
