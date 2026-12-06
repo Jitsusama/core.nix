@@ -792,10 +792,21 @@ fn queue_asked(m: &Measure, says: String) -> Filed {
 
 /// A routed measure's lines, a clean measure's files or a cell measure's
 /// cells, by the owner each is said with; empty for every other class.
+/// A line said with no owner is no one's, as a measure owned by no one
+/// is (`asked_whole`), and is left out: filed, it was an ask no one was
+/// told of and no answer could close, which each reader of these owners
+/// then had to tell from an ask of someone's. Where every line is no
+/// one's, the measure's owner is asked of the whole, as of a measure
+/// with no lines.
 pub fn by_owner(m: &Measure) -> BTreeMap<String, Vec<String>> {
     let mut owners: BTreeMap<String, Vec<String>> = BTreeMap::new();
     if routed(m) {
-        for (file, owner) in m.behind.iter().filter_map(|line| line.rsplit_once(" · ")) {
+        let owned = m
+            .behind
+            .iter()
+            .filter_map(|line| line.rsplit_once(" · "))
+            .filter(|(_, owner)| !owner.is_empty());
+        for (file, owner) in owned {
             owners
                 .entry(owner.to_owned())
                 .or_default()
@@ -3220,7 +3231,7 @@ mod tests {
         );
         // A look by hand names no orchestrator, so a cell is told the
         // orchestrator rules, by no address, and a run laid to no one
-        // isn't asked of as the orchestrator's.
+        // is asked of no one.
         let mut unowned = heavy_runs(&[
             "AAAAAA ran nix build for 2 min to 08:26 · AAAAAA",
             "a session the record doesn't name ran make for 2 min to 08:26 · ",
@@ -3228,13 +3239,44 @@ mod tests {
         unowned.owner = String::new();
         let asked = filed(&unowned, None, None);
         assert!(
-            asked.len() == 2
-                && asked.iter().all(|one| one
+            asked.len() == 1
+                && asked[0].owner == "AAAAAA"
+                && asked[0]
                     .text
-                    .contains("says why to the orchestrator, who rules on that one case.")),
+                    .contains("says why to the orchestrator, who rules on that one case."),
             "an hour with no orchestrator sent a cell to no one, or asked of a run laid to \
-             no one as an orchestrator's"
+             no one"
         );
+    }
+
+    /// A line said with no owner, as a change whose folder's owner is set
+    /// to no one, files nothing: its ask was told to no one, and stayed
+    /// open beside the asks of owners who could answer.
+    #[test]
+    fn a_line_said_with_no_owner_files_no_ask() {
+        let mut slow = measure(
+            "clean:core.nix:edit-to-merge",
+            Class::Clean,
+            90.0,
+            Some(60.0),
+        );
+        slow.behind = vec![
+            "aaa1111 Idle tells: 95 min · ".to_owned(),
+            "bbb2222 Card rows: 80 min · CARDER".to_owned(),
+        ];
+        let mut ledger = Vec::new();
+        let told = file(&mut ledger, &[slow], "2026-12-06", 1000);
+        assert_eq!(
+            owners(&told),
+            ["CARDER"],
+            "a line with no owner was told to no one, or its neighbour's owner wasn't told"
+        );
+        assert_eq!(
+            open_owners(&ledger),
+            ["CARDER"],
+            "an ask was filed for a line no one owns: {ledger:?}"
+        );
+        assert_eq!(ledger.len(), 1, "an ask was filed for no one: {ledger:?}");
     }
 
     /// Three hours running: each hour's ask closes at the next that

@@ -118,7 +118,8 @@ pub fn files(
 /// old merges. A change merged by a squash or a
 /// fast-forward leaves no merge, so it isn't counted. Each is titled by its
 /// body's first line, where a pull request's merge keeps the request's
-/// title, or by its subject when the body is empty.
+/// title, or by its subject when the body is empty; one whose title would
+/// speak of a merge is titled by a change it brought (see `titled`).
 ///
 /// Git stops at the first commit on the line committed before `since`,
 /// rather than passing over it, so a commit dated a day back that was
@@ -179,6 +180,7 @@ fn merges(
             continue;
         };
         let range = format!("{line_before}..{brought}");
+        let title = titled(checkout, subject, title, &range)?;
         let authored = git(checkout, &["log", "--format=%at", &range], None)?;
         let first = String::from_utf8_lossy(&authored)
             .lines()
@@ -210,7 +212,7 @@ fn merges(
         if let Some(first) = first {
             merged.push(Merged {
                 merge: merge.to_owned(),
-                title: title.to_owned(),
+                title,
                 first,
                 landed: at,
                 files,
@@ -218,6 +220,48 @@ fn merges(
         }
     }
     Ok(merged)
+}
+
+/// How a host's own merge of a pull request opens its subject. Its body
+/// then opens with the request's title, its author's words for the
+/// change, which are kept whatever they say.
+const A_REQUESTS: &str = "Merge pull request #";
+
+/// Whether `title` speaks of a merge: its first word is `merge`, in any
+/// case, after a commit's kind where it names one, as `chore(link): `.
+fn says_a_merge(title: &str) -> bool {
+    let words = title.split_once(": ").map_or(title, |(_, words)| words);
+    words
+        .split_whitespace()
+        .next()
+        .is_some_and(|word| word.eq_ignore_ascii_case("merge"))
+}
+
+/// What a merge of `subject` is titled, `title` being its body's first
+/// line or that subject: `title`, unless it speaks of a merge and no
+/// host wrote it for a request, and then the subject of the newest
+/// commit in `range`, what the merge brought, that is no merge itself.
+/// A train that merges a pull writes the pull's last commit under its
+/// own subject, and a pull's last commit is often its merge of the line
+/// it joins: so named, mycelium's widest pulls of 6 December read as
+/// merges of main, and their owner took the files counted for main's
+/// own (KP0L6A, that day). Where every commit brought is a merge, the
+/// title stands.
+fn titled(checkout: &str, subject: &str, title: &str, range: &str) -> Result<String, String> {
+    if subject.starts_with(A_REQUESTS) || !says_a_merge(title) {
+        return Ok(title.to_owned());
+    }
+    let newest = git(
+        checkout,
+        &["log", "--no-merges", "--max-count=1", "--format=%s", range],
+        None,
+    )?;
+    let newest = String::from_utf8_lossy(&newest).trim().to_owned();
+    Ok(if newest.is_empty() {
+        title.to_owned()
+    } else {
+        newest
+    })
 }
 
 /// Each object's text from `git cat-file --batch`'s answer: a line of
@@ -441,6 +485,73 @@ mod tests {
         assert!(
             later.is_empty(),
             "a merge before the day was read: {later:?}"
+        );
+    }
+
+    #[test]
+    fn a_merge_whose_title_speaks_of_a_merge_is_titled_by_a_change_it_brought() {
+        let folder = tempfile::tempdir().expect("no folder for the repository");
+        let path = folder.path();
+        let empty = ["commit", "-q", "--allow-empty", "-m"];
+        let merge = ["merge", "-q", "--no-ff", "-m"];
+        commit_at(path, 1_000, &["init", "-q", "-b", "main"]);
+        commit_at(path, 1_000, &[empty.as_slice(), &["start"]].concat());
+        // A pull whose last commit takes main in, as a train then writes
+        // under its own subject.
+        commit_at(path, 2_000, &["checkout", "-q", "-b", "pull"]);
+        commit_at(path, 2_000, &[empty.as_slice(), &["first edit"]].concat());
+        commit_at(path, 2_100, &[empty.as_slice(), &["second edit"]].concat());
+        commit_at(path, 2_200, &["checkout", "-q", "main"]);
+        commit_at(path, 2_200, &[empty.as_slice(), &["meanwhile"]].concat());
+        commit_at(path, 2_300, &["checkout", "-q", "pull"]);
+        let taken = "chore(pull): merge main into the pull";
+        commit_at(path, 2_300, &[merge.as_slice(), &[taken, "main"]].concat());
+        commit_at(path, 2_400, &["checkout", "-q", "main"]);
+        let train = ["Merge 0a1b2c3d on the merge train", "-m", taken, "pull"];
+        commit_at(path, 2_400, &[merge.as_slice(), &train].concat());
+        // One that brought only a merge, and a request a host merged
+        // whose author titled it with the word.
+        commit_at(path, 3_000, &["checkout", "-q", "-b", "only", "pull"]);
+        commit_at(path, 3_000, &["checkout", "-q", "main"]);
+        commit_at(
+            path,
+            3_000,
+            &[empty.as_slice(), &["meanwhile again"]].concat(),
+        );
+        commit_at(path, 3_100, &["checkout", "-q", "only"]);
+        commit_at(
+            path,
+            3_100,
+            &[merge.as_slice(), &["Merge main", "main"]].concat(),
+        );
+        commit_at(path, 3_200, &["checkout", "-q", "main"]);
+        commit_at(
+            path,
+            3_200,
+            &[merge.as_slice(), &["Merge only", "only"]].concat(),
+        );
+        commit_at(path, 4_000, &["checkout", "-q", "-b", "asked"]);
+        commit_at(path, 4_000, &[empty.as_slice(), &["an edit"]].concat());
+        commit_at(path, 4_100, &["checkout", "-q", "main"]);
+        let hosts = [
+            "Merge pull request #7 from asked",
+            "-m",
+            "Merge Two Readers",
+            "asked",
+        ];
+        commit_at(path, 4_100, &[merge.as_slice(), &hosts].concat());
+        let checkout = path.to_str().expect("the folder's path isn't text");
+        let titles: Vec<String> = merged(checkout, "main", START + 1_500, 0, 0)
+            .expect("the merges weren't read")
+            .into_iter()
+            .map(|one| one.title)
+            .collect();
+        assert_eq!(
+            titles,
+            ["Merge Two Readers", "Merge only", "second edit"],
+            "a train's merge of a pull that ends in a merge of main wasn't titled by the \
+             newest change it brought, one that brought only a merge lost its title, or a \
+             request's own title was passed over"
         );
     }
 
