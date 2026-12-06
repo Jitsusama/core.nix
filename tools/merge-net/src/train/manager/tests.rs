@@ -217,7 +217,11 @@ fn a_unit_started_through_the_machines_door_is_told_only_what_its_asker_names() 
 }
 
 // The machine's door is asked for the manager of the user merge-net runs
-// as, the one the plain door would have reached.
+// as, the one the plain door would have reached. The user is read from
+// /proc, which only Linux has: on a Mac the development shell builds
+// merge-net too, and this case would fail it there, where no user is
+// read and the machine's door, which a Mac hasn't, is never asked.
+#[cfg(target_os = "linux")]
 #[test]
 fn the_user_asked_for_is_the_one_merge_net_runs_as() {
     let id = Command::new("id").arg("-u").output().unwrap();
