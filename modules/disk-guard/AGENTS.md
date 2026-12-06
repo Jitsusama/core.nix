@@ -406,10 +406,12 @@ or launchd, and [`home.nix`][2] the account's.
   and read again, not a second walk. A producer its news didn't run,
   offered nothing with its folder gone, no folder or kept, or offered a
   run its pass can't take, as one with no `every` run from a filling
-  band is on a pass planned as healthy upkeep, keeps what it heard, so
-  it runs once it can, but is heard again only an hour on, as after a
-  run, which the guard's log says; else each minute's look would survey
-  it again for nothing. Reading what producers watch comes before any
+  band is on a pass planned as healthy upkeep, keeps what it heard but
+  is heard again only an hour on, as after a run, which the guard's log
+  says once, naming its path and why; else each minute's look would
+  survey it again for nothing. So it runs on that news an hour on at
+  most, or sooner by a whole survey, and a run by any pass ends the
+  rest. Reading what producers watch comes before any
   start, so a step held there journals nothing.
   Judged reads beside the line's end: a pass
   that ended `exhausted` having judged none had nothing due, and one that

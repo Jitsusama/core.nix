@@ -16,6 +16,18 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
+/// Why a producer's survey offered it nothing, read from its folder as it
+/// stands now: gone, unreadable, not a folder, or a folder the survey
+/// kept or whose disk it didn't know.
+fn offered_nothing(path: &Path) -> String {
+    match fs::symlink_metadata(path) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => "its folder gone".to_owned(),
+        Err(error) => format!("its folder unreadable: {error}"),
+        Ok(meta) if !meta.is_dir() => "its path not a folder".to_owned(),
+        Ok(_) => "its folder kept, or its disk unknown".to_owned(),
+    }
+}
+
 impl Guard {
     /// What a user daemon offers of the system daemon's garbage: on each
     /// filesystem it collects on, a collect asked of it, in garbage's turn
@@ -141,7 +153,7 @@ impl Guard {
             .offers(tick, Some(&producers))
             .inspect_err(|_| self.stop_telling(tick))?;
         let produced = self.produce_on(tick, &offers, (Why::Producers, surveyed), &mut scan);
-        // One a failed pass didn't run is heard again the minute after.
+        // One a failed pass didn't run is heard again a minute on.
         if produced.is_ok() {
             self.rest_unrun(tick, &names, &offers);
         }
@@ -157,25 +169,33 @@ impl Guard {
     /// or kept, or offered a run its pass can't take, as one with no
     /// schedule run from a filling band can't be on a pass planned as
     /// healthy upkeep is. What it heard is kept rather than spent, so it
-    /// runs once it can, the way it would have the minute after.
+    /// runs on it an hour on at most, or sooner by a whole survey. Each
+    /// survey that still doesn't run it rests it an hour more, and only
+    /// the first says so in the log.
     fn rest_unrun(&mut self, tick: &Tick, names: &[String], offers: &[Offer]) {
         for name in names {
             // Each command a pass tried is stamped with its step, failed or
-            // not, and spent its news.
+            // not, spent its news and ended its rest.
             if self.memory.ran.get(name).copied() == Some(tick.wall) {
-                self.memory.unrun.remove(name);
+                continue;
+            }
+            // One no longer in the config has nothing to rest.
+            let Some(Source::Producer { path, .. }) = self.config.sources.get(name) else {
+                continue;
+            };
+            if self.memory.unrun.insert(name.clone(), tick.wall).is_some() {
                 continue;
             }
             let offered = offers
                 .iter()
                 .any(|offer| matches!(&offer.action, Action::Run { source, .. } if source == name));
             let why = if offered {
-                "its pass taking none"
+                "its pass taking none".to_owned()
             } else {
-                "offered nothing, its folder gone, no folder or kept"
+                offered_nothing(path)
             };
-            say!("disk-guard: producer {name} didn't run, {why}; heard again an hour on");
-            self.memory.unrun.insert(name.clone(), tick.wall);
+            let path = path.display();
+            say!("disk-guard: producer {name} on {path} didn't run, {why}; heard again an hour on");
         }
     }
 

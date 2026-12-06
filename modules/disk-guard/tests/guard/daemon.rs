@@ -929,10 +929,11 @@ fn a_pass_cut_short_in_its_survey_says_it_began_and_nothing_more() {
 const UNOFFERED: [&str; 2] = ["no folder", "gone"];
 
 /// A producer its survey offered nothing keeps what it heard, so it runs
-/// once its folder is back, as it would have the minute after, but isn't
-/// heard again until an hour on, as after a run: spending its news, as a
-/// run would, lost that run, and hearing it each minute surveyed for
-/// nothing each minute the folder stayed away.
+/// on it once its folder is back, an hour on at most, but isn't heard
+/// again until an hour on, as after a run, and each hour it stays away
+/// rests it an hour more: spending its news, as a run would, lost that
+/// run, and hearing it each minute surveyed for nothing each minute the
+/// folder stayed away.
 #[test]
 fn a_producer_offered_nothing_keeps_its_news_and_runs_an_hour_on() {
     for way in UNOFFERED {
@@ -967,14 +968,24 @@ fn a_producer_offered_nothing_keeps_its_news_and_runs_an_hour_on() {
             (1, &said, Some(due.wall)),
             "a producer whose folder was {way} ran, spent its news or wasn't rested: {memory}"
         );
-        // Back within the hour, it waits the hour out.
+        // Still away an hour on, it's rested an hour more from then.
+        guard.step(&at(3600.0), &CALM).unwrap();
+        guard.step(&at(3661.0), &CALM).unwrap();
+        let memory = home.memory();
+        assert_eq!(
+            (runs(), memory["unrun"]["gc"].as_f64()),
+            (1, Some(due.wall + 3600.0)),
+            "a producer whose folder was {way} an hour on ran, or wasn't rested an hour \
+             more from then: {memory}"
+        );
+        // Back within that hour, it waits the hour out.
         if way == "no folder" {
             fs::remove_file(&cache).unwrap();
         }
         fs::create_dir_all(&cache).unwrap();
-        guard.step(&at(122.0), &CALM).unwrap();
+        guard.step(&at(3722.0), &CALM).unwrap();
         assert_eq!(runs(), 1, "a producer offered nothing ran within the hour");
-        guard.step(&at(3600.0), &CALM).unwrap();
+        guard.step(&at(7200.0), &CALM).unwrap();
         let memory = home.memory();
         assert_eq!(
             (runs(), &memory["unrun"]["gc"]),
@@ -1017,11 +1028,14 @@ fn a_producer_its_pass_cant_take_keeps_its_news_and_is_heard_an_hour_on() {
         monotonic: 3600.0 + seconds,
         ..tick()
     };
+    let nearly_full = || {
+        let mut full = home.config("100%", "100%");
+        full.bands.nearly_full = disk_guard::units::Size::Percent(100.0);
+        home.guard(with_gc(full))
+    };
     // Run once on a nearly full disk, so its news is what it watches
     // saying something new since.
-    let mut full = home.config("100%", "100%");
-    full.bands.nearly_full = disk_guard::units::Size::Percent(100.0);
-    let mut guard = home.guard(with_gc(full));
+    let mut guard = nearly_full();
     guard.step(&at(0.0), &CALM).unwrap();
     assert_eq!(runs(), 1, "a nearly full disk's pass didn't run it");
     drop(guard);
@@ -1048,6 +1062,15 @@ fn a_producer_its_pass_cant_take_keeps_its_news_and_is_heard_an_hour_on() {
         "a producer its pass couldn't take ran, was surveyed again a minute on, spent its \
          news or wasn't rested: {memory}"
     );
+    // A guard started within the hour keeps the rest it finds.
+    drop(guard);
+    let mut guard = home.guard(with_gc(home.config("0%", "0%")));
+    guard.step(&at(3822.0), &CALM).unwrap();
+    assert_eq!(
+        (runs(), produced()),
+        (1, 1),
+        "a guard started within the hour surveyed a rested producer again"
+    );
     // Heard again once the hour is up, and rested again.
     guard.step(&at(7300.0), &CALM).unwrap();
     let memory = home.memory();
@@ -1055,6 +1078,17 @@ fn a_producer_its_pass_cant_take_keeps_its_news_and_is_heard_an_hour_on() {
         (runs(), produced(), memory["unrun"]["gc"].as_f64()),
         (1, 2, Some(start + 7300.0)),
         "a producer its pass couldn't take wasn't heard again an hour on: {memory}"
+    );
+    // A run by a whole survey's pass ends the rest, so the owners' look
+    // hears it again an hour after that run rather than after the rest.
+    drop(guard);
+    let mut guard = nearly_full();
+    guard.step(&at(7400.0), &CALM).unwrap();
+    let memory = home.memory();
+    assert_eq!(
+        (runs(), &memory["unrun"]["gc"]),
+        (2, &serde_json::Value::Null),
+        "a nearly full disk's pass didn't run a rested producer, or left it rested: {memory}"
     );
 }
 
