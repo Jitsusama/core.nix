@@ -96,11 +96,16 @@ fn jobs(root: &Path, p: &Presence) -> (BTreeSet<String>, usize) {
 /// tells nothing from it and leaves it as it is: read as nothing kept,
 /// each session was asked again of the step it had been asked of, four
 /// a tick, and each orchestrator told again, unsaid. One read that
-/// lost something it held (see `Told::kept`) has its bytes set aside
-/// first, appended on a line of their own to `idle.json.torn`, since
-/// the tick writes over them and the journal's line was left pointing
-/// at a file already gone; the journal is told where.
-fn kept(path: &Path) -> io::Result<Told> {
+/// lost something it held (see `Told::kept`) is set aside first, since
+/// the tick writes over it and the journal's line was left pointing at
+/// a file already gone: appended to `idle.json.torn` as one line, in
+/// one write, that gives the moment of the tick at `now` and what the
+/// file held, as a string. The file is written over many lines, so
+/// set aside as it was, two records ran together with nothing to say
+/// where one ended or when either was kept. The journal is told
+/// where. Nothing trims that file: it grows by one line a read that
+/// lost something.
+fn kept(path: &Path, now: i64) -> io::Result<Told> {
     let bytes = match fs::read(path) {
         Ok(bytes) => bytes,
         Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(Told::default()),
@@ -118,17 +123,18 @@ fn kept(path: &Path) -> io::Result<Told> {
     let mut told = Told::kept(&bytes);
     if told.lost {
         let aside = path.with_extension("json.torn");
+        let held = String::from_utf8_lossy(&bytes);
+        let mut line = serde_json::json!({"at": now, "held": held}).to_string();
+        line.push('\n');
         let appended = fs::OpenOptions::new()
             .create(true)
             .append(true)
             .open(&aside)
-            .and_then(|mut file| {
-                io::Write::write_all(&mut file, &bytes)?;
-                io::Write::write_all(&mut file, b"\n")
-            });
+            .and_then(|mut file| io::Write::write_all(&mut file, line.as_bytes()));
         told.notes.push(match appended {
             Ok(()) => format!(
-                "cadence: what idle.json held is kept, on a line of its own, in {}.",
+                "cadence: what idle.json held is kept, as one line with this tick's \
+                 moment, in {}.",
                 aside.display()
             ),
             Err(err) => format!(
@@ -403,7 +409,7 @@ pub fn tell_idle(
     journal: &mut impl FnMut(&str),
 ) -> io::Result<()> {
     let path = folder.join("idle.json");
-    let mut told = kept(&path)?;
+    let mut told = kept(&path, now)?;
     let boot = fs::read_to_string("/proc/sys/kernel/random/boot_id")
         .ok()
         .map(|id| id.trim().to_owned());
@@ -1353,16 +1359,22 @@ mod tests {
     #[test]
     fn the_journal_is_told_what_idle_json_lost_and_what_a_tick_forgot() {
         let scratch = Scratch::new().with_one_at_work();
-        let aside = "cadence: what idle.json held is kept, on a line of its own, in ";
+        let aside = "cadence: what idle.json held is kept, as one line with this tick's \
+                     moment, in ";
         let heard = |by: &str| serde_json::json!({"step": "x", "by": by, "at": TICK - 3600});
         // One hearing of a shape unread, and one of a session asked of
-        // a step, unread at the tick before as at this one.
-        let kept = serde_json::json!({
+        // a step, unread at the tick before as at this one: written
+        // over many lines, as a tick writes what it keeps.
+        let kept = serde_json::to_string_pretty(&serde_json::json!({
             "heard": {"s-9": heard("VP50PC"), "s-8": {"step": 4}},
             "woken": {"s-9": woken()},
             "unread": {"s-9": TICK - 300},
-        })
-        .to_string();
+        }))
+        .expect("what was kept, written as a tick writes it");
+        assert!(
+            kept.lines().count() > 1,
+            "what was kept isn't written over many lines, as a tick writes it"
+        );
         let notes = scratch.tick_over(&kept);
         assert_eq!(
             (&notes[..1], &notes[2..]),
@@ -1417,13 +1429,30 @@ mod tests {
             shaped.len() == 2 && shaped[0].starts_with("cadence: idle.json can't be read ("),
             "the journal wasn't told that what was kept had another shape: {shaped:?}"
         );
-        // Each record it wrote over is kept, the earlier ones too.
-        let torn = fs::read_to_string(scratch.folder.join("idle.json.torn"));
+        // Each record it wrote over is kept, the earlier ones too: one
+        // line each, read back here as JSON, with the tick's moment.
+        let torn = fs::read_to_string(scratch.folder.join("idle.json.torn"))
+            .expect("nothing was set aside");
+        let records: Vec<(Option<i64>, Option<String>)> = torn
+            .lines()
+            .map(|line| {
+                let record: serde_json::Value =
+                    serde_json::from_str(line).expect("a line set aside is no record whole");
+                let at = record.get("at").and_then(serde_json::Value::as_i64);
+                let held = record.get("held").and_then(serde_json::Value::as_str);
+                (at, held.map(str::to_owned))
+            })
+            .collect();
         assert_eq!(
-            torn.expect("nothing was set aside"),
-            format!("{kept}\n{{\"spells\": 4\n{{\"spells\": 4}}\n"),
-            "what idle.json held before it was written over wasn't kept, each on a line \
-             of its own"
+            records,
+            [kept.as_str(), "{\"spells\": 4", "{\"spells\": 4}"]
+                .map(|held| (Some(TICK), Some(held.to_owned()))),
+            "what idle.json held before it was written over wasn't kept, each as one \
+             line with its tick's moment: {torn}"
+        );
+        assert!(
+            torn.ends_with('\n'),
+            "the last record set aside doesn't end its line, so the next runs into it"
         );
     }
 
@@ -1442,7 +1471,8 @@ mod tests {
             [
                 "cadence: this tick read no presence at all, so none of the 1 kept in \
                  idle.json is counted unread by it: the presence folder may be unreadable. \
-                 Each is kept until it is read again, or a day after it was first missed."
+                 Each is kept while no presence is read, and its day unread begins anew \
+                 once one is."
             ],
             "the journal wasn't told that a tick read no presence at all"
         );

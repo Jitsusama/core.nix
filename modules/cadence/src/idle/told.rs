@@ -298,9 +298,10 @@ pub struct Told {
     )]
     pub unread: BTreeMap<String, i64>,
     /// The first tick of all to read no presence of each session kept
-    /// above, until one is read of it again: `unread` begins its count
-    /// anew past a stretch, so it can't say how long a session has been
-    /// missed, and this bounds that at `MISSED_AT_MOST`.
+    /// above, until one is read of it again, or the last since to read
+    /// no presence at all, which couldn't look: `unread` begins its
+    /// count anew past a stretch, so it can't say how long a session
+    /// has been missed, and this bounds that at `MISSED_AT_MOST`.
     #[serde(
         default,
         deserialize_with = "seconds",
@@ -372,7 +373,11 @@ impl Told {
     /// every idle session was asked anew once the folder read again.
     /// It leaves each count as it found it, as a tick that never ran
     /// does, and says so to the journal at the first such tick for any
-    /// session. The journal is told too whose wake is dropped, since a
+    /// session. Nor does it bring the day's end: it couldn't look, so
+    /// the day a session may go unread begins anew at it. Counted on
+    /// through such ticks, a folder unlistable for a day dropped every
+    /// record at one of them, the same forgetting a day late. The
+    /// journal is told too whose wake is dropped, since a
     /// session asked twice of one step otherwise shows two asks and
     /// nothing between them.
     pub(super) fn gone(&mut self, sessions: &[Quiet], now: i64) -> BTreeMap<String, &'static str> {
@@ -393,24 +398,24 @@ impl Told {
         let mut newly = false;
         for session in unseen {
             let before = self.missed.get(&session).copied();
-            let first = before.filter(|first| *first <= now).unwrap_or(now);
             newly |= before.is_none();
             let counted = self.unread.get(&session).copied();
-            let (twice, from) = if none_read {
-                (false, counted)
-            } else {
-                let (twice, from) = found_twice(counted, now);
-                (twice, Some(from))
-            };
-            if twice {
-                gone.insert(session, TWICE_UNREAD);
-            } else if now - first >= MISSED_AT_MOST {
-                gone.insert(session, A_DAY_UNREAD);
-            } else {
-                if let Some(from) = from {
+            if none_read {
+                if let Some(from) = counted {
                     unread.insert(session.clone(), from);
                 }
-                missed.insert(session, first);
+                missed.insert(session, now);
+            } else {
+                let first = before.filter(|first| *first <= now).unwrap_or(now);
+                let (twice, from) = found_twice(counted, now);
+                if twice {
+                    gone.insert(session, TWICE_UNREAD);
+                } else if now - first >= MISSED_AT_MOST {
+                    gone.insert(session, A_DAY_UNREAD);
+                } else {
+                    unread.insert(session.clone(), from);
+                    missed.insert(session, first);
+                }
             }
         }
         self.unread = unread;
@@ -419,7 +424,8 @@ impl Told {
             self.notes.push(format!(
                 "cadence: this tick read no presence at all, so none of the {kept} kept in \
                  idle.json is counted unread by it: the presence folder may be unreadable. \
-                 Each is kept until it is read again, or a day after it was first missed."
+                 Each is kept while no presence is read, and its day unread begins anew \
+                 once one is."
             ));
         }
         let asked: Vec<&str> = gone

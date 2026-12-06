@@ -422,8 +422,9 @@ pub fn unsay(told: &mut Told, tell: &Tell) {
 /// reads as none, and dropped at that one tick, its session was asked a
 /// second time of the step it had been asked of, and told of again in a
 /// spell already told. Nor does a tick that read no presence at all,
-/// which says nothing of any one session. What an orchestrator heard of
-/// one is forgotten as well once
+/// which says nothing of any one session, however many such ticks run
+/// and however long: the day begins anew at each. What an orchestrator
+/// heard of one is forgotten as well once
 /// it is seen naming another step, on another quest or spared no longer,
 /// or once the ticks, of which this is the one at `now`, have seen it
 /// moving longer than an answer takes (`ANSWERS_WITHIN`): its work since

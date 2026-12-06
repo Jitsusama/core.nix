@@ -5,6 +5,7 @@
 use super::told::HEARD_FOR;
 use super::*;
 
+mod gone;
 mod since;
 
 const NOW: i64 = 100_000;

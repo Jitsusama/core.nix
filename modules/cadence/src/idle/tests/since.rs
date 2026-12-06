@@ -4,7 +4,7 @@
 //! what the journal is told of a line withheld.
 
 use super::super::tell::said;
-use super::super::told::{ANSWERS_WITHIN, MISSED_AT_MOST, ONE_STRETCH, found_twice};
+use super::super::told::{ANSWERS_WITHIN, ONE_STRETCH, found_twice};
 use super::*;
 
 /// The step `with_next` and `stepped_from` name.
@@ -12,7 +12,7 @@ const STEP: &str = "Merge #12 once its gate passes";
 
 /// Has VP50PC hear of `s`, idle two hours at `NOW`: asked at `NOW`, and
 /// heard of twenty minutes on, which is the moment given back.
-fn hearing(told: &mut Told, s: &Quiet) -> i64 {
+pub(super) fn hearing(told: &mut Told, s: &Quiet) -> i64 {
     let heard = NOW + WAKE_AFTER;
     let woken = due(std::slice::from_ref(s), told, NOW, clock);
     let tells = due(std::slice::from_ref(s), told, heard, clock);
@@ -584,100 +584,6 @@ fn one_tick_unread_keeps_a_spell_told_and_a_turn_seen() {
         spell(&unnamed, &told),
         Some(turned),
         "one tick that read no presence of it forgot its last turn seen"
-    );
-}
-
-/// Whether `told` keeps nothing of any session.
-fn emptied(told: &Told) -> bool {
-    told.spells.is_empty()
-        && told.woken.is_empty()
-        && told.turns.is_empty()
-        && told.heard.is_empty()
-        && told.unread.is_empty()
-        && told.missed.is_empty()
-}
-
-#[test]
-fn a_session_gone_is_dropped_whole_however_its_unread_ticks_are_spaced() {
-    // One never read again: kept in any one list, it was counted
-    // unread and dropped in turn for good.
-    let mut told = Told::default();
-    hearing(&mut told, &stepped_from(NOW - IDLE_FOR));
-    let from = NOW + 3600;
-    ticks(&mut told, &[other()], &[from, from + 300, from + 600]);
-    assert!(
-        emptied(&told),
-        "a session gone at two ticks running is kept still: {told:?}"
-    );
-    assert!(
-        told.notes.iter().any(|note| note
-            == "cadence: the wake of each of these is forgotten, its presence unread: s-1. \
-                One read again is asked anew."),
-        "the journal isn't told whose wake was dropped: {:?}",
-        told.notes
-    );
-    // Ticks too far apart to be two running never find it twice, so
-    // it is kept from the first of them for a day, and no longer.
-    let mut told = Told::default();
-    hearing(&mut told, &stepped_from(NOW - IDLE_FOR));
-    let apart = ONE_STRETCH + 120;
-    let sparse: Vec<i64> = (0..MISSED_AT_MOST / apart)
-        .map(|tick| from + tick * apart)
-        .collect();
-    ticks(&mut told, &[other()], &sparse);
-    assert_eq!(
-        (told.woken.len(), told.missed.get("s-1")),
-        (1, Some(&from)),
-        "ticks a stretch apart dropped it inside the day, or lost when it was first missed"
-    );
-    seen(&mut told, &[other()], from + MISSED_AT_MOST);
-    assert!(
-        emptied(&told),
-        "a session unread for a day is kept still: {told:?}"
-    );
-    assert_eq!(
-        told.notes.last().map(String::as_str),
-        Some(
-            "cadence: what VP50PC heard of session s-1 sitting idle is forgotten: no \
-             presence of it was read for a day."
-        ),
-        "the journal isn't told why what was heard was forgotten"
-    );
-}
-
-#[test]
-fn a_tick_that_reads_no_presence_at_all_counts_nobody_unread() {
-    // A presence folder that can't be listed reads as every session
-    // gone: two such ticks forgot each wake and hearing, and every idle
-    // session was asked anew once it read again.
-    let mut told = Told::default();
-    hearing(&mut told, &stepped_from(NOW - IDLE_FOR));
-    let from = NOW + 3600;
-    let said = told.notes.len();
-    ticks(&mut told, &[], &[from, from + 300]);
-    assert_eq!(
-        (told.woken.len(), told.heard.len(), told.unread.len()),
-        (1, 1, 0),
-        "two ticks that read no presence at all forgot a session, or counted it unread"
-    );
-    assert_eq!(
-        told.notes[said..],
-        [
-            "cadence: this tick read no presence at all, so none of the 1 kept in idle.json \
-          is counted unread by it: the presence folder may be unreadable. Each is kept \
-          until it is read again, or a day after it was first missed."
-        ],
-        "the journal isn't told once that a tick read no presence at all"
-    );
-    // Read again with the others, it is as it was; unread among them
-    // at two ticks running, it is gone, as ever.
-    ticks(&mut told, &[other()], &[from + 600]);
-    let once = told.woken.len();
-    ticks(&mut told, &[other()], &[from + 900]);
-    assert_eq!(
-        (once, emptied(&told)),
-        (1, true),
-        "one tick that read others and not it forgot it, or two running didn't"
     );
 }
 
