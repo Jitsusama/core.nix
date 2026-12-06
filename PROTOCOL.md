@@ -692,7 +692,39 @@ The lines are:
    It goes where a session of the worker's is that peer, or says it
    is reached by that address while no presence names it, and until
    this rule it went to every worker at once, known nowhere as a
-   group. `#peer` alone, every peer's, is judged as any group. The
+   group. `#peer` alone, every peer's, is judged as any group.
+   One more goes whoever it is sent to: a word a session of this
+   machine's own said, where this machine declares itself a worker,
+   goes to each machine a person works at that it links, as that
+   machine's node last said of itself over the link (`attended`, in
+   its `Machine`), and to none it sends to as a worker: one it
+   reached as a worker by its way in, or one that declares itself
+   a worker or has yet to say its machine, whatever else it says
+   of itself. What an end declares and whether a person works at
+   it are that end's own words, trusted as far as the key that
+   let its link in, as its word that it is no worker already is.
+   Rooms that link each other say a word
+   for a session of the room beside over their own link, and every
+   other end was kept from it as one it can't use, so a question
+   one room's session put to another's lay at no machine a person
+   reads. The word still reaches its peer by the rooms' own link,
+   with that machine in reach or not; this copy waits for a link
+   to it as any message does, and goes at the first after while
+   the reach holds. The other end's `Machine` comes after its
+   `Have`, so what an opening held back of this machine's own is
+   judged again by its file as that word first comes, with what
+   the last link kept as held back and what a keep set aside past
+   the hour, and again where this machine says later that it is a
+   worker. The machine a person works at
+   keeps it as any word of that worker's and sends it on where it
+   can be used, to the room its peer lives on among them where
+   that room's `Have` didn't name it, since it can't know the
+   rooms' own link carried it: that room keeps the one copy it
+   has, whichever came first, and says nothing of the other. A
+   word this machine keeps marked as heard over a link is never
+   sent so, being its sender's. An end that says no person works at it, or has
+   yet to say, or runs a build too old to, is sent as before, and
+   a lasting machine sends as before. The
    rest are
    held back, and judged again each minute and
    when a presence there arrives that is a session's first or moves
