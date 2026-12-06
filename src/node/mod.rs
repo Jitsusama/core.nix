@@ -9200,6 +9200,8 @@ impl<S: Store> Shared<S> {
     /// login asks: from the one machine its sessions run on, by this
     /// node's carry steps when that's here, or through the link reaching
     /// it, vouched for as the person's. Answers where its sessions went.
+    /// Before it asks another node, `to` is given a seat on the quest
+    /// where this node serves it as a worker ([`Self::seat_for_asked`]).
     async fn carry_back(&self, quest: &str, to: &str) -> Reply {
         let (client, processes) = (self.client, self.processes.clone());
         tokio::task::spawn_blocking(move || {
@@ -9210,6 +9212,7 @@ impl<S: Store> Shared<S> {
         let sessions = self.lock().state.sessions();
         let from = crate::carry::runs_on(&sessions, quest)?;
         if from != self.machine {
+            self.seat_for_asked(quest, &from, to).await?;
             let asking = self.tell_asking((quest, &from, to));
             let carried = self.asks.carry(&from, quest, to, true).await;
             if let Ok(Response::Carried(answer)) = &carried {
@@ -9231,6 +9234,28 @@ impl<S: Store> Shared<S> {
         .await
         .map_err(|error| format!("its carry stopped: {error}"))?
         .map(Response::Carried)
+    }
+
+    /// Gives machine `to` a seat on `quest` before a carry of it there
+    /// is asked of `from`'s node ([`through::seat_for_asked`]), where
+    /// this node shares quests and knows `to` as another machine of
+    /// the realm. One it doesn't know is given nothing, since nothing
+    /// here says it is a worker: where the node asked knows it and
+    /// carries there all the same, what a session wrote there stays
+    /// there until the quest is given to it by hand.
+    async fn seat_for_asked(&self, quest: &str, from: &str, to: &str) -> Result<(), String> {
+        let Some(shares) = self.shares.clone() else {
+            return Ok(());
+        };
+        let Some(there) = self.others().into_iter().find(|one| one.name == to) else {
+            return Ok(());
+        };
+        let asked = (quest.to_owned(), from.to_owned());
+        tokio::task::spawn_blocking(move || {
+            through::seat_for_asked(&shares, (&asked.0, &asked.1), &there)
+        })
+        .await
+        .map_err(|error| format!("its seat couldn't be given: {error}"))?
     }
 
     /// Tells, with this node's carries, of the carry of `quest` from
@@ -27519,6 +27544,77 @@ esac
         stop(nodes).await;
     }
 
+    // A session carried from one room to another writes its quest's
+    // record where it lands, and this node takes nothing a worker says
+    // of a quest it wasn't given.
+    #[tokio::test]
+    async fn a_carry_asked_of_another_node_seats_the_room_it_goes_to() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = dir.path().join("skiffs");
+        let shares = Places {
+            quests: places.join("quests"),
+            scratch: places.join("scratch"),
+            home: places.join("home"),
+            state: places.join("state"),
+        };
+        let store = Memory::default();
+        // Lent by a provider's link, as a room is, and named by its node.
+        let room = facts::Machine {
+            worker: true,
+            held_for: facts::HeldFor::Agents,
+            ..facts::measure("tern", &facts::Sources::nowhere())
+        };
+        let own = facts::measure("wren", &facts::Sources::nowhere());
+        store.put_machine(&room).expect("the room is known");
+        store.put_machine(&own).expect("the person's own is known");
+        let quest = "QEST-20261115-HARBOR";
+        fs::create_dir_all(shares.record(quest)).expect("its record on skiff");
+        shares.offer(quest, &[]).expect("shared from skiff");
+        let near = (store, Some(shares.clone()));
+        let (near_socket, _, _, nodes) = harbour_on_kestrel_linked_to(dir.path(), near).await;
+        let mut client = Speaking::to(&near_socket).await;
+        client.ask(json!({"id": 1, "ask": "hello"})).await;
+        client.next().await;
+        let mut carried = async |id: u32, to: &str| {
+            let carry = json!({"id": id, "ask": "carry", "quest": quest, "to": to});
+            client.ask(carry).await;
+            tokio::time::timeout(PATIENCE, client.next())
+                .await
+                .expect("the carry is answered")
+        };
+
+        // Kestrel knows no tern, so it carries nothing there: the seat
+        // is given before it is asked.
+        let answered = carried(2, "tern").await;
+        assert!(
+            shares.given_a_seat("tern", quest),
+            "a room is served only what it was given, so the node that asks a carry \
+             there gives it a seat on the quest first: {answered}"
+        );
+
+        // By hand: given whatever the machine is, this leg fails.
+        let answered = carried(3, "wren").await;
+        assert!(
+            !shares.given("wren", quest),
+            "one of the person's own is served every quest, so it is given none: {answered}"
+        );
+
+        // No folder can be made under a file, so no mark can be. By
+        // hand: given once kestrel has answered, or with its failure
+        // passed over, this leg fails.
+        fs::remove_dir_all(shares.state.join("given")).expect("the gifts taken away");
+        fs::write(shares.state.join("given"), "").expect("a file where the gifts go");
+        let answered = carried(4, "tern").await;
+        let refused = answered["error"]["message"].as_str().unwrap_or_default();
+        assert!(
+            refused.contains("couldn't be given to tern as a seat")
+                && refused.contains("nothing is asked of kestrel"),
+            "a seat that can't be marked refuses the carry before kestrel is asked: {answered}"
+        );
+        drop(client);
+        stop(nodes).await;
+    }
+
     /// Says each of `frames` on `writing`, as the far end of a link.
     async fn says(writing: &mut (impl AsyncWriteExt + Unpin), frames: &[link::Frame]) {
         for frame in frames {
@@ -28084,6 +28180,15 @@ esac
     async fn harbour_on_kestrel_linked_to_skiff(
         dir: &Path,
     ) -> (PathBuf, PathBuf, PathBuf, [Running; 2]) {
+        harbour_on_kestrel_linked_to(dir, (Memory::default(), None)).await
+    }
+
+    /// As [`harbour_on_kestrel_linked_to_skiff`], skiff's node run on
+    /// the store and sharing the quests `near` gives.
+    async fn harbour_on_kestrel_linked_to(
+        dir: &Path,
+        (near_store, near_shares): (Memory, Option<Places>),
+    ) -> (PathBuf, PathBuf, PathBuf, [Running; 2]) {
         let far_socket = dir.join("kestrel").join("work.sock");
         let near_socket = dir.join("skiff").join("work.sock");
         let far_store = Memory::default();
@@ -28132,7 +28237,8 @@ esac
             asks_back: false,
             shares: Some(shares),
         };
-        let near = node(&Memory::default(), "skiff", vec![dial], None, &near_socket);
+        let dials = vec![dial];
+        let near = node_sharing(&near_store, "skiff", dials, None, &near_socket, near_shares);
         listed(near_socket.clone(), "s-harbour").await;
         // The person asks skiff's node, and kestrel's node then asks
         // itself, as its own process.
