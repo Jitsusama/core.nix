@@ -75,6 +75,20 @@ async fn hung_up(client: Lines<BufReader<DuplexStream>>, carrying: JoinHandle<()
         .expect("as its client hangs up");
 }
 
+/// Why `shared` came to refuse wren, asked again and again until it
+/// did, or nothing where it answered wren all of [`PATIENCE`].
+async fn wren_refused(shared: &Shared<Memory>) -> Option<String> {
+    let refused = tokio::time::timeout(PATIENCE, async {
+        loop {
+            if let Err(why) = asks_as(shared, "wren", "changes", &[TERN], 0) {
+                break why;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    });
+    refused.await.ok()
+}
+
 #[tokio::test]
 async fn a_room_only_a_link_another_process_carries_reaches_is_told_and_kept_nothing() {
     let dir = tempfile::tempdir().expect("a folder");
@@ -116,15 +130,7 @@ async fn a_room_whose_kept_link_ended_is_refused_though_a_carried_link_reaches_i
 
     // Wren's end stops, so the link the node keeps to it ends.
     far.abort();
-    let refused = tokio::time::timeout(PATIENCE, async {
-        loop {
-            if let Err(why) = asks_as(&skiff, "wren", "changes", &[TERN], 0) {
-                break why;
-            }
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-    })
-    .await;
+    let refused = wren_refused(&skiff).await;
 
     let why = refused.expect(
         "a room is answered only while a link the node keeps reaches it, so once that \
@@ -165,7 +171,7 @@ async fn a_room_stays_answered_though_a_client_took_its_links_asks_and_hung_up()
 #[tokio::test]
 async fn a_room_two_links_of_the_node_reached_stays_answered_as_one_of_them_goes() {
     let dir = tempfile::tempdir().expect("a folder");
-    let (skiff, _far) = keeping_wren(dir.path()).await;
+    let (skiff, far) = keeping_wren(dir.path()).await;
     // A second link the node keeps to wren, as one opened anew beside
     // one yet to end: it goes as another takes the node's asks.
     let second = skiff.asks.taking_a_run("wren");
@@ -184,5 +190,16 @@ async fn a_room_two_links_of_the_node_reached_stays_answered_as_one_of_them_goes
         "each link the node keeps to wren is counted, so wren is answered while the \
          first stands, though the second went and nothing carries the node's asks of \
          wren: {told:?}"
+    );
+
+    // Wren's end stops, so the first link ends too and none is left.
+    far.abort();
+    let why = wren_refused(&skiff).await.expect(
+        "the count comes down as each link ends, so once the first ended too wren is \
+         refused, though two links of the node's reached it at once",
+    );
+    assert!(
+        why.contains(NO_LINK),
+        "as a machine no link of its own reaches: {why}"
     );
 }
