@@ -5021,6 +5021,35 @@ def tied_late(tmp_path: Path) -> Iterator[tuple[Served, StandIn]]:
         stand_in.leave()
 
 
+# Talk that stands two older cells by SKIFF1, beside the younger one it made.
+SEATED_BY_TALK = {("SKIFF1", "HERON1"): 3, ("SKIFF1", "HERON2"): 2}
+
+
+@pytest.fixture
+def seated(tmp_path: Path) -> Iterator[tuple[str, str, StandIn]]:
+    """Serve the realm with SEATED_BY_TALK twice, by a server of its own each time.
+
+    The first node holds its messages back, so a page's first drawing is of
+    its ties; the second holds its ties back until a test asks for them. A
+    server keeps one watch of each kind for all its pages, so a second page
+    of one server would hear at once what its first had waited for.
+    """
+    at_once = StandIn(tmp_path / "at-once.sock", "node", made_and_talking(talk=SEATED_BY_TALK))
+    late = StandIn(tmp_path / "late.sock", "node", made_and_talking(talk=SEATED_BY_TALK))
+    at_once.start().withhold("message")
+    late.start().withhold("tie")
+    folders = [tmp_path / "heard-at-once", tmp_path / "heard-late"]
+    for folder in folders:
+        folder.mkdir()
+    try:
+        for first, _ in serve(folders[0], at_once):
+            for second, _ in serve(folders[1], late):
+                yield first, second, late
+    finally:
+        at_once.leave()
+        late.leave()
+
+
 def laid_out(page: Page, talk: int = len(TALKING)) -> dict[str, list[int]]:
     """Say where the map puts each cell, once it has drawn who made whom and `talk` arcs."""
     page.wait_for_function(
@@ -5029,6 +5058,32 @@ def laid_out(page: Page, talk: int = len(TALKING)) -> dict[str, list[int]]:
     page.wait_for_timeout(REDRAWN_MS)
     where: dict[str, list[int]] = page.evaluate(EACH_CELL_PLACED)
     return where
+
+
+# The map draws once the cells and either the messages or the ties have
+# answered, so which a load hears first is the sockets' to say. A ground's
+# cells take its seats oldest first, and a cell that came to a ground a
+# reading later, because the ties did, took the seat after the last: the
+# same realm then seated its cells by which socket answered first.
+def test_ties_heard_late_seat_each_cell_where_ties_heard_at_once_do(
+    browser: Browser, seated: tuple[str, str, StandIn]
+) -> None:
+    first, second, node = seated
+    at_once = Opened(browser, f"{first}mycelium/", SIZES[-1], "dark")
+    try:
+        heard_at_once = laid_out(at_once.page, len(SEATED_BY_TALK))
+    finally:
+        at_once.close()
+    assert len(heard_at_once) == CELLS, f"the map placed {len(heard_at_once)} of {CELLS} cells"
+    late = Opened(browser, f"{second}mycelium/", SIZES[-1], "dark")
+    try:
+        the_map_counts(late.page, COUNTED, "the map didn't draw before the ties were heard")
+        late.page.wait_for_timeout(REDRAWN_MS)
+        node.answer("tie")
+        heard_late = laid_out(late.page, len(SEATED_BY_TALK))
+    finally:
+        late.close()
+    assert heard_late == heard_at_once, "which socket answered first seated a cell"
 
 
 # Told within one page, so both layouts come of one hearing of the realm:
