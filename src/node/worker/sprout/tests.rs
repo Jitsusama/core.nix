@@ -435,5 +435,6 @@ async fn a_hold_sprouted_below_one_gone_ends_with_its_own_sprouts() {
 }
 
 mod beside;
+mod ended;
 mod kept;
 mod named;
