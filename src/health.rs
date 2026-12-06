@@ -102,10 +102,7 @@ where
     Tallied: Fn(&str) -> Option<Tally>,
 {
     let mut summed = Tally::default();
-    let mut links: Vec<Value> = read
-        .machines
-        .iter()
-        .filter(|machine| machine.name != read.here)
+    let links: Vec<Value> = others(read)
         .map(|machine| {
             let ended = (kept.ended)(&machine.name);
             match machine.state {
@@ -121,11 +118,7 @@ where
                 // Stopped on purpose, it is said so, since when and why,
                 // rather than as a link down that wants a look.
                 Readiness::Stopped => {
-                    let (since, by) = machine
-                        .stopped
-                        .as_ref()
-                        .map(|stopped| (stopped.since, stopped.by.as_str()))
-                        .unzip();
+                    let (since, by) = stopped(machine);
                     return json!({
                         "machine": machine.name, "state": "stopped",
                         "since": since, "by": by, "ended24h": ended,
@@ -151,6 +144,28 @@ where
             }
         })
         .collect();
+    whole(read, links, &summed)
+}
+
+/// The machines of `read` a link reaches or would: each but its own.
+fn others<'a>(read: &'a Read<'_>) -> impl Iterator<Item = &'a Machine> {
+    read.machines
+        .iter()
+        .filter(|machine| machine.name != read.here)
+}
+
+/// Since when `machine` is stopped and on whose word, where it says.
+fn stopped(machine: &Machine) -> (Option<i64>, Option<&str>) {
+    machine
+        .stopped
+        .as_ref()
+        .map(|stopped| (stopped.since, stopped.by.as_str()))
+        .unzip()
+}
+
+/// The line of `read` whose links are `links`, by their machines' names,
+/// which sent `summed` between them.
+fn whole(read: &Read<'_>, mut links: Vec<Value>, summed: &Tally) -> Value {
     links.sort_by(|a, b| a["machine"].as_str().cmp(&b["machine"].as_str()));
     let mut sessions: BTreeMap<&str, BTreeMap<&str, u64>> = BTreeMap::new();
     for session in read.sessions {
@@ -179,7 +194,7 @@ where
         "slowestAsk": u64::try_from(slowest).unwrap_or(u64::MAX),
     });
     if !summed.kinds.is_empty() {
-        line["sent"] = sent(&summed, None);
+        line["sent"] = sent(summed, None);
     }
     // A kit this machine's node refused stays off every path until the
     // node starts again, so the read says why while it lasts, escaped as
@@ -196,19 +211,32 @@ where
     line
 }
 
-/// The line `read` makes where no store was read for what it kept of
-/// each link: as [`line`] says it of a store that kept nothing.
+/// The line `read` makes of what its node alone answered, where the
+/// store that keeps each link's history is not the reader's to read,
+/// as it isn't a session's on a room, whose account is another than
+/// its node's. It says `"kept": false` and each link only as the node
+/// holds its machine: `up`, `stopped` with since when and on whose
+/// word, or `down`, which is one out of reach or one refused, since
+/// the store alone tells those apart. No `ended24h`, `downFor` or
+/// `sent` is said, of a link or of them all: a store that kept
+/// nothing would say a link never dropped and never stood.
 #[must_use]
 pub fn line_unkept(read: &Read<'_>) -> Value {
-    line(
-        read,
-        &Kept {
-            ended: |_: &str| 0,
-            refused: |_: &str| None,
-            linked: |_: &str| None,
-            tallied: |_: &str| None,
-        },
-    )
+    let links = others(read)
+        .map(|machine| match machine.state {
+            Readiness::Ready => json!({"machine": machine.name, "state": "up"}),
+            Readiness::Stopped => {
+                let (since, by) = stopped(machine);
+                json!({
+                    "machine": machine.name, "state": "stopped", "since": since, "by": by,
+                })
+            }
+            Readiness::Unreachable => json!({"machine": machine.name, "state": "down"}),
+        })
+        .collect();
+    let mut line = whole(read, links, &Tally::default());
+    line["kept"] = json!(false);
+    line
 }
 
 /// How many quests a `sent` names: enough to say where a link's bytes

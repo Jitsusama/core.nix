@@ -46,7 +46,8 @@ use crate::wire::{Ran, Reply, Request, Response, Run, Start};
 /// How long a link waits before asking its node again once it can't reach
 /// it, as while the node restarts: short, since until it asks again the
 /// node reads its machine ready with no link to ask it through, and a
-/// missing socket costs nothing to try.
+/// missing socket costs nothing to try. A node that refuses the link is
+/// asked again slower ([`asked_again_after`]).
 const ASKED_AGAIN_AFTER: Duration = Duration::from_millis(500);
 
 /// How long a link waits for its node to answer that it carries the
@@ -68,10 +69,29 @@ impl std::fmt::Display for Refused {
 
 impl std::error::Error for Refused {}
 
+/// The longest a link waits before it asks again a node that refuses
+/// to let it carry: long enough that a link refused for good costs its
+/// node two judgements a minute, and short enough that one whose
+/// refusal is mended carries within the half minute.
+const REFUSED_AGAIN_WITHIN: Duration = Duration::from_secs(30);
+
 /// How long a link waits before it asks its node again, having waited
-/// `waited` before the asking that ended as `carried`.
-fn asked_again_after(_waited: Duration, _carried: &io::Result<()>) -> Duration {
-    ASKED_AGAIN_AFTER
+/// `waited` before the asking that ended as `carried`: twice as long
+/// where the node refused it ([`Refused`]), up to
+/// [`REFUSED_AGAIN_WITHIN`], since a node that refuses answers the
+/// same until what it refused changes, and each asking costs it a
+/// connection and a judgement of the process that asks; and
+/// [`ASKED_AGAIN_AFTER`] after any other end, a node away, one that
+/// never answered and one that carried and hung up among them, since
+/// such a node is restarting.
+fn asked_again_after(waited: Duration, carried: &io::Result<()>) -> Duration {
+    let Err(error) = carried else {
+        return ASKED_AGAIN_AFTER;
+    };
+    match error.get_ref() {
+        Some(why) if why.is::<Refused>() => (waited * 2).min(REFUSED_AGAIN_WITHIN),
+        _ => ASKED_AGAIN_AFTER,
+    }
 }
 
 /// How many pieces of a lend's answer the node holds for a reader that

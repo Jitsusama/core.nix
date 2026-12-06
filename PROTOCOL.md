@@ -2405,8 +2405,10 @@ steers, updates, carries, ends, lends, quests and runs, and takes
 from the dialling end only. The
 dialling end runs in its node and takes them there. The dialled end runs
 in a process SSH started, outside its node, so it holds a `Carry`
-connection to its node's socket (see The Socket), asked again every
-five seconds while the node can't be reached. SSH starts it in a
+connection to its node's socket (see The Socket), asked again half a
+second after it ends or while the node can't be reached, and, each
+time its node refuses to let it carry, after twice the wait before,
+from a second up to thirty. SSH starts it in a
 plain login, whose environment needn't be the one its node's unit
 named, so before it says hello it asks that socket where its node
 keeps its folders (`Keeps`, The Socket) and keeps those: its steers,
@@ -11943,8 +11945,9 @@ that a session said strict, each at most once a minute, never what it
 held; where the fence's file isn't the node's word alone the log says
 which path and how, and the hold is told only that it isn't.
 
-`mycelium sessions`, `machines`, `machines NAME`, `balance`, `place`
-and `cells` ask the worker socket `MYCELIUM_WORKER_SOCKET` names where
+`mycelium sessions`, `machines`, `machines NAME`, `balance`, `place`,
+`health` and `cells` ask the worker socket `MYCELIUM_WORKER_SOCKET`
+names where
 no socket is named with `--socket` and no node's socket is there.
 `cells` reads this machine's first, which names the node's realm and
 says how far the hold reads, then the realm's where it reads it whole,
@@ -11959,8 +11962,20 @@ four seconds on each read of the socket, not on the whole. The others
 name no realm in what they answer, so they are asked of it only where
 `MYCELIUM_REALM`, which the node tells every program it holds, names
 the realm asked. Where the node was started before it answered these,
-`sessions`, `machines`, `balance` and `place` each fail saying to
-restart it.
+`sessions`, `machines`, `balance`, `place` and `health` each fail
+saying to restart it.
+
+Asked there, `health` says only what the node answered. What a node
+keeps of each link, how often it dropped in a day, until when it
+last stood, why it was refused and what it sent, lies in the node's
+own account, which a session on a room is not. So the line says
+`"kept": false` and each link as `up`, as `stopped` with since when
+and on whose word, or as `down`, one out of reach or one refused,
+and says no `ended24h`, `downFor` or `sent`. The asker's own store
+is neither read nor made, and this machine is the one `--machine`
+names, else the one that account recorded, else the one its system
+names. A worker socket named with `--socket` is asked as a node's
+own is, with the asker's store read for what it keeps.
 
 A socket standing where the node's own would is no node's where the
 asker's own account owns it and the worker socket it is told is
