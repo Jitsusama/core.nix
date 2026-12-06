@@ -1298,6 +1298,14 @@ mod tests {
         // What he types on is the window's, however long after.
         opened.pressed_at(KeyCode::Char('q'), now + Duration::from_secs(60));
         said_in_normal(&opened, "q does nothing \u{b7} :q closes");
+        // Shift+Escape while it opens is Escape: the cell is left
+        // unopened, and a late answer swaps nothing in.
+        let (mut opened, now) = chose_the_mirror_long_ago();
+        opened.struck_at(KeyCode::Esc, KeyModifiers::SHIFT, now);
+        opened.hears_joined("MIRROR", TWICE);
+        said_in_normal(&opened, "W 1 needs you");
+        let line = &opened.rows()[13];
+        assert!(line.contains("Gate on a Room"), "{line:?}");
     }
 
     #[test]
