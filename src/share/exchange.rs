@@ -13141,8 +13141,7 @@ mod tests {
              which folder, in one line a pass, so files lost to another machine's \
              word can be traced"
         );
-        // By hand: with a deletion both ends hold already counted,
-        // this leg fails.
+        // Nothing more goes at a second talk, so nothing more is said.
         let before = crate::lines::said().len();
         talk(&mut near, &mut far);
         assert!(
@@ -13211,7 +13210,7 @@ mod tests {
         let skiff = Machine::new("skiff");
         let kestrel = Machine::new("kestrel");
         skiff.write("README.md", "# Shared\n");
-        for name in ["plan.md", "old.md", "older.md"] {
+        for name in ["plan.md", "old.md", "older.md", "oldest.md"] {
             put_in_scratch(&skiff, &format!("notes/{name}"), "notes\n");
         }
         share(&skiff, QUEST);
@@ -13255,6 +13254,16 @@ mod tests {
             deletions_said(before).is_empty(),
             "but the file was gone from its disk already, so none went at skiff's \
              word and none is said: {:?}",
+            deletions_said(before)
+        );
+        // By hand: with a file sent as deleted counted by what the
+        // ledger holds, this leg fails.
+        let gone = sent_deleted(&kestrel, "scratch/notes/oldest.md");
+        far.hear(gone).expect("kestrel hears");
+        far.look().expect("kestrel looks");
+        assert!(
+            deletions_said(before).is_empty(),
+            "nor is one sent as deleted that was gone already: {:?}",
             deletions_said(before)
         );
     }
