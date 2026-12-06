@@ -372,24 +372,45 @@ fn a_standing_stop_a_machine_cant_take_goes_first_and_grows_no_resumes_wait() {
             [("slack-C2-2.000000", Gift::Stop, true)],
             "each minute its one try goes to the standing stop, not the resume"
         );
+        assert_eq!(
+            carrier.again_at("mac", Gift::Stop),
+            Some(at + AGAIN_MS),
+            "the stop is due a minute after its own last failure, as the journal says"
+        );
+        let asked = runs_on_mac(&here);
+        let between = carry(&mut carrier, &state, at + 5_000, &mut here);
+        assert!(
+            between.is_empty(),
+            "nothing is given in the look after it fails: {between:?}"
+        );
+        assert_eq!(runs_on_mac(&here), asked, "nor asked: {:?}", here.asked);
     }
+    let failed = 10 + 6 * AGAIN_MS;
     assert_eq!(
         carrier.again_at("mac", Gift::Resume),
-        Some(10 + AGAIN_MS),
-        "a stop's failures a minute apart don't double the wait for a resume"
+        Some(failed + AGAIN_MS),
+        "a stop's failures a minute apart don't double the wait for a resume, which \
+         is held only to the minute after the last of them"
     );
 
-    pineapple::resume::resume(&state.join("stops"), "all", 10 + 7 * AGAIN_MS, "joel")
+    // The stop is resumed just after its run failed there, a run that may
+    // still land late.
+    pineapple::resume::resume(&state.join("stops"), "all", failed + 6_000, "joel")
         .expect("resumed");
     here.unreached = None;
-    let taken = carry(&mut carrier, &state, 10 + 7 * AGAIN_MS, &mut here);
+    let held = carry(&mut carrier, &state, failed + 10_000, &mut here);
+    assert!(
+        held.is_empty(),
+        "its resume isn't given within the minute after the stop failed: {held:?}"
+    );
+    let taken = carry(&mut carrier, &state, failed + AGAIN_MS, &mut here);
     assert_eq!(
         taken,
         vec![
             gave("slack-C1-1.000000", "mac", Gift::Resume),
             gave("slack-C2-2.000000", "mac", Gift::Resume),
         ],
-        "back in reach, it's given both resumes at once"
+        "back in reach once the minute is out, it's given both resumes at once"
     );
 }
 
@@ -432,25 +453,25 @@ fn a_run_that_failed_here_or_once_it_began_waits_a_minute_each_time() {
     let mut here = machine();
     let mut carrier = Carrier::default();
     resumes_owed(&state, &["slack-C1-1.000000"], &mut carrier, &mut here);
-    here.unreached = Some("machine=mac");
     let mut at = 10;
-    let mut waits = Vec::new();
-    for _ in 0..3 {
-        carry(&mut carrier, &state, at, &mut here);
-        let until = carrier
-            .again_at("mac", Gift::Resume)
-            .expect("it waits to be tried again");
-        waits.push(until - at);
-        at = until;
-    }
-    assert_eq!(
-        waits,
-        [AGAIN_MS, 2 * AGAIN_MS, 4 * AGAIN_MS],
-        "a machine out of reach has backed off four minutes"
-    );
-    here.unreached = None;
 
     for (failing, how) in [("refusing", "failed here"), ("dropped", "began there")] {
+        // Backed off out of reach first, so each kind has a wait to cut.
+        here.unreached = Some("machine=mac");
+        let mut waits = Vec::new();
+        for _ in 0..3 {
+            carry(&mut carrier, &state, at, &mut here);
+            let until = carrier
+                .again_at("mac", Gift::Resume)
+                .expect("it waits to be tried again");
+            waits.push(until - at);
+            at = until;
+        }
+        assert!(
+            waits.last() >= Some(&(4 * AGAIN_MS)),
+            "a machine out of reach has backed off four minutes or more: {waits:?}"
+        );
+        here.unreached = None;
         here.refusing = (failing == "refusing").then_some("machine=mac");
         here.dropped = (failing == "dropped").then_some("machine=mac");
         for _ in 0..3 {
@@ -463,7 +484,7 @@ fn a_run_that_failed_here_or_once_it_began_waits_a_minute_each_time() {
             assert_eq!(
                 until - at,
                 AGAIN_MS,
-                "a run that {how} waits a minute, its wait cut back from four, so an \
+                "a run that {how} waits a minute, its grown wait cut back, so an \
                  outage here holds no machine back an hour once it ends"
             );
             at = until;

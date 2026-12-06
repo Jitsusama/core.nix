@@ -265,44 +265,52 @@ fn carry_each(plan: &pause::Plan, state: &Path, host: &str) {
             unlisted = listing;
         }
         for one in gives {
-            let what = one.gift.said();
-            match &one.failed {
-                None => eprintln!("gave {} {what} {}", one.machine, one.name),
-                Some(why) if one.machine.is_empty() => {
-                    eprintln!("<4>gave {what} {}, but {why}", one.name);
-                }
-                Some(why) => {
-                    let wait = carrier
-                        .again_at(&one.machine, one.gift)
-                        .map_or(0, |until| until.saturating_sub(at));
-                    eprintln!("{}", couldnt_give(&one, wait, why));
-                }
-            }
+            let wait = carrier
+                .again_at(&one.machine, one.gift)
+                .map_or(0, |until| until.saturating_sub(at));
+            eprintln!("{}", carried_line(&one, wait));
         }
         std::thread::sleep(CARRY_EVERY);
     }
 }
 
-/// The journal line for `one`, which couldn't be given for `why` and is
-/// tried again in `wait` milliseconds. It is one line whatever the machine
-/// said there: each control character in its words or its name becomes a
-/// break or a space, so a far machine's output can't write journal lines,
-/// or priorities, of its own here.
-fn couldnt_give(one: &pause::carry::Carried, wait: u64, why: &str) -> String {
+/// The most characters of any one part a far machine may shape, its name
+/// or its words, that a journal line keeps: well under journald's 48K a
+/// line, past which it cuts a record of its own.
+const SAID_MOST: usize = 400;
+
+/// The journal line for `one`, given or not, where one that couldn't be
+/// given is tried again in `wait` milliseconds. It is one short line
+/// whatever the machine said there or calls itself: each run of control
+/// characters in its words or its name becomes a break or a space, and
+/// each is cut to [`SAID_MOST`] characters, so a far machine's output
+/// can't write journal lines, or priorities, of its own here.
+fn carried_line(one: &pause::carry::Carried, wait: u64) -> String {
     let plain = |said: &str, gap: &str| {
-        said.split(|each: char| each.is_control())
+        let whole = said
+            .split(|each: char| each.is_control())
             .filter(|piece| !piece.is_empty())
             .collect::<Vec<_>>()
-            .join(gap)
+            .join(gap);
+        match whole.char_indices().nth(SAID_MOST) {
+            Some((cut, _)) => format!("{}...", &whole[..cut]),
+            None => whole,
+        }
     };
-    format!(
-        "<4>couldn't give {} {} {}, tried again in {}: {}",
-        plain(&one.machine, " "),
-        one.gift.said(),
-        plain(&one.name, " "),
-        waited(wait),
-        plain(why, "; ")
-    )
+    let what = one.gift.said();
+    let machine = plain(&one.machine, " ");
+    let name = plain(&one.name, " ");
+    match &one.failed {
+        None => format!("gave {machine} {what} {name}"),
+        Some(why) if one.machine.is_empty() => {
+            format!("<4>gave {what} {name}, but {}", plain(why, "; "))
+        }
+        Some(why) => format!(
+            "<4>couldn't give {machine} {what} {name}, tried again in {}: {}",
+            waited(wait),
+            plain(why, "; ")
+        ),
+    }
 }
 
 /// How long a machine waits to be tried again, said in whole minutes
@@ -764,25 +772,39 @@ mod tests {
     }
 
     #[test]
-    fn a_stop_that_couldnt_be_given_is_journalled_on_one_line_tried_in_a_minute() {
-        let one = pause::carry::Carried {
+    fn a_far_machines_words_and_name_are_journalled_on_one_short_line() {
+        let failed = |machine: &str, why: &str| pause::carry::Carried {
             name: "joel-1".to_owned(),
-            machine: "mac\nfake".to_owned(),
+            machine: machine.to_owned(),
             gift: pause::carry::Gift::Stop,
-            failed: None,
+            failed: Some(why.to_owned()),
         };
-        let why = "mycelium: nowhere\n<3>forged line\r\n(exit status: 255)";
-        let line = couldnt_give(&one, pause::carry::AGAIN_MS, why);
+        let why = "mycelium: nowhere\n<3>forged\r\n\u{1b}[2Kwiped\0\u{85}(exit status: 255)";
         assert_eq!(
-            line,
-            format!(
-                "<4>couldn't give mac fake {} joel-1, tried again in a minute: \
-                 mycelium: nowhere; <3>forged line; (exit status: 255)",
-                pause::carry::Gift::Stop.said()
-            ),
-            "as a far machine's words can't write a journal line of their own"
+            carried_line(&failed("mac\nfake", why), pause::carry::AGAIN_MS),
+            "<4>couldn't give mac fake the stop joel-1, tried again in a minute: \
+             mycelium: nowhere; <3>forged; [2Kwiped; (exit status: 255)",
+            "every control character a far machine says is a break, never a line"
         );
-        assert_eq!(line.lines().count(), 1);
+
+        let flood = format!("{}<0>forged", "x".repeat(60_000));
+        let line = carried_line(&failed(&"m".repeat(60_000), &flood), 0);
+        assert!(
+            line.len() < 1_000 && !line.contains("<0>"),
+            "a part past the bound is cut, so journald never cuts a record of its own \
+             at a place the machine chose: {} characters",
+            line.len()
+        );
+
+        let given = pause::carry::Carried {
+            failed: None,
+            ..failed("x\n<3>forged", "")
+        };
+        assert_eq!(
+            carried_line(&given, 0),
+            "gave x <3>forged the stop joel-1",
+            "a machine's name is one line though it took what it was given"
+        );
     }
 
     #[test]

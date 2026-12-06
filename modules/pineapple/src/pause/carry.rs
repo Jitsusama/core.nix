@@ -29,12 +29,17 @@
 //! the minute, however long a machine has failed: a machine back in reach
 //! that lacks one runs agents its guard doesn't stop, which is the harm
 //! pineapple is for, where one that lacks a resume only stays stopped. So
-//! the stops that stand are given first in each look, where a machine is
-//! tried once, and a stop's failures, a minute apart, don't grow the wait
-//! for a resume. A failure here, or of a run that began there, waits a
-//! minute too: a node this machine can't reach ends `mycelium run` 1, not
-//! the 255 of a run that never ran, so an outage of this machine's own
-//! mycelium doesn't hold every machine back for an hour once it ends.
+//! the stops that stand are given first in each look, since a machine is
+//! given nothing more in a look once it fails, and a stop's failures, a
+//! minute apart, don't grow the wait for a resume. Nothing is given within
+//! the minute after a failure of any kind, so a stop whose run was killed
+//! here but may still land there is never followed by its own resume or
+//! end sooner than it would have been before. A failure here, or of a run
+//! that began there, waits a minute too: mycelium's client ends 1, not the
+//! 255 of a run that never ran, when it can't reach this machine's node (a
+//! connect error, its `run_once`, is returned as an error, not a code), so
+//! an outage of this machine's own mycelium doesn't hold every machine
+//! back for an hour once it ends.
 //! Still, a dead machine lacking a standing stop costs a run a minute for
 //! as long as the stop stands, the price of a stop landing in time. A
 //! machine is never given up on, since
@@ -132,8 +137,8 @@ pub struct Carrier {
 /// again.
 #[derive(Clone, Copy, Debug)]
 struct Waiting {
-    /// When it last failed anything, in milliseconds: a standing stop is
-    /// tried a minute after, and nothing else in the same look.
+    /// When it last failed anything, in milliseconds: nothing is tried
+    /// there within a minute of it, and a standing stop no later.
     failed_at: u64,
     /// When it last failed a resume or an end, in milliseconds, or first
     /// failed anything, which its wait for them counts from.
@@ -210,26 +215,28 @@ impl Carrier {
 
     /// When `machine`, which couldn't take what it was given, may be tried
     /// again with `gift`, in milliseconds: a minute after it last failed
-    /// anything for a standing stop, and once its wait has run for a
-    /// resume or an end; none once it has taken one, or before it ever
-    /// failed.
+    /// anything for a standing stop, and for a resume or an end that
+    /// minute or its own wait, whichever ends later; none once it has
+    /// taken one, or before it ever failed.
     #[must_use]
     pub fn again_at(&self, machine: &str, gift: Gift) -> Option<u64> {
-        self.again.get(machine).map(|waiting| match gift {
-            Gift::Stop => waiting.failed_at.saturating_add(AGAIN_MS),
-            Gift::Resume | Gift::Removal => waiting.backed_from.saturating_add(waiting.wait),
+        self.again.get(machine).map(|waiting| {
+            let minute = waiting.failed_at.saturating_add(AGAIN_MS);
+            match gift {
+                Gift::Stop => minute,
+                Gift::Resume | Gift::Removal => {
+                    minute.max(waiting.backed_from.saturating_add(waiting.wait))
+                }
+            }
         })
     }
 
     /// Whether `machine` couldn't take what it was given and is still
-    /// waiting out how long it waits for `gift`, or failed something in
-    /// this look, so it is tried once a look at most.
+    /// waiting out how long it waits for `gift`. Every gift waits at
+    /// least the minute after its last failure, so a machine that failed
+    /// in this look is given nothing more in it.
     fn waits(&self, machine: &str, at: u64, gift: Gift) -> bool {
-        let failed_now = self
-            .again
-            .get(machine)
-            .is_some_and(|waiting| waiting.failed_at == at);
-        failed_now || self.again_at(machine, gift).is_some_and(|until| at < until)
+        self.again_at(machine, gift).is_some_and(|until| at < until)
     }
 
     /// Notes whether `machine` took `gift`, given at `at`. One that didn't
