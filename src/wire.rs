@@ -145,6 +145,21 @@ pub enum Request {
     /// with no reply first, until it ends. A client that hangs up lets it
     /// go.
     Lend(crate::lend::Lend),
+    /// Lend a model call to `from`, a room beside this one, from what
+    /// this machine was handed to lend itself, as the end of a link
+    /// `from` dialled asks for it: answered as a `Lend` is, a
+    /// [`crate::lend::Lent`] a line with no reply first, until it ends.
+    /// Only a link's end is to say it, and a node takes it only from an
+    /// asker that speaks for a link; any other is refused in its first
+    /// line. A node built before it answers one line that is no `Lent`,
+    /// which the end tells the other machine as a refusal.
+    LendBeside {
+        /// The machine the link's key or line proved the other end to
+        /// be, which borrows it.
+        from: String,
+        /// What it asks.
+        lend: crate::lend::Lend,
+    },
     /// Lend from now on as `hands` says, as the link reaching `from`, the
     /// machine this one lends from, carried it: answered
     /// [`Response::Handed`], or refused where `from` is any other machine.
@@ -997,6 +1012,11 @@ pub struct Keeps {
     /// none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shares: Option<Shares>,
+    /// Where its own links read which machines they hold off
+    /// (`mycelium hold-off`); left out by a node that reads none, and
+    /// by one that reads them from a build before it said so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub holds: Option<PathBuf>,
 }
 
 /// Where a node keeps the quests it shares.

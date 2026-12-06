@@ -1095,6 +1095,59 @@ impl Places {
         }
     }
 
+    /// Whether the record of which machine made this one was kept on
+    /// the first word of an end that said it did ([`Self::made_by`]),
+    /// which leaves its mark beside the record, and not laid as the
+    /// machine was made, which leaves none. A room beside this one may
+    /// say that word before its maker does, so where the word buys
+    /// more than what a maker tells, a record so kept is as good as
+    /// no record until a hand that knows the maker has checked the
+    /// name and taken the mark away. Anything standing at the mark's
+    /// name is the mark, whatever it holds: two ends that say the
+    /// word at once can leave it naming the one that wasn't kept. A
+    /// record kept by a build older than the mark has none, and reads
+    /// as laid.
+    ///
+    /// # Errors
+    ///
+    /// When the mark can't be looked for.
+    pub fn maker_said_first(&self) -> io::Result<bool> {
+        match fs::symlink_metadata(self.state.join(SAID_MADE_BY)) {
+            Ok(_) => Ok(true),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Marks that `other` is about to be kept as the machine that
+    /// made this one on its own first word ([`Self::maker_said_first`]):
+    /// its name in a file beside the record, written through to the
+    /// disk before the record is put in place, so no record stands
+    /// without its mark.
+    ///
+    /// # Errors
+    ///
+    /// When the mark can't be written, naming it, since the record
+    /// is what a reader of the error looks at first.
+    fn mark_said_first(&self, other: &str) -> io::Result<()> {
+        let written = fs::File::create(self.state.join(SAID_MADE_BY)).and_then(|mut mark| {
+            io::Write::write_all(&mut mark, other.as_bytes())?;
+            mark.sync_all()
+        });
+        written.map_err(|error| {
+            let unmarked = format!(
+                "its mark {SAID_MADE_BY}, which goes beside the record before it, \
+                 couldn't be written: {error}"
+            );
+            io::Error::new(error.kind(), unmarked)
+        })?;
+        // A folder that won't sync only leaves the mark's name to the
+        // system's own time, as it leaves the record's after it; no
+        // first word is lost to that where a person works.
+        let _ = fs::File::open(&self.state).and_then(|folder| folder.sync_all());
+        Ok(())
+    }
+
     /// Which machine is kept as the one that made this, as `other`,
     /// an end that says it did, finds it ([`Maker`]). Where none was
     /// yet, `other` is kept as it only where `proven` says a pinned
@@ -1126,7 +1179,10 @@ impl Places {
     /// its link opens, and the record keeps the later, so the
     /// other's link ends as it is next weighed. The log says
     /// which end is kept as its name is written, since any end a key
-    /// proved can say the word.
+    /// proved can say the word, and for the same reason a record so
+    /// kept is marked as said before it stands
+    /// ([`Self::mark_said_first`]), which one laid as the machine was
+    /// made never is.
     ///
     /// # Errors
     ///
@@ -1157,6 +1213,9 @@ impl Places {
             return Ok(Maker::NoneKept);
         }
         fs::create_dir_all(&self.state)?;
+        // Marked first: a record standing unmarked reads as one laid
+        // as the machine was made.
+        self.mark_said_first(other)?;
         // A name of this call's own, so no two links of one process
         // that hear the same end write through one file.
         let call = MADE_BY_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -2424,6 +2483,11 @@ const SIBLING_REACHES: &str = "reaches";
 /// The file, under the shares' state, that names the machine that
 /// made this one ([`Places::made_by`]).
 const MADE_BY: &str = "made-by";
+
+/// The file, beside that record, that says it was kept on the first
+/// word of an end that said it made this machine, and holds the name
+/// that end gave ([`Places::maker_said_first`]).
+const SAID_MADE_BY: &str = "said-made-by";
 
 /// How many times this process has gone to write that record
 /// ([`Places::made_by`]), which names the file each writes through.
@@ -8276,7 +8340,17 @@ impl Exchange {
                 | held
                     .ledger
                     .carries_readme_alone(&self.other, quest.readme_alone));
-        if sight.is_new() || asked {
+        // A worker's copy is kept as sent it, so the worker's word that
+        // it holds it, coming once this end's has changed again, is read
+        // as this end's own earlier copy and not as the worker's writing.
+        // Only one of a file a worker may write is, since no other is
+        // ever asked of it, and none past the most a file crosses whole
+        // in, which isn't sent.
+        let sent = self.worker
+            && worker_writes(&shared)
+            && body.whole_over().is_none()
+            && held.ledger.sends(&self.other, key);
+        if sight.is_new() || asked || sent {
             held.keep()?;
         }
         if sight == Sight::Changed {
@@ -8908,7 +8982,11 @@ impl Exchange {
         let settled = self.settled(&shared, &ours, theirs, (&held.ledger, key));
         let base = self.journey_base(id, &held.ledger);
         let whole = self.read_settled(settled, (&quest, &shared), body, base)?;
-        let stands = matches!(whole, Whole::Stands);
+        // What this end's copy stands over, or stands beside, isn't taken.
+        let stands = matches!(
+            whole,
+            Whole::Stands | Whole::As(Settled::Merge(_) | Settled::Beside)
+        );
         let entry = match whole {
             Whole::As(Settled::Keep) => None,
             Whole::As(Settled::Merge(_) | Settled::Beside) if !self.settles() => None,
@@ -9011,7 +9089,9 @@ impl Exchange {
     /// beside this end's and tells of it, unless a copy already beside
     /// holds it, so a copy is told of once. A copy from an earlier clash
     /// stays as it is unless this one begins with it ([`Quest::put_beside`]).
-    /// Answers the path it is beside at.
+    /// A worker's put beside is said so in the log, with the worker, the
+    /// file and where it is, and never as taken. Answers the path it is
+    /// beside at.
     fn put_beside(
         &mut self,
         (id, key): (&str, &str),
@@ -9043,6 +9123,16 @@ impl Exchange {
             self.kept_beside(id, key, &beside.at.path);
         }
         let at = beside.at.path;
+        if self.worker && !matches!(beside.put, Put::Held) {
+            said!(
+                "put {} of {} from {}, a worker given it to write, beside this machine's \
+                 copy of it, as {}",
+                crate::declared::controls_escaped(key),
+                crate::declared::controls_escaped(id),
+                self.other,
+                crate::declared::controls_escaped(&at),
+            );
+        }
         let file = (id.to_owned(), key.to_owned());
         self.beside_as
             .insert(file, (theirs.hash.clone(), at.clone()));
@@ -9206,7 +9296,12 @@ impl Exchange {
     /// `ledger` alone, never the version it sends: its file is taken only
     /// where it was built on this end's copy as it stands, the copy the
     /// worker last said it held ([`Ledger::built_on`]), or where this end
-    /// holds none and the worker never held one of it. Its journey written
+    /// holds none and the worker never held one of it. A copy this end
+    /// sent it, under no change of the worker's own this end hasn't
+    /// seen, or the one it last said it held, coming under a version
+    /// that doesn't follow this end's, is this end's own earlier copy and
+    /// is let be, whichever copy this end stands at ([`only_behind`]).
+    /// Its journey written
     /// apart is merged by entry, only adding its own, and its README by
     /// session and tree where nothing else differs; anything else it
     /// wrote is put beside this end's copy, never merged in or over it,
@@ -9237,7 +9332,14 @@ impl Exchange {
         if !self.worker {
             return settle(shared, ours, theirs);
         }
-        if ours.hash == theirs.hash {
+        // A copy only behind is let be before one written on the copy
+        // the worker last held is taken: this end's own earlier copy,
+        // coming where this end went back to the one last held, was
+        // written on nothing, and would undo that.
+        if ours.hash == theirs.hash
+            || (ours.version.against(&theirs.version) != Standing::Older
+                && only_behind(ledger, &self.other, key, theirs))
+        {
             Settled::Keep
         } else if ours.hash.as_deref() == ledger.built_on(&self.other, key) {
             Settled::Take
@@ -9314,8 +9416,10 @@ impl Exchange {
     /// at `theirs`, at least, since it sent it, returning whether that is
     /// new: as a machine sharing the quest, or for a worker as word kept
     /// apart ([`Ledger::read_by`]), so taking its writes never lets its
-    /// runs into this machine's trees. Each file `taken` from a worker is
-    /// said, with the worker and the file.
+    /// runs into this machine's trees. Each file `taken` from a worker,
+    /// written over this end's or merged into it, is said, with the
+    /// worker and the file; one put beside is said as that where it is
+    /// put ([`Self::put_beside`]).
     fn heard_sent(
         &self,
         ledger: &mut Ledger,
@@ -9983,14 +10087,26 @@ fn appended(quest: &Quest, shared: &Shared, body: Option<&[u8]>) -> Whole {
 }
 
 /// Whether the worker `other` holds, as `theirs`, the copy of this end's
-/// file `key` it last said it held, where this end's has changed since:
-/// whatever it wrote since came to nothing and it is only behind, so its
-/// copy is neither asked for nor put beside. One of a file gone here is
-/// asked as ever.
+/// file `key` it last said it held, or one this end sent it since
+/// ([`Ledger::sent_since`]), where this end's has changed since:
+/// whatever it wrote since came to nothing, or its word of a copy came
+/// as this end wrote again, and it is only behind, so its copy is
+/// neither asked for nor put beside. Which copies are this end's is
+/// judged by this end's ledger alone. A copy sent since is only behind
+/// while this end's version has seen every change the worker says it
+/// made itself: one under a change of the worker's this end hasn't
+/// seen is the worker's own return to those bytes, written apart, and
+/// its writing as any is. So what a worker says of its version can
+/// have a copy read as its writing, and never as only behind. One of a
+/// file gone here is asked as ever.
 fn only_behind(ledger: &Ledger, other: &str, key: &str, theirs: &State) -> bool {
-    ledger.state_of(key).hash.is_some()
-        && theirs.hash.is_some()
-        && theirs.hash.as_deref() == ledger.built_on(other, key)
+    let Some(hash) = theirs.hash.as_deref() else {
+        return false;
+    };
+    let ours = ledger.state_of(key);
+    let sent_unwritten =
+        || ledger.sent_since(other, key, hash) && ours.version.holds(&theirs.version.of(other));
+    ours.hash.is_some() && (Some(hash) == ledger.built_on(other, key) || sent_unwritten())
 }
 
 /// Refuses sharing `quest` from here while `ledger` says its record waits
@@ -24843,6 +24959,362 @@ mod tests {
         );
     }
 
+    /// Has `near` look and `far` take the copy of `path` holding `text`
+    /// that `near` then says, answering what `far` said as it took it,
+    /// which `near` hasn't heard.
+    fn taken_unheard(
+        (near, far): (&mut Exchange, &mut Exchange),
+        there: &Machine,
+        path: &str,
+        text: &str,
+    ) -> Vec<Say> {
+        near.watch.hear_anything();
+        let mut to_far = near.look().expect("the near end looks");
+        for _ in 0..20 {
+            let mut to_near = Vec::new();
+            for say in to_far.drain(..) {
+                to_near.extend(far.hear(say).expect("the far end hears"));
+            }
+            if there.read(path).as_deref() == Some(text) {
+                return to_near;
+            }
+            for say in to_near {
+                to_far.extend(near.hear(say).expect("the near end hears"));
+            }
+        }
+        panic!("{path} never came to hold {text:?} at the far end");
+    }
+
+    /// The lines said since `since` of `key` as it came from tern, each
+    /// by its first word.
+    fn said_of_terns(since: usize, key: &str) -> Vec<String> {
+        crate::lines::said()[since..]
+            .iter()
+            .filter(|line| line.contains(key) && line.contains("from tern, a worker"))
+            .filter_map(|line| line.split(' ').next().map(str::to_owned))
+            .collect()
+    }
+
+    // KP0L6A's finding 51a51497, 6 December, read on home by K205V7
+    // (d731c557): home wrote a day's journal, which grows at its top,
+    // twice before a room's word that it held the first write came back.
+    // Home knew a worker to be only behind by one hash, the copy the
+    // worker last said it held while home still held it, so its own
+    // earlier copy was asked for as the room's writing and put beside,
+    // and said taken: eleven such copies stood on home that day, none
+    // holding an entry the file lacked.
+    #[test]
+    fn a_copy_of_this_ends_a_worker_says_it_holds_late_is_no_writing_of_its_own() {
+        const NOTES: &str = "attachments/notes.md";
+        let key = format!("record/{NOTES}");
+        let (skiff, tern, mut near, mut far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        skiff.write(NOTES, "one\n");
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(tern.read(NOTES).as_deref(), Some("one\n"), "tern holds it");
+        let before = crate::lines::said().len();
+        drop(near.findings());
+
+        // skiff adds at the file's top. tern takes that copy, and its
+        // word that it holds it is on its way as skiff adds again.
+        skiff.write(NOTES, "two\none\n");
+        let late = taken_unheard((&mut near, &mut far), &tern, NOTES, "two\none\n");
+        skiff.write(NOTES, "three\ntwo\none\n");
+        near.watch.hear_anything();
+        let mut to_far = near.look().expect("skiff looks");
+        for say in late {
+            to_far.extend(near.hear(say).expect("skiff hears"));
+        }
+        for _ in 0..20 {
+            let mut to_near = Vec::new();
+            for say in to_far.drain(..) {
+                to_near.extend(far.hear(say).expect("tern hears"));
+            }
+            for say in to_near {
+                to_far.extend(near.hear(say).expect("skiff hears"));
+            }
+        }
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            (skiff.read(NOTES).as_deref(), tern.read(NOTES).as_deref()),
+            (Some("three\ntwo\none\n"), Some("three\ntwo\none\n")),
+            "skiff's stands, and tern takes it"
+        );
+        assert!(
+            none_beside(&skiff, NOTES, "tern"),
+            "with no copy of skiff's own earlier one beside it as tern's"
+        );
+        assert_eq!(
+            said_of_terns(before, &key),
+            [""; 0],
+            "nor is it said taken from tern, or put beside"
+        );
+        assert!(
+            near.findings().is_empty(),
+            "and no session is told of two copies written apart"
+        );
+    }
+
+    // The same finding: a copy of this end's the worker was sent, coming
+    // where a writing of the worker's was asked for, is this end's own
+    // too, as it is where the worker's writing came to nothing and it
+    // took this end's next copy before the ask reached it.
+    #[test]
+    fn a_copy_of_this_ends_that_comes_where_a_workers_was_asked_for_goes_beside_nothing() {
+        const NOTES: &str = "attachments/notes.md";
+        let key = format!("record/{NOTES}");
+        let (skiff, tern, mut near, mut far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        skiff.write(NOTES, "one\n");
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+        // tern takes skiff's next copy, unheard, and skiff writes again.
+        skiff.write(NOTES, "two\none\n");
+        drop(taken_unheard(
+            (&mut near, &mut far),
+            &tern,
+            NOTES,
+            "two\none\n",
+        ));
+        skiff.write(NOTES, "three\ntwo\none\n");
+        near.watch.hear_anything();
+        near.look().expect("skiff looks");
+        let before = crate::lines::said().len();
+        drop(near.findings());
+
+        // tern says it holds a writing of its own, which skiff asks for,
+        // and what comes is the copy of skiff's it was sent.
+        let wrote = BTreeMap::from([(key.clone(), terns("tern's\n", 1))]);
+        let asks = near
+            .hear(Say::Holds {
+                quest: QUEST.to_owned(),
+                files: wrote,
+            })
+            .expect("skiff hears");
+        assert!(
+            asks.iter()
+                .any(|say| matches!(say, Say::Want { file, .. } if *file == key)),
+            "skiff asks for what tern says it wrote: {asks:?}"
+        );
+        near.hear(Say::File {
+            quest: QUEST.to_owned(),
+            file: key.clone(),
+            state: terns("two\none\n", 0),
+            body: Some(STANDARD.encode("two\none\n")),
+            mode: None,
+        })
+        .expect("skiff hears");
+        assert_eq!(
+            skiff.read(NOTES).as_deref(),
+            Some("three\ntwo\none\n"),
+            "skiff's stands"
+        );
+        assert!(
+            none_beside(&skiff, NOTES, "tern"),
+            "with no copy of its own earlier one beside it as tern's"
+        );
+        assert_eq!(
+            said_of_terns(before, &key),
+            [""; 0],
+            "nor is it said taken from tern, or put beside"
+        );
+        assert!(near.findings().is_empty(), "and no session is told of it");
+
+        // Our council on the fix (F2, F6, F13, F17): the same bytes under
+        // a version tern has changed are a return to them on purpose,
+        // tern's own writing, so they are asked for and put beside.
+        let wrote = BTreeMap::from([(key.clone(), terns("two\none\n", 1))]);
+        let asks = near
+            .hear(Say::Holds {
+                quest: QUEST.to_owned(),
+                files: wrote,
+            })
+            .expect("skiff hears");
+        assert!(
+            asks.iter()
+                .any(|say| matches!(say, Say::Want { file, .. } if *file == key)),
+            "skiff asks for what tern wrote, though the bytes are a copy it sent: {asks:?}"
+        );
+        near.hear(Say::File {
+            quest: QUEST.to_owned(),
+            file: key.clone(),
+            state: terns("two\none\n", 1),
+            body: Some(STANDARD.encode("two\none\n")),
+            mode: None,
+        })
+        .expect("skiff hears");
+        assert_eq!(
+            skiff.read(&theirs_beside(NOTES, "tern")).as_deref(),
+            Some("two\none\n"),
+            "and tern's is kept beside skiff's"
+        );
+    }
+
+    // Our council on the fix, 6 December (F18): this end's own earlier
+    // copy, coming where this end had gone back to the copy the worker
+    // last said it held, was taken over it, as one written on that copy.
+    #[test]
+    fn a_copy_of_this_ends_is_let_be_where_this_end_went_back_to_the_one_last_held() {
+        const NOTES: &str = "attachments/notes.md";
+        let key = format!("record/{NOTES}");
+        let (skiff, tern, mut near, mut far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        skiff.write(NOTES, "one\n");
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+        // tern takes skiff's next copy, unheard, and skiff goes back to
+        // the copy tern last said it held.
+        skiff.write(NOTES, "two\none\n");
+        drop(taken_unheard(
+            (&mut near, &mut far),
+            &tern,
+            NOTES,
+            "two\none\n",
+        ));
+        skiff.write(NOTES, "one\n");
+        near.watch.hear_anything();
+        near.look().expect("skiff looks");
+
+        let wrote = BTreeMap::from([(key.clone(), terns("tern's\n", 1))]);
+        let asks = near
+            .hear(Say::Holds {
+                quest: QUEST.to_owned(),
+                files: wrote,
+            })
+            .expect("skiff hears");
+        assert!(
+            asks.iter()
+                .any(|say| matches!(say, Say::Want { file, .. } if *file == key)),
+            "skiff asks for what tern says it wrote: {asks:?}"
+        );
+        near.hear(Say::File {
+            quest: QUEST.to_owned(),
+            file: key.clone(),
+            state: terns("two\none\n", 0),
+            body: Some(STANDARD.encode("two\none\n")),
+            mode: None,
+        })
+        .expect("skiff hears");
+        assert_eq!(
+            skiff.read(NOTES).as_deref(),
+            Some("one\n"),
+            "skiff's stands, its own earlier copy not taken over it"
+        );
+        assert!(
+            none_beside(&skiff, NOTES, "tern"),
+            "nor put beside it as tern's"
+        );
+    }
+
+    // Our council on the fix, 6 December (F4, F15, F20): only a copy a
+    // worker's writing could be taken for is kept as sent it, so its
+    // harness log, which no worker writes home, costs the ledger nothing.
+    #[test]
+    fn only_a_file_a_worker_may_write_is_kept_as_sent_it() {
+        const NOTES: &str = "attachments/notes.md";
+        let (skiff, tern, mut near, mut far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        skiff.write(NOTES, "one\n");
+        skiff.write("harness.log", "skiff's line\n");
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            (
+                tern.read(NOTES).as_deref(),
+                tern.read("harness.log").as_deref()
+            ),
+            (Some("one\n"), Some("skiff's line\n")),
+            "tern is sent both"
+        );
+        let ledger = skiff.places.ledgers().read(QUEST).expect("skiff's ledger");
+        let hash = |text: &str| content(text.as_bytes()).hash;
+        assert!(
+            ledger.sent_since("tern", &format!("record/{NOTES}"), &hash("one\n")),
+            "the notes, which tern may write, are kept as sent it"
+        );
+        assert!(
+            !ledger.sent_since("tern", "record/harness.log", &hash("skiff's line\n")),
+            "and the harness log, which it may not, isn't"
+        );
+    }
+
+    // The same finding: a worker's copy put beside this end's was said
+    // taken, as one taken over this end's is, so the log told of a file
+    // of home's replaced where none was.
+    #[test]
+    fn a_workers_copy_put_beside_is_said_put_beside_and_only_one_taken_said_taken() {
+        const NOTES: &str = "attachments/notes.md";
+        let key = format!("record/{NOTES}");
+        let (skiff, tern, mut near, mut far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        skiff.write(NOTES, "one\n");
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+        // Written on skiff's copy, tern's is taken, and said taken.
+        let before = crate::lines::said().len();
+        tern.write(NOTES, "one\nand tern's\n");
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            skiff.read(NOTES).as_deref(),
+            Some("one\nand tern's\n"),
+            "skiff takes what tern wrote on its copy"
+        );
+        assert_eq!(said_of_terns(before, &key), ["took"], "said taken, once");
+
+        // Written apart from skiff's, it goes beside, and is said so,
+        // though it holds what a copy skiff once sent tern did (our
+        // council on the fix, F2, F13, F17): tern has changed the file
+        // since, so going back to those bytes is its own writing.
+        let before = crate::lines::said().len();
+        skiff.write(NOTES, "skiff's\n");
+        tern.write(NOTES, "one\n");
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        let beside = theirs_beside(NOTES, "tern");
+        assert_eq!(
+            skiff.read(&beside).as_deref(),
+            Some("one\n"),
+            "tern's is kept beside skiff's"
+        );
+        assert_eq!(
+            crate::lines::said()[before..]
+                .iter()
+                .filter(|line| line.contains(&key) && line.contains("from tern, a worker"))
+                .collect::<Vec<_>>(),
+            [&format!(
+                "put {key} of {QUEST} from tern, a worker given it to write, beside this \
+                 machine's copy of it, as {beside}"
+            )],
+            "said put beside, once, and not taken"
+        );
+
+        // Merged into skiff's, what tern wrote is said taken too (our
+        // council on the fix, F10).
+        let before = crate::lines::said().len();
+        let [h, r] = [entry(4, "h"), entry(4, "r")];
+        skiff.write("JOURNEY.md", &journey_of(&[&h]));
+        tern.write("JOURNEY.md", &journey_of(&[&r]));
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            skiff.read("JOURNEY.md").as_deref(),
+            Some(journey_of(&[&r, &h]).as_str()),
+            "tern's entry is merged into skiff's journey"
+        );
+        assert_eq!(
+            said_of_terns(before, "record/JOURNEY.md"),
+            ["took"],
+            "said taken, once"
+        );
+    }
+
     // Our second round on the fold (F1, F10, F15, F22): this end kept
     // which copy of a worker's it stood over for as long as the quest was
     // shared, so a worker that took this end's copy and then wrote those
@@ -27845,6 +28317,11 @@ mod tests {
                 "osprey",
                 "{left:?}: the record is written again, whole"
             );
+            assert_eq!(
+                fs::read_to_string(state.join("said-made-by")).expect("its mark"),
+                "osprey",
+                "{left:?}: and marked as kept on that end's word, as any first word is"
+            );
             for proven in [true, false] {
                 assert_eq!(
                     skiff.places.made_by("tern", proven).expect("read"),
@@ -27987,6 +28464,69 @@ mod tests {
                 && said[0].starts_with("tern is kept")
                 && said[0].contains("found to name none"),
             "and again where it is written over one that names none, saying so: {said:?}"
+        );
+    }
+
+    // KP0L6A, 6 December 2026 (0bbe6c93), on the council's F20 of the
+    // change that has a room take its maker's relay as the person's:
+    // a record kept on an end's first word read as one laid as the
+    // machine was made, so on a room keeping none the first end a key
+    // proved to say the word, a room beside it as readily, was kept
+    // as the maker whose starts and runs are the person's. One kept so
+    // is marked as said, beside the record, before the record stands.
+    #[test]
+    fn a_maker_kept_at_an_ends_first_word_is_marked_as_said_and_one_laid_isnt() {
+        let said_first = |machine: &Machine| machine.places.state.join("said-made-by");
+        let skiff = Machine::new("skiff");
+        assert_eq!(
+            skiff.places.made_by("wren", false).expect("read"),
+            Maker::NoneKept
+        );
+        assert!(
+            !said_first(&skiff).exists(),
+            "an end no key proved is kept as no maker, so nothing is marked"
+        );
+        assert_eq!(
+            skiff.places.made_by("osprey", true).expect("kept"),
+            Maker::ThatEnd
+        );
+        assert_eq!(
+            fs::read_to_string(said_first(&skiff)).expect("the mark"),
+            "osprey",
+            "the first end a key proved is kept, and marked as kept on its word"
+        );
+        // One laid as the machine was made is no end's first word,
+        // whichever end says the word after.
+        let laid = Machine::new("skiff");
+        fs::create_dir_all(&laid.places.state).expect("its state");
+        fs::write(laid.places.state.join(MADE_BY), "tern\n").expect("laid at its making");
+        let another = Maker::Another("tern".to_owned());
+        for (says, kept) in [("tern", Maker::ThatEnd), ("osprey", another)] {
+            assert_eq!(
+                laid.places.made_by(says, true).expect("read"),
+                kept,
+                "{says} says it made a machine whose record was laid"
+            );
+        }
+        assert!(
+            !said_first(&laid).exists(),
+            "so a record laid at its making is never marked as said"
+        );
+        // Marked before the record stands, never after it (our
+        // council, F1): a first word whose mark can't be written is
+        // kept as nothing, so no record stands unmarked.
+        let unmarked = Machine::new("skiff");
+        fs::create_dir_all(said_first(&unmarked)).expect("a folder where the mark goes");
+        let refused = unmarked.places.made_by("osprey", true);
+        assert!(
+            matches!(&refused, Err(error) if error.to_string().contains("said-made-by")),
+            "a first word whose mark can't be written is kept as nothing, and the \
+             error names the mark: {refused:?}"
+        );
+        assert_eq!(
+            unmarked.places.maker().expect("read"),
+            None,
+            "so no record is put in place without its mark"
         );
     }
 

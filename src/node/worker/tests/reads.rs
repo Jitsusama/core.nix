@@ -18,6 +18,7 @@ use super::super::super::Shared;
 use super::{Client, own_uid, presence, whole_for_its_own_alone, worker_within};
 use crate::link::membership::{Membership as _, Realm};
 use crate::mesh;
+use crate::node::tests::{P4242, P4343};
 use crate::store::Store as _;
 use crate::store::memory::Memory;
 use crate::wire::Request;
@@ -27,7 +28,7 @@ use crate::wire::Request;
 /// below its program 4242, another lane's beside it, and one of tern's.
 /// Its node said it started 5e551011 in the fence `said` names, if any.
 pub(super) fn room(dir: &Path, said: Option<&str>) -> Shared<Memory> {
-    room_below(dir, said, Some(4242))
+    room_below(dir, said, Some(P4242))
 }
 
 /// Says, in `dir`'s stand-in for `/proc`, that this process started
@@ -85,7 +86,7 @@ pub(super) fn room_below(dir: &Path, said: Option<&str>, program: Option<u32>) -
 
 /// A client of `room`'s worker socket, served as the node serves each:
 /// the kernel names this process at its other end.
-pub(super) fn client_of(room: &Shared<Memory>) -> Client {
+pub(in crate::node) fn client_of(room: &Shared<Memory>) -> Client {
     client_with(room, &super::super::Holdings::default())
 }
 
@@ -669,7 +670,7 @@ async fn the_hold_that_reads_is_the_one_the_asking_process_runs_in() {
     let why = refused(&nowhere, json!("Sessions")).await;
     assert!(why.contains("runs in no hold"), "below no hold: {why}");
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let beside = room_below(dir.path(), Some("\"fence\""), Some(4343));
+    let beside = room_below(dir.path(), Some("\"fence\""), Some(P4343));
     let said = dir.path().join("held").join("b0b0d1ce.fenced");
     fs::write(&said, "\"strict\"").expect("its fence is said");
     fs::set_permissions(&said, fs::Permissions::from_mode(0o600))

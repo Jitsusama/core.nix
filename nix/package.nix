@@ -11,7 +11,8 @@
   openssh,
   util-linux,
   # Whether the tests run as it builds, as the gate's `mycelium` check, the
-  # static build and the dev shell ask, and a machine's package never does.
+  # static build's tests and the dev shell ask, and a machine's package,
+  # static or not, never does.
   # Not `tests`, which callPackage would fill with nixpkgs' own.
   gateTests ? false,
   # The time of the commit it is built from, in whole seconds, which a

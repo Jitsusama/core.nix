@@ -55,26 +55,28 @@ impl Lacks {
 
 /// What this node holds of the machines a sprout here may name: the
 /// one kept as having made this machine ([`Places::maker`]), each
-/// machine's record, and the machines a link here reaches now.
+/// machine's record, and the machines a link here reaches now; and
+/// what `asks`, as this node's log names it: a sprout.
 struct Known {
     maker: Option<String>,
     machines: Vec<Machine>,
     reached: Vec<String>,
+    asks: &'static str,
 }
 
 impl Known {
-    /// What `shared` holds now.
+    /// What `shared` holds now, for what `asks`.
     ///
     /// # Errors
     ///
     /// Where which machine made this one can't be read, so no room is
     /// told from it: the log says why, as it names this node's files.
-    fn of<S: Store>(shared: &Shared<S>) -> Result<Self, String> {
+    fn of<S: Store>(shared: &Shared<S>, asks: &'static str) -> Result<Self, String> {
         let maker = match shared.shares.as_deref().map(Places::maker) {
             Some(Ok(maker)) => maker,
             Some(Err(error)) => {
                 said!(
-                    "which machine made {} can't be read, so a sprout names no room \
+                    "which machine made {} can't be read, so {asks} names no room \
                      beside it: {error}",
                     shared.machine
                 );
@@ -90,6 +92,7 @@ impl Known {
             maker,
             machines: shared.store.machines(),
             reached: shared.asks.reached(),
+            asks,
         })
     }
 
@@ -131,7 +134,7 @@ impl Known {
         if declares.is_none_or(|said| said.trees.is_none()) {
             return Some(Lacks::told("its record declares no way to cut a tree"));
         }
-        if let Some(unproved) = Self::unproved(shared, record) {
+        if let Some(unproved) = self.unproved(shared, record) {
             return Some(unproved);
         }
         if !self.reached.iter().any(|one| one == room) {
@@ -161,7 +164,7 @@ impl Known {
     /// this node's, which sends a strict start declaring the agent
     /// fence from a hold no stricter and counts it here. A worker
     /// neither word tells of is named by no sprout.
-    fn unproved<S>(shared: &Shared<S>, record: &Machine) -> Option<Lacks> {
+    fn unproved<S>(&self, shared: &Shared<S>, record: &Machine) -> Option<Lacks> {
         let says = match record.attended {
             Attended::ByNone => return None,
             Attended::ByAPerson => "its node says a person works there",
@@ -191,8 +194,8 @@ impl Known {
                 ),
                 logged: Some(format!(
                     "what the machine that made {} said of those beside it can't be read, \
-                     so a sprout names {:?} as no room: {error}",
-                    shared.machine, record.name
+                     so {} names {:?} as no room: {error}",
+                    shared.machine, self.asks, record.name
                 )),
             }),
         }
@@ -235,7 +238,10 @@ impl Known {
 /// No fence said, as of a hold from before nodes said one or one
 /// whose word couldn't be written, and one this build can't read are
 /// no such word, as every other judge on this socket takes them.
-fn said_looser<S>(shared: &Shared<S>, hold: &str) -> Result<(), String> {
+pub(in crate::node::worker) fn said_looser<S>(
+    shared: &Shared<S>,
+    hold: &str,
+) -> Result<(), String> {
     if !shared.starts_apart {
         return Err(format!(
             "this node's sessions run as its own account, which may write what says \
@@ -294,6 +300,35 @@ pub(super) fn fenced_as<S: Store>(
     })
 }
 
+/// What `room` lacks to be a room beside this one that what `asks`
+/// here may name ([`Known::lacks`]), with the rooms it could be, or
+/// nothing where it is one. What only this node's log is told of why
+/// is said there.
+///
+/// # Errors
+///
+/// Where which machine made this one can't be read ([`Known::of`]).
+pub(in crate::node::worker) fn lacking<S: Store>(
+    shared: &Shared<S>,
+    room: &str,
+    asks: &'static str,
+) -> Result<Option<(String, String)>, String> {
+    let known = Known::of(shared, asks)?;
+    let Some(Lacks { told, logged }) = known.lacks(shared, room) else {
+        return Ok(None);
+    };
+    if let Some(logged) = logged {
+        said!("{logged}");
+    }
+    let beside = known.rooms(shared);
+    let could_be = if beside.is_empty() {
+        "no such room is in reach".to_owned()
+    } else {
+        format!("it could be {}", beside.join(", "))
+    };
+    Ok(Some((told, could_be)))
+}
+
 /// Where the sprout `asked` from `hold` begins: in the folder it names
 /// within that hold's tree here ([`super::folder_within`]); or, where it names
 /// a room beside this one ([`Known::lacks`]), in a tree that room cuts for
@@ -334,21 +369,7 @@ pub(super) fn begins<S: Store>(
     // Judged before the machine it names, so a hold that sprouts
     // nothing beside is told that, and nothing of the machines here.
     fenced_as(shared, hold, true)?;
-    let known = Known::of(shared)?;
-    if let Some(Lacks {
-        told: lacks,
-        logged,
-    }) = known.lacks(shared, room)
-    {
-        if let Some(logged) = logged {
-            said!("{logged}");
-        }
-        let beside = known.rooms(shared);
-        let could_be = if beside.is_empty() {
-            "no such room is in reach".to_owned()
-        } else {
-            format!("it could be {}", beside.join(", "))
-        };
+    if let Some((lacks, could_be)) = lacking(shared, room, "a sprout")? {
         return Err(format!(
             "{room:?} is no room beside {} that a sprout here may name, since {lacks}, so \
              {hold} sprouts nothing there: {could_be}",

@@ -3728,7 +3728,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Sprout(asked) => sprout(&socket, worker.as_deref(), asked),
         Action::Fork(asked) => fork(&socket, asked),
         Action::Places { output } => places(&socket, &output),
-        Action::Run(asked) => return run_there(&socket, asked),
+        Action::Run(asked) => return run_there(&socket, roomed, asked),
         Action::Lend {
             act: LendAct::Serve { listen, budget },
         } => lend_serve(&listen, socket, budget),
@@ -4350,6 +4350,8 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     // Each realm's node on the machine keeps the one book, its makes named.
     let book = mycelium::made::Book::at(state.join("made.jsonl")).of_realm(&realm);
     let told = folders_told(&mut here, &realm, &state);
+    // One value: the folder its membership reads is the one it says.
+    let holds = HeldOff(state.join(HELD_OFF));
     let flows = flows_given(node.flows_to, node.flows_from, &state)?;
     // Its name before its realm: the realm is what lets a link in, so a
     // link that finds it finds the name its node goes by. Opening the
@@ -4380,6 +4382,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         held: told.held,
         mesh: told.mesh,
         state: state.clone(),
+        holds: Some(holds.0.clone()),
         processes,
         carries: state.join("carries.jsonl"),
         runs: mycelium::run::Given::at(&state).knowing(place::trees()),
@@ -4428,7 +4431,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         // Each ends with the process, when the node does.
         keeps(declared, ways_given(node.way, node.ways, &state, &machine));
         let stop = mycelium::stop::lends_drained(given.lend.clone(), node.lends_drain_within);
-        let membership = Holding::new(membership, HeldOff(state.join(HELD_OFF)));
+        let membership = Holding::new(membership, holds);
         node::run(store, membership, discovery, given, bound, stop).await
     });
     // Once the node has stopped, its links ended and their sessions let go,
@@ -4799,6 +4802,7 @@ fn kept_by_node(
     let part = folders
         .into_iter()
         .chain(shared)
+        .chain(&keeps.holds)
         .find(|folder| !folder.is_absolute())
         .map(|folder| {
             format!(
@@ -4910,13 +4914,16 @@ const HELD_OFF: &str = "held-off";
 /// no longer where they are none, saying what stood and what stands.
 /// The hold is kept where this machine's node at `socket` says it
 /// keeps its own folder, unless `here` names one, since only a node's
-/// links read it.
+/// links read it; and where that node doesn't say it reads its holds
+/// there, a line said in error after it says so ([`unread_by`]), the
+/// word ending well all the same, since the hold is kept.
 fn hold_off(here: Here, socket: &Path, machine: &str, minutes: u32) -> io::Result<()> {
     let kept =
         kept_by_node(socket, (std::time::Duration::ZERO, HEALTH_WITHIN)).map_err(|error| {
             let why = format!("nothing is held off, as this machine's node wasn't asked: {error}");
             io::Error::new(error.kind(), why)
         })?;
+    let read = kept.as_ref().and_then(|keeps| keeps.holds.clone());
     let state = here
         .state
         .or_else(|| kept.map(|keeps| keeps.state))
@@ -4936,7 +4943,62 @@ fn hold_off(here: Here, socket: &Path, machine: &str, minutes: u32) -> io::Resul
             (None, until) => format!("{machine} is held off until {until}"),
         }
     };
-    writeln!(io::stdout().lock(), "{said}")
+    writeln!(io::stdout().lock(), "{said}")?;
+    match unread_by(read.as_deref(), &holds.0, minutes == 0) {
+        Some(unread) => writeln!(io::stderr().lock(), "{unread}"),
+        None => Ok(()),
+    }
+}
+
+/// What the word that holds a machine off says of a node that
+/// doesn't say it reads its holds in `kept`, where the word kept or
+/// lifted one. A node that says it reads them in `read`, another
+/// folder, leaves this one to an end told that folder, since each
+/// dialled end keeps its node's; one that says none may read them
+/// all the same, as a build from before it said so does, so the
+/// line says which node reads none and no more. Where the word
+/// `lifts`, only a hold the node reads elsewhere is said of.
+fn unread_by(read: Option<&Path>, kept: &Path, lifts: bool) -> Option<String> {
+    let (read, kept) = match read {
+        Some(read) if same_folder(read, kept) => return None,
+        Some(read) => (read.display(), kept.display()),
+        None if lifts => return None,
+        None => {
+            return Some(
+                "this machine's node doesn't say it reads holds, as one started by an older \
+                 build doesn't: if it is from before holds were read, the links it runs itself \
+                 stand and are admitted until it is started again"
+                    .to_owned(),
+            );
+        }
+    };
+    Some(if lifts {
+        format!(
+            "this machine's node reads its holds in {read}, not in {kept}: a hold kept there \
+             stands"
+        )
+    } else {
+        format!(
+            "this machine's node reads its holds in {read}, not in {kept} where this one is \
+             kept: no link reads it but an end told that folder"
+        )
+    })
+}
+
+/// Whether `one` and `other` name one folder, however each is
+/// spelled: as each resolves with every link followed, or, where it
+/// isn't made yet, as the folder it is in resolves so.
+fn same_folder(one: &Path, other: &Path) -> bool {
+    let resolved = |folder: &Path| {
+        std::fs::canonicalize(folder).ok().or_else(|| {
+            let within = std::fs::canonicalize(folder.parent()?).ok()?;
+            Some(within.join(folder.file_name()?))
+        })
+    };
+    match (resolved(one), resolved(other)) {
+        (Some(one), Some(other)) => one == other,
+        _ => std::path::absolute(one).is_ok_and(|one| other == one),
+    }
 }
 
 /// Raises this process's limit on open files as far as it goes, saying
@@ -5072,14 +5134,20 @@ const _: () = assert!(REALM_AWAITED.0.as_secs() < link::dial::HELLO_WITHIN.as_se
 /// waits as `awaited` says for its node ([`node_awaited`]), since a
 /// room's link can come in before its node has started, and a link
 /// refused before its hello is dialled again as one unheard, up to ten
-/// minutes apart.
+/// minutes apart. The end that opens it keeps a copy of each file it
+/// writes, so it marks that one has answered here, which turns the
+/// stricter close on for this machine ([`Folders::keeps_copies`]),
+/// waiting for another end that is marking it no longer than is left
+/// of `awaited`; one that can't mark it serves as it is, and the
+/// close stays off.
 fn open_dialled(
     here: Here,
     realm: String,
     awaited: (std::time::Duration, std::time::Duration),
 ) -> io::Result<(Folders, Realm, Places)> {
     let given = here.machine.clone();
-    open_as(here, realm, |state, realm| {
+    let began = std::time::Instant::now();
+    let opened = open_as(here, realm, |state, realm| {
         node_awaited(
             awaited,
             || place::joined_realm(state, realm),
@@ -5088,7 +5156,18 @@ fn open_dialled(
                 None => place::recorded_machine(state),
             },
         )
-    })
+    })?;
+    // Within what is left of the wait, which the dialler's wait on a
+    // hello was sized for: none of its own on top.
+    let left = awaited.0.saturating_sub(began.elapsed());
+    if let Err(error) = opened.0.keeps_copies(left) {
+        tell!(
+            "couldn't mark that an answering end of a build that keeps copies has \
+             answered here, so the stricter close stays off until an end can: \
+             {error}"
+        );
+    }
+    Ok(opened)
 }
 
 /// Waits `within` for this machine's node on a dialled link's behalf,
@@ -5649,9 +5728,15 @@ fn worker_socket_past_own(node: &Path, worker: Option<std::ffi::OsString>) -> Op
 
 /// Whether `action` is one that asks the worker socket this process
 /// was told, where it asks one: a read of the realm or of what cells
-/// sense, a machine's cells, or a sprout below its own hold.
+/// sense, a machine's cells, a sprout below its own hold, or a run on
+/// a room beside its own.
 fn asks_worker(action: &Action) -> bool {
-    read_roomed(action) || matches!(action, Action::Cells(_) | Action::Sprout(_))
+    let begins = match action {
+        Action::Sprout(_) => true,
+        Action::Run(asked) => seats_room(asked).is_some(),
+        _ => false,
+    };
+    read_roomed(action) || begins || matches!(action, Action::Cells(_))
 }
 
 /// Whether `action` is one asked of a worker socket where the process
@@ -6421,13 +6506,13 @@ fn sprout(socket: &Path, below: Option<&Path>, asked: Sprouting) -> io::Result<(
         return Err(io::Error::new(io::ErrorKind::InvalidInput, why));
     }
     let cwd = std::env::current_dir()?;
-    // A place's name goes to the node as said, since made whole it would
-    // name a folder here rather than the place.
-    let folder = match asked.folder {
-        Some(named) if sprout::place_named(&named, &cwd, &sprout::ThisDisk).is_some() => {
-            Some(named)
-        }
-        named => named.map(std::path::absolute).transpose()?,
+    let folder = match asked
+        .folder
+        .map(|named| folder_named(named, &cwd))
+        .transpose()?
+    {
+        Some(Err(twice)) => return refusing(&asked.output, twice),
+        named => named.and_then(Result::ok),
     };
     let sprouting = Sprout {
         words: asked.words,
@@ -6453,12 +6538,7 @@ fn sprout(socket: &Path, below: Option<&Path>, asked: Sprouting) -> io::Result<(
     };
     let judged = match sprout::starting(&sprouting, &cwd, &home, &here, &sprout::ThisDisk) {
         Ok(sprouted) => sprouted,
-        Err(refused) if asked.output.json() => {
-            return print_line(&Answer::Refused(refused));
-        }
-        Err(refused) => {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, refused.why));
-        }
+        Err(refused) => return refusing(&asked.output, refused),
     };
     let (folders, zone) = judged_folders(&judged, &sprouting, &home);
     let sprout::Sprouted {
@@ -6518,6 +6598,51 @@ fn sprout(socket: &Path, below: Option<&Path>, asked: Sprouting) -> io::Result<(
     } else {
         Ok(())
     }
+}
+
+/// Refuses a sprout judged on this machine's own disk, before its
+/// node is asked: printed as the node answers a refusal with `-o
+/// json`, the command's own error otherwise.
+fn refusing(output: &Output, refused: mycelium::flow::Refusal) -> io::Result<()> {
+    if output.json() {
+        return print_line(&Answer::Refused(refused));
+    }
+    Err(io::Error::new(io::ErrorKind::InvalidInput, refused.why))
+}
+
+/// The folder or place a sprout's `--in` names as `named`, said from
+/// `cwd`, or why it names neither. A place's name goes to the node as
+/// said, since made whole it would name a folder here rather than the
+/// place. A folder is made whole from `cwd`. One said from where the
+/// command stands that `cwd` ends in already, and that isn't on this
+/// machine so made, is refused before anything is asked: said from
+/// within a zone of a tree, a zone's path names that path again below
+/// it, and a room told to cut a tree with such a zone cuts none
+/// (KP0L6A 1997422e). Any other that isn't here is left to the node,
+/// which may know it on the machine the sprout goes to, and refuses
+/// it for a sprout judged here.
+fn folder_named(
+    named: PathBuf,
+    cwd: &Path,
+) -> io::Result<Result<PathBuf, mycelium::flow::Refusal>> {
+    if mycelium::sprout::place_named(&named, cwd, &mycelium::sprout::ThisDisk).is_some() {
+        return Ok(Ok(named));
+    }
+    let whole = std::path::absolute(&named)?;
+    let said = named.strip_prefix(".").unwrap_or(&named);
+    if named.is_relative() && cwd.ends_with(said) && !whole.is_dir() {
+        let why = format!(
+            "{} isn't a folder here: --in {} was said from {}, which ends in it already, \
+             so it names it again below; a zone of the tree the command stands in is \
+             named from that tree's top, or by standing in it with no --in",
+            whole.display(),
+            named.display(),
+            cwd.display()
+        );
+        let twice = mycelium::flow::Refusal::new(mycelium::flow::Code::NotHere, why);
+        return Ok(Err(twice));
+    }
+    Ok(Ok(whole))
 }
 
 /// The folders the sprout `judged` here, as `asked` from `home`, may begin
@@ -6866,8 +6991,17 @@ fn run_where_taken(
 
 /// Asks the node to run `command` where placement says `work` should go,
 /// writing what it writes as it comes, and ends as it ended, or as
-/// [`run_where_taken`] says where a machine turned it away.
-fn run_there(socket: &Path, asked: Running) -> io::Result<ExitCode> {
+/// [`run_where_taken`] says where a machine turned it away. A room's
+/// session can't open the node's own socket, so a run that is a
+/// seat's ([`seats_room`]) asks the worker socket its node told it
+/// for the realm it is held in, `below` ([`run_below`]); any other
+/// asks the node's own as ever.
+fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<ExitCode> {
+    if let Some(worker) = below
+        && let Some(room) = seats_room(&asked)
+    {
+        return run_below(worker, &room, &asked.command);
+    }
     let folder = said_within_home(asked.folder)?;
     let command = asked.command;
     let ask = |work: &Work| {
@@ -6909,42 +7043,108 @@ fn run_once(socket: &Path, run: &Run) -> io::Result<Went> {
         Ok(other) => return Err(io::Error::other(format!("the node answered {other:?}"))),
         Err(why) => return Ok(Went::Refused(why)),
     };
-    let ended = |code| {
-        Ok(Went::Ended {
-            machine: machine.clone(),
-            code,
-        })
-    };
+    loop {
+        if let Some(code) = run_said(client.next_ran()?)? {
+            return Ok(Went::Ended { machine, code });
+        }
+    }
+}
+
+/// The room `asked` names where it is a run a room's seat asks of the
+/// room beside its own: one that needs that machine and nothing else,
+/// would rather and tolerates nothing, may not wait, says no time it
+/// lasts and names no folder, which is all a node takes of a run on
+/// its worker socket.
+fn seats_room(asked: &Running) -> Option<String> {
+    let work = &asked.work;
+    let plain = work.prefers.is_empty()
+        && work.tolerates.is_empty()
+        && !work.may_wait
+        && work.lasts.is_none()
+        && asked.folder.is_none();
+    match work.needs.as_slice() {
+        [Need::Machine(room)] if plain => Some(room.clone()),
+        _ => None,
+    }
+}
+
+/// Asks the worker socket at `worker` to run `command` on `room`, as
+/// a room's session does of the room beside its own: the node names
+/// the quest itself, as it lists the session that asks. It writes
+/// what the run writes as it comes and ends as it ended, or with
+/// [`DIDNT_RUN`], saying why, where the node asked that room nothing,
+/// the room ran nothing, or the node hung up before the run ended.
+fn run_below(worker: &Path, room: &str, command: &[String]) -> io::Result<ExitCode> {
+    use std::io::BufRead as _;
+    let ask = serde_json::json!({"Run": {"on": room, "command": command}});
+    let mut stream = std::os::unix::net::UnixStream::connect(worker).map_err(|error| {
+        let why = format!("no node answers at {}: {error}", worker.display());
+        io::Error::new(error.kind(), why)
+    })?;
+    let mut line = ask.to_string();
+    line.push('\n');
+    stream.write_all(line.as_bytes())?;
+    let mut said = io::BufReader::new(&stream).lines();
+    let unread = |error: serde_json::Error| io::Error::new(io::ErrorKind::InvalidData, error);
+    let first = (said.next().transpose()?)
+        .ok_or_else(|| io::Error::other("the node hung up with no answer"))?;
+    match serde_json::from_str::<Reply>(&first).map_err(unread)? {
+        Ok(Response::Running { .. }) => {}
+        Ok(other) => return Err(io::Error::other(format!("the node answered {other:?}"))),
+        Err(why) if why.starts_with(NO_SUCH_ASK) => {
+            tell!(
+                "mycelium: the node here was started before it took a run through its \
+                 worker socket: restart it on this build ({why})"
+            );
+            return Ok(ExitCode::from(DIDNT_RUN));
+        }
+        Err(why) => {
+            tell!("mycelium: {why}");
+            return Ok(ExitCode::from(DIDNT_RUN));
+        }
+    }
+    loop {
+        let ran = (said.next().transpose()?)
+            .map(|line| serde_json::from_str::<Ran>(&line).map_err(unread))
+            .transpose()?;
+        if let Some(code) = run_said(ran)? {
+            return Ok(ExitCode::from(code));
+        }
+    }
+}
+
+/// Writes what a run said next, `ran`, as this command's own, and
+/// answers the code it ended with once it has: its own, or
+/// [`DIDNT_RUN`] where it failed, said with why, or where the node
+/// hung up before it ended, nothing being `ran`.
+fn run_said(ran: Option<Ran>) -> io::Result<Option<u8>> {
     let piece = |said: &str| {
         mycelium::run::bytes(said)
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
     };
-    loop {
-        match client.next_ran()? {
-            Some(Ran::Out(said)) => {
-                let mut out = io::stdout().lock();
-                out.write_all(&piece(&said)?)?;
-                out.flush()?;
-            }
-            // What the run says on its stderr nobody may read any more, as
-            // a caller's `2>/dev/full` or a gone pipe leaves it; the run goes
-            // on regardless, so its own exit code still reaches the caller.
-            Some(Ran::Err(said)) => {
-                let _ = io::stderr().lock().write_all(&piece(&said)?);
-            }
-            Some(Ran::Exited(code)) => {
-                return ended(u8::try_from(code).unwrap_or(DIDNT_RUN));
-            }
-            Some(Ran::Failed(why)) => {
-                tell!("mycelium: {why}");
-                return ended(DIDNT_RUN);
-            }
-            None => {
-                tell!("mycelium: the node hung up before the run ended");
-                return ended(DIDNT_RUN);
-            }
+    match ran {
+        Some(Ran::Out(said)) => {
+            let mut out = io::stdout().lock();
+            out.write_all(&piece(&said)?)?;
+            out.flush()?;
+        }
+        // What the run says on its stderr nobody may read any more, as
+        // a caller's `2>/dev/full` or a gone pipe leaves it; the run goes
+        // on regardless, so its own exit code still reaches the caller.
+        Some(Ran::Err(said)) => {
+            let _ = io::stderr().lock().write_all(&piece(&said)?);
+        }
+        Some(Ran::Exited(code)) => return Ok(Some(u8::try_from(code).unwrap_or(DIDNT_RUN))),
+        Some(Ran::Failed(why)) => {
+            tell!("mycelium: {why}");
+            return Ok(Some(DIDNT_RUN));
+        }
+        None => {
+            tell!("mycelium: the node hung up before the run ended");
+            return Ok(Some(DIDNT_RUN));
         }
     }
+    Ok(None)
 }
 
 /// Holds `command`, started in `folder` or this one, and joins it from
@@ -8140,6 +8340,102 @@ mod tests {
             "another realm is refused at once, since nothing would settle it"
         );
         assert_eq!(open("personal"), Err(ErrorKind::PermissionDenied));
+    }
+
+    // The end that answers a dial keeps a copy of each file it writes, so
+    // as it opens its store it marks that one of its build has answered
+    // on this machine, which turns the stricter close on there for every
+    // process of the node's account: without it no room would ever close
+    // at its strictest. What an end from before wrote until then is taken
+    // as it stood before the mark is laid.
+    #[test]
+    fn a_dialled_links_end_marks_that_its_build_keeps_copies() {
+        use std::os::unix::fs::PermissionsExt;
+        use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let state = dir.path();
+        mycelium::place::settle_realm(state, "work").expect("its node settled it");
+        let messages = state.join("mesh").join("messages");
+        std::fs::create_dir_all(&messages).expect("the folder");
+        let mode = std::fs::Permissions::from_mode;
+        std::fs::set_permissions(&messages, mode(0o770)).expect("shared");
+        let now = SystemTime::now().duration_since(UNIX_EPOCH);
+        let line = format!("{}-HERON001-1-m1", now.expect("a clock").as_millis());
+        let said = serde_json::json!({"id": line, "from": "HERON001",
+                                      "intent": "fyi", "text": "held"});
+        let file = messages.join(format!("{line}.json"));
+        std::fs::write(&file, said.to_string()).expect("an end from before wrote it");
+        std::fs::set_permissions(&file, mode(0o660)).expect("for its group to write");
+
+        let waits = (Duration::from_millis(9), Duration::from_millis(1));
+        let claims = state.join("claims");
+        assert!(!claims.join("ends.keep-copies").exists(), "no end yet");
+        super::open_dialled(dialled(state, Some("skiff")), "work".to_owned(), waits)
+            .expect("the realm is settled, so it joins");
+        assert!(
+            claims.join("ends.keep-copies").is_file(),
+            "the end marks that one of its build has answered here"
+        );
+        assert!(
+            claims
+                .join("messages-own")
+                .join(format!("{line}.json"))
+                .is_file(),
+            "having taken what stood as it stood"
+        );
+    }
+
+    // The end waits for another that is laying the mark within what is
+    // left of the wait it gave its node, and none of its own on top,
+    // which would pass what its dialler waits on a hello: with the lock
+    // held and its node settling the realm half-way, it waits out what
+    // is left and no more, and joins having laid no mark. An end that
+    // never waited would join as the realm settles, a second in, and
+    // one that gave the lock the whole wait again not before three,
+    // since a wait only overruns. The next end lays the mark once the
+    // lock is let go.
+    #[test]
+    fn a_dialled_links_end_waits_for_the_mark_within_what_its_node_left() {
+        use std::os::unix::fs::PermissionsExt;
+        use std::time::{Duration, Instant};
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let state = dir.path();
+        let claims = state.join("claims");
+        std::fs::create_dir_all(&claims).expect("the claims");
+        let own = std::fs::Permissions::from_mode(0o700);
+        std::fs::set_permissions(&claims, own).expect("its own");
+        let lock = claims.join("ends.keep-copies.lock");
+        let laying = std::fs::File::create(lock).expect("the lock");
+        laying.lock().expect("held as another end holds it");
+
+        let waits = (Duration::from_secs(2), Duration::from_millis(5));
+        let began = Instant::now();
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                // As a node that starts late: no change says a link waits.
+                std::thread::sleep(Duration::from_secs(1));
+                mycelium::place::settle_realm(state, "work").expect("its node settles it");
+            });
+            super::open_dialled(dialled(state, Some("skiff")), "work".to_owned(), waits)
+                .expect("the realm is settled in time, so it joins");
+        });
+        let waited = began.elapsed();
+        assert!(
+            waited >= Duration::from_secs(2),
+            "it waits for the lock for what its node left: {waited:?}"
+        );
+        assert!(
+            waited < Duration::from_millis(2900),
+            "and within the wait it gave its node: {waited:?}"
+        );
+        let mark = claims.join("ends.keep-copies");
+        assert!(!mark.exists(), "having laid no mark");
+        laying.unlock().expect("let go");
+        super::open_dialled(dialled(state, Some("skiff")), "work".to_owned(), waits)
+            .expect("the realm is settled, so it joins");
+        assert!(mark.is_file(), "the next end lays it");
     }
 
     // A link SSH starts is given no name, so it goes by the one its node

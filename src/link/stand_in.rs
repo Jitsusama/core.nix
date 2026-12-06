@@ -126,6 +126,48 @@ impl Asks {
     }
 }
 
+/// The runs a stand-in was asked, in order, each with where what it
+/// says goes.
+pub(crate) type Runs = Arc<Mutex<Vec<(crate::wire::Run, mpsc::Sender<crate::wire::Ran>)>>>;
+
+impl Asks {
+    /// Stands in for a link reaching `machine`, whose far end answers
+    /// each run asked of it as running there and says `pieces` of it,
+    /// and refuses anything else. What this answers holds each run it
+    /// was asked, in order, with where the rest of what it says goes:
+    /// a run whose pieces end none goes on until its test ends it or
+    /// its asker lets go. The link stands for as long as these asks
+    /// do.
+    pub(crate) fn running_as(&self, machine: &str, pieces: Vec<crate::wire::Ran>) -> Runs {
+        let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let (mut asked, reaching) = self.reach(machine, there);
+        let runs = Runs::default();
+        let (kept, machine) = (runs.clone(), machine.to_owned());
+        tokio::spawn(async move {
+            while let Some(Ask { asked, answer }) = asked.recv().await {
+                let Asked::Run(run, says) = asked else {
+                    let _ = answer.send(Err("only a run is answered here".to_owned()));
+                    continue;
+                };
+                // Kept before it is answered, so the asker never reads
+                // an answer to a run not kept yet.
+                kept.lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .push((run, says.clone()));
+                let running = Response::Running {
+                    machine: machine.clone(),
+                };
+                let _ = answer.send(Ok(running));
+                for piece in pieces.clone() {
+                    let _ = says.send(piece).await;
+                }
+            }
+            drop(reaching);
+        });
+        runs
+    }
+}
+
 /// The ends a stand-in was asked, in order: the hold each named and
 /// whom it was asked for.
 pub(crate) type Ends = Arc<Mutex<Vec<(String, crate::hold::end::Asker)>>>;

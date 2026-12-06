@@ -29,9 +29,18 @@ fn sprout(home: &Path, cwd: &Path, args: &[&str]) -> (bool, String) {
 }
 
 /// `mycelium sprout` run from `cwd` with `args`, its home `home` and its
-/// node's socket `socket`.
+/// node's socket `socket`: whether it went well, and what it said of it.
 fn sprout_asking(home: &Path, socket: &Path, cwd: &Path, args: &[&str]) -> (bool, String) {
-    let ran = Command::new(env!("CARGO_BIN_EXE_mycelium"))
+    let ran = sprout_ran(home, socket, cwd, args);
+    (
+        ran.status.success(),
+        String::from_utf8_lossy(&ran.stderr).into_owned(),
+    )
+}
+
+/// As [`sprout_asking`], with all it printed.
+fn sprout_ran(home: &Path, socket: &Path, cwd: &Path, args: &[&str]) -> std::process::Output {
+    Command::new(env!("CARGO_BIN_EXE_mycelium"))
         .args(["--realm", "work", "--socket"])
         .arg(socket)
         .arg("sprout")
@@ -48,11 +57,7 @@ fn sprout_asking(home: &Path, socket: &Path, cwd: &Path, args: &[&str]) -> (bool
         .env_remove("MYCELIUM_WORKER_SOCKET")
         .env_remove("AGENTS_RUNTIME_DIR")
         .output()
-        .expect("mycelium runs");
-    (
-        ran.status.success(),
-        String::from_utf8_lossy(&ran.stderr).into_owned(),
-    )
+        .expect("mycelium runs")
 }
 
 #[test]
@@ -658,6 +663,74 @@ fn a_sprout_beside_goes_under_a_name_said_where_it_fails() {
     assert!(
         !ran && said.contains("--once names a sprout a worker's session asks"),
         "the person's sprout takes no name: {said}"
+    );
+}
+
+// KP0L6A 1997422e, read on a proof room on 6 December 2026: a sprout
+// `--on` a room, said from within a zone of a tree with `--in` that
+// zone's path, as a seat names a zone, was told to work in the zone's
+// path twice over, and the room, asked to cut a tree with that, cut
+// none, so its lane ran in its sessions' home. The folder was made
+// whole from where the command stood, which ended in it already, so
+// it named it twice over, where no folder is. That is refused now
+// before the node is asked anything, as a folder that isn't here is
+// for a sprout judged here. A folder said from elsewhere that this
+// machine lacks is left to the machine the sprout goes to, as it was
+// (our council, F1).
+#[test]
+fn a_folder_said_from_where_it_stands_that_isnt_there_is_refused_and_nothing_asked() {
+    let (home, rows) = checkout_on_tern();
+    let zone = rows.join("areas/rows");
+    std::fs::create_dir_all(&zone).expect("a zone of the checkout");
+    let socket = home.path().join("now.sock");
+    let asked = node_answering(&socket, vec![started_in(&zone), started_in(&zone)]);
+    let named = ["--on", "wren", "--in", "areas/rows", "make", "tea"];
+
+    let (ran, said) = sprout_asking(home.path(), &socket, &zone, &named);
+
+    assert!(!ran, "said from the zone it names, it is refused: {said}");
+    // By its end alone: a temporary folder may lie behind a link.
+    let twice = "areas/rows/areas/rows isn't a folder here: --in areas/rows was said from";
+    assert!(
+        said.contains(twice),
+        "it says the folder it made of it: {said}"
+    );
+    // Printed as the node answers a refusal, where that is asked for.
+    let as_json = [&named[..], &["-o", "json"]].concat();
+    let printed = sprout_ran(home.path(), &socket, &zone, &as_json);
+    let printed = String::from_utf8_lossy(&printed.stdout).into_owned();
+    assert!(
+        printed.contains("\"Refused\"") && printed.contains("\"not_here\""),
+        "as JSON it is the refusal of a folder that isn't here: {printed}"
+    );
+    assert_eq!(
+        asked.lock().expect("the asks kept").len(),
+        0,
+        "and the node is asked nothing"
+    );
+
+    // A folder this machine lacks, said from where it isn't said twice
+    // over, is the other machine's to know.
+    let elsewhere = ["--on", "wren", "--in", "areas/cells", "make", "tea"];
+    let (ran, said) = sprout_asking(home.path(), &socket, &rows, &elsewhere);
+    assert!(
+        ran,
+        "one only the other machine may have is asked of it: {said}"
+    );
+    // Said from the tree's top it names the zone, and the node is asked.
+    let (ran, said) = sprout_asking(home.path(), &socket, &rows, &named);
+    assert!(ran, "said from the top, it starts: {said}");
+    let asks = asked.lock().expect("the asks kept");
+    assert_eq!(asks.len(), 2, "an ask each");
+    assert!(
+        asks[0].contains("areas/cells"),
+        "of the folder this machine lacks: {}",
+        asks[0]
+    );
+    assert!(
+        asks[1].contains("areas/rows") && !asks[1].contains("areas/rows/areas/rows"),
+        "of the zone once: {}",
+        asks[1]
     );
 }
 

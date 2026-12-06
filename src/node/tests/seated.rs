@@ -1,0 +1,291 @@
+//! A run a room's seat asks to its end on the room beside it, over a
+//! link whose two ends are both real: asked of its own node's worker
+//! socket, carried by the end of the link the other room dialled, let
+//! by that room's own end, and said back whole.
+
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+
+use super::super::worker::tests::reads::client_of;
+use super::super::worker::tests::{Client as Seat, presence, worker_within};
+use super::*;
+
+/// The quest skiff's seat works on, as its presence says.
+const QUEST: &str = "QEST-20261106-KP0L6A";
+
+/// How many bytes tern's node says of each run it is handed: far more
+/// than the link's window and every channel's backlog hold.
+const FLOOD: usize = 4 * 1024 * 1024;
+
+/// The bytes of one piece of that.
+const PIECE: usize = 1 << 16;
+
+/// Declares, beside `socket`, a room as its image does: paid for,
+/// cutting a tree for a start's zone, with an agent fence beside the
+/// strict one that opens no forge and no secret.
+fn declares_a_room(socket: &Path) {
+    declares_runs(socket, true);
+    let declared = socket.with_file_name("declared.json");
+    declares_agent_fence(&declared, |_| {});
+    let mut said = crate::declared::read(&declared).expect("it declares");
+    said.costs_money = true;
+    said.trees = Some(crate::declared::Trees {
+        cut: socket.with_file_name("cut"),
+    });
+    fs::write(&declared, serde_json::to_vec(&said).expect("it is JSON"))
+        .expect("what it declares is written");
+}
+
+/// Where the room at `socket` keeps what it shares, kestrel kept as
+/// the machine that made it, which said `beside` was given [`QUEST`].
+fn shares_of_a_room(socket: &Path, beside: &str) -> Places {
+    let folder = socket.with_file_name("places");
+    let state = folder.join("state");
+    let mark = state.join("siblings").join(beside).join(QUEST);
+    fs::create_dir_all(&mark).expect("the mark's folder");
+    fs::write(mark.join("given"), "").expect("the mark");
+    fs::write(state.join("made-by"), "kestrel").expect("who made the room");
+    Places {
+        quests: folder.join("quests"),
+        scratch: folder.join("scratch"),
+        home: folder.join("home"),
+        state,
+    }
+}
+
+/// Tern's node at `socket`, standing in: each run it is handed it
+/// answers as running there, says [`FLOOD`] bytes of and ends with 7,
+/// and anything else it refuses. What this answers yields each run it
+/// was handed.
+fn tern_runs(socket: &Path) -> mpsc::UnboundedReceiver<Run> {
+    let listener = UnixListener::bind(socket).expect("tern's node listens");
+    let (hand, handed) = mpsc::unbounded_channel();
+    tokio::spawn(async move {
+        while let Ok((stream, _)) = listener.accept().await {
+            let hand = hand.clone();
+            tokio::spawn(async move {
+                let (reading, mut writing) = stream.into_split();
+                let mut lines = BufReader::new(reading).lines();
+                let Ok(Some(line)) = lines.next_line().await else {
+                    return;
+                };
+                let Ok(Request::Run(run)) = serde_json::from_str(&line) else {
+                    let refused: Reply = Err("it starts nothing".to_owned());
+                    let _ = write(&mut writing, &refused).await;
+                    return;
+                };
+                let _ = hand.send(run);
+                let running: Reply = Ok(Response::Running {
+                    machine: "tern".to_owned(),
+                });
+                let piece = Ran::Out(STANDARD.encode(vec![b'x'; PIECE]));
+                if write(&mut writing, &running).await.is_err() {
+                    return;
+                }
+                for _ in 0..FLOOD / PIECE {
+                    if write(&mut writing, &piece).await.is_err() {
+                        return;
+                    }
+                }
+                let _ = write(&mut writing, &Ran::Exited(7)).await;
+            });
+        }
+    });
+    handed
+}
+
+/// Joins skiff and tern by one link, both its ends real. Skiff's is
+/// the end of a link tern dialled, which tern's key proved and which
+/// carries what skiff's node, at `skiff`, asks of tern. Tern's is as
+/// its node's own dial of a line of its SSH file makes it: it hands
+/// what it lets to the node at `tern`, and keeps in `shares` what the
+/// machine that made tern said.
+fn linked(skiff: (&Memory, &Path, &Path), tern: &Path, shares: Places) {
+    let (near, far) = tokio::io::duplex(1 << 16);
+    let starting = |node: &Path, held: &Path, asking| Starting {
+        sources: Some(facts::Sources::declaring(
+            node.with_file_name("declared.json"),
+        )),
+        node: node.to_owned(),
+        held: held.to_owned(),
+        asking,
+        parked: inboxes(node).with_file_name("parked"),
+        steers: inboxes(node),
+        health: None,
+        measure: None,
+        lender: None,
+        gates: None,
+        relays: false,
+    };
+    let member = |machine: &str| Realm {
+        name: "work".to_owned(),
+        machine: machine.to_owned(),
+    };
+    let (store, node, held) = skiff;
+    let (store, dialled) = (store.clone(), starting(node, held, Some(Asking::Dialled)));
+    let keyed = Proven {
+        by: member("skiff"),
+        far: "tern".to_owned(),
+    };
+    tokio::spawn(async move {
+        // The test judges the link by what crosses it.
+        let _ = link::run(store, &keyed, piped(near), None, Some(dialled)).await;
+    });
+    let (dialling, realm) = (
+        starting(tern, &tern.with_file_name("held"), None),
+        member("tern"),
+    );
+    tokio::spawn(async move {
+        let line = Connection {
+            named: Some(Arc::default()),
+            ..piped(far)
+        };
+        let _ = link::run(
+            Memory::default(),
+            &realm,
+            line,
+            Some(shares),
+            Some(dialling),
+        )
+        .await;
+    });
+}
+
+/// Skiff as a room's node judges and answers, its record of runs and
+/// what it declares beside `socket`: its sessions run as an account
+/// of their own, it keeps kestrel as the machine that made it, and
+/// the one session in the hold this process runs below, which it
+/// started in the agent fence, says it works on [`QUEST`]. Its own
+/// socket takes each client there as a node's does.
+fn skiff_seated(dir: &Path, socket: &Path, store: &Memory) -> Shared<Memory> {
+    let places = shares_of_a_room(socket, "tern");
+    let given = Given {
+        state: places.state.clone(),
+        sharing: Some(places),
+        declared: socket.with_file_name("declared.json"),
+        runs: runs_of(socket),
+        ..worker_within(dir, Some(P4242))
+    };
+    // As a node makes it, whatever this run's mask leaves a new folder.
+    fs::set_permissions(&given.held, fs::Permissions::from_mode(0o700))
+        .expect("the folder of holds is the node's alone");
+    let mut seat = presence("01b2", "7WRKR1");
+    // Its owner is the program hold `5e551011` keeps.
+    seat["owner"] = json!({"pid": P4242});
+    store.start_here("01b2", seat, true);
+    let membership = Realm {
+        name: "work".to_owned(),
+        machine: "skiff".to_owned(),
+    };
+    let (to_dial, _) = mpsc::unbounded_channel();
+    let hello = (membership.hello(), socket.to_owned());
+    let (mut room, _) = Shared::of(store.clone(), hello, given, to_dial);
+    room.starts_apart = true;
+    hold::say_fenced(&room.held, "5e551011", crate::declared::Kind::Fence).expect("said fenced");
+    room.read_sessions();
+    let listener = UnixListener::bind(socket).expect("skiff's node listens");
+    let node = room.clone();
+    tokio::spawn(async move {
+        while let Ok((stream, _)) = listener.accept().await {
+            tokio::spawn(serve(stream, node.clone()));
+        }
+    });
+    room
+}
+
+/// What skiff's seat is answered the run of `command` on tern, asked
+/// of `room`'s worker socket again until its node takes it, since
+/// nothing tells a test when a link carries what a node asks: how
+/// many bytes the run said on its output, and how it ended.
+fn seat_runs(room: &Shared<Memory>, command: &[&str]) -> (usize, Value) {
+    let began = std::time::Instant::now();
+    let mut seat: Seat = loop {
+        let mut seat = client_of(room);
+        let said = seat.ask(&json!({"Run": {"on": "tern", "command": command}}));
+        if said == json!({"Ok": {"Running": {"machine": "tern"}}}) {
+            break seat;
+        }
+        assert!(
+            began.elapsed() < PATIENCE,
+            "skiff's node never took the run: {said}"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    let mut out = 0;
+    loop {
+        let said = seat.next();
+        match said["Out"].as_str() {
+            Some(piece) => out += run::bytes(piece).expect("base64").len(),
+            None => return (out, said),
+        }
+    }
+}
+
+// Joel, 5 December 2026 (b4b38cff): "a mycelial network that is self
+// supporting and growing". Each of two rooms could run a command for
+// the other (#1168, #1222) and no seat could ask one, so the run was
+// live for no cell it is for (KP0L6A 13322842). A seat asks its own
+// node's worker socket, and the run goes to its end on the room
+// beside: here from the room that was dialled, the half that a run
+// could not cross from until #1222, with a flood coming back.
+#[tokio::test]
+async fn a_rooms_seat_runs_a_command_to_its_end_on_the_room_that_dialled_its_own() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = dir.path().join("skiff").join("work.sock");
+    let tern = dir.path().join("tern").join("work.sock");
+    declares_a_room(&skiff);
+    declares_a_room(&tern);
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &skiff, &store);
+    let mut handed = tern_runs(&tern);
+    linked(
+        (&store, &skiff, &room.held),
+        &tern,
+        shares_of_a_room(&tern, "skiff"),
+    );
+    let before = crate::lines::said().len();
+    let seated = room.clone();
+    let ran = tokio::task::spawn_blocking(move || seat_runs(&seated, &["flood", "4 MiB"]));
+    let (out, ended) = tokio::time::timeout(PATIENCE, ran)
+        .await
+        .expect("the run ends in time")
+        .expect("the seat asks");
+    assert_eq!(out, FLOOD, "all the run said comes back to the seat");
+    assert_eq!(ended, json!({"Exited": 7}), "and its exit code is its own");
+    let run = handed.try_recv().expect("tern's node is handed the run");
+    assert_eq!(run.command, ["flood", "4 MiB"], "as the seat asked it");
+    assert_eq!(
+        (
+            run.from.as_deref(),
+            run.quest.as_deref(),
+            run.by,
+            run.proven
+        ),
+        (
+            Some("skiff"),
+            Some(QUEST),
+            Some(By::Agent(crate::declared::Kind::Strict)),
+            true
+        ),
+        "from skiff, for its seat's quest, strictly fenced, as a run tern's end let: {run:?}"
+    );
+    assert!(handed.try_recv().is_err(), "and no other");
+    let kept = fs::read_to_string(runs_of(&skiff).journal).expect("skiff's record of runs");
+    let begun = (kept.lines())
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .find(|line| line["on"] == json!("tern"))
+        .expect("skiff's node keeps the run it asked of tern");
+    assert_eq!(
+        (&begun["sessions"], &begun["quest"]),
+        (&json!(["01b2"]), &json!(QUEST)),
+        "as its seat's, for the quest its presence names: {begun}"
+    );
+    let let_in = format!(
+        "run: let skiff, a sibling room, run for {QUEST}, which the machine that made tern \
+         said it was given"
+    );
+    assert!(
+        (crate::lines::said()[before..].iter()).any(|line| line.contains(&let_in)),
+        "tern's end says it let the run, for which room and quest"
+    );
+}

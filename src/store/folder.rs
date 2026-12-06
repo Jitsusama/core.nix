@@ -338,7 +338,9 @@ impl Folder {
     /// no other write shares, made new so nothing there is written
     /// through, then renamed into place over whatever had the name.
     /// Where the folder is closed its copy is written with it
-    /// ([`Self::write_copied`]).
+    /// ([`Self::write_copied`]), and the file here is one its account
+    /// alone may write in place, so an end that reads it, keeping no
+    /// copies, reads what was written for as long as it has the name.
     pub fn write_whole(&self, name: &str, bytes: &[u8]) -> io::Result<()> {
         if let Some(own) = self.copied() {
             return self.write_copied(own, name, bytes);
@@ -360,7 +362,12 @@ impl Folder {
             &self.0,
             staged.as_str(),
             OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-            Mode::from_raw_mode(0o666),
+            // In a closed folder no account but this one may write the
+            // file in place, whatever this process's mask, which may
+            // still narrow who reads it: a file of this account's that
+            // another may write vouches for nothing there
+            // ([`Self::vouched`]).
+            Mode::from_raw_mode(if self.closed() { 0o644 } else { 0o666 }),
         )
         .map_err(io::Error::from)
         .and_then(|file| fs::File::from(file).write_all(bytes));

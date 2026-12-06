@@ -658,10 +658,10 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
 
     /// Judges each of `lines` by `presences` and the names standing
     /// here among them, and tells the sender of one that reached
-    /// nobody: no link sent it on, it is none that stays on this
-    /// machine, and none it names is answered to here, holds it
-    /// already or lies past a link this node doesn't run ([`why`],
-    /// [`past_its_worker`]).
+    /// nobody: no link sent it on, nor its worker's own as that
+    /// worker said, it is none that stays on this machine, and none
+    /// it names is answered to here, holds it already or lies past
+    /// a link this node doesn't run ([`why`], [`past_its_worker`]).
     /// A sender's lines are told together, in the order given. One
     /// whose far ends the store can't say is passed over, and so
     /// said; one passed over as past its worker is counted for the

@@ -29,7 +29,9 @@ use crate::wire::Maker;
 /// file answered, beside the book of its starts. A session is present
 /// in the hold each test has tern, wren and kestrel begin a lane in
 /// ([`lane_present`]), so a sprout there is answered at once.
-pub(super) fn skiff_beside_rooms(dir: &Path) -> (Shared<Memory>, PathBuf, PathBuf) {
+pub(in crate::node::worker) fn skiff_beside_rooms(
+    dir: &Path,
+) -> (Shared<Memory>, PathBuf, PathBuf) {
     let socket = dir.join("mycelium").join("work.sock");
     let (node_given, given) = sprouting(dir, &socket, None);
     // Each room declares an agent fence beside the strict one, as a
@@ -38,7 +40,7 @@ pub(super) fn skiff_beside_rooms(dir: &Path) -> (Shared<Memory>, PathBuf, PathBu
     let store = Memory::default();
     let mut own = presence("01a1", "4UHC5Q");
     // Its owner is the program hold `5e551011` keeps.
-    own["owner"] = json!({"pid": 4242});
+    own["owner"] = json!({"pid": P4242});
     store.start_here("01a1", own, true);
     let fences = crate::declared::read(&node_given.declared)
         .expect("skiff declares")
@@ -144,7 +146,7 @@ fn a_room(dir: &Path, name: &str) -> (Shared<Memory>, PathBuf, PathBuf) {
     node_given.processes = Processes::Folder(procs).unattended();
     let store = Memory::default();
     let mut own = presence("01a1", "4UHC5Q");
-    own["owner"] = json!({"pid": 4242});
+    own["owner"] = json!({"pid": P4242});
     store.start_here("01a1", own, true);
     let membership = Realm {
         name: "work".to_owned(),
@@ -645,7 +647,7 @@ async fn a_sprout_beside_under_a_name_another_cell_said_begins_its_own_lane() {
     sprouts(&room, asked()).await.expect("4UHC5Q's sprouts");
     // Another cell answers in that hold now.
     let mut other = presence("01a1", "OTHER1");
-    other["owner"] = json!({"pid": 4242});
+    other["owner"] = json!({"pid": P4242});
     room.store.start_here("01a1", other, true);
     room.read_sessions();
     sprouts(&room, asked()).await.expect("OTHER1's sprouts");

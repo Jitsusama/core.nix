@@ -103,6 +103,9 @@ reader.
 - `murmurs.rs`: ten thousand cells' murmurs read within 30 MB, in time
   that grows with the cells, and read again after one more in a small
   share of it, the memory counted as `networks.rs` counts it
+- `masked.rs`: a message and a presence the node writes where other
+  accounts may write, each its account's alone to write in place under
+  no mask at all, alone in its process since a mask is a process's
 - `named.rs`: a node given `--machine` recording the name, before its
   realm and only in a realm it joins, and a command with none going by
   it rather than the system's
@@ -155,8 +158,10 @@ reader.
 - `roomed.rs`: a session with no node socket, as on a room, reading
   the realm's sessions, machines, balance and placement through the
   worker socket its node named to it; its cells of this machine alone
-  where that socket refuses it the realm's; and another realm than the
-  one it was told never asked of that socket
+  where that socket refuses it the realm's; another realm than the
+  one it was told never asked of that socket; and a run it asks of a
+  room beside its own, asked of that socket where it names the room
+  and nothing else, ending 255 with why where it never ran
 - `ties.rs`: the node's tie records made for a hundred, a thousand and
   ten thousand cells, five power-law ties a cell, within 30 MB, the
   memory a cell growing within a ceiling of three times from a

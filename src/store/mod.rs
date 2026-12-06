@@ -411,12 +411,16 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// milliseconds since the epoch.
     fn message_ids(&self, since: i64) -> Vec<String>;
 
-    /// The message `id` as its sender wrote it.
+    /// The message `id` as it was put: as its sender wrote it, less a
+    /// `session` of its own.
     fn message(&self, id: &str) -> Option<Value>;
 
     /// Keeps the message `id`, unless it is already held; answers whether
     /// it was kept now, so what follows only a message's first arrival
-    /// (a wake) never follows it again.
+    /// (a wake) never follows it again. A `session` the message says of
+    /// itself is left out, in every store: a presence and a holding say
+    /// one and no message does, which is how a file is known for one
+    /// where its folder says nothing of who wrote it.
     fn put_message(&self, id: &str, body: &Value) -> io::Result<bool>;
 
     /// Tidies the messages held as files, as of `now` in milliseconds
@@ -548,6 +552,9 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// Notes that the far end of this node's link with `machine` has
     /// the message `id`: `sent` there by that link, or held there
     /// already, as one that came from there or that it listed is.
+    /// A machine no link of this node's reaches is noted as sent to
+    /// as well, where a worker whose line it is named it as one the
+    /// line goes on to by a link of the worker's own.
     /// Kept in memory, and only of a message sent lately, by this
     /// store as it was opened and each copy of it ([`far`]), so a
     /// link another process runs notes nothing its node can read.

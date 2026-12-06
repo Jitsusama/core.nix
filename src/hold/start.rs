@@ -146,7 +146,11 @@ impl Scope {
         // systemd-run expands `${...}` in the command it runs unless told
         // not to, which empties a shell's own `${4#~/}` before the shell
         // sees it: a carried session started in the home folder rather
-        // than its own (14 November).
+        // than its own (14 November). A scope given no policy is stopped
+        // whole when the kernel kills one process in it for memory, so
+        // one tool that ran out took its session with it; told to
+        // continue, the holder and its program outlive that kill and
+        // the tool ends by its signal (6 December).
         scoped
             .args([
                 "--user",
@@ -154,6 +158,7 @@ impl Scope {
                 "--collect",
                 "--quiet",
                 "--expand-environment=no",
+                "--property=OOMPolicy=continue",
                 slice,
             ])
             .arg(format!("--unit=mycelium-pi-{id}"))
@@ -748,6 +753,7 @@ mod tests {
                 "--collect",
                 "--quiet",
                 "--expand-environment=no",
+                "--property=OOMPolicy=continue",
                 slice,
             ]
             .into_iter()
@@ -770,6 +776,37 @@ mod tests {
             scoped("--slice=agents.slice"),
             "a terminal's goes among the agents too, never the person's programs' slice"
         );
+    }
+
+    // 6 December 2026, 13:37Z, on a room: the kernel killed one
+    // evaluator of 11.8 GB inside a session's scope and the whole
+    // session ended with it, as three had on that room before. A scope
+    // laid with no policy takes the service manager's, which stops the
+    // unit, its holder and program with it, when the kernel kills any
+    // process in it for memory. Said to continue, the scope outlives
+    // the kill: the tool that ran out ends by its signal, and the
+    // session goes on. This reads the words alone, since the gate's
+    // sandbox has no service manager to hand them to: what one does
+    // with them was checked by hand on a room, as the pull that
+    // brought this says.
+    #[test]
+    fn a_scoped_holders_scope_is_told_to_go_on_past_a_memory_kill() {
+        for scope in [Scope::Apart, Scope::Beside] {
+            let command = scope.command(Path::new("/bin/mycelium"), "f00d");
+            let words: Vec<_> = command
+                .get_args()
+                .map(|word| word.to_string_lossy())
+                .collect();
+            let program = words.iter().position(|word| word == "--");
+            let policy = words
+                .iter()
+                .position(|word| word == "--property=OOMPolicy=continue");
+            assert!(
+                policy.is_some() && policy < program,
+                "{scope:?}: its scope is stopped whole when one process in it is killed \
+                 for memory unless it says to continue: {words:?}"
+            );
+        }
     }
 
     #[test]
@@ -1387,9 +1424,10 @@ mod tests {
             fs::create_dir_all(folder).expect("a folder of tools");
             let tool = folder.join("tide-gauge");
             let script = format!("#!{}\nexit {ended}\n", the_shell().display());
-            fs::write(&tool, script).expect("a tool");
-            fs::set_permissions(&tool, std::os::unix::fs::PermissionsExt::from_mode(0o755))
-                .expect("a tool that runs");
+            // Written by a child, so no test thread that forks hands on
+            // a descriptor open for writing it and has the run of it
+            // refused as a text file busy.
+            crate::stand_in::program(&tool, &script);
         };
         let tool = |folder: &Path| tool_ending(folder, 0);
         let tools = home.join(".local/bin");
@@ -1483,9 +1521,10 @@ mod tests {
         let answering = |name: &str, answer: &str| {
             let judge = home.join(name);
             let script = format!("#!{}\nprintf '{answer}'\n", the_shell().display());
-            fs::write(&judge, script).expect("a judge");
-            fs::set_permissions(&judge, std::os::unix::fs::PermissionsExt::from_mode(0o755))
-                .expect("a judge that runs");
+            // Written by a child, as the tool above is: a judge refused
+            // as busy reads as one that didn't judge, and would pass
+            // here without its answer having been read.
+            crate::stand_in::program(&judge, &script);
             judge
         };
         for judge in [
