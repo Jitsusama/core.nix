@@ -1,0 +1,286 @@
+//! A change that merges beside a run, case by case, each judged in a
+//! repository of its own.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use super::super::tests::{based, git_in, root};
+use super::super::{Rider, board, folder};
+use super::*;
+use crate::state::short;
+
+/// Commit `writes`, each file with its words, and the removal of each
+/// of `removes`, in `repo` on `from`, giving the commit.
+fn commit(repo: &Path, from: &str, writes: &[(&str, &str)], removes: &[&str]) -> String {
+    git_in(repo, &["checkout", "--quiet", "--detach", from]).unwrap();
+    for (file, words) in writes {
+        let file = repo.join(file);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, words).unwrap();
+    }
+    for file in removes {
+        fs::remove_file(repo.join(file)).unwrap();
+    }
+    git_in(repo, &["add", "--all"]).unwrap();
+    git_in(repo, &["commit", "--quiet", "-m", "a change"]).unwrap();
+    git_in(repo, &["rev-parse", "HEAD"]).unwrap()
+}
+
+/// A repository of the case `name`, and its main.
+fn repository(name: &str) -> (PathBuf, String) {
+    let repo = root(name);
+    let main = based(&repo);
+    (repo, main)
+}
+
+/// Put a rider at `head` on the train under `root`.
+fn aboard(root: &Path, head: &str) {
+    let rider = Rider {
+        head: head.to_owned(),
+        branch: format!("jitsusama/{head}"),
+        at: 1,
+        shares: false,
+        tell: None,
+    };
+    board(root, &rider).unwrap();
+}
+
+// The train lands a candidate cut again on a main that moved, with no
+// run again, where what moved stands apart from its riders' changes.
+// A head that changes no file a rider changes is such a move, and one
+// that changes a rider's file isn't: the run would be the train's to
+// make again.
+#[test]
+fn a_head_sharing_no_file_with_a_rider_is_apart_and_one_sharing_a_file_isnt() {
+    let (repo, main) = repository("beside-files");
+    let rider = commit(&repo, &main, &[("rider.txt", "the rider's\n")], &[]);
+    let own = commit(&repo, &main, &[("own.txt", "its own\n")], &[]);
+    let same = commit(&repo, &main, &[("rider.txt", "another's\n")], &[]);
+    let riders = [rider.clone()];
+    assert_eq!(
+        apart(&repo, &main, &own, &riders),
+        Ok(()),
+        "a head that shares no file with the one rider wasn't judged apart from it"
+    );
+    let shared = apart(&repo, &main, &same, &riders)
+        .err()
+        .unwrap_or_default();
+    assert!(
+        shared.contains("rider.txt") && shared.contains(short(&rider)),
+        "a head changing a rider's file was judged apart, or the file and rider weren't \
+         named: {shared:?}"
+    );
+    assert_eq!(
+        apart(&repo, &main, &own, &[]),
+        Ok(()),
+        "a head beside no rider wasn't apart from them all"
+    );
+}
+
+// The landing judges a move in a crate a rider's crate reads, or is
+// read by, as the rider's own: no run saw the two together. So does
+// this, for a head whose files no rider touches.
+#[test]
+fn a_head_in_a_crate_beside_a_riders_isnt_apart() {
+    let (repo, based) = repository("beside-crates");
+    let crates = [
+        ("a/Cargo.toml", "[package]\nname = \"a\"\n"),
+        (
+            "b/Cargo.toml",
+            "[package]\nname = \"b\"\n\n[dependencies]\na = { path = \"../a\" }\n",
+        ),
+        ("c/Cargo.toml", "[package]\nname = \"c\"\n"),
+    ];
+    let main = commit(&repo, &based, &crates, &[]);
+    let rider = commit(&repo, &main, &[("a/src/lib.rs", "pub fn a() {}\n")], &[]);
+    let reads = commit(&repo, &main, &[("b/src/lib.rs", "pub fn b() {}\n")], &[]);
+    let alone = commit(&repo, &main, &[("c/src/lib.rs", "pub fn c() {}\n")], &[]);
+    let riders = [rider];
+    let shared = apart(&repo, &main, &reads, &riders)
+        .err()
+        .unwrap_or_default();
+    assert!(
+        shared.contains("b/src/lib.rs"),
+        "a head in a crate that reads a rider's was judged apart, or its file wasn't \
+         named: {shared:?}"
+    );
+    assert_eq!(
+        apart(&repo, &main, &alone, &riders),
+        Ok(()),
+        "a head in a crate no rider's crate reads wasn't judged apart"
+    );
+}
+
+// A file one side changed that names a path the other took away is
+// shared, as it is where main moved beside a change: and a list of
+// quarantined tests one side changed, where the other changed what
+// judges it.
+#[test]
+fn a_head_naming_a_path_a_rider_took_away_or_judged_by_what_one_changed_isnt_apart() {
+    let (repo, based) = repository("beside-named");
+    let (list, judge) = (
+        "tools/merge-net/quarantine/vm-a.json",
+        "tools/merge-net/checks.nix",
+    );
+    let files = [
+        ("old.sh", "echo\n"),
+        ("run.txt", "nothing\n"),
+        (list, "{}\n"),
+        (judge, "{ }\n"),
+    ];
+    let main = commit(&repo, &based, &files, &[]);
+    let took_away = commit(&repo, &main, &[], &["old.sh"]);
+    let names = commit(&repo, &main, &[("run.txt", "./old.sh\n")], &[]);
+    let shared = apart(&repo, &main, &names, &[took_away])
+        .err()
+        .unwrap_or_default();
+    assert!(
+        shared.contains("run.txt"),
+        "a head naming a path a rider took away was judged apart, or its file wasn't \
+         named: {shared:?}"
+    );
+    let judges = commit(&repo, &main, &[(judge, "{ a = 1; }\n")], &[]);
+    let listed = commit(&repo, &main, &[(list, "{\"a\": 1}\n")], &[]);
+    let shared = apart(&repo, &main, &listed, &[judges])
+        .err()
+        .unwrap_or_default();
+    assert!(
+        shared.contains(list),
+        "a head changing the quarantine list beside a rider changing what judges it was \
+         judged apart, or the list wasn't named: {shared:?}"
+    );
+}
+
+// A rider boards from another checkout, so the asker's may not hold
+// its head. It is fetched from the remote, and one that can't be had
+// can't be judged: the change then does as it did before, and is
+// told which rider.
+#[test]
+fn a_rider_the_checkout_lacks_is_fetched_and_one_that_cant_be_isnt_judged_apart() {
+    let (remote, main) = repository("beside-remote");
+    let asker = root("beside-asker");
+    let (from, to) = (remote.display().to_string(), asker.display().to_string());
+    git_in(&remote, &["clone", "--quiet", &from, &to]).unwrap();
+    let rider = commit(&remote, &main, &[("rider.txt", "the rider's\n")], &[]);
+    git_in(&remote, &["branch", "rider", &rider]).unwrap();
+    let own = commit(&asker, &main, &[("own.txt", "its own\n")], &[]);
+    assert_eq!(
+        apart(&asker, &main, &own, &[rider.clone()]),
+        Ok(()),
+        "a rider the remote holds wasn't fetched and judged"
+    );
+    assert!(
+        git_in(&asker, &["cat-file", "-e", &rider]).is_ok(),
+        "a rider judged apart was never in the checkout that judged it"
+    );
+    let nowhere = "0123456789abcdef0123456789abcdef01234567".to_owned();
+    let unjudged = apart(&asker, &main, &own, &[nowhere.clone()])
+        .err()
+        .unwrap_or_default();
+    assert!(
+        unjudged.contains(short(&nowhere)) && unjudged.contains("couldn't be fetched"),
+        "a rider no checkout could have was judged apart, or wasn't named: {unjudged:?}"
+    );
+}
+
+// A change merges beside a run only: one the train marked clear, with
+// riders aboard. Under the right of way the train was given after a
+// miss, every change boards, as that is held because a move did cost
+// a run. While the train lands, a merge between its own would leave
+// main a tree no run saw, and the train reverts them all: its landing
+// is marked, and the mark ends with the run.
+#[test]
+fn a_change_merges_beside_a_clear_run_alone_and_not_while_it_lands() {
+    let root = root("beside-runs");
+    fs::create_dir_all(folder(&root)).unwrap();
+    let log = root.join("gate.log");
+    right_of_way::run_begins(&root, 100, &log);
+    assert_eq!(
+        runs_beside(&root, 160),
+        None,
+        "a change merged beside a run with no rider aboard"
+    );
+    right_of_way::run_ends(&root);
+    aboard(&root, "aaa");
+    assert_eq!(
+        runs_beside(&root, 160),
+        None,
+        "a change merged beside a train that marked no run"
+    );
+    right_of_way::run_begins(&root, 100, &log);
+    assert_eq!(
+        runs_beside(&root, 160),
+        Some(vec!["aaa".to_owned()]),
+        "a clear run with a rider aboard wasn't one a change merges beside"
+    );
+    landing_begins(&root);
+    assert_eq!(
+        runs_beside(&root, 160),
+        None,
+        "a change merged beside a train that lands"
+    );
+    right_of_way::run_ends(&root);
+    right_of_way::run_begins(&root, 200, &log);
+    assert_eq!(
+        runs_beside(&root, 260),
+        Some(vec!["aaa".to_owned()]),
+        "a landing's mark outlived its run"
+    );
+    right_of_way::give(&root, 260);
+    assert_eq!(
+        runs_beside(&root, 300),
+        None,
+        "a change merged beside a train holding the right of way"
+    );
+}
+
+// What `ready` does with a change that would merge alone: beside a
+// clear run it is judged, and apart it merges, told why, with the
+// train asked nothing; not apart it is told what it shares and does
+// as it did before; beside no run nothing is judged or said.
+#[test]
+fn a_change_apart_from_the_riders_merges_and_any_other_does_as_before() {
+    let (repo, main) = repository("beside-decided");
+    let rider = commit(&repo, &main, &[("rider.txt", "the rider's\n")], &[]);
+    let own = commit(&repo, &main, &[("own.txt", "its own\n")], &[]);
+    let same = commit(&repo, &main, &[("rider.txt", "another's\n")], &[]);
+    let root = root("beside-decided-state");
+    fs::create_dir_all(folder(&root)).unwrap();
+    aboard(&root, &rider);
+    let decided = |now: u64, head: &str| {
+        let mut told = Vec::new();
+        let boards = || Some("it boards".to_owned());
+        let said = decided(
+            &root,
+            now,
+            (&repo, &main),
+            head,
+            &mut |line| told.push(line),
+            boards,
+        );
+        (said, told.join("\n"))
+    };
+    assert_eq!(
+        decided(160, &own),
+        (Some("it boards".to_owned()), String::new()),
+        "a change beside no run was judged, or told something"
+    );
+    right_of_way::run_begins(&root, 100, &root.join("gate.log"));
+    let (said, told) = decided(160, &own);
+    assert!(
+        said.is_none()
+            && told.contains(short(&own))
+            && told.contains("merges beside")
+            && told.contains("1 rider"),
+        "a change apart from the one rider didn't merge beside its run, or wasn't told \
+         so: {said:?}, {told:?}"
+    );
+    let (said, told) = decided(160, &same);
+    assert!(
+        said.as_deref() == Some("it boards")
+            && told.contains("rider.txt")
+            && !told.contains("merges beside"),
+        "a change sharing a file with a rider merged beside its run, or wasn't told what \
+         it shares: {said:?}, {told:?}"
+    );
+}

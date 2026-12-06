@@ -365,6 +365,7 @@ pub fn run_begins(root: &Path, began: u64, log: &Path) {
 
 /// Say that the train under `root` runs nothing clear.
 pub fn run_ends(root: &Path) {
+    super::beside::landing_ends(root);
     let _ = fs::remove_file(runs_file(root));
     let _ = fs::remove_file(runs_log_file(root));
 }
