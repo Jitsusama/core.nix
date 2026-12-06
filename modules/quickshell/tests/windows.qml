@@ -296,7 +296,7 @@ ShellRoot {
             told({ changed: [Object.assign(window(17, portals, 1, 10000, false, 3),
                 { app_id: "kitty", entry: "kitty", program: "kitty" })] });
             Expect.same("a portal's terminal is marked the portal's", rowOf(17).glyph,
-                windows.programGlyph("portal"));
+                Theme.glyph.portal);
             const others = ["kitty", "pi"].map(id => windows.programGlyph(id));
             Expect.same("which neither its terminal nor pi wears",
                 others.includes(rowOf(17).glyph), false);
