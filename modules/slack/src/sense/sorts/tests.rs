@@ -33,7 +33,7 @@ fn stopped(sorts: &mut Sorts, id: &str, said: Option<&Value>) -> bool {
         Err(Short::Stop),
         "{said:?} stops the asking"
     );
-    sorts.stopped(id, None) == Stop::RestsAll
+    sorts.stopped(id, None, false) == Stop::RestsAll
 }
 
 /// Slack's answer that the conversation `id` is a channel.
@@ -131,7 +131,7 @@ fn a_stop_is_held_only_where_whoever_asked_says_it() {
          its stop holds each once, asked a sort or what a unit holds"
     );
     assert_eq!(
-        sorts.stopped("C4", None),
+        sorts.stopped("C4", None, false),
         Stop::Held,
         "and the first it says is a first"
     );
@@ -142,16 +142,86 @@ fn a_stop_at_the_sort_asked_for_a_unit_is_no_stop_at_the_unit() {
     let at = thread("000100");
     let mut sorts = Sorts::default();
     assert_eq!(
-        sorts.stopped("C4", Some(&at)),
+        sorts.stopped("C4", Some(&at), false),
         Stop::Held,
         "a first stop is held"
     );
     assert_eq!(sorts.took("C4", Some(&channel("C4"))), Ok(Sort::Channel));
     assert_eq!(
-        sorts.stopped("C4", Some(&at)),
+        sorts.stopped("C4", Some(&at), false),
         Stop::Held,
         "with no sort said the first was at the asking of that, which Slack then \
          answered, so a stop at what the unit holds is the unit's first"
+    );
+}
+
+#[test]
+fn a_stop_at_a_unit_that_rested_before_is_held_against_nothing() {
+    let mut sorts = Sorts::default();
+    assert_eq!(sorts.took("C4", Some(&channel("C4"))), Ok(Sort::Channel));
+    assert_eq!(
+        sorts.stopped("C4", Some(&thread("000100")), true),
+        Stop::RestsUnit,
+        "a unit that rested before rests again at its one stop"
+    );
+    assert_eq!(
+        sorts.stopped("C4", Some(&thread("000200")), false),
+        Stop::Held,
+        "which is held against no other unit of its conversation"
+    );
+    let mut sorts = Sorts::default();
+    assert_eq!(
+        sorts.stopped("C4", Some(&thread("000100")), true),
+        Stop::Held,
+        "with no sort said the stop was at the asking of that, of which the unit \
+         having rested says nothing: it is a first at the sort, and held"
+    );
+    assert_eq!(
+        sorts.stopped("C4", Some(&thread("000100")), true),
+        Stop::RestsAll,
+        "and a second rests the conversation, as any two at the asking of a sort"
+    );
+}
+
+#[test]
+fn only_a_unit_slack_read_since_a_stop_stops_as_its_own_first() {
+    let (at, sibling) = (thread("000200"), thread("000100"));
+    // A stop held at one unit of C4, and what Slack answered of its
+    // sibling since: nothing, that it wouldn't read it, or what it holds.
+    let held = |read: Option<bool>| {
+        let mut sorts = Sorts::default();
+        assert_eq!(sorts.took("C4", Some(&channel("C4"))), Ok(Sort::Channel));
+        assert_eq!(sorts.stopped("C4", Some(&at), false), Stop::Held);
+        if let Some(read) = read {
+            sorts.answered("C4", &sibling, read);
+        }
+        sorts
+    };
+    for unread in [None, Some(false)] {
+        assert_eq!(
+            held(unread).stopped("C4", Some(&sibling), false),
+            Stop::RestsAll,
+            "{unread:?}: a unit Slack wasn't asked of since the stop, or wouldn't read, \
+             says nothing of the conversation answering, so a stop at it rests all"
+        );
+    }
+    assert_eq!(
+        held(Some(true)).stopped("C4", Some(&thread("000300")), false),
+        Stop::RestsAll,
+        "and one unit read speaks for no other, so naming a unit Slack reads beside \
+         each new one that stops keeps the conversation from no rest"
+    );
+    let mut sorts = held(Some(true));
+    assert_eq!(
+        sorts.stopped("C4", Some(&sibling), false),
+        Stop::Held,
+        "Slack read the unit since the stop at another, so its stop is its own first"
+    );
+    assert_eq!(
+        sorts.stopped("C4", Some(&at), false),
+        Stop::RestsAll,
+        "held in the other's place, with nothing read since: a stop at the other is \
+         one at another ask again, and rests the conversation"
     );
 }
 
@@ -241,7 +311,7 @@ fn another_conversation_s_answer_unsays_no_stop() {
     stopped(&mut sorts, "C4", None);
     let channel = json!({"ok": true, "channel": {"id": "C5", "is_channel": true}});
     assert_eq!(sorts.took("C5", Some(&channel)), Ok(Sort::Channel));
-    sorts.answered("C5", &unit("slack/harbour/channels/C5"));
+    sorts.answered("C5", &unit("slack/harbour/channels/C5"), true);
     assert!(
         stopped(&mut sorts, "C4", None),
         "two stops running at one conversation rest it whatever Slack sorted or \
@@ -271,25 +341,25 @@ fn an_answer_of_what_a_conversation_holds_unsays_what_its_sort_would() {
     let at = thread("000100");
     let mut sorts = Sorts::default();
     assert_eq!(sorts.took("C4", Some(&channel("C4"))), Ok(Sort::Channel));
-    assert_eq!(sorts.stopped("C4", Some(&at)), Stop::Held);
-    sorts.answered("C4", &at);
+    assert_eq!(sorts.stopped("C4", Some(&at), false), Stop::Held);
+    sorts.answered("C4", &at, false);
     assert_eq!(
-        sorts.stopped("C4", Some(&at)),
+        sorts.stopped("C4", Some(&at), false),
         Stop::Held,
         "Slack answered of the unit between its two stops, so the second is a first"
     );
     let mut sorts = rested_out(None);
     sorts.keep(|id| id == "C4");
-    sorts.answered("C4", &at);
+    sorts.answered("C4", &at, true);
     assert_eq!(
-        sorts.stopped("C4", None),
+        sorts.stopped("C4", None, false),
         Stop::Held,
         "and one that rested before and was answered of since rests at no first stop, \
          so an outage costs it nothing once it is over"
     );
     let mut sorts = Sorts::default();
     assert_eq!(sorts.took("C6", Some(&not_found())), Err(Short::Unread));
-    sorts.answered("C6", &unit("slack/harbour/channels/C6"));
+    sorts.answered("C6", &unit("slack/harbour/channels/C6"), true);
     assert!(
         sorts.rests("C6"),
         "a rest that runs yet stands whatever is taken as answered of it"
@@ -301,13 +371,13 @@ fn only_an_answer_of_the_ask_a_stop_was_at_unsays_it() {
     let (at, sibling) = (thread("000200"), thread("000100"));
     let mut sorts = Sorts::default();
     assert_eq!(sorts.took("C4", Some(&channel("C4"))), Ok(Sort::Channel));
-    assert_eq!(sorts.stopped("C4", Some(&at)), Stop::Held);
-    sorts.answered("C4", &sibling);
+    assert_eq!(sorts.stopped("C4", Some(&at), false), Stop::Held);
+    sorts.answered("C4", &sibling, true);
     // What it is forgotten, as once nothing names it, and said again.
     sorts.keep(|_| false);
     assert_eq!(sorts.took("C4", Some(&channel("C4"))), Ok(Sort::Channel));
     assert_eq!(
-        sorts.stopped("C4", Some(&at)),
+        sorts.stopped("C4", Some(&at), false),
         Stop::RestsUnit,
         "an answer of another unit of the conversation, or of its sort, says nothing \
          of the unit the asking stopped at, whose second stop rests it, and it alone"
@@ -317,9 +387,10 @@ fn only_an_answer_of_the_ask_a_stop_was_at_unsays_it() {
         "the unit's rest is its asker's to keep, and the conversation rests for none"
     );
     assert_eq!(
-        sorts.stopped("C4", Some(&at)),
-        Stop::Held,
-        "and the stop that rested it is held no longer"
+        sorts.stopped("C4", Some(&thread("000300")), false),
+        Stop::RestsAll,
+        "and the stop that rested it is held yet against its conversation, all of \
+         which a stop at a unit Slack hasn't read since rests"
     );
 }
 
@@ -327,9 +398,12 @@ fn only_an_answer_of_the_ask_a_stop_was_at_unsays_it() {
 fn a_second_stop_at_another_ask_of_a_conversation_rests_all_of_it() {
     let mut sorts = Sorts::default();
     assert_eq!(sorts.took("C4", Some(&channel("C4"))), Ok(Sort::Channel));
-    assert_eq!(sorts.stopped("C4", Some(&thread("000200"))), Stop::Held);
     assert_eq!(
-        sorts.stopped("C4", Some(&thread("000100"))),
+        sorts.stopped("C4", Some(&thread("000200")), false),
+        Stop::Held
+    );
+    assert_eq!(
+        sorts.stopped("C4", Some(&thread("000100")), false),
         Stop::RestsAll,
         "a stop at a second unit of a conversation while the first is held rests the \
          conversation, so a cell naming a new thread each round stops no round after"
@@ -340,17 +414,20 @@ fn a_second_stop_at_another_ask_of_a_conversation_rests_all_of_it() {
         "for each of {RESTS_UNREAD} asking rounds, and its rest ends with the last"
     );
     assert_eq!(
-        sorts.stopped("C4", Some(&thread("000300"))),
+        sorts.stopped("C4", Some(&thread("000300")), false),
         Stop::Held,
         "and a stop at a unit of it after that is a first: only the asking of its \
          sort rests one that rested before at once"
     );
     let mut sorts = Sorts::default();
     assert_eq!(sorts.took("C4", Some(&channel("C4"))), Ok(Sort::Channel));
-    assert_eq!(sorts.stopped("C4", Some(&thread("000200"))), Stop::Held);
+    assert_eq!(
+        sorts.stopped("C4", Some(&thread("000200")), false),
+        Stop::Held
+    );
     sorts.keep(|_| false);
     assert_eq!(
-        sorts.stopped("C4", Some(&thread("000200"))),
+        sorts.stopped("C4", Some(&thread("000200")), false),
         Stop::RestsAll,
         "a stop with the conversation's sort unsaid was at the asking of that, \
          whichever unit it was asked for, so it is another ask than the unit's own"

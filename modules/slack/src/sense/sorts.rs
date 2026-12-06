@@ -20,23 +20,29 @@
 //! holds ([`Sorts::stopped`]). A second stop at the same ask, with no
 //! answer of that ask between and fewer than [`STOP_HELD`] asking
 //! rounds after, rests what was asked: the unit alone, as one Slack
-//! wouldn't read, or the conversation where its sort was. A second at
-//! another ask of the conversation rests every unit of it, so a new
-//! thread named each round is no new first stop. A stop is held by
-//! its age alone, whatever names its conversation, wherever else the
-//! asking stops meanwhile and whatever Slack answers of anything but
-//! the ask it was at, so no cell's choice of units unsays one. A
-//! conversation whose sort Slack wouldn't say, or twice stopped at,
-//! rests again at the first stop asking it, for as long as anything
-//! names it and until Slack answers of it; a rest running is neither
-//! cut short nor made longer by a stop. Slack's
-//! answer is its word for a conversation only where it names the one
-//! asked of; the first that names another, or none, is said in the
-//! journal by the id asked, since were Slack's answer to change its
-//! shape every conversation would go so, and a count wouldn't show
-//! why.
+//! wouldn't read, or the conversation where its sort was; the stop
+//! that rested a unit is held on, as old as the unit's rest. A stop
+//! at another ask of the conversation while one is held rests every
+//! unit of it, so a new thread named each round, or once the last
+//! has rested, is no new first stop: unless Slack has read that unit
+//! since the stop held, when the conversation answers and the stop
+//! is the unit's own first, held in the other's place. A stop is
+//! held by its age alone, whatever names its conversation, wherever
+//! else the asking stops meanwhile and whatever Slack answers of
+//! anything but the ask it was at, so no cell's choice of units
+//! unsays one. A unit that rested before rests again at its first
+//! stop, whoever asked saying so, and that stop is held against no
+//! other; one at the asking of a sort is no unit's, whichever it was
+//! asked for. A conversation whose sort Slack wouldn't say, or twice
+//! stopped at, rests again at the first stop asking it, for as long
+//! as anything names it and until Slack answers of it; a rest running
+//! is neither cut short nor made longer by a stop. Slack's answer is
+//! its word for a conversation only where it names the one asked of;
+//! the first that names another, or none, is said in the journal by
+//! the id asked, since were Slack's answer to change its shape every
+//! conversation would go so, and a count wouldn't show why.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 
 use serde_json::Value;
@@ -67,6 +73,29 @@ pub enum Stop {
     RestsAll,
 }
 
+/// A stop of the asking held against a conversation.
+#[derive(Debug)]
+struct Hold {
+    /// The unit asked of, none where the conversation's sort was.
+    at: Option<Unit>,
+    /// The asking rounds it is held yet.
+    rounds: u32,
+    /// The other units of the conversation Slack has read since: each
+    /// was asked of in one of those rounds, so no more than they ask.
+    read: BTreeSet<Unit>,
+}
+
+impl Hold {
+    /// A stop just made at `at`, with nothing read since.
+    fn at(at: Option<&Unit>) -> Self {
+        Self {
+            at: at.cloned(),
+            rounds: STOP_HELD,
+            read: BTreeSet::new(),
+        }
+    }
+}
+
 /// What Slack has said each conversation is, and those it wouldn't say
 /// it of.
 #[derive(Debug, Default)]
@@ -79,13 +108,12 @@ pub struct Sorts {
     /// So it holds no more than were asked of in as many rounds as the
     /// longest rest, each costing an ask to add, and those named.
     unsaid: BTreeMap<String, u32>,
-    /// Each conversation an asking stopped at that nothing has rested
-    /// for, with the unit asked of, none where its sort was, and the
-    /// asking rounds the stop is held yet: until Slack answers that
-    /// ask, a second stop rests something or the stop is
-    /// [`STOP_HELD`] rounds old. A stop ends its asking round, so no
-    /// more are held than that many.
-    stopped: BTreeMap<String, (Option<Unit>, u32)>,
+    /// Each conversation an asking stopped at that doesn't rest for
+    /// it, with the stop held: until Slack answers the ask it was at,
+    /// a stop rests the conversation or the stop is [`STOP_HELD`]
+    /// rounds old. A stop ends its asking round, so no more are held
+    /// than that many.
+    stopped: BTreeMap<String, Hold>,
     /// The first conversation Slack, asked of it, answered of another
     /// or named none, until it is said ([`Sorts::tells`]).
     astray: Option<String>,
@@ -109,6 +137,13 @@ impl Sorts {
     /// of it or the asking having stopped at it.
     pub fn rests(&self, id: &str) -> bool {
         self.unsaid.get(id).is_some_and(|rests| *rests > 0)
+    }
+
+    /// Whether `id` rests, or rested and Slack has answered nothing of
+    /// it since: what is counted as at rest, so one whose rest ends
+    /// with a round isn't counted as read in it.
+    pub fn rested(&self, id: &str) -> bool {
+        self.unsaid.contains_key(id)
     }
 
     /// Takes that Slack said `id` is of `sort`: its word alone, which
@@ -161,38 +196,50 @@ impl Sorts {
     /// conversation's sort is said, so a stop with none said was at
     /// the asking of that, whichever unit it was asked for. A first
     /// stop is held ([`STOP_HELD`]). The second at the same unit while
-    /// the first is held rests that unit, which whoever asked keeps.
-    /// The second at the sort, the first at the sort of one that
-    /// rested before, and the second at another ask of `id` than the
-    /// first each rest the conversation. One at an `id` whose rest
-    /// runs yet changes nothing.
-    pub fn stopped(&mut self, id: &str, unit: Option<&Unit>) -> Stop {
+    /// the first is held rests that unit, which whoever asked keeps,
+    /// and is held as the first was, as is the one stop at a unit
+    /// Slack has read since a stop held at another ask. One at a unit
+    /// that `rested` before rests it again and is held against
+    /// nothing. The second at the sort, the first at the sort of one
+    /// that rested before, and one at any other ask of `id` than a
+    /// stop held each rest the conversation. One at an `id` whose
+    /// rest runs yet changes nothing.
+    pub fn stopped(&mut self, id: &str, unit: Option<&Unit>, rested: bool) -> Stop {
         // Nothing asks of one at rest; were it asked, its rest stands
         // as it is.
         if self.rests(id) {
             return Stop::RestsAll;
         }
         let at = unit.filter(|_| self.learned.contains_key(id));
-        match self.stopped.remove(id) {
-            None if at.is_some() || !self.unsaid.contains_key(id) => {
-                self.stopped.insert(id.to_owned(), (at.cloned(), STOP_HELD));
-                Stop::Held
-            }
-            Some((held, _)) if at.is_some() && held.as_ref() == at => Stop::RestsUnit,
-            _ => {
-                self.unsaid.insert(id.to_owned(), RESTS_UNREAD);
-                Stop::RestsAll
-            }
+        if rested && at.is_some() {
+            return Stop::RestsUnit;
         }
+        let stop = match (self.stopped.get(id), at) {
+            (None, at) if at.is_some() || !self.unsaid.contains_key(id) => Stop::Held,
+            (Some(held), Some(at)) if held.at.as_ref() == Some(at) => Stop::RestsUnit,
+            (Some(held), Some(at)) if held.read.contains(at) => Stop::Held,
+            _ => Stop::RestsAll,
+        };
+        if stop == Stop::RestsAll {
+            self.stopped.remove(id);
+            self.unsaid.insert(id.to_owned(), RESTS_UNREAD);
+        } else {
+            self.stopped.insert(id.to_owned(), Hold::at(at));
+        }
+        stop
     }
 
     /// Takes that Slack answered of what `unit` of the conversation
     /// `id` holds, whatever it answered: a stop held at that unit is
-    /// unsaid, and no stop at another ask of `id`, of which the answer
-    /// says nothing. That `id` rested before is unsaid too, as its
-    /// sort being said unsays it. A rest that runs yet stands.
-    pub fn answered(&mut self, id: &str, unit: &Unit) {
+    /// unsaid, and no stop at another ask of `id`, which keeps that
+    /// the unit was `read` where Slack gave what it holds. That `id`
+    /// rested before is unsaid too, as its sort being said unsays it.
+    /// A rest that runs yet stands.
+    pub fn answered(&mut self, id: &str, unit: &Unit, read: bool) {
         self.unsay(id, Some(unit));
+        if let Some(held) = self.stopped.get_mut(id).filter(|_| read) {
+            held.read.insert(unit.clone());
+        }
         if self.unsaid.get(id) == Some(&0) {
             self.unsaid.remove(id);
         }
@@ -204,7 +251,7 @@ impl Sorts {
         if self
             .stopped
             .get(id)
-            .is_some_and(|(at, _)| at.as_ref() == ask)
+            .is_some_and(|held| held.at.as_ref() == ask)
         {
             self.stopped.remove(id);
         }
@@ -235,9 +282,9 @@ impl Sorts {
         for rests in self.unsaid.values_mut() {
             *rests = rests.saturating_sub(1);
         }
-        self.stopped.retain(|_, (_, held)| {
-            *held = held.saturating_sub(1);
-            *held > 0
+        self.stopped.retain(|_, held| {
+            held.rounds = held.rounds.saturating_sub(1);
+            held.rounds > 0
         });
     }
 
