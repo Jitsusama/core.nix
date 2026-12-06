@@ -1788,11 +1788,17 @@ The lines are:
     link to a room it made does: the ask proves nothing of who sends
     it, so any other client of the socket is refused, the end of a
     link the other machine dialled among them, which runs in a
-    process of its own; the log says the first such ask of a run,
-    naming its process. It tells a room only of a unit
+    process of its own; the log says the first such ask of each
+    process a run, naming it, for sixteen processes at most. And it
+    answers only for a machine a link reaches through it as the ask
+    comes, by the name that link took: `room` is the ask's own
+    word, so one naming any other machine is refused, with no name
+    back, and nothing is kept for it. It tells a room only of a unit
     its table opens to every cell, however fenced, and names each
     other unit asked in `shut`, each once. A line is `{"unit",
-    "fields", "ends"}`: a unit the node holds beneath one asked that
+    "fields", "ends"}` of `changes` and `{"unit", "fields"}` of a
+    source the table says, each as its source's reader says a
+    line: a unit the node holds beneath one asked that
     moved after `after`, as the file at rest says it, lowest count
     first and each once. Every field is told whole, a change's
     failed checks by name among them: which cell of the room wants
@@ -1807,13 +1813,31 @@ The lines are:
     that count having begun again. The node refuses, saying why and
     never a unit back, an ask that comes before it has read its
     table, one of a source it keeps nothing of, one of more than
-    1,024 units, and one naming what is no unit of the source; and
-    a node whose own tray lanes say into refuses every such ask, a
-    line carrying no mark of whose word it is. It
-    holds only the units its own machine's cells sense, so as yet a
-    room is told of none besides; and as yet it answers at once,
-    holding no ask and keeping nothing of it or of the room, so an
-    asking end is to wait before it asks again. Nothing
+    1,024 units, one naming what is no unit of the source, and one
+    that would have its rooms ask of more than 4,096 units between
+    them; and a node whose own tray lanes say into refuses every
+    such ask, a line carrying no mark of whose word it is. The log
+    says each of those last two once a run, naming the room: the
+    bound, and the lanes' mark with the file it rests in. What a
+    room asks of a source that the table opens to it
+    the node keeps for five minutes past the ask, in place of what
+    the room asked of that source before. A line a receptor says of
+    a unit so kept is held as one a cell senses is, and tells no
+    cell; a tray with no room left lets it go no sooner than what a
+    cell senses, and says, where it keeps a unit out for want of
+    room, how many it holds for rooms alone. That is all a node
+    keeps of a room: it tells by `after` alone and marks nothing as
+    told, so an answer lost on its way costs the room nothing, the
+    end asking again after the count it holds. What that count
+    doesn't cover is the asking end's to know: one that comes to ask
+    of a unit it didn't ask of before, or whose link opened anew, is
+    to ask after nought, and is told all the node holds of what it
+    asks of. The five minutes pass as time awake does, so an end is
+    to ask more often than that for what it asks of to go on being
+    held. Nothing of a room rests. No
+    receptor is asked yet to read a unit only a room senses; and as
+    yet the node answers at once, holding no ask, so an asking end
+    is to wait before it asks again. Nothing
     of a source is sent a room unasked, and nothing is kept for a
     machine out of reach: while the machine that reads a source
     sleeps, or its link is down, a room is told nothing of that
@@ -3303,7 +3327,27 @@ neither asked for nor put beside, and this machine's is said newer
 where the worker's version isn't older already. That holds only while
 the worker's version doesn't follow this machine's: one that does was
 written on this machine's copy, a return to those bytes on purpose,
-and is asked for as any change is. One written apart from this
+and is asked for as any change is. A copy of this machine's it sent
+the worker since that one is read the same way: this machine keeps,
+in the quest's ledger, the hash of each copy it sends a worker of a
+file that worker may write, the last eight a file, one sent again
+kept once as the one sent last, and drops those sent before the one
+the worker says it holds, so a file written here twice before the
+worker's word of the first write comes back isn't read as the
+worker's writing. Such a copy that comes anyway, asked for under
+another hash, is let be, even where this machine has gone back to
+the copy the worker last said it held. A copy sent is read so only
+while this machine's version has seen every change the worker says
+it made itself: under one this machine hasn't seen, the worker went
+back to those bytes on purpose, apart from this machine's writing,
+and its copy is asked for as any is. Those hashes are this machine's
+record alone, and go with the file once this machine holds it no
+longer, and with the worker once the realm lets it go for good,
+whether or not it ever said what it holds; what a worker says of its
+version can only have a copy read as its writing, never as behind.
+A copy older than the eight is read as the worker's writing, as is
+one a carry gave the worker rather than its own ask. One written
+apart from this
 machine's copy is read whole, and folds in where it only adds to it.
 The worker's journey is merged by
 entry against this machine's journey as the worker last said it held
@@ -3350,8 +3394,12 @@ same bytes said after that are a change like any other. Its harness
 log and a deletion are never taken, nor
 anything of its scratch or clones, and the worker is kept apart from the
 machines sharing the quest, so none of its runs reaches this machine's
-trees. Each file taken is said in the node's log, with the worker that
-wrote it.
+trees. Each file taken, written over this machine's or merged into
+it, is said in the node's log, with the worker that wrote it: `took
+FILE of QUEST from WORKER, a worker given it to write`. One put
+beside is said as that, with where it is, and never as taken: `put
+FILE of QUEST from WORKER, a worker given it to write, beside this
+machine's copy of it, as PATH`.
 
 A quest a worker began is taken up, so what a lane on a room makes
 reaches the machines this one shares with. One a worker names in
@@ -5942,7 +5990,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds"}}`, the folders the node was started with |
 | `{"Hypha": {"quest", "document"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](#hyphae)) |
-| `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened"}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first; answered only to the node's own process, at once as yet |
+| `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened"}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first; answered only to the node's own process and for a machine a link reaches through it, at once as yet |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Steer": {"address", "steer", "proven"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with"}}`, where it was put, who ordered a carry, whether the node carries it on, and whether with those it named |
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
@@ -12971,10 +13019,14 @@ says them isn't taken there and every unit is shut, those of `changes`
 too. So a table gains `sources` only once every node named it is of
 this build or a later one, and a node put back to an earlier build is
 named a table without them. A cell's senses cross a link only within
-its presence, which no node but its own machine's gathers, and what it
-is told never crosses one: each node answers its own machine's cells
-from its own tray, so two nodes of unlike builds never have to agree
-on a source.
+its presence, which no node but its own machine's gathers, and each
+node answers its own machine's cells from its own tray. What a room
+is told over its link (`Senses`, above) is the one word of a source
+that crosses: lines of a source by its name, as the answering node's
+table says them. So a node that asks another of a source is to take
+its lines only as its own table says that source, and the two tables
+are to say it alike; of every other source two nodes of unlike
+builds never have to agree.
 
 A receptor hands what it read to the node with `mycelium receptors
 found SOURCE`, a line a unit on its input, at most 1024 to an ask. The
