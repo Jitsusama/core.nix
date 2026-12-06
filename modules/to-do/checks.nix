@@ -9,6 +9,7 @@
   passesClippy,
   pkgs,
   self,
+  shellFolderLint,
   ...
 }:
 # The daemon reads Linux's inotify, /proc and sysfs, and builds only there.
@@ -81,4 +82,24 @@ onLinux {
         && service.Service.Environment == [ ]
         && service.Unit.X-SwitchMethod == "restart"
       );
+
+  # What For You's rows of what the receptors caught work out of the
+  # daemon's caught records, Caught.js's, run in Qt's own engine
+  # (tests/caught-rows.qml): each change once, newest first, a call and
+  # anything GitHub couldn't name left out, the page Return opens and what
+  # a row says.
+  what-the-receptors-caught-shows-each-change-once =
+    let
+      qt = pkgs.qt6.qtdeclarative;
+    in
+    pkgs.runCommandLocal "what-the-receptors-caught-shows-each-change-once" { } ''
+      cp ${./tests/caught-rows.qml} caught-rows.qml
+      cp ${./Caught.js} Caught.js
+      cp ${../../tests/lib/Expect.js} Expect.js
+      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${pkgs.makeFontsConf { fontDirectories = [ ]; }}
+      ${shellFolderLint}
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml caught-rows.qml
+      touch $out
+    '';
 }

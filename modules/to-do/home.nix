@@ -27,7 +27,8 @@
 # each to-do worded for For You, with what it found and Joel's word on it
 # from mission/settled.json, which it keeps as he says it, each look the
 # agents left him in the harness's looks folder, and all of it counted,
-# for the bar's For You mark.
+# for the bar's For You mark. What the receptors caught and still keep it
+# serves as well, which For You shows (Caught.qml) wherever the shell is.
 #
 # It reads Linux's inotify, /proc and sysfs, so it runs only there.
 {
@@ -43,65 +44,78 @@ let
   # to-do reaches For You worded; without it they're served unworded.
   words = config.jitsusama.quickshell.launcher.words or null;
 in
-lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
-  home.packages = [ package ];
+{
+  imports = [ ../quickshell/providers.nix ];
 
-  systemd.user.services.to-do = {
-    Unit = {
-      Description = "Runs each to-do's check and hears its signals";
-      X-SwitchMethod = "restart";
-      # Its socket is systemd's, handed to it as it starts.
-      Requires = [ "to-do.socket" ];
-      After = [ "to-do.socket" ];
+  config = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+    # What the receptors caught, as For You's rows (Caught.qml), beside the
+    # safe word's, since both only give For You what to do.
+    jitsusama.quickshell.launcher.providers.caught = {
+      order = 47;
+      source = ./Caught.qml;
     };
-    Service = {
-      # Run by its name, so ps -ef reads to-do rather than a store path
-      # (docs/daemons.md, Shown).
-      ExecStart = lib.escapeShellArgs (
-        [
-          "@${lib.getExe package}"
-          "to-do"
-          "${mission}/waiting"
-          "${mission}/verdicts.json"
-          "${mission}/signins"
-          "${config.xdg.stateHome}/to-do/core.git"
-          "--own"
-          "${mission}/verdicts"
-          "--git"
-          (lib.getExe pkgs.git)
-          "--journalctl"
-          "${pkgs.systemd}/bin/journalctl"
-          "--systemctl"
-          "${pkgs.systemd}/bin/systemctl"
-          "--socket"
-          "%t/daemons/to-do.sock"
-          "--looks"
-          "${config.xdg.stateHome}/pi/agentic-harness.pi/looks"
-          "--settled"
-          "${mission}/settled.json"
-        ]
-        ++ lib.optionals (words != null) [
-          "--words"
-          (pkgs.writeText "words.json" (builtins.toJSON words))
-        ]
-      );
-      Restart = "always";
-      RestartSec = 5;
-      Slice = "background.slice";
-    };
-    Install.WantedBy = [ "default.target" ];
-  };
+    # What the rows work out apart from drawing them, beside them.
+    xdg.configFile."quickshell/launcher/Caught.js".source = ./Caught.js;
 
-  # Its socket, held by systemd whether or not the daemon runs, so the
-  # shell asking while it starts, or starts again, waits on it rather than
-  # finding no socket.
-  systemd.user.sockets.to-do = {
-    Unit.Description = "Where the shell asks what waits on Joel";
-    Socket = {
-      ListenStream = "%t/daemons/to-do.sock";
-      SocketMode = "0600";
-      DirectoryMode = "0700";
+    home.packages = [ package ];
+
+    systemd.user.services.to-do = {
+      Unit = {
+        Description = "Runs each to-do's check and hears its signals";
+        X-SwitchMethod = "restart";
+        # Its socket is systemd's, handed to it as it starts.
+        Requires = [ "to-do.socket" ];
+        After = [ "to-do.socket" ];
+      };
+      Service = {
+        # Run by its name, so ps -ef reads to-do rather than a store path
+        # (docs/daemons.md, Shown).
+        ExecStart = lib.escapeShellArgs (
+          [
+            "@${lib.getExe package}"
+            "to-do"
+            "${mission}/waiting"
+            "${mission}/verdicts.json"
+            "${mission}/signins"
+            "${config.xdg.stateHome}/to-do/core.git"
+            "--own"
+            "${mission}/verdicts"
+            "--git"
+            (lib.getExe pkgs.git)
+            "--journalctl"
+            "${pkgs.systemd}/bin/journalctl"
+            "--systemctl"
+            "${pkgs.systemd}/bin/systemctl"
+            "--socket"
+            "%t/daemons/to-do.sock"
+            "--looks"
+            "${config.xdg.stateHome}/pi/agentic-harness.pi/looks"
+            "--settled"
+            "${mission}/settled.json"
+          ]
+          ++ lib.optionals (words != null) [
+            "--words"
+            (pkgs.writeText "words.json" (builtins.toJSON words))
+          ]
+        );
+        Restart = "always";
+        RestartSec = 5;
+        Slice = "background.slice";
+      };
+      Install.WantedBy = [ "default.target" ];
     };
-    Install.WantedBy = [ "sockets.target" ];
+
+    # Its socket, held by systemd whether or not the daemon runs, so the
+    # shell asking while it starts, or starts again, waits on it rather than
+    # finding no socket.
+    systemd.user.sockets.to-do = {
+      Unit.Description = "Where the shell asks what waits on Joel";
+      Socket = {
+        ListenStream = "%t/daemons/to-do.sock";
+        SocketMode = "0600";
+        DirectoryMode = "0700";
+      };
+      Install.WantedBy = [ "sockets.target" ];
+    };
   };
 }
