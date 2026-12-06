@@ -229,7 +229,8 @@ pub fn placed(
         each["by_owner"] = whose;
     }
     if let Some(whose) = worst_says {
-        hour["worst"]["by_owner"] = whose;
+        // REDMUT: the worst keeps what the gained files gave it
+        drop(whose);
     }
 }
 
