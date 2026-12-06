@@ -6168,9 +6168,12 @@ onLinux {
           # asked from, and the units it opens to no room. Read at
           # mycelium 32cdd447, where it came in.
           act = "frame Senses";
-          # Core's lock as it was named, and the green mains above it
-          # before 32cdd447.
+          # Core's lock as it was named, the green mains above it before
+          # 32cdd447, and the two below it the merge net could revert
+          # main's lock to while its rounds over them were open.
           letBeAt = [
+            "6969538b9e08fc8ddd5cd9839f6b98756fe88ec5"
+            "751bd51aa6473f9483e42e4918c36540c9ddf0f9"
             "d9852d7732889ee86761572d5c3d0fe52dbdd230"
             "72060aeedfc058b8678445e7e5d929ed8d22bba7"
             "7a65749b4078e0d2d32e89c0fffdf0ff31d0cc82"
