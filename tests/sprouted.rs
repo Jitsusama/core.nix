@@ -11,7 +11,7 @@ use std::os::unix::ffi::OsStrExt as _;
 use std::os::unix::net::UnixListener;
 use std::path::Path;
 use std::process::Command;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 
 /// A home kept in git, with a folder of notes in it that isn't a
 /// repository of its own.
@@ -471,22 +471,17 @@ fn a_sprout_below_names_a_room_beside_and_its_zone_to_the_worker_socket() {
     assert_eq!(asks().len(), 3, "and the worker socket is asked no more");
 }
 
-/// What `mycelium sprout` with `named` then its words said and whether
-/// it ran well, asked from `cwd` by a worker's session told the worker
-/// socket `worker` and reaching no node's own; or, told none, by the
-/// person, whose node's own socket isn't there.
-fn worker_sprouts(
-    home: &Path,
-    cwd: &Path,
-    worker: Option<&Path>,
-    named: &[&str],
-) -> (bool, String) {
+/// `mycelium sprout` with `named` then its words, to ask from `cwd` as
+/// a worker's session told the worker socket `worker` and reaching no
+/// node's own; or, told none, as the person, whose node's own socket
+/// isn't there.
+fn worker_sprout(home: &Path, cwd: &Path, worker: Option<&Path>, named: &[&str]) -> Command {
     let mut sprout = Command::new(env!("CARGO_BIN_EXE_mycelium"));
     match worker {
         Some(worker) => sprout.env("MYCELIUM_WORKER_SOCKET", worker),
         None => sprout.env_remove("MYCELIUM_WORKER_SOCKET"),
     };
-    let ran = sprout
+    sprout
         .args(["--realm", "work", "sprout"])
         .args(named)
         .args(["make", "tea"])
@@ -495,11 +490,96 @@ fn worker_sprouts(
         .env("XDG_RUNTIME_DIR", home.join("r"))
         .env("XDG_STATE_HOME", home.join("s"))
         .env("MYCELIUM_REALM", "work")
-        .env_remove("AGENTS_RUNTIME_DIR")
+        .env_remove("AGENTS_RUNTIME_DIR");
+    sprout
+}
+
+/// What [`worker_sprout`] said and whether it ran well.
+fn worker_sprouts(
+    home: &Path,
+    cwd: &Path,
+    worker: Option<&Path>,
+    named: &[&str],
+) -> (bool, String) {
+    let ran = worker_sprout(home, cwd, worker, named)
         .output()
         .expect("mycelium runs");
     let said = String::from_utf8_lossy(&ran.stderr).into_owned();
     (ran.status.success(), said)
+}
+
+/// A node at `socket` that answers nothing: it takes each ask in turn,
+/// gives it on the first channel, and keeps its connection open until
+/// a word comes on the second, then hangs up.
+fn node_answering_nothing(socket: &Path) -> (mpsc::Receiver<String>, mpsc::Sender<()>) {
+    let listener = UnixListener::bind(socket).expect("the node's socket");
+    let (asks, asked) = mpsc::channel();
+    let (hangs_up, hung_up) = mpsc::channel();
+    std::thread::spawn(move || {
+        while let Ok((client, _)) = listener.accept() {
+            let mut ask = String::new();
+            let _ = BufReader::new(&client).read_line(&mut ask);
+            if asks.send(ask).is_err() || hung_up.recv().is_err() {
+                return;
+            }
+        }
+    });
+    (asked, hangs_up)
+}
+
+/// The name the ask on `line` goes under.
+fn name_of(line: &str) -> String {
+    let ask: serde_json::Value = serde_json::from_str(line).expect("an ask is JSON");
+    let name = ask["Sprout"]["once"].as_str().expect("a name");
+    name.to_owned()
+}
+
+// Council, 6 December 2026 (F1, F11, F16, F23 on #1192): the fresh name
+// a sprout beside goes under was said only where the command heard a
+// refusal, so a seat whose harness gave up on the command first never
+// learned it, and asking again began a second lane. So the command
+// says a name of its own making before it asks.
+#[test]
+fn a_sprout_beside_cut_short_has_said_the_name_it_asks_under() {
+    let (home, rows) = checkout_on_tern();
+    let worker = home.path().join("worker.sock");
+    let (asked, hangs_up) = node_answering_nothing(&worker);
+    let beside = ["--on", "wren", "--in", "areas/rows"];
+    let mut asking = worker_sprout(home.path(), &rows, Some(&worker), &beside)
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .expect("mycelium runs");
+    let waits = std::time::Duration::from_secs(120);
+    let ask = asked.recv_timeout(waits).expect("it asks the node");
+    // Its caller gives up on it, the ask unanswered.
+    asking.kill().expect("it is cut short");
+    let cut_short = asking.wait_with_output().expect("it ends");
+    let said = String::from_utf8_lossy(&cut_short.stderr);
+    let name = name_of(&ask);
+    assert!(
+        said.contains(&format!("--once {name}")),
+        "the name was said before the ask, so one cut short knows it: {said}"
+    );
+    // Pinned by hand, not red before the name: a node that hangs up
+    // with no answer is said so, with the name; and a name the caller
+    // gave is its own to know, so nothing is said of it before the ask.
+    hangs_up.send(()).expect("the node hangs up on the first");
+    hangs_up.send(()).expect("and on the next");
+    let (ran, said) = worker_sprouts(home.path(), &rows, Some(&worker), &beside);
+    let name = name_of(&asked.recv_timeout(waits).expect("it asks the node"));
+    let last = said.lines().next_back().unwrap_or_default();
+    assert!(
+        !ran && last.contains("no answer") && last.contains(&format!("--once {name}")),
+        "a node that hangs up is said so, with the name to ask again under: {said}"
+    );
+    hangs_up.send(()).expect("and on the last");
+    let mine = [&beside[..], &["--once", "01J-mine"]].concat();
+    let (_, said) = worker_sprouts(home.path(), &rows, Some(&worker), &mine);
+    assert_eq!(
+        said.matches("01J-mine").count(),
+        1,
+        "a name it was given is said where the ask failed, and only there: {said}"
+    );
 }
 
 // Council, 6 December 2026 (F23, F49 on #1165): a seat that heard no
@@ -545,14 +625,19 @@ fn a_sprout_beside_goes_under_a_name_said_where_it_fails() {
                 .all(|name| (1..=64).contains(&name.len())),
         "a fresh name each ask where none is given, one a start takes: {names:?}"
     );
+    let where_refused = |said: &str, name: &str| {
+        said.lines().any(|line| {
+            line.contains("asked of the worker socket") && line.contains(&format!("--once {name}"))
+        })
+    };
     assert!(
-        first.contains(&format!("--once {one}")) && second.contains(&format!("--once {another}")),
+        where_refused(&first, one) && where_refused(&second, another),
         "each said where its ask failed: {first} {second}"
     );
     // A lane below its own hold begins here at once, under no name.
     let (ran, said) = worker_sprouts(home.path(), &rows, worker, &["--once", "01J-mine"]);
     assert!(
-        !ran && said.contains("--on"),
+        !ran && said.contains("--on <"),
         "a name with no room beside is refused here: {said}"
     );
     assert_eq!(
@@ -566,7 +651,7 @@ fn a_sprout_beside_goes_under_a_name_said_where_it_fails() {
     let as_json = [&mine[..], &["-o", "json"]].concat();
     let (_, said) = worker_sprouts(home.path(), &rows, worker, &as_json);
     assert!(
-        said.contains("--once 01J-mine"),
+        said.contains("asked under the name 01J-mine"),
         "the name beside a refusal printed as JSON: {said}"
     );
     let (ran, said) = worker_sprouts(home.path(), &rows, None, &mine);
