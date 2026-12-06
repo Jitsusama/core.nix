@@ -166,7 +166,8 @@ hold is then spent; a switch under way runs on. The
 follower asks for a switch at most every 30 minutes while someone is at the
 machine, since each restarts the desktop's shell, and every 10 once nobody
 has touched it for 10 minutes. A system built elsewhere is had meanwhile, by
-its command, so the ask that ends the wait finds it in the store. It stops
+its command, so the ask that ends the wait finds it in the store, or built
+elsewhere where the command holds the copy back for the ask. It stops
 one itself once it has fetched for 30 minutes heads main has since moved
 past, so the next ask fetches the new ones; a build it lets finish and
 switch, however far main moves, and follows main after:
@@ -358,7 +359,15 @@ for, and one whose ask failed or was refused waits by its path as one at
 the heads waits at them. Files that don't name whole commits are asked
 at the heads looked at, for the daemon to refuse. While the command
 names none, or fails, it asks nothing at those heads, so nothing is
-built here, and says why once. A command that prints a system behind
+built here, and says why once. While the spacing after a switch holds
+the ask it runs the command ahead, with `UPDATE_TO_MAIN_LOOK=ahead` in
+its environment, and `ask` at the ask: ahead, once the command has the
+system built and signed elsewhere, it may print `held` rather than its
+path, bringing it in only at the ask, which counts the heads as had
+ahead, says so once and runs the command no more at them until the ask.
+Printing nothing still says none is built yet, and the command is run
+again at the next look. Only `ahead` may hold a copy back; none, or any
+other word, is the ask. A command that prints a system behind
 the heads wants a follower that asks for it this way: an older one is
 refused each time, so the command prints one only once the machine runs
 this follower, and stops before going back past it. Where the daemon has refused
