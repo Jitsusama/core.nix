@@ -274,8 +274,26 @@ case "$5" in
     if [ -e "$STAND_IN/base-fails" ] && [ "$side" = base ]; then
       echo "the base can't be evaluated" >&2; : > "$STAND_IN/base-failed"; exit 1
     fi
+    if [ -e "$STAND_IN/base-chunk-fails" ] && [ "$side" = base ]; then
+      tries=0
+      until [ -e "$STAND_IN/tree-began" ] || [ "$tries" -ge 200 ]; do
+        tries=$((tries + 1)); sleep 0.05
+      done
+    fi
     cat "$STAND_IN/$side-names.json" ;;
   *)
+    echo "$side" >> "$STAND_IN/chunks"
+    if [ -e "$STAND_IN/base-chunk-fails" ] && [ "$side" = working ]; then
+      : > "$STAND_IN/tree-began"
+      tries=0
+      until [ -e "$STAND_IN/base-failed" ] || [ "$tries" -ge 200 ]; do
+        tries=$((tries + 1)); sleep 0.05
+      done
+      sleep 0.3
+    elif [ -e "$STAND_IN/base-chunk-fails" ] && mkdir "$STAND_IN/base-chunk-began"; then
+      sleep 0.5
+      echo "the base's chunk was killed" >&2; : > "$STAND_IN/base-failed"; exit 1
+    fi
     if [ -e "$STAND_IN/base-fails" ]; then
       tries=0
       until [ -e "$STAND_IN/base-failed" ] || [ "$tries" -ge 200 ]; do

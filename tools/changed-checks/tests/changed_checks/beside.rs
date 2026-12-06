@@ -33,7 +33,7 @@ fn one_chunk_a_side(test: &str, available: u64, builder: bool) -> (StandIn, std:
     if builder {
         told.push(("CHANGED_CHECKS_HERE", "1"));
     }
-    let ran = stand_in.run_told(&["--system", "x86_64-linux"], &told);
+    let ran = bounded(&stand_in, &["--system", "x86_64-linux"], &told);
     (stand_in, ran)
 }
 
@@ -177,7 +177,7 @@ fn a_base_kept_already_leaves_its_tree_the_whole_builder() {
         ("CHANGED_CHECKS_HERE", "1"),
         ("CHANGED_CHECKS_MEMINFO", meminfo.as_str()),
     ];
-    let first = stand_in.run_told(&["--system", "x86_64-linux"], &told);
+    let first = bounded(&stand_in, &["--system", "x86_64-linux"], &told);
     assert!(first.status.success(), "{}", text(&first.stderr));
     assert!(
         text(&first.stderr).contains("evaluates the base beside the tree's other checks"),
@@ -188,7 +188,7 @@ fn a_base_kept_already_leaves_its_tree_the_whole_builder() {
     stand_in.checks("working", r#"{"a": "a3.drv", "b": "b.drv"}"#);
     fs::write(stand_in.path("apart"), "").expect("written");
 
-    let ran = stand_in.run_told(&["--system", "x86_64-linux"], &told);
+    let ran = bounded(&stand_in, &["--system", "x86_64-linux"], &told);
 
     assert!(ran.status.success(), "{}", text(&ran.stderr));
     let said = text(&ran.stderr);
@@ -208,7 +208,11 @@ fn a_base_kept_already_leaves_its_tree_the_whole_builder() {
     // lands its candidate, is as kept: its tree seeds it.
     stand_in.checks("working", r#"{"a": "a4.drv", "b": "b.drv"}"#);
 
-    let ran = stand_in.run_told(&["--base", "older", "--system", "x86_64-linux"], &told);
+    let ran = bounded(
+        &stand_in,
+        &["--base", "older", "--system", "x86_64-linux"],
+        &told,
+    );
 
     assert!(ran.status.success(), "{}", text(&ran.stderr));
     let said = text(&ran.stderr);
@@ -226,6 +230,14 @@ fn a_base_kept_already_leaves_its_tree_the_whole_builder() {
         ["tree"],
         "a base kept by its tree was evaluated"
     );
+}
+
+/// What a run of `stand_in` came to, asked and told so, bounded as
+/// `ended` bounds one: a place never given back, a giving up a chunk
+/// that waits doesn't hear or a join that never comes hung these cases,
+/// on the gate's own check, where each now fails by name.
+fn bounded(stand_in: &StandIn, asked: &[&str], told: &[(&str, &str)]) -> Output {
+    ended(stand_in.started(asked, told)).expect("a run that ends, where this one was killed")
 }
 
 /// What a builder made for the run, with `cores` cores and `available`
@@ -350,7 +362,7 @@ fn two_sides_evaluated_side_by_side_share_the_chunks_one_evaluation_takes() {
         let told = on_a_builder(&stand_in, cores, available);
 
         let asked = ["--system", "x86_64-linux", "--name-only"];
-        let ran = stand_in.run_told(&asked, &as_told(&told));
+        let ran = bounded(&stand_in, &asked, &as_told(&told));
 
         let said = text(&ran.stderr);
         assert!(ran.status.success(), "{said}");
@@ -402,7 +414,7 @@ fn a_base_that_fails_beside_its_tree_is_said_at_once_and_stops_the_trees_evaluat
 
     // As the gate before a merge asks.
     let asked = ["--build", "--no-vm", "--system", "x86_64-linux"];
-    let ran = stand_in.run_told(&asked, &as_told(&told));
+    let ran = bounded(&stand_in, &asked, &as_told(&told));
 
     let said = text(&ran.stderr);
     assert!(
@@ -461,7 +473,7 @@ fn what_a_tree_waited_for_a_base_beside_it_is_logged_apart_from_its_own_evaluati
     fs::write(stand_in.path("slow-base"), "").expect("written");
     let told = on_a_builder(&stand_in, 16, 64);
 
-    let ran = stand_in.run_told(&["--system", "x86_64-linux"], &as_told(&told));
+    let ran = bounded(&stand_in, &["--system", "x86_64-linux"], &as_told(&told));
 
     assert!(ran.status.success(), "{}", text(&ran.stderr));
     let runs = stand_in.runs();
@@ -506,7 +518,8 @@ fn two_sides_evaluated_side_by_side_keep_one_chunk_going_while_memory_stalls() {
     }
 
     let told = on_a_builder(&stand_in, 64, 384);
-    let ran = stand_in.run_told(
+    let ran = bounded(
+        &stand_in,
         &["--name-only", "--system", "x86_64-linux"],
         &as_told(&told),
     );
@@ -517,5 +530,84 @@ fn two_sides_evaluated_side_by_side_keep_one_chunk_going_while_memory_stalls() {
     assert_eq!(
         most, ["1"; 6],
         "through a stall the two sides didn't evaluate their six chunks one at a time"
+    );
+}
+
+/// Which side each chunk that began was of, in the order they began.
+fn chunks_begun(stand_in: &StandIn) -> Vec<String> {
+    let begun = fs::read_to_string(stand_in.path("chunks")).expect("the chunks that began");
+    begun.lines().map(str::to_owned).collect()
+}
+
+// A base is kept behind a lock taken before its evaluation begins, and
+// every other run with that base waits on it: a room runs four runs at
+// once and most gates share one base. With no order between the sides a
+// base's chunks queued behind its own run's tree, so the lock was held
+// for about twice as long as by a run that got its base first, which is
+// the wait this was written to cut. The base's chunks go first: once it
+// has chunks to begin, the tree's side begins none until each has begun.
+#[test]
+fn a_bases_chunks_have_first_call_on_the_places_its_tree_shares() {
+    let stand_in = StandIn::new("base-first-call");
+    // Four hundred checks are ten chunks a side, of which a builder of 8
+    // cores has two under way.
+    stand_in.checks("base", &many(400, ""));
+    stand_in.checks("working", &many(400, "-moved"));
+    fs::write(stand_in.path("counted"), "").expect("written");
+    let told = on_a_builder(&stand_in, 8, 64);
+
+    let asked = ["--system", "x86_64-linux", "--name-only"];
+    let ran = bounded(&stand_in, &asked, &as_told(&told));
+
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    let begun = chunks_begun(&stand_in);
+    let of_the_base = |side: &String| side == "base";
+    let first = begun.iter().position(of_the_base).unwrap_or(0);
+    let last = begun.iter().rposition(of_the_base).unwrap_or(0);
+    let between = begun[first..=last].iter().filter(|side| !of_the_base(side));
+    // A chunk of the tree's that had its place before the base's side
+    // had chunks to begin may say so a moment late: two at the most, as
+    // there are two places.
+    assert!(
+        begun.len() == 20 && between.clone().count() <= 2,
+        "the tree's chunks began between the base's, whose lock is held the while: {begun:?}"
+    );
+}
+
+// A worker takes its chunk and then waits for a place. Where a chunk of
+// the base's was killed, each worker of the base's that waited had its
+// place in turn and evaluated a whole chunk before the failure was said
+// and the tree stopped: for a base that had failed, on a machine that
+// had just killed an evaluation for memory. A chunk that waits as
+// another of its side fails begins nothing.
+#[test]
+fn a_base_whose_chunk_fails_begins_no_further_chunk_that_waited_for_a_place() {
+    let stand_in = StandIn::new("base-chunk-fails");
+    // A hundred and fifty checks are four chunks at the base, of which a
+    // builder of 8 cores has two workers for two places; the tree's one
+    // chunk has the first place until the base has failed.
+    stand_in.checks("base", &many(150, ""));
+    stand_in.checks("working", &many(30, "-moved"));
+    fs::write(stand_in.path("base-chunk-fails"), "").expect("written");
+    let told = on_a_builder(&stand_in, 8, 64);
+
+    let ran = bounded(&stand_in, &["--system", "x86_64-linux"], &as_told(&told));
+
+    let said = text(&ran.stderr);
+    assert!(
+        !ran.status.success() && said.contains("the base wasn't had, so the tree's evaluation"),
+        "a run whose base's chunk was killed passed, or didn't say its base failed: {said}"
+    );
+    let begun = chunks_begun(&stand_in);
+    let of_the_base = begun.iter().filter(|side| *side == "base").count();
+    assert_eq!(
+        of_the_base, 1,
+        "a chunk of the base's that waited for a place began once another had failed: \
+         {begun:?}"
+    );
+    let last = said.lines().rev().find(|line| line.contains(" failed: "));
+    assert!(
+        last.is_some_and(|line| line.contains("?rev=0123456789abcdef0123")),
+        "the run didn't fail with its base's own failure: {said}"
     );
 }

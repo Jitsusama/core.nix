@@ -3,7 +3,7 @@
 
 use std::cell::RefCell;
 use std::env;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
 use crate::beside::Slots;
@@ -66,16 +66,18 @@ pub fn names(flake: &str, system: &str) -> Result<Vec<String>, String> {
 }
 
 thread_local! {
-    /// The chunks this thread's evaluations share with another side's.
-    static SHARED: RefCell<Option<Arc<Slots>>> = const { RefCell::new(None) };
+    /// The chunks this thread's evaluations share with another side's,
+    /// and whether this side's go first.
+    static SHARED: RefCell<Option<(Arc<Slots>, bool)>> = const { RefCell::new(None) };
 }
 
 /// Do `work` as one of two sides evaluated side by side on a builder made
 /// for the run: each chunk an evaluation this thread begins meanwhile
 /// evaluates takes one of `slots`, which the other side's take too, so
 /// the two together have no more under way than one evaluation takes.
-pub fn sharing<T>(slots: &Arc<Slots>, work: impl FnOnce() -> T) -> T {
-    SHARED.set(Some(Arc::clone(slots)));
+/// The base's side goes `first` (`beside::Side`).
+pub fn sharing<T>(slots: &Arc<Slots>, first: bool, work: impl FnOnce() -> T) -> T {
+    SHARED.set(Some((Arc::clone(slots), first)));
     let done = work();
     SHARED.set(None);
     done
@@ -93,13 +95,8 @@ pub fn evaluated(
     // on the person's own machine (`checks::at_once` says why).
     let at_once = checks::at_once_here(env::var_os(HERE).is_some());
     let shared = SHARED.with_borrow(Clone::clone);
-    evaluated_sharing(
-        flake,
-        system,
-        names,
-        evaluation,
-        (at_once, shared.as_deref()),
-    )
+    let shared = shared.as_ref().map(|(slots, first)| (&**slots, *first));
+    evaluated_sharing(flake, system, names, evaluation, (at_once, shared))
 }
 
 /// Evaluate as `evaluated` does, `at_once` chunks at a time.
@@ -120,10 +117,15 @@ fn evaluated_sharing(
     system: &str,
     names: &[String],
     evaluation: &mut Evaluation,
-    (at_once, shared): (usize, Option<&Slots>),
+    (at_once, shared): (usize, Option<(&Slots, bool)>),
 ) -> Result<Derivations, String> {
     let checks = format!("{flake}#checks.{system}");
     let chunks = checks::chunks(names);
+    let side = shared.map(|(slots, first)| slots.side(first, chunks.len()));
+    // Why this evaluation failed, once a chunk of it has: a worker takes
+    // its chunk before it waits for a place, and one that waits as
+    // another fails begins nothing more for a side that failed.
+    let failed = OnceLock::new();
     // The VM tests' chunks begin first, as they take longest, and the answers
     // stay in the names' order. A further chunk begins only while memory
     // isn't stalling: two at once while it was full stalled Joel's launcher
@@ -139,13 +141,20 @@ fn evaluated_sharing(
             // and has none once the base wasn't had. A stall is asked of
             // there too, as this side's first worker asks nothing of it.
             let calm = || !pressure::memory_stalled();
-            let _place = shared.map(|slots| slots.take(calm)).transpose()?;
+            let gone = || failed.get().cloned();
+            let _place = side
+                .as_ref()
+                .map(|side| side.take(calm, gone))
+                .transpose()?;
             let began = Instant::now();
             let asked: [&str; 6] = ["eval", "--json", &checks, "--apply", &selecting, UNCACHED];
-            let evaluated = run("nix", &pure(&asked))?;
+            // Said before the place is left, so none that waits takes it.
+            let said = |why: String| failed.get_or_init(|| why).clone();
+            let evaluated = run("nix", &pure(&asked)).map_err(said)?;
             let took = began.elapsed();
             let derivations: Derivations = serde_json::from_str(&evaluated)
-                .map_err(|error| format!("nix gave the checks' derivations oddly: {error}"))?;
+                .map_err(|error| format!("nix gave the checks' derivations oddly: {error}"))
+                .map_err(said)?;
             Ok::<_, String>((chunk.len(), took, derivations))
         },
     )?;
@@ -166,7 +175,7 @@ mod tests {
         let shares = || SHARED.with_borrow(Option::is_some);
         assert!(!shares(), "a thread began as one of two sides");
         assert!(
-            sharing(&Arc::new(Slots::of(2)), shares),
+            sharing(&Arc::new(Slots::of(2)), true, shares),
             "a side's evaluations weren't given the places the two share"
         );
         assert!(

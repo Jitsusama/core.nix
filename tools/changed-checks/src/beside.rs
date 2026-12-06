@@ -14,9 +14,12 @@
 //! chunks one evaluation takes there at once (`Slots`), so a run holds no
 //! more with its base beside its tree than it held with the base first,
 //! and a side that waits, or has few chunks left, leaves its places to
-//! the other. What is no longer waited for is a base another run is
-//! evaluating, and as much of the base's own evaluation as the tree's
-//! leaves room for.
+//! the other. The base's chunks have first call on them: a base is kept
+//! behind a lock every other run with that base waits on, and its chunks
+//! queued behind its own run's tree held that lock for longer than a base
+//! got first did. What is no longer waited for is a base another run is
+//! evaluating: the tree goes meanwhile, and once the base has few chunks
+//! left.
 //!
 //! A base goes first, as before, on a person's own machine, whose cores
 //! are shared with their work; where the base is kept already, since
@@ -33,6 +36,7 @@
 use std::cell::{OnceCell, RefCell};
 use std::fs;
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread::{Scope, ScopedJoinHandle};
@@ -121,9 +125,11 @@ pub fn begun<'scope>(
         held: scope.spawn(move || most_held(Path::new("/proc"), &stopped)),
         base: scope.spawn(move || {
             let began = Instant::now();
-            let had = evaluating::sharing(&sharing, || get(&mut aside));
+            let mut ending = Ending::of(&sharing);
+            let had = evaluating::sharing(&sharing, true, || get(&mut aside));
+            ending.had = had.is_ok();
+            drop(ending);
             if let Err(why) = &had {
-                sharing.give_up();
                 eprintln!("changed-checks: {}: {why}", failed_beside());
             }
             (had, aside, began.elapsed())
@@ -135,6 +141,30 @@ pub fn begun<'scope>(
         going: RefCell::new(Some(going)),
         slots: Some(slots),
         noted: RefCell::new(None),
+    }
+}
+
+/// The end of a base's thread: the places are given up as it is dropped
+/// unless the base was `had`. A thread that panicked passed the giving up
+/// by, so the tree evaluated every chunk before the run said so.
+struct Ending<'slots> {
+    slots: &'slots Slots,
+    had: bool,
+}
+
+impl<'slots> Ending<'slots> {
+    /// The end of a thread whose base isn't had yet.
+    fn of(slots: &'slots Slots) -> Self {
+        Self { slots, had: false }
+    }
+}
+
+impl Drop for Ending<'_> {
+    fn drop(&mut self) {
+        // A stand-in for the red: a thread that panics gives nothing up.
+        if !self.had && !std::thread::panicking() {
+            self.slots.give_up();
+        }
     }
 }
 
@@ -155,7 +185,7 @@ impl Base<'_> {
             return Err(why.clone());
         }
         match &self.slots {
-            Some(slots) => evaluating::sharing(slots, work),
+            Some(slots) => evaluating::sharing(slots, false, work),
             None => work(),
         }
     }
@@ -200,10 +230,12 @@ impl Base<'_> {
 }
 
 /// What the two sides have of the chunks they share: how many are under
-/// way, and whether they were given up.
+/// way, whether they were given up, and how many chunks of the base's
+/// side have yet to begin.
 struct Room {
     under_way: usize,
     given_up: bool,
+    ahead: usize,
 }
 
 /// The chunks the two sides of a comparison may have under way between
@@ -214,11 +246,24 @@ struct Room {
 /// one of an evaluation's is: each further one begins only while memory
 /// isn't stalling, where each side's first worker asked nothing of it and
 /// the two kept two going through a stall. Once the base's side fails they
-/// are given up, and the tree's side begins no further chunk.
+/// are given up, and the tree's side begins no further chunk. While a
+/// chunk of the base's has yet to begin the tree's side takes no place
+/// (`Side`).
 pub struct Slots {
     most: usize,
     room: Mutex<Room>,
     freed: Condvar,
+}
+
+/// One side's chunks of an evaluation, among the places the two share.
+/// The base's side goes first: it says how many chunks it has to begin,
+/// and the other takes no place until each has begun or the side is done
+/// with them, as when one failed.
+pub struct Side<'slots> {
+    slots: &'slots Slots,
+    first: bool,
+    /// Its chunks that have yet to begin, of those it goes first with.
+    unbegun: AtomicUsize,
 }
 
 /// A chunk's place among them, given back as it is dropped.
@@ -230,63 +275,112 @@ const GIVEN_UP: &str = "its base wasn't had, so no more of the tree is evaluated
 impl Slots {
     /// Room for `at_once` chunks under way, one at the least.
     pub fn of(at_once: usize) -> Self {
-        let (under_way, given_up) = (0, false);
+        let (under_way, given_up, ahead) = (0, false, 0);
         Self {
             most: at_once.max(1),
             room: Mutex::new(Room {
                 under_way,
                 given_up,
+                ahead,
             }),
             freed: Condvar::new(),
         }
     }
 
+    /// One side's `chunks` of an evaluation: the base's side where it
+    /// goes `first`.
+    pub fn side(&self, first: bool, chunks: usize) -> Side<'_> {
+        let unbegun = if first { chunks } else { 0 };
+        self.room().ahead += unbegun;
+        Side {
+            slots: self,
+            first,
+            unbegun: AtomicUsize::new(unbegun),
+        }
+    }
+
+    /// What the two sides have, read past a thread that panicked with it.
+    fn room(&self) -> std::sync::MutexGuard<'_, Room> {
+        self.room.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Give the slots up: no chunk takes a place from here on, and each
+    /// that waits for one is told so.
+    pub fn give_up(&self) {
+        self.room().given_up = true;
+        self.freed.notify_all();
+    }
+}
+
+impl<'slots> Side<'slots> {
     /// Wait for a chunk's place: the one place had while no chunk is
-    /// under way, or a further one while `may_begin` says so.
+    /// under way, or a further one while `may_begin` says so. The tree's
+    /// side has neither while a chunk of the base's has yet to begin.
     ///
     /// # Errors
     ///
-    /// Once the slots are given up, saying so: to one that waited too.
-    pub fn take(&self, may_begin: impl Fn() -> bool) -> Result<Slot<'_>, String> {
-        let mut room = self.room.lock().unwrap_or_else(PoisonError::into_inner);
+    /// Once the slots are given up, saying so, and once `gone` says why
+    /// this side's evaluation failed, with that: to one that waited too,
+    /// since a chunk that waits was begun by nothing yet.
+    pub fn take(
+        &self,
+        may_begin: impl Fn() -> bool,
+        gone: impl Fn() -> Option<String>,
+    ) -> Result<Slot<'slots>, String> {
+        let slots = self.slots;
+        let mut room = slots.room();
         loop {
             if room.given_up {
                 return Err(GIVEN_UP.to_owned());
             }
-            if room.under_way == 0 || (room.under_way < self.most && may_begin()) {
+            // A stand-in for the red: a chunk isn't told its side failed.
+            let _ = &gone;
+            // A stand-in for the red: the tree's side yields to no chunk,
+            // as nothing is given up here.
+            let yields = !self.first && room.given_up;
+            let free = room.under_way == 0 || (room.under_way < slots.most && may_begin());
+            if free && !yields {
                 room.under_way += 1;
-                return Ok(Slot(self));
+                if self.unbegun.load(Ordering::Relaxed) > 0 {
+                    self.unbegun.fetch_sub(1, Ordering::Relaxed);
+                    room.ahead = room.ahead.saturating_sub(1);
+                    // The other side may take a place once none is ahead.
+                    slots.freed.notify_all();
+                }
+                return Ok(Slot(slots));
             }
             // Woken as a place is left, and else asked again as often as
             // an evaluation's own workers ask, since what kept a place
             // from it may be a stall, which ends unannounced.
-            room = self
+            room = slots
                 .freed
                 .wait_timeout(room, checks::WAIT_TO_BEGIN)
                 .unwrap_or_else(PoisonError::into_inner)
                 .0;
         }
     }
+}
 
-    /// Give the slots up: no chunk takes a place from here on, and each
-    /// that waits for one is told so.
-    pub fn give_up(&self) {
-        self.room
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .given_up = true;
-        self.freed.notify_all();
+impl Drop for Side<'_> {
+    fn drop(&mut self) {
+        // Chunks it never began, as after a failure, hold the other
+        // side back no longer.
+        let unbegun = *self.unbegun.get_mut();
+        if unbegun > 0 {
+            let mut room = self.slots.room();
+            room.ahead = room.ahead.saturating_sub(unbegun);
+            drop(room);
+            self.slots.freed.notify_all();
+        }
     }
 }
 
 impl Drop for Slot<'_> {
     fn drop(&mut self) {
-        self.0
-            .room
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .under_way -= 1;
-        self.0.freed.notify_one();
+        self.0.room().under_way -= 1;
+        // Each that waits asks again: woken alone, one of the tree's that
+        // yields to the base's would leave the place idle.
+        self.0.freed.notify_all();
     }
 }
 
@@ -392,57 +486,87 @@ mod tests {
         );
     }
 
+    /// The time a busy host is allowed for what takes a moment: long
+    /// enough that a place given late was never given.
+    fn heard<T>(waiting: &Receiver<T>) -> Option<T> {
+        let timed = test_pace::Timed::start();
+        waiting
+            .recv_timeout(timed.allowed(Duration::from_secs(5)))
+            .ok()
+    }
+
+    /// A chunk of one side that asks for a place on a thread of its own,
+    /// the base's where it goes `first`: when it had one, which it gives
+    /// back at once, or why it had none. A case that waits for it through
+    /// `heard` fails where the chunk never has a place, and doesn't hang.
+    fn asking(
+        slots: &Arc<Slots>,
+        first: bool,
+        may_begin: fn() -> bool,
+        gone: impl Fn() -> Option<String> + Send + 'static,
+    ) -> Receiver<Result<Instant, String>> {
+        let (said, waiting) = mpsc::channel();
+        let slots = Arc::clone(slots);
+        std::thread::spawn(move || {
+            let side = slots.side(first, 1);
+            let took = side.take(may_begin, gone).map(|_place| Instant::now());
+            let _ = said.send(took);
+        });
+        waiting
+    }
+
+    /// No word that a side failed.
+    fn going() -> Option<String> {
+        None
+    }
+
     #[test]
     fn a_chunk_waits_for_a_place_the_other_side_leaves() {
-        let slots = Slots::of(1);
-        let first = slots.take(|| true).expect("a place");
-        let waited = std::thread::scope(|scope| {
-            let waiting = scope.spawn(|| slots.take(|| true).map(|_place| Instant::now()));
-            // Long enough that a second place given at once would be
-            // stamped well before this one is left.
-            std::thread::sleep(Duration::from_millis(200));
-            let left = Instant::now();
-            drop(first);
-            let took = waiting.join().expect("the waiting side");
-            took.map(|took| took >= left)
-        });
+        let slots = Arc::new(Slots::of(1));
+        let side = slots.side(false, 1);
+        let first = side.take(|| true, going).expect("a place");
+        let waiting = asking(&slots, false, || true, going);
+        // Long enough that a second place given at once would be stamped
+        // well before this one is left.
+        std::thread::sleep(Duration::from_millis(200));
+        let left = Instant::now();
+        drop(first);
 
+        let waited = heard(&waiting).map(|took| took.map(|took| took >= left));
         assert_eq!(
             waited,
-            Ok(true),
+            Some(Ok(true)),
             "a second chunk began while the one place was taken, or never began"
         );
         assert!(
-            slots.take(|| true).is_ok(),
+            side.take(|| true, going).is_ok(),
             "a place given back as its chunk ended wasn't there to take"
         );
     }
 
     #[test]
     fn while_no_further_chunk_may_begin_the_two_sides_keep_one_going() {
-        let slots = Slots::of(8);
+        let slots = Arc::new(Slots::of(8));
+        let side = slots.side(false, 2);
         let stalled = || false;
-        let only = slots.take(stalled).expect("the one chunk sure to go");
-        let waited = std::thread::scope(|scope| {
-            let waiting = scope.spawn(|| slots.take(stalled).map(|_place| Instant::now()));
-            // Long enough that a second place given through the stall
-            // would be stamped well before the first is left.
-            std::thread::sleep(Duration::from_millis(200));
-            let left = Instant::now();
-            drop(only);
-            let took = waiting.join().expect("the other side");
-            took.map(|took| took >= left)
-        });
+        let only = side.take(stalled, going).expect("the one chunk sure to go");
+        let waiting = asking(&slots, false, stalled, going);
+        // Long enough that a second place given through the stall would
+        // be stamped well before the first is left.
+        std::thread::sleep(Duration::from_millis(200));
+        let left = Instant::now();
+        drop(only);
 
+        let waited = heard(&waiting).map(|took| took.map(|took| took >= left));
         assert_eq!(
             waited,
-            Ok(true),
+            Some(Ok(true)),
             "a second chunk began through a stall with one under way, or none began once \
              that one ended"
         );
-        let first = slots.take(stalled).expect("the one chunk sure to go");
+        let first = side.take(stalled, going).expect("the one chunk sure to go");
         assert!(
-            slots.take(|| true).is_ok(),
+            side.take(|| true, going).is_ok(),
             "a further chunk had no place though memory stalled no longer"
         );
         drop(first);
@@ -450,29 +574,128 @@ mod tests {
 
     #[test]
     fn slots_given_up_give_no_place_to_one_that_asks_or_waits() {
-        let slots = Slots::of(1);
-        let taken = slots.take(|| true).expect("a place");
-        let waited = std::thread::scope(|scope| {
-            let waiting = scope.spawn(|| slots.take(|| true).map(|_place| ()));
-            // The other side is let reach its wait, though the case holds
-            // either way: given up first, it is refused as it asks.
-            std::thread::sleep(Duration::from_millis(100));
-            slots.give_up();
-            // The place is left only now, so a waiter the giving up didn't
-            // refuse takes it, and the case fails rather than never ends.
-            drop(taken);
-            waiting.join().expect("the waiting side")
-        });
+        let slots = Arc::new(Slots::of(1));
+        let side = slots.side(false, 1);
+        let taken = side.take(|| true, going).expect("a place");
+        let waiting = asking(&slots, false, || true, going);
+        // The other side is let reach its wait, though the case holds
+        // either way: given up first, it is refused as it asks.
+        std::thread::sleep(Duration::from_millis(100));
+        slots.give_up();
+        // The place is left only now, so a waiter the giving up didn't
+        // refuse takes it.
+        drop(taken);
 
         assert_eq!(
-            waited,
-            Err(GIVEN_UP.to_owned()),
+            heard(&waiting).map(|took| took.map(|_| ())),
+            Some(Err(GIVEN_UP.to_owned())),
             "a chunk that waited as the slots were given up wasn't told so"
         );
         assert_eq!(
-            slots.take(|| true).map(|_place| ()),
+            side.take(|| true, going).map(|_place| ()),
             Err(GIVEN_UP.to_owned()),
             "a place was given after the slots were given up"
+        );
+    }
+
+    // A base is kept behind a lock that every other run with that base
+    // waits on, taken before its evaluation begins. Its chunks took a
+    // place as any chunk did, whichever asked first, so beside a tree of
+    // many chunks the base went at about half its width, its lock held
+    // the while: longer than a run that got its base first held it.
+    #[test]
+    fn the_trees_side_takes_no_place_while_a_chunk_of_the_bases_has_yet_to_begin() {
+        let slots = Arc::new(Slots::of(2));
+        let base = slots.side(true, 2);
+        let one = base.take(|| true, going).expect("the base's first chunk");
+        // A place is free, and the base's second chunk hasn't asked yet.
+        let waiting = asking(&slots, false, || true, going);
+        // Long enough that a place the tree took at once would be stamped
+        // well before the base's is left.
+        std::thread::sleep(Duration::from_millis(200));
+        let two = base.take(|| true, going).map(|_place| ());
+        let left = Instant::now();
+        drop(one);
+
+        let waited = heard(&waiting).map(|took| took.map(|took| took >= left));
+        assert_eq!(
+            (two, waited),
+            (Ok(()), Some(Ok(true))),
+            "a chunk of the tree's took the place the base's second chunk had yet to ask \
+             for, or had none once each of the base's had begun"
+        );
+        // A base that ends with chunks it never began, as one that failed
+        // does, holds the tree back no longer.
+        drop(slots.side(true, 3));
+        assert!(
+            matches!(heard(&asking(&slots, false, || true, going)), Some(Ok(_))),
+            "the tree's side had no place once the base's was done with its chunks"
+        );
+    }
+
+    // A worker takes its chunk and then waits for a place. Once another
+    // chunk of its side failed it still had its place in turn and
+    // evaluated, for a side that had failed already: on a machine that
+    // had just killed an evaluation for memory, as many more began as
+    // waited. A chunk that waits is told, and has the failure's words.
+    #[test]
+    fn a_chunk_that_asks_or_waits_as_its_side_fails_has_no_place() {
+        let slots = Arc::new(Slots::of(1));
+        let side = slots.side(false, 2);
+        let killed = || Some("a chunk was killed".to_owned());
+        assert_eq!(
+            side.take(|| true, killed).map(|_place| ()),
+            Err("a chunk was killed".to_owned()),
+            "a chunk that asked once its side had failed was given a place"
+        );
+        let taken = side.take(|| true, going).expect("a place");
+        let failed = Arc::new(Mutex::new(None));
+        let told = Arc::clone(&failed);
+        let gone = move || told.lock().expect("what failed").clone();
+        let waiting = asking(&slots, false, || true, gone);
+        // The chunk is let reach its wait, though the case holds either
+        // way: told first, it is refused as it asks.
+        std::thread::sleep(Duration::from_millis(100));
+        *failed.lock().expect("what failed") = Some("a chunk was killed".to_owned());
+        // The place is left only now, as the chunk that failed leaves its.
+        drop(taken);
+
+        assert_eq!(
+            heard(&waiting).map(|took| took.map(|_| ())),
+            Some(Err("a chunk was killed".to_owned())),
+            "a chunk that waited as another of its side failed took the place it left"
+        );
+    }
+
+    // A base's thread gave the places up where its base failed, and one
+    // that panicked passed that by: the tree evaluated every chunk it
+    // had, and the run said the panic only then.
+    #[test]
+    fn a_bases_thread_that_ends_without_its_base_gives_the_places_up() {
+        for panics in [false, true] {
+            let slots = Slots::of(2);
+            let ended = std::thread::scope(|scope| {
+                let ending = scope.spawn(|| {
+                    let _ending = Ending::of(&slots);
+                    assert!(!panics, "the base's thread panics, as this case has it");
+                });
+                ending.join().is_ok()
+            });
+            let side = slots.side(false, 1);
+            assert_eq!(
+                (ended, side.take(|| true, going).map(|_place| ())),
+                (!panics, Err(GIVEN_UP.to_owned())),
+                "a base's thread that ended without its base, by a panic where {panics} \
+                 says so, left the tree its places"
+            );
+        }
+        let slots = Slots::of(2);
+        let mut ending = Ending::of(&slots);
+        ending.had = true;
+        drop(ending);
+        assert!(
+            slots.side(false, 1).take(|| true, going).is_ok(),
+            "a base's thread that ended with its base gave the places up"
         );
     }
 }
