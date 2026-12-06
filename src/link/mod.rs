@@ -40941,4 +40941,69 @@ mod tests {
             "and once taken it is said no more: {after:?}"
         );
     }
+
+    // The same round (F2, F9, F27): the mark is every link's, so an
+    // end whose node takes its word again puts back the one it found
+    // as it marked, which another link apart may stand by still, and
+    // leaves one another link made since.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_puts_back_the_mark_it_found_and_leaves_one_made_since() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (noting, noted) = watch::channel(Noting::Unread);
+        let (hearing, mut heard) = mpsc::unbounded_channel();
+        noting_node(dir.path(), noted, hearing);
+        let kestrel = kestrel_knowing_wren();
+        let found = now() - 90_000;
+        kestrel.mark_apart(found).expect("a memory store marks");
+        let (_end, _lines, _writing) = kestrel_apart(&kestrel, dir.path(), &[]).await;
+        let marks = async |its_own: bool| {
+            let comes = async {
+                while (kestrel.apart_until() != Some(found)) != its_own {
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+            };
+            tokio::time::timeout(PATIENCE, comes).await.is_ok()
+        };
+        // The next word that names `id`, a while on from one not taken.
+        let mut word_of = async |n: usize| {
+            tokio::time::sleep(Duration::from_secs(11)).await;
+            let id = line(&kestrel, "KES001", "OWN001", n);
+            loop {
+                let word = tokio::time::timeout(PATIENCE, heard.recv())
+                    .await
+                    .expect("the end says a word of its line")
+                    .expect("the node hears on");
+                let lines = word["lines"].as_array().expect("its lines");
+                if lines.iter().any(|line| line[0] == id) {
+                    break;
+                }
+            }
+        };
+        assert!(
+            marks(true).await,
+            "an end whose node can't read its word marks over the one found"
+        );
+
+        noting.send(Noting::Noted).expect("the node is told");
+        word_of(1).await;
+        assert!(
+            marks(false).await,
+            "its word taken, it puts back the mark it found: {:?} for {found}",
+            kestrel.apart_until()
+        );
+
+        noting.send(Noting::Unread).expect("the node is told");
+        word_of(2).await;
+        assert!(marks(true).await, "it marks again as a word isn't taken");
+        let since = now() + 1;
+        kestrel.mark_apart(since).expect("a memory store marks");
+        noting.send(Noting::Noted).expect("the node is told");
+        word_of(3).await;
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        assert_eq!(
+            kestrel.apart_until(),
+            Some(since),
+            "a mark another link made since its own is left as it stands"
+        );
+    }
 }
