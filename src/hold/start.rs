@@ -19,6 +19,14 @@ const HOLDS_WITHIN: Duration = Duration::from_secs(10);
 /// parked instead ([`parked_early`]).
 pub(crate) const ENDS_AT_ONCE: Duration = Duration::from_secs(3);
 
+/// How soon after its holder holds it a held program's failing is
+/// still said on its node's log ([`ended_early`]): a start answered as
+/// started whose hold was gone inside a minute left no line on any
+/// log of how (PUR3W9 3f740a7c), since only an end within
+/// [`ENDS_AT_ONCE`] was said. Past it a session's end is its own
+/// business, kept with its outcome.
+pub(crate) const ENDS_EARLY: Duration = Duration::from_secs(60);
+
 /// How long after a start its node looks for its program having parked
 /// ([`parked_early`]): past the minute within which a program quitting
 /// unasked is started again before its holder parks it, with room for a
@@ -205,7 +213,7 @@ const RECORD_MOST: u64 = 1 << 20;
 /// holder keeps it to however that quit ends, and no wake is said
 /// beside it ([`super::wake`]), as one starting again by itself says.
 /// Such a program ends nothing, its hold standing for whoever wakes it,
-/// so [`failed_at_once`] never hears of it. The wake is looked for
+/// so [`failed_early`] never hears of it. The wake is looked for
 /// first, the holder taking the program's word before it takes the
 /// wake, so a look between the two reads none starting again as parked.
 /// The holder takes the word before it records the park, so one look
@@ -237,37 +245,75 @@ pub fn parked_early(held: &Path, id: &str) -> Early {
     }
 }
 
-/// How the hold `id`, ended within [`ENDS_AT_ONCE`] of its start, failed,
+/// How the hold `id`, ended within [`ENDS_EARLY`] of its start, failed,
 /// in words that follow its id, as kept in `held`, the realm's folder of
 /// held sessions. None where it didn't: one ended as asked, as `holds
 /// <id> end` asks, or well, or whose holder ended well keeping nothing,
 /// did what it was started for. Its last words stay with its outcome
-/// ([`super::outcome`]), where an attach here reads them.
-fn failed_at_once(
-    held: &Path,
-    id: &str,
-    status: Option<std::process::ExitStatus>,
-) -> Option<String> {
+/// ([`super::outcome`]), where an attach here reads them. A holder
+/// that kept no outcome, or one that won't read, says only what is
+/// known of it, the code it left with or the signal that killed it:
+/// whether its program had begun by then is not, so nothing is said of
+/// that.
+fn failed_early(held: &Path, id: &str, status: Option<std::process::ExitStatus>) -> Option<String> {
+    use std::os::unix::process::ExitStatusExt as _;
+
     match super::outcome::read(held, id) {
         Ok(Some(ended)) if ended.asked || ended.code == Some(0) => None,
         Ok(Some(ended)) => Some(ended.how()),
         // A holder that ended well keeping no outcome failed at nothing.
         Ok(None) | Err(_) if status.is_some_and(|status| status.success()) => None,
-        Ok(None) | Err(_) => {
-            let how = status.and_then(|status| status.code()).map_or_else(
-                || "its holder was killed".to_owned(),
-                |code| format!("its holder exited {code}"),
-            );
-            Some(format!("{how} before its program started"))
+        kept => {
+            let how = match status.map(|status| (status.code(), status.signal())) {
+                Some((Some(code), _)) => format!("exited {code}"),
+                Some((None, Some(signal))) => format!("was killed by signal {signal}"),
+                _ => "ended, how it did unread".to_owned(),
+            };
+            // One kept that won't read is there to be looked at.
+            let kept = if kept.is_err() {
+                "kept an outcome that won't read"
+            } else {
+                "kept no outcome"
+            };
+            Some(format!("{kept}, as its holder {how}"))
         }
+    }
+}
+
+/// The line a node says of the hold `id`, whose holder ended as `status`
+/// says `after` its start, as kept in `held`: one for a hold that failed
+/// ([`failed_early`]) within [`ENDS_EARLY`] of it ([`ended_early`]), and
+/// none for any other.
+fn says_early(
+    held: &Path,
+    id: &str,
+    status: Option<std::process::ExitStatus>,
+    after: Duration,
+) -> Option<String> {
+    if after >= ENDS_EARLY {
+        return None;
+    }
+    failed_early(held, id, status).map(|how| ended_early(id, &how, after))
+}
+
+/// The line a node says of the hold `id` that failed `how`
+/// ([`failed_early`]), `after` its start: as ended at once within
+/// [`ENDS_AT_ONCE`], and with the whole seconds it ran otherwise, so a
+/// room's bar refusing it reads apart from a program that began and
+/// fell over.
+fn ended_early(id: &str, how: &str, after: Duration) -> String {
+    if after < ENDS_AT_ONCE {
+        format!("hold {id} {how} at once, as it was started")
+    } else {
+        format!("hold {id} {how}, {}s after it was started", after.as_secs())
     }
 }
 impl Starter {
     /// Starts holding `command` in `folder` for `realm`, answering its id
     /// once a terminal can join it, the moment its holder holds: nothing
     /// waits to see whether its program lives. One a node started, with
-    /// `login`, that fails within [`ENDS_AT_ONCE`] is said on the node's
-    /// log after, since the words it ended with went to a window nobody
+    /// `login`, that fails within [`ENDS_EARLY`] is said on the node's
+    /// log after ([`ended_early`]), since the words it ended with went to a window nobody
     /// had (PUR3W9 5a0dbe59); one started from a terminal is joined from
     /// it, or kept for an attach to show. With `login`, each start of it, the
     /// first and every one after a park, runs through the person's login
@@ -347,10 +393,8 @@ impl Starter {
             let Some((held, id, since)) = watched else {
                 return;
             };
-            if since.elapsed() < ENDS_AT_ONCE
-                && let Some(how) = failed_at_once(&held, &id, ended.ok())
-            {
-                said!("hold {id} {how} at once, as it was started");
+            if let Some(line) = says_early(&held, &id, ended.ok(), since.elapsed()) {
+                said!("{line}");
             }
         });
         match said.as_deref().map(str::trim) {
@@ -688,6 +732,86 @@ pub fn attach_here(realm: &str, id: &str) -> Vec<String> {
 mod tests {
     use super::*;
     use std::fs;
+
+    // PUR3W9 3f740a7c, 6 December: four starts on a room were each
+    // answered as started, each hold was gone inside a minute, and no
+    // line on any log said how. A holder that kept no outcome was said
+    // to have ended "before its program started" whatever its program
+    // had done by then, with the signal that killed it left out, so a
+    // holder killed read the same as a command that never began.
+    #[test]
+    fn a_holder_gone_keeping_no_outcome_says_its_signal_and_no_more_than_is_known() {
+        use std::os::unix::process::ExitStatusExt as _;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let killed = std::process::ExitStatus::from_raw(9);
+        let how = failed_early(dir.path(), "a1", Some(killed)).expect("a holder killed failed");
+        assert!(
+            how.contains("killed by signal 9"),
+            "the signal that ended its holder is said whole: {how}"
+        );
+        assert!(
+            !how.contains("before its program started"),
+            "no outcome kept says nothing of whether its program began: {how}"
+        );
+        // One that left with a code says the code, and one that ended
+        // well failed at nothing, as before.
+        let left = std::process::ExitStatus::from_raw(64 << 8);
+        let how = failed_early(dir.path(), "a1", Some(left)).expect("a holder that failed");
+        assert!(how.contains("its holder exited 64"), "{how}");
+        let well = std::process::ExitStatus::from_raw(0);
+        assert_eq!(failed_early(dir.path(), "a1", Some(well)), None);
+        // What is said of it: at once inside the three seconds, as it
+        // was, and with the seconds it ran up to the minute.
+        let at_once = ended_early("a1", "exited 64", ENDS_AT_ONCE / 2);
+        assert_eq!(at_once, "hold a1 exited 64 at once, as it was started");
+        let later = ended_early("a1", "exited 64", Duration::from_secs(41));
+        assert_eq!(later, "hold a1 exited 64, 41s after it was started");
+        assert!(ENDS_AT_ONCE < ENDS_EARLY, "the minute holds the at-once");
+        // The whole line, as the thread waiting on a holder says it: up
+        // to the minute and not past it, of a kept outcome that failed
+        // and of none kept, and never of one ended as asked.
+        let (soon, late) = (Duration::from_secs(41), ENDS_EARLY);
+        assert_eq!(
+            says_early(dir.path(), "a1", Some(left), soon).as_deref(),
+            Some("hold a1 kept no outcome, as its holder exited 64, 41s after it was started")
+        );
+        assert_eq!(says_early(dir.path(), "a1", Some(left), late), None);
+        assert_eq!(says_early(dir.path(), "a1", Some(well), soon), None);
+        let at = "2026-12-06T12:00:00Z".to_owned();
+        let mut ended = crate::hold::outcome::Outcome {
+            id: "a1".to_owned(),
+            command: vec!["pi".to_owned()],
+            since: at.clone(),
+            at,
+            code: Some(7),
+            signal: None,
+            tail: Vec::new(),
+            asked: false,
+            typed: false,
+        };
+        crate::hold::outcome::write(dir.path(), &ended).expect("its outcome is kept");
+        let once = says_early(dir.path(), "a1", Some(well), ENDS_AT_ONCE / 2);
+        assert_eq!(
+            once.as_deref(),
+            Some("hold a1 exited 7 at once, as it was started")
+        );
+        let said = says_early(dir.path(), "a1", Some(well), soon);
+        assert_eq!(
+            said.as_deref(),
+            Some("hold a1 exited 7, 41s after it was started")
+        );
+        assert_eq!(says_early(dir.path(), "a1", Some(well), late), None);
+        ended.asked = true;
+        crate::hold::outcome::write(dir.path(), &ended).expect("kept as asked");
+        assert_eq!(says_early(dir.path(), "a1", Some(left), soon), None);
+        // One kept that won't read says so, rather than that none was.
+        fs::write(crate::hold::outcome::path(dir.path(), "a1"), "{").expect("torn");
+        let torn = says_early(dir.path(), "a1", Some(left), soon).expect("it failed");
+        assert!(
+            torn.starts_with("hold a1 kept an outcome that won't read, as its"),
+            "{torn}"
+        );
+    }
 
     #[test]
     fn a_nodes_holder_says_how_its_runs_end_on_the_nodes_log() {

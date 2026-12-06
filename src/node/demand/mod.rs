@@ -31,6 +31,7 @@ use crate::offer::Costs;
 mod cordon;
 mod taints;
 
+pub use cordon::names_a_machine;
 use taints::Taints;
 pub use taints::{Tainted, taint, taints_said};
 

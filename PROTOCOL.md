@@ -1964,6 +1964,32 @@ The lines are:
     says another's name there is answered the quests their maker
     said that other was given and this room holds. A link neither
     proved is refused, and says so.
+    The asking end holds itself to the same proof. Where its
+    machine declares itself a worker, it sends this frame only over
+    a link that came in by the other machine's key or that its node
+    dialled by a line of its SSH file, the machine that made it
+    included: that an end made this machine is that end's own word
+    wherever no record names a maker, so it lets no ask through.
+    Over any other link its own node is answered with nothing sent,
+    `<machine> is a worker, and neither a key nor a line of
+    <machine>'s SSH file proves this link is <other>'s, so no quest
+    is asked of it`. Until its node has said whether it is a
+    worker the refusal opens
+    `<machine> has yet to say whether it is a worker, and` in place
+    of its first words, and ends `yet; ask again`.
+    The node knows each by its last words
+    ([The Worker Socket](#the-worker-socket)), so neither is
+    reworded without it. So a worker whose maker's link came in by
+    no key reads no quest from that maker, and a lasting machine
+    asks as it did. What an end answers is read as its machine's
+    copy under the name it says, and a room asks rooms no record
+    names. An end started by a build older than this holds none of
+    it until it ends, which a newer build's install brings about
+    within a minute or so where the end can say what it runs. And
+    an end holds whether its machine is a worker as its node last
+    said it, each keep at the latest: one whose machine's
+    declaration couldn't be read, or wasn't yet written, as it was
+    said sends as a lasting machine's until the next.
     Nothing under or above such a quest is reached through
     it, a record the answering machine can't look at, or last kept
     with a fault, is no yes, and any other quest is refused in one
@@ -3798,6 +3824,11 @@ record alone, and go with the file once this machine holds it no
 longer, and with the worker once the realm lets it go for good,
 whether or not it ever said what it holds; what a worker says of its
 version can only have a copy read as its writing, never as behind.
+What this machine keeps of the copies a worker last said it held
+goes with the worker then too, so a machine that later takes its
+name starts with none. The bytes that worker wrote stay counted,
+as the files do: they say a README is a worker's word, and count
+against what a machine of that name may write.
 A copy older than the eight is read as the worker's writing, as is
 one a carry gave the worker rather than its own ask. One written
 apart from this
@@ -5981,10 +6012,32 @@ the refusal, since they are there. Asks of one carry that are out at
 once share its seat: one refused while another is out leaves the seat
 to that one, and the last of them answered takes it back only where
 none of them can have started a session, whichever gave it. An ask
-dropped with no answer counts as one that may have. The seat given
+dropped with no answer counts as one that may have. What the asks
+found is kept in the node alone, so the ask that gives the carry's
+seat first marks the carry as asked: a file
+`asking/<machine>/<quest>` in the shares' state, holding the machine
+it is asked of on one line, and on the next, where that ask marks
+the machine as beginning the quest too, `began it for this carry`.
+The mark goes once the last ask of that
+carry out is answered, whatever the answer, after the seat is
+settled; it stays where the last of them, or the one that gave the
+seat, is dropped with no answer, whatever asks of that carry come
+after. A node that starts on one
+has no answer to that carry, stopped as it waited or having
+dropped the ask, and settled nothing: a seat that still
+reads as the carry's own is left, since a session may have started
+there, and the log says so once, naming the machine asked and
+`mycelium unshare QEST-... --from MACHINE`; of one a person gave
+anew since, or that stands no more, nothing is said. Where the
+mark says its ask marked the machine as beginning the quest too
+and that mark stands, the log says once that it is left, and that
+taking the seat back by hand leaves it. The carry's mark goes
+either way; the folder it lay in stays. The seat given
 so is marked as the carry's own: its mark in `given` holds the one
 line `seat for a carry`, ended as a line is, and it is served as
-any seat is. A person's word that gives the machine the quest
+any seat is. It is written aside, as `given.new` in the shares'
+state, and renamed into place, so no look reads it empty, as a
+gift to read. A person's word that gives the machine the quest
 writes the mark as their gift from then, whether `--seat`,
 `--write`, `--read`, `--attachments` or a share that only names the
 machine, and the log says so where it stays a seat. The mark is
@@ -5993,7 +6046,20 @@ one that reads as the carry's own no more is left: the refusal says
 that it was given anew since, or stands no more, and names no way
 to take back what a person gave. Of the carry's own the refusal the
 person is answered ends with which it was, and how a seat left is
-taken back; the log says the same. A seat an earlier ask gave, and
+taken back; the log says the same. The marks in `given` are written
+and taken holding a lock on `given.lock` in the shares' state: each
+word of a person's that gives a machine a quest or takes it back
+holds it, as does the carry's seat as it is given, and as it is
+taken back, its mark being read once more under the lock. So a gift
+made as the carry is refused stands before that look and is left,
+or waits until the seat is gone. A lock another holds is waited on
+for five seconds and no longer, by the node and by a person's word
+alike, since the node asks for it holding a quest's ledger and its
+count of the carry's asks. Where the lock can't be had the
+seat is left, and the refusal says how it is taken back by hand.
+Whoever holds a quest's ledger too takes that first; reading a mark
+holds nothing, nor does a quest's end, nor a node's start as it
+says what a carry left. A seat an earlier ask gave, and
 one raised from a gift to read, marked as the person's as that gift
 was, stand whatever comes. Nothing is shared
 with this node's links again for it, so a sharing the person stopped
@@ -6008,12 +6074,22 @@ neither. Nor is one given while a file of the quest's handover on
 this machine names a secret, or while that can't be told: a machine
 seated on a quest may ask that handover by name, and a carry made
 from here gives no worker such a one. That look is made once, as
-the seat is given, and of the handover alone: a machine seated on a
-quest may ask by name any file of a scratch folder the quest's
-ledger shares, and nothing looks at what is written to the handover
-after, nor at the other folders. The quest's ledger is held
+the seat is given, and of the handover alone, though a machine
+seated on a quest may ask by name any file of a scratch folder the
+quest's ledger shares. What is written to the handover after, and
+each other folder, is judged by name instead, where the machine
+doesn't hold the quest by a person's word, as one whose seat is
+the carry's own doesn't, nor one whose mark can't be read: a file
+whose name, or a folder's above it, says it holds a secret is
+refused as it is asked and stays home at each look and each send,
+whenever it was written and whatever gift stood when it was first
+named. The log says so as it says any ask by name refused, with
+the word that gives the seat by hand. A seat a person gave is sent
+what they shared. The quest's ledger is held
 from that judging until the seat is marked, so no end or stop of
-the quest comes between the two. Where the seat is withheld the
+the quest comes between the two, and the seat is looked for once
+more under it, so two asks of one carry begun together give one
+seat, the carry's. Where the seat is withheld the
 carry is asked all the same, and the log says why and that
 what is written where the session lands stays there. A quest a
 worker began is here by a worker's word alone, so a machine given
@@ -6030,9 +6106,14 @@ as a quest no worker began, and is seated as such. Where the marks
 there can't be looked at, the machine is given no seat and no mark,
 since nothing then says by whose word the quest is here; the log
 says so, and the carry is asked all the same. The
-mark made is for good, whatever becomes of the seat, so a later
-gift of the quest to that machine answers it no gate either, and
-it counts among the 64 of that machine's that stand here. A machine
+mark made stands while the seat does, and after: a later gift of
+the quest to that machine answers it no gate either, and it counts
+among the 64 of that machine's that stand here. Only the carry
+whose ask made it takes it away, as its mark as asked says: with
+the seat it takes back where it landed nowhere, or where that seat
+couldn't be marked. One that stood before the ask is left, as is
+one whose seat is left or was given anew by a person; so is one of
+a node stopped between making it and the seat. A machine
 the person gave the quest to read is seated with no mark. The log
 says which.
 Once that node answers that it carried, the node that asked keeps a
@@ -7915,7 +7996,35 @@ the node's account, or a start naming no folder is refused so there.
 The answer is the `machine`, the `held`
 id, the `folder` it began in, and `attach`, the words that join it from
 a terminal on the asking machine, to be run as given. It comes the
-moment its holder holds, so it never says how the program fares. The
+moment its holder holds, so it never says how the program fares. A
+start a node made on its own machine whose hold fails within a
+minute of that is said on that node's log, once: `hold <id> <how> at
+once, as it was started` inside three seconds, and `hold <id> <how>,
+<n>s after it was started` after them. `<how>` is how its program
+ended, as its outcome keeps it (A Held Session); where its holder
+kept none it is `kept no outcome, as its holder exited <code>`, or
+`was killed by signal <n>`, or `ended, how it did unread` where the
+node couldn't wait on it, which says nothing of whether its program
+had begun; one kept that won't read is `kept an outcome that won't
+read` before the same words. One ended as asked, or well, is not
+said. A start another machine's node answered is looked for by the
+node that asked it there, where it starts a session of the realm's
+agent that no carry brings and that resumes none: where that node
+sees no session of that hold on that machine, busy or idle, within
+the 120 seconds a sprout waits, or 300 where the start carries a
+zone, it says once on its own log `the start on <machine> held as
+<id>, asked for <quest>, was answered as started and this node has
+seen no session of it there <n>s on; it ended nothing of it`, the
+quest left out where the start was no cell's or its quest reads as
+no quest's id. It ends nothing: the hold is that machine's, whose
+own log says how it ended, its session may be present there unseen
+where the link fell meanwhile, and `mycelium attach <id> --on
+<machine>` joins it or says the same. The arrival of a quest's own
+trees and a program that is no agent's show no session, a carried
+session is said by its carry, and one resumed waits its turn, so
+none of those is looked for. Both lines are owed by a node that
+stays up: one stopped meanwhile says neither of the starts it made
+or asked before. The
 node looks every three seconds, for a minute and a half, at a start
 it made that resumes no session, and says `hold <id> parked within
 <n>s of its start` on its log, once, where the hold's record says its
@@ -11109,7 +11218,7 @@ machine once it has answered, and of one it refused only that a quest
 was asked for and refused, since its asker made the name. A reader waits
 on such an ask longer than on one its own node answers: past the ten
 seconds and the ninety the node waits. A node that hangs from no machine
-refuses as before.
+refuses as before, unless it is a room that a link reaches, below.
 
 Where that machine can't be asked, a room's node asks the machines
 beside it too: those a link here reaches which its own record says
@@ -11117,14 +11226,15 @@ were given the quest (`siblings/<machine>/<quest>/given` of
 [A Shared Quest](#a-shared-quest), the word of the machine that made
 the room), eight at most, the first by name, and no other. Any machine
 a room links could answer a record for a quest it was never given, so
-none is asked on its own word, and a record that can't be looked at
-names none, which the log says. They are asked all at once, in the
-asking session's one turn: as soon as the machine the node hangs from
-is known to say nothing of the quest, and after ten seconds where it
-has said nothing at all. It says nothing of the quest where no link
-reaches it, its link drops, it or its link refuses as one that can't
-answer now and says to `ask again`, its link here is too old to
-carry a quest's ask, or it answers no quest at all: its own mycelium
+while the maker's word can be had none is asked on its own, and a
+record that can't be looked at names none, which the log says. They
+are asked all at once, in the asking session's one turn: as soon as
+the machine the node hangs from is known to say nothing of the quest,
+and after ten seconds where it has said nothing at all. It says
+nothing of the quest where no link reaches it, its link drops, it or
+its link refuses as one that can't answer now and says to `ask again`,
+its link here is too old to carry a quest's ask or asks it none since
+nothing proves it, or it answers no quest at all: its own mycelium
 is too old to answer one, or its end holds no node to answer by. A
 node knows those two by the words their refusals end in,
 `is too old to answer a quest asked of it` and
@@ -11154,6 +11264,63 @@ answers one beside it over a link that came in by that room's own
 key, or one it dialled itself by a line of its SSH file
 ([A Link](#a-link), `Hypha`), so of two rooms each answers the other,
 whichever of them dialled.
+
+A room whose record names no machine for the quest that a link here
+reaches asks the machines beside it all the same where the machine it
+hangs from was asked nothing: no link reaches it, as while it sleeps,
+is held off, was never heard or redials; this machine's own link
+refused for it, since nothing proves that link is its, or the link or
+that machine's mycelium is too old for a quest's ask; or the node
+hangs from none. Only a machine that declares itself a worker does so,
+and none while the record of what a machine it links was given can't
+be looked at. Each machine a link here reaches but that one is tried
+in the order of their names: eight are out at once, the next asked as
+one of those answers or refuses, and thirty-two are asked at most, all
+within the ninety seconds that began as the machine hung from was
+asked. One that says nothing holds one of the eight until then, and
+eight that say nothing hold the read; where none answers, the refusal
+comes once each machine asked has answered or been waited on, so one
+that says nothing holds it until the ninety seconds end. A room that
+hangs from none whose record does name machines a link here reaches
+for the quest asks those and no other, and it asks for as many quests
+at once as any node asks, a read past them refused
+`this node is asking the machines beside it for as many quests as it
+asks at once; ask again`. Each answers by its own record of what the
+machine that made it said this room was given or reaches,
+as it answers any room beside it, so a room that never heard its
+maker, which keeps no record, reads what the rooms beside it hold for
+it. What is read so rests on the word of the room that answers, where
+a record's naming it was their maker's: the first to answer the
+quest's own record is taken and named as above, and a room a link
+proves that answers a quest it was never given is read as any other.
+The quest's id and the asking hold reach each machine asked so, and
+its log, where a record would have named the few that hold it. This
+machine's end of a link asks a quest only over a link a key or a line
+of its SSH file proves ([A Link](#a-link), `Hypha`), so an end nothing
+proves is asked nothing, and none answers under a name its link's key
+or line doesn't hold it to. An end that takes the name of the machine
+hung from by no key is asked nothing either, and while its link stands
+that machine is one that can't be asked. A machine asked nothing isn't
+counted: one this machine's own link refused for, or whose link
+dropped before it took the ask; where none answers, the log says how
+many. The node knows the first by the refusal's last words
+(`so no quest is asked of it`,
+`so no quest is asked of it yet; ask again`,
+`is too old to carry a quest's ask` and
+`is too old to answer a quest asked of it`), which a machine that was
+asked could write too: one beside then goes uncounted, and the machine
+hung from is read as asked nothing. Where none answers, the refusal
+ends
+`; nor did any machine beside it that a link here proves answer for
+it: <n> asked`, naming none, and
+`, <m> of which said to ask again; ask again` after it where any of
+them can't answer now; where none was asked the refusal is as it was.
+A room that hangs from no machine says
+`this node's index holds no <id>, and it hangs from no machine` ahead
+of those words, and where none was asked it answers as a node no link
+reaches does. Where the machine a room hangs from answers, refuses,
+or takes the ask and says nothing, that stands, and no machine beside
+hears of the quest but one the record names.
 
 A quest another machine answered says which:
 `{"Ok": {"Hypha": {"record", "from"}}}`, `from` the machine's name as
