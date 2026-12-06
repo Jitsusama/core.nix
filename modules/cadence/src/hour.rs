@@ -338,14 +338,8 @@ fn hour(
     let before = ledger.clone();
     hear_and_judge(&mesh, &mut ledger, now, named.as_ref());
     let date = today(now);
-    let told = file_asking(
-        &mut ledger,
-        &measures,
-        &date,
-        now,
-        owners,
-        nones_reader(owning),
-    );
+    let nones = nones_reader(owning);
+    let told = file_asking(&mut ledger, &measures, &date, now, owners, nones);
     tell_shown(&ledger, now, &mut card);
     // A question, so the line wakes its owner and wants an answer. Its
     // lines carry its id only once it's gone. The asked owners' lines are
