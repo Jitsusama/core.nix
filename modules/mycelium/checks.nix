@@ -6206,7 +6206,7 @@ onLinux {
     ) calls;
     # A table for each caller's file, a line a call, as the script reads it.
     tables = lib.mapAttrs (
-      file: own:
+      _file: own:
       pkgs.writeText "mycelium-calls" (
         lib.concatMapStrings (
           call: lib.concatStringsSep "\t" ([ "mycelium ${call.command}" ] ++ call.words) + "\n"
