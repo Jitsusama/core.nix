@@ -10482,9 +10482,70 @@ they did until it says its own; another session presenting there ends
 them, whether or not its own presence is then taken; and the hold's
 end or its park, which the node looks for as what it holds changes
 and each minute, lets them go, though a look that can't read what is
-held ends nothing. No timer does. A process below
+held ends nothing. No timer does. A park lets go only what says
+nothing of it: where the session's last presence said `state:
+"parked"` and no `ended`, the node keeps that presence while the hold
+stays parked, so the session reads as parked here, there to be woken,
+rather than as ended. Its leases go, since nothing of it runs. Where
+the node's reading of the presences holds none of the session and
+didn't read every file there was, it says nothing of the session's
+last word: the presence stands as it is, its leases with it, for the
+next look to judge. The
+program the hold wakes, presenting that session, takes the presence
+over as it stands; another session presenting there, the hold's end,
+or an end asked of it, whose mark names no program while it is
+parked, lets it go. The node writes which session it keeps so beside
+the hold, as `<id>.kept` in its own folder of holds: a plain file of
+its own account's alone, so written through no link and waited on in
+no pipe's place. One that names the session already, read as a plain
+file and through no link, is left; whatever else stood there is taken
+away first, never written through, and the mark made anew. Where that
+can't be taken away, as a folder that holds something, or the mark
+can't be made after, the presence is not kept, going as its hold
+parks, and the log says why. It
+takes the mark away once the presence the woken program says is kept,
+or that program's hold of the session ends, or the presence is let
+go: a node started after it
+says each presence so marked again as its own, where it still says
+parked, names that hold's wake and was written in this boot, and
+holds it the same way. It does
+so by the mark alone: a park that names the hold's wake with no mark
+beside the hold is none the node kept, and no node takes it up, as
+one a node that ended before marking it left. The program its hold
+wakes is that session still: a park of the very session it presents,
+written in this boot, its writer ended, is judged by the store's
+rule of when a park gives way to a presence said from below the hold
+it names, below, and is refused in that rule's words otherwise,
+where a park of another session or machine holds its names as
+before. Nothing but that program's presence, or the machine starting
+again, lets such a park go. A machine started again has lost its
+holds and their marks with its runtime folder, and kept the
+presences: a park written in an earlier boot has no hold left to
+wake it, so it is no park. It holds no name against another session,
+and whichever worker presents its session next, below any hold or
+none, is that session, as with one that ended. Where a mark outlived
+the machine's start, as where the folder of holds is no runtime
+folder, the node takes that mark away and says no such park again.
+A node of a build before this one refuses a park whose owner runs
+no more while its file stands, to its own session and to every
+session that lists its address, whatever boot wrote it and whether
+a mark names it. So before a room is rolled back to one, its node
+is stopped and each such park is removed by what its own file says,
+not by the marks, which a restart loses and a held program of the
+node's account could have laid: each plain file of the presence
+folder, through no link, that says `state` `parked` and a `wake` in
+the folder of holds, and whose owner's process is the stopped node's
+or none that runs. The `.kept` files are removed after, since an
+older build leaves them for the next that reads them.
+While the node that kept one is still ending, the mark waits for the
+next look or presence, as does one whose presence a reading may have
+left unread; where the store refuses the presence for good as
+another's, or it says no park for that hold, or a reading of every
+presence file there was holds none of it, the mark is taken away. A
+process below
 another hold, or below none, neither ends what stands nor may be that
-session, and a watch of a session that only stands is refused. One
+session while its park is this boot's, and a watch of a session that
+only stands is refused. One
 that closes while another connection from its hold still holds a
 session is let go, since a program a session starts by hand is none
 its hold starts again; the node can't tell which of the two is the
@@ -10505,7 +10566,11 @@ doesn't tell when a process began, as on a Mac, the number is taken
 at its word. The node's log says that a presence stands, and that
 one which stood is let go as another session presents, each once a
 minute at most, whatever the sessions, and counts the rest; one let
-go as its hold ends or parks is said each time.
+go as its hold ends or parks is said each time, as is one kept for a
+parked hold, once as it is kept and once as a node takes it up. One a
+node can't take up yet is said once a minute at most, with the clause
+it was refused by; one whose mark is taken away is said once, and so
+is what stood in a mark's place as it is taken away for the mark.
 Until the node lets it go the session is read as it wrote it, whatever file
 stands over the presence, and is no other machine's to take, whether
 a file of it reads or not. Only the node's own process knows what it
@@ -10517,10 +10582,12 @@ they stand. A parked one of this machine's gives way all the same,
 where the node holds no presence of the session and the process
 that wrote the park has ended, to a presence said from below the
 hold it names as its `wake`, and the node's log says so. That is
-the rule its store keeps, and no ask reaches it yet: a first
-presence of a session a parked one answers to is refused before
-the store is asked (below), until a node keeps the presence of a
-hold that parked. An empty `wake` is none, and wakes are compared
+the rule its store keeps, and a worker's first presence of that very
+session reaches it: the park of the session it presents, written
+here by a process that lives no more, is no bar to it before the
+store is asked (below), so this rule alone says whether one of this
+boot gives way; one of an earlier boot stands as no park, and gives
+way to any. An empty `wake` is none, and wakes are compared
 as written. The writer
 has ended once the machine says no process has its number, or that
 the one that has it began at another time; one that has exited and
@@ -10549,7 +10616,9 @@ numbers it, which is none the node sees. Read in between, the session
 was ended, and told so to the realm. It
 refuses a session, or any address,
 that a session living or parked here or elsewhere answers to, and a
-session another connection holds. Later lines on it are another
+session another connection holds; the park of the very session it
+presents, of this machine's and of no living process, is the store's
+to judge, as above. Later lines on it are another
 `Presence`, when it changes, or `{"Send": {"message": {...}}}`, the
 message as the harness writes its file, each answered in turn, or
 `{"End": {"held"}}`, an end of the hold the session runs in. The
