@@ -144,16 +144,6 @@ async fn said_among(
     environment: impl IntoIterator<Item = (OsString, OsString)>,
     within: Duration,
 ) -> Result<PathBuf, Unsaid> {
-    // Each way it named none reads as one, as before the log said why.
-    let heard = heard_among(environment, within).await;
-    heard.map_err(|_| Unsaid::NoPath)
-}
-
-/// What [`said_among`] hears, each way of naming none told apart.
-async fn heard_among(
-    environment: impl IntoIterator<Item = (OsString, OsString)>,
-    within: Duration,
-) -> Result<PathBuf, Unsaid> {
     let login: Vec<_> = environment
         .into_iter()
         .filter(|(name, _)| LOGIN_SETS.iter().any(|set| name == set))
@@ -249,11 +239,11 @@ where
         match says().await {
             Ok(said) if said == running => {}
             Ok(said) => return said,
-            Err(_) => {
+            Err(why) => {
                 said!(
                     "mycelium: the search path names {}, another build than this end \
                      runs, and its program didn't say which an end started now would run \
-                     as, so it is taken as installed",
+                     as ({why}), so it is taken as installed",
                     named.display()
                 );
                 return named;
