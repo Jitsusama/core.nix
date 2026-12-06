@@ -4775,7 +4775,8 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
 /// it does for `Steer`, here or through the link reaching its machine.
 impl<S: Store + Clone + Send + Sync + 'static> daemon::Steers for Shared<S> {
     async fn steer(&self, address: &str, said: &serde_json::Value) -> Result<String, String> {
-        match Shared::steer(self, address, said).await? {
+        // The daemon interface's client says no link proved it.
+        match Shared::steer(self, address, said, false).await? {
             Response::Steered { machine, .. } => Ok(machine),
             other => Err(format!(
                 "its machine answered {other:?}, not that it was steered"
@@ -6030,19 +6031,23 @@ fn keep_own_health(socket: Option<PathBuf>) -> own_health::Slot {
 }
 
 /// The receptors the node judges in `folder`, if it has one, kept as each
-/// changes and telling `said` so.
+/// changes and telling `said` so, those `sensing` says the node serves
+/// held ahead of any other, and judged again as it comes to serve more.
 fn keep_receptors(
     folder: Option<PathBuf>,
     realm: &str,
     said: &Arc<Said>,
+    sensing: &Arc<sensing::Sensing>,
 ) -> (receptor::Held, Option<tokio::task::JoinHandle<()>>) {
     let held = receptor::Held::default();
     let keeping = folder.map(|folder| {
-        let telling = Arc::clone(said);
+        let (telling, serving) = (Arc::clone(said), Arc::clone(sensing));
         tokio::spawn(receptor::keep(
             folder,
             realm.to_owned(),
             Arc::clone(&held),
+            move |source| serving.keeps(source),
+            sensing.serves_more(),
             move || telling.receptors_moved(),
         ))
     });
@@ -6172,7 +6177,9 @@ impl<S: Store> Shared<S> {
         let to_read = sharing
             .as_ref()
             .map(|places| keep_forages(places, &forages, &said, &inner, &hello.machine, &starts));
-        let (held, keeping_receptors) = keep_receptors(receptors.clone(), &hello.realm, &said);
+        let sensing = Arc::new(sensing::Sensing::at(senses).resting_in(receptors.as_deref()));
+        let (held, keeping_receptors) =
+            keep_receptors(receptors.clone(), &hello.realm, &said, &sensing);
         let demand = Arc::new(demand::Demand::of(demand, &hello.realm));
         let quests = sharing.as_ref().map(|places| places.quests.clone());
         let hyphae = Arc::new(hyphae::Hyphae::at(quests.clone()));
@@ -6261,7 +6268,7 @@ impl<S: Store> Shared<S> {
             built: Arc::default(),
             receptors: held,
             stimuli,
-            sensing: Arc::new(sensing::Sensing::at(senses).resting_in(receptors.as_deref())),
+            sensing,
             documents: Arc::new(document::Documents::of(quests, Arc::clone(&hyphae))),
             hyphae,
             lends_from: lends_from.map(Into::into),
@@ -9452,9 +9459,138 @@ impl<S: Store> Shared<S> {
     /// since it reads its inbox as it wakes, and the person's words are
     /// left for it before the node there wakes it. A talk's file is opened here first,
     /// so the replies carried back land where the person's launcher reads
-    /// them.
-    async fn steer(&self, address: &str, said: &serde_json::Value) -> Reply {
+    /// them. Where the ask came marked `proven`, a carry it says the
+    /// person asks may be told on that word ([`Self::told_by_its_link`]),
+    /// and then only to a session here, as the carry that tells it
+    /// found it. The log says so once it is told, or that it wasn't:
+    /// it is the one record that this node took a link's word for the
+    /// person.
+    async fn steer(&self, address: &str, said: &serde_json::Value, proven: bool) -> Reply {
+        if self.told_by_its_link(said, proven).await? {
+            let here = self.machine.clone();
+            let told = self.steer_seen(address, said, Some(&here), true).await;
+            // Quoted, since its asker names it.
+            match &told {
+                Ok(_) => said!(
+                    "a carry of {address:?} is told as the person's: this machine's end of \
+                     a link says its key proved the machine the person asked on"
+                ),
+                Err(why) => said!(
+                    "a carry of {address:?}, taken as the person's on the word of this \
+                     machine's end of a link, wasn't told: {why}"
+                ),
+            }
+            return told;
+        }
         self.steer_where(address, said, None).await
+    }
+
+    /// Whether `said` is told as the person's on the word of the link's
+    /// end that asks it, which marked its ask `proven` or didn't: only a
+    /// carry said to be the person's, only where no person works, where
+    /// this node tells every asker an agent's and so refuses the carry
+    /// the person asked of this machine from another, and only of an
+    /// asker that speaks for a link ([`link_end::speaks_for_a_link`]),
+    /// which no session or fenced process here is, where sessions run
+    /// as an account of their own, so none of them opens this socket
+    /// to say a link proved what it didn't, as a relayed start's mark
+    /// is held ([`Self::opens_nothing`]). The mark is the request's
+    /// own, never a word inside what is said, which a session could be
+    /// handed to pass on, and it carries nothing but where the carry
+    /// goes: the person's words stay their own login's to say. And
+    /// only a carry home ([`Self::carried_home`]), since a session
+    /// carried to a room isn't shown to start there. Anything else is
+    /// judged as it was ([`Self::steer_where`]).
+    ///
+    /// # Errors
+    ///
+    /// When such a carry isn't believed, as [`asker::may_say`] refuses
+    /// it, saying besides whether it came marked, and which of these
+    /// its mark missed.
+    async fn told_by_its_link(
+        &self,
+        said: &serde_json::Value,
+        proven: bool,
+    ) -> Result<bool, String> {
+        let act = said.get("act").and_then(serde_json::Value::as_str);
+        let persons_carry = act == Some("carry") && steer::claims_the_person(said);
+        if !persons_carry || !self.processes.is_unattended() {
+            return Ok(false);
+        }
+        // An asker that can't be judged speaks for no link, and is
+        // refused below as any other.
+        let speaks = proven
+            && self.judged_charging().await.is_ok_and(|(_, claims, _)| {
+                let (client, began) = (self.client, self.client_started);
+                link_end::speaks_for_a_link(client, began, &claims, &self.processes)
+            });
+        let bare = said.as_object().is_some_and(|fields| {
+            (fields.keys()).all(|word| matches!(word.as_str(), "act" | "to" | "from"))
+        });
+        let home = self.carried_home(said);
+        let missed = [
+            (speaks, "of a link's end, and this asker isn't told as one"),
+            (
+                self.starts_apart,
+                "where sessions run as an account of their own, and this machine's run as \
+                 its node's",
+            ),
+            (bare, "of a carry that says where it goes and no more"),
+            (
+                home.is_some(),
+                "of a carry bound for the machine that made this one, as its record names \
+                 it, since a session carried to a room isn't shown to start there yet",
+            ),
+            (
+                home == Some(true),
+                "of a carry bound for a machine that says a person works there, and the \
+                 one that made this one doesn't say so",
+            ),
+        ]
+        .into_iter()
+        .find_map(|(holds, only)| (!holds).then_some(only));
+        let marked = match missed {
+            _ if !proven => {
+                "it came with no mark that a link proved the person asked it".to_owned()
+            }
+            Some(only) => {
+                format!("it came marked as proven by a link, which is believed only {only}")
+            }
+            None => return Ok(true),
+        };
+        // Where no person works every asker claiming the person is
+        // refused here; were one ever taken, it is judged as it was.
+        match self.may_say(said).await {
+            Ok(_) => Ok(false),
+            Err(why) => Err(format!("{why}; {marked}")),
+        }
+    }
+
+    /// Whether the carry `said` is bound for the machine that made this
+    /// one, as its `made-by` record names it ([`Places::maker`]), and
+    /// whether that machine says a person works there; nothing where it
+    /// is bound anywhere else, or no such record is kept or read. A
+    /// room reads a room beside it as a machine of the person's own,
+    /// and each says what it will of who works there, so only the
+    /// record of its making tells this one which machine is home.
+    fn carried_home(&self, said: &serde_json::Value) -> Option<bool> {
+        let to = said.get("to").and_then(serde_json::Value::as_str)?;
+        let maker = self.shares.as_ref()?.maker().ok().flatten()?;
+        (maker == to).then(|| {
+            (self.store.machines().iter())
+                .any(|one| one.name == maker && one.attended == facts::Attended::ByAPerson)
+        })
+    }
+
+    /// Whether who asks was seen to be the person's own login, where
+    /// `said` claims the person ([`asker::may_say`]).
+    async fn may_say(&self, said: &serde_json::Value) -> Result<bool, String> {
+        // A Mac's `ps` takes tens of milliseconds, too long to hold the
+        // node's other work up for.
+        let (client, processes, asked) = (self.client, self.processes.clone(), said.clone());
+        tokio::task::spawn_blocking(move || asker::may_say(client, &processes, &asked))
+            .await
+            .map_err(|error| format!("who asks couldn't be told: {error}"))?
     }
 
     /// Steers as [`Self::steer`] does, but where `only` names a machine,
@@ -9474,13 +9610,21 @@ impl<S: Store> Shared<S> {
             Some(ordered::ITSELF) => return self.own_carry(address, said).await,
             _ => {}
         }
-        // A Mac's `ps` takes tens of milliseconds, too long to hold the
-        // node's other work up for.
-        let (client, processes, asked) = (self.client, self.processes.clone(), said.clone());
-        let checked =
-            tokio::task::spawn_blocking(move || asker::may_say(client, &processes, &asked))
-                .await
-                .map_err(|error| format!("who asks couldn't be told: {error}"))??;
+        let checked = self.may_say(said).await?;
+        self.steer_seen(address, said, only, checked).await
+    }
+
+    /// Steers as [`Self::steer_where`] does what isn't a carry of the
+    /// node's own routing, once who asks is judged: `checked` where the
+    /// node saw the person's own login ask, or took a link's end's word
+    /// that the person did ([`Self::told_by_its_link`]).
+    async fn steer_seen(
+        &self,
+        address: &str,
+        said: &serde_json::Value,
+        only: Option<&str>,
+        checked: bool,
+    ) -> Reply {
         let mut steer = Steer::new(address, said)?;
         steer.checked = checked;
         // The person's words and acts are kept, and go with a talk, so
@@ -15424,9 +15568,10 @@ impl<S: Store> Shared<S> {
         self.holdable(&machine, &folder, launched)?;
         // One carrying a zone begins in a tree cut for it, where this
         // machine declares how, within the same launcher, each run of it
-        // (WCJQSG 3f5ed791).
-        let within =
-            cut::within_as_declared(declared.as_ref(), asked.zone.as_deref(), (within, launched));
+        // (WCJQSG 3f5ed791). A strict one at home for want of a folder,
+        // naming none or one that isn't here, has nowhere else to begin.
+        let cut_for = (asked.zone.as_deref(), asked.strict && folder == home);
+        let within = cut::within_as_declared(declared.as_ref(), cut_for, (within, launched));
         // A sprout's folder was judged within its asker's tree, which the
         // asker writes, so the holder enters it only as it was judged.
         let exactly = self
@@ -16588,7 +16733,11 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Fork(asked)) => shared.fork(asked).await.into(),
         Ok(Request::Places {}) => shared.places().await.into(),
         Ok(Request::Hypha { quest, document }) => shared.hypha(quest, document).await.into(),
-        Ok(Request::Steer { address, steer, .. }) => shared.steer(&address, &steer).await.into(),
+        Ok(Request::Steer {
+            address,
+            steer,
+            proven,
+        }) => shared.steer(&address, &steer, proven).await.into(),
         Ok(Request::End { held, tree }) => shared.end(&held, tree).await.into(),
         Ok(Request::EndStart { held, from, cell }) => {
             shared.end_start(&held, &from, &cell, None).await.into()
@@ -18424,6 +18573,21 @@ mod tests {
         tokio::sync::oneshot::Sender<()>,
         tokio::task::JoinHandle<io::Result<()>>,
     ) {
+        let given = given_beside(socket, starter, sharing);
+        node_given(store, machine, dials, socket, given)
+    }
+
+    /// Runs a node as [`node`] does, given `given`.
+    fn node_given<D: Dial + Clone>(
+        store: &Memory,
+        machine: &str,
+        dials: Vec<D>,
+        socket: &Path,
+        given: Given,
+    ) -> (
+        tokio::sync::oneshot::Sender<()>,
+        tokio::task::JoinHandle<io::Result<()>>,
+    ) {
         let membership = Realm {
             name: "work".to_owned(),
             machine: machine.to_owned(),
@@ -18431,7 +18595,6 @@ mod tests {
         let bound = bind(socket).expect("the socket binds");
         let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
         let store = store.clone();
-        let given = given_beside(socket, starter, sharing);
         let node = tokio::spawn(async move {
             let stopped = async {
                 // A dropped sender stops the node as surely as a sent stop.
@@ -21629,9 +21792,25 @@ esac
     async fn harbour_sharing(
         store: &Memory,
         socket: &Path,
+        said: (&Value, &[Value]),
+        fence: (&str, &str),
+        sharing: Option<Places>,
+    ) -> (
+        tokio::sync::oneshot::Sender<()>,
+        tokio::task::JoinHandle<io::Result<()>>,
+        Speaking,
+    ) {
+        let given = given_beside(socket, None, sharing);
+        harbour_given(store, socket, said, fence, given).await
+    }
+
+    /// As [`harbour_sharing`], its node given `given`.
+    async fn harbour_given(
+        store: &Memory,
+        socket: &Path,
         (quests, also): (&Value, &[Value]),
         (fence, began): (&str, &str),
-        sharing: Option<Places>,
+        given: Given,
     ) -> (
         tokio::sync::oneshot::Sender<()>,
         tokio::task::JoinHandle<io::Result<()>>,
@@ -21674,8 +21853,7 @@ esac
         for (at, presence) in also.iter().enumerate() {
             store.start_here(&format!("also-{at}"), presence.clone(), true);
         }
-        let (stop, running) =
-            node_sharing(store, "skiff", Vec::<Piped>::new(), None, socket, sharing);
+        let (stop, running) = node_given(store, "skiff", Vec::<Piped>::new(), socket, given);
         let mut client = Speaking::greeted(socket).await;
         // Once the node has started, as a link carries it, since a machine
         // no link claims as the node starts is marked out of reach.
@@ -27726,8 +27904,8 @@ esac
         let told = ask(
             socket.clone(),
             Request::Steer {
-                address,
-                steer,
+                address: address.clone(),
+                steer: steer.clone(),
                 proven: false,
             },
         )
@@ -27736,6 +27914,22 @@ esac
         assert!(
             !socket.with_file_name("carries.jsonl").exists(),
             "with no line kept as the person's for an asker it never proved"
+        );
+        // Nor where it says a link's key proved the person asked: the
+        // word is taken of a link's end alone, and where no person works.
+        let proven = true;
+        let marked = ask(
+            socket.clone(),
+            Request::Steer {
+                address,
+                steer,
+                proven,
+            },
+        )
+        .await;
+        assert!(
+            marked.is_ok() && !socket.with_file_name("carries.jsonl").exists(),
+            "the mark of an asker it never proved changes nothing: {marked:?}"
         );
         store.start_elsewhere("s-harbour", "wren", json!({"session": "s-harbour"}));
         store
@@ -44782,6 +44976,53 @@ exec sleep 30 >/dev/null 2>&1
         a_cut_tree_leaves_what_the_strict_fence_needs_of_a_folder().await;
     }
 
+    // A strict start whose folder isn't there begins at home, as one
+    // naming none does, so where no tree is cut for it it has nowhere
+    // else to begin and its command isn't run there (KP0L6A 855a6a07).
+    // One whose folder is there begins in it whatever the cut does.
+    #[tokio::test]
+    async fn a_strict_start_begun_at_home_runs_no_command_where_no_tree_is_cut() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (link, theirs) = skiff_apart(dir.path(), false);
+        declares_agent_fence(&link.declared, |_| {});
+        let mut said = crate::declared::read(&link.declared).expect("it declares");
+        said.trees = Some(crate::declared::Trees {
+            cut: dir.path().join("cut"),
+        });
+        fs::write(&link.declared, serde_json::to_vec(&said).expect("JSON")).expect("written");
+        let zoned = |folder: Option<&str>| Start {
+            zone: Some(PathBuf::from("areas/rows")),
+            strict: true,
+            ..unfenced_pi(vec![Need::Machine("skiff".to_owned())], folder)
+        };
+        let given = || fs::read_to_string(dir.path().join("given")).expect("its words");
+        match link
+            .relayed("tern", zoned(Some("world/trees/w-main/src")))
+            .await
+        {
+            Ok(Response::Started(started)) => assert_eq!(
+                started.folder, theirs,
+                "one whose folder isn't there begins at home"
+            ),
+            other => panic!("a zoned start on a room cutting its tree starts: {other:?}"),
+        }
+        assert!(
+            given().contains("so it begins nowhere"),
+            "so where no tree is cut its command isn't run: {}",
+            given()
+        );
+        let there = Start {
+            folder: Some(dir.path().to_owned()),
+            ..zoned(None)
+        };
+        link.relayed("tern", there).await.expect("it starts");
+        assert!(
+            given().contains("so it begins in") && !given().contains("so it begins nowhere"),
+            "one whose folder is there still begins in it: {}",
+            given()
+        );
+    }
+
     // Where pi fences itself no launcher runs a start, so it runs as the
     // node's own account, which holds the link key: a zoned one there
     // cuts no tree, since the cut would run outside any fence, though the
@@ -49436,6 +49677,283 @@ esac
         assert!(
             refused(&alone, unattended),
             "and is read by who works there still: {alone:?}"
+        );
+    }
+
+    /// As [`asks_as_link`], where the kernel says when the client began
+    /// too, as it must for a node to take it as a link's end.
+    fn asks_as_a_links_end(socket: &Path) {
+        asks_as_link(socket);
+        let pid = std::process::id();
+        let stat = format!("{pid} (x) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 {pid}0 0\n");
+        fs::write(procs_of(socket).join(pid.to_string()).join("stat"), stat)
+            .expect("its stat is written");
+    }
+
+    // The lift's trace (5 December): a carry the person asks at home of
+    // a room, bound for a sibling room, is run by the room's own end of
+    // the link home dialled, and a room, where no person works, tells
+    // every asker an agent's: so the tell that end makes as the person
+    // was refused, and nothing was carried between two rooms. The end
+    // marks its ask `proven` where its link's key proved the machine
+    // that made the room and that machine checked the person asked
+    // (#1182). KP0L6A d46222ce and that change's round: the mark is
+    // believed only of a link's end where no person works, read from
+    // the request and never from what is said, an agent's own process
+    // saying it is refused as one that doesn't, and a refusal says
+    // whether the ask came marked. Its round (000036) and KP0L6A
+    // a7211f16: a room reads a room beside it as the person's own, and
+    // every room's node says a person works there, so the mark would
+    // have carried a session to a room, where none is shown to start;
+    // it is believed only of a carry bound for the machine this one's
+    // `made-by` record names, where that one says a person works.
+    #[tokio::test]
+    async fn a_room_tells_a_carry_its_links_end_says_a_key_proved_the_person_asked() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let (_stop, _node, _client) = harbour_on_a_room(&store, &socket, true).await;
+        // Kite, as a room beside this one declares itself: paid for,
+        // its node saying a person works there, as every room's does.
+        person_reaches(&store, "kite", |one| {
+            one.declared.as_mut().expect("declared").costs_money = true;
+            one.attended = facts::Attended::ByAPerson;
+        });
+        // PELICN goes by its address on kite alone.
+        store.start_elsewhere("s-pelican", "kite", listening("s-pelican", &["PELICN"]));
+        listed(socket.clone(), "s-pelican").await;
+        asks_as_a_links_end(&socket);
+        let looked = takes_carried(&socket, "s-harbour", "kite").await;
+        assert!(
+            matches!(&looked, Ok(Response::Placement(Placement::Placed { .. }))),
+            "the look before the tell is taken of a room beside this one: {looked:?}"
+        );
+        a_mark_is_believed_of_a_carry_home_alone(&socket, &store).await;
+        a_mark_is_believed_of_a_bare_carry_a_links_end_says(&socket).await;
+        let kept = socket.with_file_name("carries.jsonl");
+        assert!(!kept.exists(), "and none of them kept a carry");
+        asks_as_a_links_end(&socket);
+        // The carry that tells it found its session here, so the word
+        // tells no session of another machine.
+        let away = steered(&socket, "PELICN", carried_to("tern"), true).await;
+        assert!(
+            matches!(&away, Err(why) if why.contains("PELICN runs on kite now, not on skiff")),
+            "a session elsewhere is told nothing on that word: {away:?}"
+        );
+        let proven = steered(&socket, "HARBOR", carried_to("tern"), true).await;
+        assert!(
+            matches!(
+                &proven,
+                Ok(Response::Steered { machine, carries_on: false, .. }) if machine == "skiff"
+            ),
+            "a link's end saying its key proved the person asked is taken: {proven:?}"
+        );
+        let line = carry_kept(&socket);
+        assert_eq!(
+            (&line["by"], &line["session"], &line["to"]),
+            (&json!("person"), &json!("s-harbour"), &json!("tern")),
+            "kept as the person's, so the trees it leaves are let go: {line}"
+        );
+        a_mark_is_believed_only_where_sessions_run_apart(dir.path()).await;
+        a_mark_changes_nothing_where_a_person_works(dir.path()).await;
+    }
+
+    /// Skiff as a room, HARBOR and the others on it: no person works
+    /// there, it keeps the record of the machine that made it in
+    /// `places/state` beside `socket`, and its sessions run as an
+    /// account of their own where `apart`, as its node's where not.
+    async fn harbour_on_a_room(
+        store: &Memory,
+        socket: &Path,
+        apart: bool,
+    ) -> (
+        tokio::sync::oneshot::Sender<()>,
+        tokio::task::JoinHandle<io::Result<()>>,
+        Speaking,
+    ) {
+        let folder = socket.parent().expect("its folder");
+        DirBuilderExt::mode(&mut fs::DirBuilder::new(), 0o700)
+            .create(folder)
+            .expect("its folder");
+        fs::write(socket.with_file_name("unattended"), "").expect("no person works here");
+        let places = sharing_harbor(&folder.join("places"));
+        fs::create_dir_all(&places.state).expect("made");
+        let mut given = given_beside(socket, None, Some(places));
+        let own = rustix::process::geteuid().as_raw();
+        given.worker = Some(Worker {
+            socket: socket.with_file_name("worker.sock"),
+            uid: if apart { own + 1 } else { own },
+            senses: false,
+        });
+        let quests = orchestrations();
+        harbour_given(store, socket, (&quests, &[]), ("fence", UNFENCED), given).await
+    }
+
+    /// A carry the person is said to ask, bound for `to`.
+    fn carried_to(to: &str) -> Value {
+        json!({"act": "carry", "to": to, "from": "person"})
+    }
+
+    /// What the node at `socket` answers `steer` said to `address`,
+    /// marked `proven` or not.
+    async fn steered(socket: &Path, address: &str, steer: Value, proven: bool) -> Reply {
+        let address = address.to_owned();
+        let asked = Request::Steer {
+            address,
+            steer,
+            proven,
+        };
+        ask(socket.to_path_buf(), asked).await
+    }
+
+    /// Whether `answered` refuses an agent the person's voice, saying
+    /// `why` besides.
+    fn refused_the_person(answered: &Reply, why: &str) -> bool {
+        matches!(answered, Err(said)
+            if said.contains("an agent can't speak as the person") && said.contains(why))
+    }
+
+    /// The record of its making decides where a marked carry may go:
+    /// one that names no machine lets none be told, a room beside the
+    /// one it names is refused though it says a person works there,
+    /// and the machine named is believed only once it says one does.
+    /// It leaves skiff made by tern, where a person works.
+    async fn a_mark_is_believed_of_a_carry_home_alone(socket: &Path, store: &Memory) {
+        let made_by = socket
+            .with_file_name("places")
+            .join("state")
+            .join("made-by");
+        let bound = "believed only of a carry bound for the machine that made this one";
+        let told = |to: &'static str| steered(socket, "HARBOR", carried_to(to), true);
+        fs::write(&made_by, "\n").expect("a record that names none");
+        for to in ["tern", "kite"] {
+            let none = told(to).await;
+            assert!(
+                refused_the_person(&none, bound),
+                "a record naming no maker lets none be told, {to}: {none:?}"
+            );
+        }
+        fs::write(&made_by, "tern\n").expect("made by tern");
+        let beside = told("kite").await;
+        assert!(
+            refused_the_person(&beside, bound),
+            "a room beside this one is no carry home: {beside:?}"
+        );
+        // Its maker's record, kept and saying nothing of who works
+        // there, then saying that none does.
+        let says = "believed only of a carry bound for a machine that says";
+        let mut tern = fenced("tern", &["remote"]);
+        for attended in [facts::Attended::Untold, facts::Attended::ByNone] {
+            tern.attended = attended;
+            store.put_machine(&tern).expect("what it said is kept");
+            let untold = told("tern").await;
+            assert!(
+                refused_the_person(&untold, says),
+                "a maker that doesn't say a person works there: {untold:?}"
+            );
+        }
+        tern.attended = facts::Attended::ByAPerson;
+        store.put_machine(&tern).expect("what it said is kept");
+    }
+
+    /// What else a mark must come with, on a room made by a machine a
+    /// person works at: the request's own mark, on a carry that says
+    /// where it goes and no more, said to be the person's, from an
+    /// asker that is a link's end.
+    async fn a_mark_is_believed_of_a_bare_carry_a_links_end_says(socket: &Path) {
+        let unmarked = "it came with no mark that a link proved the person asked it";
+        let told = |steer: Value, proven: bool| steered(socket, "HARBOR", steer, proven);
+        let plain = told(carried_to("tern"), false).await;
+        assert!(
+            refused_the_person(&plain, unmarked),
+            "a link's end that marks nothing is an agent here: {plain:?}"
+        );
+        // What is said can be handed to a session to pass on, so a
+        // mark inside it is no mark.
+        let mut inside = carried_to("tern");
+        inside["proven"] = json!(true);
+        let within = told(inside, false).await;
+        assert!(
+            refused_the_person(&within, unmarked),
+            "a mark inside what is said is none: {within:?}"
+        );
+        // Only a carry, and nothing beside where it goes: the person's
+        // words stay the person's own login's to say.
+        let words = told(json!({"from": "person", "text": "go on"}), true).await;
+        assert!(
+            refused_the_person(&words, ""),
+            "a mark carries no words of the person's: {words:?}"
+        );
+        let mut laden = carried_to("tern");
+        laden["text"] = json!("go on");
+        let laden = told(laden, true).await;
+        assert!(
+            refused_the_person(&laden, "believed only of a carry that says where it goes"),
+            "nor any that ride on a carry: {laden:?}"
+        );
+        // Nor is a carry said to be another's made the person's by
+        // the mark: it is that one's word, and kept as no carry of
+        // the person's.
+        let anothers = json!({"act": "carry", "to": "tern", "from": "PELICN"});
+        let anothers = told(anothers, true).await;
+        assert!(anothers.is_ok(), "another's carry is its own: {anothers:?}");
+        let kept = socket.with_file_name("carries.jsonl");
+        assert!(!kept.exists(), "and is kept as none of the person's");
+        // An agent's own process, a command below HARBOR's pi, says the
+        // mark as easily as a link's end does.
+        asks_below(socket, 7003);
+        let agents = told(carried_to("tern"), true).await;
+        assert!(
+            refused_the_person(&agents, "believed only of a link's end"),
+            "an agent's own process saying the mark is refused: {agents:?}"
+        );
+    }
+
+    /// On a room whose sessions run as its node's own account any of
+    /// them opens this socket and says a link proved anything, so the
+    /// mark is believed of no asker there, as a relayed start's isn't.
+    async fn a_mark_is_believed_only_where_sessions_run_apart(folder: &Path) {
+        let socket = folder.join("shared").join("work.sock");
+        let store = Memory::default();
+        let (_stop, _node, _client) = harbour_on_a_room(&store, &socket, false).await;
+        let made_by = socket
+            .with_file_name("places")
+            .join("state")
+            .join("made-by");
+        fs::write(&made_by, "tern\n").expect("made by tern");
+        let mut tern = fenced("tern", &["remote"]);
+        tern.attended = facts::Attended::ByAPerson;
+        store.put_machine(&tern).expect("what it said is kept");
+        asks_as_a_links_end(&socket);
+        let shared = steered(&socket, "HARBOR", carried_to("tern"), true).await;
+        assert!(
+            refused_the_person(&shared, "believed only where sessions run as an account"),
+            "a room whose sessions run as its node's account: {shared:?}"
+        );
+    }
+
+    /// Where a person works a link's end is told as the person's own
+    /// login, marked or not, so the mark changes nothing there: a carry
+    /// of a session on another machine is answered as an unmarked one
+    /// is, sent on towards that machine, never held to the sessions of
+    /// this machine alone.
+    async fn a_mark_changes_nothing_where_a_person_works(folder: &Path) {
+        let socket = folder.join("attended").join("work.sock");
+        let store = Memory::default();
+        let (_stop, _node, _client) =
+            harbour_claiming(&store, &socket, &orchestrations(), &[], ("fence", UNFENCED)).await;
+        store.start_elsewhere("s-pelican", "kite", listening("s-pelican", &["PELICN"]));
+        listed(socket.clone(), "s-pelican").await;
+        asks_as_a_links_end(&socket);
+        let plain = steered(&socket, "PELICN", carried_to("kite"), false).await;
+        let marked = steered(&socket, "PELICN", carried_to("kite"), true).await;
+        assert!(
+            matches!(&plain, Err(why) if why.contains("kite") && !why.contains("not on skiff")),
+            "a person's carry of a session on kite is sent towards kite: {plain:?}"
+        );
+        assert_eq!(
+            marked, plain,
+            "where a person works a marked carry is answered as an unmarked one"
         );
     }
 

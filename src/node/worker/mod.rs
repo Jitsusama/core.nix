@@ -439,7 +439,7 @@ pub(super) async fn serve<S: Store>(
             let _ = write(&mut writing, &own::named(&shared, client, &asked)).await;
         }
         Ok(Asked::Sprout(asked)) => {
-            let reply = sprout::sprout(&shared, pid, &asked)
+            let reply = sprout::sprout(&shared, client, &asked)
                 .await
                 .map(|started| Said::Sprouted {
                     machine: started.machine,
@@ -459,7 +459,7 @@ pub(super) async fn serve<S: Store>(
             sensed::keep(asked, &shared, answers.senses, client, lines, writing).await;
         }
         Ok(Asked::Lend(asked)) => {
-            let reply = lend::lend(&shared, pid, &asked).await.map(Said::Started);
+            let reply = lend::lend(&shared, client, &asked).await.map(Said::Started);
             let _ = write(&mut writing, &reply).await;
         }
         Ok(Asked::Send { .. } | Asked::End { .. } | Asked::Leases { .. } | Asked::Tidies(_)) => {

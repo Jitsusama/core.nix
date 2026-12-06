@@ -2044,8 +2044,27 @@ struct Starting {
     /// The cell that owns the work, by its address, kept with the start
     /// and shown with its session as the owner you name. Only the
     /// starter, the session asking, is proven.
-    #[arg(long, value_parser = owner)]
+    #[arg(long, value_parser = address)]
     owner: Option<String>,
+    /// The cell that asked for this one, by its address, where the
+    /// session asking starts it for another: kept with the start beside
+    /// the starter, as your word alone, which nothing proves, for a map
+    /// to draw. The person is `--made-by-person`: `person` here names a
+    /// cell. A start joined to an earlier one by `--once` keeps what
+    /// that one said; one asked again of a machine that never answered
+    /// is kept here as said this time.
+    #[arg(
+        long,
+        value_name = "ADDRESS",
+        value_parser = address,
+        conflicts_with = "made_by_person"
+    )]
+    made_by: Option<String>,
+    /// Says the person asked for this one, where the session asking
+    /// starts it for them: kept with the start as `--made-by` is, as
+    /// your word alone.
+    #[arg(long)]
+    made_by_person: bool,
     /// The program and its arguments, after `--`.
     #[arg(last = true, required = true)]
     command: Vec<String>,
@@ -2079,6 +2098,13 @@ struct Sprouting {
     /// the map.
     #[arg(long)]
     from: Option<String>,
+    /// From a worker's session, with `--on`: a name for this one
+    /// start, given again when asking again after no answer came, so
+    /// the lane already beginning on that room is joined, not begun
+    /// twice. If none, it is asked under a fresh name, said where the
+    /// ask fails.
+    #[arg(long, requires = "on")]
+    once: Option<String>,
     /// Joins it from this terminal once it starts, rather than leaving it
     /// running in no window for Go To to open when it is wanted.
     #[arg(long)]
@@ -6240,7 +6266,13 @@ fn carry(
 /// Asks the node to start `command` where placement says `work` should
 /// go, in `folder` as it stands under home there, or in home.
 fn start(socket: &Path, asked: Starting) -> io::Result<()> {
-    let start = Start {
+    print_reply(socket, &Request::Start(start_asked(asked)?))
+}
+
+/// The start `asked` asks the node for, its folder said as it stands
+/// under home.
+fn start_asked(asked: Starting) -> io::Result<Start> {
+    Ok(Start {
         work: asked.work.into(),
         folder: said_within_home(asked.folder)?,
         strict: false,
@@ -6251,9 +6283,13 @@ fn start(socket: &Path, asked: Starting) -> io::Result<()> {
         title: asked.title,
         owner: asked.owner,
         zone: None,
-        made_by: None,
-    };
-    print_reply(socket, &Request::Start(start))
+        made_by: match asked.made_by {
+            Some(cell) => Some(mycelium::wire::Maker::Cell(cell)),
+            None => asked
+                .made_by_person
+                .then_some(mycelium::wire::Maker::Person),
+        },
+    })
 }
 
 /// Starts pi on `asked`'s work in its repository, told to make it a quest
@@ -6268,6 +6304,10 @@ fn sprout(socket: &Path, below: Option<&Path>, asked: Sprouting) -> io::Result<(
     // ([`worker_socket_for_reads`]). A socket named is the one asked.
     if let Some(worker) = below {
         return sprout_below(worker, asked);
+    }
+    if asked.once.is_some() {
+        let why = "--once names a sprout a worker's session asks of a room beside its own";
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, why));
     }
     let cwd = std::env::current_dir()?;
     // A place's name goes to the node as said, since made whole it would
@@ -7533,7 +7573,10 @@ fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
 /// A folder named is made whole here, where its asker stands. Where a
 /// machine is named, a room beside this one as the node judges it,
 /// `--in` names the zone that room cuts a tree for, as `places` names
-/// one or bare, and goes as said: no folder here is one there.
+/// one or bare, and goes as said: no folder here is one there. Such a
+/// start goes under a name, the one `--once` gives or a fresh one, and
+/// an ask that fails or hears no answer says it, so asking again under
+/// it joins the lane that began rather than beginning a second.
 fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
     use std::io::BufRead as _;
     let more = !asked.needs.is_empty() || asked.from.is_some();
@@ -7545,6 +7588,15 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
              --on alone",
         ));
     }
+    let fresh = mycelium::sprout::sprout_id;
+    let once = (asked.on.as_ref()).map(|_| asked.once.clone().unwrap_or_else(fresh));
+    // What an ask that came to nothing says of its name.
+    let again = |why: &dyn std::fmt::Display| match &once {
+        Some(name) => io::Error::other(format!(
+            "{why}; if it began all the same, asking again with --once {name} joins it"
+        )),
+        None => io::Error::other(why.to_string()),
+    };
     let ask = if let Some(on) = asked.on {
         // A zone is plain words, so one that isn't text is refused here
         // rather than sent as what it isn't.
@@ -7558,21 +7610,42 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
             }
             None => None,
         };
-        serde_json::json!({"Sprout": {"words": asked.words, "on": on, "zone": zone}})
+        serde_json::json!({"Sprout": {"words": asked.words, "on": on, "zone": zone, "once": once}})
     } else {
         let folder = asked.folder.map(std::path::absolute).transpose()?;
         serde_json::json!({"Sprout": {"words": asked.words, "folder": folder}})
     };
+    // A name of this command's own making is said before it asks, since
+    // a caller that gives up on the command first hears nothing after.
+    if let (Some(name), None) = (&once, &asked.once) {
+        tell!(
+            "mycelium sprout: asking under the name {name}; if no answer comes, asking again \
+             with --once {name} begins no second lane"
+        );
+    }
     let mut stream = std::os::unix::net::UnixStream::connect(worker)?;
     let mut line = ask.to_string();
     line.push('\n');
     stream.write_all(line.as_bytes())?;
     let mut answer = String::new();
-    io::BufReader::new(&stream).read_line(&mut answer)?;
-    let answer: serde_json::Value = serde_json::from_str(&answer).map_err(io::Error::other)?;
+    let read = io::BufReader::new(&stream)
+        .read_line(&mut answer)
+        .map_err(|error| again(&error))?;
+    if read == 0 {
+        return Err(again(&"the node hung up with no answer"));
+    }
+    let answer: serde_json::Value = serde_json::from_str(&answer).map_err(|error| again(&error))?;
     match answer.get("Err").and_then(serde_json::Value::as_str) {
-        Some(why) if !asked.output.json() => Err(io::Error::other(why.to_owned())),
-        _ => print_line(&answer),
+        Some(why) if !asked.output.json() => Err(again(&why)),
+        Some(_) => {
+            // As JSON the refusal goes as the node said it, and the
+            // name beside it, where a person or a harness reads it.
+            if let Some(name) = &once {
+                tell!("mycelium sprout: asked under the name {name}; --once {name} asks again");
+            }
+            print_line(&answer)
+        }
+        None => print_line(&answer),
     }
 }
 
@@ -7794,12 +7867,16 @@ fn title(said: &str) -> Result<String, String> {
     title_refused(said).map_or_else(|| Ok(said.to_owned()), Err)
 }
 
-/// A start's owner as it can be named: a cell's address alone.
-fn owner(said: &str) -> Result<String, String> {
+/// A cell as a start can name one, its owner or who asked for it: by
+/// its address alone.
+fn address(said: &str) -> Result<String, String> {
     if mycelium::forage::is_address(said) {
         Ok(said.to_owned())
     } else {
-        Err(format!("{said:?} is not a cell's address"))
+        let most = mycelium::forage::ADDRESS_MOST;
+        Err(format!(
+            "{said:?} is not a cell's address: letters and digits alone, at most {most}"
+        ))
     }
 }
 
@@ -9827,6 +9904,75 @@ mod tests {
         for refused in ["two words", "", "oar001!"] {
             assert!(owned(refused).is_err(), "{refused:?}");
         }
+    }
+
+    // For the map (Joel, 2026-12-05): a hand that starts a cell for
+    // another says who asked for it, a cell by its address or the
+    // person, and the start it asks the node for carries that word. The
+    // person is a flag of their own, since `person` could be an address;
+    // what is no address, or says both, is refused before the node is
+    // asked.
+    #[test]
+    fn a_start_is_told_who_asked_for_its_cell_a_cell_or_the_person() {
+        use mycelium::wire::Maker;
+        let asked = |said: &[&str]| {
+            let line = ["mycelium", "start"]
+                .iter()
+                .chain(said)
+                .chain(&["--", "pi"]);
+            Command::try_parse_from(line).map(|line| match line.action {
+                Some(Action::Start(starting)) => {
+                    super::start_asked(starting).expect("a start to ask")
+                }
+                _ => panic!("{said:?} is a start"),
+            })
+        };
+        let made_by = |said: &[&str]| asked(said).map(|start| start.made_by);
+        // A parse that is refused says why, where folding it into no
+        // maker would hide the refusal behind a start naming none.
+        let said = |words: &[&str]| made_by(words).unwrap_or_else(|why| panic!("{words:?}: {why}"));
+        assert_eq!(
+            said(&["--made-by", "OAR001"]),
+            Some(Maker::Cell("OAR001".to_owned()))
+        );
+        assert_eq!(said(&["--made-by-person"]), Some(Maker::Person));
+        assert_eq!(
+            said(&["--made-by", "person"]),
+            Some(Maker::Cell("person".to_owned())),
+            "a cell of that name, which is why the person has a flag"
+        );
+        let most = mycelium::forage::ADDRESS_MOST;
+        let longest = "A".repeat(most);
+        assert_eq!(
+            said(&["--made-by", &longest]),
+            Some(Maker::Cell(longest.clone())),
+            "an address as long as one may be"
+        );
+        // Who asked and who owns are each their own word.
+        let both = asked(&["--made-by", "OAR001", "--owner", "OAR002"]).expect("a start");
+        assert_eq!(
+            (both.made_by, both.owner.as_deref()),
+            (Some(Maker::Cell("OAR001".to_owned())), Some("OAR002"))
+        );
+        let owned = asked(&["--owner", "OAR002"]).expect("a start");
+        assert_eq!(
+            (owned.made_by, owned.owner.as_deref()),
+            (None, Some("OAR002"))
+        );
+        // Each refusal is read for its reason, since any error at all
+        // would pass a flag the command does not know.
+        let too_long = format!("{longest}A");
+        for no_address in ["two words", "", "oar001!", "\u{e9}cluse", too_long.as_str()] {
+            let why = made_by(&["--made-by", no_address]).expect_err(no_address);
+            assert_eq!(why.kind(), clap::error::ErrorKind::ValueValidation);
+            assert!(
+                why.to_string().contains("is not a cell's address"),
+                "{no_address:?}: {why}"
+            );
+        }
+        let why = made_by(&["--made-by", "OAR001", "--made-by-person"]).expect_err("both said");
+        assert_eq!(why.kind(), clap::error::ErrorKind::ArgumentConflict);
+        assert_eq!(said(&[]), None, "a start saying none");
     }
 
     /// What the words after `mycelium --realm work swarm` ask, and whether

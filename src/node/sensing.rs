@@ -87,7 +87,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use tokio::sync::watch;
+use tokio::sync::{Notify, watch};
 
 use super::sensed::{Tied, Tray};
 use super::{Shared, asker};
@@ -476,6 +476,9 @@ pub(super) struct Sensing {
     /// The receptors said left out, of sources this node keeps none
     /// of, so each is said once for as long as it stays.
     left_out: Mutex<BTreeSet<receptor::Source>>,
+    /// Told as the node comes to serve more receptors than it did, its
+    /// table read, so those it holds are judged again at once.
+    serves_more: Arc<Notify>,
 }
 
 #[derive(Default)]
@@ -571,7 +574,27 @@ impl Sensing {
             unrested: None,
             counted: watch::Sender::new(0),
             left_out: Mutex::default(),
+            serves_more: Arc::default(),
         }
+    }
+
+    /// Takes the table read as the node started, `open`: the tray is
+    /// opened to it, and whoever judges the node's receptors is told,
+    /// since from here on it serves those of the sources the table
+    /// says ([`Self::keeps`]). The tray is opened before the telling,
+    /// so a judging the telling starts reads the table; and the
+    /// telling is kept for one who isn't yet waiting, as the keeper
+    /// of a node that reads its table while its folder is first
+    /// judged isn't.
+    pub(super) fn opened(&self, open: &Open) {
+        self.tray.opened(open);
+        self.serves_more.notify_one();
+    }
+
+    /// What is told as the node comes to serve more receptors, its
+    /// table read ([`Self::opened`]).
+    pub(super) fn serves_more(&self) -> Arc<Notify> {
+        Arc::clone(&self.serves_more)
     }
 
     /// As it is, its tray taken up as it rested in `folder`, the
@@ -1025,8 +1048,10 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         if let Some(why) = why {
             said!("mycelium: {why}");
         }
-        self.sensing.tray.opened(&open);
-        // A receptor of a source the table says is served from here on.
+        self.sensing.opened(&open);
+        // A receptor held of a source the table says is served from
+        // here on, and one that isn't held yet once they are judged
+        // again, which the opening has asked for.
         self.said.receptors_moved();
         if let Some(why) = &self.sensing.unrested {
             said!("mycelium: {why}");
@@ -1319,7 +1344,14 @@ mod tests {
     /// looking at the processes and pi's logs that [`runs_pi`] writes
     /// there: none, until it does.
     fn sensing_node(dir: &Path) -> Shared<Memory> {
+        sensing_node_keeping(dir, None)
+    }
+
+    /// [`sensing_node`], judging the receptors of the folder `receptors`
+    /// where it names one.
+    fn sensing_node_keeping(dir: &Path, receptors: Option<PathBuf>) -> Shared<Memory> {
         let mut given = crate::node::tests::bare(dir.join("steer"), None);
+        given.receptors = receptors;
         given.senses = Some(table_in(dir));
         given.runs.declarers = declarers();
         given.processes = crate::node::Processes::Folder(dir.join("proc"));
@@ -3279,22 +3311,27 @@ mod tests {
     /// Holds, as the node's own, a receptor of each of `sources` that
     /// reads and has brought nothing in.
     fn receptors_of(shared: &Shared<Memory>, sources: &[&str]) {
-        let now: jiff::Timestamp = "2026-12-04T19:00:00Z".parse().expect("a time");
         let mut held = shared.receptors.lock().expect("the receptors");
         for name in sources {
-            let source = receptor::Source::of(name).expect("a receptor's source");
-            let record = receptor::Record {
-                source,
-                realm: "work".to_owned(),
-                state: receptor::State::Quiet,
-                since: now,
-                read_at: now,
-                every: 60,
-                pid: std::process::id(),
-                started: None,
-                counts: receptor::Counts::default(),
-            };
-            held.insert(source, record);
+            let record = receptor_of(name);
+            held.insert(record.source, record);
+        }
+    }
+
+    /// A receptor of the source `name` names, kept by this process, that
+    /// reads and has brought nothing in.
+    fn receptor_of(name: &str) -> receptor::Record {
+        let now: jiff::Timestamp = "2026-12-04T19:00:00Z".parse().expect("a time");
+        receptor::Record {
+            source: receptor::Source::of(name).expect("a receptor's source"),
+            realm: "work".to_owned(),
+            state: receptor::State::Quiet,
+            since: now,
+            read_at: now,
+            every: 60,
+            pid: std::process::id(),
+            started: None,
+            counts: receptor::Counts::default(),
         }
     }
 
@@ -3495,6 +3532,121 @@ mod tests {
             [left_out, left_out],
             "and one that went and came back is said anew"
         );
+    }
+
+    #[tokio::test]
+    async fn a_receptor_the_table_says_is_held_whatever_files_are_named_ahead_of_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let folder = dir.path().join("receptors");
+        // As many files as a node holds receptors of the sources a table
+        // could say, each of a name ahead of the one this table says and
+        // of a source it doesn't; the one it says is written last. They
+        // are there before the node is, as those a changed table or
+        // stopped readers left behind, so nothing written wakes it:
+        // true where a watch says nothing of what came before it, as
+        // Linux's doesn't.
+        let most = sense::sources::MOST_SOURCES + 1;
+        let ahead = ('a'..='z').map(|letter| format!("pigeon{letter}"));
+        for name in ahead.take(most).chain(["threads".to_owned()]) {
+            receptor::write(&folder, "work", receptor_of(&name), &receptor::Here).expect("written");
+        }
+        let shared = sensing_node_keeping(dir.path(), Some(folder.clone()));
+        let file = shared.sensing.file.clone().expect("the node's table");
+        let text = json!({
+            "open": [TERN, "threads/harbour"],
+            "sources": {"threads": {
+                "units": [[["harbour"], ["rooms"], "id"]],
+                "fields": {"latest": "stamp"},
+            }},
+        });
+        fs::write(&file, text.to_string()).expect("written");
+        let (open, why) = Open::read(Some(&file), &shared.runs.declarers);
+        assert_eq!(why, None, "a table saying the source is taken");
+        let mut told = daemon::Holds::told(&shared, receptor::KIND).expect("its watchers");
+        let threads = receptor::Source::of("threads").expect("a receptor's source");
+        let held = || {
+            let held = shared.receptors.lock().expect("the receptors");
+            (held.len(), held.contains_key(&threads))
+        };
+        // As a node that starts over such a folder: it judges its
+        // receptors before it has read its table, so the one the table
+        // says is past the most it holds.
+        while held().0 < most {
+            let heard = tokio::time::timeout(Duration::from_secs(5), told.changed()).await;
+            assert!(
+                matches!(heard, Ok(Ok(()))),
+                "the folder is judged: {heard:?}"
+            );
+        }
+        assert_eq!(
+            held(),
+            (most, false),
+            "its table unread, the node holds the first by name, as many as it could serve"
+        );
+        // Nothing is written from here on, the tray having nothing to
+        // rest, and no round of judging falls due within the wait, so
+        // only the table's reading can have the receptors judged again.
+        // The keeper waits by now, so this telling finds it waiting.
+        let gathering = tokio::spawn(shared.clone().gather_senses());
+        let served = || {
+            wanted_of_each(&shared)
+                .iter()
+                .any(|(key, _)| key == "receptor:threads")
+        };
+        while !served() {
+            let heard = tokio::time::timeout(Duration::from_secs(5), told.changed()).await;
+            assert!(
+                matches!(heard, Ok(Ok(()))),
+                "a receptor the node comes to serve as it reads its table is held as it \
+                 does, and so served, however many files of sources the table doesn't say \
+                 are named ahead of it: {heard:?}"
+            );
+        }
+        assert_eq!(
+            held(),
+            (most, true),
+            "and no more are held for it than a node could ever serve"
+        );
+        gathering.abort();
+        // The order a node starts in: its table read before its keeper
+        // first waits. What a keeper tells with is run after a judging
+        // and before it waits again, so a table read there is a telling
+        // nothing waits for yet, which must be kept for it.
+        let sensing = Arc::new(Sensing::at(None));
+        let kept = receptor::Held::default();
+        let (tells, mut told) = tokio::sync::mpsc::unbounded_channel();
+        let (serving, reading) = (Arc::clone(&sensing), Arc::clone(&sensing));
+        let keeping = tokio::spawn(receptor::keep(
+            folder,
+            "work".to_owned(),
+            Arc::clone(&kept),
+            move |source| serving.keeps(source),
+            sensing.serves_more(),
+            move || {
+                reading.opened(&open);
+                // Nothing hears this once the case is over.
+                let _ = tells.send(());
+            },
+        ));
+        for judging in [
+            "its first judging",
+            "the judging its table's reading asked for",
+        ] {
+            let heard = tokio::time::timeout(Duration::from_secs(5), told.recv()).await;
+            assert_eq!(
+                heard,
+                Ok(Some(())),
+                "a table read before the keeper waits still has the folder judged again: \
+                 {judging} is told"
+            );
+        }
+        let kept = kept.lock().expect("the receptors");
+        assert_eq!(
+            (kept.len(), kept.contains_key(&threads)),
+            (most, true),
+            "so one the node comes to serve before its keeper waits is held as any other"
+        );
+        keeping.abort();
     }
 
     #[tokio::test]
