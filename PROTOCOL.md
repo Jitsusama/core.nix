@@ -720,7 +720,9 @@ The lines are:
    link comes with the word: a later one waits for this machine's
    next keep, a minute apart at most. The log says each judging,
    with how many held back it reads, and as an end so judged stops
-   being sent each line, with which of the three holds no longer.
+   being sent each line, with which of the three holds no longer;
+   a word that comes back between keeps is said at the keep, each
+   line going whole from the word on.
    What the last link kept reaches back an hour, so the first link
    of a build with this rule carries the last hour's and none
    older. The machine a person works at
@@ -831,9 +833,13 @@ The lines are:
    nor, where such a machine is in reach, of a line for an address no
    session here ever went by, which a link sends on. Nor does it
    tell of a line it keeps as said on a worker machine for a session
-   known on another machine, in reach or not: the worker's own link
-   with that machine, which this node doesn't run, may have carried
-   it. Every dialled
+   on a machine that worker last said it links itself (`links` in
+   its `Machine`), in reach of this node or not: the worker's own
+   link with that machine, which this node doesn't run, carried it.
+   The log counts those passed over so at each look. A worker that
+   says it links none, as one too old to say, is judged as any
+   machine's line is, and so is a line due after the worker's link
+   with that machine dropped. Every dialled
    machine tells nothing of a line bound past its own store, each
    room among them; the node that dialled it, whose end of the link
    is its own, tells of one that ends there.
@@ -856,10 +862,12 @@ The lines are:
    other: it is taken to stop there and counts as held at no far
    end, so its sender is told, though no link sends such a one on
    as the telling says one may. Whether it stops there the node
-   can't see: where that machine links the far end itself, as one
-   given a sibling's line does, the word went and its sender is
-   told all the same, and the mark of a worker stays until the
-   node starts again, however that machine links after. The sender
+   sees only by what that machine says it links: where it says it
+   links the far end itself, as one given a sibling's line does,
+   the word went and its sender is told nothing, as above; where it
+   is too old to say, its sender is told all the same. The mark of
+   a worker stays until the node starts again, however that machine
+   links after. The sender
    of one that waits past the minute on what an end declares is
    told too, though it may yet go.
 4. `{"Presence": {"session", "body", "leases", "held", "started_by"}}`:

@@ -51,9 +51,13 @@
 //! on another room, which the rooms' own link carries: on 6 December
 //! our round found its node told the sender that such a line reached
 //! nobody where it could not itself reach the other room. So where a
-//! line kept as said on a worker names a session known on another
-//! machine, the node can't know and tells nobody
-//! ([`past_its_worker`]).
+//! line kept as said on a worker names a session on a machine that
+//! worker last said it links itself, the worker's link carried it
+//! and the node tells nobody ([`past_its_worker`]). Council
+//! 20261206T083717390-000040 found the rule too wide without that
+//! word: a worker that links no other, as one this node made may,
+//! or a room stopped long ago whose presence stays, left a line
+//! truly lost with no node to tell of it.
 //!
 //! A link that drops marks its far machine's sessions out of reach,
 //! so the presences alone don't say a link apart ever stood: the
@@ -244,6 +248,9 @@ pub(super) struct Watched {
     /// Lines that reached nobody whose sender had no seat among
     /// [`SENDERS_MOST`].
     unseated: usize,
+    /// Lines passed over as gone past the worker they were said on
+    /// ([`past_its_worker`]).
+    past: usize,
 }
 
 /// Whether `name` is one a session sends as or is reached by: letters,
@@ -409,15 +416,20 @@ fn why(
     })
 }
 
-/// Whether the line `body`, for `address`, may have gone past this
-/// store over a link its node doesn't run: it is kept as said on a
-/// worker machine, as a link marks what it keeps of one, and a
-/// session known by the address is on another machine than this, in
-/// reach or not. The worker's own link with that machine may have
-/// carried it, and nothing here notes what that link sent.
-fn past_its_worker(body: &Value, address: &str, presences: &[Presence]) -> bool {
-    let on_a_worker = body.get("worker").and_then(Value::as_str).is_some();
-    on_a_worker && (presences.iter()).any(|one| one.elsewhere.is_some() && answers(one, address))
+/// Whether a line for `address` went past this store over a link
+/// its node doesn't run: it is kept as said on a worker machine
+/// ([`link::said_on`]) that last said it links `linked` itself, and
+/// a session known by the address is on one of them, in reach of
+/// this node or not. The worker's own link with that machine sends
+/// it what its sessions can use, and nothing here notes what that
+/// link sent. A worker that says it links none, as one too old to
+/// say, is judged as any machine's line is; so is a line said in the
+/// minute after the worker's link with that machine dropped, which
+/// that link may yet have carried.
+fn past_its_worker(linked: &[String], address: &str, presences: &[Presence]) -> bool {
+    (presences.iter()).any(|one| {
+        (one.elsewhere.as_ref()).is_some_and(|on| linked.contains(on)) && answers(one, address)
+    })
 }
 
 /// Whether a line told of for each reason of `whys` may have been
@@ -540,7 +552,8 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// Takes the watched lines that are due, the oldest first; none
     /// where there is nothing to look at: no line due, none watched
     /// and none held for its sender. Says in the log how many lines
-    /// were passed over at a bound since it last did.
+    /// were passed over at a bound, or as past the worker they were
+    /// said on, since it last did.
     fn due_lines(&self) -> Option<Vec<Line>> {
         let now = Instant::now();
         let mut watched = self
@@ -559,6 +572,13 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             said!(
                 "mycelium: {unseated} lines that reached nobody are told of to nobody, as \
                  {SENDERS_MOST} senders were told within ten minutes"
+            );
+        }
+        let past = std::mem::take(&mut watched.past);
+        if past > 0 {
+            said!(
+                "mycelium: {past} lines kept a minute as said on a worker are told of to \
+                 nobody, as that worker says it links the machine a session each names is on"
             );
         }
         let due = watched.lines.partition_point(|line| line.due <= now);
@@ -638,11 +658,14 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// [`past_its_worker`]).
     /// A sender's lines are told together, in the order given. One
     /// whose far ends the store can't say is passed over, and so
-    /// said.
+    /// said; one passed over as past its worker is counted for the
+    /// log, which says at the next look how many were told of to
+    /// nobody by another machine's word.
     fn tell_of(&self, lines: Vec<Line>, presences: &[Presence], standing: &HashSet<String>) {
         let own = self.store.claimed_here();
         let apart_until = self.store.apart_until();
-        let mut unsaid = 0;
+        let machines = std::cell::OnceCell::new();
+        let (mut unsaid, mut past) = (0, 0);
         let mut senders: Vec<(String, Vec<Reached>)> = Vec::new();
         for line in lines {
             let Some(far) = self.store.far_has(&line.id) else {
@@ -659,11 +682,17 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 continue;
             }
             let apart = apart_until.is_some_and(|until| until >= line.sent - APART_WITHIN);
+            let linked = link::said_on(&body).map_or(&[][..], |worker| {
+                let machines = machines.get_or_init(|| self.store.machines());
+                let said = machines.iter().find(|one| one.name == worker);
+                said.map_or(&[][..], |one| &one.links)
+            });
+            if (line.to.iter()).any(|to| past_its_worker(linked, to, presences)) {
+                past += 1;
+                continue;
+            }
             let whys: Option<Vec<String>> = (line.to.iter().enumerate())
                 .map(|(at, to)| {
-                    if past_its_worker(&body, to, presences) {
-                        return None;
-                    }
                     let stood = line.stood_for(at);
                     why(to, presences, standing, &far, &own, apart, stood)
                 })
@@ -684,6 +713,13 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 "mycelium: {unsaid} lines kept a minute are told of to nobody, as the links \
                  noted more far ends than are kept"
             );
+        }
+        if past > 0 {
+            let mut watched = self
+                .nowhere
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            watched.past += past;
         }
     }
 

@@ -9096,13 +9096,13 @@ impl<S: Store> End<S> {
                     // as the word of a machine this node reached as a
                     // worker, and heard from no other: it is taken to
                     // stop here, so it is noted at none and its sender
-                    // is told. That the far end has no other way to
-                    // it isn't seen: a machine reached as a worker
-                    // that links the far end itself sends it there,
-                    // and its sender is told all the same.
-                    let said_on = body.get("worker").and_then(Value::as_str);
+                    // is told, but where that machine says it links
+                    // the far end itself, which sends it there: the
+                    // node reads that word and tells nobody
+                    // ([`crate::node`]'s `past_its_worker`). One too
+                    // old to say what it links is told all the same.
                     let stops = body.get(HEARD_FROM).is_none()
-                        && said_on.is_some_and(|machine| self.store.is_worker(machine));
+                        && said_on(&body).is_some_and(|machine| self.store.is_worker(machine));
                     if !stops {
                         self.store.note_far_has(&self.other, &id, false);
                     }
@@ -9203,8 +9203,11 @@ impl<S: Store> End<S> {
     /// works there and then that none does, over and over, had them
     /// all read at each pair of frames. So the first reading on a
     /// link comes with the word, and a later one `at_a_keep` alone,
-    /// a minute apart. The log says each move, since nothing else
-    /// shows which rule an end is sent by.
+    /// a minute apart. The log says each reading, and each stop
+    /// that follows one, since nothing else shows which rule an end
+    /// is sent by: a word that comes back between keeps is said at
+    /// the keep's reading, though each line goes whole from the word
+    /// on, so a far end that moves its word can't fill the log.
     async fn send_its_own_held(
         &mut self,
         at_a_keep: bool,
@@ -9246,7 +9249,7 @@ impl<S: Store> End<S> {
         } else if self.sends_to_a_worker() {
             format!("{} is sent to as a worker", self.other)
         } else {
-            format!("{} declares no worker", self.here)
+            format!("{} doesn't say it is a worker", self.here)
         }
     }
 
@@ -10552,6 +10555,12 @@ fn unmarked(mut body: Value) -> Value {
 /// and never moves, so nothing is read to judge it.
 fn heard_over_a_link(body: &Value) -> bool {
     body.get("worker").is_some() || body.get(HEARD_FROM).is_some()
+}
+
+/// The worker machine the message `body` is kept as said on, by the
+/// link's own name for it ([`said_on_worker`]), where it is one.
+pub(crate) fn said_on(body: &Value) -> Option<&str> {
+    body.get("worker").and_then(Value::as_str)
 }
 
 /// The line saying a worker's frame was refused for `why`, then `then`,

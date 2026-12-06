@@ -315,7 +315,7 @@ async fn the_sender_is_told_which_it_is() {
 /// Keeps on `store` what the worker machine `worker` last said it
 /// is, linking each of `links` itself, as its link's end says them.
 fn says_it_links(store: &Memory, worker: &str, links: &[&str]) {
-    let mut said = crate::placement::tests::machine(worker, "linux", 32, &[]);
+    let mut said = placement::tests::machine(worker, "linux", 32, &[]);
     said.links = links.iter().map(|one| (*one).to_owned()).collect();
     store.put_machine(&said).expect("a memory store keeps");
 }
