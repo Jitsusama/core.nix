@@ -39,7 +39,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use super::manager::{Door, Failed, Manager, said_on};
-use super::{DESCRIBED, Left, UNIT, alight, build, folder, leave, riders};
+use super::{DESCRIBED, Left, UNIT, alight, build, folder, leave, rider_at, riders, rides_said};
 
 /// What the user's manager is asked of the train's unit: whether it
 /// goes, and in which folder.
@@ -168,6 +168,28 @@ pub(super) fn rides(root: &Path, head: &str, boarded: bool, manager: &Manager) -
             }
             Rides::Off
         }
+    }
+}
+
+/// What `ready` says of the change at `head` while it rides the train
+/// under `root`, the train started again through `manager` if it
+/// stopped; nothing when it doesn't ride, and the manager is then
+/// asked nothing.
+pub(super) fn riding_with(root: &Path, head: &str, manager: &Manager) -> Option<String> {
+    rider_at(root, head)?;
+    told(root, rides(root, head, true, manager))
+}
+
+/// What a rider that `rode` so, on the train under `root`, is told;
+/// nothing where it is off the train, which `ready` then judges
+/// alone.
+fn told(root: &Path, rode: Rides) -> Option<String> {
+    match rode {
+        Rides::Goes => Some(rides_said(root)),
+        Rides::Stays(said) => Some(said),
+        // A stand-in for the red: a rider answered unheard is told
+        // nothing, as it was.
+        Rides::Unheard(_) | Rides::Off => None,
     }
 }
 

@@ -60,6 +60,8 @@ pub fn boards(
         // Only a head main moved files of since its pass boards here.
         offer: &|branch| train::offer(commit, branch, true),
         fell: &|| train::fell_said(commit),
+        // A stand-in for the red: the train's files aren't read yet.
+        yields: &|| None,
     })
 }
 

@@ -60,6 +60,9 @@ pub struct Asks<'a> {
     pub offer: &'a dyn Fn(&str) -> Offered,
     /// Why the head fell off the train, if it did.
     pub fell: &'a dyn Fn() -> Option<String>,
+    /// What the train does that a change merging alone yields to, by
+    /// its own files and with no manager asked, if it does.
+    pub yields: &'a dyn Fn() -> Option<String>,
 }
 
 /// What the train said once the head boarded, or why it didn't.
@@ -88,7 +91,14 @@ pub fn boarding(asks: &Asks) -> Result<String, Off> {
     }
     match (asks.offer)(&branch) {
         Offered::Rides(said) => Ok(said),
-        Offered::Unheard(unheard) => Err(Off::NoManager(unheard)),
+        Offered::Unheard(unheard) => {
+            // A stand-in for the red: the train's files are asked of
+            // and nothing is done with the answer, as it was.
+            if matches!(unheard, Failed::Refused(_)) {
+                let _ = (asks.yields)();
+            }
+            Err(Off::NoManager(unheard))
+        }
         Offered::Off => Err(Off::Train((asks.fell)())),
     }
 }
@@ -215,6 +225,7 @@ mod tests {
             drafted: &not_drafted,
             offer,
             fell: &nothing,
+            yields: &nothing,
         }
     }
 
@@ -277,6 +288,7 @@ mod tests {
             },
             offer: &offer,
             fell: &nothing,
+            yields: &nothing,
         };
         assert_eq!(boarding(&asks), Ok(String::new()));
         assert_eq!(
@@ -422,6 +434,47 @@ mod tests {
                 && !said.contains("gave no answer"),
             "a head no door reached the manager for wasn't told why it rebases: {said}"
         );
+    }
+
+    // A shell no door reaches runs its own, but beside a train that
+    // holds the right of way or runs, that run ends held: `ready`
+    // then refuses the merge until a shell that reaches the manager
+    // asks. A head behind main was told to rebase, push and run, and
+    // only then to ask from another shell, from which it would have
+    // boarded as it stood. Where the train's own files say it yields,
+    // it is told that step at once, and neither to rebase nor to run
+    // its own. The files are read for a refusal alone.
+    #[test]
+    fn a_head_no_door_reaches_beside_a_train_that_yields_is_sent_to_a_shell_that_does() {
+        let refused = Failed::Refused("Failed to connect to user scope bus".to_owned());
+        let offer = |_: &str| Offered::Unheard(refused.clone());
+        let beside = Asks {
+            yields: &|| Some("runs with 2 riders aboard".to_owned()),
+            ..on(&offer)
+        };
+        let boarded = boarding(&beside);
+        let on_main = boarded.as_ref().err().and_then(own_step);
+        for said in [on_main.unwrap_or_default(), said(&boarded)] {
+            assert!(
+                said.contains("no door reached the user's manager from this shell")
+                    && said.contains("(Failed to connect to user scope bus)")
+                    && said.contains("the merge train runs with 2 riders aboard, by its own files")
+                    && said.ends_with(
+                        "ask merge-net ready from a shell that reaches the user's manager, \
+                         and neither rebase nor push meanwhile"
+                    )
+                    && !said.contains("must rebase"),
+                "a head no door reached, beside a train that yields, wasn't sent to a shell \
+                 that reaches the manager: {said}"
+            );
+        }
+        let silent = Failed::Silent("systemctl gave no answer in time and was stopped".to_owned());
+        let offer = |_: &str| Offered::Unheard(silent.clone());
+        let unread = Asks {
+            yields: &|| panic!("the train's files were read for a manager that gave no answer"),
+            ..on(&offer)
+        };
+        assert_eq!(boarding(&unread), Err(Off::NoManager(silent.clone())));
     }
 
     /// What `behind_said` says of a head behind main, `boarded` so.

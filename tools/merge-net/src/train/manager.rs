@@ -51,6 +51,7 @@
 
 use std::ffi::OsString;
 use std::fmt;
+use std::io;
 use std::os::unix::fs::MetadataExt;
 use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
@@ -262,7 +263,7 @@ impl Manager<'_> {
                 "{asked} gave no answer in time and was stopped"
             ))),
             Ok(_) => Err(Failed::Refused(format!("{asked} was refused"))),
-            Err(why) => Err(Failed::Refused(format!("{asked} couldn't be run: {why}"))),
+            Err(why) => Err(unrun(&asked, &why)),
         }
     }
 }
@@ -314,7 +315,7 @@ impl Door {
             .args(self.words())
             .args(arguments)
             .output()
-            .map_err(|why| Failed::Refused(format!("{asked} couldn't be run: {why}")))?;
+            .map_err(|why| unrun(&asked, &why))?;
         if said.status.success() {
             Ok(String::from_utf8_lossy(&said.stdout).into_owned())
         } else {
@@ -353,6 +354,14 @@ fn refusal(asked: &str, said: &Output) -> Failed {
     let stderr = String::from_utf8_lossy(&said.stderr);
     let last = stderr.lines().rev().find(|line| !line.trim().is_empty());
     Failed::Refused(last.map_or_else(|| format!("{asked} ended badly and said nothing"), said_on))
+}
+
+/// How an ask or a start failed whose program, `asked`, couldn't be
+/// run, for `why`.
+// A stand-in for the red: every program that couldn't be run is a
+// refusal, as it was.
+fn unrun(asked: &str, why: &io::Error) -> Failed {
+    Failed::Refused(format!("{asked} couldn't be run: {why}"))
 }
 
 /// Whether what ended so was stopped by `timeout` at its bound.

@@ -593,12 +593,7 @@ fn offered(
 #[must_use]
 pub fn riding(head: &str) -> Option<String> {
     let root = crate::state::State::from_env().root;
-    rider_at(&root, head)?;
-    match rides(&root, head, true, &manager::Manager::of_the_user()) {
-        Rides::Goes => Some(rides_said(&root)),
-        Rides::Stays(said) => Some(said),
-        Rides::Unheard(_) | Rides::Off => None,
-    }
+    going::riding_with(&root, head, &manager::Manager::of_the_user())
 }
 
 /// What `ready` says of a rider asked of again, among the riders under
