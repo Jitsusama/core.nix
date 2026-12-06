@@ -225,7 +225,12 @@ The harness mesh's messages and presence, carried between machines:
 - `mycelium pack --cordon FILE` is what acts on the pack's `held`, and
   all it does is cordon: it keeps new work off the one machine the
   watch holds `one_fewer` of, so that one empties as its sessions end.
-  It moves no session and stops no machine. Each pass it reads the
+  It moves no session and stops no machine. A node reading the file
+  that eases a hot machine meanwhile passes the cordoned one over,
+  where it is the best of the person's ground in the cloud, for one
+  of their other machines that stands clear, isn't kept lively and
+  would rather not for nothing (PROTOCOL.md, on easing). Each pass it
+  reads the
   latest reading `balance --follow` kept on this machine and, where
   that names a machine, asks the node of its machines and reads the
   kits the node heard as its file keeps them. It prints what it

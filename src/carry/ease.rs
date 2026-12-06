@@ -38,7 +38,7 @@ use serde::Serialize;
 use super::ground;
 use super::refusal::one_line;
 use crate::balance::{Flag, HELD_FROM, Reading, WINDOW};
-use crate::declared::{Declared, Kind};
+use crate::declared::{Declared, Effect, Kind};
 use crate::facts::Machine;
 use crate::placement::{self, Loads, Need, Placement, Work};
 use crate::record::{Session, State};
@@ -868,8 +868,10 @@ fn carried(
 /// cloud ground is unheard, saturated or over ([`clear`]), or is
 /// cordoned, does one of their others that takes it go first, and only
 /// one that [`goes_before`] it: one placement ranks in a better
-/// [`tier`], or one standing clear and not kept lively where the room
-/// is cordoned. Only the one of theirs placement chose is asked, and
+/// [`tier`], or, where the room stands clear but cordoned, one that
+/// stands clear, isn't kept lively and would rather not by no taint
+/// ([`would_rather_not`]). Only the one of theirs placement chose is
+/// asked, and
 /// only the best cloud ground is asked of, so cloud ground a cordoned
 /// one ranks before, as one kept lively, isn't weighed against theirs.
 /// Where theirs doesn't go first, that cloud ground still goes before
@@ -911,10 +913,13 @@ fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Resu
             Placement::Placed { machine, .. } => {
                 let judged = decision.judged.iter().find(|one| one.machine == machine);
                 let standing = judged.and_then(stands);
+                let minds = own
+                    .iter()
+                    .any(|one| one.name == machine && would_rather_not(one));
                 match &in_cloud {
                     // One of theirs no better than the cloud ground
                     // leaves it to the cloud, which easing is for.
-                    Some(room) if !judged.is_some_and(|own| goes_before(own, room)) => {}
+                    Some(room) if !judged.is_some_and(|own| goes_before(own, minds, room)) => {}
                     Some(room) => {
                         return Ok(Taker {
                             machine,
@@ -1043,18 +1048,28 @@ fn stands(one: &placement::Judgement) -> Option<&'static str> {
     unclear(one).or_else(|| one.cordoned.then_some(EMPTYING))
 }
 
+/// Whether `machine` would rather not take work now, by any taint it
+/// carries ([`placement::taints`]): a cordon of its own, as on its
+/// battery, or whatever else it declares. Placement only weighs
+/// those, so they tell nothing of how it ranks.
+fn would_rather_not(machine: &Machine) -> bool {
+    let taints = placement::taints(machine);
+    taints.iter().any(|taint| taint.effect == Effect::PreferNot)
+}
+
 /// Whether `own`, the one of the person's other machines placement
 /// chose, takes a session before `room`, the best cloud ground: where
-/// placement ranks it in a better [`tier`], or where the room is
-/// cordoned while it stands [`clear`], isn't kept lively and isn't
-/// cordoned itself. A room being emptied is passed over for one of
-/// theirs with room, as a session carried onto it is one more to move
-/// before it goes; it yields to nothing else, as a cordon makes no
-/// work worse off: one of theirs unheard, saturated, over, cordoned
-/// too or kept lively for the person leaves it to the room, as
-/// placement's own order has the two.
-fn goes_before(own: &placement::Judgement, room: &placement::Judgement) -> bool {
-    tier(own) < tier(room) || (room.cordoned && rank(own) == 0 && !own.cordoned)
+/// placement ranks it in a better [`tier`], as ever, or where the
+/// room is cordoned while `own` stands [`clear`], isn't kept lively
+/// and doesn't mind (`minds`, as [`would_rather_not`] has it). A room
+/// being emptied is passed over for one of theirs with room, as a
+/// session carried onto it is one more to move before it goes. It
+/// yields to nothing else, as a cordon makes no work worse off: one
+/// of theirs unheard, saturated, over, kept lively for the person or
+/// that would rather not, cordoned too or on its battery, leaves it
+/// to the room unless its tier is the better.
+fn goes_before(own: &placement::Judgement, minds: bool, room: &placement::Judgement) -> bool {
+    tier(own) < tier(room) || (room.cordoned && rank(own) == 0 && !minds)
 }
 
 /// Why `room`, cloud ground that would have taken a session, was passed
@@ -3103,7 +3118,7 @@ pub(super) mod tests {
         let taints = &mut refusing.declared.as_mut().expect("declared").taints;
         taints.push(crate::declared::Taint {
             key: "serviced".to_owned(),
-            effect: crate::declared::Effect::Never,
+            effect: Effect::Never,
             why: "it is being serviced".to_owned(),
         });
         let realm = vec![
