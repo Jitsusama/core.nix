@@ -9234,7 +9234,25 @@ holds, so a link that runs apart from the node, as one another
 machine dialled does, sees no hold and may still write that
 machine's presence over it. A file whose owner runs here, a parked
 one, one a pi host here woke and another machine's are each read as
-they stand. A presence refused under one ends the connection's hold
+they stand. A parked one of this machine's gives way all the same,
+where the node holds no presence of the session and the process
+that wrote the park has ended, to a presence said from below the
+hold it names as its `wake`, and the node's log says so. That is
+the rule its store keeps, and no ask reaches it yet: a first
+presence of a session a parked one answers to is refused before
+the store is asked (below), until a node keeps the presence of a
+hold that parked. An empty `wake` is none, and wakes are compared
+as written. The writer
+has ended once the machine says no process has its number, or that
+the one that has it began at another time; one that has exited and
+isn't reaped yet is still ending, one the node's account may
+not signal may run still, and a park that names no process has no
+writer to ask of. Where the machine doesn't tell when a
+process began, a process that took the writer's number keeps the
+park standing until it ends. A park laid over a presence the node
+holds is refused like any other: the presence said then may be its
+own writer's last. A presence refused under a file that stands
+ends the connection's hold
 of the session, as its close would, and the node says so: the file
 says the session is another's, so nothing is kept of it, and the
 connection's next presence is judged as a first one. The hold is

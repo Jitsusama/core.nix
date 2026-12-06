@@ -1137,6 +1137,49 @@ impl Folders {
             || self.own_lives(held, &self.ended_processes().clone(), boot)
     }
 
+    /// Whether the parked presence `held` and `was` were read from
+    /// gives way to `said`, the node's own presence of its session:
+    /// it is this machine's, says its session parked, names a wake,
+    /// and the process that wrote it lives no more; and `said` names
+    /// the same wake. A wake is the node's word alone, the hold the
+    /// process that connected runs below (the worker's socket takes
+    /// none from what a session says), so `said` is of a program
+    /// below the hold the park names: which of them, the hold's own
+    /// or one that started, the store can't tell, and whoever asks it
+    /// judges. A park whose writer lives is that writer's to wake,
+    /// and one naming no owner is a pi host's.
+    ///
+    /// Whether the writer lives is asked of the machine each time
+    /// ([`Owner::ended`]), never of a verdict kept, which would refuse
+    /// a program woken a moment after its writer ended; nor of its
+    /// connection having closed, which says nothing of whether it
+    /// runs. A writer that has exited and isn't reaped yet is still
+    /// ending: what it said last may be on its way still, and a hold
+    /// starts no program anew before it has reaped the last. Where a
+    /// process's start can't be read, as on a Mac or of a park naming
+    /// none, another process that took the writer's number reads as
+    /// the writer, and the park stands until that one ends. A writer
+    /// this account may not signal is taken as running, unless its
+    /// start says the number is another's, and a park naming no
+    /// process has none to ask of, so it stands. One a fence numbers
+    /// is no process this node sees, so it reads as gone while it
+    /// runs: a fence passes its session no wake to name, so its park
+    /// names none and stands. The wakes are compared as written, so a
+    /// node started with its held folder spelled another way matches
+    /// no park an earlier run wrote.
+    fn gives_way_to_wake(
+        (held, was): (&Facts, &Value),
+        said: &serde_json::Map<String, Value>,
+        boot: Option<&str>,
+    ) -> bool {
+        let wake = was.get("wake").and_then(Value::as_str);
+        held.machine.is_none()
+            && held.state.as_deref() == Some("parked")
+            && wake.is_some_and(|wake| !wake.is_empty())
+            && wake == said.get("wake").and_then(Value::as_str)
+            && held.owner.as_ref().is_some_and(|owner| owner.ended(boot))
+    }
+
     /// Whether the file `facts` and `body` were read from gives way to
     /// `mine`, the presence the node holds of its session: another wrote
     /// it, and it stands for no session.
@@ -1817,9 +1860,15 @@ impl Store for Folders {
         fields.retain(|word, said| word != "leases" || !said.is_array());
         let presence = self.folder("presence")?;
         let mine = Owner::mine();
-        if let Some((held, was)) = read_facts(&presence, &file)
-            && held.owner.as_ref() != Some(&mine)
-            && self.stands(&held, &was, mine.boot_id.as_deref())
+        // What stands there for a session that isn't the node's own.
+        let stood = read_facts(&presence, &file).filter(|(held, was)| {
+            held.owner.as_ref() != Some(&mine) && self.stands(held, was, mine.boot_id.as_deref())
+        });
+        // A park laid over a presence the node holds is no wake's to
+        // take: who says this one may be the park's own writer, ending.
+        let fresh = !self.own_presences().contains_key(session);
+        if let Some((held, was)) = &stood
+            && !(fresh && Self::gives_way_to_wake((held, was), fields, mine.boot_id.as_deref()))
         {
             // What the node wrote before is no longer its word of the
             // session, so it never stands in once this file stands no
@@ -1863,6 +1912,13 @@ impl Store for Folders {
         if written.is_ok() {
             self.own_presences()
                 .insert(session.to_owned(), (Arc::new(facts), Arc::new(body)));
+            // Said once a wake: written over, the file is the node's.
+            if stood.is_some() {
+                said!(
+                    "the parked presence of {session:?} gave way to a program below the \
+                     hold it names, the process that wrote it gone"
+                );
+            }
         }
         self.wrote(&file);
         written
@@ -2437,6 +2493,32 @@ impl Owner {
             (Some(written), Some(now)) => written == now.start_ticks,
             _ => true,
         }
+    }
+
+    /// Whether the process that wrote the presence is known to run no
+    /// more: it wrote in another boot, the process that has its number
+    /// started at another time, or the machine says none has it. One
+    /// that has exited and isn't reaped yet is still ending, and one
+    /// this account may not signal says nothing of whether it runs,
+    /// so neither has ended; nor has one that names no process, of
+    /// which nothing can be asked, a number below one being a group
+    /// of processes to the machine and never a writer.
+    fn ended(&self, boot: Option<&str>) -> bool {
+        if let (Some(written), Some(now)) = (self.boot_id.as_deref(), boot)
+            && written != now
+        {
+            return true;
+        }
+        if self.pid <= 0 {
+            return false;
+        }
+        let Some(pid) = rustix::process::Pid::from_raw(self.pid) else {
+            return false;
+        };
+        let anothers = stat(self.pid)
+            .zip(self.start_ticks)
+            .is_some_and(|(now, written)| now.start_ticks != written);
+        anothers || rustix::process::test_kill_process(pid) == Err(rustix::io::Errno::SRCH)
     }
 }
 
