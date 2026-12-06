@@ -329,3 +329,53 @@ async fn a_room_its_lender_cut_off_asks_no_room_beside_it_while_no_link_reaches_
         "a room its lender lends nothing borrows of no room beside it"
     );
 }
+
+// #1243's council (F3, F22, F28): a room beside that took a lend and
+// said nothing of it held the lend for as long as its own wait ran,
+// ten minutes, though a link reached the lender again meanwhile; and
+// the wait for the lender was counted from before the rooms were
+// asked, so a room slower than that wait left none of it and the lend
+// was refused with its lender never asked again.
+#[tokio::test(start_paused = true)]
+async fn a_room_beside_that_says_nothing_is_let_go_once_a_link_reaches_the_lender_again() {
+    let (lend, _) = asked_and_refused_as_stopping();
+    let busy = vec![vec![refusing(503, "tern is busy")]];
+
+    // Tern says nothing for an hour. A link reaches osprey long before,
+    // and osprey is asked then, not once tern speaks.
+    let shared = borrowing_from("osprey");
+    let silent = Duration::from_secs(3600);
+    let tern = shared.asks.lending_late_as("tern", silent, busy.clone());
+    let back = LENDER_AWAITED_MOST * 5;
+    let began = tokio::time::Instant::now();
+    let reached = async {
+        tokio::time::sleep(back).await;
+        shared.asks.lending_as("osprey", vec![an_answer()])
+    };
+    let (heard, osprey) = tokio::join!(all_handed_on(&shared, lend.clone()), reached);
+    assert_eq!(heard, an_answer(), "its lender's answer is pi's, whole");
+    assert!(
+        began.elapsed() < back + LENDER_AWAITED_MOST,
+        "its lender is asked as a link reaches it, not once tern speaks: {:?}",
+        began.elapsed()
+    );
+    assert_eq!((asked(&tern), asked(&osprey)), (1, 1), "each asked once");
+
+    // Tern refuses only after longer than the whole wait for a lender,
+    // and that wait is still whole then: a link reaching osprey within
+    // it is asked.
+    let shared = borrowing_from("osprey");
+    let slow = LENDER_AWAITED_MOST * 3;
+    let tern = shared.asks.lending_late_as("tern", slow, busy);
+    let reached = async {
+        tokio::time::sleep(slow + LENDER_AWAITED_MOST / 4).await;
+        shared.asks.lending_as("osprey", vec![an_answer()])
+    };
+    let (heard, osprey) = tokio::join!(all_handed_on(&shared, lend), reached);
+    assert_eq!(
+        heard,
+        an_answer(),
+        "its lender is waited on from when the rooms beside it were done"
+    );
+    assert_eq!((asked(&tern), asked(&osprey)), (1, 1), "each asked once");
+}
