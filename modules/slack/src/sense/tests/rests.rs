@@ -239,6 +239,102 @@ fn stops_at_two_units_of_one_conversation_rest_every_unit_of_it() {
 }
 
 #[test]
+fn a_sort_said_again_between_two_stops_at_a_unit_unsays_neither() {
+    let mut sense = sense();
+    let thread = ["C4/1796497200.000100".to_owned()];
+    answer(&mut sense, &thread, Some(Short::Stop));
+    // Its cell drops the unit for a round, so what its conversation is
+    // is forgotten, and names it again: Slack is asked the sort first
+    // and says it, then stops at the unit.
+    sense.sorts.keep(|_| false);
+    let channel = json!({"ok": true, "channel": {"id": "C4", "is_channel": true}});
+    assert_eq!(sense.sorts.took("C4", Some(&channel)), Ok(Sort::Channel));
+    answer(&mut sense, &thread, Some(Short::Stop));
+    assert!(
+        at_rest(&sense, &thread[0]),
+        "Slack saying what a conversation is says nothing of what a unit of it holds, \
+         so a unit dropped and named again between its two stops rests at the second"
+    );
+}
+
+#[test]
+fn a_sibling_s_answer_unsays_no_stop_at_a_unit() {
+    let failing = ["C4/1796497200.000200".to_owned()];
+    let sibling = ["C4/1796497200.000100".to_owned()];
+    for between in [None, Some(Short::Unread)] {
+        let mut sense = sense();
+        answer(&mut sense, &failing, Some(Short::Stop));
+        // A thread of the same channel a cell just named, sorted before
+        // the one the round stopped at, so it is asked first.
+        answer(&mut sense, &sibling, between);
+        answer(&mut sense, &failing, Some(Short::Stop));
+        assert!(
+            at_rest(&sense, &failing[0]),
+            "{between:?}: only an answer of the unit stopped at unsays its stop, so a \
+             cell naming another thread of its channel each round, one Slack reads or \
+             one it can't find, keeps it from no rest"
+        );
+    }
+}
+
+#[test]
+fn two_stops_at_one_unit_rest_it_and_no_other_unit_of_its_conversation() {
+    let mut sense = sense();
+    let failing = "C4/1796497200.000100";
+    let others = [
+        "C4/1796497200.000200".to_owned(),
+        "C5".to_owned(),
+        "C4".to_owned(),
+    ];
+    let mut wants = vec![format!("slack/harbour/channels/{failing}")];
+    wants.extend(
+        others
+            .iter()
+            .map(|of| format!("slack/harbour/channels/{of}")),
+    );
+    let read = shaped(&wants.iter().map(String::as_str).collect::<Vec<_>>());
+    for _ in 0..2 {
+        answer(&mut sense, &[failing.to_owned()], Some(Short::Stop));
+    }
+    assert!(
+        at_rest(&sense, failing) && others.iter().all(|of| !at_rest(&sense, of)),
+        "a stop says nothing of which unit is at fault, but two at one unit say enough \
+         of that one: it rests, and its channel and the channel's other threads don't"
+    );
+    for round in 0..RESTS_STOPPED {
+        assert_eq!(
+            asked(&mut sense, &read),
+            Vec::<String>::new(),
+            "round {round} after the stop asks nothing"
+        );
+    }
+    for round in 0..RESTS_UNREAD {
+        assert_eq!(
+            asked(&mut sense, &read),
+            ["1796497200.000200", "C5", "C4"],
+            "round {round}: the others are read in their turns while it rests"
+        );
+        assert!(
+            at_rest(&sense, failing),
+            "round {round}: and it is counted at rest in every round it isn't asked of, \
+             the one its rest ends in too, so the count said doesn't turn"
+        );
+        answer(&mut sense, &others, None);
+    }
+    assert_eq!(
+        asked(&mut sense, &read).first().map(String::as_str),
+        Some("1796497200.000100"),
+        "its rest over, it is asked again in its turn"
+    );
+    answer(&mut sense, &[failing.to_owned()], Some(Short::Stop));
+    assert!(
+        at_rest(&sense, failing) && others.iter().all(|of| !at_rest(&sense, of)),
+        "and Slack stopping at it again, it rests again alone, so a thread Slack never \
+         stops failing on keeps its channel's other units from no turn but one round's"
+    );
+}
+
+#[test]
 fn a_unit_s_own_answer_unsays_the_stop_at_it() {
     let mut sense = sense();
     let read = ten_channels();
@@ -279,9 +375,12 @@ fn a_unit_that_rested_rests_again_at_its_first_stop() {
         Some(&RESTS_UNREAD),
         "one stop rests a unit that rested before, so it doesn't stop the round after too"
     );
+    let thread = ["C0/1796497200.000100".to_owned()];
+    answer(&mut sense, &thread, Some(Short::Stop));
     assert!(
-        !sense.sorts.rests("C0"),
-        "and no other unit of its conversation rests for the one stop"
+        !at_rest(&sense, &thread[0]),
+        "and its one stop is held against no other unit of its conversation: a thread \
+         of it Slack stops at next stops as a first, and rests nothing"
     );
     for round in 0..RESTS_STOPPED {
         assert_eq!(

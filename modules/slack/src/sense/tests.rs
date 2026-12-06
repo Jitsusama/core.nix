@@ -134,12 +134,17 @@ fn asked(sense: &mut Sense, read: &[(Unit, Wanted)]) -> Vec<String> {
 }
 
 /// Takes that Slack answered of each of `channels`, `short` of what it
-/// gave, and answers what was said of it.
+/// gave, and answers what was said of it. Each is of a conversation
+/// Slack has said is a channel, as a round reads no unit of another.
 fn answer(sense: &mut Sense, channels: &[String], short: Option<Short>) -> String {
     let mut notes = Vec::new();
     for channel in channels {
         let read = shaped(&[&format!("slack/harbour/channels/{channel}")]);
         let (unit, wanted) = &read[0];
+        let unsorted = |id: &&str| sense.sorts.of(id, &lists(&[])).is_none();
+        if let Some(id) = wanted.conversation().filter(unsorted) {
+            sense.sorts.learn(id, Sort::Channel);
+        }
         if !sense.answered(unit, wanted, short, &mut notes) {
             break;
         }
