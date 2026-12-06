@@ -1065,6 +1065,11 @@ Singleton {
         focusOpened(window);
         if (reopening && window.session === true)
             reopenedWindow(window.id);
+        // Where Joel went before niri listed it, followed now it's known
+        // whether it's one of the walk's own.
+        if (String(reopening?.unlisted) === String(window.id)
+            && String(Niri.current) === String(window.id))
+            followJoel(reopening);
         placeOpened();
         settleReopenedSoon();
         if (puttingBack !== null && !placingNow())
@@ -1088,10 +1093,12 @@ Singleton {
         if (opened !== "" && late) {
             console.info(`sessions: window ${id} came late, ${late.id}'s by its app id`);
             going.late = going.late.filter(one => one !== late);
-            if (late.asked === true)
-                root.askedOpened(going, id);
-            else
+            // One he asked for is where he is only where he can see it,
+            // as in time (placeOpened).
+            if (late.asked !== true)
                 root.openedForWalk(going, id);
+            else if (root.placeable())
+                root.askedOpened(going, id);
             root.letGoWaitedFor(late);
             root.besideKept(id, late.kept);
             if (!root.placeable()) {
@@ -1432,12 +1439,14 @@ Singleton {
         // waited for: one that asked nothing, as a window already in the
         // column it'd be moved to, would wait in vain. It notes when it
         // was asked. The windows the move focused are noted for the walk,
-        // so the focus is given back from them while a move is waited for;
-        // putBack's moves, which leave the keys with the window as Joel
-        // just opened it, aren't.
+        // so the focus is given back from them while a move is waited for,
+        // and niri focusing them isn't taken for Joel's doing; putBack's
+        // moves, which leave the keys with the window as Joel just opened
+        // it, aren't, so going into it is his.
         entry.moved = root.askedNiri ? { workspace: workspace.id, column,
             tile: window.layout.pos_in_scrolling_layout[1], to: into, at: root.settleClock() }
             : undefined;
+        root.focusForWalk(root.focusedIds);
         root.focusedForWalk(root.focusedIds);
         return "moved";
     }
@@ -1457,6 +1466,18 @@ Singleton {
         if (reopening !== null)
             reopening.focusing = (reopening.focusing ?? []).concat(ids);
     }
+    // Notes the windows the shell asks niri to focus as it brings
+    // workspaces home or puts windows back, and then Joel's window again
+    // (comeHome, putBackOpen): the walk's while one is kept, else its own
+    // (focusingAlone), so niri carrying them out is never taken for him
+    // leaving the window the last walk left the keys in.
+    function focusForShell(ids) {
+        if (reopening !== null)
+            root.focusForWalk(ids);
+        else
+            root.focusingAlone = root.focusingAlone.concat(ids);
+    }
+    property var focusingAlone: []
     // Notes a window the walk opened, kept after it's placed or its entry
     // let go, so the focus on it is never taken as Joel's (joelsWindow).
     function openedForWalk(going, id) {
@@ -1492,65 +1513,93 @@ Singleton {
     // in, while they stay there: a late window it was kept for takes the
     // keys as it comes, and a walk beginning or joined there would give a
     // session's window the focus back. Only that one, as with no walk
-    // running nothing but Joel moves the keys, so the next window they go
-    // to, another of its sessions among them, is his.
+    // running only Joel and the shell's own round trips move the keys, and
+    // those are passed (focusForShell), so the next window he goes to,
+    // another of its sessions among them, is his.
     property var leftOwn: []
     // Once Joel is back in the window he began in, wherever the focus goes
     // next is his doing, so no window is given back from until the walk
     // focuses one again; once he's left the last walk's windows, where the
-    // next begins is his too; and a window he goes to while a walk is kept
-    // idle, none of its own, is where it began. niri carrying out a focus
-    // the walk asked for is none of his: those before it in the walk's
-    // asks are passed, and any other focus ends them all.
+    // next begins is his too; and a walk that can't take where he is from
+    // its joins follows him (followJoel). niri carrying out a focus the
+    // shell asked for is none of his: those before it in the asks are
+    // passed, and any other focus ends them all.
     Connections {
         target: Niri
         function onCurrentChanged() {
             const going = root.reopening;
-            const asked = (going?.focusing ?? [])
-                .findIndex(id => String(id) === String(Niri.current));
+            const now = id => String(id) === String(Niri.current);
+            const asked = (going?.focusing ?? []).findIndex(now);
+            const alone = root.focusingAlone.findIndex(now);
             if (going) {
                 going.focusing = asked < 0 ? [] : going.focusing.slice(asked + 1);
+                going.unlisted = null;
                 if (asked < 0 && (going.began ?? null) !== null
                     && String(Niri.current) === String(going.began))
                     going.focusedBy = [];
             }
+            if (root.focusingAlone.length > 0)
+                root.focusingAlone = alone < 0 ? [] : root.focusingAlone.slice(alone + 1);
+            if (asked >= 0 || alone >= 0)
+                return;
             if (root.leftOwn.length > 0 && !root.focusOnOne(root.leftOwn))
                 root.leftOwn = [];
-            // An empty workspace he goes to is his too, so nothing is given
-            // back there (GivingBack.joelsWindow); a window not yet listed is
-            // left until it is, as it can't be told from a late session's.
-            if (asked < 0 && going?.idle === true
-                && (Niri.current === null || Niri.windows[Niri.current] !== undefined)
-                && !root.focusOnOne(root.walksOwn(going)))
-                going.began = Niri.current;
-            if (asked < 0 && root.leftAskedFor(going)) {
-                going.began = Niri.current;
-                going.back = Niri.current;
-                going.askedFor = null;
-            }
+            root.followJoel(going);
         }
     }
-    // Whether Joel has left the session he asked for by itself, where the
-    // walk gives back to, for a window none of its own, while no session
-    // opens, as the walk focuses a workspace to open one on it: a give-back
-    // then would steer his keys into a prompt he left.
+    // Where Joel goes while a walk can't take it from its joins and its
+    // settling, as one kept idle, one begun in the window the last left the
+    // keys in, or one with a session he asked for by itself: it follows
+    // him into a window none of its own, or an empty workspace, so a wait
+    // and its end give back there rather than to a prompt he left, and
+    // back into a session he asked for. Not into a window niri hasn't
+    // listed, which can't be told from a late session's, until it is
+    // (windowHeard); and not where the walk's own focus of a place to open
+    // a session on lands (landsWhereFocused). One kept idle follows him
+    // where it begins alone, since it gives nothing back till it settles,
+    // and says nothing, since he may move often while it waits.
+    function followJoel(going) {
+        if (!going || !root.placeable() || (going.idle !== true
+            && (going.askedFor ?? null) === null && (going.leftIn ?? null) === null))
+            return;
+        const current = Niri.current;
+        if (current !== null && Niri.windows[current] === undefined) {
+            going.unlisted = current;
+            return;
+        }
+        if (root.focusOnOne(root.walksOwn(going)) || root.landsWhereFocused(going))
+            return;
+        const moved = String(current) !== String(going.began ?? null);
+        going.began = current;
+        if (going.idle === true)
+            return;
+        going.back = current;
+        going.leftIn = null;
+        if (moved)
+            console.info(GivingBack.followedSaid(current));
+    }
+    // Whether the focus is where the walk's own focus of a place, to open
+    // the session it waits on there, lands: any window on that screen, or
+    // none, since niri leaves it on whatever window is last there.
+    function landsWhereFocused(going) {
+        const on = going.waiting?.focusedOn ?? null;
+        if (on === null)
+            return false;
+        const window = Niri.windows[Niri.current];
+        return window === undefined || Niri.workspace(window.workspace_id)?.output === on;
+    }
     // A session Joel asked for by itself, opened in time or late, is where
     // he is: a wait gives back to it, and the walk's end leaves him there.
-    // Its keys take them from every window the walk focused before, and he's
-    // followed out of it (leftAskedFor). One opened behind the lock is
-    // neither this nor the walk's own, as he asked for nothing he saw.
+    // Its keys take them from every window the walk focused before, and
+    // he's followed out of it and back (followJoel). One opened behind the
+    // lock is neither this nor the walk's own, as he asked for nothing he
+    // saw.
     function askedOpened(going, id) {
         going.began = id;
         going.back = id;
         going.focused = false;
         going.focusedBy = [];
         going.askedFor = id;
-    }
-    function leftAskedFor(going) {
-        return (going?.askedFor ?? null) !== null && going.waiting === null
-            && String(going.back) === String(going.askedFor) && Niri.current !== null
-            && String(Niri.current) !== String(going.askedFor)
-            && !root.focusOnOne(root.walksOwn(going));
     }
     // Whether moveTo or moveQuietly asked niri for anything, and the
     // windows it focused.
@@ -1628,7 +1677,6 @@ Singleton {
     // that opened where it goes (opensOn) never moves it.
     function focusedToPlace(ids) {
         root.focusedIds = root.focusedIds.concat(ids);
-        root.focusForWalk(ids);
         if (reopening !== null)
             reopening.focused = true;
     }
@@ -1895,16 +1943,26 @@ Singleton {
         root.putBackOpen();
         arranging.restart();
         // Only when a session reopened moved it: one another session
-        // started leaves Joel's focus where he has it.
+        // started leaves Joel's focus where he has it. One begun where the
+        // last walk left the keys puts them back there (leftIn).
         // Never a window closed meanwhile, which niri can't focus.
-        if (going.back !== null && going.focused && Niri.windows[going.back])
-            Niri.act({ FocusWindow: { id: going.back } });
+        const to = going.back ?? going.leftIn ?? null;
+        const gives = to !== null && going.focused && Niri.windows[to] !== undefined;
+        if (gives)
+            Niri.act({ FocusWindow: { id: to } });
+        // Where the keys are left is where it just focused, not where niri
+        // still has them until it carries that out.
+        const left = gives ? to : Niri.current;
         const own = root.walksOwn(going);
-        root.leftOwn = root.focusOnOne(own) ? [Niri.current] : [];
+        root.leftOwn = own.some(id => String(id) === String(left)) ? [left] : [];
         going.back = null;
+        going.leftIn = null;
         going.focused = false;
         going.focusedBy = [];
         if (going.late.length === 0 && going.behind.length === 0) {
+            // What it asked niri to focus, as putting windows back does, is
+            // still none of Joel's doing once it's carried out.
+            root.focusingAlone = root.focusingAlone.concat(going.focusing ?? []);
             reopening = null;
         } else {
             // Kept idle for its late windows: what it opened so far is
@@ -2197,9 +2255,13 @@ Singleton {
             return;
         }
         // Begun in the window the last walk left the keys in, it gives none
-        // back, and that counts as its own until the focus leaves it.
+        // back while a move is waited for, as that may be a session's
+        // prompt, and that counts as its own until the focus leaves it; but
+        // its end puts the keys back there if a move took them, as Joel may
+        // have sat down to type in it (leftIn).
         const joel = GivingBack.joelsWindow(Niri.current, null, null, root.leftOwn);
-        const begun = GivingBack.begunSaid(joel);
+        const leftIn = joel === null ? Niri.current : null;
+        const begun = GivingBack.begunSaid(joel, leftIn);
         if (begun !== "")
             console.info(begun);
         reopening = {
@@ -2208,6 +2270,7 @@ Singleton {
             // The window Joel was in as the walk began, the only one a
             // wait gives the focus back to (giveBack).
             began: joel,
+            leftIn,
             // Each window it opened (openedForWalk).
             windows: [],
             waiting: null,
@@ -2633,11 +2696,17 @@ Singleton {
             // One he asked for keeps the keys at the walk's end (placeOpened).
             if (focuses && !asked)
                 reopening.focused = true;
+            // The screen its place is focused on, where the focus lands on
+            // whatever window is there: none of Joel's doing (followJoel).
+            let focusedOn = null;
             if (focuses && next.at) {
                 // A screen gone was given the screen in use (Places.js);
                 // with none known, it stays on the one in use.
-                if (Object.values(Niri.workspaces).some(one => one.output === next.at.output))
+                const shown = Object.values(Niri.workspaces)
+                    .some(one => one.output === next.at.output);
+                if (shown)
                     Niri.act({ FocusMonitor: { output: next.at.output } });
+                focusedOn = shown ? next.at.output : Niri.workspace()?.output ?? null;
                 Niri.act({ FocusWorkspace: { reference: { Index: next.at.workspace } } });
                 Niri.act({ FocusColumnLast: {} });
             } else if (focuses && reopening.back !== null && Niri.windows[reopening.back]) {
@@ -2645,7 +2714,7 @@ Singleton {
                 Niri.act({ FocusWindow: { id: reopening.back } });
             }
             reopening.waiting = { classed: null, at: homed ? null : at, opened: null,
-                said: false, focuses, asked, away: next.at?.away ?? null,
+                said: false, focuses, asked, focusedOn, away: next.at?.away ?? null,
                 kept: next.kept ?? null,
                 quiet: quiet || homed, quest: next.one.quest ?? "", from: next.one.from ?? "",
                 id: next.one.id,
@@ -2996,6 +3065,8 @@ Singleton {
         // drop the empty one, and then Joel's window again.
         const first = moving[0];
         if (first !== undefined) {
+            root.focusForShell([Niri.workspace(first.id)?.active_window_id ?? null]
+                .concat(back !== null ? [back] : []));
             Niri.act({ FocusWorkspace: { reference: { Id: first.id } } });
             if (back !== null)
                 Niri.act({ FocusWindow: { id: back } });
@@ -3029,10 +3100,13 @@ Singleton {
         if (puttingBack === null || root.placingNow())
             return;
         const back = Niri.current;
+        root.focusedIds = [];
         const moved = Object.values(Niri.windows).sort((a, b) => a.id - b.id)
             .filter(window => root.putBack(window));
-        if (moved.length > 0 && back !== null)
+        if (moved.length > 0 && back !== null) {
+            root.focusForShell(root.focusedIds.concat([back]));
             Niri.act({ FocusWindow: { id: back } });
+        }
     }
     function putBack(window) {
         const going = puttingBack;

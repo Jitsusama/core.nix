@@ -2,14 +2,18 @@
   while a reopened session's move is waited for, the focus the walk gave a window, by a move or
   by opening it, is given back once to the window Joel is in, and to no window taken after,
   taking the keys from every window focused before it too; a session he asked for keeps it, a
-  wait gives back to it, and he's followed out of it; niri carrying out the walk's own focus
-  isn't Joel going back; a walk begun with no window of his, or in one of its own or the one
-  the last walk left the keys in, gives back to none until it settles where he is; a window
+  wait gives back to it, and he's followed out of it and back, to an empty workspace too, but
+  not where the walk's own focus of a place lands, behind the lock, nor into a window niri
+  hasn't listed until it's listed as none of the walk's; niri carrying out the walk's own focus
+  isn't Joel going back; a walk begun with no window of his, or in one of its own, gives back
+  to none until it settles where he is, and one begun in the window the last walk left the keys
+  in gives none back while it waits, follows him out of it, and focuses it at its end; a window
   closed since is forgotten as it settles or joins, and never focused, nor given back from a
-  twin put back on its screen; a walk begins again where he is as sessions join it, a window
-  once taken as his staying his, and one kept idle for a late window owns none it placed,
-  where he goes meanwhile, an empty workspace too but not a window niri hasn't listed, being
-  where it began; a session opened behind the lock or beside him is its own, but one he asked
-  for is neither its own nor where he is, and a walk let go owns only the window it left the
-  keys in, while they stay there
+  twin put back on its screen, which is his to go into; a walk begins again where he is as
+  sessions join it, a window once taken as his staying his, and one kept idle for a late window
+  owns none it placed, where he goes meanwhile, an empty workspace too but not a window niri
+  hasn't listed until it is, being where it began; a session opened behind the lock or beside
+  him is its own, but one he asked for there, in time or late, is neither its own nor his,
+  and a walk let go owns only the window it left the keys in, while they stay there, through
+  the shell's own putting back and focusing again
 ''
