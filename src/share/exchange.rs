@@ -2520,6 +2520,12 @@ impl Exchange {
         Self { gates, ..self }
     }
 
+    /// Says which quests the other end's machine holds a living session
+    /// of. A stub: nothing is done with them yet.
+    pub fn living_there(&mut self, quests: BTreeSet<String>) {
+        drop(quests);
+    }
+
     /// Withholds from the other end every quest shared only for those under
     /// it, as from a worker, or carries them again. A worker isn't one of
     /// the person's own machines, so nothing travels there but the work:
@@ -13127,6 +13133,7 @@ mod tests {
         skiff.write("JOURNEY.md", "# Journey\n");
         share(&skiff, QUEST);
         let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        far.living_there(the_quest());
         talk(&mut near, &mut far);
         assert!(
             kestrel.read("attachments/sub/deep.md").is_some()
@@ -13187,6 +13194,7 @@ mod tests {
         // goes at it, so nothing more is said.
         let before = crate::lines::said().len();
         let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        far.living_there(the_quest());
         talk(&mut near, &mut far);
         assert!(
             taken(before).is_empty(),
@@ -13208,6 +13216,7 @@ mod tests {
         }
         share(&skiff, QUEST);
         let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        far.living_there(the_quest());
         talk(&mut near, &mut far);
         let before = crate::lines::said().len();
 
@@ -13251,6 +13260,7 @@ mod tests {
         skiff.write("attachments/map.md", "kept\n");
         share(&skiff, QUEST);
         let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        far.living_there(the_quest());
         talk(&mut near, &mut far);
         let before = crate::lines::said().len();
 
@@ -13281,6 +13291,7 @@ mod tests {
         share(&skiff, QUEST);
         skiff.places.name_scratch(QUEST, "notes").expect("named");
         let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        far.living_there(the_quest());
         talk(&mut near, &mut far);
         assert!(
             scratch_of(&kestrel, "notes/older.md").exists(),
@@ -13354,6 +13365,7 @@ mod tests {
             skiff.places.name_scratch(QUEST, folder).expect("named");
         }
         let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        far.living_there(the_quest());
         talk(&mut near, &mut far);
         assert!(
             scratch_of(&kestrel, "run9/log.md").exists(),
@@ -13396,6 +13408,7 @@ mod tests {
         skiff.write("attachments/sub/deep.md", "kept\n");
         share(&skiff, QUEST);
         let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        far.living_there(the_quest());
         talk(&mut near, &mut far);
         // Nothing leaves a folder kestrel may not write, and its file
         // is named after the other, so it is come to after it.
@@ -13427,6 +13440,441 @@ mod tests {
             deletions_said(before),
             [deleted_at_skiffs_word("1 file", r#""record/attachments""#)],
             "the one that went is said, though the Holds it was named in failed after it"
+        );
+    }
+
+    /// The quest alone, as those a machine holds a living session of.
+    fn the_quest() -> BTreeSet<String> {
+        BTreeSet::from([QUEST.to_owned()])
+    }
+
+    /// The folders `machine` keeps of the quest's files that went at
+    /// another machine's word, each named by its stamp, oldest first.
+    fn kept_lots(machine: &Machine) -> Vec<PathBuf> {
+        let quest = machine.places.state.join("before-share/deleted");
+        let mut lots: Vec<PathBuf> = fs::read_dir(quest.join(QUEST))
+            .map(|lots| lots.map(|lot| lot.expect("an entry").path()).collect())
+            .unwrap_or_default();
+        lots.sort();
+        lots
+    }
+
+    /// Whether one of `lots` keeps file `key` of the quest.
+    fn kept_in(lots: &[PathBuf], key: &str) -> bool {
+        lots.iter().any(|lot| lot.join(key).exists())
+    }
+
+    /// What a line of files that went at skiff's word says of those
+    /// `kept`, as "1 is" or "2 are", `under` the folder they are in.
+    fn kept_as_skiff_holds_none(kept: &str, under: &Path) -> String {
+        format!(
+            "; {kept} kept under {}, as skiff holds no living session of the quest",
+            under.display()
+        )
+    }
+
+    // The same loss, as it should have gone. No session of the quests
+    // lived on the machine whose guard swept them, so what took the
+    // files away there was no work on a quest, and the machine they
+    // were written on keeps each rather than lose it.
+    #[test]
+    fn files_swept_where_no_session_of_the_quest_lives_are_kept_aside() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        kestrel.write("README.md", "# Shared\n");
+        let folders = ["runs", "logs", "notes"];
+        let files: Vec<String> = (folders.iter())
+            .flat_map(|folder| ["a.md", "b.md", "deep/c.md"].map(|name| format!("{folder}/{name}")))
+            .collect();
+        for file in &files {
+            put_in_scratch(&kestrel, file, &format!("{file}, written on kestrel\n"));
+        }
+        share(&kestrel, QUEST);
+        for folder in folders {
+            kestrel.places.name_scratch(QUEST, folder).expect("named");
+        }
+        let (mut near, mut far) = (kestrel.exchange(&skiff), skiff.exchange(&kestrel));
+        talk(&mut near, &mut far);
+        assert!(
+            files.iter().all(|file| scratch_of(&skiff, file).exists()),
+            "the three folders cross to skiff"
+        );
+
+        // Skiff's guard takes its copies away, a file at a time.
+        let before = crate::lines::said().len();
+        for file in &files {
+            fs::remove_file(scratch_of(&skiff, file)).expect("swept");
+        }
+        talk(&mut near, &mut far);
+        let lots = kept_lots(&kestrel);
+        // By hand: with a file that goes at another machine's word
+        // removed whatever sessions live there, this fails.
+        assert_eq!(lots.len(), 1, "what went at one word is kept together");
+        for file in &files {
+            let kept = fs::read_to_string(lots[0].join("scratch").join(file)).ok();
+            // By hand: kept by its name alone, without its folders,
+            // this fails.
+            assert_eq!(
+                (scratch_of(&kestrel, file).exists(), kept),
+                (false, Some(format!("{file}, written on kestrel\n"))),
+                "{file} left the quest's scratch and is kept, lost to nobody"
+            );
+        }
+        let under = r#""scratch/logs", "scratch/notes", "scratch/runs""#;
+        // By hand: with the line not saying where they are kept, this
+        // fails.
+        assert_eq!(
+            deletions_said(before),
+            [deleted_at_skiffs_word("9 files", under)
+                + &kept_as_skiff_holds_none("9 are", &lots[0])],
+            "the log says how many went, how many are kept and where"
+        );
+
+        // A file kept is brought back by moving it to its place: it
+        // is this machine's write then, and crosses as any does.
+        let back = scratch_of(&kestrel, "notes/a.md");
+        fs::rename(lots[0].join("scratch/notes/a.md"), back).expect("moved back");
+        talk(&mut near, &mut far);
+        // No mutant of the move aside fails this leg: it is how any
+        // write here is shared, held here so it stays so of one kept.
+        assert_eq!(
+            fs::read_to_string(scratch_of(&skiff, "notes/a.md")).ok(),
+            Some("notes/a.md, written on kestrel\n".to_owned()),
+            "a file moved back to its place is shared again, as a new write"
+        );
+    }
+
+    // A session of the quest that lives on the other machine may
+    // delete the quest's files, and its machine's word is taken as
+    // before. Only this quest's sessions count, and neither a carry's
+    // handover, spent once it landed, nor a machine the other end
+    // made, which holds what that end gave it, keeps anything.
+    #[test]
+    fn a_deletion_where_a_session_of_the_quest_lives_takes_the_file_away() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let handed = format!("{HANDOVER}/skiff/note.md");
+        skiff.write("attachments/map.md", "kept\n");
+        for name in ["a.md", "b.md", "c.md"] {
+            put_in_scratch(&skiff, &format!("notes/{name}"), "notes\n");
+        }
+        put_in_scratch(&skiff, &handed, "handed\n");
+        share(&skiff, QUEST);
+        for folder in ["notes", HANDOVER] {
+            skiff.places.name_scratch(QUEST, folder).expect("named");
+        }
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        far.living_there(the_quest());
+        talk(&mut near, &mut far);
+        assert!(
+            scratch_of(&kestrel, "notes/c.md").exists() && scratch_of(&kestrel, &handed).exists(),
+            "the notes and the handover cross"
+        );
+
+        let before = crate::lines::said().len();
+        fs::remove_file(skiff.places.quests.join(QUEST).join("attachments/map.md"))
+            .expect("removed");
+        fs::remove_file(scratch_of(&skiff, "notes/a.md")).expect("removed");
+        talk(&mut near, &mut far);
+        // By hand: with every file that goes kept, whatever sessions
+        // live there, this leg fails.
+        assert_eq!(
+            (
+                kestrel.read("attachments/map.md"),
+                scratch_of(&kestrel, "notes/a.md").exists(),
+                kept_lots(&kestrel),
+            ),
+            (None, false, Vec::new()),
+            "what a living session of the quest deleted goes, and is kept nowhere"
+        );
+        assert_eq!(
+            deletions_said(before),
+            [deleted_at_skiffs_word(
+                "2 files",
+                r#""record/attachments", "scratch/notes""#
+            )],
+            "and the line says none kept"
+        );
+
+        // By hand: with a session of any quest counted as one of this
+        // quest, this leg fails.
+        far.living_there(BTreeSet::from(["QEST-20261013-OTHER1".to_owned()]));
+        let before = crate::lines::said().len();
+        fs::remove_file(scratch_of(&skiff, "notes/b.md")).expect("removed");
+        fs::remove_file(scratch_of(&skiff, &handed)).expect("removed");
+        talk(&mut near, &mut far);
+        let lots = kept_lots(&kestrel);
+        assert_eq!(lots.len(), 1, "something is kept now: {lots:?}");
+        assert_eq!(
+            (
+                scratch_of(&kestrel, "notes/b.md").exists(),
+                fs::read_to_string(lots[0].join("scratch/notes/b.md")).ok(),
+            ),
+            (false, Some("notes\n".to_owned())),
+            "once only sessions of other quests live there, what goes is kept"
+        );
+        // By hand: with a handover's file kept as any is, this fails.
+        assert_eq!(
+            (
+                scratch_of(&kestrel, &handed).exists(),
+                kept_in(&lots, &format!("scratch/{handed}")),
+            ),
+            (false, false),
+            "a carry's handover goes as before, kept nowhere"
+        );
+        let under = format!(r#""scratch/{HANDOVER}", "scratch/notes""#);
+        assert_eq!(
+            deletions_said(before),
+            [deleted_at_skiffs_word("2 files", &under)
+                + &kept_as_skiff_holds_none("1 is", &lots[0])],
+            "and the line counts the one kept apart from the two that went"
+        );
+
+        // By hand: with a machine the other end made keeping what
+        // goes, this leg fails.
+        far.made = Made::ByTheOther;
+        fs::remove_file(scratch_of(&skiff, "notes/c.md")).expect("removed");
+        talk(&mut near, &mut far);
+        assert_eq!(
+            (
+                scratch_of(&kestrel, "notes/c.md").exists(),
+                kept_in(&kept_lots(&kestrel), "scratch/notes/c.md"),
+            ),
+            (false, false),
+            "a machine the other end made keeps nothing that goes at its word"
+        );
+    }
+
+    // A file cut to nothing loses what a deleted one does, so it is
+    // kept, counted and said as one. One told as a single byte is a
+    // change, as any other content is, and nothing of it is kept.
+    #[test]
+    fn a_file_cut_to_nothing_is_kept_and_counted_as_one_deleted_is() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        for name in ["map", "chart", "list"] {
+            skiff.write(&format!("attachments/{name}.md"), &format!("a {name}\n"));
+        }
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        let cut = |kept: &str| {
+            format!(
+                "deleted 1 file of {QUEST} here (1 cut to nothing), under \
+                 \"record/attachments\", at the word of skiff, which holds each deleted{kept}"
+            )
+        };
+
+        let before = crate::lines::said().len();
+        skiff.write("attachments/map.md", "");
+        skiff.write("attachments/chart.md", "\n");
+        skiff.write("attachments/new.md", "");
+        talk(&mut near, &mut far);
+        far.look().expect("kestrel looks");
+        let lots = kept_lots(&kestrel);
+        assert_eq!(lots.len(), 1, "what was cut is kept: {lots:?}");
+        // By hand: with only a file deleted kept, this leg fails.
+        assert_eq!(
+            (
+                kestrel.read("attachments/map.md"),
+                fs::read_to_string(lots[0].join("record/attachments/map.md")).ok(),
+            ),
+            (Some(String::new()), Some("a map\n".to_owned())),
+            "the map holds nothing now, as skiff's does, and what it held is kept"
+        );
+        // By hand: with a file told short kept as one told empty is,
+        // this leg fails.
+        assert_eq!(
+            (
+                kestrel.read("attachments/chart.md"),
+                kept_in(&lots, "record/attachments/chart.md"),
+                kestrel.read("attachments/new.md"),
+                kept_in(&lots, "record/attachments/new.md"),
+            ),
+            (Some("\n".to_owned()), false, Some(String::new()), false),
+            "one told as a single byte is a change, and one new here took nothing"
+        );
+        // By hand: with a file cut to nothing left out of the line,
+        // this leg fails.
+        assert_eq!(
+            deletions_said(before),
+            [cut(&kept_as_skiff_holds_none("1 is", &lots[0]))],
+            "the line counts the one cut, apart, and says where it is kept"
+        );
+
+        far.living_there(the_quest());
+        let before = crate::lines::said().len();
+        skiff.write("attachments/list.md", "");
+        talk(&mut near, &mut far);
+        far.look().expect("kestrel looks");
+        assert_eq!(
+            (
+                kestrel.read("attachments/list.md"),
+                kept_in(&kept_lots(&kestrel), "record/attachments/list.md"),
+                deletions_said(before),
+            ),
+            (Some(String::new()), false, vec![cut("")]),
+            "one a living session of the quest cut is said as it went, and not kept"
+        );
+    }
+
+    // Nothing sweeps what is kept, so it is held to a size as more is:
+    // 8,192 files and a gibibyte a quest, the oldest lot going first,
+    // whole, and never the one just kept.
+    #[test]
+    fn what_is_kept_of_a_quest_is_held_to_a_size_the_oldest_going_first() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Shared\n");
+        for name in ["a.md", "b.md", "c.md"] {
+            put_in_scratch(&skiff, &format!("notes/{name}"), "notes\n");
+        }
+        share(&skiff, QUEST);
+        skiff.places.name_scratch(QUEST, "notes").expect("named");
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        let quest = kestrel
+            .places
+            .state
+            .join("before-share/deleted")
+            .join(QUEST);
+        let lot = |stamp: &str| quest.join(stamp).join("scratch/old");
+        let taken_away = |since: usize| -> Vec<String> {
+            let said = crate::lines::said();
+            let of_it = |line: &&String| line.contains("took away the");
+            said[since..].iter().filter(of_it).cloned().collect()
+        };
+
+        // Two lots kept before, of 8,190 files and of one: with one
+        // more file they are the 8,192 a quest's are held to.
+        let (oldest, older) = ("20261201T000000Z", "20261202T000000Z");
+        fs::create_dir_all(lot(oldest)).expect("made");
+        for at in 0..8_190 {
+            fs::write(lot(oldest).join(format!("{at}.md")), "").expect("written");
+        }
+        fs::create_dir_all(lot(older)).expect("made");
+        fs::write(lot(older).join("one.md"), "").expect("written");
+        let before = crate::lines::said().len();
+        fs::remove_file(scratch_of(&skiff, "notes/a.md")).expect("removed");
+        talk(&mut near, &mut far);
+        // By hand: with a quest's held to one file fewer, this fails.
+        assert_eq!(
+            (kept_lots(&kestrel).len(), taken_away(before)),
+            (3, Vec::new()),
+            "within what a quest's are held to, every lot stays"
+        );
+
+        fs::remove_file(scratch_of(&skiff, "notes/b.md")).expect("removed");
+        talk(&mut near, &mut far);
+        let lots = kept_lots(&kestrel);
+        // By hand: with nothing held to a size, this fails; so it
+        // does with every lot but the newest taken away.
+        assert_eq!(
+            (
+                quest.join(oldest).exists(),
+                lot(older).join("one.md").exists(),
+                kept_in(&lots, "scratch/notes/a.md"),
+                kept_in(&lots, "scratch/notes/b.md"),
+            ),
+            (false, true, true, true),
+            "one file past it, the oldest lot goes, whole, and no other"
+        );
+        assert_eq!(
+            taken_away(before),
+            [format!(
+                "took away the 8190 files of {QUEST} kept since {oldest} under {}, the \
+                 oldest, as a quest's are held to 8192 files and 1073741824 bytes",
+                quest.display()
+            )],
+            "and the log says which lot went, and why"
+        );
+
+        // A gibibyte kept before, in a file with nothing written: with
+        // any byte more a quest's are past what they are held to.
+        let sparse = "20261130T000000Z";
+        fs::create_dir_all(lot(sparse)).expect("made");
+        let big = fs::File::create(lot(sparse).join("big.bin")).expect("made");
+        big.set_len(1 << 30).expect("sized");
+        fs::remove_file(scratch_of(&skiff, "notes/c.md")).expect("removed");
+        talk(&mut near, &mut far);
+        // By hand: with a quest's held to a count of files alone, this
+        // fails.
+        assert_eq!(
+            (
+                quest.join(sparse).exists(),
+                lot(older).join("one.md").exists(),
+                kept_in(&kept_lots(&kestrel), "scratch/notes/c.md"),
+            ),
+            (false, true, true),
+            "past a gibibyte the oldest lot goes as well, though the files are few"
+        );
+    }
+
+    // Mycelium's folder may be on another filesystem than a quest's
+    // scratch, as a scratch kept as a subvolume of its own is. A file
+    // is copied there then, so it leaves the quest's folder all the
+    // same; one that can't be kept for any other reason stays where it
+    // is, since taking it away then would lose it.
+    #[test]
+    fn a_file_that_cant_move_aside_is_copied_there_or_stays_where_it_is() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Shared\n");
+        for name in ["a.md", "b.md"] {
+            put_in_scratch(&skiff, &format!("notes/{name}"), "notes\n");
+        }
+        share(&skiff, QUEST);
+        skiff.places.name_scratch(QUEST, "notes").expect("named");
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        let (scratch, state) = (&kestrel.places.scratch, &kestrel.places.state);
+        let crossing = Failing::moving(scratch, state, Errno::XDEV);
+        far.mover = Box::new(crossing.clone());
+        talk(&mut near, &mut far);
+
+        fs::remove_file(scratch_of(&skiff, "notes/a.md")).expect("removed");
+        talk(&mut near, &mut far);
+        let lots = kept_lots(&kestrel);
+        assert_eq!(lots.len(), 1, "it is kept: {lots:?}");
+        // By hand: with a file that can't be moved across filesystems
+        // left where it is, this leg fails.
+        assert_eq!(
+            (
+                crossing.tried(),
+                scratch_of(&kestrel, "notes/a.md").exists(),
+                fs::read_to_string(lots[0].join("scratch/notes/a.md")).ok(),
+            ),
+            (1, false, Some("notes\n".to_owned())),
+            "a move that would cross filesystems copies the file and takes it away here"
+        );
+
+        let refused = Failing::moving(scratch, state, Errno::ACCESS);
+        far.mover = Box::new(refused.clone());
+        let before = crate::lines::said().len();
+        fs::remove_file(scratch_of(&skiff, "notes/b.md")).expect("removed");
+        talk(&mut near, &mut far);
+        // By hand: with a file that can't be kept removed, this fails.
+        assert_eq!(
+            (
+                refused.tried(),
+                fs::read_to_string(scratch_of(&kestrel, "notes/b.md")).ok(),
+                kept_in(&kept_lots(&kestrel), "scratch/notes/b.md"),
+                deletions_said(before),
+            ),
+            (1, Some("notes\n".to_owned()), false, Vec::new()),
+            "one that can't be kept stays where it was, and nothing is said to have gone"
+        );
+
+        // A talk begun anew says the quest whole, so the deletion is
+        // come to again, and is taken once the file can be kept.
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        assert_eq!(
+            (
+                scratch_of(&kestrel, "notes/b.md").exists(),
+                kept_in(&kept_lots(&kestrel), "scratch/notes/b.md"),
+            ),
+            (false, true),
+            "and goes, kept, at a later talk that can keep it"
         );
     }
 

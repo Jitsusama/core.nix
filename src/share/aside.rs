@@ -60,6 +60,17 @@ pub fn aside(
     Ok(beside_itself)
 }
 
+/// Holds what is kept of one quest's files that went at another
+/// machine's word to a size. A stub: nothing is taken away yet.
+pub fn held_to(
+    quest: &Path,
+    newest: &str,
+    (files, bytes): (usize, u64),
+) -> io::Result<Vec<(String, usize)>> {
+    let _ = (quest, newest, files, bytes);
+    Ok(Vec::new())
+}
+
 /// Makes `folder` and each folder above it that is missing, answering those
 /// made below `root`, the deepest last. Where making one fails, those are
 /// taken away again before the error is answered.
@@ -162,6 +173,48 @@ mod tests {
     use crate::share::tree::may_name;
 
     const QUEST: &str = "QEST-20261013-4UHC5Q";
+
+    // What went last is kept whatever its size: a sweep of more than
+    // a quest's are held to would otherwise take away the very files
+    // it just kept.
+    #[test]
+    fn what_is_kept_is_held_to_a_size_but_for_the_lot_just_kept() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let quest = dir.path().join("before-share/deleted").join(QUEST);
+        let put = |stamp: &str, name: &str, text: &str| {
+            let folder = quest.join(stamp).join("scratch/notes");
+            fs::create_dir_all(&folder).expect("made");
+            fs::write(folder.join(name), text).expect("written");
+        };
+        let (old, new) = ("20261201T000000Z", "20261202T000000Z");
+        put(old, "a.md", "a\n");
+        for name in ["b.md", "c.md", "d.md"] {
+            put(new, name, "more\n");
+        }
+
+        let taken = held_to(&quest, new, (2, 4)).expect("held");
+
+        // By hand: with the lot just kept taken away as any other is
+        // while the rest is past the size, this fails.
+        let just_kept = fs::read_dir(quest.join(new).join("scratch/notes"));
+        assert_eq!(
+            (
+                taken,
+                quest.join(old).exists(),
+                just_kept.map(Iterator::count).ok(),
+            ),
+            (vec![(old.to_owned(), 1)], false, Some(3)),
+            "the older lot goes, and the one just kept stays, though it alone is \
+             past both the files and the bytes"
+        );
+        // By hand: with a lot read as holding its folders too, this
+        // fails.
+        assert_eq!(
+            held_to(&quest, new, (3, 15)).expect("held"),
+            Vec::new(),
+            "and nothing goes while what is kept is within both"
+        );
+    }
 
     #[test]
     fn a_copy_that_cant_cross_filesystems_moves_aside_beside_itself() {
