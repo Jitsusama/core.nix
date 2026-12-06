@@ -10390,7 +10390,7 @@ impl<S: Store> End<S> {
     /// how lines fared since its last word.
     fn say_fared(&mut self) {
         if let Some(fared) = &mut self.fared {
-            fared.say();
+            fared.say(now());
         }
     }
 
@@ -36548,9 +36548,16 @@ mod tests {
                         return;
                     };
                     let reply: Reply = match serde_json::from_str(&line) {
-                        Ok(crate::wire::Request::Hypha { quest, document }) => {
+                        // Who asked is held by `hyphae`'s own tests.
+                        Ok(crate::wire::Request::Hypha {
+                            quest, document, ..
+                        }) => {
                             let record = json!({"id": quest});
-                            let _ = heard.send(crate::wire::Request::Hypha { quest, document });
+                            let _ = heard.send(crate::wire::Request::Hypha {
+                                quest,
+                                document,
+                                asked_by: None,
+                            });
                             Ok(Response::Hypha(Box::new(crate::wire::Hypha {
                                 record,
                                 document: None,
@@ -36667,6 +36674,7 @@ mod tests {
             Some(crate::wire::Request::Hypha {
                 quest: given.to_owned(),
                 document: None,
+                asked_by: None,
             }),
             "and skiff's node hears only of the quest tern reaches, though the other was \
              asked first"
@@ -37005,7 +37013,8 @@ mod tests {
             asks.recv().await,
             Some(crate::wire::Request::Hypha {
                 quest: BOTH.to_owned(),
-                document: None
+                document: None,
+                asked_by: None,
             }),
             "skiff's node is asked for it"
         );
@@ -37040,7 +37049,8 @@ mod tests {
             asks.recv().await,
             Some(crate::wire::Request::Hypha {
                 quest: BOTH.to_owned(),
-                document: None
+                document: None,
+                asked_by: None,
             }),
             "and the next its node hears is the quest both were given again"
         );
@@ -37478,6 +37488,7 @@ mod tests {
             Some(crate::wire::Request::Hypha {
                 quest: quest.to_owned(),
                 document: None,
+                asked_by: None,
             })
         };
         assert_eq!(asks.recv().await, asked(REACHED), "skiff's node is asked");
@@ -42128,6 +42139,34 @@ mod tests {
         .is_ok()
     }
 
+    // Council 20261206T140937203-000047 (F3, F7, F19, F26), the
+    // first row of the follow-up by KP0L6A's ruling (a216c0a9): the
+    // node counted a word of a line held back as said when it took
+    // it, so one still on its way as the end sent that line and
+    // marked counted after the mark. Each word says when its end
+    // made it, by the wall clock a mark is written by, for the node
+    // to count it from.
+    #[tokio::test(start_paused = true)]
+    async fn an_ends_word_of_its_lines_says_when_it_was_made() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (_noting, noted) = watch::channel(Noting::Noted);
+        let (hearing, mut heard) = mpsc::unbounded_channel();
+        noting_node(dir.path(), noted, hearing);
+        let kestrel = kestrel_knowing_wren();
+        let before = now();
+        let (_end, _lines, _writing) = kestrel_apart(&kestrel, dir.path(), &[]).await;
+
+        let word = tokio::time::timeout(PATIENCE, heard.recv())
+            .await
+            .expect("the end says a word to its node as it begins")
+            .expect("the node hears on");
+        let made = word["made"].as_i64();
+        assert!(
+            made.is_some_and(|made| (before..=now()).contains(&made)),
+            "its word says when it was made, between {before} and now: {word}"
+        );
+    }
+
     // KP0L6A's ruling (c5937279, 5ec1b36f), 6 December 2026: on a
     // machine another dialled, its end of that link runs apart from
     // its node, which reads nothing that end notes and so told
@@ -42342,6 +42381,12 @@ mod tests {
         let (hearing, mut heard) = mpsc::unbounded_channel();
         marking_node(dir.path(), &kestrel, hearing);
         let (_end, mut lines, mut writing) = kestrel_apart(&kestrel, dir.path(), &[]).await;
+        // The wall clock moves on from when the link began, so a
+        // word that said that time over again would show.
+        let began = now();
+        while now() <= began {
+            tokio::task::yield_now().await;
+        }
         // Wren's session is known here and isn't skiff's: held back.
         let held = line(&kestrel, "KES001", "WREN09", 1);
         let mut said = async |fare: &str| {
@@ -42352,11 +42397,19 @@ mod tests {
                     .expect("the node hears on");
                 let lines = word["lines"].as_array().expect("its lines");
                 if lines.iter().any(|line| line[0] == held && line[1] == fare) {
-                    return mark;
+                    return (word["made"].as_i64(), mark);
                 }
             }
         };
-        said("held").await;
+        // Council 20261206T181326055-000053 (F2, F5, F15): the word
+        // says when it was made, not when its link began, and the
+        // word that the line was held back was made no later than
+        // the mark its end wrote as the line went.
+        let (held_made, _) = said("held").await;
+        assert!(
+            held_made.is_some_and(|made| made > began),
+            "its word was made since the link began at {began}: {held_made:?}"
+        );
         assert!(
             stands_apart_comes_to(&kestrel, false).await,
             "its node took that word, so no mark of its own stands"
@@ -42366,10 +42419,15 @@ mod tests {
         says(&mut writing, &[reached_by("s-new", &["WREN09"])]).await;
         let went = keeps_until(&mut lines, |heard| times(heard, &held) > 0).await;
         assert_eq!(times(&went, &held), 1, "the line goes once: {went:?}");
-        let mark = said("sent").await;
+        let (sent_made, mark) = said("sent").await;
         assert!(
             mark.is_some_and(|at| now() - at < 3_600_000),
             "it stood apart as its node heard the line was sent: {mark:?}"
+        );
+        assert!(
+            held_made <= mark && held_made <= sent_made,
+            "the held word, made at {held_made:?}, is from no later than the mark \
+             {mark:?} or the word that the line was sent, {sent_made:?}"
         );
         assert!(
             stands_apart_comes_to(&kestrel, false).await,
