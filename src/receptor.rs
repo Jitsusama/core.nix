@@ -673,14 +673,15 @@ pub fn judged(
 }
 
 /// The receptors [`judged`] holds, and the sources its bound cut, in
-/// the order it would hold them.
+/// the order it would hold them: none where the folder couldn't be
+/// read, which says nothing of what is written there.
 fn judged_and_cut(
     folder: &Path,
     realm: &str,
     now: Timestamp,
     living: &impl Living,
     serves: &impl Fn(&Source) -> bool,
-) -> (BTreeMap<Source, Record>, Vec<Source>) {
+) -> (BTreeMap<Source, Record>, Option<Vec<Source>>) {
     let Ok(opened) = opened_folder(folder) else {
         return Default::default();
     };
@@ -711,16 +712,62 @@ fn judged_and_cut(
     for source in &cut {
         held.remove(source);
     }
-    (held, cut)
+    (held, Some(cut))
 }
 
 /// How many of the sources a bound cut a line names, so whatever
 /// writes files to the folder can't lengthen it.
 const CUT_NAMED: usize = 3;
 
-/// The line said as the bound first cuts: how many receptors of
-/// sources a table could say are written, the `held` and the `cut`,
-/// how many of them are left out and the first few by name.
+/// How long after a line of what the bound cuts the next is said, so
+/// whatever writes files to the folder adds the log a line an hour at
+/// most.
+const CUT_SAID_EVERY: Duration = Duration::from_secs(60 * 60);
+
+/// What a keeper last said its bound cuts, and when.
+#[derive(Debug, Default)]
+struct Cuts {
+    /// The line last said, until a judging cuts none.
+    line: Option<String>,
+    /// When a line was last said.
+    at: Option<tokio::time::Instant>,
+}
+
+impl Cuts {
+    /// The line to say `now` of the `cut` a judging made beside the
+    /// `held`, where one is due: where it cut any, the line isn't the
+    /// one last said since a judging cut none, and none was said
+    /// within a [`CUT_SAID_EVERY`]. So a cut that stands is said once,
+    /// one that moves or comes again is said as it stands once that
+    /// long is by, and a line kept back is said by the first judging
+    /// after.
+    fn due(
+        &mut self,
+        held: &BTreeMap<Source, Record>,
+        cut: &[Source],
+        now: tokio::time::Instant,
+    ) -> Option<String> {
+        if cut.is_empty() {
+            self.line = None;
+            return None;
+        }
+        let line = cut_said(held, cut);
+        let rested = (self.at).is_none_or(|at| now.duration_since(at) >= CUT_SAID_EVERY);
+        if !rested || self.line.as_ref() == Some(&line) {
+            return None;
+        }
+        self.at = Some(now);
+        self.line = Some(line.clone());
+        Some(line)
+    }
+}
+
+/// The line said of what the bound cuts: how many receptors of
+/// `changes` and of sources a table could say are written, the `held`
+/// and the `cut`, how many of them are left out and the first few by
+/// name. Those a node serves are held first and are never more than
+/// it holds, so once its table is read each one cut is of a source
+/// the table doesn't say, which held would have a line of its own.
 fn cut_said(held: &BTreeMap<Source, Record>, cut: &[Source]) -> String {
     let said = (held.keys())
         .filter(|source| matches!(source, Source::Said(_)))
@@ -730,12 +777,17 @@ fn cut_said(held: &BTreeMap<Source, Record>, cut: &[Source]) -> String {
         0 => String::new(),
         more => format!(" and {more} more"),
     };
+    let left = if cut.len() == 1 {
+        "is left out with no line of its own"
+    } else {
+        "are left out with no line of their own"
+    };
     format!(
-        "mycelium: {} receptors of sources a table could say are written here, more than \
-         the {MOST_SAID} a node holds, so {} {} in no record, cell or network: {}{more}",
+        "mycelium: {} receptors of changes and of sources a table could say are written \
+         here, more than the {MOST_SAID} a node holds, so {} the table doesn't say {left}: \
+         {}{more}",
         said + cut.len(),
         cut.len(),
-        if cut.len() == 1 { "is" } else { "are" },
         named.join(", "),
     )
 }
@@ -791,12 +843,17 @@ const SETTLED_AFTER: Duration = Duration::from_millis(20);
 /// others ([`judged`]), asked anew at each judging, and they are judged
 /// at once each time `anew` is told, as the node is as it reads its
 /// table, so one it comes to serve then is held from then. Files the
-/// bound cuts are said in one line of the log as it first cuts, and
-/// again only once a judging has cut none: a file past the bound is
-/// in no record, so its reader would else make its rounds unseen, and
-/// a line each judging would let whatever writes files fill the log.
-/// The line names those cut as that judging found them, which the
-/// table's reading and each file's coming and going may move.
+/// bound cuts are said in one line of the log: a file past the bound
+/// is in no record and has no line of its own, so its reader would
+/// else make its rounds unseen. None is said until `anew` is first
+/// told, since until its table is read a node serves no source it
+/// says, and would name those it goes on to hold. The line is said
+/// again where it has changed or a judging has cut none since, and
+/// never within a [`CUT_SAID_EVERY`] of the last, so whatever writes
+/// files can't fill the log ([`Cuts::due`]). A judging that couldn't
+/// read the folder says nothing of what is cut and unsays nothing.
+/// The line names those cut as that judging found them, which each
+/// file's coming and going may move.
 pub async fn keep(
     folder: PathBuf,
     realm: String,
@@ -830,7 +887,7 @@ pub async fn keep(
     // run beside the table's reading.
     let first = tokio::time::Instant::now() + JUDGED_EVERY;
     let mut rounds = tokio::time::interval_at(first, JUDGED_EVERY);
-    let mut cutting = false;
+    let (mut cuts, mut table_read) = (Cuts::default(), false);
     loop {
         let (reading, of, serves) = (folder.clone(), realm.clone(), Arc::clone(&serves));
         let read = tokio::task::spawn_blocking(move || {
@@ -839,19 +896,23 @@ pub async fn keep(
         // A judging that panicked leaves the receptors as last judged,
         // to be judged again next round.
         if let Ok((now, cut)) = read.await {
-            if !cut.is_empty() && !cutting {
-                said!("{}", cut_said(&now, &cut));
+            let cut = cut.filter(|_| table_read);
+            let due = cut.and_then(|cut| cuts.due(&now, &cut, tokio::time::Instant::now()));
+            if let Some(line) = due {
+                said!("{line}");
             }
-            cutting = !cut.is_empty();
             let mut held = held.lock().unwrap_or_else(PoisonError::into_inner);
             if *held != now {
                 *held = now;
                 tell();
             }
         }
+        // The telling is taken ahead of a file's change, so the judging
+        // a table's reading asks for is known for one made after it.
         tokio::select! {
+            biased;
+            () = anew.notified() => table_read = true,
             _ = rounds.tick() => {}
-            () = anew.notified() => {}
             Some(()) = changed.recv() => {
                 tokio::time::sleep(SETTLED_AFTER).await;
                 while changed.try_recv().is_ok() {}

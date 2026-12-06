@@ -11425,11 +11425,16 @@ doesn't serve is held only in the room those it serves leave, and
 said left out only while it is held, so one past the 17 is in no
 record and, once so judged, no line of its own: one the judging the
 table's reading asks for is about to drop may be said first. That
-files are past the 17 is said in one line of the log as the node
-first leaves one out, and again only once it has left none out: how
-many such receptors are written, how many of them it leaves out, and
-three of those by name as it then judged them. So what writes files
-there lengthens neither the line nor the log. Such a
+files are past the 17 is said in one line of the log once the node
+has read its table, before which it may yet come to serve one it
+would leave out: how many such receptors are written, how many of
+them it leaves out, and three of those by name as it then judged
+them. Those it serves are held first, so each one left out is of a
+source its table doesn't say. The line is said again where it has
+changed, or the node has left none out since, and never within an
+hour of the last, so what writes files there lengthens the line not
+at all and the log by a line an hour at most. A judging that couldn't
+read the folder says nothing of this and unsays nothing. Such a
 receptor reads for what cells want and counts nothing for its person:
 the table of which sources speak may name none of them, so it never
 signals, and it feeds no cell an item.
