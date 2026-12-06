@@ -32,9 +32,13 @@
 //! at its bound the way out asks no more, as the next run waits on
 //! it: the names stay kept, and the next run's push, or the next
 //! ride's beginning, reads what is up and takes them away.
-//! A ref left up for the next run stays up while the train waits
-//! with no run, as where its net is held, though the right of way
-//! lapses meanwhile: the age its name gives is all that bounds it.
+//! A ref left up for the next run comes down where the train waits
+//! with no run: as its net is held, where a turn takes no rider, as
+//! while each waits on GitHub, and while a fall can't be kept. Every
+//! other train reads the ref as a run and yields to it, so a train
+//! that only waits says none, whatever right of way it holds, and
+//! says its run again at its next cut. That reverses what held
+//! while nothing read a ref, when one stayed up through a hold.
 //!
 //! Each name is kept in `runs-up` in the train's folder before it is
 //! pushed. A train that was killed leaves its ref up, and the next
@@ -72,9 +76,21 @@
 //! instead, which reads the same ref and lands the change once it
 //! is gone, so nobody has to watch a ref and ask again. Where it
 //! can't board, as on no branch or with a manager that gave no
-//! answer, it is told the step that ends its wait and still
+//! answer, it is told each step that ends its wait and still
 //! doesn't merge alone. A listing that fails holds it too, and
-//! boards it on no train, as that says nothing of a run. A ref up
+//! boards it on no train, as that says nothing of a run.
+//!
+//! A change that boarded is told to push nothing, and may wait
+//! hours of the other train's run aboard. So a train that yields
+//! keeps which ref it yields to, in `yields-to` beside `runs-up`,
+//! and a rider asked of again is told that ref, its age and how it
+//! lets go while its name still says a run. The file goes as the
+//! train cuts or its riders fall. Before the first cut after a
+//! yield the train also asks of each rider again what `ready`
+//! asked before it boarded, a critical finding nobody decided, and
+//! one held falls, told why: asked again once the ref was gone, as
+//! before a held change boarded, it had gone through all of
+//! `ready`, and off the train it does. A ref up
 //! proves nothing of who put it there, nor that a train goes: a
 //! train that was killed, or whose state folder was lost, leaves
 //! one nothing takes back. So a reader holds a ref only to the age
@@ -253,12 +269,90 @@ fn unread(why: &str) -> String {
     format!("whether another checkout's train runs couldn't be read from the remote: {why}")
 }
 
+/// How `other`, a run another train says, lets go, as said at `now`
+/// to whoever waits on it. A ref up proves no run and no train, so
+/// the wait is given its end, and what ends it sooner: the name
+/// says a run only to its age, and a train that still runs replaces
+/// it. The push that takes it away is said last and behind what
+/// tells that its train is gone, as whoever is held acts on these
+/// words, a session among them, and against a running train's ref
+/// that push opens main beside its run. Every ref that holds was
+/// put there by a train, so who put it there tells nothing.
+fn lets_go((began, other): (u64, &str), now: u64) -> String {
+    let until = began.saturating_add(LONGEST_RUN);
+    let left = until.saturating_sub(now).div_ceil(60);
+    format!(
+        "that name says so for at most {left} more minutes, and a train still running puts \
+         up a younger one in its place. Only whoever knows that train was killed, or lost \
+         its state folder, removes the ref sooner: a merge-net ready asked in that train's \
+         checkout takes it back where its unit no longer goes, and where its unit reads \
+         stopped and no such checkout is left, `git push origin :{other}` takes it away"
+    )
+}
+
 /// Why the train under `root` cuts nothing beside `other`, the run
 /// another train says at `now`, its own refs taken back
 /// through `git`: a ref of its own left up would say a run that
 /// isn't cut, and hold that train in turn.
 fn yields(root: &Path, git: Git, other: (u64, &str), now: u64) -> String {
-    let said = says(other, now);
+    let said = keeps_yield(root, other.1, waited_on(other, now));
+    and_what_stays(root, git, said)
+}
+
+/// What is said at `now` of `other`, a run another train says, to
+/// whoever waits on it: what its ref says, and how it lets go.
+fn waited_on(other: (u64, &str), now: u64) -> String {
+    format!("{}: {}", says(other, now), lets_go(other, now))
+}
+
+/// Where the train under `root` keeps which run it yields to, beside
+/// the names it put up: that ref's name.
+fn yields_file(root: &Path) -> PathBuf {
+    super::folder(root).join("yields-to")
+}
+
+/// Keep for the riders of the train under `root` that it yields to
+/// the run the ref `other` says, and give `said` with what couldn't
+/// be kept. A rider is told to push nothing and asks `ready` again
+/// while its train waits: from this file it is told what the train
+/// waits on, which the train's log alone said.
+fn keeps_yield(root: &Path, other: &str, said: String) -> String {
+    match crate::whole::write(&yields_file(root), other) {
+        Ok(()) => said,
+        Err(why) => format!("{said}; and its riders aren't told so, which couldn't be kept: {why}"),
+    }
+}
+
+/// Whether the train under `root` keeps that it yielded to another's
+/// run, as it does until its next cut.
+pub(super) fn yielded(root: &Path) -> bool {
+    fs::metadata(yields_file(root)).is_ok_and(|kept| kept.is_file())
+}
+
+/// Forget which run the train under `root` yielded to, as it cuts
+/// or its riders fall: it waits on that run no more.
+pub(super) fn yields_no_more(root: &Path) {
+    let _ = fs::remove_file(yields_file(root));
+}
+
+/// What a rider of the train under `root` is told at `now` of the
+/// run its train yields to: the ref, its age and how it lets go.
+/// Nothing where it yields to none, and nothing once the name kept
+/// says no run, as a file a killed train left does after a while.
+pub(super) fn waits_on(root: &Path, now: u64) -> Option<String> {
+    // No file is no yield kept. One that can't be read tells a rider
+    // nothing here, where the words are its `ready`'s answer and not
+    // an error's: the train's log says each yield.
+    let kept = fs::read_to_string(yields_file(root)).ok()?;
+    let up = [kept.trim().to_owned()];
+    let other = others(&up, &[], now).into_iter().next()?;
+    Some(waited_on(other, now))
+}
+
+/// `said`, and beside it what taking back the refs of the train
+/// under `root` through `git` left up: a ref of its own left there
+/// says a run that isn't cut, to every other train.
+fn and_what_stays(root: &Path, git: Git, said: String) -> String {
     match take_back(root, git) {
         Some(left) => format!("{said}; and {left}"),
         None => said,
@@ -301,23 +395,24 @@ fn held_alone(
     let own = kept(root).unwrap_or_default();
     left_up(root, now, git, (&said, &own), goes, tell);
     let other = others(&said, &own, now).into_iter().max()?;
-    Some(boarded(head, &says(other, now), other.1, board()))
+    let lets_go = lets_go(other, now);
+    Some(boarded(head, &says(other, now), &lets_go, board()))
 }
 
 /// What the change at `head` is told while `said` holds it, a run
-/// another train says in the ref `other`, by how boarding the train
-/// of its own state folder `ended`, none where it was asked on no
-/// branch. It rides that train, which reads the same ref and cuts
-/// nothing while it is up, or it is told what kept it off and the
+/// another train says in a ref that lets go as `lets_go` says, by
+/// how boarding the train of its own state folder `ended`, none
+/// where it was asked on no branch. It rides that train, which reads the same ref and cuts
+/// nothing while it is up, or it is told what kept it off and each
 /// step that ends its wait: it never merges alone beside the run.
 /// Each way it is told how the ref lets go, which is what it or
 /// its train waits on.
-fn boarded(head: &str, said: &str, other: &str, ended: Option<Offered>) -> String {
-    let lets_go = format!(
-        "It says a run only until its name is {} hours old, and where no train put it \
-         there `git push origin :{other}` takes it away",
-        LONGEST_RUN / 3600
-    );
+fn boarded(head: &str, said: &str, lets_go: &str, ended: Option<Offered>) -> String {
+    let lets_go = format!("The ref lets go by itself: {lets_go}");
+    // The step that ends each wait, whatever kept the change off its
+    // train: the one a fenced shell, a tree on no branch or a full
+    // folder can take.
+    let once_gone = "ask merge-net ready again once that ref is gone";
     match ended {
         Some(Offered::Rides(rides)) => format!(
             "{said}, so {head} rides this checkout's train rather than merge alone and \
@@ -327,25 +422,25 @@ fn boarded(head: &str, said: &str, other: &str, ended: Option<Offered>) -> Strin
         Some(Offered::Unheard(unheard)) => format!(
             "{said}, and {}, so no train here could be asked of or started ({unheard}): \
              {head} neither merges alone, which would move main beside that run, nor \
-             boards; {}. {lets_go}",
+             boards. Either ends its wait: {}, which boards it, or {once_gone}. {lets_go}",
             unheard.of_the_manager(),
             unheard.step()
         ),
         Some(Offered::Unwritten(unwritten)) => format!(
             "{said}, and a place on this checkout's train couldn't be written \
              ({unwritten}): {head} neither merges alone, which would move main beside \
-             that run, nor boards; ask merge-net ready again once that folder can be \
-             written. {lets_go}"
+             that run, nor boards. Either ends its wait: ask merge-net ready again once \
+             that folder can be written, which boards it, or {once_gone}. {lets_go}"
         ),
         Some(Offered::Off) => format!(
             "{said}, so {head} doesn't merge alone and move main beside it, and this \
-             checkout's train can't take it: ask merge-net ready again once that ref is \
-             gone. {lets_go}"
+             checkout's train can't take it: {once_gone}. {lets_go}"
         ),
         None => format!(
             "{said}, so {head} doesn't merge alone and move main beside it. It would \
-             board this checkout's train, but this was asked on no branch: ask merge-net \
-             ready from a checkout on its pull request's branch. {lets_go}"
+             board this checkout's train, but this was asked on no branch. Either ends \
+             its wait: ask merge-net ready from a checkout on its pull request's branch, \
+             which boards it, or {once_gone}. {lets_go}"
         ),
     }
 }
@@ -456,8 +551,9 @@ pub(super) enum Said {
 ///
 /// # Errors
 ///
-/// Why the train couldn't say so, for its log: its ref isn't up,
-/// and nothing tells whether another train runs.
+/// Why the train couldn't say so, for its log: nothing tells
+/// whether another train runs, and its ref isn't up, or the reason
+/// names the ref that couldn't be taken back.
 pub(super) fn say(root: &Path, git: Git, base: &str, now: u64) -> Result<Said, String> {
     let read = || up(git).map_err(|why| unread(&why));
     let said = read()?;
@@ -466,8 +562,9 @@ pub(super) fn say(root: &Path, git: Git, base: &str, now: u64) -> Result<Said, S
     }
     let name = put_up(root, git, base, now)?;
     // A listing that fails after the push leaves a ref that says a
-    // run nothing cuts, so it comes back down.
-    let said = read().inspect_err(|_| drop(take_back(root, git)))?;
+    // run nothing cuts, so it comes back down: over a link that just
+    // dropped the listing that push likely fails too, and is said.
+    let said = read().map_err(|why| and_what_stays(root, git, why))?;
     let ours = (now, name.as_str());
     let lesser = others(&said, &kept(root)?, now)
         .into_iter()
