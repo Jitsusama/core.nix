@@ -996,10 +996,14 @@ impl<'a> Unsaid<'a> {
 /// again, until that has lasted as long as candidates may go untaken
 /// (`UNTAKEN_FOR`): a remote that refuses the ref for good would
 /// otherwise keep its riders aboard for good, each told to push
-/// nothing. Then the riders the turn could cut fall with the reason,
-/// which tells each asker, and the right of way is given back, as
-/// after any run that ends with nothing landed. The wait is counted
-/// afresh after that, and after each cut.
+/// nothing. Then every rider the turn knew falls with the reason,
+/// those a search left out of this cut too, which tells each asker.
+/// The right of way is given back and `splitting` starts afresh, as
+/// after any run that ends with every rider fallen for a cause not
+/// its own. The wait is counted afresh after that, and after each
+/// cut. It is the time since the first failure, as the wait for a
+/// builder is (`Splitting::untaken`): a hold between two tries
+/// counts toward it.
 fn cut_for_a_run(
     root: &Path,
     git: &dyn Fn(&[&str]) -> Result<String, String>,
@@ -1007,10 +1011,8 @@ fn cut_for_a_run(
     unsaid: &mut Unsaid,
     splitting: &mut Splitting,
 ) -> Result<Option<(String, Cut)>, String> {
-    // A stand-in for the red: the ref is named by the machine's
-    // clock, and the search stands as it was after the fall.
-    let _ = splitting;
-    let why = match cut_on_main(root, git, &turn.takes, crate::state::now())? {
+    let now = (unsaid.now)();
+    let why = match cut_on_main(root, git, &turn.takes, now)? {
         OnMain::Cut(base, done) => {
             unsaid.since = None;
             if done.merged.is_empty() {
@@ -1021,7 +1023,6 @@ fn cut_for_a_run(
         }
         OnMain::Unsaid(why) => why,
     };
-    let now = (unsaid.now)();
     if now.saturating_sub(*unsaid.since.get_or_insert(now)) < UNTAKEN_FOR {
         say!(
             "merge-net: the train cuts nothing, as it couldn't say on the remote that it \
@@ -1039,8 +1040,11 @@ fn cut_for_a_run(
     for rider in &turn.known {
         let _ = fall(root, &rider.head, &why, Fell::of(&turn.known));
     }
-    way(root, &Ended::Otherwise);
+    // The ref a miss left up is taken back through the same git: a
+    // remote that still refuses keeps it, said with its command.
+    way_by(root, &Ended::Otherwise, git);
     unsaid.since = None;
+    *splitting = Splitting::default();
     Ok(None)
 }
 
