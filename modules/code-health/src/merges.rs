@@ -160,7 +160,8 @@ pub fn shared_files(merged: &[Merged]) -> Option<(f64, Vec<Named>)> {
         .map(|(file, times)| Named {
             entry: format!("{file}: {times} of {} changes", merged.len()),
             own: None,
-            files: vec![(*file).to_owned()],
+            // REDMUT: a shared file is placed by nothing
+            files: Vec::new(),
         })
         .collect();
     let count = u32::try_from(shared.len()).unwrap_or(u32::MAX);
