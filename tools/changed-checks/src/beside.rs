@@ -108,9 +108,7 @@ pub fn begun<'scope>(
             noted: RefCell::new(None),
         };
     }
-    // A stand-in for the red: the two share what a person's machine
-    // takes, whatever the builder has room for.
-    let at_once = checks::at_once_here(false);
+    let at_once = checks::at_once_here(true);
     eprintln!(
         "changed-checks: evaluates the base beside the tree's other checks, the two sharing \
          the {at_once} chunks at once one evaluation takes here"

@@ -74,9 +74,7 @@ pub fn seed(root: &str, commit: &str, system: &str) {
 /// git says the same tree of both. Where git can't say, they don't.
 pub fn one_tree(root: &str, commit: &str, other: &str) -> bool {
     let same = |one: Result<String, String>, other: Result<String, String>| {
-        // A stand-in for the red: two trees git can't say are taken
-        // for one.
-        one.ok() == other.ok()
+        one.is_ok_and(|one| other.is_ok_and(|other| one == other))
     };
     commit == other || same(tree_of(root, commit), tree_of(root, other))
 }
