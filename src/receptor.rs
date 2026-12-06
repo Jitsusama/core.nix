@@ -674,7 +674,10 @@ pub fn judged(
 
 /// The receptors [`judged`] holds, and the sources its bound cut, in
 /// the order it would hold them: none where the folder couldn't be
-/// read, which says nothing of what is written there.
+/// opened or listed whole, which says nothing of what is written
+/// there. A file that can't be read is no receptor, whatever kept it
+/// from being read, so a judging that read some files and not others
+/// cuts as though the others weren't written.
 fn judged_and_cut(
     folder: &Path,
     realm: &str,
@@ -682,14 +685,16 @@ fn judged_and_cut(
     living: &impl Living,
     serves: &impl Fn(&Source) -> bool,
 ) -> (BTreeMap<Source, Record>, Option<Vec<Source>>) {
+    let unread = || (BTreeMap::new(), None);
     let Ok(opened) = opened_folder(folder) else {
-        return Default::default();
+        return unread();
     };
-    let Ok(files) = rustix::fs::Dir::read_from(&opened) else {
-        return Default::default();
+    let listed = rustix::fs::Dir::read_from(&opened).and_then(Iterator::collect);
+    let Ok::<Vec<_>, _>(files) = listed else {
+        return unread();
     };
     let mut held: BTreeMap<Source, Record> = files
-        .flatten()
+        .iter()
         .filter_map(|entry| entry.file_name().to_str().ok().map(str::to_owned))
         .filter(|name| {
             // A JSON file not being staged under a dot-name; each read
@@ -720,8 +725,8 @@ fn judged_and_cut(
 const CUT_NAMED: usize = 3;
 
 /// How long after a line of what the bound cuts the next is said, so
-/// whatever writes files to the folder adds the log a line an hour at
-/// most.
+/// whatever writes files to the folder adds the log this line once
+/// an hour at most.
 const CUT_SAID_EVERY: Duration = Duration::from_secs(60 * 60);
 
 /// What a keeper last said its bound cuts, and when.
@@ -845,24 +850,30 @@ const SETTLED_AFTER: Duration = Duration::from_millis(20);
 /// table, so one it comes to serve then is held from then. Files the
 /// bound cuts are said in one line of the log: a file past the bound
 /// is in no record and has no line of its own, so its reader would
-/// else make its rounds unseen. None is said until `anew` is first
-/// told, since until its table is read a node serves no source it
-/// says, and would name those it goes on to hold. The line is said
-/// again where it has changed or a judging has cut none since, and
-/// never within a [`CUT_SAID_EVERY`] of the last, so whatever writes
-/// files can't fill the log ([`Cuts::due`]). A judging that couldn't
-/// read the folder says nothing of what is cut and unsays nothing.
-/// The line names those cut as that judging found them, which each
-/// file's coming and going may move.
+/// else make its rounds unseen. None is said while `table_read` says
+/// the node's table isn't, since until then a node serves no source
+/// it says, and would name those it goes on to hold. It is asked
+/// before and after each judging, and a judging the table was read
+/// during is made again, so each is made wholly before the reading
+/// or wholly after: the one that first holds what the table says is
+/// the one that says what it cuts. The line is said again where it
+/// has changed or a judging has cut none since, and never within a
+/// [`CUT_SAID_EVERY`] of the last, so whatever writes files adds the
+/// log this line no oftener ([`Cuts::due`]). A judging that couldn't
+/// open the folder or list it whole says nothing of what is cut and
+/// unsays nothing. The line names those cut as that judging found
+/// them, which each file's coming and going may move, and what comes
+/// and goes between two lines is said by neither.
 pub async fn keep(
     folder: PathBuf,
     realm: String,
     held: Held,
     serves: impl Fn(&Source) -> bool + Send + Sync + 'static,
+    table_read: impl Fn() -> bool + Send + Sync + 'static,
     anew: Arc<Notify>,
     tell: impl Fn() + Send + 'static,
 ) {
-    let serves = Arc::new(serves);
+    let (serves, table_read) = (Arc::new(serves), Arc::new(table_read));
     let making = folder.clone();
     let made = tokio::task::spawn_blocking(move || owned(&making).map(drop))
         .await
@@ -887,16 +898,22 @@ pub async fn keep(
     // run beside the table's reading.
     let first = tokio::time::Instant::now() + JUDGED_EVERY;
     let mut rounds = tokio::time::interval_at(first, JUDGED_EVERY);
-    let (mut cuts, mut table_read) = (Cuts::default(), false);
+    let mut cuts = Cuts::default();
     loop {
         let (reading, of, serves) = (folder.clone(), realm.clone(), Arc::clone(&serves));
+        let asked = Arc::clone(&table_read);
         let read = tokio::task::spawn_blocking(move || {
-            judged_and_cut(&reading, &of, Timestamp::now(), &Here, &*serves)
+            let before = asked();
+            let judged = judged_and_cut(&reading, &of, Timestamp::now(), &Here, &*serves);
+            (judged, before, asked())
         });
         // A judging that panicked leaves the receptors as last judged,
         // to be judged again next round.
-        if let Ok((now, cut)) = read.await {
-            let cut = cut.filter(|_| table_read);
+        if let Ok(((now, cut), before, after)) = read.await {
+            if before != after {
+                continue;
+            }
+            let cut = cut.filter(|_| after);
             let due = cut.and_then(|cut| cuts.due(&now, &cut, tokio::time::Instant::now()));
             if let Some(line) = due {
                 said!("{line}");
@@ -907,12 +924,9 @@ pub async fn keep(
                 tell();
             }
         }
-        // The telling is taken ahead of a file's change, so the judging
-        // a table's reading asks for is known for one made after it.
         tokio::select! {
-            biased;
-            () = anew.notified() => table_read = true,
             _ = rounds.tick() => {}
+            () = anew.notified() => {}
             Some(()) = changed.recv() => {
                 tokio::time::sleep(SETTLED_AFTER).await;
                 while changed.try_recv().is_ok() {}
@@ -1246,6 +1260,10 @@ mod tests {
             "work".to_owned(),
             Arc::clone(&held),
             move |source| serving.is_read() && named.contains(&source.name()),
+            {
+                let table = table.clone();
+                move || table.is_read()
+            },
             Arc::clone(&table.anew),
             move || {
                 // Nothing hears this once the case is over.

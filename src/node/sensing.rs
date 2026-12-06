@@ -591,6 +591,12 @@ impl Sensing {
         self.serves_more.notify_one();
     }
 
+    /// Whether the table read as the node started has been taken
+    /// ([`Self::opened`]), whatever it said.
+    pub(super) fn table_read(&self) -> bool {
+        self.tray.is_opened()
+    }
+
     /// What is told as the node comes to serve more receptors, its
     /// table read ([`Self::opened`]).
     pub(super) fn serves_more(&self) -> Arc<Notify> {
@@ -3631,12 +3637,13 @@ mod tests {
         let sensing = Arc::new(Sensing::at(None));
         let kept = receptor::Held::default();
         let (tells, mut told) = tokio::sync::mpsc::unbounded_channel();
-        let (serving, reading) = (Arc::clone(&sensing), Arc::clone(&sensing));
+        let (serving, asked, reading) = (sensing.clone(), sensing.clone(), sensing.clone());
         let keeping = tokio::spawn(receptor::keep(
             folder,
             "work".to_owned(),
             Arc::clone(&kept),
             move |source| serving.keeps(source),
+            move || asked.table_read(),
             sensing.serves_more(),
             move || {
                 reading.opened(&open);
@@ -3644,10 +3651,7 @@ mod tests {
                 let _ = tells.send(());
             },
         ));
-        for judging in [
-            "its first judging",
-            "the judging its table's reading asked for",
-        ] {
+        for judging in ["its first judging", "the one its table's reading asked for"] {
             let heard = tokio::time::timeout(Duration::from_secs(5), told.recv()).await;
             assert_eq!(
                 heard,

@@ -11669,9 +11669,14 @@ them. Those it serves are held first, so each one left out is of a
 source its table doesn't say. The line is said again where it has
 changed, or the node has left none out since, and never within an
 hour of the last, so what writes files there lengthens the line not
-at all and the log by a line an hour at most. A judging that couldn't
-read the folder says nothing of this and unsays nothing. Such a
-receptor reads for what cells want and counts nothing for its person:
+at all and adds it to the log once an hour at most. What comes and
+goes between two lines is said by neither, and the line a source
+held and left out has is not paced so. A judging that couldn't open
+the folder or list it whole says nothing of this and unsays nothing;
+a file that can't be read is no receptor, whatever kept it from
+being read. To have one that is left out read, its source is said in
+the table, or files of sources the table doesn't say are taken away.
+Such a receptor reads for what cells want and counts nothing for its person:
 the table of which sources speak may name none of them, so it never
 signals, and it feeds no cell an item.
 
