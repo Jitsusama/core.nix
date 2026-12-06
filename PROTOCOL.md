@@ -8850,11 +8850,13 @@ nothing: cores a machine's own standing work keeps busy never come
 free, and nothing here waits or asks again, so an asker bounds its own
 wait. Whatever started the command reads it as any other 75: a run
 around it asks its own command again of the next machine, and a
-holder parks it. A machine that misses for anything besides, one out
-of reach, one whose room is unheard or says no runs in hand, one whose
-cores taken can't be counted, as while a run there said none, and one
-that work may use fewer cores of in all than asked make no such
-refusal, however many there are. Only a refusal that opens with the
+holder parks it. A room heard lately that says its runs in hand but
+can't count the cores they take, as while a run there said none,
+counts as one that lacks them free: what takes its cores is runs that
+end. A machine that misses for anything besides, one out of reach,
+one whose room is unheard or says no runs in hand, and one that work
+may use fewer cores of in all than asked make no such refusal,
+however many there are. Only a refusal that opens with the
 words is read by them: a node from before them never says them, and a
 machine that refuses a run handed to it says so as that run's failure,
 which ends 255 whatever its words. A run whose first asking no node
