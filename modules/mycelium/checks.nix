@@ -5538,8 +5538,12 @@ onLinux {
   # name lands on main before the lock-follows lock that reaches it, and no
   # hand touches the lock. At any other lock it's held as named, so a lock
   # that doesn't reach it fails, and one that reaches it and a later one
-  # that drops it fail as for any named act. Each way of straying is shown
-  # to fail first, beside the list against itself, which must pass.
+  # that drops it fail as for any named act. Once a lock brings it, read it
+  # again at that lock, since it may have changed on its way, and move it
+  # up into named only after the merge net's round over that lock has
+  # passed (tools/merge-net/lock-after.txt). Each way of straying is shown
+  # to fail first, beside the list against itself and the next lock's
+  # reach, which must pass.
   # The acts are listed with the realm and action every key line a
   # machine's system writes runs mycelium with, its --from and the machine
   # named dropped for --acts. Every such line, one for each machine linked,
@@ -5629,9 +5633,11 @@ onLinux {
           "frame Ways"
         ];
       };
-      # The coming acts whose absence is let be: those named against the
-      # lock core holds, and none at any other.
-      ahead = if (self.inputs.mycelium.rev or null) == coming.against then coming.acts else [ ];
+      # The coming acts whose absence is let be at the mycelium REV: all of
+      # them at the lock they were named against, and none at any other.
+      aheadAt = rev: if rev == coming.against then coming.acts else [ ];
+      lockedRev = self.inputs.mycelium.rev or null;
+      ahead = aheadAt lockedRev;
       listOf = name: acts: pkgs.writeText name (lib.concatLines acts);
       # Stand-ins the self-tests read, whatever the lists above hold: two
       # names one the start of the other, and one named ahead.
@@ -5646,6 +5652,13 @@ onLinux {
     assert lib.assertMsg (
       lib.intersectLists named coming.acts == [ ]
     ) "an act is both named and coming, so its loss would be let be as a coming act's absence";
+    assert lib.assertMsg (
+      aheadAt coming.against == coming.acts
+    ) "the coming acts weren't let be at the lock they were named against";
+    assert lib.assertMsg (
+      aheadAt "0000000000000000000000000000000000000000" == [ ]
+    ) "the coming acts were let be at a lock they weren't named against";
+    assert lib.assertMsg (aheadAt null == [ ]) "the coming acts were let be at an unrevised lock";
     assert lib.assertMsg (!strays owed) "the lines core owes stray from themselves";
     assert lib.assertMsg (strays (
       [ (lib.head owed) ] ++ widened "restrict,pty," "restrict,pty,port-forwarding," (lib.tail owed)
@@ -5668,9 +5681,10 @@ onLinux {
       ${lib.concatLines keyLines}
       Owed:
       ${lib.concatLines owed}'';
-    # Kept in Nix because the locked mycelium, its key line and the names
-    # it's held to come from this evaluation, and a script of its own would
-    # only be handed them back as words, beside a comparison of two lines.
+    # Kept in Nix because the locked mycelium, its key line, the names it's
+    # held to and the lists its self-tests read all come from this
+    # evaluation, each list one store file Nix writes, and a script of its
+    # own would only be handed them back as paths.
     pkgs.runCommandLocal "mycelium-link-key-reaches-what-core-names" { } ''
       # Each act REACHED holds and NAMED doesn't, and each NAMED holds and
       # REACHED doesn't but for those AHEAD holds, a line each saying
@@ -5690,18 +5704,25 @@ onLinux {
       ahead=${listOf "ahead" ahead}
       held() { strays "$1" "$named" "$ahead"; }
       none=${listOf "none" [ ]}
-      # Fails with WHY unless the command after it says exactly SAID.
+      # Fails with WHY, and what was said beside what was wanted, unless
+      # the command after it says exactly SAID.
       says() {
-        local why=$1 said=$2
+        local why=$1 said=$2 got
         shift 2
-        [ "$("$@")" = "$said" ] || { echo "$why"; exit 1; }
+        got=$("$@")
+        [ "$got" = "$said" ] || {
+          printf '%s\n  said: %s\n  wanted: %s\n' "$why" "$got" "$said"
+          exit 1
+        }
       }
-      [ -z "$(held "$named")" ] \
-        || { echo "the named acts stray from themselves"; exit 1; }
-      [ -n "$(held ${listOf "gained" (named ++ coming.acts ++ [ "frame Shell" ])})" ] \
-        || { echo "an act gained went unseen"; exit 1; }
-      [ -n "$(held ${listOf "lost" (lib.tail named ++ coming.acts)})" ] \
-        || { echo "an act taken away went unseen"; exit 1; }
+      says "the named acts stray from themselves" "" held "$named"
+      # The next lock, reaching every coming act, passes with none let be.
+      says "the lock that reaches the coming acts would fail" "" \
+        strays ${listOf "reached-coming" (named ++ coming.acts)} "$named" "$none"
+      says "an act gained went unseen" "reached, never named: frame Shell" \
+        held ${listOf "gained" (named ++ coming.acts ++ [ "frame Shell" ])}
+      says "an act taken away went unseen" "named, no longer reached: ${lib.head named}" \
+        held ${listOf "lost" (lib.tail named ++ coming.acts)}
       standIn=${listOf "stand-in" standIn}
       soon=${listOf "soon" [ "frame Soon" ]}
       says "a coming act not yet reached, at its lock, was taken for one gone" "" \
@@ -5718,16 +5739,26 @@ onLinux {
         "named, no longer reached: frame Taken" \
         strays ${listOf "taken-lost-pattern" (lib.remove "frame Taken" standIn)} "$standIn" \
         ${listOf "pattern" [ "frame T.ken" ]}
-      [ -n "$(strays "$standIn" "$standIn" "$PWD/nowhere")" ] \
-        || { echo "a list it couldn't read was read as none"; exit 1; }
+      says "a reached list it couldn't read was read as none" \
+        "no list of acts at '$PWD/nowhere'" strays "$PWD/nowhere" "$standIn" "$none"
+      says "a named list it couldn't read was read as none" \
+        "no list of acts at '$PWD/nowhere'" strays "$standIn" "$PWD/nowhere" "$none"
+      says "a coming list it couldn't read was read as none" \
+        "no list of acts at '$PWD/nowhere'" strays "$standIn" "$standIn" "$PWD/nowhere"
       mkdir home
       HOME="$PWD/home" timeout -k 10 60 ${mycelium} ${lib.escapeShellArgs acts} < /dev/null > listed
+      echo "mycelium locked at ${toString lockedRev}; coming named against ${coming.against}"
+      grep -vxFf listed "$ahead" | sed 's/^/coming, not reached at this lock: /' || true
       said=$(held listed)
       [ -z "$said" ] || {
-        echo "a link key reaches other acts than core names; read each, then, on main:"
-        echo "  an act reached, never named: name it in coming, with the lock core holds as against,"
-        echo "  and the lock that reaches it follows; or in named, once core's lock reaches it"
-        echo "  an act named, no longer reached: take it out of named, or out of coming"
+        echo "a link key reaches other acts than core names; read each, then:"
+        echo "  an act reached, never named: name it in coming on main, with main's lock as"
+        echo "  against, and the lock that reaches it follows; or in named, once main's lock"
+        echo "  reaches it"
+        echo "  an act named, no longer reached: take it out of named in the same change as the"
+        echo "  lock, or out of coming"
+        echo "  a coming act no longer reached past its lock: against may be stale, so read it"
+        echo "  again at this lock"
         echo "$said"
         exit 1
       }

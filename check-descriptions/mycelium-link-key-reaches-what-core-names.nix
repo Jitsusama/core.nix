@@ -9,5 +9,6 @@
   mycelium's path, those words with its machine's --from and that machine's key, so a widening
   option or flag, another program, two machines' keys swapped or a line more or less fails as
   well, naming the lines written and owed; the key lines and --acts take their realm and action
-  from one list; each way of straying is shown to fail first
+  from one list; each way of straying is shown to fail first with exactly what it says, beside
+  the next lock, reaching every coming act, passing with none let be
 ''
