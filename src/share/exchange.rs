@@ -23794,14 +23794,14 @@ mod tests {
             .collect()
     }
 
-    // KP0L6A's finding 51a51497, 6 December, read on optimus by K205V7
+    // KP0L6A's finding 51a51497, 6 December, read on home by K205V7
     // (d731c557): home wrote a day's journal, which grows at its top,
     // twice before a room's word that it held the first write came back.
     // Home knew a worker to be only behind by one hash, the copy the
     // worker last said it held while home still held it, so its own
     // earlier copy was asked for as the room's writing and put beside,
-    // and said taken: eleven such copies stood on optimus that day,
-    // none holding an entry the file lacked.
+    // and said taken: eleven such copies stood on home that day, none
+    // holding an entry the file lacked.
     #[test]
     fn a_copy_of_this_ends_a_worker_says_it_holds_late_is_no_writing_of_its_own() {
         const NOTES: &str = "attachments/notes.md";
@@ -23921,6 +23921,123 @@ mod tests {
             "nor is it said taken from tern, or put beside"
         );
         assert!(near.findings().is_empty(), "and no session is told of it");
+
+        // Our council on the fix (F2, F6, F13, F17): the same bytes under
+        // a version tern has changed are a return to them on purpose,
+        // tern's own writing, so they are asked for and put beside.
+        let wrote = BTreeMap::from([(key.clone(), terns("two\none\n", 1))]);
+        let asks = near
+            .hear(Say::Holds {
+                quest: QUEST.to_owned(),
+                files: wrote,
+            })
+            .expect("skiff hears");
+        assert!(
+            asks.iter()
+                .any(|say| matches!(say, Say::Want { file, .. } if *file == key)),
+            "skiff asks for what tern wrote, though the bytes are a copy it sent: {asks:?}"
+        );
+        near.hear(Say::File {
+            quest: QUEST.to_owned(),
+            file: key.clone(),
+            state: terns("two\none\n", 1),
+            body: Some(STANDARD.encode("two\none\n")),
+            mode: None,
+        })
+        .expect("skiff hears");
+        assert_eq!(
+            skiff.read(&theirs_beside(NOTES, "tern")).as_deref(),
+            Some("two\none\n"),
+            "and tern's is kept beside skiff's"
+        );
+    }
+
+    // Our council on the fix, 6 December (F18): this end's own earlier
+    // copy, coming where this end had gone back to the copy the worker
+    // last said it held, was taken over it, as one written on that copy.
+    #[test]
+    fn a_copy_of_this_ends_is_let_be_where_this_end_went_back_to_the_one_last_held() {
+        const NOTES: &str = "attachments/notes.md";
+        let key = format!("record/{NOTES}");
+        let (skiff, tern, mut near, mut far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        skiff.write(NOTES, "one\n");
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+        // tern takes skiff's next copy, unheard, and skiff goes back to
+        // the copy tern last said it held.
+        skiff.write(NOTES, "two\none\n");
+        drop(taken_unheard(
+            (&mut near, &mut far),
+            &tern,
+            NOTES,
+            "two\none\n",
+        ));
+        skiff.write(NOTES, "one\n");
+        near.watch.hear_anything();
+        near.look().expect("skiff looks");
+
+        let wrote = BTreeMap::from([(key.clone(), terns("tern's\n", 1))]);
+        let asks = near
+            .hear(Say::Holds {
+                quest: QUEST.to_owned(),
+                files: wrote,
+            })
+            .expect("skiff hears");
+        assert!(
+            asks.iter()
+                .any(|say| matches!(say, Say::Want { file, .. } if *file == key)),
+            "skiff asks for what tern says it wrote: {asks:?}"
+        );
+        near.hear(Say::File {
+            quest: QUEST.to_owned(),
+            file: key.clone(),
+            state: terns("two\none\n", 0),
+            body: Some(STANDARD.encode("two\none\n")),
+            mode: None,
+        })
+        .expect("skiff hears");
+        assert_eq!(
+            skiff.read(NOTES).as_deref(),
+            Some("one\n"),
+            "skiff's stands, its own earlier copy not taken over it"
+        );
+        assert!(
+            none_beside(&skiff, NOTES, "tern"),
+            "nor put beside it as tern's"
+        );
+    }
+
+    // Our council on the fix, 6 December (F4, F15, F20): only a copy a
+    // worker's writing could be taken for is kept as sent it, so its
+    // harness log, which no worker writes home, costs the ledger nothing.
+    #[test]
+    fn only_a_file_a_worker_may_write_is_kept_as_sent_it() {
+        const NOTES: &str = "attachments/notes.md";
+        let (skiff, tern, mut near, mut far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        skiff.write(NOTES, "one\n");
+        skiff.write("harness.log", "skiff's line\n");
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            (
+                tern.read(NOTES).as_deref(),
+                tern.read("harness.log").as_deref()
+            ),
+            (Some("one\n"), Some("skiff's line\n")),
+            "tern is sent both"
+        );
+        let ledger = skiff.places.ledgers().read(QUEST).expect("skiff's ledger");
+        let hash = |text: &str| content(text.as_bytes()).hash;
+        assert!(
+            ledger.sent_since("tern", &format!("record/{NOTES}"), &hash("one\n")),
+            "the notes, which tern may write, are kept as sent it"
+        );
+        assert!(
+            !ledger.sent_since("tern", "record/harness.log", &hash("skiff's line\n")),
+            "and the harness log, which it may not, isn't"
+        );
     }
 
     // The same finding: a worker's copy put beside this end's was said
@@ -23948,17 +24065,20 @@ mod tests {
         );
         assert_eq!(said_of_terns(before, &key), ["took"], "said taken, once");
 
-        // Written apart from skiff's, it goes beside, and is said so.
+        // Written apart from skiff's, it goes beside, and is said so,
+        // though it holds what a copy skiff once sent tern did (our
+        // council on the fix, F2, F13, F17): tern has changed the file
+        // since, so going back to those bytes is its own writing.
         let before = crate::lines::said().len();
         skiff.write(NOTES, "skiff's\n");
-        tern.write(NOTES, "tern's\n");
+        tern.write(NOTES, "one\n");
         for _ in 0..4 {
             talk(&mut near, &mut far);
         }
         let beside = theirs_beside(NOTES, "tern");
         assert_eq!(
             skiff.read(&beside).as_deref(),
-            Some("tern's\n"),
+            Some("one\n"),
             "tern's is kept beside skiff's"
         );
         assert_eq!(

@@ -1633,7 +1633,7 @@ mod tests {
     // it held while home still held it. Home wrote a day's journal twice
     // before a room's word of the first write came back, so the room's
     // copy, home's own earlier one, was taken for the room's writing and
-    // put beside: eleven such copies stood on optimus that day. A ledger
+    // put beside: eleven such copies stood on home that day. A ledger
     // keeps the copies of its own it sent a worker since the one that
     // worker last said it held.
     #[test]
@@ -1693,6 +1693,38 @@ mod tests {
             "and a ledger kept and read again holds the same"
         );
 
+        // Our council on the fix, 6 December (F5, F8, F9): copies that
+        // drop out are a change to keep, though what the worker reads
+        // is as it was, and a copy sent again is the one sent last.
+        let held = |copy: usize| {
+            let state = State {
+                hash: Some(hashes[copy - 1].clone()),
+                version: Version::default(),
+            };
+            BTreeMap::from([(KEY.to_owned(), state)])
+        };
+        assert!(
+            ledger.read_by("tern", held(7)),
+            "copies that drop out behind the one it holds are a change"
+        );
+        assert!(
+            !ledger.read_by("tern", held(7)),
+            "and its saying so again is none"
+        );
+        write(&quest, NOTES, &"a line\n".repeat(8));
+        ledger.scan(&quest, "kestrel").expect("scanned");
+        assert!(
+            ledger.sends("tern", KEY),
+            "a copy sent before, sent again, is the one sent last"
+        );
+        assert!(!ledger.sends("tern", KEY), "and is kept so once");
+        ledger.read_by("tern", held(8));
+        assert_eq!(
+            sent(&ledger, "tern"),
+            [8],
+            "so the copies sent between its two sendings are behind it"
+        );
+
         // They go with the worker, as it is let go for good, and with
         // the file, once this machine holds it no longer.
         let mut let_go = ledger.clone();
@@ -1712,6 +1744,39 @@ mod tests {
             sent(&ledger, "tern"),
             [0_usize; 0],
             "nor is any copy kept of a file this machine holds no longer"
+        );
+    }
+
+    // Our council on the fix, 6 December (F3, F7, F14): a quest's
+    // ledger was held to let a worker go only where it named the worker
+    // among those that hold or read the quest, so one sent a copy that
+    // never said what it held kept its copies sent for good.
+    #[test]
+    fn a_worker_named_only_by_the_copies_sent_it_is_let_go() {
+        const NOTES: &str = "attachments/notes.md";
+        const KEY: &str = "record/attachments/notes.md";
+        const QUEST: &str = "QEST-20261206-AAAAAA";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let quest = quest(dir.path());
+        let ledgers = Ledgers::in_state(&dir.path().join("state"));
+        write(&quest, NOTES, "a line\n");
+        let mut held = ledgers.hold(QUEST).expect("held");
+        held.ledger.scan(&quest, "kestrel").expect("scanned");
+        let hash = held.ledger.files[KEY].hash.clone().expect("held");
+        held.ledger.sends("tern", KEY);
+        held.keep().expect("kept");
+        drop(held);
+
+        let let_go = ledgers
+            .let_go(&BTreeSet::from(["tern".to_owned()]))
+            .expect("the quests are listed");
+        assert_eq!(let_go.quests, [QUEST], "the ledger lets tern go");
+        assert!(
+            !ledgers
+                .read(QUEST)
+                .expect("read")
+                .sent_since("tern", KEY, &hash),
+            "and keeps no copy sent it"
         );
     }
 }
