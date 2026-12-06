@@ -484,6 +484,20 @@ body {
   vector-effect: non-scaling-stroke;
 }
 
+/* The line from a cell to one it made: solid in the strongest ink, since
+   who made whom is one of the two things the map is laid out by, and it
+   reads apart from talk, which is the voice's. */
+.m-cord.m-made,
+.m-hypha.m-made {
+  stroke: var(--strong);
+  stroke-width: 2.25;
+  stroke-linecap: round;
+}
+
+.m-cord.m-made.quiet {
+  stroke: var(--muted);
+}
+
 /* Cross-hyphae are the web under the network: what's shared, drawn as
    a run of round dots, a texture no other line has, so sharing is never
    read as talk or as hanging from. A repository's are sea glass, a
@@ -547,6 +561,14 @@ body {
   stroke: var(--voice);
   stroke-width: 3;
   stroke-linecap: round;
+}
+
+/* A family's ring stands round its head, which is drawn in it as the cell
+   it is: thin and empty, so it reads as a cell others hang from and
+   never as a mark of its own. */
+.hub.family .m-hub {
+  fill: none;
+  stroke-width: 1.5;
 }
 
 .hub.quiet .m-spokes,
@@ -747,6 +769,12 @@ body {
   vector-effect: non-scaling-stroke;
 }
 
+/* A tie gone nearly quiet, drawn only because a cell hangs by it. */
+.m-talk.warm0 {
+  stroke-width: 1;
+  stroke-dasharray: 6 4;
+}
+
 .m-talk.warm1 {
   stroke-width: 1.5;
 }
@@ -763,6 +791,10 @@ body {
    is warm, so the cells read first and no talk is lost. */
 .m-talk.faint {
   opacity: 0.3;
+}
+
+.m-talk.faint.warm0 {
+  stroke-width: 0.5;
 }
 
 .m-talk.faint.warm1 {
