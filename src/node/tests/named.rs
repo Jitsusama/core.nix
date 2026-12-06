@@ -281,10 +281,13 @@ fn a_rooms_log_names_who_asked_for_the_end_ssh_started_and_for_no_session() {
         let sessions = line(&room, "");
         let barred = left(&room, "it is barred from gaining privileges");
         // An ask that names nobody is judged by nothing, whoever
-        // asks, so the log says no cause of it.
-        (room.client, room.client_started) = (Some(30), Some(300));
+        // asks, so the log says no cause of it: here another
+        // account's process, which is no link's end.
+        let account = room.client_user;
+        (room.client, room.client_user) = (Some(30), account.map(|user| user + 1));
         asked(&room, None, None).await;
         let plain = line(&room, "");
+        room.client_user = account;
         // The node's own process, the end of a link the room dialled,
         // is believed there as anywhere, though the kernel's folder
         // tells nothing of it: what it asks for is the quest's
