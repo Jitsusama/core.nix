@@ -116,6 +116,22 @@ it("sows afresh when a late word seats a cell that headed a ground of its own", 
   assert.deepEqual(heardLate.seeds, heardAtOnce.seeds, "as a load that heard it all at once");
 });
 
+// Here the hub's key stays and only who heads it changes, so the key alone
+// can't say the cell moved, and the seat it held would be left empty.
+it("sows afresh when a late word makes a seated cell the head of the hub it sat in", () => {
+  const cells = [cellOn("x", "g", "1"), cellOn("a", "g", "2")];
+  const seated: Hub = { key: "g", name: "g", children: [], cells };
+  const headed: Hub = { ...seated, head: "x" };
+  const heardLate = unsown();
+  sowSaid(heardLate, realmOf([seated]), 1);
+  assert.deepEqual(heardLate.seeds.get("g"), ["x", "a"], "seated by age while none heads it");
+  assert.equal(sowSaid(heardLate, realmOf([headed]), 3), true, "the cell left its seat to head");
+  const heardAtOnce = unsown();
+  sowSaid(heardAtOnce, realmOf([headed]), 3);
+  assert.deepEqual(heardLate.seeds.get("g"), ["a"], "and its seat is not left empty");
+  assert.deepEqual(heardLate.seeds, heardAtOnce.seeds, "as a load that heard it all at once");
+});
+
 it("sows afresh only on the reading that says more, and only a map laid out by its cells", () => {
   const first = groundsOf([cellOn("tern", "cell.SKIFF1", "2")], [looseOn("heron", "#alone", "1")]);
   const moved = groundsOf(

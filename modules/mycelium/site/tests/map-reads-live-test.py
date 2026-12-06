@@ -5106,9 +5106,11 @@ def test_ties_heard_late_seat_each_cell_where_ties_heard_at_once_do(
     at_once = Opened(browser, f"{first}mycelium/", SIZES[-1], "dark")
     try:
         heard_at_once = seats(at_once.page, talk=len(SEATED_BY_TALK))
+        sown_at_once = at_once.page.evaluate(f"{PAINTED}.sowings")
     finally:
         at_once.close()
     assert len(heard_at_once) == CELLS, f"the map placed {len(heard_at_once)} of {CELLS} cells"
+    assert sown_at_once == 0, f"the page meant to hear ties at once sowed afresh {sown_at_once}x"
     late = Opened(browser, f"{second}mycelium/", SIZES[-1], "dark")
     try:
         the_map_counts(late.page, COUNTED, "the map didn't draw before the ties were heard")
@@ -5168,7 +5170,10 @@ HEARD_MS = 1000
 # who split from whom. A split is a made line and a seat in the ground of
 # the cell split from, heard late as heard at once. The page that hears it
 # at once is held to having sown no hub afresh, so the two pages compared
-# are never two late ones.
+# are never two late ones. That page is given a fixed HEARD_MS to take its
+# forages and ties before its cells are let through, since a page says
+# nothing of what it has heard until it draws: a builder too slow for that
+# fails here, on the count of sowings, and never passes falsely.
 def test_a_split_heard_late_seats_and_joins_each_cell_as_one_heard_at_once_does(
     browser: Browser, split_late: tuple[str, str, StandIn, StandIn]
 ) -> None:
@@ -5189,6 +5194,7 @@ def test_a_split_heard_late_seats_and_joins_each_cell_as_one_heard_at_once_does(
     late = Opened(browser, f"{second}mycelium/", SIZES[-1], "dark")
     try:
         before = seats(late.page, talk=len(SEATED_BY_TALK))
+        sown_before = late.page.evaluate(f"{PAINTED}.sowings")
         node.answer("forage")
         heard_late = seats(late.page, made=joined)
         painted = late.page.evaluate(PAINTED)
@@ -5196,7 +5202,11 @@ def test_a_split_heard_late_seats_and_joins_each_cell_as_one_heard_at_once_does(
         late.close()
     key = f"c:{SPLIT_CELL}"
     assert before[key] != heard_late[key], "the split moved its cell to no other ground"
-    assert painted["sowings"] >= 1, "the split heard late sowed no hub afresh"
+    # Counted from before the forages answered, since the ties heard after
+    # the messages sow afresh too, and that would stand in for the split's.
+    assert painted["sowings"] == sown_before + 1, (
+        f"the split heard late sowed afresh {painted['sowings'] - sown_before}x, not once"
+    )
     assert painted["split"] == 1, f"{painted['split']} lines were a split's, where one cell split"
     assert painted["madeDashed"] == 1, (
         f"{painted['madeDashed']} made lines were stroked in dashes, where one is a split's"
@@ -5257,13 +5267,45 @@ def test_a_cell_opened_by_its_address_stays_in_view_when_late_ties_seat_it_elsew
 
 # How far Shift and an arrow move the map, in pixels (view.js `PAN`).
 PAN_PX = 80
+# How far the wheel is turned to zoom the map, in pixels.
+WHEELED_PX = 240
+# The map's view itself: how far it is moved and how close it is, as the
+# page sets them on the map, which no seat of any cell moves.
+VIEW = "document.getElementById('world').getAttribute('transform')"
+
+
+def view_of(page: Page) -> list[float]:
+    """Give the map's view as its numbers: how far across, how far down, how close."""
+    said: str = page.evaluate(VIEW)
+    return [float(number) for number in re.findall(r"-?\d+(?:\.\d+)?", said)]
+
+
+def pan_by_key(page: Page) -> None:
+    """Move the map as Shift and an arrow do."""
+    page.locator("#map-view").focus()
+    page.keyboard.press("Shift+ArrowLeft")
+
+
+def zoom_by_wheel(page: Page) -> None:
+    """Bring the map closer as the wheel does, turned over its middle."""
+    box = page.locator("#map-view").bounding_box()
+    assert box is not None, "the map has no place on the page"
+    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    page.mouse.wheel(0, -WHEELED_PX)
+
+
+HIS_HAND = pytest.mark.parametrize(
+    "by_hand", [pan_by_key, zoom_by_wheel], ids=["a key that pans", "the wheel that zooms"]
+)
 
 
 # The view is brought back only while it is where the link left it. Once
 # he moves the map himself it is his: the late ties seat the cell
-# elsewhere and the view stays put, so the cell is seen to move.
+# elsewhere and the view stays exactly where he put it. The view itself is
+# read, since a cell seated elsewhere moves on the page either way.
+@HIS_HAND
 def test_a_map_he_moved_is_left_where_he_put_it_when_late_ties_seat_its_cell_elsewhere(
-    browser: Browser, tied_late: tuple[Served, StandIn]
+    browser: Browser, tied_late: tuple[Served, StandIn], by_hand: Callable[[Page], None]
 ) -> None:
     (root, _), node = tied_late
     key = "c:HERON2"
@@ -5272,19 +5314,47 @@ def test_a_map_he_moved_is_left_where_he_put_it_when_late_ties_seat_its_cell_els
         page = opened.page
         the_map_counts(page, COUNTED, "the map didn't draw before the ties were heard")
         page.wait_for_timeout(REDRAWN_MS)
-        seat, shown = page.evaluate(EACH_CELL_SEATED)[key], page.evaluate(EACH_CELL_PLACED)[key]
-        page.locator("#map-view").focus()
-        page.keyboard.press("Shift+ArrowLeft")
+        seat, brought = page.evaluate(EACH_CELL_SEATED)[key], view_of(page)
+        by_hand(page)
         page.wait_for_timeout(REDRAWN_MS)
-        moved = page.evaluate(EACH_CELL_PLACED)[key]
-        assert abs(abs(moved[0] - shown[0]) - PAN_PX) <= NEAR_PX, (
-            f"Shift+Left didn't pan the map {PAN_PX} px: the cell went from {shown} to {moved}"
-        )
+        his = view_of(page)
+        assert his != brought, f"his hand didn't move the map: its view is still {his}"
         node.answer("tie")
         assert seats(page, talk=len(TALKING))[key] != seat, "the ties seated the cell where it sat"
-        still = page.evaluate(EACH_CELL_PLACED)[key]
-        assert any(abs(now - was) > NEAR_PX for now, was in zip(still, moved, strict=True)), (
-            f"the view he moved was brought back to the cell: it sat at {moved} and is at {still}"
+        assert view_of(page) == his, (
+            f"the view he moved to {his} was brought back to the cell: it is {view_of(page)}"
+        )
+    finally:
+        opened.close()
+
+
+# An address naming a ground that is none yet is awaited, the cell's own
+# drawer open meanwhile and the view on the cell. Once the ties are heard
+# the ground opens, and the view goes to it only if he left the view where
+# the address put it: a map he moved meanwhile is his, as above.
+@HIS_HAND
+def test_a_map_he_moved_is_left_where_he_put_it_when_the_ground_awaited_opens(
+    browser: Browser, tied_late: tuple[Served, StandIn], by_hand: Callable[[Page], None]
+) -> None:
+    (root, _), node = tied_late
+    opened = Opened(browser, f"{root}mycelium/#net=cell.HERON1", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        the_map_counts(page, COUNTED, "the map didn't draw before the ties were heard")
+        the_drawer_is(page, HEADED["HERON1"], why="the cell's drawer wasn't open meanwhile")
+        page.wait_for_timeout(REDRAWN_MS)
+        brought = view_of(page)
+        by_hand(page)
+        page.wait_for_timeout(REDRAWN_MS)
+        his = view_of(page)
+        assert his != brought, f"his hand didn't move the map: its view is still {his}"
+        node.answer("tie")
+        expect(
+            page.locator("#panel-body"), "the ground never opened once the ties were heard"
+        ).to_contain_text("A cell with 1 cell standing by it", timeout=PACE_MS)
+        page.wait_for_timeout(REDRAWN_MS)
+        assert view_of(page) == his, (
+            f"the view he moved to {his} was taken to the ground: it is {view_of(page)}"
         )
     finally:
         opened.close()

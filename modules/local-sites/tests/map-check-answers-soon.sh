@@ -8,8 +8,10 @@
 # in a folder of its own; as JSON it says nothing on the way; a kept file no
 # reading writes, or none, says only that it's looking; and with no home at
 # all it still answers. Its answer says which layout judged the map, and
-# an answer for another layout is refused as a check that broke, saying
-# which layout answered, and is not kept.
+# an answer for another layout, for none, as a page served from before the
+# map said which gives, or that is no reading at all, is refused as a
+# check that broke, as text and as JSON: nothing is said of the map's
+# reach, the layout that answered is, and nothing is kept.
 set -o errexit -o nounset -o pipefail
 
 check=$1
@@ -86,25 +88,51 @@ env -u XDG_STATE_HOME -u HOME "${check}" > out 2> err || {
   exit 1
 }
 
+# Runs the check with what follows $2 and fails unless it refuses the
+# stand-in's answer, which $1 names: it ends 70, says nothing of the map's
+# reach, says $2 of the layout that answered, and leaves what was kept as
+# it was, with no half-kept file beside it.
+refuses() {
+  local what=$1 said=$2 status=0 cells half
+  shift 2
+  jq -n '{at:"2026-01-02T13:05:22Z",by:"quests",cells:9,count:0,failures:[]}' > "${kept}"
+  "${check}" "$@" > out 2> err || status=$?
+  [[ ${status} == 70 ]] || {
+    echo "${what} ended ${status}, not 70: $(< out) $(< err)" >&2
+    exit 1
+  }
+  [[ ! -s out ]] || {
+    echo "${what} was still said: $(< out)" >&2
+    exit 1
+  }
+  grep -q "laid out by ${said}, not by quests" err || {
+    echo "${what} wasn't said to be laid out by ${said}: $(< err)" >&2
+    exit 1
+  }
+  cells=$(jq .cells "${kept}")
+  [[ ${cells} == 9 ]] || {
+    echo "${what} was kept for the next run" >&2
+    exit 1
+  }
+  half=$(find "${kept%/*}" -name '*.json.*')
+  [[ -z ${half} ]] || {
+    echo "${what} left a half-kept file" >&2
+    exit 1
+  }
+}
+
 # A page that answers for the layout by its cells reaches every cell too,
-# so only the layout's name tells it from the answer asked for.
-jq -n '{at:"2026-01-02T13:05:22Z",by:"quests",cells:9,count:0,failures:[]}' > "${kept}"
-status=0
-MAP_CHECK_BY=cells "${check}" > out 2> err || status=$?
-[[ ${status} == 70 ]] || {
-  echo "an answer for another layout ended ${status}, not 70: $(< out) $(< err)" >&2
-  exit 1
-}
-[[ ! -s out ]] || {
-  echo "an answer for another layout was still said: $(< out)" >&2
-  exit 1
-}
-grep -q "laid out by cells, not by quests" err || {
-  echo "it didn't say which layout answered: $(< err)" >&2
-  exit 1
-}
-cells=$(jq .cells "${kept}")
-[[ ${cells} == 9 ]] || {
-  echo "an answer for another layout was kept for the next run" >&2
-  exit 1
-}
+# so only the layout's name tells it from the answer asked for. The hour
+# asks as JSON, where an answer still said would be counted.
+export MAP_CHECK_BY=cells
+refuses "an answer for another layout" "cells"
+refuses "an answer for another layout, asked as JSON" "cells" --json
+unset MAP_CHECK_BY
+# A page served from before the map said which layout it read names none:
+# the answer a machine meets after a switch that left the old page up.
+export MAP_CHECK_SAYS='{"at":"2026-01-02T14:09:54.139Z","cells":3,"count":0,"failures":[]}'
+refuses "an answer naming no layout" "none it names"
+refuses "an answer naming no layout, asked as JSON" "none it names" --json
+export MAP_CHECK_SAYS='"no reading"'
+refuses "an answer that is no reading" "none it could say"
+unset MAP_CHECK_SAYS
