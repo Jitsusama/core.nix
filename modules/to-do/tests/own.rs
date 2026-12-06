@@ -345,7 +345,8 @@ fn each_file_it_could_not_write_is_said() {
     fs::create_dir_all(dir.path().join("waiting")).unwrap();
     fs::create_dir_all(dir.path().join("verdicts.json.writing")).unwrap();
     let (_running, told) = start_heard(dir.path());
-    let beside = format!("{}:", dir.path().join("verdicts.json").display());
+    // Named by what is in its way, the file it writes by.
+    let beside = format!("{}:", dir.path().join("verdicts.json.writing").display());
     let mut heard = (false, false);
     while heard != (true, true) {
         let refused = refusal(&told).unwrap_or_else(|| {

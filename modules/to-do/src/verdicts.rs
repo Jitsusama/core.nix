@@ -437,6 +437,22 @@ mod tests {
     }
 
     #[test]
+    fn what_is_in_the_way_of_the_file_it_writes_by_is_named() {
+        let dir = tempfile::tempdir().unwrap();
+        let beside = dir.path().join("verdicts.json");
+        // A folder under the name it writes by, the file itself sound.
+        fs::write(&beside, "old").unwrap();
+        let writing = dir.path().join("verdicts.json.writing");
+        fs::create_dir_all(&writing).unwrap();
+        let refused = write_beside(&beside, "new").unwrap_err();
+        let said = refused.to_string();
+        assert!(
+            said.starts_with(&format!("{}:", writing.display())),
+            "the failure names another path: {said}"
+        );
+    }
+
+    #[test]
     fn nothing_is_written_through_a_folder_of_its_own_become_a_link() {
         let dir = tempfile::tempdir().unwrap();
         let own = dir.path().join("own");
