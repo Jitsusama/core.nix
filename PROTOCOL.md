@@ -13472,15 +13472,26 @@ than the writer's clock, never a title, body, branch or comment.
 
 GitHub's receptor may say who wrote a change, as `--item
 OWNER/NAME#N@LOGIN`: the login GitHub's own answer gave as the
-change's author, 1 to 39 letters, digits and dashes, kept as the
-item's `by`. It is kept for the node alone, which serves it to nobody
-and says it to no cell, and it proves nothing of who wrote the change,
-since whoever writes the file writes it: a cell that would act on a
-change by its author reads the author from GitHub itself. What follows
-the `@` and is no such login is refused, and so is the whole say. So
+change's author, 1 to 39 letters and digits with single dashes between
+them, kept as the item's `by`. It is kept for the node alone, which
+serves it to nobody and says it to no cell, and it proves nothing of
+who wrote the change, since whoever writes the file writes it: a cell
+that would act on a change by its author reads the author from GitHub
+itself. The change is judged first, so what is wrong with one is said
+of it whatever follows its number. What follows the `@` and is no such
+login is refused, and so is the whole say, its record too: a receptor
+leaves a login of any other shape unsaid, as a bot's `name[bot]` or a
+managed account's `name_org`, and names the change alone. So refused
 is a login said by Slack's receptor, which reads no change's author,
-and an item of Slack's file holding `by`, or any holding what is no
-login, is unsound. A change said again with no login keeps none.
+and one say naming a change twice and not by one author, with a login
+and with none counted, whose refusal names the change and no login. An
+item of Slack's file holding `by`, or any holding a `by` that is no
+login, `null` counted, is unsound. A change said in a later say with
+no login keeps none.
+
+A node from before `by` reads a file holding one as unsound, so its
+feeding of GitHub's changes stands as it was until it is restarted as
+one that reads it: a receptor says a login only to a node that does.
 
 `mycelium receptors say calls ... --event ID` writes calls' file
 whole each time it says `reading` or `quiet`, `--event` repeated, so a

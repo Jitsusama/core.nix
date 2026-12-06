@@ -50,8 +50,10 @@ pub const KEPT_FOR_DAYS: i64 = 30;
 const MOST_ITEMS: usize = 200;
 
 /// The most an items file may hold, in bytes: [`MOST_ITEMS`] changes
-/// at well under 200 bytes each, or as many events of ids up to about
-/// 250 characters; a writer refuses a file past it.
+/// of some 150 bytes each, its author's login counted, or as many
+/// events of ids up to about 250 characters. As many changes of the
+/// longest names GitHub gives, some 350 bytes each, would pass it, and
+/// a writer refuses a file past it.
 const LARGEST_FILE: u64 = 64 * 1024;
 
 /// The longest name GitHub gives an owner or a repository.
@@ -137,8 +139,19 @@ pub struct Change {
     /// GitHub's own answer gave: kept for the node alone, never served
     /// and never said to a cell, and no proof of who wrote the change,
     /// since whoever writes the file writes it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "said_login"
+    )]
     pub by: Option<String>,
+}
+
+/// The login a change's `by` holds: a string alone, so a `by` that
+/// says nothing, as `null`, is no item any receptor wrote, where an
+/// item that leaves `by` out names no author.
+fn said_login<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Option<String>, D::Error> {
+    String::deserialize(from).map(Some)
 }
 
 /// A calendar event an item points at.
@@ -270,6 +283,33 @@ fn refused(why: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, why.into())
 }
 
+/// What a receptor may not say of who wrote its changes, which
+/// [`write_by`] refuses: a wrong ask, where its other refusals are
+/// failures.
+#[derive(Debug)]
+struct Missaid(String);
+
+impl std::fmt::Display for Missaid {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for Missaid {}
+
+fn missaid(why: impl Into<String>) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, Missaid(why.into()))
+}
+
+/// Whether `error` is [`write_by`]'s refusal of what its items said of
+/// who wrote them, so whoever said them asked wrongly.
+#[must_use]
+pub fn is_missaid(error: &io::Error) -> bool {
+    error
+        .get_ref()
+        .is_some_and(|inner| inner.downcast_ref::<Missaid>().is_some())
+}
+
 /// Whether `name` is one GitHub could give an owner or a repository:
 /// letters, digits, `-`, `_` and `.`, and not only dots.
 fn is_name(name: &str) -> bool {
@@ -288,14 +328,16 @@ pub(crate) fn is_repo(repo: &str) -> bool {
         .is_some_and(|(owner, name)| is_name(owner) && is_name(name))
 }
 
-/// Whether `login` is one GitHub could give an account: letters,
-/// digits and `-`, at most [`LONGEST_LOGIN`] of them.
+/// Whether `login` is one GitHub gives a person's account: letters
+/// and digits, with single `-` between them and none first or last,
+/// at most [`LONGEST_LOGIN`] characters. A login of any other shape,
+/// as a bot's `name[bot]` or a managed account's `name_org`, isn't
+/// one, so its receptor leaves it unsaid.
 pub(crate) fn is_login(login: &str) -> bool {
-    !login.is_empty()
-        && login.len() <= LONGEST_LOGIN
+    login.len() <= LONGEST_LOGIN
         && login
-            .bytes()
-            .all(|each| each.is_ascii_alphanumeric() || each == b'-')
+            .split('-')
+            .all(|part| !part.is_empty() && part.bytes().all(|each| each.is_ascii_alphanumeric()))
 }
 
 /// Whether `source`'s receptor may say `by` wrote a change, as it's
@@ -397,36 +439,60 @@ pub fn change_of(said: &str, owners: &[String]) -> io::Result<Named> {
     Ok(Named::Change(format!("{owner}/{name}"), number))
 }
 
-/// The change `said` names for `source`'s receptor, as [`change_of`]
-/// takes it, and the login said to have written it where one follows
-/// an `@`, as `owner/name#N@LOGIN`: refused when `source` isn't
-/// GitHub, or what follows is no login GitHub could give, so no word
-/// of a change reaches its file as its author.
+/// The change `said` names, as [`change_of`] takes it, and what is
+/// said to have written it where an `@` follows its number, as
+/// `owner/name#N@LOGIN`. The change is judged here, so what is wrong
+/// with one is said of it whatever follows; what follows the `@` is
+/// handed on as said, and [`write_by`] judges it.
 ///
 /// # Errors
 ///
-/// When a login is said by another source's receptor or isn't one, or
-/// the change is refused.
-pub fn change_by(
-    source: Source,
-    said: &str,
-    owners: &[String],
-) -> io::Result<(Named, Option<String>)> {
-    let Some((change, login)) = said.split_once('@') else {
-        return change_of(said, owners).map(|named| (named, None));
-    };
-    if source != Source::Github {
-        return Err(refused(format!(
-            "only GitHub's receptor says who wrote a change, never the {} receptor",
-            source.name()
-        )));
+/// When the change is refused.
+pub fn change_by(said: &str, owners: &[String]) -> io::Result<(Named, Option<String>)> {
+    let authored = said.split_once('#').and_then(|(repo, rest)| {
+        let (number, login) = rest.split_once('@')?;
+        Some((format!("{repo}#{number}"), login))
+    });
+    match authored {
+        Some((change, login)) => {
+            change_of(&change, owners).map(|named| (named, Some(login.to_owned())))
+        }
+        None => change_of(said, owners).map(|named| (named, None)),
     }
-    if !is_login(login) {
-        return Err(refused(format!(
-            "{login:?} is no GitHub login: letters, digits and dashes, at most {LONGEST_LOGIN}"
-        )));
+}
+
+/// Refuses what `items` say of who wrote them where `source`'s
+/// receptor may not say it: an author said by any receptor but
+/// GitHub's, one that is no login, and a change said twice and not by
+/// one author, which names the change and never a login, since which
+/// of the two wrote it can't be known.
+fn said_rightly(source: Source, items: &[(Named, Reason, Option<String>)]) -> io::Result<()> {
+    let mut said = BTreeMap::new();
+    for (named, reason, by) in items {
+        let by = by.as_deref();
+        if by.is_some() && source != Source::Github {
+            return Err(missaid(format!(
+                "only GitHub's receptor says who wrote a change, never the {} receptor",
+                source.name()
+            )));
+        }
+        if let Some(login) = by.filter(|login| !is_login(login)) {
+            return Err(missaid(format!(
+                "{login:?} is no GitHub login: letters and digits, single dashes between \
+                 them, at most {LONGEST_LOGIN}"
+            )));
+        }
+        if said
+            .insert((named, *reason), by)
+            .is_some_and(|before| before != by)
+        {
+            return Err(missaid(format!(
+                "{} is said twice, and not by one author",
+                named.claim()
+            )));
+        }
     }
-    change_of(change, owners).map(|named| (named, Some(login.to_owned())))
+    Ok(())
 }
 
 /// Whether `item` is still to be kept at `now`: first read less than
@@ -522,40 +588,39 @@ pub fn write(
     items: &[(Named, Reason)],
     now: Timestamp,
 ) -> io::Result<PathBuf> {
-    write_by(folder, source, realm, items, &BTreeMap::new(), now)
+    let items: Vec<_> = items
+        .iter()
+        .map(|(named, reason)| (named.clone(), *reason, None))
+        .collect();
+    write_by(folder, source, realm, &items, now)
 }
 
-/// As [`write`], each change kept with the login `by` says wrote it,
-/// and a change `by` leaves out kept with none, whatever it kept
-/// before.
+/// As [`write`], each change kept with the login said with it as who
+/// wrote it, and a change said with none kept with none, whatever it
+/// kept before. It is the one judge of what is said of an author, so
+/// nothing reaches the file as one by any road round it.
 ///
 /// # Errors
 ///
-/// As [`write`], or when `by` holds a login for a source that isn't
-/// GitHub's, or one that is no login.
+/// As [`write`], or, as [`is_missaid`] tells apart, when an author is
+/// said for a source that isn't GitHub's, one is no login, or a
+/// change is said twice and not by one author.
 pub fn write_by(
     folder: &Path,
     source: Source,
     realm: &str,
-    items: &[(Named, Reason)],
-    by: &BTreeMap<Named, String>,
+    items: &[(Named, Reason, Option<String>)],
     now: Timestamp,
 ) -> io::Result<PathBuf> {
-    if by.values().any(|login| !may_say_by(source, Some(login))) {
-        return Err(refused(format!(
-            "the {} receptor may not say those wrote its changes",
-            source.name()
-        )));
-    }
     if items.len() > MOST_ITEMS {
         return Err(refused(format!(
             "a receptor keeps at most {MOST_ITEMS} items, not {}",
             items.len()
         )));
     }
-    if let Some((named, _)) = items
+    if let Some((named, ..)) = items
         .iter()
-        .find(|(named, reason)| !may_name(source, named, *reason))
+        .find(|(named, reason, _)| !may_name(source, named, *reason))
     {
         return Err(refused(format!(
             "the {} receptor may not name {:?}",
@@ -563,6 +628,7 @@ pub fn write_by(
             named.claim()
         )));
     }
+    said_rightly(source, items)?;
     let opened = crate::receptor::owned(folder)?;
     let was: BTreeMap<(Named, Reason), Timestamp> = read_at(&opened, source, realm)
         .unwrap_or_default()
@@ -572,15 +638,15 @@ pub fn write_by(
     let mut seen = BTreeSet::new();
     let kept: Vec<Item> = items
         .iter()
-        .filter(|each| seen.insert((*each).clone()))
-        .map(|(named, reason)| {
+        .filter(|(named, reason, _)| seen.insert((named, *reason)))
+        .map(|(named, reason, by)| {
             // Never later than now, so a time ahead of the clock can't
             // keep an item past its days.
             let since = was
                 .get(&(named.clone(), *reason))
                 .copied()
                 .map_or(now, |since| since.min(now));
-            Item::new(named.clone(), *reason, since).said_by(by.get(named).cloned())
+            Item::new(named.clone(), *reason, since).said_by(by.clone())
         })
         .filter(|item| fresh(item, now))
         .collect();
