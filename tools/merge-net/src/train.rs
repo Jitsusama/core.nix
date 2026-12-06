@@ -109,7 +109,7 @@ mod splitting;
 mod told;
 pub use gated::CHANGED_FAILED;
 use gated::{Gated, gated, words_of};
-use going::{Rides, going, rides};
+use going::{Rides, rides};
 use hub::GitHub;
 pub use installed::install;
 use installed::{build, hand_over, handed, newer};
@@ -517,9 +517,43 @@ const DESCRIBED: &str = "merge-net's train merges the changes that passed togeth
 #[must_use]
 pub fn offer(head: &str, branch: &str, shares: bool) -> Option<String> {
     let root = crate::state::State::from_env().root;
-    let boarded = rider_at(&root, head).is_some();
-    match seat(boarded, fell(&root, head)) {
-        Seat::Fell(_) => return None,
+    let manager = manager::Manager::of_the_user();
+    match offered(&root, &manager, head, branch, shares) {
+        Offered::Rides(said) => Some(said),
+        // A head that runs again alone moves main nowhere, so one the
+        // manager said nothing of runs alone as one no train takes.
+        Offered::Unheard(_) | Offered::Off => None,
+    }
+}
+
+/// How an offer of a change to the train ended.
+#[derive(Debug, PartialEq, Eq)]
+enum Offered {
+    /// It rides, or stays aboard: with what its asker is told.
+    Rides(String),
+    /// The user's manager gave no answer, so whether a train goes for
+    /// it isn't known and it boarded none: with what kept the manager
+    /// unheard.
+    Unheard(String),
+    /// The train can't take it.
+    Off,
+}
+
+/// As `offer`, of the train under `root` and the manager `manager`
+/// reaches, keeping a manager that gave no answer apart from a train
+/// that can't take the change: beside a train that holds main still, a
+/// change that would merge alone may not on the first, and may on the
+/// second (`right_of_way.rs`).
+fn offered(
+    root: &Path,
+    manager: &manager::Manager,
+    head: &str,
+    branch: &str,
+    shares: bool,
+) -> Offered {
+    let boarded = rider_at(root, head).is_some();
+    match seat(boarded, fell(root, head)) {
+        Seat::Fell(_) => return Offered::Off,
         Seat::Rides => {}
         Seat::Board => {
             let rider = Rider {
@@ -529,23 +563,26 @@ pub fn offer(head: &str, branch: &str, shares: bool) -> Option<String> {
                 shares,
                 tell: told::asker(),
             };
-            board(&root, &rider).ok()?;
+            if board(root, &rider).is_err() {
+                return Offered::Off;
+            }
         }
     }
-    match rides(&root, head, boarded, &manager::Manager::of_the_user()) {
+    match rides(root, head, boarded, manager) {
         Rides::Goes => {}
-        Rides::Stays(said) => return Some(said),
-        Rides::Off => return None,
+        Rides::Stays(said) => return Offered::Rides(said),
+        Rides::Unheard(unheard) => return Offered::Unheard(unheard),
+        Rides::Off => return Offered::Off,
     }
-    let others = riders(&root).len().saturating_sub(1);
-    Some(format!(
+    let others = riders(root).len().saturating_sub(1);
+    Offered::Rides(format!(
         "merge-net put {} on the merge train with {others} others, which merge to main \
          together once one run of changed-checks over all of them passes, its words going \
          to {}; merge-net started the train, so push nothing to this branch until it lands; \
          a pull request the train merged and then reverted reads merged too, so its fell \
          folder says so, by head, when one does",
         short(head),
-        folder(&root).display()
+        folder(root).display()
     ))
 }
 
@@ -562,7 +599,7 @@ pub fn riding(head: &str) -> Option<String> {
     match rides(&root, head, true, &manager::Manager::of_the_user()) {
         Rides::Goes => Some(rides_said(&root)),
         Rides::Stays(said) => Some(said),
-        Rides::Off => None,
+        Rides::Unheard(_) | Rides::Off => None,
     }
 }
 

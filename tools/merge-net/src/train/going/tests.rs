@@ -318,11 +318,12 @@ fn a_manager_no_door_reaches_is_unheard_and_says_what_it_refused_with() {
             going_with(&root.0, manager),
         )
     });
-    let Err(Kept::Unheard(said)) = went else {
+    let Err(unheard @ Kept::Unheard(_)) = went else {
         panic!("a manager no door reaches wasn't kept apart as unheard: {went:?}");
     };
+    let said = unheard.why();
     assert!(
-        said.contains("through no door") && said.contains(REFUSED),
+        said.contains("gave no answer") && said.contains(REFUSED),
         "the asker wasn't told no door answered, in the manager's own words: {said}"
     );
     assert_eq!(
@@ -405,7 +406,8 @@ fn aboard(root: &Path, head: &str) {
 // would judge it as if it never rode, and a push it was then told to
 // make would send it to the back. Before each ask had a bound a slow
 // manager was waited out and read truly. A head that boarded only by
-// this ask waited on no train, and is put on none unheard.
+// this ask waited on no train, and is put on none unheard, which its
+// asker is told apart from a train that doesn't go.
 #[test]
 fn a_rider_stays_aboard_where_the_manager_gave_no_answer_and_none_is_put_on() {
     let root = Root::new("stays");
@@ -431,16 +433,62 @@ fn a_rider_stays_aboard_where_the_manager_gave_no_answer_and_none_is_put_on() {
         (
             rider_at(&root.0, "aaaa").is_some(),
             fell(&root.0, "aaaa"),
-            new,
             rider_at(&root.0, "bbbb").is_some(),
         ),
-        (true, None, Rides::Off, false),
+        (true, None, false),
         "a rider was taken off by a manager that gave no answer, or a head put on by one"
+    );
+    assert!(
+        matches!(&new, Rides::Unheard(unheard) if unheard.contains("gave no answer in time")),
+        "a head no manager spoke of was said to be off a train that doesn't go: {new:?}"
     );
     assert_eq!(
         stand_ins.heard(),
         Vec::<Vec<String>>::new(),
         "a train was started through a door that gave no answer"
+    );
+}
+
+// The manager answers that the train is stopped and then gives no
+// answer, as one busy just after a login or beside a build does: a
+// start stopped at its bound may be taken yet, and an ask that got no
+// answer after a start systemd refused says nothing of the train. In
+// neither was the train said to be stopped, so a rider aboard stays
+// aboard. Taken off, it lost its place on a train that may come up a
+// moment later without it.
+#[test]
+fn a_start_or_the_ask_after_it_that_gets_no_answer_is_unheard_and_takes_no_rider_off() {
+    let bound = ["timeout", "-k", "1", "1"];
+    let root = Root::new("start-silent");
+    let stand_ins = StandIns::new("going-start-silent", "plain");
+    stand_ins.starts_slowly();
+    aboard(&root.0, "aaaa");
+    let stayed = stand_ins.within(&bound, nothing, |manager| {
+        rides(&root.0, "aaaa", true, manager)
+    });
+    assert!(
+        matches!(stayed, Rides::Stays(_)) && rider_at(&root.0, "aaaa").is_some(),
+        "a rider was taken off by a start that got no answer: {stayed:?}"
+    );
+    assert_eq!(
+        (stand_ins.heard().len(), fell(&root.0, "aaaa")),
+        (1, None),
+        "a start stopped at its bound was tried again, or its rider said to have fallen"
+    );
+
+    let root = Root::new("ask-silent");
+    let stand_ins = StandIns::new("going-ask-silent", "plain");
+    stand_ins.refuses_starts();
+    stand_ins.answers_slowly_once_tried();
+    let went = stand_ins.within(&bound, nothing, |manager| {
+        goes_or_starts_with(&root.0, manager)
+    });
+    let Err(Kept::Unheard(unheard)) = went else {
+        panic!("an ask that got no answer after a refused start read as a stopped train: {went:?}");
+    };
+    assert!(
+        unheard.contains("gave no answer") && unheard.contains("was refused"),
+        "what kept the manager unheard after a refused start wasn't said: {unheard}"
     );
 }
 

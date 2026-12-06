@@ -17,19 +17,22 @@
 //! folder tells trains apart and vouches for none: whoever can reach
 //! the user's manager can start a unit of this name anywhere.
 //!
-//! A manager that answers through no door has said nothing of the
-//! train. Each ask is stopped at its bound, so a manager busy beside a
-//! run is unheard for a moment, and before the bound it was waited out
-//! and read truly. Unheard is kept apart from stopped all the way to
-//! the asker: a rider aboard stays aboard, a run's mark stands, and
-//! nothing is started, each said. On 26 November a failed ask of GitHub
+//! A manager that gives no answer has said nothing of the train. Each
+//! ask and each start is stopped at its bound, so a manager busy beside
+//! a run is unheard for a moment, and before the bound it was waited
+//! out and read truly. Unheard is kept apart from stopped all the way
+//! to the asker, at the first ask and at each after it: a rider aboard
+//! stays aboard, a run's mark stands, a head that would merge alone
+//! beside the train neither merges nor boards, and nothing more is
+//! started, each said. A start stopped at its bound is unheard too, as
+//! the manager may take it yet. On 26 November a failed ask of GitHub
 //! read as a closed pull request and took two riders off (`pulls.rs`).
 
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use super::manager::{Door, Manager, said_on};
+use super::manager::{Door, Failed, Manager, said_on};
 use super::{DESCRIBED, Left, UNIT, alight, build, folder, leave, riders};
 
 /// What the user's manager is asked of the train's unit: whether it
@@ -85,8 +88,8 @@ fn whole(named: &Path) -> PathBuf {
 /// Why no train was found going, or started, for an asker.
 #[derive(Debug, PartialEq, Eq)]
 enum Kept {
-    /// The user's manager answered through no door, so whether a train
-    /// goes isn't known: with what is said of it.
+    /// The user's manager gave no answer, so whether a train goes
+    /// isn't known: with what kept it unheard.
     Unheard(String),
     /// The manager answered, and no train of the asker's goes or could
     /// be started: with why.
@@ -95,9 +98,13 @@ enum Kept {
 
 impl Kept {
     /// What is said of it.
-    fn why(&self) -> &str {
+    fn why(&self) -> String {
         match self {
-            Self::Unheard(why) | Self::Off(why) => why,
+            Self::Unheard(unheard) => format!(
+                "the user's manager gave no answer, so whether the train goes isn't known and \
+                 nothing more is started: {unheard}"
+            ),
+            Self::Off(why) => why.clone(),
         }
     }
 }
@@ -110,9 +117,14 @@ pub(super) enum Rides {
     /// The manager gave no answer, and the head stays aboard as it
     /// was: with what its asker is told.
     Stays(String),
-    /// No train of its asker's goes or could be started, or the manager
-    /// gave no answer of a head that boarded only now: it is off the
-    /// train.
+    /// The manager gave no answer of a head that boarded only now: it
+    /// is off the train, and whether one goes isn't known, with what
+    /// kept the manager unheard. What that means is its asker's to
+    /// say: a head that would have merged alone beside the train may
+    /// not, and one that would run again alone may.
+    Unheard(String),
+    /// The manager answered, and no train of its asker's goes or could
+    /// be started: it is off the train.
     Off,
 }
 
@@ -121,17 +133,23 @@ pub(super) enum Rides {
 /// ask or only by it. A head no train goes for is taken off: one that
 /// boarded only now waited on no train, so only a rider already aboard
 /// keeps its wait. A manager that gave no answer takes no rider off,
-/// as it said nothing of the train, and puts none on.
+/// as it said nothing of the train, and puts none on, which is told
+/// apart from a train that doesn't go.
 pub(super) fn rides(root: &Path, head: &str, boarded: bool, manager: &Manager) -> Rides {
     match goes_or_starts(root, manager) {
         Ok(()) => Rides::Goes,
         Err(Kept::Unheard(_)) if boarded => Rides::Stays(format!(
-            "it stays on the train, {} riders in all, but the user's manager answered through \
-             no door, so whether the train goes isn't known: ask again, and push nothing to \
-             this branch meanwhile",
+            "it stays on the train, {} riders in all, but the user's manager gave no answer, \
+             so whether the train goes isn't known: ask again, and push nothing to this \
+             branch meanwhile",
             riders(root).len()
         )),
-        Err(_) => {
+        Err(Kept::Unheard(_)) => {
+            // A stand-in for the red: unheard reads as off, as it did.
+            alight(root, head);
+            Rides::Off
+        }
+        Err(Kept::Off(_)) => {
             if boarded {
                 leave(root, head, Left::Off);
             } else {
@@ -165,31 +183,36 @@ fn goes_or_starts(root: &Path, manager: &Manager) -> Result<(), Kept> {
 ///
 /// # Errors
 ///
-/// Why no train is boarded: no door answered, a train goes that isn't
-/// the asker's, or the unit couldn't be started.
+/// Why no train is boarded: the manager gave no answer, a train goes
+/// that isn't the asker's, or the unit couldn't be started.
 fn goes_or_starts_with(root: &Path, manager: &Manager) -> Result<(), Kept> {
     let train = whole(&folder(root));
-    let (door, shown) = manager.reached(&SHOWN).map_err(|refused| {
-        Kept::Unheard(format!(
-            "the user's manager answered through no door, so whether the train goes isn't \
-             known and none is started: {refused}"
-        ))
-    })?;
+    let (door, shown) = manager
+        .reached(&SHOWN)
+        .map_err(|failed| Kept::Unheard(failed.to_string()))?;
     let off = match goes(&shown, &train) {
         Goes::Ours => return Ok(()),
         Goes::Anothers(started_in) => anothers(&started_in, &train),
         Goes::Stopped => {
-            if start(root, manager, &door) {
+            let Err(failed) = start(root, manager, &door) else {
                 return Ok(());
-            }
+            };
             let now = manager.asked(&door, &SHOWN);
-            match now.map(|shown| goes(&shown, &train)) {
-                Some(Goes::Ours) => return Ok(()),
-                Some(Goes::Anothers(started_in)) => anothers(&started_in, &train),
+            match (now.map(|shown| goes(&shown, &train)), failed) {
+                (Some(Goes::Ours), _) => return Ok(()),
+                (Some(Goes::Anothers(started_in)), _) => anothers(&started_in, &train),
                 // A start the manager refused is final: the door that
                 // answered the ask is the manager's own, and what it
                 // won't start through that door it starts through none.
-                Some(Goes::Stopped) | None => {
+                (Some(Goes::Stopped), Failed::Refused(_)) => {
+                    format!("the train's unit, {UNIT}, couldn't be started, so no train is boarded")
+                }
+                // A start stopped at its bound was refused nothing,
+                // and the manager may take it yet: the train may come
+                // up a moment on, and must find its riders aboard.
+                // A stand-in for the red: both read as a start the
+                // manager refused, as they did.
+                (Some(Goes::Stopped), Failed::Silent(_)) | (None, _) => {
                     format!("the train's unit, {UNIT}, couldn't be started, so no train is boarded")
                 }
             }
@@ -212,32 +235,37 @@ fn anothers(started_in: &str, train: &Path) -> String {
 }
 
 /// Whether the train under `root` goes, as the user's manager says
-/// through the door that answers.
+/// through the door `manager` reaches it by.
 ///
 /// # Errors
 ///
 /// Where no door answers, with what the last one asked said: the
 /// manager has then said nothing of the train, least of all that it
 /// was killed.
-pub(super) fn going(root: &Path) -> Result<bool, String> {
-    going_with(root, &Manager::of_the_user())
-}
-
-/// As `going`, of the manager `manager` reaches.
-fn going_with(root: &Path, manager: &Manager) -> Result<bool, String> {
-    let (_, shown) = manager.reached(&SHOWN)?;
+pub(super) fn going_with(root: &Path, manager: &Manager) -> Result<bool, String> {
+    let (_, shown) = manager
+        .reached(&SHOWN)
+        .map_err(|failed| failed.to_string())?;
     Ok(goes(&shown, &whole(&folder(root))) == Goes::Ours)
 }
 
-/// Start the train's unit through `door`, beside the asker in its slice:
-/// whether systemd took it.
-fn start(root: &Path, manager: &Manager, door: &Door) -> bool {
+/// Start the train's unit through `door`, beside the asker in its
+/// slice.
+///
+/// # Errors
+///
+/// Where systemd didn't take it, or nothing was there to start.
+fn start(root: &Path, manager: &Manager, door: &Door) -> Result<(), Failed> {
     let Some(merge_net) = build(root, std::env::current_exe()) else {
-        return false;
+        return Err(Failed::Refused(
+            "no build of merge-net was there to run it".to_owned(),
+        ));
     };
     let train = whole(&folder(root));
-    if fs::create_dir_all(&train).is_err() {
-        return false;
+    if let Err(why) = fs::create_dir_all(&train) {
+        return Err(Failed::Refused(format!(
+            "its folder couldn't be made: {why}"
+        )));
     }
     // Where the asker's slice can't be read the unit goes in the
     // manager's own for what a user starts.

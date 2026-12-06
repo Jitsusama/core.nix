@@ -9,13 +9,16 @@
 //! available" and ended 1, so a change that had passed could board no
 //! train from inside such a fence and ran everything again alone. The
 //! same asks given `--machine=<user>@.host` were answered, so that door
-//! is tried where the plain one fails, however it fails, and the plain
-//! one alone where it answers: a fenced shell whose own `systemctl`
+//! is tried where the plain one is refused, however it words that, and
+//! the plain one alone where it answers: a fenced shell whose own `systemctl`
 //! already goes by the machine answers the plain ask, and is asked no
 //! other way. That is what was seen, on one systemd, and not read from
 //! systemd's source: the plain ask went to the manager's private socket
 //! and the machine's to the user's bus, which the fence left reachable.
 //! No check runs a real manager, so that door's working is held by hand.
+//! A plain ask stopped at its bound was refused nothing: the asker's
+//! own bus is there and slow, so the ask goes on to no other door, and
+//! the manager is unheard.
 //! The machine's door is tried only from a shell that names a runtime
 //! folder holding the user's bus, the one case it was seen in
 //! (`by_its_own_bus`).
@@ -47,10 +50,11 @@
 //! `systemd-run` through that door itself.
 
 use std::ffi::OsString;
+use std::fmt;
 use std::os::unix::fs::MetadataExt;
 use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::{Command, ExitStatus, Output};
 
 /// What each ask and each start of the manager runs under: stopped
 /// after five seconds and killed two later, as a send's start is
@@ -104,6 +108,26 @@ const SAID_AT_MOST: usize = 300;
 /// ones the repository asked doesn't hold.
 const CARRIED: [&str; 3] = ["NIX_REMOTE", "GIT_CONFIG_GLOBAL", "TMPDIR"];
 
+/// How an ask or a start of the manager that didn't end well ended,
+/// with what is said of it. The two are kept apart because they mean
+/// different things of the unit asked of: a refusal is the manager's
+/// or the door's own answer, and silence is no answer at all, after
+/// which a start may yet be taken and a unit may well go.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Failed {
+    /// It was refused, or couldn't be made.
+    Refused(String),
+    /// It was stopped at its bound, having given no answer.
+    Silent(String),
+}
+
+impl fmt::Display for Failed {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let (Self::Refused(said) | Self::Silent(said)) = self;
+        f.write_str(said)
+    }
+}
+
 /// The programs the user's manager is reached by, whose manager it is
 /// and what the asker's environment names: the machine's own outside a
 /// case, and stand-ins in one, so what `ready` does with a door is run
@@ -145,22 +169,30 @@ impl Manager<'_> {
     ///
     /// # Errors
     ///
-    /// Where no door answers, with what the last one asked said.
-    pub fn reached(&self, arguments: &[&str]) -> Result<(Door, String), String> {
+    /// Where no door answers, with how the last one asked failed.
+    pub fn reached(&self, arguments: &[&str]) -> Result<(Door, String), Failed> {
         let machines = self.user.clone().map(Door::Machine);
-        let mut refused = String::new();
-        // The plain door first, and the machine's only where it fails:
-        // a fenced shell whose own `systemctl` goes by the machine
-        // already answers the plain ask, and would be sent there twice.
-        // Any failure sends the ask on, not only the refusal seen, so
-        // the wording of another systemd's keeps no asker off the train.
+        let mut failed = Failed::Refused("no door was asked".to_owned());
+        // The plain door first, and the machine's only where it is
+        // refused: a fenced shell whose own `systemctl` goes by the
+        // machine already answers the plain ask, and would be sent
+        // there twice. Any refusal sends the ask on, not only the one
+        // seen, so the wording of another systemd's keeps no asker off
+        // the train.
         for door in [Some(Door::Plain), machines].into_iter().flatten() {
             match door.asked_with(self.within, self.systemctl, arguments) {
                 Ok(said) => return Ok((door, said)),
-                Err(why) => refused = why,
+                // A door that gave no answer in time is there, and
+                // slow: the machine's is for an asker fenced off from
+                // its own bus, and what is started through it is told
+                // its asker's temporary folder and git configuration,
+                // which an unfenced asker's unit must not be.
+                // A stand-in for the red: silence sends the ask on,
+                // as any failure did.
+                Err(refused) => failed = refused,
             }
         }
-        Err(refused)
+        Err(failed)
     }
 
     /// What `systemctl` says through `door`, asked `arguments`; nothing
@@ -179,23 +211,37 @@ impl Manager<'_> {
     pub fn stopped(&self, door: &Door, unit: &str) -> Result<(), String> {
         door.asked_with(self.stops_within, self.systemctl, &["stop", unit])
             .map(|_| ())
+            .map_err(|failed| failed.to_string())
     }
 
     /// Start a unit through `door`, `systemd-run` given `words`, its
     /// options and then the command, after what the unit is told of its
-    /// asker's, whose state folder is `state`: whether systemd took it.
-    /// What systemd says of a start it refuses goes to the asker's own
-    /// standard error.
-    pub fn started(&self, door: &Door, state: &Path, words: &[String]) -> bool {
+    /// asker's, whose state folder is `state`. What systemd says of a
+    /// start it refuses goes to the asker's own standard error.
+    ///
+    /// # Errors
+    ///
+    /// Where systemd didn't take it: refused, or stopped at its bound
+    /// with no answer, after which the manager may take it yet.
+    pub fn started(&self, door: &Door, state: &Path, words: &[String]) -> Result<(), Failed> {
+        let asked = [self.within, self.systemd_run].concat().join(" ");
         let Some(mut start) = run_as(self.within, self.systemd_run) else {
-            return false;
+            return Err(Failed::Refused(
+                "no program was named to start it".to_owned(),
+            ));
         };
-        start
+        let ended = start
             .args(door.words())
             .args(door.told(state, self.named))
             .args(words)
-            .status()
-            .is_ok_and(|status| status.success())
+            .status();
+        match ended {
+            Ok(status) if status.success() => Ok(()),
+            // A stand-in for the red: a start stopped at its bound
+            // reads as refused, as it did.
+            Ok(_) => Err(Failed::Refused(format!("{asked} was refused"))),
+            Err(why) => Err(Failed::Refused(format!("{asked} couldn't be run: {why}"))),
+        }
     }
 }
 
@@ -232,20 +278,21 @@ impl Door {
     ///
     /// # Errors
     ///
-    /// Where the ask is refused or fails, with what it said.
+    /// Where the ask is refused, fails or gives no answer in time,
+    /// with what it said.
     fn asked_with(
         &self,
         within: &[&str],
         systemctl: &[&str],
         arguments: &[&str],
-    ) -> Result<String, String> {
+    ) -> Result<String, Failed> {
         let asked = [within, systemctl].concat().join(" ");
         let said = run_as(within, systemctl)
-            .ok_or_else(|| "no program was named to ask it".to_owned())?
+            .ok_or_else(|| Failed::Refused("no program was named to ask it".to_owned()))?
             .args(self.words())
             .args(arguments)
             .output()
-            .map_err(|why| format!("{asked} couldn't be run: {why}"))?;
+            .map_err(|why| Failed::Refused(format!("{asked} couldn't be run: {why}")))?;
         if said.status.success() {
             Ok(String::from_utf8_lossy(&said.stdout).into_owned())
         } else {
@@ -277,13 +324,18 @@ impl Door {
 /// gave no answer where `timeout` stopped it, else the last line of its
 /// standard error, without control characters and cut short, as words
 /// from another program are wherever a session told to act reads them.
-fn refusal(asked: &str, said: &Output) -> String {
-    if said.status.code() == Some(STOPPED) || said.status.signal() == Some(KILLED) {
-        return format!("{asked} gave no answer in time and was stopped");
+fn refusal(asked: &str, said: &Output) -> Failed {
+    if cut_off(said.status) {
+        return Failed::Silent(format!("{asked} gave no answer in time and was stopped"));
     }
     let stderr = String::from_utf8_lossy(&said.stderr);
     let last = stderr.lines().rev().find(|line| !line.trim().is_empty());
-    last.map_or_else(|| format!("{asked} ended badly and said nothing"), said_on)
+    Failed::Refused(last.map_or_else(|| format!("{asked} ended badly and said nothing"), said_on))
+}
+
+/// Whether what ended so was stopped by `timeout` at its bound.
+fn cut_off(status: ExitStatus) -> bool {
+    status.code() == Some(STOPPED) || status.signal() == Some(KILLED)
 }
 
 /// Words from another program as they are said on to the asker:

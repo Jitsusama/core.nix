@@ -42,6 +42,11 @@ impl StandIns {
             "printf '%s\\n' \"$*\" | tee -a '{at}/order' >> '{at}/asked'\n\
              [ ! -e '{at}/slow' ] || exec sleep 5\n\
              [ ! -e '{at}/deaf' ] || {{ trap '' TERM; sleep 5; }}\n\
+             [ ! -e '{at}/slow-plain' ] || case \"$*\" in *--machine=*) ;; \
+             *) exec sleep 5 ;; esac\n\
+             [ ! -e '{at}/slow-after-one' ] || [ \"$(grep -c '' '{at}/asked')\" -lt 2 ] \
+             || exec sleep 5\n\
+             [ ! -e '{at}/tried' ] || [ ! -e '{at}/slow-once-tried' ] || exec sleep 5\n\
              case \"{answering}:$*\" in\n\
              plain:* | machine:*--machine=*) ;;\n\
              *) echo '{REFUSED}' >&2; exit 1 ;;\n\
@@ -61,6 +66,7 @@ impl StandIns {
              printf '%s\\n' \"$@\" > '{at}/heard-'\"$n\"\n\
              echo systemd-run >> '{at}/order'\n\
              : > '{at}/tried'\n\
+             [ ! -e '{at}/starts-slowly' ] || exec sleep 5\n\
              if [ -e '{at}/refuses-once' ]; then rm '{at}/refuses-once'; exit 1; fi\n\
              [ ! -e '{at}/refuses' ]\n"
         );
@@ -132,6 +138,29 @@ impl StandIns {
     /// Have the manager take five seconds over each ask.
     pub fn answers_slowly(&self) {
         fs::write(self.folder.join("slow"), "").unwrap();
+    }
+
+    /// Have the manager take five seconds over each ask through the
+    /// plain door, and answer the machine's as it would.
+    pub fn plain_answers_slowly(&self) {
+        fs::write(self.folder.join("slow-plain"), "").unwrap();
+    }
+
+    /// Have the manager answer its first ask, and take five seconds
+    /// over each after it.
+    pub fn answers_slowly_after_one(&self) {
+        fs::write(self.folder.join("slow-after-one"), "").unwrap();
+    }
+
+    /// Have the manager take five seconds over each ask once a start
+    /// was tried.
+    pub fn answers_slowly_once_tried(&self) {
+        fs::write(self.folder.join("slow-once-tried"), "").unwrap();
+    }
+
+    /// Have the manager take five seconds over each start.
+    pub fn starts_slowly(&self) {
+        fs::write(self.folder.join("starts-slowly"), "").unwrap();
     }
 
     /// Have the manager take five seconds over each ask, heeding no

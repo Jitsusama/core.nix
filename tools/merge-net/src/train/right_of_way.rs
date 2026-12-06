@@ -39,6 +39,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use super::Offered;
+
 /// How long the train holds the right of way it was given, and how long
 /// one clear run of it holds main: longer than the 22 to 30 minutes its
 /// runs took on 16 November, short enough that one that never lands, or
@@ -182,19 +184,48 @@ fn why_heard(
 #[must_use]
 pub fn gives_way(head: &str) -> Option<String> {
     let root = crate::state::State::from_env().root;
-    let now = crate::state::now();
-    let (why, unheard) = why_heard(&root, now, || super::going(&root))?;
-    if crate::turn::kit_hold(head).is_some() {
+    let manager = super::manager::Manager::of_the_user();
+    let asked = Asked {
+        now: crate::state::now(),
+        kit_held: || crate::turn::kit_hold(head).is_some(),
+        branch: || crate::git(&["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_or_default(),
+    };
+    gives_way_as(&root, &manager, head, asked)
+}
+
+/// What a change that would merge alone is asked beside the train, at
+/// `now`: whether it waits on a run of its own for the kit, read only
+/// where the train yields, and the branch it was asked from, read only
+/// where it may board.
+struct Asked<K: FnOnce() -> bool, B: FnOnce() -> String> {
+    now: u64,
+    kit_held: K,
+    branch: B,
+}
+
+/// As `gives_way`, of the train under `root` and the manager `manager`
+/// reaches. The manager is asked twice at most, whether the run marked
+/// still goes and then for the boarding, and either may be the one it
+/// gives no answer to: the change is held and told the same after
+/// both, whichever the train yields by.
+fn gives_way_as<K: FnOnce() -> bool, B: FnOnce() -> String>(
+    root: &Path,
+    manager: &super::manager::Manager,
+    head: &str,
+    asked: Asked<K, B>,
+) -> Option<String> {
+    let now = asked.now;
+    let (why, unheard) = why_heard(root, now, || super::going::going_with(root, manager))?;
+    if (asked.kit_held)() {
         return None;
     }
     if let Some(refused) = unheard {
         return Some(waits_unheard(head, &why, now, &refused));
     }
-    let branch = crate::git(&["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_or_default();
     // A head that gives way would merge as it stands, so main shares none
     // of its files.
-    boards(head, &why, now, &branch, |branch| {
-        super::offer(head, branch, false)
+    boards(head, &why, now, &(asked.branch)(), |branch| {
+        super::offered(root, manager, head, branch, false)
     })
 }
 
@@ -202,13 +233,15 @@ pub fn gives_way(head: &str) -> Option<String> {
 /// would merge alone while the train yields `why` at `now`: that it rides
 /// the train, as `offer` puts it on from its branch, or, asked from no
 /// branch, that it may not merge alone but rides once asked from its own;
-/// nothing when `offer` can't take it, which then merges alone.
+/// nothing when `offer` can't take it, which then merges alone. Where
+/// the user's manager gave `offer` no answer the change neither boards
+/// nor merges alone, as the train that yields may well go on.
 fn boards(
     head: &str,
     why: &Yields,
     now: u64,
     branch: &str,
-    offer: impl FnOnce(&str) -> Option<String>,
+    offer: impl FnOnce(&str) -> Offered,
 ) -> Option<String> {
     let since = since(why, now);
     if branch.is_empty() {
@@ -219,7 +252,11 @@ fn boards(
             crate::state::short(head)
         ));
     }
-    let boarded = offer(branch)?;
+    let boarded = match offer(branch) {
+        Offered::Rides(said) => said,
+        Offered::Unheard(unheard) => return Some(waits_unheard(head, why, now, &unheard)),
+        Offered::Off => return None,
+    };
     Some(format!(
         "the merge train {since}, so {} rides it rather than merge alone and move main \
          beside it: {boarded}",
@@ -241,15 +278,15 @@ fn since(why: &Yields, now: u64) -> String {
 }
 
 /// What `ready` says of the change at `head`, which would merge alone
-/// beside a run the train's files mark, `why` at `now`, while the
-/// user's manager answered through no door and said `refused`: it
-/// neither merges alone, as the run may well go on, nor boards, as no
+/// beside a train its files say yields `why` at `now`, while the
+/// user's manager gave no answer, `unheard` saying what kept it so: it
+/// neither merges alone, as the train may well go on, nor boards, as no
 /// train could be asked of or started for it. It is told to ask again.
-fn waits_unheard(head: &str, why: &Yields, now: u64, refused: &str) -> String {
+fn waits_unheard(head: &str, why: &Yields, now: u64, unheard: &str) -> String {
     format!(
-        "the merge train {}, by its own mark, and the user's manager answered through no door, \
-         so whether it still goes isn't known ({refused}): {} neither merges alone, which \
-         would move main beside that run, nor boards; ask merge-net ready again",
+        "the merge train {}, by its own files, and the user's manager gave no answer, so \
+         whether it still goes isn't known ({unheard}): {} neither merges alone, which \
+         would move main beside the train, nor boards; ask merge-net ready again",
         since(why, now),
         crate::state::short(head)
     )
@@ -353,6 +390,9 @@ pub fn holds(root: &Path, now: u64) -> Option<u64> {
 }
 
 #[cfg(test)]
+mod unheard;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -362,7 +402,7 @@ mod tests {
         why_heard(root, now, || Ok(going)).map(|(why, _)| why)
     }
 
-    fn root(name: &str) -> PathBuf {
+    pub(super) fn root(name: &str) -> PathBuf {
         let root =
             std::env::temp_dir().join(format!("merge-net-way-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
@@ -491,7 +531,7 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
-    fn aboard(root: &Path, riders: usize) {
+    pub(super) fn aboard(root: &Path, riders: usize) {
         for rider in 0..riders {
             let rider = super::super::Rider {
                 head: format!("{rider:040}"),
@@ -627,84 +667,6 @@ mod tests {
         let _ = fs::remove_dir_all(&empty);
     }
 
-    // A manager too busy to answer in time, as it is while a run builds,
-    // hasn't said the train was killed: the run's mark stands, the
-    // change neither merges alone beside it nor boards, and it is told
-    // why and to ask again. Before each ask had a bound a slow manager
-    // was waited out and read truly. A manager that answers that no
-    // train goes voids the mark, as ever.
-    #[test]
-    fn a_runs_mark_stands_where_the_manager_gave_no_answer_and_the_change_is_told() {
-        let root = root("unheard");
-        run_begins(&root, 700, &root.join("gone.log"));
-        aboard(&root, 2);
-        let unheard = || Err("systemctl gave no answer in time and was stopped".to_owned());
-        let Some((why, Some(refused))) = why_heard(&root, 1000, unheard) else {
-            panic!("a run's mark didn't stand where the manager gave no answer");
-        };
-        assert_eq!(
-            why,
-            Yields::Runs(2),
-            "the run that stands wasn't the one marked"
-        );
-        let said = waits_unheard(
-            "464ae7c55946bdf6cd961a0fc7767d029578deb9",
-            &why,
-            1000,
-            &refused,
-        );
-        assert!(
-            said.starts_with("the merge train runs with 2 riders aboard, by its own mark")
-                && said.contains("gave no answer in time")
-                && said.contains("464ae7c55946 neither merges alone")
-                && said.ends_with("ask merge-net ready again"),
-            "a change beside a run no manager vouched for wasn't told what and why: {said}"
-        );
-        assert_eq!(
-            why_heard(&root, 1000, || Ok(false)),
-            None,
-            "a manager that said no train goes didn't void the mark"
-        );
-        let _ = fs::remove_dir_all(&root);
-    }
-
-    // Whether the train goes is asked of the user's manager only where
-    // the answer bears: no ask beside no run, beside a run with no one
-    // aboard, or while the right of way is held, which holds whatever
-    // the unit does. A `ready` that would pass asks every time, and
-    // through the machine's door each ask may be one put to a person.
-    #[test]
-    fn the_manager_is_asked_whether_the_train_goes_only_beside_a_run_with_riders() {
-        let unasked = || -> Result<bool, String> { panic!("the manager was asked") };
-        let root = root("unasked");
-        assert_eq!(why_heard(&root, 1000, unasked), None, "beside no run");
-        run_begins(&root, 700, &root.join("gone.log"));
-        assert_eq!(
-            why_heard(&root, 1000, unasked),
-            None,
-            "beside a run with no one aboard"
-        );
-        aboard(&root, 1);
-        give(&root, 900);
-        assert_eq!(
-            why_heard(&root, 1000, unasked),
-            Some((Yields::Held(900), None)),
-            "while the right of way is held"
-        );
-        take_back(&root);
-        let mut asked = 0;
-        let going = || {
-            asked += 1;
-            Ok(true)
-        };
-        assert_eq!(
-            (why_heard(&root, 1000, going), asked),
-            (Some((Yields::Runs(1), None)), 1),
-            "beside a run with a rider aboard the manager wasn't asked once"
-        );
-        let _ = fs::remove_dir_all(&root);
-    }
-
     // As on 27 November, when a merge gate asked ready in a checkout on no
     // branch beside a clear run of 29 riders, and three changes merged
     // alone: asked on no branch, a change is refused, offered to no train.
@@ -714,7 +676,7 @@ mod tests {
         let mut offered = Vec::new();
         let said = boards(head, &Yields::Runs(29), 1000, "", |branch| {
             offered.push(branch.to_owned());
-            Some("aboard".to_owned())
+            Offered::Rides("aboard".to_owned())
         });
         assert!(
             said.as_deref().is_some_and(|said| said.starts_with(
@@ -737,7 +699,7 @@ mod tests {
     fn a_change_on_its_branch_rides_or_merges_alone_as_the_train_takes_it() {
         let head = "464ae7c55946bdf6cd961a0fc7767d029578deb9";
         let said = boards(head, &Yields::Held(400), 1000, "slack-rows", |branch| {
-            Some(format!("put on from {branch}"))
+            Offered::Rides(format!("put on from {branch}"))
         });
         assert_eq!(
             said.as_deref(),
@@ -749,7 +711,7 @@ mod tests {
             "a change on its branch didn't ride the train"
         );
         assert_eq!(
-            boards(head, &Yields::Runs(1), 1000, "slack-rows", |_| None),
+            boards(head, &Yields::Runs(1), 1000, "slack-rows", |_| Offered::Off),
             None,
             "a change the train couldn't take didn't merge alone"
         );

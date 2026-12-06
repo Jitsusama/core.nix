@@ -55,7 +55,7 @@ fn a_manager_no_door_reaches_gives_the_last_refusals_own_words() {
     let stand_ins = StandIns::new("unreached", "neither");
     assert_eq!(
         stand_ins.with(nothing, |manager| manager.reached(&SHOW)),
-        Err(REFUSED.to_owned()),
+        Err(Failed::Refused(REFUSED.to_owned())),
         "a manager neither door reaches wasn't said to refuse, in systemd's words"
     );
     assert_eq!(
@@ -78,7 +78,7 @@ fn a_manager_no_door_reaches_gives_the_last_refusals_own_words() {
     });
     assert_eq!(
         (no_user, machines_alone.asked().len()),
-        (Err(REFUSED.to_owned()), 1),
+        (Err(Failed::Refused(REFUSED.to_owned())), 1),
         "the machine's door was asked for no user's manager"
     );
     let absent = Manager {
@@ -89,7 +89,7 @@ fn a_manager_no_door_reaches_gives_the_last_refusals_own_words() {
         user: Some("1001".to_owned()),
         named: nothing,
     };
-    let said = absent.reached(&SHOW).unwrap_err();
+    let said = absent.reached(&SHOW).unwrap_err().to_string();
     assert!(
         said.contains("/nonexistent/systemctl"),
         "a systemctl that isn't there wasn't named as what couldn't be asked: {said}"
@@ -98,31 +98,82 @@ fn a_manager_no_door_reaches_gives_the_last_refusals_own_words() {
 
 // An ask that hangs, as one of a manager too busy to answer does, would
 // hang `ready` and every gate behind it: it is stopped at its bound and
-// said to have given no answer, and so is the next door's.
+// said to have given no answer, which is kept apart from a refusal.
 #[test]
 fn a_manager_that_gives_no_answer_in_time_is_stopped_and_said() {
     let stand_ins = StandIns::new("slow", "plain");
     stand_ins.answers_slowly();
     let began = std::time::Instant::now();
-    let said = stand_ins
-        .within(&["timeout", "-k", "1", "0.3"], nothing, |manager| {
+    let failed = stand_ins
+        .within(&["timeout", "-k", "1", "1"], nothing, |manager| {
             manager.reached(&SHOW)
         })
         .unwrap_err();
+    let Failed::Silent(said) = failed else {
+        panic!("an ask stopped at its bound was read as refused: {failed:?}");
+    };
     assert!(
         said.contains("gave no answer in time"),
         "an ask stopped at its bound wasn't said to be: {said}"
     );
     assert!(
         began.elapsed() < std::time::Duration::from_secs(4),
-        "the asks weren't stopped at their bound: {:?}",
+        "the ask wasn't stopped at its bound: {:?}",
         began.elapsed()
+    );
+}
+
+// The machine's door is for an asker fenced off from its own bus, and
+// a unit started through it is told its asker's temporary folder and
+// git configuration. A plain door that gave no answer in time is
+// there, and slow: an unfenced asker behind it is sent to no other
+// door, though the machine's would answer, and starts nothing.
+#[test]
+fn a_plain_door_that_gives_no_answer_sends_the_ask_to_no_other() {
+    let stand_ins = StandIns::new("slow-plain", "plain");
+    stand_ins.plain_answers_slowly();
+    let reached = stand_ins.within(&["timeout", "-k", "1", "1"], nothing, |manager| {
+        manager.reached(&SHOW)
+    });
+    assert!(
+        matches!(reached, Err(Failed::Silent(_))),
+        "a plain door that gave no answer wasn't kept apart as silent: {reached:?}"
     );
     assert_eq!(
         stand_ins.asked().len(),
-        2,
-        "the next door wasn't asked once the first gave no answer: {:?}",
+        1,
+        "a plain door that was only slow sent its asker through the machine's: {:?}",
         stand_ins.asked()
+    );
+}
+
+// A start is run under the bound an ask is, and one stopped there was
+// refused nothing: the manager may take it yet, so it is told apart
+// from a start systemd refused.
+#[test]
+fn a_start_that_gives_no_answer_in_time_is_told_apart_from_one_refused() {
+    let stand_ins = StandIns::new("slow-start", "plain");
+    let started = || {
+        stand_ins.within(&["timeout", "-k", "1", "1"], nothing, |manager| {
+            manager.started(&Door::Plain, Path::new("/fenced/net"), &unit())
+        })
+    };
+    stand_ins.refuses_starts();
+    assert!(
+        matches!(started(), Err(Failed::Refused(_))),
+        "a start systemd refused wasn't said to be refused"
+    );
+    stand_ins.starts_slowly();
+    let began = std::time::Instant::now();
+    let silent = started();
+    assert!(
+        matches!(&silent, Err(Failed::Silent(said)) if said.contains("gave no answer in time")),
+        "a start stopped at its bound wasn't kept apart as silent: {silent:?}"
+    );
+    assert!(
+        began.elapsed() < std::time::Duration::from_secs(4),
+        "the start wasn't stopped at its bound: {:?}",
+        began.elapsed()
     );
 }
 
@@ -140,7 +191,7 @@ fn a_manager_that_had_to_be_killed_gave_no_answer_in_time_either() {
         })
         .unwrap_err();
     assert!(
-        said.contains("gave no answer in time"),
+        matches!(&said, Failed::Silent(said) if said.contains("gave no answer in time")),
         "an ask killed past its bound wasn't said to have given no answer: {said}"
     );
 }
@@ -215,7 +266,7 @@ fn ended(code: i32, stderr: &str) -> Output {
 // short, and in fixed words where it said nothing.
 #[test]
 fn a_refusal_is_its_last_line_cleaned_and_cut_short() {
-    let said = |stderr: &str| refusal("systemctl", &ended(1, stderr));
+    let said = |stderr: &str| refusal("systemctl", &ended(1, stderr)).to_string();
     assert_eq!(
         said("first\nthe last\n \n\n"),
         "the last",
@@ -238,7 +289,7 @@ fn a_refusal_is_its_last_line_cleaned_and_cut_short() {
     );
     assert_eq!(
         refusal("systemctl", &ended(124, "cut off\n")),
-        "systemctl gave no answer in time and was stopped",
+        Failed::Silent("systemctl gave no answer in time and was stopped".to_owned()),
         "an ask stopped at its bound was said as what it printed"
     );
 }
@@ -294,17 +345,19 @@ fn a_unit_is_started_through_its_door_told_its_askers_own() {
     let state = Path::new("/fenced/net");
     let started =
         |door: &Door| stand_ins.with(fenced, |manager| manager.started(door, state, &unit()));
-    assert!(
+    assert_eq!(
         started(&Door::Machine("1001".to_owned())),
+        Ok(()),
         "a unit systemd took wasn't said to be started"
     );
-    assert!(
+    assert_eq!(
         started(&Door::Plain),
+        Ok(()),
         "a unit systemd took by the plain door wasn't said to be started"
     );
     stand_ins.refuses_starts();
     assert!(
-        !started(&Door::Plain),
+        matches!(started(&Door::Plain), Err(Failed::Refused(_))),
         "a unit systemd refused was said to be started"
     );
     let heard = stand_ins.heard();
@@ -349,9 +402,10 @@ fn a_unit_is_told_its_state_folder_whole_and_only_what_else_its_asker_names() {
         _ => None,
     };
     let door = Door::Machine("1001".to_owned());
-    stand_ins.with(partly, |manager| {
+    let started = stand_ins.with(partly, |manager| {
         manager.started(&door, Path::new("net"), &unit())
     });
+    assert_eq!(started, Ok(()), "the unit wasn't started");
     let whole = std::env::current_dir().unwrap().join("net");
     assert_eq!(
         stand_ins.heard()[0][2..],
