@@ -21400,6 +21400,8 @@ mod tests {
         Undeclared,
         /// No link over this way has said yet that it reaches wren.
         Unnamed,
+        /// This node keeps no folders shared, so no record of its maker.
+        NoShares,
         /// This machine declares itself no worker.
         LastingHere,
         /// Wren said it declares itself no worker.
@@ -21521,7 +21523,11 @@ mod tests {
             )),
             near.clone(),
             membership,
-            (Some(shares), starting, Refusals::default()),
+            (
+                (wren != Wren::NoShares).then_some(shares),
+                starting,
+                Refusals::default(),
+            ),
             whose,
             || false,
         ));
@@ -21599,6 +21605,7 @@ mod tests {
             Wren::Lasting,
             Wren::Undeclared,
             Wren::Unnamed,
+            Wren::NoShares,
         ] {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let mut room = room_beside(dir.path(), "wrentit", wren);
@@ -21608,6 +21615,66 @@ mod tests {
                 "{wren:?}: wren is dialled at once, though its claim here is held"
             );
         }
+    }
+
+    // What `linking` opens with: a way in that turned this machine away
+    // before isn't dialled until that refusal is withdrawn. No test of
+    // the node held it before those lines moved into a function.
+    #[tokio::test(start_paused = true)]
+    async fn a_way_that_turned_this_machine_away_before_isnt_dialled_until_that_is_withdrawn() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (dialled, mut dials) = mpsc::unbounded_channel();
+        let (near, far) = (Memory::default(), Memory::default());
+        let way = WayToWren::over(dir.path(), &far, ("the way", true), &dialled);
+        let (refusals, words) = (
+            Refusals::kept_in(dir.path().join("refused")),
+            way.there(&[]),
+        );
+        refusals
+            .remember(&words, "its key isn't let in")
+            .expect("the refusal is kept");
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let keeping = tokio::spawn(keep_linked(
+            Arc::new(way),
+            near,
+            membership,
+            (None, starting_in(dir.path()), refusals.clone()),
+            Whose::Given(Named::for_good()),
+            || false,
+        ));
+        assert_eq!(
+            dialled_within(&mut dials, Duration::from_secs(600)).await,
+            Vec::<&str>::new(),
+            "a refusal that stands holds the dial off"
+        );
+        refusals.forget(&words).expect("the refusal is withdrawn");
+        assert_eq!(
+            dialled_within(&mut dials, Duration::from_secs(600))
+                .await
+                .len(),
+            1,
+            "and it is dialled once that is withdrawn"
+        );
+        keeping.abort();
+    }
+
+    // What says wren is a room beside is read the once, before the
+    // rest, so a read of it that fails later ends no rest over a link
+    // that stands.
+    #[tokio::test(start_paused = true)]
+    async fn a_rest_stands_though_what_said_a_room_is_beside_cant_be_read_later() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut room = room_beside(dir.path(), "wrentit", Wren::Beside);
+        assert_eq!(room.dialled_within(Duration::from_secs(60)).await, 0);
+        fs::remove_file(dir.path().join("state").join("made-by")).expect("its record goes");
+        assert_eq!(
+            room.dialled_within(Duration::from_secs(60)).await,
+            0,
+            "wren's link stands, so the rest does"
+        );
     }
 
     // A claim that can't be looked at rests nothing, at the first look
