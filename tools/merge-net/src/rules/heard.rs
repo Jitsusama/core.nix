@@ -103,8 +103,9 @@ impl<'a> Judge<'a> {
         Self::in_repo(Path::new("."), main, files)
     }
 
-    /// Read main's list in the repo at `repo`.
-    fn in_repo(repo: &'a Path, main: &'a str, files: &'a [String]) -> Self {
+    /// Read main's list in the repo at `repo`, as the train reads it in
+    /// its own checkout (`train/stood.rs`).
+    pub fn in_repo(repo: &'a Path, main: &'a str, files: &'a [String]) -> Self {
         Self {
             repo,
             main,

@@ -19,6 +19,7 @@ use std::path::Path;
 
 use serde_json::json;
 
+use super::stood::Stood;
 use super::{Merging, folder, riders};
 
 /// When each of `heads` boarded, in their order, or none for a rider whose
@@ -66,21 +67,39 @@ pub(super) fn rode(root: &Path, mergings: &[Merging], heads: &[String]) -> Rode 
     }
 }
 
+/// What the record keeps of the run a landing came of.
+pub(super) struct Ran<'a> {
+    /// How long since it began, nothing where it ran no gate.
+    pub seconds: u64,
+    /// The kept pass that stood for its candidate, where it ran no gate
+    /// (`stood.rs`).
+    pub stood: Option<&'a Stood>,
+}
+
 /// Keep what landed at `landed`, the heads it carried, what each `rode`
 /// as, and how long since its run began. The run's length isn't a rider's
 /// wait: one boarded behind a split waited through every run before, which
 /// only its boarding time shows. Its pull request and who opened it say
-/// whose change it was, which a head alone doesn't.
-pub(super) fn keep_landed(root: &Path, landed: &str, heads: &[String], rode: &Rode, seconds: u64) {
-    let line = json!({
+/// whose change it was, which a head alone doesn't. A landing whose
+/// candidate ran no gate keeps no seconds, and names the candidate's
+/// tree and the commit whose kept pass stood for it, so the runs the
+/// rule saved can be counted and each traced to the pass it landed on;
+/// the tree is the whole candidate's, which a landing GitHub cut short
+/// holds only the first riders of.
+pub(super) fn keep_landed(root: &Path, landed: &str, heads: &[String], rode: &Rode, ran: &Ran) {
+    let mut line = json!({
         "at": crate::state::now(),
         "landed": landed,
         "heads": heads,
         "boarded": rode.boarded,
         "pulls": rode.pulls,
         "authors": rode.authors,
-        "seconds": seconds,
+        "seconds": ran.seconds,
     });
+    if let Some(stood) = ran.stood {
+        line["tree"] = json!(stood.tree);
+        line["stood"] = json!(stood.commit);
+    }
     keep(root, &line, &format!("landing at {landed}"));
 }
 

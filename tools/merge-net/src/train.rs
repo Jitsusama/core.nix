@@ -36,6 +36,11 @@
 //! changes that would merge alone board it rather than move main again
 //! (`right_of_way.rs`).
 //!
+//! A candidate whose tree is, by git's name for it, the tree of a commit
+//! that already holds the pass `ready` takes for a head on main runs no
+//! gate: the train lands it on that pass, saying the tree and the commit
+//! in its log and in the record, as a run of no seconds (`stood.rs`).
+//!
 //! A candidate whose gate ran whole and failed only checks that report
 //! every failure and fail at its base as they fail at it, or that pass
 //! there and when built again at the candidate, lands as a pass would,
@@ -104,6 +109,7 @@ mod landing;
 mod order;
 mod pulls;
 mod splitting;
+mod stood;
 mod told;
 pub use gated::CHANGED_FAILED;
 use gated::{Gated, gated, words_of};
@@ -115,6 +121,7 @@ use landing::{Landing, land};
 use pulls::aboard;
 pub use pulls::{drafted, numbered};
 use splitting::{After, Splitting, UNTAKEN_FOR};
+use stood::Stood;
 
 /// A change waiting on the train.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -855,12 +862,10 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
         let candidate = git(&["rev-parse", "HEAD"])?;
         let log = folder(&root).join(format!("{candidate}.log"));
         let began = crate::state::now();
-        let run = turn.run(&done.merged, began);
-        if splitting.clear() {
-            open_the_run(&root, began, &log);
-        }
-        say_it_runs(&candidate, &done.merged);
-        let (ended, code) = gate(&checkout, &log);
+        let kept = stood::Kept::here(&root, &checkout);
+        let stood = stood::stood(&kept, &base, &candidate, &done.merged);
+        let run = turn.run(&done.merged, began).on(stood.as_ref());
+        let (ended, code) = ended(&kept, &candidate, &log, &run, splitting.clear());
         let gated_red = flaky::Red {
             checkout: &checkout,
             base: &base,
@@ -907,6 +912,30 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
         after_landing(&root, landing, &run, &mut splitting);
         say!("merge-net: the landing of {} ends", short(&candidate));
     }
+}
+
+/// How the `candidate` of `run` ended: passed on the kept pass that
+/// stood for it, where one did, which the train says and runs nothing;
+/// else as its gate ends, run in the checkout `kept` names with its
+/// words going to `log`, the run opened first to changes that would
+/// merge alone when it is `clear`. No run is opened for a pass that
+/// stood, since none goes: the landing follows at once.
+fn ended(
+    kept: &stood::Kept,
+    candidate: &str,
+    log: &Path,
+    run: &Run,
+    clear: bool,
+) -> (Gated, Option<i32>) {
+    if let Some(stood) = run.stood {
+        say!("merge-net: {}", stood::said(candidate, stood));
+        return (Gated::Passed, Some(0));
+    }
+    if clear {
+        open_the_run(kept.root, run.began, log);
+    }
+    say_it_runs(candidate, run.merged);
+    gate(kept.checkout, log)
 }
 
 /// A turn of the ride: every rider it could cut (`known`), those of them
@@ -1021,11 +1050,14 @@ fn red_is_excused(
 /// those its candidate merged, when it began, in seconds since the
 /// epoch, and every rider its turn of the ride could cut (`known`), more
 /// than it took where a search narrowed it or an urgent rider rode ahead.
+/// One whose candidate ran no gate names the kept pass that stood for it
+/// (`stood.rs`).
 struct Run<'a> {
     mergings: &'a [Merging],
     merged: &'a [String],
     began: u64,
     known: &'a [Merging],
+    stood: Option<&'a Stood>,
 }
 
 impl<'a> Run<'a> {
@@ -1037,6 +1069,23 @@ impl<'a> Run<'a> {
             merged,
             began,
             known: mergings,
+            stood: None,
+        }
+    }
+
+    /// The same run, its candidate landing on the pass that `stood` for
+    /// it, if one did, rather than on a gate of its own.
+    const fn on(self, stood: Option<&'a Stood>) -> Self {
+        Self { stood, ..self }
+    }
+
+    /// How long the run's gate and landing took, at `now`: nothing where
+    /// a kept pass stood for its candidate, which ran no gate, so the
+    /// record's sum of seconds is the time the train's runs cost.
+    const fn seconds(&self, now: u64) -> u64 {
+        match self.stood {
+            Some(_) => 0,
+            None => now.saturating_sub(self.began),
         }
     }
 
@@ -1102,8 +1151,12 @@ fn fall_taken_back(root: &Path, merged: &[String], fell: Fell, back: &TakenBack)
 /// and are kept, the rest fall saying why, and the right of way and
 /// `splitting` go on from there.
 fn after_landing(root: &Path, landing: Landing, run: &Run, splitting: &mut Splitting) {
-    let (merged, began) = (run.merged, run.began);
+    let merged = run.merged;
     let fell = run.fell();
+    let ran = |now: u64| landed::Ran {
+        seconds: run.seconds(now),
+        stood: run.stood,
+    };
     let falls = |why: &str| {
         for head in merged {
             let _ = fall(root, head, why, fell);
@@ -1117,7 +1170,7 @@ fn after_landing(root: &Path, landing: Landing, run: &Run, splitting: &mut Split
             for head in merged {
                 alight(root, head);
             }
-            keep_landed(root, &landed, merged, &rode, crate::state::now() - began);
+            keep_landed(root, &landed, merged, &rode, &ran(crate::state::now()));
             tell_landed(root, &aboard, merged, &landed);
             say!("merge-net: the train landed {} on main", short(&landed));
             let left = !riders(root).is_empty();
@@ -1140,7 +1193,7 @@ fn after_landing(root: &Path, landing: Landing, run: &Run, splitting: &mut Split
             for head in &kept {
                 alight(root, head);
             }
-            keep_landed(root, &landed, &kept, &rode, crate::state::now() - began);
+            keep_landed(root, &landed, &kept, &rode, &ran(crate::state::now()));
             tell_landed(root, &aboard, &kept, &landed);
             let (before, stay) = match kept.len() {
                 1 => ("the rider before it".to_owned(), "stays"),
