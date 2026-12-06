@@ -35,6 +35,21 @@ pub(super) fn prefetched_beside(hash: &str) -> Value {
     })
 }
 
+/// What a pin whose lock gives `mine` as its narHash is told, Nix
+/// giving the same beside its `locked`, and what was asked for it.
+fn told_with_both_saying(name: &str, mine: &str) -> (Option<Pinned>, Vec<String>) {
+    let mut after = lock(B, "n");
+    after["nodes"]["mycelium"]["locked"]["narHash"] = json!(mine);
+    let (repo, head) = pinned(name, &after, None);
+    let asks = Fake {
+        prefetched: Ok(prefetched_beside(mine)),
+        ..Fake::vouching()
+    };
+    let told = ours_alone(&repo, &head, "main", &asks);
+    fs::remove_dir_all(&repo).unwrap();
+    (told, asks.asked())
+}
+
 // On 5 December `ready` twice turned down a lock whose hash was right:
 // nix 2.35.6 gave the hash beside `locked`, where nothing looked.
 #[test]
@@ -151,19 +166,11 @@ fn a_hash_of_base64s_every_letter_is_one_and_one_past_64_letters_is_none() {
     let real = "sha256-Q6iTKtfFugY6K5SjdM/l5CbDuTzAargKWih+lWESpy8=";
     let longest = format!("sha256-{}", "a".repeat(64));
     for (name, mine) in [("hash-real", real), ("hash-longest", &longest)] {
-        let mut after = lock(B, "n");
-        after["nodes"]["mycelium"]["locked"]["narHash"] = json!(mine);
-        let (repo, head) = pinned(name, &after, None);
-        let asks = Fake {
-            prefetched: Ok(prefetched_beside(mine)),
-            ..Fake::vouching()
-        };
-        let told = ours_alone(&repo, &head, "main", &asks);
+        let (told, _) = told_with_both_saying(name, mine);
         assert!(
             matches!(&told, Some(Pinned::Alone(said)) if said.contains("gave as its `hash`")),
             "a pin whose lock and Nix both say {mine} was told {told:?}"
         );
-        fs::remove_dir_all(&repo).unwrap();
     }
     let mut after = lock(B, "n");
     after["nodes"]["mycelium"]["locked"]["narHash"] = json!(format!("{longest}a"));
@@ -371,14 +378,7 @@ fn a_locks_hash_that_hasnt_a_hashs_shape_is_none_named_and_isnt_said() {
         ("hash-bare", "words-of-its-own"),
         ("hash-short", "sha256-"),
     ] {
-        let mut after = lock(B, "n");
-        after["nodes"]["mycelium"]["locked"]["narHash"] = json!(mine);
-        let (repo, head) = pinned(name, &after, None);
-        let asks = Fake {
-            prefetched: Ok(prefetched_beside(mine)),
-            ..Fake::vouching()
-        };
-        let told = ours_alone(&repo, &head, "main", &asks);
+        let (told, asked) = told_with_both_saying(name, mine);
         assert!(
             matches!(
                 &told,
@@ -387,8 +387,7 @@ fn a_locks_hash_that_hasnt_a_hashs_shape_is_none_named_and_isnt_said() {
             ),
             "a lock whose narHash is {mine:?} was told {told:?}"
         );
-        assert!(asks.asked().is_empty(), "such a lock was asked after");
-        fs::remove_dir_all(&repo).unwrap();
+        assert!(asked.is_empty(), "such a lock was asked after");
     }
     // Nix's own, misshapen so, is none given, and isn't said either.
     let (repo, head) = pinned_to_b("hash-misshapen", None);
