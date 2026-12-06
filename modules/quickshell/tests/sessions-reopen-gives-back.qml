@@ -373,12 +373,13 @@ ShellRoot {
             JSON.stringify(root.leftUntold) === '["s-56","s-58"]'
                 && root.placesFocused.length === 0,
             JSON.stringify([root.leftUntold, root.placesFocused, Sessions.reopening]));
-        root.handOverKept(3, "untoldPlaced", "s-59");
+        root.handOverKept(3, "untoldPlaced", "s-59", [90, 92]);
         root.listElsewhere();
     }
 
     // And opened where it's kept, the monitor's third workspace, so placed
-    // as held there: said as it's placed, with the ask it was still behind.
+    // as held there: said as it's placed, with the ask the walk left it
+    // behind, a window niri lists elsewhere.
     function untoldPlaced() {
         const waiting = Sessions.reopening?.waiting;
         if (!waiting)
@@ -387,17 +388,17 @@ ShellRoot {
         Sessions.lockLetGo = true;
         Niri.workspaces = Object.assign({}, Niri.workspaces, {
             "19": { id: 19, idx: 3, output: "Virtual-2", "is_focused": false } });
-        Niri.windows = Object.assign({}, Niri.windows, { "92": { id: 92, pid: 920,
+        Niri.windows = Object.assign({}, Niri.windows, { "93": { id: 93, pid: 930,
             "workspace_id": 19, opened: "kitty", layout: { "pos_in_scrolling_layout": [1, 1] } } });
-        waiting.landsOn.before = [92];
-        waiting.opened = 92;
+        const behind = JSON.stringify(waiting.landsOn?.before);
+        waiting.opened = 93;
         Sessions.placeOpened();
         Expect.expect("one placed untold says so as its wait ends, and what it was behind",
-            JSON.stringify(root.leftUntold) === '["s-56","s-58","s-59"]'
+            behind === "[92]" && JSON.stringify(root.leftUntold) === '["s-56","s-58","s-59"]'
                 && root.untoldLines[2] === "sessions: s-59's place not told focused as its "
                     + "wait ended, behind window 92"
                 && root.placesFocused.length === 0 && Sessions.reopening.waiting === null,
-            JSON.stringify([root.leftUntold, root.untoldLines, root.placesFocused,
+            JSON.stringify([behind, root.leftUntold, root.untoldLines, root.placesFocused,
                 Sessions.reopening]));
         Qt.exit(0);
     }

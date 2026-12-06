@@ -1,11 +1,12 @@
 // The session work's journal lines whose outside words no rule upstream
-// holds to a plain word's letters, each built whole here, so the places
-// cases hold the very line Sessions.qml says rather than only the builders
-// it calls. A word from a presence, a hand-over, a give-up or a file is
-// said through Viewers.js, so no line end or hidden mark in it can forge a
-// line of its own, and no id on these lines is bare past what's shown. The
-// lines saying an id held upstream (Reopening.plainId, aViewersName and
-// the walk's wordable) still say it bare, uncut.
+// holds to a plain word's letters, each built whole here, where the places
+// cases hold each line whole; that Sessions.qml says it through these is
+// held only where a case hears it said. A word from a presence, a
+// hand-over, a give-up or a file is said through Viewers.js, so no line
+// end or hidden mark in it can forge a line of its own, and no id on
+// these lines is bare past what's shown. The lines saying an id held
+// upstream (Reopening.plainId, aViewersName and the walk's wordable)
+// still say it bare, uncut.
 .pragma library
 .import "Viewers.js" as Viewers
 
@@ -42,21 +43,121 @@ function causeHeardAgain(named, shown) {
 }
 
 // The sessions left off what waits on Joel as they go out of his reach,
-// or back on as they come into it, by address: the first ADDRESSES_SAID
-// and how many more, since a realm's presences set how many there are and
-// a line past what the journal takes whole is split where their words are.
+// or back on as they come into it, by address, as lines of ADDRESSES_SAID
+// each: a realm's presences set how many there are, and a line past what
+// the journal takes whole is split where their words are, while every one
+// is still said, since the lines are what tells a far want left off from
+// one never asked. When there's more than one, each says which it is of
+// how many.
 const ADDRESSES_SAID = 20;
-function addressesSaid(addresses, shown) {
-    const more = addresses.length - ADDRESSES_SAID;
-    return addresses.slice(0, ADDRESSES_SAID).map(address => Viewers.idSaid(address, shown))
-        .join(" ") + (more > 0 ? ` and ${more} more` : "");
+function addressLines(saying, addresses, shown) {
+    const lines = [];
+    for (let first = 0; first < addresses.length; first += ADDRESSES_SAID) {
+        lines.push(addresses.slice(first, first + ADDRESSES_SAID)
+            .map(address => Viewers.idSaid(address, shown)).join(" "));
+    }
+    return lines.map((line, at) => `${saying}${line}`
+        + (lines.length > 1 ? ` (${at + 1} of ${lines.length})` : ""));
 }
 function leftOff(addresses, shown) {
-    return "sessions: left off what waits on Joel, out of his reach: "
-        + addressesSaid(addresses, shown);
+    return addressLines("sessions: left off what waits on Joel, out of his reach: ",
+        addresses, shown);
 }
 function noLongerLeftOff(addresses, shown) {
-    return `sessions: no longer left off what waits on Joel: ${addressesSaid(addresses, shown)}`;
+    return addressLines("sessions: no longer left off what waits on Joel: ", addresses, shown);
+}
+
+// What of a session's record's `env` it's started with again (Sessions's
+// startedWith): each name in `passed` whose value is a plain word, as
+// NAME=value, the fence as fenceAgain says, and the journal line saying
+// what was left out and how the fence came back, or "" when nothing was
+// left out and the fence came back as it ran. The names left out come
+// from the record as the harness wrote it, so the line says them quoted
+// (wordsSaid), cut at `shown`. Those `passed` names are always said,
+// first, so one that didn't survive is never hidden; of the rest, the
+// first NAMES_SAID and how many more, so a record of many can't make one
+// line past what the journal takes whole. An env that's no object names
+// only itself, said as its JSON. No env at all starts it as main always
+// has, with nothing passed on.
+const PLAIN_VALUE = /^[A-Za-z0-9._-]+$/u;
+const NAMES_SAID = 5;
+const FENCE = "PI_SANDBOX";
+function startedAgain(id, given, passed, shown) {
+    if (given === undefined || given === null) {
+        return { kept: [], said: "" };
+    }
+    const object = typeof given === "object" && !Array.isArray(given);
+    const names = object ? Object.keys(given) : [given];
+    const fencing = passed.includes(FENCE);
+    const own = name => fencing && name === FENCE;
+    const plain = passed.filter(name => !own(name) && object && names.includes(name)
+        && typeof given[name] === "string" && PLAIN_VALUE.test(given[name]));
+    const fence = fencing ? fenceAgain(given, shown) : { kept: [], as: "" };
+    const left = names.filter(name => !(own(name) || plain.includes(name)));
+    const others = left.filter(name => !passed.includes(name));
+    const named = left.filter(name => passed.includes(name)).concat(others.slice(0, NAMES_SAID))
+        .map(name => Viewers.wordsSaid(name, shown));
+    const more = others.length > NAMES_SAID ? ` and ${others.length - NAMES_SAID} more` : "";
+    const since = passed.length === 0 ? "since none of it is passed on"
+        : `since only ${passed.join(" and ")}, each a plain word, are passed on`;
+    const parts = [
+        left.length === 0 ? ""
+            : `started without ${named.join(", ")}${more} from its record, ${since}`,
+        fence.as === "" ? "" : `starts ${fence.as}`,
+    ].filter(part => part !== "");
+    const keptOf = name => (plain.includes(name) ? [`${name}=${given[name]}`] : []);
+    const kept = passed.reduce((all, name) => all.concat(own(name) ? fence.kept : keptOf(name)),
+        []);
+    const said = parts.length === 0 ? ""
+        : `sessions: ${Viewers.idSaid(id, shown)} ${parts.join("; it ")}`;
+    return { kept, said };
+}
+
+// What a record's fence comes back as, by what the harness made of the
+// value it ran with, so it never comes back looser than it ran. The
+// harness's fence-stage.ts askedSandbox reads it exactly, by three words:
+//     const asked = given.trim();
+//     if (asked === OFF) return {};
+//     if (names.known.includes(asked)) return { name: asked };
+// with fence and strict known, and any other string read as the fence.
+// So fence and strict come back as they are; off, which no pi it starts
+// is ever given (its withoutOff, ISXEG8 [8599528b]), is left out, so it
+// starts as a fresh session would; and any other string comes back as
+// the fence. It's trimmed by ECMAScript's own white space, as the harness
+// trims it, since Qt's engine's trim takes U+0085 too and would make an
+// off of a value the harness ran fenced. An env that's no object, or a
+// fence that's no string, which no process's environment holds, can't
+// say what it ran with, so it comes back strict, the one never looser;
+// one naming no fence ran with none asked, and is started so again.
+const FENCES = ["fence", "strict"];
+const OFF = "off";
+const SPACE = "[\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a"
+    + "\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]";
+const TRIMMED = new RegExp(`^${SPACE}+|${SPACE}+$`, "gu");
+const STRICTLY = { kept: [`${FENCE}=strict`],
+    as: "under the strict fence, as its record's env can't say its fence" };
+function fenceAgain(given, shown) {
+    if (typeof given !== "object" || Array.isArray(given)) {
+        return STRICTLY;
+    }
+    if (!Object.keys(given).includes(FENCE)) {
+        return { kept: [], as: "" };
+    }
+    const value = given[FENCE];
+    if (typeof value !== "string") {
+        return STRICTLY;
+    }
+    const asked = value.replace(TRIMMED, "");
+    if (FENCES.includes(asked)) {
+        return { kept: [`${FENCE}=${asked}`], as: "" };
+    }
+    if (asked === OFF) {
+        return { kept: [], as: `as a fresh session would, since ${FENCE}=off is never `
+            + "what one is started with" };
+    }
+    const read = Viewers.wordsSaid(value, shown);
+    return { kept: [`${FENCE}=fence`],
+        as: `under the fence, as the harness read its ${FENCE}, ${read}` };
 }
 
 // The asks a reopened session's landing was still behind as its wait
