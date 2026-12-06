@@ -192,6 +192,65 @@ fn a_machine_in_two_realms_says_which_its_stop_never_reached() {
     );
 }
 
+#[test]
+fn what_a_far_machine_says_or_calls_itself_reaches_joels_line_plain() {
+    let (_, _, stopping, resuming) = stopped_and_resumed("forged", |mac| {
+        mac.refusing = Some("machine=mac");
+        mac.refusal = Some("refused\r\u{1b}[2K\u{202e}\n<3>forged");
+    });
+    assert_eq!(
+        (stopping.as_str(), resuming.as_str()),
+        (
+            "stopping 2 sessions on here; mac couldn't stop there: refused [2K, so its \
+             agents may run on",
+            "resuming every session on here; mac couldn't resume there: refused [2K, \
+             tried again each minute"
+        ),
+        "why a machine refused is one plain line, and nothing after its first"
+    );
+
+    let took = [
+        Took {
+            machine: "mac\n<3>forged".to_owned(),
+            recorded: true,
+            reached: true,
+            failed: vec![],
+            realm: None,
+        },
+        Took {
+            machine: "far\u{2066}".to_owned(),
+            recorded: false,
+            reached: false,
+            failed: vec!["couldn't stop there: nowhere".to_owned()],
+            realm: Some("work\u{1b}[2K".to_owned()),
+        },
+    ];
+    assert_eq!(
+        pause::said("stopping", &took, Some(1)),
+        "stopping 1 session on mac <3>forged; far in work [2K couldn't stop there: \
+         nowhere, so its agents run on",
+        "nor can a machine's name or realm break the line or turn it around"
+    );
+
+    let long = "\u{e9}".repeat(pause::SAID_MOST);
+    let many: Vec<Took> = (0..40)
+        .map(|machine| Took {
+            machine: format!("{machine}{long}"),
+            recorded: false,
+            reached: false,
+            failed: vec![format!("couldn't stop there: {long}")],
+            realm: None,
+        })
+        .collect();
+    let line = pause::said("stopping", &many, None);
+    assert!(
+        line.chars().count() <= pause::LINE_MOST + 5 && line.ends_with("so its agents run on"),
+        "forty machines with long names keep the line under journald's bound, and its \
+         end: {} characters",
+        line.chars().count()
+    );
+}
+
 /// Stops `stop-all-1` with the Mac taking it, resumes it, and answers the
 /// Mac's resume as `answer` sets the Mac up to, with what the stop kept
 /// of the Mac as `kept` says.
