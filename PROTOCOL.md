@@ -7594,14 +7594,30 @@ Its `links` names the machines that tell it their sessions themselves
 and are in reach of it now: each whose own word of a living session
 its store holds, but the machine told, 256 at most, in the order of
 their names, left out when there are none. Only a link's end says it,
-and only one whose node tells no stubs, as a worker's doesn't. It
-says its machine again at once as they move, as last measured, since
-the next minute's `Machine` would leave a minute in which the node
-that tells it stubs told it of a machine it links. The end hearing it
-bounds them: it keeps the first 256 that are a machine's name as a
-way's is, of letters, digits, `-`, `_` and `@`, with the machine's
-record, and drops the rest, saying so once in its log for as long as
-the link stands.
+and only one whose node tells no stubs, as a worker's doesn't. It says
+its machine again at once as they move, as last measured, since the
+next minute's `Machine` would leave a minute in which the node that
+tells it stubs told it of a machine it links. One that leaves them
+while this machine's own link with it stands is named still for 20
+seconds, the time an end is held, and said gone at the first look
+after, looks being a second apart: a session that ends and is said
+again within that, as an older end's is, moved them twice, and the
+node that tells stubs sent a stub of it and ended the stub for each
+return. A link stands where one was let in and none has dropped
+since, and no session of its machine is held out of reach. One whose
+link drops is said gone within a look, whether or not a presence is
+still held through it, since for as long as it is named the node that
+tells stubs tells this machine none of its sessions. A link that ends
+marking no drop, as one killed outright or stopped with its node
+does, is known gone by a session held through it, marked out of
+reach; where none was left, its machine is named until the 20
+seconds are up. At the 256, a machine found comes before one named
+still.
+Nothing is held in the store for this: the session's end is carried
+out as it comes. The end hearing it bounds them: it keeps the first
+256 that are a machine's name as a way's is, of letters, digits, `-`,
+`_` and `@`, with the machine's record, and drops the rest, saying so
+once in its log for as long as the link stands.
 
 `"Machines"` gives each other machine as its own end of a link last
 said it, about once a minute.
