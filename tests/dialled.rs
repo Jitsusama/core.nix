@@ -4,13 +4,18 @@
 //! proves no more than that way says, for as long as the ways kept say
 //! it. And a home's dial of a room by its provider's program, which is
 //! no such line and is held to no way.
+//!
+//! Long because each test starts a node of its own and plays the far
+//! ends of its lines, over one stand-in and one set of helpers they
+//! all share.
 
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::Path;
-use std::process::{Child, ChildStdin, Stdio};
-use std::time::Duration;
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::mpsc::{self, Receiver};
+use std::time::{Duration, Instant, SystemTime};
 
 use jiff::{SignedDuration, Timestamp};
 use process::{made, mycelium};
@@ -254,23 +259,67 @@ fn furnished(home: &Path, kept: &[(&str, &str)], there: &[(&str, &str)]) {
 /// Kestrel's node started in `home`, once [`furnished`], dialling the
 /// lines of its file of SSH links.
 fn started(home: &Path) -> Running {
+    Running(
+        node(home)
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("the node starts"),
+    )
+}
+
+/// Kestrel's node as it is started in `home`, once [`furnished`], to
+/// dial the lines of its file of SSH links.
+fn node(home: &Path) -> Command {
     let bin = home.join("bin");
     let lines = home.join("lines");
     let path = std::env::var_os("PATH").unwrap_or_default();
     let path =
         std::env::join_paths(std::iter::once(bin.clone()).chain(std::env::split_paths(&path)))
             .expect("a search path");
+    let mut node = mycelium(home, &["node"]);
+    node.args(["--machine", "kestrel", "--ssh-file"])
+        .arg(&lines)
+        .env("PATH", path)
+        .current_dir(home);
+    node
+}
 
-    Running(
-        mycelium(home, &["node"])
-            .args(["--machine", "kestrel", "--ssh-file"])
-            .arg(&lines)
-            .env("PATH", path)
-            .current_dir(home)
-            .stderr(Stdio::null())
-            .spawn()
-            .expect("the node starts"),
-    )
+/// What a node says to its log, each line as it says it.
+struct Log(Receiver<String>);
+
+impl Log {
+    /// Kestrel's node started in `home` as [`started`] starts it, with
+    /// what it says to its log, read as it is said so the node never
+    /// waits to say it.
+    fn of(home: &Path) -> (Running, Self) {
+        let mut node = Running(
+            node(home)
+                .stderr(Stdio::piped())
+                .spawn()
+                .expect("the node starts"),
+        );
+        let said = BufReader::new(node.0.stderr.take().expect("its log is kept"));
+        let (says, heard) = mpsc::channel();
+        std::thread::spawn(move || {
+            for line in said.lines().map_while(Result::ok) {
+                let _ = says.send(line);
+            }
+        });
+        (node, Self(heard))
+    }
+
+    /// The next line the node says to its log that holds `words`.
+    fn says(&self, words: &str) -> String {
+        let until = Instant::now() + PATIENCE;
+        loop {
+            let left = until.saturating_duration_since(Instant::now());
+            let line = (self.0.recv_timeout(left))
+                .unwrap_or_else(|error| panic!("the node's log never said ({error}): {words}"));
+            if line.contains(words) {
+                return line;
+            }
+        }
+    }
 }
 
 // A room dials each line of its SSH file and took the machine at its
@@ -499,7 +548,7 @@ fn a_room_a_wrong_way_unproved_is_held_once_that_way_is_gone_or_written_over() {
     let bin = home.join("bin");
     fs::write(bin.join("asks-192.0.2.10"), "tern 192.0.2.7 ").expect("what it waits for");
     fs::write(bin.join("asks-192.0.2.11"), "tern 192.0.2.7 ").expect("what it waits for");
-    let _node = started(home);
+    let (_node, log) = Log::of(home);
     let ways = home.join("s").join("mycelium").join("ways");
 
     let unproven = "a worker no pinned key proved to it";
@@ -517,6 +566,14 @@ fn a_room_a_wrong_way_unproved_is_held_once_that_way_is_gone_or_written_over() {
         !lapsed.contains(unproven),
         "it stays unproven over the same link once the wrong way is gone: {lapsed}"
     );
+    // The other is judged at a look after that way went, which its
+    // log shows as what speaks against it changes, and is still
+    // unheld then (our council 000035: F5 and F13).
+    kept_anew(&ways, "osprey", "192.0.2.12");
+    log.says(
+        "osprey, which a line of the SSH file reached at 192.0.2.11, is still taken as no \
+         sibling proven: the way kept for it is at 192.0.2.12",
+    );
     assert!(
         !bin.join("later-192.0.2.11").exists(),
         "one a way kept still speaks against was held as another's way went"
@@ -526,6 +583,107 @@ fn a_room_a_wrong_way_unproved_is_held_once_that_way_is_gone_or_written_over() {
     assert!(
         !written.contains(unproven),
         "it stays unproven over the same link once its way is the one its line proves: {written}"
+    );
+}
+
+/// Writes over, where it lies, the way kept in `ways` for `machine`,
+/// as its own word just now at `address`: a change to its file alone,
+/// which moves no time of the folder's.
+fn written_over(ways: &Path, machine: &str, address: &str) {
+    let (at, line) = (now(), way(machine, address));
+    fs::write(
+        ways.join(machine),
+        format!("# heard from {machine} at {at}\n{line}\n"),
+    )
+    .expect("the way is written over");
+}
+
+// The log is told again where what speaks against a far end changes,
+// and that is the word of whoever writes the ways: a sibling whose
+// ways are kept could change it at every look, a line a second for as
+// long as the link stood, where each other line a far end can have
+// said is counted (our council 000035: F6, F17 and F26; the owner's
+// ruling of 6 December 2026).
+#[test]
+fn a_room_tells_its_log_four_times_at_most_what_else_speaks_against_one_unheld() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    furnished(home, &[("wren", "192.0.2.8")], &[("192.0.2.8", "skiff")]);
+    let (_node, log) = Log::of(home);
+    let ways = home.join("s").join("mycelium").join("ways");
+    let first = answered(home, "192.0.2.8");
+    assert!(
+        first.contains("a worker no pinned key proved to it"),
+        "one at an address another name's way holds is a sibling proven: {first}"
+    );
+
+    // The way kept at its address is the first by name, so each of
+    // these changes whose it is.
+    let still = "skiff, which a line of the SSH file reached at 192.0.2.8, is still taken";
+    kept_anew(&ways, "tern", "192.0.2.8");
+    log.says(&format!(
+        "{still} as no sibling proven: the way kept at 192.0.2.8 is tern's"
+    ));
+    kept_anew(&ways, "osprey", "192.0.2.8");
+    log.says(&format!(
+        "{still} as no sibling proven: the way kept at 192.0.2.8 is osprey's"
+    ));
+    fs::remove_file(ways.join("osprey")).expect("a way goes");
+    log.says(&format!(
+        "{still} as no sibling proven: the way kept at 192.0.2.8 is tern's"
+    ));
+    fs::remove_file(ways.join("tern")).expect("a way goes");
+    let fourth = log.says(&format!(
+        "{still} as no sibling proven: the way kept at 192.0.2.8 is wren's"
+    ));
+    assert!(
+        !fourth.contains("said no more"),
+        "the fourth change is the last said: {fourth}"
+    );
+    kept_anew(&ways, "tern", "192.0.2.8");
+    let last = log.says(&format!("{still} as no sibling proven"));
+    assert!(
+        last.contains("said no more over this link"),
+        "the fifth change is said as any other: {last}"
+    );
+}
+
+// A folder changed within two seconds of its judging is judged at the
+// next look too, and one whose time read ahead of the clock, as after
+// a clock stepped back, was taken as settled: a change to a way's
+// file alone, which moves no time of the folder's, then went unjudged
+// for a minute, where the ways are said from such a folder at every
+// look (our council 000035: F7).
+#[test]
+fn a_room_judges_at_each_look_one_unheld_while_its_ways_read_changed_ahead_of_its_clock() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    furnished(
+        home,
+        &[("osprey", "192.0.2.8"), ("wren", "192.0.2.8")],
+        &[("192.0.2.8", "skiff")],
+    );
+    let bin = home.join("bin");
+    fs::write(bin.join("asks-192.0.2.8"), "wren 192.0.2.99 ").expect("what it waits for");
+    let (_node, log) = Log::of(home);
+    let ways = home.join("s").join("mycelium").join("ways");
+    let unproven = "a worker no pinned key proved to it";
+    let first = answered(home, "192.0.2.8");
+    assert!(
+        first.contains(unproven),
+        "one at an address another name's way holds is a sibling proven: {first}"
+    );
+
+    let ahead = SystemTime::now() + Duration::from_secs(3600);
+    (fs::File::open(&ways).and_then(|folder| folder.set_modified(ahead)))
+        .expect("the folder's time is set ahead");
+    written_over(&ways, "osprey", "192.0.2.30");
+    log.says("is still taken as no sibling proven: the way kept at 192.0.2.8 is wren's");
+    written_over(&ways, "wren", "192.0.2.99");
+    let held = later(home, "192.0.2.8");
+    assert!(
+        !held.contains(unproven),
+        "it stays unproven once no way kept speaks against it: {held}"
     );
 }
 
