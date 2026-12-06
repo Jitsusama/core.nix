@@ -1527,6 +1527,18 @@ async fn run_paced(
             ..membership.hello()
         };
         let exchange = exchange_with(places, &here, &other, worker, membership.proves());
+        // Only the node knows which machines its links reach now, so
+        // only an end it keeps names those first.
+        let exchange = match starting
+            .as_ref()
+            .and_then(|starting| starting.asking.as_ref())
+        {
+            Some(Asking::Kept(asks, _)) => {
+                let asks = asks.clone();
+                exchange.linked_by(Box::new(move || asks.reached().into_iter().collect()))
+            }
+            _ => exchange,
+        };
         if worker {
             exchange.gating(gates.clone())
         } else {
