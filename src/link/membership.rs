@@ -392,7 +392,7 @@ impl Membership for Realm {
             patches: true,
             takes: true,
             hyphae: true,
-            senses: false,
+            senses: true,
             ways: true,
             many: true,
         }

@@ -2708,16 +2708,70 @@ impl Sensing {
     }
 }
 
-/// Answers `ask` through `back`.
+/// Asks this machine's node at `node` what the room `asked` names is
+/// told of the units it senses, and answers `ask` with it through
+/// `back`: the node's answer where it is one to that ask and within
+/// its bounds, at most [`SENSED_MOST`] lines and as many units shut
+/// in a line of at most [`SENSED_LONGEST`] bytes, and else why none.
+/// The node holds the ask until something moved, its own hour at
+/// most, so it is waited on for `within` and no longer. Once
+/// `stopped` is dropped, as a later ask of the source takes this
+/// one's place or the link ends, the node is hung up on, which ends
+/// its wait, and the ask is answered that it was let go.
 async fn sensed_by_node(
     (node, here): (PathBuf, String),
     asked: crate::wire::Request,
     (ask, back): (u64, mpsc::UnboundedSender<(u64, Reply)>),
     within: Duration,
-    stopped: oneshot::Receiver<()>,
+    mut stopped: oneshot::Receiver<()>,
 ) {
-    let _ = (node, asked, within, stopped);
-    let _ = back.send((ask, Err(format!("{here} senses nothing yet"))));
+    let asking = async {
+        let unanswered = |error: io::Error| format!("{here}'s node didn't answer: {error}");
+        let (reading, mut writing) = tokio::net::UnixStream::connect(&node)
+            .await
+            .map_err(unanswered)?
+            .into_split();
+        let mut line = serde_json::to_string(&asked).map_err(|error| error.to_string())?;
+        line.push('\n');
+        writing
+            .write_all(line.as_bytes())
+            .await
+            .map_err(unanswered)?;
+        let over = || format!("{here}'s node answered more than an answer holds");
+        // A byte past the longest, so a longer line shows as one.
+        let most = SENSED_LONGEST as u64 + 1;
+        let mut reading = BufReader::new(tokio::io::AsyncReadExt::take(reading, most));
+        let mut said = Vec::new();
+        let read = reading.read_until(b'\n', &mut said).await;
+        if !read.is_ok_and(|read| read > 0) {
+            return Err(format!("{here}'s node stopped answering"));
+        }
+        // Held to here, since closing it could read to the node as
+        // its asker hanging up.
+        drop(writing);
+        if said.len() > SENSED_LONGEST {
+            return Err(over());
+        }
+        match serde_json::from_slice::<Reply>(&said) {
+            Ok(Ok(Response::RoomSensed { lines, count, shut }))
+                if lines.len() <= SENSED_MOST && shut.len() <= SENSED_MOST =>
+            {
+                Ok(Response::RoomSensed { lines, count, shut })
+            }
+            Ok(Ok(Response::RoomSensed { .. })) => Err(over()),
+            Ok(Err(why)) => Err(format!("{here}'s node refused it: {why}")),
+            _ => Err(format!("{here}'s node answered what is no answer to it")),
+        }
+    };
+    let reply = tokio::select! {
+        reply = tokio::time::timeout(within, asking) => reply.unwrap_or_else(|_| {
+            Err(format!("{here}'s node gave no answer within its hour; ask again"))
+        }),
+        // Hanging up on the node ends its wait.
+        _ = &mut stopped => Err(format!("{here} let it go for a later ask of its source")),
+    };
+    // A link that dropped meanwhile has nobody to answer.
+    let _ = back.send((ask, reply));
 }
 
 /// What this end lends the other machine: through its lender, where the
@@ -4577,9 +4631,7 @@ impl<S: Store> End<S> {
                 "mycelium: {} handed this machine a lend, which no node here takes",
                 self.other
             ),
-            Frame::Hands(handed) => {
-                self.handed_on.send_replace(Some(handed));
-            }
+            Frame::Hands(handed) => drop(self.handed_on.send_replace(Some(handed))),
             Frame::Carry {
                 ask,
                 quest,
@@ -5596,14 +5648,106 @@ impl<S: Store> End<S> {
         }
     }
 
-    /// Answers what the other end's machine asks to be told of an
-    /// outside source.
+    /// Answers what the other end's machine, a room, asks to be told
+    /// of an outside source this machine reads, away from the link's
+    /// own work: refused where [`Self::lets_senses`] says why, and
+    /// else asked of this machine's node under the name the other
+    /// end's way in pinned, never one the frame says, and held until
+    /// the node answers ([`sensed_by_node`]). A later ask of a source
+    /// takes the place of the one held of it, which is answered that
+    /// it was let go. An end that never said it carries senses is
+    /// answered nothing: it couldn't have asked, and an answer whose
+    /// body it can't read would end its link. The log says each
+    /// reason once a link.
     fn senses_here(&mut self, asked: Senses) {
-        let Senses { ask, .. } = asked;
-        let _ = &self.sensing;
-        let unbuilt = Err(format!("{} senses nothing yet", self.here));
-        // The link outlives this call, so its loop is there to send it.
-        let _ = self.answering.send((ask, unbuilt));
+        let Senses {
+            ask,
+            source,
+            units,
+            after,
+        } = asked;
+        let (here, other) = (self.here.clone(), self.other.clone());
+        if !self.sensing.said {
+            self.sensing.tell(format!(
+                "senses: {other} asked what {here} senses though the two never both said they \
+                 carry that, which is dropped"
+            ));
+            return;
+        }
+        let node = match self.lets_senses(&source, &units) {
+            Ok(node) => node,
+            Err(why) => {
+                self.sensing.tell(format!(
+                    "senses: refused what {other} asked to be told of: {why}"
+                ));
+                let refused = Err(format!("{here} senses nothing for {other}: {why}"));
+                // The link outlives this call, so its loop is there to send it.
+                let _ = self.answering.send((ask, refused));
+                return;
+            }
+        };
+        let (stop, stopped) = oneshot::channel();
+        // Dropping the one held of this source ends its wait, which
+        // answers it that it was let go.
+        self.sensing.held.insert(source.clone(), (ask, stop));
+        let asked = crate::wire::Request::RoomSenses {
+            room: other,
+            source,
+            units,
+            after,
+        };
+        tokio::spawn(sensed_by_node(
+            (node, here),
+            asked,
+            (ask, self.answering.clone()),
+            self.sensing.within,
+            stopped,
+        ));
+    }
+
+    /// This machine's node's socket, where what the other end asks to
+    /// be told of `source` is let, or why it isn't. The other end is a
+    /// worker of this machine or a machine its way in releases, one
+    /// its node made, as for a lend and a quest. Its way in pinned its
+    /// name: a key its link came in by, or this end's own dial, which
+    /// holds its far end to the name first said over it. The source
+    /// is a source's word, the units are at most [`SENSES_MOST`], and
+    /// each is a unit of that source by the grammar: one amiss
+    /// refuses the ask whole, and no refusal says a unit back. And
+    /// the link holds asks of fewer than [`SENSES_AT_ONCE`] other
+    /// sources.
+    fn lets_senses(&self, source: &str, units: &[String]) -> Result<PathBuf, String> {
+        let here = &self.here;
+        if !self.sensing.made {
+            return Err(format!(
+                "it is neither a worker of {here}'s nor a machine {here} made"
+            ));
+        }
+        if !self.sensing.pinned {
+            let unpinned = "nothing pinned its name, neither a key its link came in by nor \
+                            the way it was dialled by";
+            return Err(unpinned.to_owned());
+        }
+        if crate::sense::source(source).is_err() {
+            return Err("the source it names is none".to_owned());
+        }
+        if units.len() > SENSES_MOST {
+            return Err(format!("it names more than {SENSES_MOST} units"));
+        }
+        for unit in units {
+            let unit = crate::sense::Unit::parse(unit).map_err(|_| "a unit it names is none")?;
+            if unit.source() != source {
+                return Err("a unit it names is of another source".to_owned());
+            }
+        }
+        let held = &self.sensing.held;
+        if !held.contains_key(source) && held.len() >= SENSES_AT_ONCE {
+            return Err(format!(
+                "it holds asks of {SENSES_AT_ONCE} sources over this link already"
+            ));
+        }
+        let node = self.node.clone();
+        node.ok_or_else(|| format!("this link reaches no node of {here}'s"))
     }
 
     /// Hands a lend the other end asks of this machine to its lender, only
@@ -5830,6 +5974,9 @@ impl<S: Store> End<S> {
         self.handover.ran |= matches!(reply, Ok(Response::Started(_)));
         let quest = matches!(reply, Ok(Response::Hypha(_)));
         send(writing, &Frame::Started { ask, reply }).await?;
+        // An ask of what a room senses holds its source's place until
+        // its answer is written.
+        self.sensing.held.retain(|_, (held, _)| *held != ask);
         if quest {
             // Its line is written, so the turn its answer held is let go.
             self.hyphae.crossed();
