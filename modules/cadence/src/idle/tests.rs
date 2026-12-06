@@ -1334,6 +1334,7 @@ fn a_presence_counts_from_its_last_turn_across_a_restart() {
     let seven = |p: &Presence| p.owner.as_ref().and_then(|o| o.pid) == Some(7);
     let q = Quiet::from(&turned_later, None, Some("b"), (false, false), seven).expect("one");
     assert_eq!(q.since, Some(1_000_060), "from its last turn's end");
+    assert_eq!(q.took, 60, "its last turn's length, in seconds");
     assert!(!q.unstarted, "it turned after its start");
     assert!(q.running && q.listening, "{q:?}");
     assert_eq!(
