@@ -16927,27 +16927,28 @@ struct Nowhere {
 
 /// [`CORES_TAKEN_NOW`] where `misses` say so of one of `machines`, those
 /// judged, as of `now`, this node's clock as their placing began, and
-/// otherwise nothing: where one missed for cores alone and has as many
-/// in all, of those work there may use, as were asked. A machine in
-/// reach lacks cores free only where its room, heard lately, says runs
-/// in hand whose cores can be counted, and one away that has fewer in
-/// all misses for being away besides. So every reason of a miss is
-/// read: one away, one unheard, one that can't count its cores taken
-/// and one that misses for anything else never count, since no cores
-/// freed would mend them or nothing says they come free. Placing reads
+/// otherwise nothing: where one missed for cores alone, lacking them
+/// free or unable to say, and may have them free at a later asking
+/// ([`placement::cores_free_later`]): it has as many in all, of those
+/// work there may use, as were asked, and its room, heard lately, says
+/// its runs in hand, counted or not. One away that has fewer in all
+/// misses for being away besides. So every reason of a miss is read:
+/// one away, one unheard, one whose room says no runs in hand and one
+/// that misses for anything else never count, since no cores freed
+/// would mend them or nothing says they come free. Placing reads
 /// its own clock a moment after `now`, so a room dated ahead of this
 /// node's clock by all but the whole it is heard within may lose the
 /// words, and none gains them.
 fn taken_now(misses: &[Miss], machines: &[facts::Machine], now: jiff::Timestamp) -> &'static str {
-    let has = |name: &str, asked: u32| {
+    let later = |name: &str, asked: u32| {
         let said = machines.iter().find(|one| one.name == name);
-        let taken = said.and_then(|one| placement::cores_taken(one, now));
-        taken.is_some_and(|(cores, _)| asked <= cores)
+        said.is_some_and(|one| placement::cores_free_later(one, asked, now))
     };
     let for_cores_alone = |miss: &Miss| {
-        let cores = |why: &placement::Because| {
-            matches!(why, placement::Because::Lacks(Need::Cores(asked))
-                if has(&miss.machine, asked.get()))
+        let cores = |why: &placement::Because| match why {
+            placement::Because::Lacks(Need::Cores(asked))
+            | placement::Because::Unknown(Need::Cores(asked)) => later(&miss.machine, asked.get()),
+            _ => false,
         };
         !miss.because.is_empty() && miss.because.iter().all(cores)
     };

@@ -1326,13 +1326,6 @@ fn decide_newest_as_of(
     decide_newest(work, machines, loads, refused, kits)
 }
 
-/// Whether `machine`, short of `asked` cores free as of `now`, may have
-/// them free at a later asking.
-#[cfg(test)]
-fn cores_free_later(_machine: &Machine, _asked: u32, _now: jiff::Timestamp) -> bool {
-    false
-}
-
 /// Decides now, by a draw of its own, weighed by `weights`.
 fn decide_weighing(
     work: &Work,
@@ -2299,6 +2292,17 @@ fn cores_ever(machine: &Machine, asked: u32) -> Option<bool> {
     let cores = cores_of(machine)?;
     machine.room.as_ref()?.in_hand?;
     Some(asked <= cores)
+}
+
+/// Whether `machine`, short of `asked` cores free as of `now` or unable
+/// to say, may have them free at a later asking: it has as many in
+/// all, of those work there may use, and its room, heard lately, says
+/// its runs in hand, so what takes its cores is runs that end, whether
+/// or not the cores they take can be counted ([`cores_taken`]). Not
+/// one unheard, nor one whose room says no runs in hand, which never
+/// says its cores free.
+pub(crate) fn cores_free_later(machine: &Machine, asked: u32, now: jiff::Timestamp) -> bool {
+    heard(machine, now) && cores_ever(machine, asked) == Some(true)
 }
 
 /// How many of `machine`'s cores are busy as of `now`, counted whole as
