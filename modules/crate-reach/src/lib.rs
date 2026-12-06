@@ -39,8 +39,17 @@ const ASKED: [&str; 4] = ["-e", r"^\[package\]", "-e", r#"path *= *""#];
 /// every other goes unseen. Each manifest is read as text whatever
 /// bytes it holds, as git says of one it takes for binary only that
 /// it matched.
-fn searched(within: &Path, commit: &str) -> std::io::Result<Output> {
-    asking(Command::new("git"), within, commit).output()
+fn searched(within: &Path, commit: &str) -> Result<Output, String> {
+    // Git takes a word that starts with a dash for an option
+    // wherever it stands, and one such has it search the files on
+    // disk. The word that ends options would hold it there, but
+    // not every git's search knows that word.
+    if commit.starts_with('-') {
+        return Err("a word that starts with a dash names no commit to git".to_owned());
+    }
+    asking(Command::new("git"), within, commit)
+        .output()
+        .map_err(|error| format!("git couldn't be run: {error}"))
 }
 
 /// How the search is asked, whatever its asker's git config says.
@@ -48,7 +57,8 @@ fn searched(within: &Path, commit: &str) -> std::io::Result<Output> {
 /// it, and a pattern type of fixed strings matches no line: each
 /// gave a quiet answer naming no crate. `-z` ends each name with a
 /// NUL and leaves it as it is, so one holding a colon or a line end
-/// is still one name.
+/// is still one name. No column and no submodule are belt and
+/// braces: neither setting moved anything this reads.
 const SHAPED: [&str; 9] = [
     "grep",
     "-n",
@@ -61,49 +71,88 @@ const SHAPED: [&str; 9] = [
     "--no-recurse-submodules",
 ];
 
-/// What an asker's environment may name that `-C` doesn't outrank:
-/// another repository, as a hook's does, or a way of reading
-/// pathspecs under which the one given here matches no manifest.
-/// The search is handed none of them.
-const UNHEEDED: [&str; 8] = [
+/// What an asker's environment may name that `-C` doesn't outrank,
+/// none of which the search is handed. The names git itself says
+/// tell where a repository is and what it holds, as `git rev-parse
+/// --local-env-vars` lists them: a hook carries them, an alias and
+/// a worktree too, and with one of a pair gone the other names a
+/// repository nobody set. And the two ways of reading pathspecs
+/// under which the one given here matches other files: the search
+/// says its own pathspec's magic, which outranks the rest.
+const UNHEEDED: [&str; 16] = [
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_COMMON_DIR",
+    "GIT_CONFIG",
+    "GIT_CONFIG_COUNT",
+    "GIT_CONFIG_PARAMETERS",
     "GIT_DIR",
-    "GIT_WORK_TREE",
+    "GIT_GRAFT_FILE",
+    "GIT_IMPLICIT_WORK_TREE",
     "GIT_INDEX_FILE",
     "GIT_OBJECT_DIRECTORY",
-    "GIT_LITERAL_PATHSPECS",
-    "GIT_GLOB_PATHSPECS",
-    "GIT_NOGLOB_PATHSPECS",
+    "GIT_PREFIX",
+    "GIT_REPLACE_REF_BASE",
+    "GIT_SHALLOW_FILE",
+    "GIT_WORK_TREE",
     "GIT_ICASE_PATHSPECS",
+    "GIT_LITERAL_PATHSPECS",
 ];
 
-/// `git` as `searched` asks it, of the folder `within` at `commit`,
-/// which sits where git reads no option, whatever it is named.
+/// What the search is told whatever its asker's environment says:
+/// to read no object in another's place, as a replace ref has it
+/// do, and to fetch none its tree lacks, which would run the
+/// transport that tree's config names.
+const TOLD: [(&str, &str); 2] = [("GIT_NO_REPLACE_OBJECTS", "1"), ("GIT_NO_LAZY_FETCH", "1")];
+
+/// Every manifest, from the tree's top, and no file whose name
+/// only ends as a manifest's does.
+const MANIFESTS: &str = ":(top,glob)**/Cargo.toml";
+
+/// `git` as `searched` asks it, of the folder `within` at `commit`.
 fn asking(mut git: Command, within: &Path, commit: &str) -> Command {
     for named in UNHEEDED {
         git.env_remove(named);
     }
-    git.arg("-C")
+    git.envs(TOLD)
+        .arg("-C")
         .arg(within)
         .args(SHAPED)
         .args(ASKED)
-        .args(["--end-of-options", commit, "--", ":(top)*Cargo.toml"])
+        .args([commit, "--", MANIFESTS])
         .stdin(Stdio::null());
     git
 }
 
 /// Each match in `grep`, as `git grep -n -z` gives it: `COMMIT:FILE`,
 /// a NUL, `LINE`, a NUL, and `TEXT` to the line's end. The file as
-/// named, and the text. Read in that order and not line by line, as
-/// only the NUL ends a file's name.
-fn matches(grep: &str) -> impl Iterator<Item = (&str, &str)> {
+/// named, the line and the text. Read in that order and not line
+/// by line, as only the NUL ends a file's name.
+fn matches(grep: &str) -> impl Iterator<Item = (&str, &str, &str)> {
     let mut rest = grep;
     std::iter::from_fn(move || {
         let (named, after) = rest.split_once('\0')?;
-        let (_, after) = after.split_once('\0')?;
+        let (line, after) = after.split_once('\0')?;
         let (text, after) = after.split_once('\n').unwrap_or((after, ""));
         rest = after;
-        Some((named, text))
+        Some((named, line, text))
     })
+}
+
+/// The folder of the manifest a match names, `named` as git gives
+/// it, `COMMIT:FILE`, on the line `line`. None where the line is no
+/// number, the file no manifest, or the name doesn't begin with the
+/// `commit` asked: it is cut by that commit and not at a colon, as
+/// a commit may be named with one and so may a folder. With no
+/// commit given, it ends at the first colon.
+fn folder_of<'a>(named: &'a str, line: &str, commit: Option<&str>) -> Option<&'a str> {
+    let file = match commit {
+        Some(commit) => named.strip_prefix(commit)?.strip_prefix(':')?,
+        None => named.split_once(':').map_or(named, |(_, file)| file),
+    };
+    let numbered = !line.is_empty() && line.bytes().all(|byte| byte.is_ascii_digit());
+    file.strip_suffix("Cargo.toml")
+        .filter(|folder| numbered && (folder.is_empty() || folder.ends_with('/')))
+        .map(|folder| folder.trim_end_matches('/'))
 }
 
 impl Crates {
@@ -112,7 +161,7 @@ impl Crates {
     #[must_use]
     pub fn at(within: &Path, commit: &str) -> Self {
         searched(within, commit)
-            .map(|grep| Self::of(&String::from_utf8_lossy(&grep.stdout)))
+            .map(|grep| Self::read_of(&String::from_utf8_lossy(&grep.stdout), Some(commit)).0)
             .unwrap_or_default()
     }
 
@@ -123,24 +172,25 @@ impl Crates {
     ///
     /// # Errors
     ///
-    /// Where git couldn't be run, or its search ended otherwise than
-    /// one that read every manifest does: 0, or 1 where none matched,
-    /// and no word of complaint. A manifest git couldn't read ends
-    /// the search 1 too, as no match does, and only its complaint
-    /// tells the two apart. Why is git's own words, or how the
-    /// search ended where it said none.
+    /// Where `commit` is a word git takes for an option, git
+    /// couldn't be run, or its search ended otherwise than one that
+    /// read every manifest does: 0, or 1 where none matched, and no
+    /// word of complaint. A manifest git couldn't read ends the
+    /// search 1 too, as no match does, and only its complaint tells
+    /// the two apart. Why is git's own words, or how the search
+    /// ended where it said none.
     pub fn read(within: &Path, commit: &str) -> Result<Self, String> {
-        let grep = searched(within, commit).map_err(|error| {
-            format!("git couldn't be run to read the crates at {commit}: {error}")
-        })?;
+        let grep = searched(within, commit)
+            .map_err(|why| format!("git couldn't read the crates at {commit}: {why}"))?;
         Self::answered(commit, grep.status.code(), &grep.stdout, &grep.stderr)
     }
 
     /// The crates a search at `commit` gave, where it `ended` as one
     /// that read every manifest does and left no `complaint`: what
-    /// it `said`, read as `of` reads it. A search that says it
-    /// matched, in words that name no manifest, answered in a shape
-    /// this can't read, which is no tree without crates.
+    /// it `said`, each match naming a manifest at that commit. One
+    /// that names none, or a search that says it matched in words
+    /// that hold no match, answered in a shape this can't read,
+    /// which is no tree without crates.
     fn answered(
         commit: &str,
         ended: Option<i32>,
@@ -148,15 +198,18 @@ impl Crates {
         complaint: &[u8],
     ) -> Result<Self, String> {
         let complaint = String::from_utf8_lossy(complaint);
-        let (crates, manifests) = Self::read_of(&String::from_utf8_lossy(said));
-        let why = match ended {
+        let (crates, manifests, odd) = Self::read_of(&String::from_utf8_lossy(said), Some(commit));
+        let why = match (ended, odd) {
             _ if !complaint.trim().is_empty() => complaint.trim().to_owned(),
-            Some(0) if manifests == 0 => {
+            (_, Some(odd)) => {
+                format!("its search named {odd:?}, which is no manifest's at that commit")
+            }
+            (Some(0), None) if manifests == 0 => {
                 "its search says it matched, and what it said names no manifest".to_owned()
             }
-            Some(0 | 1) => return Ok(crates),
-            Some(code) => format!("its search ended {code} and said nothing of why"),
-            None => "a signal ended its search, which said nothing of why".to_owned(),
+            (Some(0 | 1), None) => return Ok(crates),
+            (Some(code), None) => format!("its search ended {code} and said nothing of why"),
+            (None, None) => "a signal ended its search, which said nothing of why".to_owned(),
         };
         Err(format!("git couldn't read the crates at {commit}: {why}"))
     }
@@ -167,26 +220,24 @@ impl Crates {
     /// crate read.
     #[must_use]
     pub fn of(grep: &str) -> Self {
-        Self::read_of(grep).0
+        Self::read_of(grep, None).0
     }
 
-    /// As `of`, with how many of the matches named a manifest.
-    fn read_of(grep: &str) -> (Self, usize) {
+    /// As `of`, of matches at the `commit` asked where one is given,
+    /// with how many of them named a manifest, and the start of the
+    /// first that named none (`folder_of`), which is passed over.
+    fn read_of(grep: &str, commit: Option<&str>) -> (Self, usize, Option<String>) {
         let mut named = Vec::new();
-        let mut manifests = 0;
+        let (mut manifests, mut odd) = (0, None);
         let mut reads: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-        for (file, text) in matches(grep) {
-            // The commit ends at the first colon: no caller names
-            // one by a word that holds a colon, and a folder may.
-            let file = file.split_once(':').map_or(file, |(_, file)| file);
-            let Some(folder) = file
-                .strip_suffix("Cargo.toml")
-                .filter(|folder| folder.is_empty() || folder.ends_with('/'))
-            else {
+        for (file, line, text) in matches(grep) {
+            let Some(folder) = folder_of(file, line, commit) else {
+                if odd.is_none() {
+                    odd = Some(file.chars().take(80).collect());
+                }
                 continue;
             };
             manifests += 1;
-            let folder = folder.trim_end_matches('/');
             if folder.is_empty() {
                 continue;
             }
@@ -200,7 +251,7 @@ impl Crates {
                 reads.entry(folder).or_default().insert(read);
             }
         }
-        (Self { reads }, manifests)
+        (Self { reads }, manifests, odd)
     }
 
     /// The files of `main`, what main moved, in a crate one of the

@@ -13,7 +13,7 @@ onLinux {
   # crate reads, or one reading it, however far, is beside the change,
   # crates that never read each other stay apart, and a tree asked
   # from a folder below its top gives every crate, whatever its
-  # asker's git config says.
+  # asker's git config or environment says.
   crate-reach-finds-what-reads-what = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in crate-reach, its tests included.
   crate-reach-passes-clippy = passesClippy "crate-reach-passes-clippy" (
