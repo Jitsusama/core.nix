@@ -2751,14 +2751,19 @@ const JOURNEY: &str = "record/JOURNEY.md";
 const MOST_SIBLINGS: usize = 32;
 
 /// How many looks a machine whose link went still counts as one a
-/// link of this node reaches ([`Exchange::linked_now`]): a minute,
-/// where a look is every second. A room's node that starts again on
-/// a new build, or a link that drops and is dialled anew, is back
-/// within it, so its place among the machines named isn't given to
-/// one that answers nothing and then taken back; and a node that
-/// stops, its links going one by one, names to no room the fewer it
-/// had left.
-const LINKED_STAYS: u32 = 60;
+/// link of this node reaches ([`Exchange::linked_now`]): two
+/// minutes and a half, where a look is every second. A node dials
+/// a machine again after waits that double to a minute, so one
+/// down half a minute is dialled next a minute after its link
+/// went, and one whose link stands a moment each time is dialled
+/// every minute: this is past two such waits and the dials
+/// between them. A room's node that starts again on a new build,
+/// or a link that drops and is dialled anew, is so back within
+/// it, and its place among the machines named isn't given to one
+/// that answers nothing and then taken back; and a node that
+/// stops, its links going one by one, names to no room the fewer
+/// it had left.
+const LINKED_STAYS: u32 = 150;
 
 /// The [`MOST_SIBLINGS`] of `names` an end says of one quest where
 /// they are more, how many of those said a link of its node reaches
@@ -2816,7 +2821,14 @@ struct Cuts {
     /// link's coming or going brought cuts anew, with no mark read
     /// and nothing judged. A set the quest before it has is kept
     /// once, as the quests under one orchestration mostly share one.
+    /// It holds no more than that look read and judged, a set for
+    /// each quest said and each of the quests reached that are
+    /// named, and nothing where no link handed in who is linked
+    /// ([`Self::reads`]), as such an end never cuts anew.
     found: BTreeMap<(usize, String), Arc<BTreeSet<String>>>,
+    /// Whether a link handed in who is linked
+    /// ([`Exchange::linked_by`]).
+    reads: bool,
     /// What the log last said of each of the three cuts: how many of
     /// those named a link reached, and how many more it reached and
     /// weren't ([`Self::cut`]).
@@ -2828,7 +2840,9 @@ impl Cuts {
     /// at the marks found for the cut `which` of the quest `id`, and
     /// answers those of them an end says to `other`
     /// ([`Self::cut`]). Quests come in the order of their ids, so
-    /// the first of a cut is the first by id.
+    /// the first of a cut is the first by id; an end that keeps no
+    /// set says each as the first, and so its line once a link, as
+    /// what it says of a cut never moves.
     fn keep(
         &mut self,
         (which, id, other): (usize, &str, &str),
@@ -2840,7 +2854,9 @@ impl Cuts {
         let same = last.and_then(|(_, kept)| (**kept == names).then(|| Arc::clone(kept)));
         let names = same.unwrap_or_else(|| Arc::new(names));
         let told = self.cut((which, id, other), &names, linked, first);
-        self.found.insert((which, id.to_owned()), names);
+        if self.reads {
+            self.found.insert((which, id.to_owned()), names);
+        }
         told
     }
 
@@ -3631,6 +3647,7 @@ impl Exchange {
     #[must_use]
     pub fn linked_by(mut self, linked: Linked) -> Self {
         self.linked = Some(linked);
+        self.cuts.reads = true;
         self
     }
 
