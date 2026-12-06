@@ -608,7 +608,7 @@ impl Giver {
         // An ask met in part, said as WouldBlock, was given.
         let most = asked
             .as_ref()
-            .map_or(u64::MAX, |_| before.saturating_sub(inactive));
+            .map_or(u64::MAX, |()| before.saturating_sub(inactive));
         let kept = cold(cgroup).ok().flatten();
         self.asked.insert(
             cgroup.to_path_buf(),
