@@ -4207,13 +4207,16 @@ cuts anew at once, as it last found it and with no mark read: a room
 that links later is named on the next look to the rooms that had
 their names, not ten on, since a node that starts again dials its
 rooms one after another and may go before the first of them is told
-the rest. A machine whose link went counts as linked for sixty looks
-more, a minute where each look takes its second, so a room's node
-that starts again, or a link dialled anew, moves nothing, and a node
-that stops tells no room the fewer links it had left; after them it
-gives its place back. A set that names the same machines is not said
-again, so where 32 or fewer were given a quest a link that comes or
-goes says nothing. The machine made keeps them
+the rest. A machine whose link went counts as linked for 150 looks
+more, two minutes and a half where each look takes its second and
+past two of the waits a node leaves between its dials of a machine,
+so a room's node that starts again, or a link dialled anew, moves
+nothing, and a node that stops tells no room the fewer links it had
+left; after them it gives its place back. A set that names the same
+machines is not said again, so where 32 or fewer were given a quest
+a link that comes or goes says nothing. What a room is told so says
+which of the machines beside it its maker's node keeps a link to,
+and by when it is said, when one linked. The machine made keeps them
 under its shares' state, an empty file
 `siblings/<machine>/<quest>/given` a pair, so the record stands while
 its maker can't be reached: whole as last said, a name left out taken
@@ -4238,13 +4241,12 @@ id, and one past them is asked of the maker alone, as all were
 before. Both are looked at on the looks `given` is and said again,
 whole, as either changes, though a look that only a link's coming or
 going brought reads no mark and judges nothing, and cuts anew the
-sets the last look at the marks found; each cut is logged once a
-link, for the first quest by id it is made of, and a cut of machines
-again each time it names more or fewer by a link, with how many of
-those named a link reaches and, where more are linked than named, how
-many are: of the
-machines that reach a quest, of the quests reached, and of the
-machines given one of those.
+sets the last look at the marks found. Each cut is logged once a
+link, for the first quest by id it is made of: of the machines given
+a quest, of those that reach one, of the quests reached, and of the
+machines given one of those. A cut of machines is logged again each
+time the counts it says move: how many of those named a link
+reaches and, where more are linked than named, how many are.
 
 Every machine with a quest given, whether or not this end made it or
 it stands still, since a mark goes only as a quest is taken back, is
