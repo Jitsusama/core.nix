@@ -36,7 +36,7 @@ use crate::record::{Session, State};
 use crate::store::Store;
 use crate::wire::{By, Maker, Response, Start, Started};
 use beside::{Begins, begins, fenced_as};
-pub(super) use beside::{EndStarted, Ended, ended};
+pub(super) use beside::{EndStarted, Ended, ended, lacking, said_looser};
 
 /// The most bytes of words a sprout takes: a page of what to do, not a
 /// file sent as one.
@@ -196,6 +196,20 @@ pub(super) async fn sprout<S: Store>(
 /// address, which is the cell a sprout from it counts toward; or why
 /// there is none to count it toward.
 pub(super) fn asking_in<S: Store>(shared: &Shared<S>, hold: &str) -> Result<Session, String> {
+    listed_in(shared, hold).map_err(|several| {
+        if several {
+            format!(
+                "more than one session is listed in {hold}, so whose sprout it is can't be told"
+            )
+        } else {
+            format!("no session is listed in {hold}, so no cell is there to sprout")
+        }
+    })
+}
+
+/// That one session; or whether the node lists several there, where
+/// it lists none or more than one.
+pub(super) fn listed_in<S: Store>(shared: &Shared<S>, hold: &str) -> Result<Session, bool> {
     let sessions = shared.lock().state.sessions();
     let mut asking = sessions.into_iter().filter(|one| {
         one.machine == shared.machine
@@ -205,12 +219,8 @@ pub(super) fn asking_in<S: Store>(shared: &Shared<S>, hold: &str) -> Result<Sess
     });
     match (asking.next(), asking.next()) {
         (Some(one), None) => Ok(one),
-        (None, _) => Err(format!(
-            "no session is listed in {hold}, so no cell is there to sprout"
-        )),
-        (Some(_), Some(_)) => Err(format!(
-            "more than one session is listed in {hold}, so whose sprout it is can't be told"
-        )),
+        (None, _) => Err(false),
+        (Some(_), Some(_)) => Err(true),
     }
 }
 

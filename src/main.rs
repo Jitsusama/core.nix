@@ -7028,42 +7028,45 @@ fn run_once(socket: &Path, run: &Run) -> io::Result<Went> {
         Ok(other) => return Err(io::Error::other(format!("the node answered {other:?}"))),
         Err(why) => return Ok(Went::Refused(why)),
     };
-    let ended = |code| {
-        Ok(Went::Ended {
-            machine: machine.clone(),
-            code,
-        })
-    };
+    loop {
+        if let Some(code) = run_said(client.next_ran()?)? {
+            return Ok(Went::Ended { machine, code });
+        }
+    }
+}
+
+/// Writes what a run said next, `ran`, as this command's own, and
+/// answers the code it ended with once it has: its own, or
+/// [`DIDNT_RUN`] where it failed, said with why, or where the node
+/// hung up before it ended, nothing being `ran`.
+fn run_said(ran: Option<Ran>) -> io::Result<Option<u8>> {
     let piece = |said: &str| {
         mycelium::run::bytes(said)
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
     };
-    loop {
-        match client.next_ran()? {
-            Some(Ran::Out(said)) => {
-                let mut out = io::stdout().lock();
-                out.write_all(&piece(&said)?)?;
-                out.flush()?;
-            }
-            // What the run says on its stderr nobody may read any more, as
-            // a caller's `2>/dev/full` or a gone pipe leaves it; the run goes
-            // on regardless, so its own exit code still reaches the caller.
-            Some(Ran::Err(said)) => {
-                let _ = io::stderr().lock().write_all(&piece(&said)?);
-            }
-            Some(Ran::Exited(code)) => {
-                return ended(u8::try_from(code).unwrap_or(DIDNT_RUN));
-            }
-            Some(Ran::Failed(why)) => {
-                tell!("mycelium: {why}");
-                return ended(DIDNT_RUN);
-            }
-            None => {
-                tell!("mycelium: the node hung up before the run ended");
-                return ended(DIDNT_RUN);
-            }
+    match ran {
+        Some(Ran::Out(said)) => {
+            let mut out = io::stdout().lock();
+            out.write_all(&piece(&said)?)?;
+            out.flush()?;
+        }
+        // What the run says on its stderr nobody may read any more, as
+        // a caller's `2>/dev/full` or a gone pipe leaves it; the run goes
+        // on regardless, so its own exit code still reaches the caller.
+        Some(Ran::Err(said)) => {
+            let _ = io::stderr().lock().write_all(&piece(&said)?);
+        }
+        Some(Ran::Exited(code)) => return Ok(Some(u8::try_from(code).unwrap_or(DIDNT_RUN))),
+        Some(Ran::Failed(why)) => {
+            tell!("mycelium: {why}");
+            return Ok(Some(DIDNT_RUN));
+        }
+        None => {
+            tell!("mycelium: the node hung up before the run ended");
+            return Ok(Some(DIDNT_RUN));
         }
     }
+    Ok(None)
 }
 
 /// Holds `command`, started in `folder` or this one, and joins it from
