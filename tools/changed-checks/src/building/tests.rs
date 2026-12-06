@@ -590,3 +590,109 @@ fn a_build_is_met_by_the_derivations_compared_for_its_checks_and_no_other() {
         "a build of what was compared wasn't met, or one of nothing was"
     );
 }
+
+/// What the evaluation named of a check `new`, and all a first build
+/// of it from the flake then wrote on standard output, byte for byte,
+/// on 6 December: nix 2.35.6, run by this program over a tree with a
+/// change no commit holds, the store having lost `new`'s file between
+/// the two
+/// (`nix build --no-link --max-silent-time 3600 --keep-going -L --json ... '<flake>#checks.x86_64-linux.new'`).
+const NEW_EVALUATED: &str = "/nix/store/pk34566bkpzx81b9v8vrzsn827pvx21a-trial-4dssed-new.drv";
+const NEW_BUILT: &str = concat!(
+    r#"[{"drvPath":"/nix/store/pk34566bkpzx81b9v8vrzsn827pvx21a-trial-4dssed-new.drv","#,
+    r#""outputs":{"out":"/nix/store/j0kp32vjbvn58gj5nlkgl8wak94m4wq0-trial-4dssed-new"}}]"#,
+    "\n",
+);
+
+/// All the same build wrote, byte for byte, where the flake's file
+/// was changed after the evaluation and before the build.
+const NEW_MOVED: &str = concat!(
+    r#"[{"drvPath":"/nix/store/x2vf5xfsx6awwjf51i7rxgwj0l1qbpdr-trial-4dssed-new.drv","#,
+    r#""outputs":{"out":"/nix/store/5xp3s1fpdy3xjzx836jdc27q23gvrxba-trial-4dssed-new"}}]"#,
+    "\n",
+);
+
+// That Nix names a derivation as its evaluation wrote it was shown
+// by a stand-in alone, which echoed the evaluation's own word. Here
+// it is what Nix itself wrote, beside what its evaluation named: the
+// two are one word, letter for letter, and a first build of a tree
+// that didn't move is met. One of a tree that moved isn't, and both
+// derivations are said beside the check's name, so a reader tells a
+// tree that moved from a Nix that spells a derivation another way.
+#[test]
+fn a_first_build_nix_itself_named_is_held_to_the_word_its_evaluation_wrote() {
+    let new = Compared {
+        how: AS_IT_STANDS,
+        checks: vec![("new", NEW_EVALUATED)],
+    };
+    assert_eq!(
+        (
+            new.unmet(NEW_BUILT.as_bytes()),
+            new.spelled(NEW_BUILT.as_bytes())
+        ),
+        (None, None),
+        "a first build of the derivation its evaluation named wasn't met"
+    );
+    assert!(
+        new.unmet(NEW_MOVED.as_bytes())
+            .is_some_and(|moved| moved.ends_with("though it passed: new")),
+        "a first build of a tree that moved wasn't said to have"
+    );
+    assert_eq!(
+        new.spelled(NEW_MOVED.as_bytes()),
+        Some(format!(
+            "new was compared as {NEW_EVALUATED}, and Nix named \
+             /nix/store/x2vf5xfsx6awwjf51i7rxgwj0l1qbpdr-trial-4dssed-new.drv"
+        )),
+        "the derivation compared and the one Nix named weren't said"
+    );
+    let two = Compared {
+        how: ONCE_MORE,
+        checks: vec![("a", "/nix/store/a.drv"), ("new", NEW_EVALUATED)],
+    };
+    assert_eq!(
+        (two.spelled(NEW_BUILT.as_bytes()), two.spelled(b"[]")),
+        (
+            Some(
+                "a was compared as /nix/store/a.drv, and Nix named only derivations compared \
+                 for other checks"
+                    .to_owned()
+            ),
+            Some("a was compared as /nix/store/a.drv, and Nix named none".to_owned()),
+        ),
+        "what Nix named beside a check it built as no other derivation wasn't said"
+    );
+}
+
+// A derivation said is another program's word, or the flake's own,
+// read by a session told to act: it is said without control
+// characters and cut at three hundred, whichever line says it.
+#[test]
+fn a_derivation_is_said_without_control_characters_and_cut_short() {
+    let a = "/nix/store/llfsdd7zryijgz0h2hznllj2796s7xj7-a.drv";
+    let long = "x".repeat(400);
+    let strange = format!(r#"[{{"drvPath":"/nix/store/\u001b[2J{long}"}},{A_BUILT}]"#);
+    let one = Compared {
+        how: AS_IT_STANDS,
+        checks: vec![("a", a)],
+    };
+    let said = one.unmet(strange.as_bytes()).unwrap_or_default();
+    assert!(
+        said.ends_with(&format!(": /nix/store/[2J{}", "x".repeat(286))) && !said.contains('\u{1b}'),
+        "a derivation compared for no check was said with its escape, or whole: {said}"
+    );
+    let escaped = format!("/nix/store/\u{1b}[2J{long}y");
+    let written_so = Compared {
+        how: AS_IT_STANDS,
+        checks: vec![("a", escaped.as_str())],
+    };
+    let said = written_so.spelled(strange.as_bytes()).unwrap_or_default();
+    assert_eq!(
+        said,
+        format!(
+            "a was compared as /nix/store/[2J{0}, and Nix named /nix/store/[2J{0}",
+            "x".repeat(286)
+        ),
+        "the derivations said beside a check kept an escape, or weren't cut"
+    );
+}

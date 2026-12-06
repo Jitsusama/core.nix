@@ -123,6 +123,12 @@ impl Compared<'_> {
         (!strange.is_empty()).then(|| line(STRANGE, &strange))
     }
 
+    /// A stand-in for the red: what is said beside a check built
+    /// as another derivation than was compared is said by the cure.
+    pub fn spelled(&self, _said: &[u8]) -> Option<String> {
+        None
+    }
+
     /// Whether the build, having passed and written `said` on its
     /// standard output, built what the run compared. Why it didn't is
     /// said here, since Nix's own lines say nothing of it.
