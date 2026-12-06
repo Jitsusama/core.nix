@@ -7374,10 +7374,16 @@ to begin in; the command then begins there, where the folder ends, not by
 any link on the way. Where it ends non-zero or prints no folder it
 enters, the session's error output says no tree was cut for the zone,
 and the command begins where it would have; but a start whose
-`strict` is set and that is in its home for want of a folder, naming
+`strict` is set, or that the node judged an agent's, and that is in
+its home for want of a folder, naming
 no `folder` or one that isn't there, has nowhere else to begin, so
 its command isn't run and it ends non-zero, that line its last words,
-at its first run and at each after a park alike. A start whose tree
+at its first run and at each after a park alike. An agent's is one an
+agent asked of this node, one this node placed in a fence, or a relay
+it took as an agent's; a relay taken as the person's, a room's
+maker's among them, begins where it would have whatever fence it
+declares, since nothing a start says tells a room an agent's from the
+person's own. A start whose tree
 is cut
 needs none of the folders its asker named, strict or not, since the
 cut gives it the one it works in: where its `folder` isn't there, it

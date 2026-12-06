@@ -13600,7 +13600,7 @@ impl<S: Store> Shared<S> {
                      {machine} under that name, which hasn't answered"
                 ))
             }
-            (Whither::Here, _) => self.here(asked, fence).await,
+            (Whither::Here, _) => self.here(asked, fence, by != By::Person).await,
         };
         let started = match says_who(answered, within) {
             Ok(Response::Started(started)) => Ok(started),
@@ -15033,7 +15033,7 @@ impl<S: Store> Shared<S> {
                 ..starts::Kept::asked(now, By::Person, &asked)
             })
         });
-        let started = match self.here(asked, fence).await {
+        let started = match self.here(asked, fence, false).await {
             Ok(Response::Started(started)) => Ok(started),
             Ok(_) => Err("it answered with no session".to_owned()),
             Err(why) => Err(why),
@@ -15080,8 +15080,15 @@ impl<S: Store> Shared<S> {
 
     /// Starts `asked` on this machine alone, as placed in `fence`, where
     /// its facts as they are now take it, and otherwise says why not,
-    /// asking no provider for a machine to make.
-    async fn here(&self, asked: Start, fence: Option<crate::declared::Kind>) -> Reply {
+    /// asking no provider for a machine to make. `agents` says an agent
+    /// asked it, and not the person or a relay taken as theirs, whatever
+    /// fence that declares ([`Self::start_here`]).
+    async fn here(
+        &self,
+        asked: Start,
+        fence: Option<crate::declared::Kind>,
+        agents: bool,
+    ) -> Reply {
         let admits = self.admits().await;
         match self.place(
             &asked.work,
@@ -15092,7 +15099,7 @@ impl<S: Store> Shared<S> {
         ) {
             // [`Self::relayed`] holds what it names already.
             Placement::Placed { machine, .. } if machine == self.machine => {
-                self.start_here(machine, asked, fence).await
+                self.start_here(machine, asked, fence, agents).await
             }
             Placement::Placed { machine, .. } => Err(format!("{RELAYED_ELSEWHERE}{machine}")),
             Placement::Pending { misses } | Placement::Refused { misses } => Err(format!(
@@ -16282,7 +16289,10 @@ impl<S: Store> Shared<S> {
         // pi on it (followup 423). Let go once its start answers, as
         // `relayed` lets go, so one stopped part way holds on.
         let held = self.hold_while_starting(&asked.command)?.kept();
-        let started = self.start_here(machine, asked, fence).await;
+        // Only an agent's is placed in a fence on this path: the
+        // person's own is placed in none.
+        let agents = fence.is_some_and(|kind| kind > crate::declared::Kind::None);
+        let started = self.start_here(machine, asked, fence, agents).await;
         self.let_reopenings_go(&held);
         started
     }
@@ -16330,12 +16340,17 @@ impl<S: Store> Shared<S> {
     /// Starts `asked` on this machine, by its own starter, in `fence`
     /// alone, so the person's and an agent's shown unfenced start as they
     /// always have, and an agent's in a fence starts in it however pi
-    /// fences here.
+    /// fences here. `agents` says an agent asked it: one carrying a
+    /// zone that begins at home for want of its folder runs nothing
+    /// where no tree is cut for it, as a strict one does
+    /// ([`cut::within_as_declared`]), where the person's own, and a
+    /// relay taken as theirs, begins where it would have.
     async fn start_here(
         &self,
         machine: String,
         asked: Start,
         fence: Option<crate::declared::Kind>,
+        agents: bool,
     ) -> Reply {
         // Its launcher first, so a fence whose launcher is refused starts
         // nothing, whatever else this node lacks. The holder runs each
@@ -16450,8 +16465,11 @@ impl<S: Store> Shared<S> {
         // One carrying a zone begins in a tree cut for it, where this
         // machine declares how, within the same launcher, each run of it
         // (WCJQSG 3f5ed791). A strict one at home for want of a folder,
-        // naming none or one that isn't here, has nowhere else to begin.
-        let cut_for = (asked.zone.as_deref(), asked.strict && folder == home);
+        // naming none or one that isn't here, has nowhere else to begin,
+        // nor has an agent's: at home it would work in no tree and
+        // hold a seat's time (KP0L6A ac362be4).
+        let nowhere = (asked.strict || agents) && folder == home;
+        let cut_for = (asked.zone.as_deref(), nowhere);
         let within = cut::within_as_declared(declared.as_ref(), cut_for, (within, launched));
         // A sprout's folder was judged within its asker's tree, which the
         // asker writes, so the holder enters it only as it was judged.
@@ -48662,6 +48680,7 @@ exec sleep 30 >/dev/null 2>&1
                 "skiff".to_owned(),
                 fenced,
                 Some(crate::declared::Kind::Fence),
+                true,
             )
             .await
             .expect_err("nothing starts without its launcher");
