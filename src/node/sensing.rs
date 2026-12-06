@@ -591,6 +591,12 @@ impl Sensing {
         self.serves_more.notify_one();
     }
 
+    /// Whether the table read as the node started has been taken
+    /// ([`Self::opened`]), whatever it said.
+    pub(super) fn table_read(&self) -> bool {
+        self.tray.is_opened()
+    }
+
     /// What is told as the node comes to serve more receptors, its
     /// table read ([`Self::opened`]).
     pub(super) fn serves_more(&self) -> Arc<Notify> {
@@ -3534,6 +3540,13 @@ mod tests {
         );
     }
 
+    /// The lines said of what the bound on a node's receptors cuts.
+    fn cuts_said() -> Vec<String> {
+        let said = crate::lines::said().into_iter();
+        said.filter(|line| line.contains("more than the 17 a node holds"))
+            .collect()
+    }
+
     #[tokio::test]
     async fn a_receptor_the_table_says_is_held_whatever_files_are_named_ahead_of_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -3607,6 +3620,15 @@ mod tests {
             (most, true),
             "and no more are held for it than a node could ever serve"
         );
+        // By its own name, and never that of the one it came to serve.
+        let cut = "mycelium: 18 receptors of changes and of sources a table could say are \
+                   written here, more than the 17 a node holds, so 1 the table doesn't say \
+                   is left out with no line of its own: pigeonq";
+        assert_eq!(
+            cuts_said(),
+            [cut],
+            "what it leaves out is said once its table is read"
+        );
         gathering.abort();
         // The order a node starts in: its table read before its keeper
         // first waits. What a keeper tells with is run after a judging
@@ -3615,12 +3637,13 @@ mod tests {
         let sensing = Arc::new(Sensing::at(None));
         let kept = receptor::Held::default();
         let (tells, mut told) = tokio::sync::mpsc::unbounded_channel();
-        let (serving, reading) = (Arc::clone(&sensing), Arc::clone(&sensing));
+        let (serving, asked, reading) = (sensing.clone(), sensing.clone(), sensing.clone());
         let keeping = tokio::spawn(receptor::keep(
             folder,
             "work".to_owned(),
             Arc::clone(&kept),
             move |source| serving.keeps(source),
+            move || asked.table_read(),
             sensing.serves_more(),
             move || {
                 reading.opened(&open);
@@ -3628,10 +3651,7 @@ mod tests {
                 let _ = tells.send(());
             },
         ));
-        for judging in [
-            "its first judging",
-            "the judging its table's reading asked for",
-        ] {
+        for judging in ["its first judging", "the one its table's reading asked for"] {
             let heard = tokio::time::timeout(Duration::from_secs(5), told.recv()).await;
             assert_eq!(
                 heard,
@@ -3642,9 +3662,9 @@ mod tests {
         }
         let kept = kept.lock().expect("the receptors");
         assert_eq!(
-            (kept.len(), kept.contains_key(&threads)),
-            (most, true),
-            "so one the node comes to serve before its keeper waits is held as any other"
+            (kept.len(), kept.contains_key(&threads), cuts_said()),
+            (most, true, vec![cut.to_owned(); 2]),
+            "so one the node comes to serve before its keeper waits is held, and its cut said"
         );
         keeping.abort();
     }

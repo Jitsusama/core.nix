@@ -715,16 +715,29 @@ The lines are:
    judged again by its file as that word first comes, with what
    the last link kept as held back and what a keep set aside past
    the hour, and again where this machine says later that it is a
-   worker. The machine a person works at
+   worker. Each judging reads every file held back, and the other
+   end chooses how often its word moves, so only the first on a
+   link comes with the word: a later one waits for this machine's
+   next keep, a minute apart at most. The log says each judging,
+   with how many held back it reads, and as an end so judged stops
+   being sent each line, with which of the three holds no longer;
+   a word that comes back between keeps is said at the keep, each
+   line going whole from the word on.
+   What the last link kept reaches back an hour, so the first link
+   of a build with this rule carries the last hour's and none
+   older. The machine a person works at
    keeps it as any word of that worker's and sends it on where it
    can be used, to the room its peer lives on among them where
    that room's `Have` didn't name it, since it can't know the
    rooms' own link carried it: that room keeps the one copy it
    has, whichever came first, and says nothing of the other. A
    word this machine keeps marked as heard over a link is never
-   sent so, being its sender's. An end that says no person works at it, or has
-   yet to say, or runs a build too old to, is sent as before, and
-   a lasting machine sends as before. The
+   sent so, being its sender's; one it kept unmarked, as a machine
+   that declares no worker keeps what another such says, is sent
+   as its own once it declares one, while the reach holds. An end
+   that says no person works at it, or has yet to say, or runs a
+   build too old to, is sent as before, and a lasting machine
+   sends as before. The
    rest are
    held back, and judged again each minute and
    when a presence there arrives that is a session's first or moves
@@ -818,7 +831,19 @@ The lines are:
    which can't read what the link sent. So a node tells nobody of a
    line for a session on a machine in reach by a link it doesn't run,
    nor, where such a machine is in reach, of a line for an address no
-   session here ever went by, which a link sends on. Every dialled
+   session here ever went by, which a link sends on. Nor does it
+   tell of a line it keeps as said on a worker machine for a session
+   on a machine that worker last said it links itself (`links` in
+   its `Machine`), in reach of this node or out of it for less than
+   ten minutes as the line was sent: the worker's own link with that
+   machine, which this node doesn't run, sends it on where the
+   session still is. The log counts those passed over so at each
+   look. The worker's word is of the machine, so a session this node
+   last saw longer ago is told of as out of reach, carried or not,
+   and one that began there since is told of as known nowhere. A
+   worker that says it links none, as one too old to say, is judged
+   as any machine's line is, and so is a line due after the worker
+   said it links that machine no longer. Every dialled
    machine tells nothing of a line bound past its own store, each
    room among them; the node that dialled it, whose end of the link
    is its own, tells of one that ends there.
@@ -841,10 +866,12 @@ The lines are:
    other: it is taken to stop there and counts as held at no far
    end, so its sender is told, though no link sends such a one on
    as the telling says one may. Whether it stops there the node
-   can't see: where that machine links the far end itself, as one
-   given a sibling's line does, the word went and its sender is
-   told all the same, and the mark of a worker stays until the
-   node starts again, however that machine links after. The sender
+   sees only by what that machine says it links: where it says it
+   links the far end itself, as one given a sibling's line does,
+   the word went and its sender is told nothing, as above; where it
+   is too old to say, its sender is told all the same. The mark of
+   a worker stays until the node starts again, however that machine
+   links after. The sender
    of one that waits past the minute on what an end declares is
    told too, though it may yet go.
 4. `{"Presence": {"session", "body", "leases", "held", "started_by"}}`:
@@ -1024,7 +1051,26 @@ The lines are:
    A record that can't be read, or that names none or another, says
    it of none; where none is kept as a link opens, the first end a
    key proved to say it made this machine is kept, as for a carry
-   said `proven`. No node reads `made` yet.
+   said `proven`. A worker's node that keeps such a record reads
+   `made`, whatever it says of who works there: it takes a relay
+   as the person's only where it is said `made`, and starts that as
+   a machine a person works on starts its link's relay, in the fence
+   it declares and no other, booked as relayed from its maker and
+   said in its log. It believes the word only of an asker that may
+   say it: where a person works, its own process or one it judges
+   the person's; where none does, one it can tell speaks for a link
+   (below), its sessions running as another account, and never of a
+   carry's arrival, whose look before it was judged its asker's.
+   Every other relay to such a machine is an agent's, a strictly
+   fenced one where its link's end was judged the person's, and is
+   taken as a machine no person works on takes one (below), a
+   person working there or not: counted, limited, booked and charged
+   there, its declared fence kept only as there. A refusal of one
+   says the link's end didn't say it came from the machine that made
+   this one. A node that keeps no such record, or declares itself no
+   worker, reads nothing in `made`: an end may say first that it
+   made the person's own machine, and that word turns nothing its
+   other machines relay there into an agent's.
    That node takes `"Relayed"` as a linked node's only from its own
    process or one it judges the person's, as a link's end is: none in
    an agent's unit, below a pi or a session's claim, or barred or
@@ -1218,7 +1264,12 @@ The lines are:
     hands a run to its node says it only of one the machine kept as
     having made this one asked over a link a key proved, by the
     record and the test a start it relays is said `made` by (frame
-    8), and no node reads it yet. A run
+    8). A worker's node that keeps that record reads it as it
+    reads a start's: a run said `made` runs as that machine's node
+    judged it, the person's as theirs and an agent's in its fence,
+    where no person works too; a run any other machine asks runs
+    strictly fenced where a person works, whoever it says asked,
+    and not at all where none does. A run
     saying `asked_by` is asked
     only of an end saying `plain_runs`. Only the end that dialled asks a
     run: the dialled end refuses one its node asks, since its link runs
@@ -1230,7 +1281,16 @@ The lines are:
     the asking end sends as its asker takes each, so a run writing
     faster than its asker reads waits rather than filling the link.
     `{"Unrun": {"ask"}}` says the asker let go, and the run is stopped;
-    a link that drops stops every run it carried.
+    a link that drops stops every run it carried. Where a run's
+    `Failed` opens with the other machine's name and says its node
+    knows no such request, as a node older than its link's end
+    answers, the asking node keeps it for ten minutes, or until a
+    link it keeps to that machine says another hello in the words
+    its own build reads, and meanwhile answers each run asked for
+    that machine itself, sending none. One answering so again once
+    that wait ends is kept ten minutes more. The asking node's log
+    says so as it first keeps a machine so, and not again while
+    the machine answers so within ten minutes of each wait's end.
 16. `{"Carry": {"ask", "quest", "to", "checked"}}`: carry `quest`'s
     sessions off the other end's machine to machine `to`, for the
     person, answered by `Started` with `Carried`. `checked` says this
@@ -2384,7 +2444,8 @@ Three seams shape a link:
   that with the fault in the log, and none is run narrower. No
   node reads `proven` yet. Where no person works, as a node
   started `--unattended` says, a node runs nothing asked from another
-  machine, so there this rule lets nothing run until that node
+  machine but the one that made it (frame 15), so there this rule
+  lets nothing run until that node
   takes the mark; a machine that declares itself a worker where a
   person works runs it as any run a proven machine asks,
   strictly fenced. A run is asked only by the end that dialled
@@ -6005,11 +6066,12 @@ faking a link.
 
 Its `arrives_as_declared` is `true` where its node could start a
 carried session's arrival, relayed over a link its key proved, in the
-fence the arrival declares: a machine a person works at, where the
-link's end relays it as the person's, and one where no person works
-that keeps a proven relay's fence (see The Socket), whose kernel can
-prove a link's end and whose record of the fences its sessions were
-seen in can be read. It is absent where the node would start every
+fence the arrival declares: a machine a person works at that keeps
+none as having made it, where the link's end relays it as the
+person's, and one where no person works, or that keeps which machine
+made it, that keeps a proven relay's fence (see The Socket), whose
+kernel can prove a link's end and whose record of the fences its
+sessions were seen in can be read. It is absent where the node would start every
 arrival strict, and from a node too old to say. It says what the node
 could do, not what it will: an arrival is still started strict where
 it declares no fence on a machine no person works at, and raised
@@ -8808,14 +8870,40 @@ request's own, so one inside what is said is none, and an agent's
 own process that says it is refused as one that doesn't; each such
 refusal says whether the ask came marked, and which of these its
 mark missed. Where a person works the mark changes nothing, a
-link's end reading as the person's own login there. No node reads
-a `Takes`' mark yet: the takes, and each start the carry asks
-after, are judged as their asker's, a strictly fenced agent's
-there, so a session so carried arrives strictly fenced, and stays
-so wherever it runs after, since no node lowers the fence it kept
-of a session. The word is as good as the `made-by` record, so such
-a node is run on a room only where the room's making wrote it. A
-request
+link's end reading as the person's own login there. Such a node
+takes the arrival of a carry home as the person's too, by the same
+clauses: its asker the end of a link, its own sessions an account
+of their own, and the arrival bound for the machine its `made-by`
+record names, where that machine says a person works there. The
+arrival is word for word the start a carry nobody ordered asks of
+a session leaving this machine, or of its quest's own trees, apart
+from the fence this node reads for it and the name it is asked
+once under, so no other work rides on the word. A `Start` says no
+mark, so it is taken only where the newest carry this node kept of
+that session is the person's, told from here to that machine in
+that quest within the hour, which such a node keeps only of a tell
+it took on a link's word; a quest's own trees are held to the
+newest such carry of any of its sessions. The log says each start
+so taken. A `Takes` says the mark itself, one said `ordered`
+reading as unmarked, and promises no more than the start after it
+is given: it is taken only where such a line is kept already or
+the tell between them would keep it. A carry tells each session
+there whose presence names its quest, by its address, and a tell
+keeps one line: of the first session by that address, running or
+parked there, that one quest's record holds, in that record's
+quest. So a session no quest's record holds, or held in another
+quest's, or the second by one address, is looked at, told and
+started as an agent's, and refused before any session is told
+where home's strict fence holds none. Every other take and start
+there is judged as its asker's, a strictly fenced agent's. So a
+session carried home arrives in the fence it ran in, where home
+keeps the fence an arrival declares, and no longer strictly
+fenced, which it would have stayed wherever it ran after, since no
+node lowers the fence it kept of a session. It declares the agent
+fence at least, whatever its presence claims: no session ran
+looser where no person works. The word is as good as the `made-by`
+record, so such a node is run on a room only where the room's
+making wrote it. A request
 written without it reads as before, by a node built before it too,
 and such a node reads one that says it as one that doesn't.
 That a node is unattended is a flag on its command line rather than
@@ -8894,7 +8982,9 @@ before any session ends unless the session claims and has shown no
 fence and was never seen stricter, and the
 Mac's `none` fence is still judged as firm as here. The person's start is
 relayed as theirs, but a machine no person works at, or one where the
-link's end can't be named, judges it an agent's, so there it needs that
+link's end can't be named, judges it an agent's, unless that machine is
+a worker that keeps which one made it and its link's end says that one
+relayed it ([A Link](#a-link), frame 8), so there it needs that
 machine's launcher too, and a refusal of any start judged so says it
 was, and why. A machine made from a basin is one no person works at,
 and an offer is screened for `runs` only for an agent's start, so the
@@ -10580,14 +10670,16 @@ placed on another machine is, its line naming the hold it was asked
 from as `sprouted_from`. The room asked is the judge, as of any
 start a room beside it asks ([A Link](#a-link)): it keeps the agent
 fence only over a link its key proved, where no person works on it
-and its agent fence opens no forge and no secret, and begins the
-lane there behind the cut of a tree of its own for the zone.
+or it keeps which machine made it, and its agent fence opens no
+forge and no secret, and begins the lane there behind the cut of a
+tree of its own for the zone.
 A room that misses one of these holds the start in its strict
 fence, which begins nothing at home, so the lane, naming no folder,
 is refused in a line. A machine named by its maker's word alone,
 whose node says a person works there or says neither, judges
 nothing of it while its build takes every relay of its link as the
-person's: it begins the lane in the fence the start declares,
+person's, as one from before a worker read its maker's record does
+(see The Socket): it begins the lane in the fence the start declares,
 counts it toward no cell's starts and charges none there, and books
 it as the person's, relayed from this machine where its link's key
 proved it. So there every bound on the lane is the asking node's:
@@ -11935,9 +12027,24 @@ One it comes to serve as it reads its table is so held as it reads
 it: the reading has its receptors judged again at once. One it
 doesn't serve is held only in the room those it serves leave, and
 said left out only while it is held, so one past the 17 is in no
-record and, once so judged, no line of the log: one the judging the
-table's reading asks for is about to drop may be said first. Such a
-receptor reads for what cells want and counts nothing for its person:
+record and, once so judged, no line of its own: one the judging the
+table's reading asks for is about to drop may be said first. That
+files are past the 17 is said in one line of the log once the node
+has read its table, before which it may yet come to serve one it
+would leave out: how many such receptors are written, how many of
+them it leaves out, and three of those by name as it then judged
+them. Those it serves are held first, so each one left out is of a
+source its table doesn't say. The line is said again where it has
+changed, or the node has left none out since, and never within an
+hour of the last, so what writes files there lengthens the line not
+at all and adds it to the log once an hour at most. What comes and
+goes between two lines is said by neither, and the line a source
+held and left out has is not paced so. A judging that couldn't open
+the folder or list it whole says nothing of this and unsays nothing;
+a file that can't be read is no receptor, whatever kept it from
+being read. To have one that is left out read, its source is said in
+the table, or files of sources the table doesn't say are taken away.
+Such a receptor reads for what cells want and counts nothing for its person:
 the table of which sources speak may name none of them, so it never
 signals, and it feeds no cell an item.
 
