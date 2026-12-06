@@ -454,6 +454,8 @@ mod tests {
         fs::write(elsewhere.join(KEPT), says_done("Q:forged")).unwrap();
         std::os::unix::fs::symlink(&elsewhere, &own).unwrap();
         let beside = dir.path().join("verdicts.json");
+        // Nor is the file beside the to-dos read in its place.
+        fs::write(&beside, says_done("Q:forged")).unwrap();
         assert_eq!(done_before(Some(&own), &beside), BTreeMap::new());
     }
 
