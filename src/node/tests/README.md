@@ -37,3 +37,7 @@ module of its `tests` that shares its helpers:
   here or a far end, a group's and the node's own are never told; a
   sender is told once a minute, of every line; and a line passed over
   at a bound is said in the log.
+- `named.rs`: who a link's end says asked for a quest. The node's log
+  names that machine and session beside the end only where the kernel
+  shows the asker is a process of the node's own account, each cut to
+  one line, and the answer is the same with them and without.

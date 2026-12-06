@@ -18782,6 +18782,8 @@ mod tests {
     mod makers;
     // And a room's hand lent a room beside it.
     mod lends_beside;
+    // And who a link's end says asked for a quest.
+    mod named;
     // And a line that reached nobody.
     mod nowhere;
     // And a run a room's seat asks to its end on the room beside.

@@ -151,7 +151,10 @@ fn answering_node(socket: &Path, words: &'static str) -> mpsc::UnboundedReceiver
 /// What a node answers `asked` with: the quest's record, and `words`
 /// where it names a document.
 fn hypha(asked: &Request, words: &str) -> Response {
-    let Request::Hypha { quest, document } = asked else {
+    let Request::Hypha {
+        quest, document, ..
+    } = asked
+    else {
         panic!("a link asks its node for a quest alone: {asked:?}");
     };
     Response::Hypha(Box::new(Hypha {
@@ -206,6 +209,21 @@ async fn written(answering: &Answering, replies: &mut Replies) -> Reply {
     reply
 }
 
+/// The line skiff's node hears as tern's end hands it an ask for
+/// `quest`, and its `document`, that "5e551011" asked of tern's node.
+fn handed(quest: &str, document: Option<&str>) -> serde_json::Value {
+    let mut named = json!({"quest": quest, "asked_by": {"machine": "tern", "by": "5e551011"}});
+    if let Some(document) = document {
+        named["document"] = json!(document);
+    }
+    json!({"Hypha": named})
+}
+
+/// `heard`, what a node was asked, as the line it read.
+fn line(heard: Option<Request>) -> Option<serde_json::Value> {
+    heard.map(|asked| serde_json::to_value(asked).expect("a request is JSON"))
+}
+
 /// The lines the log said of quests asked, in order.
 fn told() -> Vec<String> {
     crate::lines::said()
@@ -241,20 +259,11 @@ async fn a_quest_reached_is_answered_by_the_node_and_the_log_says_who_asked() {
         }))),
         "and so does a record asked alone"
     );
-    let heard = [asks.recv().await, asks.recv().await];
+    let heard = [asks.recv().await, asks.recv().await].map(line);
     assert_eq!(
         heard,
-        [
-            Some(Request::Hypha {
-                quest: GIVEN.to_owned(),
-                document: Some(PLAN.to_owned()),
-            }),
-            Some(Request::Hypha {
-                quest: UNDER.to_owned(),
-                document: None,
-            }),
-        ],
-        "the node is asked what the other end asked, and nothing of who"
+        [Some(handed(GIVEN, Some(PLAN))), Some(handed(UNDER, None))],
+        "the node is asked what the other end asked, and told who asked, for its own log"
     );
     assert_eq!(
         told(),
@@ -308,13 +317,8 @@ async fn a_quest_that_keeps_its_documents_home_is_answered_only_where_it_was_giv
         );
     }
     for document in [None, Some(PLAN)] {
-        assert_eq!(
-            tokio::time::timeout(PATIENCE, asks.recv()).await,
-            Ok(Some(Request::Hypha {
-                quest: GIVEN.to_owned(),
-                document: document.map(str::to_owned),
-            }))
-        );
+        let heard = tokio::time::timeout(PATIENCE, asks.recv()).await;
+        assert_eq!(heard.map(line), Ok(Some(handed(GIVEN, document))));
     }
     assert!(
         asks.try_recv().is_err(),
@@ -394,11 +398,8 @@ async fn a_quest_unreached_is_refused_in_words_naming_none_and_never_asked_of_th
     ask(&answering, hands, (GIVEN, None, "5e551011"), &replies);
     assert!(next(&mut answers).await.is_ok(), "one reached is answered");
     assert_eq!(
-        asks.recv().await,
-        Some(Request::Hypha {
-            quest: GIVEN.to_owned(),
-            document: None,
-        }),
+        line(asks.recv().await),
+        Some(handed(GIVEN, None)),
         "the node hears of no quest the other end doesn't reach"
     );
     let cut = format!("OAR001 mycelium: forged{}", "x".repeat(41));
@@ -549,7 +550,10 @@ fn sized(quest: &str, plain: usize) -> Response {
 fn long_winded(socket: &Path, most: usize) -> mpsc::UnboundedReceiver<Request> {
     let (_opened, open) = watch::channel(true);
     node(socket, open, move |asked| {
-        let Request::Hypha { quest, document } = asked else {
+        let Request::Hypha {
+            quest, document, ..
+        } = asked
+        else {
             panic!("a link asks its node for a quest alone: {asked:?}");
         };
         let long = json!({"id": "a".repeat(400 * 1024)});
