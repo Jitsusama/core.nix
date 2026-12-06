@@ -1611,8 +1611,13 @@ The lines are:
     of shut. One its link refused or answered itself, unwritten,
     holds its minute. So an ask held there longer than a minute
     holds the next
-    back no time at all. No node asks one yet, and a link the other
-    machine dialled is handed none.
+    back no time at all. No node asks one yet. A link the other
+    machine dialled carries one as it carries the other asks its
+    node hands it (The Socket, below). Its end can't tell that its
+    node's asker gave up, so over such a link an ask held as above
+    is let go only as the link or its node's connection ends, and
+    the one telling goes to the first ask whether or not its asker
+    still waits.
     The other end takes it only where the
     asking end is a worker of its machine by its way in, or a machine
     that way in releases, one its node made, as for a lend; where
@@ -5727,7 +5732,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Watch": {"groups", "recent"}}` | `"Watching"`, then events; no `groups`, no messages |
 | `"Present"` | `"Present"`, then held open while its process runs |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
-| `{"Carry": {"machine", "reopens", "hyphae"}}` | `"Carrying"`, then what it asks of `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses"}}` | `"Carrying"`, then what it asks of `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -5774,7 +5779,9 @@ A `Carry` connection is how the end of a link another machine dialled
 carries what its node asks of that machine. The node writes each ask as
 `{"ask", "asked"}`, where `asked` is `{"Start": start}`, `{"Reopen":
 start}`, `{"Steer": {"address", "steer", "checked"}}`, `{"Hypha":
-{"quest", "document", "by"}}` for a quest asked of that machine, or
+{"quest", "document", "by"}}` for a quest asked of that machine,
+`{"Senses": {"source", "units", "after"}}` for what a room asks that
+machine to tell it of a source, or
 `"Update"`, and the link writes back `{"ask", "reply"}` with the other end's reply.
 The link writes `{"hands": hands}` too, the last lend the other end
 handed it, as it connects and each time it is handed another, which
@@ -5786,6 +5793,16 @@ itself as `<machine>'s link here is too old to carry a reopening`.
 A link says `hyphae` likewise, since one older can't read a `Hypha`,
 and to one that doesn't the node answers a quest's ask itself as
 `<machine>'s link here is too old to carry a quest's ask`. A link
+says `senses` likewise, since one older can't read a `Senses`, and to
+one that doesn't the node answers such an ask itself as
+`<machine>'s link here is too old to carry what a room senses`. The
+link a room holds to the machine that made it is one that machine
+dialled, and its end there is whichever build the room's way in
+runs. Where that is the room's image's build, a room asks what it
+senses only from an image whose link says `senses`; where it is the
+build the room's node took, a room asks from a take of one that
+does. That machine's own end is kept in its node, and takes one
+where it says `senses` in its hello. A link
 that can't read a line ends its connection, and every ask waiting on
 it hears the link dropped, so the node answers such an ask and writes
 the link nothing of it. A run isn't carried, nor a take: each goes
@@ -6798,12 +6815,34 @@ so in a realm of mixed builds each part holds only for work begun on
 a node that reads it. A part's shape widens only once every node
 reads the wider one: a node of this build or later reading only the
 narrower reads the wider part strictly, so the machine is past it as
-above, while an older node reads it as its own build did. Within a
+above, while an older node reads it as its own build did. A machine
+carrying the taint `cordoned`, `prefer_not`, is one being emptied.
+Besides weighing as any such taint does, the key orders machines
+ahead of headroom: of machines ranked alike by all above, meeting the
+same preferences and with kits as new, one cordoned goes after every
+one that isn't, however idle it is and however loaded they are within
+their room. It yields to all that is ordered before headroom, so that
+emptying a machine leaves no work worse placed by any of it: a
+cordoned machine heard with room still takes work before one kept
+lively, over a limit, saturated or unheard does, takes a run whose
+cores are free only there, takes work preferring what only it has,
+and takes cloud work where its kit is the newest. It yields to
+nothing else: a machine heard with room that would rather not by
+another key, as one on its battery, goes before it. It refuses no
+work, so work only it fits goes to it, placed and not past room, and
+no machine is made for the taint; said as `never`, the key refuses as
+any taint does. Work tolerating `cordoned` ranks it as any machine.
+The placement log's judgement of such a machine carries
+`"cordoned": true`, left out otherwise, and hindsight counts work kept
+from it for a machine that isn't cordoned as neither a herd nor a
+regret. A node older than the key only weighs it, so it orders only
+work placed by a node that reads it. Within a
 tier, the most
 preferences met goes first; then, for work needing `"cloud"`, the
 machine whose kit path this node first heard latest, as the newest,
 one naming no kit after every one that does and a refused kit last;
-then the most headroom, then by name. So cloud work goes to the
+then one not `cordoned`; then the most headroom, then by name. So
+cloud work goes to the
 newest kit's machines alone, spreading only among them. The node keeps
 when it first heard each kit in `kits.tsv` beside `runs.jsonl`, a line
 of a time and a path each, up to 1024 kits, so a restart ties none it

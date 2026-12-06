@@ -5629,6 +5629,12 @@ impl<S: Store> End<S> {
     /// told once a link, and asks again of the link that opens after,
     /// the only one that can bring an end that says the word. An ask
     /// whose asker had gone tells nobody, and so isn't that first.
+    ///
+    /// Over a link the other machine dialled the asker this end sees
+    /// is the link's own ([`carried`]), which waits for as long as its
+    /// node's connection stands. So there the first ask is told
+    /// whether or not the node's asker still waits, and one held is
+    /// let go only as the link or that connection ends.
     fn too_old(&mut self, asked: &Asked, why: String, answer: oneshot::Sender<Reply>) {
         if !matches!(asked, Asked::Senses { .. }) {
             // The asker may have given up; then nobody hears it.

@@ -336,6 +336,11 @@ pub enum Request {
         /// those can't read; a link that doesn't say is handed none.
         #[serde(default)]
         hyphae: bool,
+        /// Whether the link carries an ask of what a room senses,
+        /// which one older than those can't read; a link that doesn't
+        /// say is handed none.
+        #[serde(default)]
+        senses: bool,
     },
     /// This machine's own health as its health daemon says it, now and
     /// then each time a word moves, for as long as the connection stays:
