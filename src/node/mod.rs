@@ -51543,20 +51543,30 @@ esac
     /// sees s-weigh so two seconds in (round 000043, F6). Home places
     /// it for the person and for no agent, and this answers once the
     /// node does: once it serves the record that holds it.
+    ///
+    /// Its pi's process id is one no process has: the kernel gives
+    /// none past 4,194,304. The link's end these looks ask as is this
+    /// test's own process, by its real id, and a build's sandbox
+    /// numbers its processes from one, so a test binary that was
+    /// itself process 7005, the id this pi had, wrote its own stand-in
+    /// over and asked as a pi from then on: every look an agent's
+    /// until the wait gave up (train/5b81aec99bf7, 6 December 2026,
+    /// red twice; run so in a namespace of its own, it is red so).
     async fn keel_runs_in_the_agent_fence(store: &Memory, socket: &Path) {
+        const KEELS_PI: i32 = 7_000_005;
         let weighs = "QEST-20261108-OSPHT4";
         let mut quests = orchestrations();
         quests["quests"][1]["sessions"] = json!(["s-weigh", "s-keel"]);
         let beside = socket.with_file_name(".quests.json.new");
         fs::write(&beside, quests.to_string()).expect("written");
         fs::rename(&beside, socket.with_file_name("quests.json")).expect("renamed into place");
-        pi_runs(socket, 7005, UNFENCED);
-        holds_log(socket, 7005, "s-keel");
+        pi_runs(socket, KEELS_PI, UNFENCED);
+        holds_log(socket, KEELS_PI, "s-keel");
         let presence = json!({
             "session": "s-keel", "addresses": ["KEEL01"], "groups": [], "busy": false,
             "state": "listening", "at": jiff::Timestamp::now().to_string(),
             "quest": weighs, "fence": "fence",
-            "owner": {"pid": 7005, "startTicks": started_at(7005)},
+            "owner": {"pid": KEELS_PI, "startTicks": started_at(KEELS_PI)},
         });
         store.start_here("s-keel", presence, true);
         listed(socket.to_owned(), "s-keel").await;

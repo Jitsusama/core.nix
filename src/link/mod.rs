@@ -4917,7 +4917,7 @@ impl<S: Store> End<S> {
             Frame::Update { ask } => Some(self.refused(*ask, "updates nothing for")),
             Frame::Take { ask, .. } => Some(self.refused(*ask, "takes no build for")),
             Frame::Carry { ask, .. } => Some(self.refused(*ask, "carries nothing for")),
-            Frame::End { ask, .. } => Some(self.refused(*ask, "ends nothing for")),
+            Frame::End { ask, by, .. } => self.end_refused(*ask, by),
             // A worker's ask for a quest is judged as it's answered
             // ([`Self::hypha_here`]), by what this machine gave it, or,
             // of a machine beside this one, by what its maker said both
@@ -5119,6 +5119,20 @@ impl<S: Store> End<S> {
             self.kept(&finding, put);
         }
         (told, for_name)
+    }
+
+    /// How an end numbered `ask`, asked for `by`, is refused an end
+    /// weighed as a worker is, if it is. The one end a sibling room
+    /// may ask isn't: of a start, for the cell that asked it, of an end
+    /// that takes its whole start ([`Self::starts_for_a_sibling`]).
+    /// This machine's node ends it only where its book let that start
+    /// go ahead as relayed from the sibling ([`Self::end_start`]).
+    fn end_refused(&self, ask: u64, by: &hold::end::Asker) -> Option<Refused> {
+        let a_starters = matches!(by, hold::end::Asker::Starter(_));
+        if a_starters && self.starts_for_a_sibling() {
+            return None;
+        }
+        Some(self.refused(ask, "ends nothing for"))
     }
 
     /// The answer refusing a worker's `ask`: this machine `does` nothing
@@ -8532,10 +8546,13 @@ impl<S: Store> End<S> {
     /// Hands the end the other end asks of the session held here as
     /// `held`, for `cell`, whose start it is by the other end's book, to
     /// this machine's node, away from the link's own work: only when the
-    /// other end is proven to be its machine, since the node ends it only
-    /// where it booked that start as relayed from there.
+    /// other end is proven to be its machine, by the key its link came
+    /// in by or as a sibling room is ([`Self::hears_a_proven_sibling`]),
+    /// since the node ends it only where it booked that start as relayed
+    /// from there.
     fn end_start(&self, ask: u64, held: String, cell: &str, orphaned: Option<hold::end::Orphaned>) {
-        let node = match (self.proven, self.node.clone()) {
+        let proven = self.proven || self.hears_a_proven_sibling();
+        let node = match (proven, self.node.clone()) {
             (true, Some(node)) => Ok(node),
             (true, None) => Err(format!(
                 "{} ends no held sessions over this link",
@@ -33995,9 +34012,30 @@ mod tests {
     async fn a_room_asked(
         membership: impl Membership + 'static,
         shaped: impl FnOnce(Connection) -> Connection + Send + 'static,
-        (costs, answers_gates): (bool, bool),
+        declaring: (bool, bool),
         also: Vec<Frame>,
     ) -> (BTreeMap<u64, Reply>, Option<(String, Start, bool)>) {
+        let (answers, heard) = a_room_heard(membership, shaped, declaring, also).await;
+        let relayed = heard.into_iter().rev().find_map(|request| match request {
+            crate::wire::Request::Relayed {
+                from,
+                start,
+                proven,
+                ..
+            } => Some((from, start, proven)),
+            _ => None,
+        });
+        (answers, relayed)
+    }
+
+    /// What skiff answers as [`a_room_asked`] tells, and all its node
+    /// was asked, in order.
+    async fn a_room_heard(
+        membership: impl Membership + 'static,
+        shaped: impl FnOnce(Connection) -> Connection + Send + 'static,
+        (costs, answers_gates): (bool, bool),
+        also: Vec<Frame>,
+    ) -> (BTreeMap<u64, Reply>, Vec<crate::wire::Request>) {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let kept = dir.path().to_owned();
         std::fs::write(
@@ -34064,21 +34102,113 @@ mod tests {
             .await
             .expect("skiff answers each ask in time");
         skiff_end.abort();
-        // A start handed on is answered only once the node answered it,
+        // What is handed on is answered only once the node answered it,
         // so what the node was asked is all heard by now.
-        let mut relayed = None;
+        let mut asked = Vec::new();
         while let Ok(request) = heard.try_recv() {
-            if let crate::wire::Request::Relayed {
-                from,
-                start,
-                proven,
-                ..
-            } = request
-            {
-                relayed = Some((from, start, proven));
-            }
+            asked.push(request);
         }
-        (answers, relayed)
+        (answers, asked)
+    }
+
+    /// What skiff, a room, answers tern's end of h-1 for `by`, said
+    /// after its start as [`a_room_asked`] tells, and the end skiff's
+    /// node was asked, if it was asked one.
+    async fn an_end_asked_of_a_room(
+        membership: impl Membership + 'static,
+        shaped: impl FnOnce(Connection) -> Connection + Send + 'static,
+        declaring: (bool, bool),
+        by: hold::end::Asker,
+    ) -> (Reply, Option<crate::wire::Request>) {
+        let end = Frame::End {
+            ask: 2,
+            held: "h-1".to_owned(),
+            by,
+        };
+        let (mut answers, heard) = a_room_heard(membership, shaped, declaring, vec![end]).await;
+        let ended = heard.into_iter().find(|request| {
+            matches!(
+                request,
+                crate::wire::Request::EndStart { .. } | crate::wire::Request::EndOrphan { .. }
+            )
+        });
+        (answers.remove(&2).expect("its end is answered"), ended)
+    }
+
+    // KP0L6A a5cfb495, on Joel's "a mycelial network that is self
+    // supporting and growing" (5 December 2026, b4b38cff): a room took
+    // a sibling's whole start (#1140) and no end of it, so the cell
+    // that began a lane on the room beside its own could never end it:
+    // every end a room asks was refused as a worker's. A sibling
+    // something proved is let the one end its node can judge, of a
+    // start for the cell that asked it, which that node ends only
+    // where its book let the start go ahead as relayed from there.
+    #[tokio::test]
+    async fn a_room_hands_its_node_a_starters_end_only_from_a_sibling_something_proved() {
+        let proven = || Proven {
+            by: member("skiff"),
+            far: "tern".to_owned(),
+        };
+        let starter = || hold::end::Asker::Starter("TERN01".to_owned());
+        let handed_on: Reply = Err("it starts nothing".to_owned());
+        let to_the_node = Some(crate::wire::Request::EndStart {
+            held: "h-1".to_owned(),
+            from: "tern".to_owned(),
+            cell: "TERN01".to_owned(),
+        });
+        let refused: Reply = Err("skiff ends nothing for a worker".to_owned());
+
+        let (reply, ended) =
+            an_end_asked_of_a_room(proven(), |end| end, (true, false), starter()).await;
+        assert_eq!(reply, handed_on, "answered by skiff's node");
+        assert_eq!(
+            ended, to_the_node,
+            "as from the room a key proved, for the cell it names"
+        );
+
+        // The other half of each pair: the sibling this node dialled
+        // over a line of its SSH file, which no key came in by.
+        let (reply, ended) =
+            an_end_asked_of_a_room(member("skiff"), dialled_by_a_line, (true, false), starter())
+                .await;
+        assert_eq!(reply, handed_on, "answered by skiff's node");
+        assert_eq!(ended, to_the_node, "as from the room that line reached");
+
+        // A sibling nothing proved, one an end answering gates hears,
+        // and a worker by its way in end nothing, as before.
+        let borrowed = |end| Connection {
+            worker: true,
+            ..end
+        };
+        let (reply, ended) =
+            an_end_asked_of_a_room(member("skiff"), |end| end, (true, false), starter()).await;
+        assert_eq!((reply, ended), (refused.clone(), None), "nothing proved it");
+        let (reply, ended) =
+            an_end_asked_of_a_room(member("skiff"), dialled_by_a_line, (true, true), starter())
+                .await;
+        assert_eq!((reply, ended), (refused.clone(), None), "it answers gates");
+        let (reply, ended) =
+            an_end_asked_of_a_room(proven(), borrowed, (true, false), starter()).await;
+        assert_eq!(
+            (reply, ended),
+            (refused.clone(), None),
+            "a worker by its way"
+        );
+
+        // A proven sibling ends nothing for the person, whose word no
+        // room's is, nor for an ended starter's orchestrator.
+        let orphaned = hold::end::Asker::Orphaned(hold::end::Orphaned {
+            starter: "TERN01".to_owned(),
+            ender: "WCJQSG".to_owned(),
+            hypha: "QEST-20261120-TERN01".to_owned(),
+            tree: hold::end::Tree::Clean,
+        });
+        for by in [hold::end::Asker::Person, orphaned] {
+            let said = format!("{by}");
+            let (reply, ended) =
+                an_end_asked_of_a_room(proven(), |end| end, (true, false), by).await;
+            assert_eq!((reply, ended), (refused.clone(), None), "for {said}");
+        }
     }
 
     /// What skiff answers a sibling whose start its node answered as
