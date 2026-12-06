@@ -13,6 +13,14 @@
 //! borrower never sees, is added here. Each use is written as one line,
 //! with no prompt, answer, header or key in it. The node's stop waits
 //! for the lends in flight, as [`drain`] says.
+//!
+//! A machine handed its lend, as a room is, lends it to a room beside
+//! it too ([`answer_beside`]), asked over a link that proved that room
+//! a sibling. Such a lend is counted in the hand's own day and again
+//! under the sibling's name, and refused where it would take the
+//! hand's day past one part in [`BESIDE_PART`] of what it may make or
+//! spend, so a room keeps the rest of its hand for its own sessions.
+//! Only its model calls are lent so, never a forge's budget.
 
 mod drain;
 pub mod feeds;
@@ -23,7 +31,7 @@ mod spend;
 #[cfg(test)]
 mod tests;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs;
 use std::io;
@@ -48,6 +56,11 @@ use drain::{CUT, CUT_WHY, InFlight, Lends};
 use spend::{Meter, dollars, millionths, spend_watch_allows, usd};
 
 pub use drain::{LENDS_DRAIN_WITHIN, STOPPING};
+
+/// How much of its day's most a machine lends the rooms beside it, of
+/// what it was handed: until its day, its own lends and theirs, has
+/// reached one part in this many of its requests or its dollars. Half.
+pub const BESIDE_PART: u64 = 2;
 
 /// The most of an answer's body one [`Lent::Body`] carries.
 const PIECE: usize = 16 * 1024;
@@ -299,6 +312,9 @@ struct Used {
     charged: Option<u64>,
     /// What its machine has spent today, this lend's charge in it.
     spent_today: Option<u64>,
+    /// The room beside its machine that borrows it of that machine's
+    /// hand, where one does ([`answer_beside`]).
+    beside: Option<String>,
 }
 
 /// What one model request may spend: its machine's most a day, and
@@ -481,6 +497,9 @@ pub struct Lender {
     lends: Lends,
     /// The tokens fed beside what is handed, if a feeds file is named.
     feeds: Option<feeds::Feeds>,
+    /// The rooms beside it the log has said it lends no more today,
+    /// each with the day, so each is said once a day.
+    halved: Mutex<BTreeSet<(String, String)>>,
 }
 
 impl Lender {
@@ -506,6 +525,7 @@ impl Lender {
             counting: Mutex::new(()),
             lends: Lends::default(),
             feeds: None,
+            halved: Mutex::default(),
         }
     }
 
@@ -563,6 +583,7 @@ impl Lender {
             counting: Mutex::new(()),
             lends: Lends::default(),
             feeds: None,
+            halved: Mutex::default(),
         }
     }
 
@@ -912,6 +933,13 @@ impl Lender {
         }
     }
 
+    /// Whether what it lends is what it was handed, which alone is
+    /// lent a room beside its machine, and never a file's.
+    #[must_use]
+    pub const fn lends_a_hand(&self) -> bool {
+        matches!(self.source, Source::Handed(_))
+    }
+
     /// Whether it lends anything now: one reading a file always may, and
     /// one handed its lend while what it was handed last stands, which
     /// it does past its time while no link reaches the machine that
@@ -1165,36 +1193,62 @@ impl Lender {
     /// it, since this one can't count it, though nothing refused it.
     fn count(&self, machine: &str, limits: Limits) -> Result<String, Refusal> {
         let day = jiff::Timestamp::now().strftime("%Y-%m-%d").to_string();
-        let faulted = |refusal: Refusal| Refusal {
-            elsewhere: refusal.status == 503,
-            ..refusal
-        };
         self.counted(machine, &day, |tally| {
-            if tally.requests >= limits.requests {
-                return Err(refused(
-                    429,
-                    format!("{machine} has made its {} requests today", limits.requests),
-                ));
-            }
-            if let Some(spending) = limits.spending {
-                if tally.spent.saturating_add(spending.reserved) > spending.most {
-                    return Err(refused(
-                        429,
-                        format!(
-                            "{machine} has spent ${} of its ${} today, too little left for \
-                             this request's most, ${}",
-                            dollars(tally.spent),
-                            dollars(spending.most),
-                            dollars(spending.reserved)
-                        ),
-                    ));
-                }
-                tally.spent += spending.reserved;
-            }
-            tally.requests += 1;
-            Ok(())
+            within_its_day(machine, limits, tally)
         })
         .map_err(faulted)?;
+        Ok(day)
+    }
+
+    /// Counts a request a room beside `machine`, `sibling`, borrows of
+    /// what `machine` was handed: in `machine`'s own day against its
+    /// `limits`, as [`Self::count`] does, and again under `sibling`'s
+    /// name, which has no limits of its own, so the day's files say who
+    /// used the hand. Refused where it would take `machine`'s day,
+    /// every sibling's lends in it, past one part in [`BESIDE_PART`]
+    /// of either, which the log says the first time a day it refuses
+    /// `sibling` so, and no more that day: what a day holds falls as
+    /// its lends settle, so one refused may be lent again.
+    fn count_beside(
+        &self,
+        machine: &str,
+        sibling: &str,
+        limits: Limits,
+    ) -> Result<String, Refusal> {
+        let day = jiff::Timestamp::now().strftime("%Y-%m-%d").to_string();
+        let mut kept_back = None;
+        let counted = self.counted(machine, &day, |tally| {
+            if let Some(why) = kept_from_beside(machine, sibling, limits, tally) {
+                kept_back = Some(why.clone());
+                return Err(refused(429, why));
+            }
+            within_its_day(machine, limits, tally)
+        });
+        if let Some(why) = kept_back {
+            let said = (day.clone(), sibling.to_owned());
+            let mut halved = self
+                .halved
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            halved.retain(|(on, _)| *on == day);
+            if halved.insert(said) {
+                said!(
+                    "mycelium: {why}; the log says so once a day for {sibling}, however often \
+                     it is refused so"
+                );
+            }
+        }
+        counted.map_err(faulted)?;
+        let reserved = limits.spending.map_or(0, |spending| spending.reserved);
+        let under_its_name = self.counted(sibling, &day, |tally| {
+            tally.requests += 1;
+            tally.spent += reserved;
+            Ok(())
+        });
+        if let Err(refusal) = under_its_name {
+            self.uncount(machine, &day, reserved);
+            return Err(faulted(refusal));
+        }
         Ok(day)
     }
 
@@ -1295,6 +1349,95 @@ impl Lender {
             }
         }
     }
+}
+
+/// A count's refusal, which another lender may lend past where the
+/// counts themselves couldn't be kept.
+fn faulted(refusal: Refusal) -> Refusal {
+    Refusal {
+        elsewhere: refusal.status == 503,
+        ..refusal
+    }
+}
+
+/// Counts one more request in `machine`'s `tally` of the day, and what
+/// it reserves, or refuses it where that would pass its `limits`.
+fn within_its_day(machine: &str, limits: Limits, tally: &mut Tally) -> Result<(), Refusal> {
+    if tally.requests >= limits.requests {
+        return Err(refused(
+            429,
+            format!("{machine} has made its {} requests today", limits.requests),
+        ));
+    }
+    if let Some(spending) = limits.spending {
+        if tally.spent.saturating_add(spending.reserved) > spending.most {
+            return Err(refused(
+                429,
+                format!(
+                    "{machine} has spent ${} of its ${} today, too little left for \
+                     this request's most, ${}",
+                    dollars(tally.spent),
+                    dollars(spending.most),
+                    dollars(spending.reserved)
+                ),
+            ));
+        }
+        tally.spent += spending.reserved;
+    }
+    tally.requests += 1;
+    Ok(())
+}
+
+/// Why `machine` lends `sibling`, a room beside it, no more of its
+/// hand for now, where one more request, or what this one reserves,
+/// would take its day's `tally` past one part in [`BESIDE_PART`] of
+/// what its `limits` let it make or spend: the request is weighed
+/// with what the day holds, so the rest stays whole for `machine`'s
+/// own sessions. For now and not for the day, since what a day holds
+/// falls as its lends settle or are given back.
+fn kept_from_beside(machine: &str, sibling: &str, limits: Limits, tally: &Tally) -> Option<String> {
+    let passes = |used: u64, most: u64| used.saturating_mul(BESIDE_PART) > most;
+    let lends = format!("would pass the one part in {BESIDE_PART} it lends the rooms beside it");
+    if passes(tally.requests.saturating_add(1), limits.requests) {
+        return Some(format!(
+            "{machine} lends {sibling}, a room beside it, no more for now: {} of its {} \
+             requests a day are made, and one more {lends}",
+            tally.requests, limits.requests
+        ));
+    }
+    let spending = limits.spending?;
+    passes(tally.spent.saturating_add(spending.reserved), spending.most).then(|| {
+        format!(
+            "{machine} lends {sibling}, a room beside it, no more for now: ${} of its ${} a \
+             day is spent or held, and this request at its most {lends}",
+            dollars(tally.spent),
+            dollars(spending.most)
+        )
+    })
+}
+
+/// Why `machine` lends `sibling`, a room beside it, nothing of what
+/// `lender` holds, before the lend is weighed at all: it reads a lend
+/// file, which names no room beside it; it holds nothing handed it
+/// now, said in `machine`'s own name, since the words it tells its
+/// own sessions, "this machine", would read to `sibling`'s agent as
+/// its own machine's; or `sibling` is cut off.
+fn not_lent_beside(lender: &Lender, machine: &str, sibling: &str) -> Option<Refusal> {
+    if !lender.lends_a_hand() {
+        let why = format!(
+            "{machine} lends {sibling}, a room beside it, only what it was handed, and this \
+             is its lend file's"
+        );
+        return Some(refused(403, why));
+    }
+    if !lender.lends() {
+        let why = format!(
+            "{machine} holds nothing handed it to lend now, so it lends {sibling}, a room \
+             beside it, nothing"
+        );
+        return Some(refused(403, why));
+    }
+    lender.cut_off_why(sibling).map(|why| refused(403, why))
 }
 
 /// A day's tally by machine, as `file` keeps it; none where there is no
@@ -1455,7 +1598,27 @@ fn write_whole(folder: &Path, file: &Path, value: &impl serde::Serialize) -> io:
 /// the receiver lets the lend go.
 #[must_use]
 pub fn answer(lender: &Arc<Lender>, machine: &str, lend: Lend) -> mpsc::Receiver<Lent> {
-    answering(lender, machine, lend, false)
+    answering(lender, machine, lend, (false, None))
+}
+
+/// Answers `lend`, asked by `sibling`, a room beside `machine`, of what
+/// `machine` was handed to lend itself, as [`answer`] does: every
+/// refusal is said, since `sibling` asks the next room where this one
+/// refuses, and this one borrows it of nobody for it. It is lent as
+/// `machine`'s own are, within that hand's limits and through its
+/// budget, counted in `machine`'s day and again under `sibling`'s
+/// name, and refused where `sibling` is cut off, where this lender
+/// reads a file rather than a hand or holds none now, where the
+/// budget is a forge's, or where it would take `machine`'s day past
+/// one part in [`BESIDE_PART`] of what it may make or spend.
+#[must_use]
+pub fn answer_beside(
+    lender: &Arc<Lender>,
+    machine: &str,
+    sibling: &str,
+    lend: Lend,
+) -> mpsc::Receiver<Lent> {
+    answering(lender, machine, lend, (false, Some(sibling.to_owned())))
 }
 
 /// Answers `lend` as [`answer`] does, for this machine's own sessions
@@ -1466,16 +1629,17 @@ pub fn answer(lender: &Arc<Lender>, machine: &str, lend: Lend) -> mpsc::Receiver
 /// among them, is said and stands.
 #[must_use]
 pub fn answer_handed(lender: &Arc<Lender>, machine: &str, lend: Lend) -> mpsc::Receiver<Lent> {
-    answering(lender, machine, lend, true)
+    answering(lender, machine, lend, (true, None))
 }
 
 /// Answers `lend` as [`answer`] says, leaving a refusal another lender may
-/// lend past unsaid where `unsaid_elsewhere` says to.
+/// lend past unsaid where `unsaid_elsewhere` says to, and as one a room
+/// `beside` its machine borrows where one is named.
 fn answering(
     lender: &Arc<Lender>,
     machine: &str,
     lend: Lend,
-    unsaid_elsewhere: bool,
+    (unsaid_elsewhere, beside): (bool, Option<String>),
 ) -> mpsc::Receiver<Lent> {
     let (sending, answers) = mpsc::channel(BACKLOG);
     // Taken as it is asked, before its task first runs, so a stop begun
@@ -1490,7 +1654,7 @@ fn answering(
             lend,
             &sending,
             in_flight,
-            unsaid_elsewhere,
+            (unsaid_elsewhere, beside),
         )
         .await;
     });
@@ -1501,17 +1665,21 @@ fn answering(
 /// it, or refuses it 503 where none is, the stop having begun; then
 /// writes its line, answering the line's outcome and what it used. A
 /// refusal another lender may lend past is left unsaid where
-/// `unsaid_elsewhere` says to, so the lend is borrowed from there.
+/// `unsaid_elsewhere` says to, so the lend is borrowed from there. It
+/// is carried as one a room `beside` borrows where one is named.
 async fn carry(
     lender: &Lender,
     machine: &str,
     lend: Lend,
     sending: &mpsc::Sender<Lent>,
     in_flight: Option<InFlight>,
-    unsaid_elsewhere: bool,
+    (unsaid_elsewhere, beside): (bool, Option<String>),
 ) -> (String, Used) {
     let began = Instant::now();
-    let mut used = Used::default();
+    let mut used = Used {
+        beside,
+        ..Used::default()
+    };
     let ended = match &in_flight {
         Some(_) => lent(lender, machine, lend, sending, &mut used).await,
         None => Ended::Refused(refused(503, STOPPING)),
@@ -1600,7 +1768,10 @@ fn say(machine: &str, used: &Used, took: Duration, outcome: &str) {
     let line = json!({
         "time": format!("{:.3}", jiff::Timestamp::now()),
         "lender": lender,
-        "vm": machine,
+        // A room beside is named as the borrower it is, and the machine
+        // whose hand it borrowed of beside it.
+        "vm": used.beside.as_deref().unwrap_or(machine),
+        "hand_of": used.beside.as_ref().map(|_| machine),
         "service": match used.service {
             Kind::Models => "models",
             Kind::Forge => "forge",
@@ -1621,7 +1792,8 @@ fn say(machine: &str, used: &Used, took: Duration, outcome: &str) {
 }
 
 /// Carries `lend` for `machine`, as far as it goes, sending its answer
-/// on `sending`.
+/// on `sending`; for the room beside `machine` that `used` names, where
+/// it names one, of what `machine` was handed alone.
 async fn lent(
     lender: &Lender,
     machine: &str,
@@ -1629,11 +1801,33 @@ async fn lent(
     sending: &mpsc::Sender<Lent>,
     used: &mut Used,
 ) -> Ended {
+    let beside = used.beside.clone();
+    if let Some(sibling) = &beside
+        && let Some(refusal) = not_lent_beside(lender, machine, sibling)
+    {
+        return Ended::Refused(refusal);
+    }
     let (asking, budget, limits) = match allowed(lender, machine, &lend, used) {
         Ok(allowed) => allowed,
         Err(refusal) => return Ended::Refused(refusal),
     };
-    let day = match lender.count(machine, limits) {
+    if let Some(sibling) = &beside
+        && budget.kind == Kind::Forge
+    {
+        // A forge's key pushes as the room: only its model calls are
+        // lent a room beside it.
+        let named = used.budget.clone().unwrap_or_default();
+        let why = format!(
+            "{machine} lends {sibling}, a room beside it, its model calls alone, and {named} \
+             is a forge's budget"
+        );
+        return Ended::Refused(refused(403, why));
+    }
+    let counted = match &beside {
+        None => lender.count(machine, limits),
+        Some(sibling) => lender.count_beside(machine, sibling, limits),
+    };
+    let day = match counted {
         Ok(day) => day,
         Err(refusal) => return Ended::Refused(refusal),
     };
@@ -1664,6 +1858,9 @@ async fn lent(
             lender.charged_past(at, charged);
         }
         used.spent_today = lender.settle(machine, &day, spending.reserved, charged);
+        if let Some(sibling) = &beside {
+            lender.settle(sibling, &day, spending.reserved, charged);
+        }
     }
     ended
 }
@@ -1715,8 +1912,12 @@ async fn carried(
     used: &mut Used,
     (day, reserved): (&str, u64),
 ) -> (Ended, bool) {
+    let beside = used.beside.clone();
     let give_back = |ended: Ended| {
         lender.uncount(machine, day, reserved);
+        if let Some(sibling) = &beside {
+            lender.uncount(sibling, day, reserved);
+        }
         (ended, false)
     };
     // Given back where its key can't be had or its relay can't be
@@ -1733,7 +1934,12 @@ async fn carried(
         Ok(reached) => reached,
         Err(refusal) => return give_back(Ended::Refused(refusal)),
     };
-    if let Some(why) = lender.cut_off_why(machine) {
+    let lent_to = [Some(machine), beside.as_deref()];
+    let cut_off = lent_to
+        .into_iter()
+        .flatten()
+        .find_map(|one| lender.cut_off_why(one));
+    if let Some(why) = cut_off {
         return give_back(Ended::Refused(refused(403, why)));
     }
     if sending.is_closed() {
@@ -1753,7 +1959,7 @@ async fn carried(
             SENT_WITHIN,
             asked(stream, key.as_deref(), asking, budget, machine),
         ) => sent,
-        ended = watched(lender, machine, sending) => return give_back(ended),
+        ended = watched(lender, lent_to, sending) => return give_back(ended),
     };
     let reading = match sent {
         Ok(Ok(reading)) => reading,
@@ -1779,23 +1985,30 @@ async fn carried(
     };
     let ended = tokio::select! {
         ended = answered(reading, again, sending, used) => ended,
-        ended = watched(lender, machine, sending) => ended,
+        ended = watched(lender, lent_to, sending) => ended,
     };
     (ended, true)
 }
 
 /// How a lend being answered ends without its answer: its borrower
-/// stopped reading, the node's stop cut it, `machine` was cut off
-/// meanwhile, or the lend handed this machine was taken back or ran out,
-/// which a lend finds within [`CUTS_LOOKED_AT`]. Never, while none is so;
-/// a lend handed again while one is answered leaves it be.
-async fn watched(lender: &Lender, machine: &str, sending: &mpsc::Sender<Lent>) -> Ended {
+/// stopped reading, the node's stop cut it, one of `lent_to`, the
+/// machine it is lent as and the room beside it that borrows it where
+/// one does, was cut off meanwhile, or the lend handed this machine was
+/// taken back or ran out, which a lend finds within [`CUTS_LOOKED_AT`].
+/// Never, while none is so; a lend handed again while one is answered
+/// leaves it be.
+async fn watched(
+    lender: &Lender,
+    lent_to: [Option<&str>; 2],
+    sending: &mpsc::Sender<Lent>,
+) -> Ended {
     loop {
         tokio::select! {
             () = sending.closed() => return Ended::Gone,
             () = lender.lends.cut() => return Ended::Cut,
             () = tokio::time::sleep(CUTS_LOOKED_AT) => {
-                if let Some(why) = lender.cut_off_why(machine) {
+                let cut_off = lent_to.into_iter().flatten().find_map(|one| lender.cut_off_why(one));
+                if let Some(why) = cut_off {
                     return Ended::Refused(refused(403, why));
                 }
                 if !lender.lends() {
