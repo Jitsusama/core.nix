@@ -293,6 +293,19 @@ async fn a_room_no_person_works_on_takes_its_makers_relay_as_the_persons() {
             "{marked:?} is an agent's start, as before"
         );
     }
+    // The log says each by what it was held to: a relay its maker's
+    // word wasn't said of by this machine's record of it, and a
+    // carry's arrival, never weighed by that word, as before.
+    let said = crate::lines::said();
+    for taken in [
+        "from \"wren\" is taken as an agent's: this machine keeps which one made it",
+        "from \"tern\" is taken as an agent's: no person works on this machine",
+    ] {
+        assert!(
+            said.iter().any(|line| line.contains(taken)),
+            "the log says {taken:?}: {said:?}"
+        );
+    }
     // The word is believed only of a link's end: where sessions run as
     // the node's own account any of them opens this socket and says
     // it, and a session's process forked from the pi that fenced it is
@@ -311,6 +324,45 @@ async fn a_room_no_person_works_on_takes_its_makers_relay_as_the_persons() {
         Ok("FENCED=strict"),
         "a fenced process saying its relay is its maker's, strict"
     );
+}
+
+// The council on this change (F1): a machine says of itself whether an
+// arrival keeps the fence it declares, and the machine carrying a
+// session there tells it to carry and end by that word. Where a person
+// works it said so of every link, which a machine that keeps a maker
+// now does only of that maker's: a room beside's arrival is an
+// agent's, kept its fence only as a room keeps one. A carry told to
+// end by the old word would then begin strict, or nowhere. So such a
+// machine says it as a room does, whatever its node says of a person.
+#[tokio::test]
+async fn a_machine_keeping_a_maker_says_an_arrival_keeps_its_fence_as_a_room_does() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, fenced) = a_room(dir.path(), Keeps::AsAWorker, true);
+    assert!(
+        link.keeps_an_arrivals_fence(),
+        "one whose agent fence opens nothing keeps a proven arrival's"
+    );
+    let opens_a_forge = |declared: &Path| {
+        declares_agent_fence(declared, |doors| {
+            doors.forges.insert("github".to_owned());
+        });
+    };
+    opens_a_forge(&link.declared);
+    assert_eq!(
+        relayed_as(&link, dir.path(), (BESIDE, true, false), fenced).await,
+        Ok("FENCED=strict"),
+        "where that fence opens a forge, a room beside's relay isn't kept its fence"
+    );
+    assert!(
+        !link.keeps_an_arrivals_fence(),
+        "so it says an arrival isn't kept the fence it declares"
+    );
+    // One that keeps none says what it always did where a person
+    // works: every link's arrival is theirs, in the fence it declares.
+    let other = tempfile::tempdir().expect("a temporary folder");
+    let (link, _) = a_room(other.path(), Keeps::None, true);
+    opens_a_forge(&link.declared);
+    assert!(link.keeps_an_arrivals_fence(), "as before");
 }
 
 // The same of a run: what its link's end says its maker asked runs as
