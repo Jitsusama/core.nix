@@ -39,15 +39,51 @@ pub(super) fn speaks_for_a_link(
     claims: &[String],
     processes: &Processes,
 ) -> bool {
-    let (Some(pid), Some(ticks), Processes::Folder(procs)) = (asker, started, processes.kernel())
-    else {
-        return false;
+    no_links_end_because(asker, started, claims, processes).is_none()
+}
+
+/// Why process `asker`, which started at `started` as it connected,
+/// may not speak as a link's end ([`speaks_for_a_link`]), in words a
+/// log line can say, or nothing where it may: the first that holds of
+/// what the kernel doesn't name, a session's claim, a mark of a fence
+/// or an agent's unit, privileges it can't gain, a start by its
+/// account's service manager and an id taken again. A line that said
+/// only that the asker was no link's end left a room's own link, which
+/// looked from outside as one that speaks, with no cause to mend.
+#[must_use]
+pub(super) fn no_links_end_because(
+    asker: Option<i32>,
+    started: Option<u64>,
+    claims: &[String],
+    processes: &Processes,
+) -> Option<String> {
+    let Processes::Folder(procs) = processes.kernel() else {
+        return Some("this machine's processes aren't told by the kernel's own folder".to_owned());
     };
-    claims.is_empty()
-        && asker::unclaimed_because(asker, processes.kernel()) == UNMARKED
-        && !asker::barred(procs, &pid.to_string())
-        && !shed_by_its_manager(procs, pid)
-        && asker::started(procs, pid) == Some(ticks)
+    let Some(pid) = asker else {
+        return Some(asker::UNNAMED.to_owned());
+    };
+    let Some(ticks) = started else {
+        return Some("when it started couldn't be read as it connected".to_owned());
+    };
+    // Quoted, since a presence may say anything as its session.
+    if let Some(session) = claims.first() {
+        return Some(format!("the claim of session {session:?} marks it"));
+    }
+    let unclaimed = asker::unclaimed_because(asker, processes.kernel());
+    let cause = if unclaimed != UNMARKED {
+        unclaimed
+    } else if asker::barred(procs, &pid.to_string()) {
+        "it is barred from gaining privileges, as this node is too"
+    } else if shed_by_its_manager(procs, pid) {
+        "its account's service manager runs it outside this node's own unit, or its control \
+         group can't be read"
+    } else if asker::started(procs, pid) != Some(ticks) {
+        "its process id was taken again since it connected"
+    } else {
+        return None;
+    };
+    Some(cause.to_owned())
 }
 
 /// Whether process `pid` in `procs` runs below the account's service
