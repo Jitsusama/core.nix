@@ -51,8 +51,10 @@
 //! took a rider aboard while the change was judged: the mark is read
 //! again once the judging, which fetches, is done. And where a
 //! rider's file can't be read, as the train then rides with a rider
-//! nothing here judged. Each change told to merge beside a run is
-//! kept, with when, in `beside-log` in the train's folder.
+//! nothing here judged: nothing takes such a file away, so each
+//! change that boards for it is told which, and the train's log is
+//! told as each run begins. Each change told to merge beside a run
+//! is kept, with when, in `beside-log` in the train's folder.
 //!
 //! A change told it may merge that merges only once the landing began
 //! isn't held by that, as one told so before the run began never
@@ -110,8 +112,18 @@ fn decided(
     tell: &mut dyn FnMut(String),
     otherwise: impl FnOnce() -> Option<String>,
 ) -> Option<String> {
-    let Some(riders) = runs_beside(root, now) else {
-        return otherwise();
+    let riders = match run_beside(root, now) {
+        Some(Ok(riders)) => riders,
+        // Said each time a change boards for it, as nothing takes
+        // such a file away and the wait reads otherwise as a run's.
+        Some(Err(unread)) => {
+            let waits = otherwise();
+            if waits.is_some() {
+                tell(unread);
+            }
+            return waits;
+        }
+        None => return otherwise(),
     };
     let aboard = match riders.len() {
         1 => "1 rider".to_owned(),
@@ -139,7 +151,8 @@ fn decided(
         Err(why) => why,
     };
     // Said to a change the train then holds: one that merges alone
-    // after all, as one asked on no branch does, waited on no run.
+    // after all, as one that fell off the train at this head does,
+    // waited on no run.
     let waits = otherwise();
     if waits.is_some() {
         tell(format!(
@@ -180,20 +193,37 @@ pub(super) fn run_begins(root: &Path, began: u64) {
     }
 }
 
-/// A stand-in for the red: as `run_begins`, giving what the train's
-/// log is told, which is nothing yet of a rider's file that can't
-/// be read.
+/// As `run_begins`, giving what the train's log is told: that the
+/// mark couldn't be written, and which file among its riders doesn't
+/// read as one, as either closes the run to every change beside it
+/// with no other word why.
 fn begins(root: &Path, began: u64) -> Vec<String> {
-    crate::whole::write(&open_file(root), &format!("{began}\n"))
+    let unwritten = crate::whole::write(&open_file(root), &format!("{began}\n"))
         .err()
         .map(|why| {
             format!(
                 "the train couldn't say that a change may merge beside its run ({why}), so \
                  every change boards it"
             )
-        })
-        .into_iter()
-        .collect()
+        });
+    let unread = unread_said(&super::riders_read(root).1);
+    unwritten.into_iter().chain(unread).collect()
+}
+
+/// What is said of `unread`, the files among the train's riders that
+/// don't read as one: nothing where each reads.
+fn unread_said(unread: &[PathBuf]) -> Option<String> {
+    let first = unread.first()?.display().to_string();
+    let more = match unread.len() - 1 {
+        0 => String::new(),
+        more => format!(" and {more} more"),
+    };
+    Some(format!(
+        "{}{more} among the merge train's riders doesn't read as a rider, so no change \
+         merges beside its run and every change boards it, until that file is taken away \
+         or reads as one",
+        super::manager::said_on(&first)
+    ))
 }
 
 /// Say that no change merges beside the train under `root`, as its
@@ -265,6 +295,13 @@ pub(super) fn landing<T>(root: &Path, land: impl FnOnce(&Closed) -> T) -> Result
 /// way, and has riders aboard. None where it doesn't, and the change
 /// does as it did before.
 pub(super) fn runs_beside(root: &Path, now: u64) -> Option<Vec<String>> {
+    run_beside(root, now)?.ok()
+}
+
+/// As `runs_beside`, or, of a run a change would merge beside but
+/// for a file among its riders that doesn't read as one, what is
+/// said of that file.
+fn run_beside(root: &Path, now: u64) -> Option<Result<Vec<String>, String>> {
     let began = right_of_way::runs(root, now)?;
     // No mark is a train that never said a change may merge beside
     // this run, as one from a build before the mark was kept, and one
@@ -273,16 +310,16 @@ pub(super) fn runs_beside(root: &Path, now: u64) -> Option<Vec<String>> {
     if said.trim().parse() != Ok(began) || right_of_way::holds(root, now).is_some() {
         return None;
     }
-    let riders: Vec<String> = super::riders(root)
-        .into_iter()
-        .map(|rider| rider.head)
-        .collect();
-    // The train drops a rider's file it can't read (`riders`), and
-    // one being written reads so for a moment: a rider nothing here
-    // would judge, though it may ride. So every file must have read
-    // as a rider, and where they can't be listed none is aboard.
-    let files = fs::read_dir(super::riders_folder(root)).ok()?.count();
-    (!riders.is_empty() && files == riders.len()).then_some(riders)
+    // The train drops a rider's file it can't read, and one being
+    // written reads so for a moment: a rider nothing here would
+    // judge, though it may ride. So every file must have read as a
+    // rider, by the one listing that gave the riders.
+    let (riders, unread) = super::riders_read(root);
+    if riders.is_empty() {
+        return None;
+    }
+    let heads = riders.into_iter().map(|rider| rider.head).collect();
+    Some(unread_said(&unread).map_or(Ok(heads), Err))
 }
 
 /// What a head changes from the main it branched from: its files, and
