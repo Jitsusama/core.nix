@@ -749,8 +749,9 @@ fn begins_nowhere(from: &str, why: Option<&str>) -> String {
 /// made where it isn't yet. Each folder below `scratch` is made and
 /// opened in the one above it without following a link, so the node
 /// makes nothing through a planted link. Each is made for this account
-/// alone, and one this account owns is then opened to the group the
-/// folder above it is shared with ([`shared_with`]), by the folder
+/// alone, and one this account owns, made now or before, is then kept
+/// as the folder above it is where that one is shared with a group
+/// ([`shared_with`], asked of each of the two apart), by the folder
 /// opened and never by its path: a machine whose launcher runs a
 /// command as another account keeps its scratch so for the two, and
 /// what the node made there for itself alone that account couldn't
@@ -787,35 +788,50 @@ fn temporary_of(scratch: &Path, quest: &str) -> Result<PathBuf, String> {
 }
 
 /// How a folder shared with a group is kept: handing its group down
-/// to what is made in it, and open to that group and its owner whole.
+/// to what is made in it, and open to that group and its owner whole
+/// and to no other account.
 const SHARED: rustix::fs::Mode = rustix::fs::Mode::SGID
     .union(rustix::fs::Mode::RWXU)
     .union(rustix::fs::Mode::RWXG);
 
-/// The group `folder` is shared with, its own: where it hands that
-/// group down to what is made in it and lets it read, write and enter,
-/// as a machine keeps a scratch for more accounts than one. None
-/// otherwise, a folder that can't be looked at among them.
+/// The group `folder` is shared with, its own: only where it is kept
+/// exactly so ([`SHARED`]), as a machine keeps a scratch for more
+/// accounts than one. None otherwise: one kept wider, as a group's
+/// folder every account reads is, one that keeps its group from
+/// writing, one asking more of what is made in it, and one that can't
+/// be looked at all share nothing here, so no folder is widened on
+/// the look of two bits a project's space also has.
 fn shared_with(folder: &impl std::os::fd::AsFd) -> Option<u32> {
-    use rustix::fs::Mode;
     let kept = rustix::fs::fstat(folder).ok()?;
-    let handed_down = Mode::SGID | Mode::RWXG;
-    (Mode::from_raw_mode(kept.st_mode).contains(handed_down)).then_some(kept.st_gid)
+    (rustix::fs::Mode::from_raw_mode(kept.st_mode) == SHARED).then_some(kept.st_gid)
 }
 
-/// Opens `folder`, made in one shared with `group`, as that one is
-/// kept ([`SHARED`], so to no other account ever): only where this
-/// account owns it and it is that group's, as one made there is. A
-/// folder another account owns, or of another group, is left as it
-/// is. The mode is set on the folder opened, so on nothing a link
-/// laid in its place names.
+/// Keeps `folder`, found in one shared with `group`, as that one is
+/// kept ([`SHARED`], set whole, so one kept wider is narrowed to it
+/// and it is open to no other account ever): only where this account
+/// owns it and it is that group's, as one made there is, whenever it
+/// was made. A folder another account owns, or of another group, is
+/// left as it is, as is any where this account isn't of the group
+/// ([`of_group`]). The mode is set on the folder opened, so on nothing
+/// a link laid in its place names.
 fn opened_to(folder: &impl std::os::fd::AsFd, group: u32) -> rustix::io::Result<()> {
     let kept = rustix::fs::fstat(folder)?;
     let ours = kept.st_uid == rustix::process::geteuid().as_raw() && kept.st_gid == group;
-    if !ours || rustix::fs::Mode::from_raw_mode(kept.st_mode) == SHARED {
+    if !ours || rustix::fs::Mode::from_raw_mode(kept.st_mode) == SHARED || !of_group(group) {
         return Ok(());
     }
     rustix::fs::fchmod(folder, SHARED)
+}
+
+/// Whether this account is of `group`, by the group it acts as or one
+/// of its others. The kernel drops the bit that hands a group down,
+/// and says nothing of it, from a mode set by an account outside that
+/// group, which would leave a folder half opened: its group let in
+/// and what is made in it next shut to them.
+fn of_group(group: u32) -> bool {
+    rustix::process::getegid().as_raw() == group
+        || rustix::process::getgroups()
+            .is_ok_and(|all| all.iter().any(|other| other.as_raw() == group))
 }
 
 /// Whether `quest` is an id a folder may be named by: letters, digits,

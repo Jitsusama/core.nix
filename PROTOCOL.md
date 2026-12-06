@@ -3122,14 +3122,12 @@ Three seams shape a link:
   is told as its temporary folder, and nowhere where the quest
   doesn't count, keeps no scratch there, or the folder the run
   entered proves another than that one. The node makes that folder
-  where it isn't yet, as for any agent's run, for its own account
-  alone. Where the folder above it hands its group down and lets
-  that group write, as a machine whose launcher runs a command as
-  another account keeps its scratch for the two, the node opens
-  what it made there to that group, by the folder it opened and
-  never by its path, and to no other account, so the launcher's
-  account enters it; a folder another account owns is left as it
-  is. A room beside's run starts no session: a session on a room
+  where it isn't yet, as for any agent's run, and keeps it as the
+  folder above it is shared (see what an agent's run is told as
+  its `TMPDIR`, under The Socket), so on a machine whose launcher
+  runs a command as another account, which keeps its scratch for
+  the two, that account enters it. A room beside's run starts no
+  session: a session on a room
   starts by a start or an arrival alone, and a launcher that would
   make one of a run's command is that machine's to mend. It asks
   no cores of that room, since it may need nothing of a machine
@@ -10448,7 +10446,19 @@ here says is cleared, since only a node says it. Each folder below
 the scratch is made and opened without following a link, so the node
 makes nothing through a link; the path is what the run is told, and
 a session of that quest may still change it before the run reads
-it. A proved session pi keeps no quest for, a quest no folder may be
+it. Each is made for the node's account alone. Where the folder
+above one is kept for its owner and its group whole and for no
+other, handing that group down (mode `2770` and no other), as a
+machine whose launcher runs a command as another account keeps its
+scratch for the two, the node keeps the one below the same, so the
+launcher's account enters it: only one the node's account owns that
+is of that group, where that account is of the group itself,
+whenever it was made and however it was kept before, and by the
+folder it opened, never by its path. A folder another account owns,
+one of another group, and one below a folder kept any other way, a
+wider one among them, are left as they are, nothing is logged of
+it, and a launcher that can't enter what was left is refused as
+before. A proved session pi keeps no quest for, a quest no folder may be
 named by or not shared so, a machine keeping no scratch, or a folder
 that is a link leaves the run the node's own `TMPDIR`, as does the
 person's run, and the node logs why once. The node takes `runs`
