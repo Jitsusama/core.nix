@@ -1431,8 +1431,10 @@ Three seams shape a link:
   maker's list before the one written from the ways it holds. A
   destination a later file was dialled for stays that file's until it
   names it no longer. Once the file a destination was dialled for
-  names it no longer its link ends, and the read after dials it afresh
-  for another file that names it. A file that isn't there, or can't be
+  names it no longer, it is the first other file's whose last read
+  named it, its link going on, and the log says whose; where none
+  did, its link ends, and should a file read after name it, the next
+  read dials it afresh. A file that isn't there, or can't be
   read, is said once in the node's log and passed over until a read
   finds it, and holds up no other file's links. Each is read,
   refused and taken out of as a `--vias-file` is (below), and a line
