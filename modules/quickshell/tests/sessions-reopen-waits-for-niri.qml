@@ -10,7 +10,8 @@ pragma ComponentBehavior: Bound
 // is still to be judged; the focus given back to the window Joel began in
 // while one is waited for, only from a window the walk focused last, by a
 // move, a join's neighbour or opening it there, never one Joel asked for,
-// and from each once, a walk joined after it's done beginning where he is;
+// and from each once, a walk joined beginning where he is unless the focus
+// is on a window of its own, nor the next in a late one's;
 // 8 s a move, a stale move not waited on, 30 s of waits run out in all,
 // waits kept as settling is asked again and begun afresh in a settling
 // begun again, a wait cut short by a hand-over or the lock not charged; a
@@ -331,7 +332,7 @@ ShellRoot {
             `${JSON.stringify(later)} ${JSON.stringify(Sessions.reopening)}`);
     }
 
-    // A walk begun with no window of Joel's focused, or done and kept for
+    // A walk begun with no window of Joel's focused, or one kept for
     // a late window that settles it again elsewhere, takes the window
     // focused at settling to focus at the end; a wait gives the focus
     // back to none.
@@ -354,12 +355,12 @@ ShellRoot {
         }
     }
 
-    // A walk notes the window Joel is in as it begins, and one done but
-    // kept for a late window notes it again as sessions join it, so a
-    // wait gives back to where he is now. One still running keeps where
-    // it began as sessions join it, even nowhere, the focus then being
-    // where its own sessions left it: begun with no window focused, or
-    // kept and settling again as its late window comes.
+    // A walk notes the window Joel is in as it begins, and again as
+    // sessions join it, so a wait gives back to where he is now; but never
+    // one of its own, where its sessions left the focus: placed, behind the
+    // lock, focused last or come late by its app id, unheard yet. Then it
+    // keeps where he was as it last settled, else where it began, even
+    // nowhere.
     function beginsWhereHeIs() {
         root.laptopHolds([7, 95, 50]);
         Sessions.reopening = null;
@@ -376,14 +377,15 @@ ShellRoot {
         Niri.current = 95;
         Sessions.reopenHere([], () => {}, () => null, "", () => [], false, null);
         Sessions.settleTimer.stop();
-        Expect.expect("and one done notes it again as sessions join it",
+        Expect.expect("and one kept notes it again as sessions join it",
             Sessions.reopening?.began === 95 && Sessions.reopening?.back === 95,
             JSON.stringify(Sessions.reopening));
         Niri.current = 50;
         Sessions.reopenHere([], () => {}, () => null, "", () => [], false, null);
         Sessions.settleTimer.stop();
-        Expect.expect("once, as it runs again from that joining",
-            Sessions.reopening?.began === 95, JSON.stringify(Sessions.reopening));
+        Expect.expect("and at each joining, he having gone to a window none of its own",
+            Sessions.reopening?.began === 50 && Sessions.reopening?.back === 50,
+            JSON.stringify(Sessions.reopening));
         root.reopened([]);
         Sessions.reopening.back = null;
         Sessions.reopening.began = null;
@@ -403,19 +405,69 @@ ShellRoot {
         Niri.current = 7;
         Sessions.reopenHere([], () => {}, () => null, "", () => [], false, null);
         Sessions.settleTimer.stop();
-        Expect.expect("nor one settling its late window again, which runs",
-            Sessions.reopening.began === 90 && Sessions.reopening.back === 95,
+        Expect.expect("nor one it placed, but where he was as it settled again",
+            Sessions.reopening.began === 95 && Sessions.reopening.back === 95,
             JSON.stringify(Sessions.reopening));
+        root.joinsOn(7, [{ entry: root.keptAt(7, 1), waiting: null }]);
+        Expect.expect("nor one behind the lock, but where he began",
+            Sessions.reopening.began === 90 && Sessions.reopening.back === 90,
+            JSON.stringify(Sessions.reopening));
+        Niri.windows = Object.assign({}, Niri.windows, { "60": { id: 60, pid: 600,
+            workspace_id: 6, opened: "pi-session.60",
+            layout: { pos_in_scrolling_layout: [5, 1] } } });
+        root.joinsOn(60, []);
+        Expect.expect("nor its late one, unheard yet, by its app id",
+            Sessions.reopening.began === 90 && Sessions.reopening.back === 90,
+            JSON.stringify(Sessions.reopening));
+        root.beginsAfterLate();
+    }
+    // A walk kept for its late window, joined with the focus on window
+    // `id` and `behind` held behind the lock.
+    function joinsOn(id, behind) {
+        root.keptDone();
+        Sessions.reopening.looking = [];
+        Sessions.reopening.behind = behind;
+        Niri.current = id;
+        Sessions.reopenHere([], () => {}, () => null, "", () => [], false, null);
+        Sessions.settleTimer.stop();
+    }
+    // The late window takes the keys as it comes, and with it the walk is
+    // let go: one begun while the focus stays there gives none back, and
+    // one begun after Joel has been elsewhere begins where he is.
+    function beginsAfterLate() {
+        root.keptDone();
+        Niri.current = 60;
+        Sessions.reopenedWindow(60);
+        Sessions.settleTimer.stop();
+        root.rounds(1);
+        Expect.expect("its late window come, the walk is let go",
+            Sessions.reopening === null && Sessions.leftOwn.includes(60),
+            JSON.stringify(Sessions.leftOwn));
+        Sessions.reopenHere([], () => {}, () => null, "", () => [], false, null);
+        Sessions.settleTimer.stop();
+        Expect.expect("one begun in the late window gives the focus back to none",
+            Sessions.reopening?.began === null && Sessions.leftOwn.length === 0,
+            JSON.stringify(Sessions.reopening));
+        Sessions.reopening = null;
+        Sessions.leftOwn = [60];
+        Niri.current = 90;
+        Niri.current = 60;
+        Sessions.reopenHere([], () => {}, () => null, "", () => [], false, null);
+        Sessions.settleTimer.stop();
+        Expect.expect("one begun there after he's been in his own window begins there",
+            Sessions.reopening?.began === 60, JSON.stringify(Sessions.reopening));
     }
     // A walk begun in Joel's window run to its end with one session's
-    // window yet to come, so it's done and kept for it.
+    // window yet to come, so it's kept for it, and focuses none at its end.
     function keptDone() {
         root.reopened([]);
+        Sessions.reopening.back = 90;
         Sessions.reopening.late = [{ classed: "pi-session.60", opened: null, id: "s-60",
             at: null, away: null, quiet: false }];
         root.rounds(1);
-        Expect.expect("a walk run to its end with a window still to come is done and kept",
-            Sessions.reopening?.done === true && Sessions.reopening.back === null,
+        Expect.expect("a walk run to its end with a window still to come is kept",
+            Sessions.reopening !== null && !Sessions.reopening.settling
+                && Sessions.reopening.back === null,
             JSON.stringify(Sessions.reopening));
     }
 
