@@ -865,10 +865,10 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
         // reverting all three of a run's. Each line until the one saying it
         // ends is the landing's, and a train stopped between leaves it
         // unended, so an outside merge waits on.
-        beside::landing_begins(&root);
         say!("merge-net: the train lands {} on main", short(&candidate));
         // The run is held through the landing, whose recuts a change
         // merged alone would send back to run again, and ends with it.
+        // No change merges beside it from before its first look at main.
         let landing = beside::landing(&root, || {
             let hub = GitHub { slug: slug.clone() };
             let (cut, merged) = (&turn.takes, &done.merged);

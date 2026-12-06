@@ -268,6 +268,15 @@ fn a_change_merges_beside_a_run_the_train_says_one_may_and_no_other() {
         );
     }
     right_of_way::run_ends(&root);
+    assert!(!mark.exists(), "the end of a run left its mark behind");
+    fs::create_dir(&mark).unwrap();
+    right_of_way::run_begins(&root, 200, &log);
+    assert_eq!(
+        runs_beside(&root, 260),
+        None,
+        "a change merged beside a run whose mark couldn't be written"
+    );
+    fs::remove_dir(&mark).unwrap();
     right_of_way::run_begins(&root, 200, &log);
     assert_eq!(
         runs_beside(&root, 260),
@@ -296,6 +305,31 @@ fn a_change_merges_beside_a_run_the_train_says_one_may_and_no_other() {
         None,
         "a change merged beside a train holding the right of way"
     );
+}
+
+// A mark that can't be taken away, as in a folder that takes no
+// change, is emptied, and so names no run: the landing closes its run
+// by either, and neither needs room on a full disk.
+#[test]
+fn a_mark_that_cant_be_taken_away_is_emptied_and_names_no_run() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = root("beside-unremoved");
+    let train = folder(&root);
+    fs::create_dir_all(&train).unwrap();
+    aboard(&root, "aaa");
+    right_of_way::run_begins(&root, 100, &root.join("gate.log"));
+    assert!(
+        runs_beside(&root, 160).is_some(),
+        "a clear run with a rider aboard wasn't one a change merges beside"
+    );
+    fs::set_permissions(&train, fs::Permissions::from_mode(0o555)).unwrap();
+    let closed = closes(&root);
+    fs::set_permissions(&train, fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(
+        closed.is_ok() && runs_beside(&root, 160).is_none(),
+        "a mark that couldn't be taken away still said a change may merge beside: {closed:?}"
+    );
+    fs::remove_dir_all(&root).unwrap();
 }
 
 // What `ready` does with a change that would merge alone: beside a
