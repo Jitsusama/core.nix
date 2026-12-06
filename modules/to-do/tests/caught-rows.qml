@@ -36,7 +36,7 @@ QtObject {
         const one = Caught.changes(standIn);
         expect("a review asked is a change, and a call is none",
             one, [{ key: "jsama/tern#12", repo: "jsama/tern", number: 12, reasons: ["review"],
-                since: Date.parse("2026-12-06T20:00:00Z"), cell: null }]);
+                since: Date.parse("2026-12-06T20:00:00Z"), cell: null, at: null }]);
         expect("its row names it, opens its page and says it waits on no cell",
             [Caught.named(one[0]), Caught.link(one[0]), Caught.side(one[0], said)],
             ["jsama/tern#12", "https://github.com/jsama/tern/pull/12",
@@ -123,6 +123,49 @@ QtObject {
             record({ number: 1e21 }), record({ number: 9007199254740993 })];
         expect("what isn't a change GitHub names is left out",
             unsound.map(each => Caught.changes([each]).length), unsound.map(() => 0));
+        // A review asked on the host the reviews receptor reads opens at
+        // the place its record says, and is another change than GitHub's
+        // of the same name, each its own row.
+        const elsewhere = record({ source: "reviews", at: "https://changes.example" });
+        const two = Caught.changes([record({}), elsewhere]);
+        expect("a review asked elsewhere is a row of its own beside GitHub's of its name",
+            two.map(each => [each.key, Caught.named(each), Caught.link(each),
+                Caught.asked(each), Caught.side(each, said)]),
+            [["https://changes.example/jsama/tern#12", "jsama/tern#12",
+                "https://changes.example/jsama/tern/pull/12", "review",
+                "asked of you \u00b7 no cell has this"],
+            ["jsama/tern#12", "jsama/tern#12", "https://github.com/jsama/tern/pull/12",
+                "review", "asked of you \u00b7 no cell has this"]]);
+        expect("and told twice, however it's spelt, it's one",
+            Caught.changes([elsewhere, Object.assign({}, elsewhere, { repo: "Jsama/Tern" })])
+                .map(each => [each.key, each.repo]),
+            [["https://changes.example/jsama/tern#12", "jsama/tern"]]);
+        expect("and at two places, it's two",
+            Caught.changes([elsewhere,
+                Object.assign({}, elsewhere, { at: "https://other.example" })]).length, 2);
+        // Only the reviews receptor's record is asked where, so no other
+        // source's sends a row anywhere but GitHub.
+        expect("a place said by another source's record is never where it opens",
+            Caught.changes([record({ at: "https://changes.example" }),
+                record({ source: "slack", item: "slack-link", at: "https://changes.example" })])
+                .map(each => [each.key, Caught.link(each)]),
+            [["jsama/tern#12", "https://github.com/jsama/tern/pull/12"]]);
+        // One with no place, or what is no place, has no page to open,
+        // so it's left out rather than opened at GitHub's of its name.
+        const placeless = [undefined, null, "", 7, {}, "http://changes.example",
+            "https://changes.example/", "https://changes.example/x",
+            "https://someone@changes.example", "https://changes.example:8443",
+            "https://changes.example?x=1", "https://changes.example#x",
+            "https://Changes.example", "https://-changes.example", "https://changes.example.",
+            "https://changes.example\n", "https://", "//changes.example",
+            "javascript:alert(1)", `https://${"a".repeat(254)}`];
+        expect("a review asked elsewhere with no place to open at is left out",
+            placeless.map(at => Caught.changes([record({ source: "reviews", at })]).length),
+            placeless.map(() => 0));
+        expect("and a host's name as long as one may be is a place",
+            Caught.changes([record({ source: "reviews", at: `https://${"a".repeat(253)}` })])
+                .length, 1);
+
         expect("and none at all is none",
             [Caught.changes(null), Caught.changes({}), Caught.changes([])], [[], [], []]);
 
