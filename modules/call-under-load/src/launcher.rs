@@ -23,8 +23,26 @@ pub const WORSE: f64 = 1.5;
 /// each other, so the median the verdict compares is never one opening's.
 pub const FEWEST: usize = 3;
 
-/// The longest a journal's reason is kept, so one line says it.
+/// The longest a journal's reason, or a line of it, is kept, so one
+/// line says it.
 const SAID: usize = 200;
+
+/// What a `not usable` line says where the launcher was shut first.
+const SHUT: &str = ", closed first";
+
+/// A stall this long, in ms, is no pick's closing: a line that ends on
+/// one and can't say how late its opening was is counted apart.
+const HUNG: f64 = 1000.0;
+
+/// The most an opening may take until it can be used, in ms: from the
+/// chord to the launcher taking his keys, as docs/design.md's Latency
+/// Budgets hold it, and as cadence's axes and health hold the same line
+/// of the shell's, so the one time has one bar (Y2YBTS, 5 December 2026).
+/// The same number on a harsher count than cadence's day, which holds
+/// its median to it: this is the hour's slowest, in an hour of under a
+/// hundred openings. A least no more than this says nothing of an
+/// opening the hour could hold against it.
+pub const USABLE_WITHIN: f64 = 30.0;
 
 /// What the launcher's line says, after its tag, of an opening on screen,
 /// before its ms.
@@ -74,12 +92,13 @@ const GIVES_UP: f64 = 15_000.0;
 const TAG: &str = "launcher: ";
 
 /// The longest an opening is counted as taking, in ms: four times what
-/// the launcher gives up at. A time on screen past it is said and left
-/// out. A wait saying longer counts as this long and is said: a thread
-/// hung past a minute writes one, and so does a clock stepped between
-/// the chord and its frame, which the line can't tell from a hang. A
-/// usable time saying longer is said and left untimed: the launcher
-/// gives up long before, so it writes none.
+/// the launcher gives up at. A time on screen or a wait saying longer
+/// counts as this long and is said: a thread hung past a minute writes
+/// both, and so does a clock stepped between the chord and its frame,
+/// which neither line can tell from a hang, so neither is left out of
+/// an hour whose slowest it may be. A usable time saying longer is said
+/// and left untimed: the launcher gives up long before, so it writes
+/// none.
 pub const LONGEST: f64 = 4.0 * GIVES_UP;
 
 /// The openings in one span: how many, their median and their p99 in ms.
@@ -120,24 +139,98 @@ pub struct Read {
     /// its line allows (see `least`), and 0 where the line can't say,
     /// which tells nothing.
     pub untold: Vec<f64>,
-    /// How many lines of when one could be used said a time past
-    /// [`LONGEST`]: a wait whose least was read as that, a usable time
-    /// left untimed.
+    /// How many waits had a least past [`LONGEST`], each read as that.
     pub over: usize,
-    /// How many times on screen said one past [`LONGEST`], left out.
+    /// How many usable times said one past [`LONGEST`], left untimed.
+    pub usable_over: usize,
+    /// How many times on screen said one past [`LONGEST`], each read as
+    /// that.
     pub shown_over: usize,
+    /// How many of the `untold` no more than [`USABLE_WITHIN`], which
+    /// the hour holds nothing against, said a longest stall of [`HUNG`]
+    /// or more: shut while its thread still hung, or asked again over
+    /// one that did, so a slow opening no line can time. A stall that
+    /// began a little past [`CALM`] leaves a least of some ms, as far
+    /// under the bar as none, so it is counted by the bar and not by a
+    /// least of nothing.
+    pub hung: usize,
     /// How many lines of an opening not told usable didn't read past
     /// their wait as the launcher writes one, and so could say no least:
     /// a line reworded there reads as this, never as a quick pick.
     pub unshaped: usize,
+    /// The first of those, cut to one short line, so what moved shows.
+    pub first_unshaped: Option<String>,
     /// How many lines journalctl gave that didn't read as the launcher's
     /// own, beside those that did.
     pub passed_over: usize,
+    /// How many it gave where none read as the launcher's own and it
+    /// gave no reason of its own, which `unread` then says.
+    pub none_own: usize,
+    /// The first line it gave that didn't read as the launcher's own,
+    /// cut to one short line.
+    pub first_passed: Option<String>,
     pub unread: Option<String>,
 }
 
+impl Read {
+    /// How many of the lines journalctl gave the hour could take no
+    /// time from, though each was given as an opening's: those not the
+    /// launcher's own, those not reading past their wait, a usable time
+    /// no opening takes, and those ending on a stall too long to be a
+    /// pick's with nothing to say how late. A quick pick's closing and
+    /// a second ask tell nothing on purpose, and aren't among them.
+    #[must_use]
+    pub fn untimed(&self) -> usize {
+        self.passed_over + self.none_own + self.unshaped + self.usable_over + self.hung
+    }
+
+    /// Counts what one of the launcher's lines `said` of an opening at
+    /// `at` s, its `text` kept where it is the first not to read past
+    /// its wait.
+    fn take(&mut self, at: f64, said: Said, text: &str) {
+        match said {
+            Said::OnScreen(ms) => {
+                self.shown_over += usize::from(ms > LONGEST);
+                self.opens.push((at, ms.min(LONGEST)));
+            }
+            Said::Usable(ms) if ms <= LONGEST => self.usable.push(ms),
+            Said::Usable(_) => self.usable_over += 1,
+            Said::Untold(waited, ended) => match (least(waited, ended), ended.stall) {
+                (Some(floor), stall) => {
+                    self.over += usize::from(floor > LONGEST);
+                    self.hung += usize::from(floor <= USABLE_WITHIN && stall.is_some_and(hung));
+                    self.untold.push(floor.min(LONGEST));
+                }
+                // Its words past the wait aren't the launcher's, so it
+                // is no line that tells nothing: it wasn't read.
+                (None, None) => {
+                    self.unshaped += 1;
+                    self.first_unshaped.get_or_insert_with(|| cut(text));
+                }
+                (None, Some(stall)) => {
+                    self.hung += usize::from(hung(stall));
+                    self.untold.push(0.0);
+                }
+            },
+        }
+    }
+}
+
+/// Whether a line's longest `stall`, with where it began, ran [`HUNG`]
+/// ms or more.
+fn hung((stall, _): (f64, Option<f64>)) -> bool {
+    stall >= HUNG
+}
+
+/// A journal line's `text` cut to [`SAID`] characters, with nothing in
+/// it that would start a line or move a terminal's cursor.
+fn cut(text: &str) -> String {
+    let plain = |c: char| if c.is_control() { ' ' } else { c };
+    text.chars().take(SAID).map(plain).collect()
+}
+
 /// What one of the launcher's lines says of an opening.
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 enum Said {
     OnScreen(f64),
     Usable(f64),
@@ -178,10 +271,17 @@ struct Ended {
 ///   and the opening wasn't usable before it ended. Two things the
 ///   line doesn't say stay in that floor. A row that acts at once runs
 ///   his pick with the launcher still up and shuts it a frame later,
-///   so his own work can span two gaps, of which only the longer is
-///   taken off: such a pick can count as an opening some tens of ms
-///   late. And a close pressed while the thread still hangs ends its
-///   stall at the line, as a pick's closing does, and stays untimed.
+///   so his own work can span two gaps. Where its closing is the
+///   longer, only that is taken off, and his pick's run counts as the
+///   opening's: some tens of ms. Where its run is the longer, the
+///   stall is the run's and ends more than a tick before the line, so
+///   it reads as the opening's own and the floor is where the run
+///   ended: the opening counts as late by his pick's time and its
+///   whole run, however calm it was. The line doesn't say when he
+///   picked, so neither can be told from an opening's own stall. And
+///   a close pressed while the thread still hangs ends its stall at
+///   the line, as a pick's closing does, and stays untimed, counted
+///   apart where the stall ran [`HUNG`] ms or more.
 /// - Asked again with the launcher still up, written as the next
 ///   opening draws, off any tick and after that opening's own work,
 ///   which the line doesn't measure: it can't say.
@@ -244,40 +344,25 @@ pub(crate) fn from(code: Option<i32>, stdout: &str, stderr: &str) -> Read {
         unread: answered(code, stderr).err(),
         ..Read::default()
     };
-    let said = timed(stdout);
-    let given = stdout
-        .lines()
-        .filter(|line| stamped(line).is_some())
-        .count();
-    if said.is_empty() && given > 0 && read.unread.is_none() {
+    let (mut given, mut took) = (0_usize, 0_usize);
+    for (at, text) in stdout.lines().filter_map(stamped) {
+        given += 1;
+        if let Some(one) = said(text) {
+            took += 1;
+            read.take(at, one, text);
+        } else {
+            read.first_passed.get_or_insert_with(|| cut(text));
+        }
+    }
+    if took == 0 && given > 0 && read.unread.is_none() {
         let lines = if given == 1 { "line" } else { "lines" };
         read.unread = Some(format!(
             "journalctl gave {given} {lines} holding an opening's words, and none read as \
              the launcher's own"
         ));
+        read.none_own = given;
     } else {
-        read.passed_over = given - said.len();
-    }
-    for (at, one) in said {
-        match one {
-            Said::OnScreen(ms) if ms <= LONGEST => read.opens.push((at, ms)),
-            Said::OnScreen(_) => read.shown_over += 1,
-            Said::Usable(ms) if ms <= LONGEST => read.usable.push(ms),
-            Said::Usable(_) => {
-                read.untold.push(0.0);
-                read.over += 1;
-            }
-            Said::Untold(waited, ended) => match least(waited, ended) {
-                Some(floor) => {
-                    read.over += usize::from(floor > LONGEST);
-                    read.untold.push(floor.min(LONGEST));
-                }
-                // Its words past the wait aren't the launcher's, so it
-                // is no line that tells nothing: it wasn't read.
-                None if ended.stall.is_none() => read.unshaped += 1,
-                None => read.untold.push(0.0),
-            },
-        }
+        read.passed_over = given - took;
     }
     read
 }
@@ -304,20 +389,6 @@ fn answered(code: Option<i32>, said: &str) -> Result<(), String> {
         Some(code) => Err(format!("journalctl ended with code {code}: {first}")),
         None => Err("journalctl was ended by a signal".to_string()),
     }
-}
-
-/// What the launcher said of its openings in `lines`, as journalctl's
-/// short-unix writes them, each a line's seconds then the shell's
-/// message. A line not starting with its seconds, a message's own later
-/// line, is no opening.
-fn timed(lines: &str) -> Vec<(f64, Said)> {
-    lines
-        .lines()
-        .filter_map(|line| {
-            let (at, text) = stamped(line)?;
-            Some((at, said(text)?))
-        })
-        .collect()
 }
 
 /// What a journal line's `text`, past its seconds, says of an opening,
@@ -349,26 +420,36 @@ fn ms_then(text: &str) -> Option<(f64, &str)> {
 /// wait: `from the chord` or `the ask`, then `, its longest stall S ms`
 /// and, where there was one, `, X ms in: ` before the names of what ran
 /// in it. The stall is read only there, straight after the wait and
-/// before any name, so no name the line carries can change it. The
-/// line says it was shut where `, closed first` ends it, or comes
-/// straight before the `;` that the collector's and the thread's words
-/// open with, as the launcher writes it: a name holding those words
-/// says nothing, short of one holding that mark after them too.
+/// before any name, so no name the line carries can change it, and
+/// only where the line goes on from it as the launcher writes one
+/// (see `began`). The line says it was shut where `, closed first`
+/// ends it, or comes straight before the `;` that the collector's and
+/// the thread's words open with, as the launcher writes it: a name
+/// holding those words says nothing, however often, short of one
+/// holding that mark after them too.
 fn ended(past: &str) -> Ended {
     let stall = past
         .split_once(", its longest stall ")
         .filter(|(from, _)| [" from the chord", " from the ask"].contains(from))
         .and_then(|(_, stall)| ms_then(stall))
-        .map(|(stall, past)| {
-            let at = past.strip_prefix(", ").and_then(ms_then);
-            let at = at.filter(|(_, past)| past.starts_with(" in: "));
-            (stall, at.map(|(at, _)| at))
-        });
-    let shut = past
-        .split(", closed first")
-        .skip(1)
-        .any(|rest| rest.is_empty() || rest.starts_with(';'));
+        .and_then(|(stall, past)| began(stall, past));
+    let shut = past.ends_with(SHUT) || past.contains(&format!("{SHUT};"));
     Ended { stall, shut }
+}
+
+/// A line's longest `stall` with how far in it began, from what the
+/// line says `past` the stall's ms: `, X ms in: ` and the names of what
+/// ran in it, or, for a stall the launcher names nothing in, the line's
+/// end, its `, closed first` or the `;` its closing words open with.
+/// None where it goes on otherwise: the launcher's words there have
+/// changed, and a stall read without where it began would count a slow
+/// opening he shut as a quick pick.
+fn began(stall: f64, past: &str) -> Option<(f64, Option<f64>)> {
+    if past.is_empty() || past.starts_with(SHUT) || past.starts_with(';') {
+        return Some((stall, None));
+    }
+    let (at, past) = ms_then(past.strip_prefix(", ")?)?;
+    past.starts_with(" in: ").then_some((stall, Some(at)))
 }
 
 /// The launcher's own words in a journal line's `text`: what follows its
@@ -454,3 +535,7 @@ fn seconds(at: u64) -> f64 {
 #[cfg(test)]
 #[path = "launcher_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "launcher_spans_tests.rs"]
+mod spans_tests;
