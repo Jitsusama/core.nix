@@ -5177,9 +5177,21 @@ fn held(path: &Path) -> bool {
 }
 
 /// Whether another holds the open `file` locked: an exclusive lock on it
-/// is refused.
+/// is refused. One found free is taken to find it so, and unlocked here
+/// rather than left to the close: a lock is the open file's, so a run
+/// forked meanwhile keeps one only closed until it execs, and the next to
+/// ask would read a lender that stopped as running.
 fn locked_elsewhere(file: &fs::File) -> bool {
-    matches!(file.try_lock(), Err(fs::TryLockError::WouldBlock))
+    match file.try_lock() {
+        Ok(()) => {
+            // Nothing more to do where the unlock fails: the close that
+            // follows lets go as it did before.
+            let _ = file.unlock();
+            false
+        }
+        Err(fs::TryLockError::WouldBlock) => true,
+        Err(fs::TryLockError::Error(_)) => false,
+    }
 }
 
 /// Where runs say they want `dir`'s lender to lend: beside its folder, in
