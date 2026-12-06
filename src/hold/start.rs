@@ -1387,9 +1387,10 @@ mod tests {
             fs::create_dir_all(folder).expect("a folder of tools");
             let tool = folder.join("tide-gauge");
             let script = format!("#!{}\nexit {ended}\n", the_shell().display());
-            fs::write(&tool, script).expect("a tool");
-            fs::set_permissions(&tool, std::os::unix::fs::PermissionsExt::from_mode(0o755))
-                .expect("a tool that runs");
+            // Written by a child, so no test thread that forks hands on
+            // a descriptor open for writing it and has the run of it
+            // refused as a text file busy.
+            crate::stand_in::program(&tool, &script);
         };
         let tool = |folder: &Path| tool_ending(folder, 0);
         let tools = home.join(".local/bin");
@@ -1483,9 +1484,10 @@ mod tests {
         let answering = |name: &str, answer: &str| {
             let judge = home.join(name);
             let script = format!("#!{}\nprintf '{answer}'\n", the_shell().display());
-            fs::write(&judge, script).expect("a judge");
-            fs::set_permissions(&judge, std::os::unix::fs::PermissionsExt::from_mode(0o755))
-                .expect("a judge that runs");
+            // Written by a child, as the tool above is: a judge refused
+            // as busy reads as one that didn't judge, and would pass
+            // here without its answer having been read.
+            crate::stand_in::program(&judge, &script);
             judge
         };
         for judge in [
