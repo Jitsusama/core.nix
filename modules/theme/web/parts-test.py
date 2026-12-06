@@ -31,10 +31,8 @@ running this sets them, and its browser from probe_browser.py, loaded as a
 plugin.
 """
 
-import contextlib
 import os
 import re
-import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -42,8 +40,6 @@ import pytest
 from playwright.sync_api import TimeoutError as Late
 
 if TYPE_CHECKING:
-    from collections.abc import Collection
-
     from playwright.sync_api import Page, Route, ViewportSize
 
 KIT = Path(os.environ["WEB_KIT"])
@@ -60,6 +56,8 @@ SERVED = {
 VOICE_SOFT = 37
 # How long a page's faces may take to load before the page is refused.
 WAITED_MS = 10_000
+# How long a case that holds a face back waits for it.
+SHORT_MS = 2_000
 PHONE: ViewportSize = {"width": 390, "height": 844}
 # A window between a phone's and a desk's, where a count's two columns are
 # at their narrowest.
@@ -155,7 +153,7 @@ def opened(
     body: str,
     *,
     spoiled: str = "",
-    held: Collection[str] = (),
+    held: frozenset[str] = frozenset(),
     waited_ms: int = WAITED_MS,
 ) -> list[str]:
     """Open `body` as a page linking the kit's three sheets, shown once its faces are in.
@@ -166,8 +164,8 @@ def opened(
     where a family its words are set in has no face of the kit's, or any
     face of one didn't load in `waited_ms`. `spoiled` names a file under
     kit/ to answer with bytes that are no face, as a face that arrives and
-    can't be drawn, and `held` those to leave unanswered, as faces that
-    never arrive. Gives the addresses refused, empty as this returns, which
+    can't be drawn, and `held` the faces to leave unanswered, as faces
+    that never arrive. Gives the addresses refused, empty as this returns, which
     grows should the page, once shown, ask for more.
     """
     links = "".join(f'<link rel="stylesheet" href="kit/{sheet}">' for sheet in SHEETS)
@@ -200,9 +198,13 @@ def opened(
     tab.route("**/*", answer)
     tab.goto(ORIGIN)
     set_in = tab.evaluate(ASKED)
-    # A face still loading once the wait is over is named below with the rest.
-    with contextlib.suppress(Late):
+    # A face still loading once the wait is over is named below with the
+    # rest, beside what Playwright said of the wait it gave up.
+    gave_up = "no wait was given up"
+    try:
         tab.wait_for_function("() => window.settled", timeout=waited_ms)
+    except Late as late:
+        gave_up = late.message.splitlines()[0]
     faces = tab.evaluate(SHOWN)
     unserved = [
         asked.removeprefix(ORIGIN) for asked in refused if asked.startswith(f"{ORIGIN}kit/")
@@ -219,7 +221,7 @@ def opened(
     assert faceless == [], "words are set in a family the kit holds no face of"
     undrawn = [face for face in faces if not face.endswith(": loaded")]
     assert undrawn == [], (
-        f"{'; '.join(undrawn)}: faces the page's words are set in didn't load in {waited_ms} ms."
+        f"{'; '.join(undrawn)}: faces the page's words are set in didn't load ({gave_up})."
         " One in error was fetched and couldn't be drawn: its bytes are no face, or in a build"
         " Chromium was given no FONTCONFIG_FILE (checks.nix). One still loading never arrived;"
         f" this test left unanswered: {', '.join(unanswered) or 'nothing'}"
@@ -396,7 +398,6 @@ def test_a_rows_label_is_set_as_the_kits_label_is(tab: Page) -> None:
 def test_the_parts_pass_the_skills_pixels_and_floor_probes_on_a_phone(tab: Page) -> None:
     probes = {probe: (SKILL / probe).read_text() for probe in ("pixels.js", "floor.js")}
     tab.set_viewport_size(PHONE)
-    opened(tab, sample())
     # Of the pixels probe, only that nothing runs wider than the window is
     # held here: a page shown once its faces are in has no shift to count.
     refused = opened(tab, sample())
@@ -423,14 +424,15 @@ def test_a_page_is_refused_when_a_face_its_words_are_set_in_cant_be_drawn(tab: P
 def test_a_page_is_refused_when_a_face_its_words_are_set_in_never_arrives(tab: Page) -> None:
     upright = [name for name in sorted(SERVED) if name.endswith(".woff2") and "italic" not in name]
     assert upright != [], "the kit holds no upright face to hold back"
-    began = time.monotonic()
+    # The wait given up is Playwright's own word for it, so a bound left to
+    # its default or to the longest wait says another figure, however busy
+    # the host. Two seconds is long enough for a busy one to have asked for
+    # the face, which is when it is written down as left unanswered.
+    gave_up = rf"normal: loading.*: Timeout {SHORT_MS}ms exceeded"
     with pytest.raises(
-        AssertionError, match=rf"normal: loading.* left unanswered: {re.escape(upright[0])}"
+        AssertionError, match=rf"{gave_up}.* left unanswered: {re.escape(upright[0])}"
     ):
-        opened(tab, sample(), held=[upright[0]], waited_ms=300)
-    assert time.monotonic() - began < WAITED_MS / 1000, (
-        "a page told to wait 300 ms for its faces took as long as the longest wait"
-    )
+        opened(tab, sample(), held=frozenset({upright[0]}), waited_ms=SHORT_MS)
 
 
 def test_the_threads_numbers_are_waited_for_in_a_face_of_their_own(tab: Page) -> None:
@@ -441,9 +443,9 @@ def test_the_threads_numbers_are_waited_for_in_a_face_of_their_own(tab: Page) ->
     )
     thread = re.search(r'<ol class="pages">.*?</ol>', sample(), re.DOTALL)
     assert thread, "sites.md's sample no longer holds the thread as a list of class pages"
-    faces = [name for name in SERVED if name.startswith("fonts/")]
+    faces = frozenset(name for name in SERVED if name.startswith("fonts/"))
     with pytest.raises(AssertionError, match=rf"{re.escape(numbers)} normal: loading"):
-        opened(tab, thread.group(0), held=faces, waited_ms=300)
+        opened(tab, thread.group(0), held=faces, waited_ms=SHORT_MS)
 
 
 def test_a_page_is_refused_when_it_asks_the_kit_for_a_file_it_isnt_served(
