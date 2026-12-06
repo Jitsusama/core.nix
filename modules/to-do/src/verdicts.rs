@@ -405,7 +405,7 @@ mod tests {
     }
 
     #[test]
-    fn the_file_beside_is_left_as_it_was_where_its_own_could_not_be_written() {
+    fn the_file_beside_is_written_though_its_own_could_not_be() {
         let dir = tempfile::tempdir().unwrap();
         let own = dir.path().join("own");
         let beside = dir.path().join("verdicts.json");
@@ -413,7 +413,7 @@ mod tests {
         fs::write(&own, "in the way").unwrap();
         fs::write(&beside, "as it was").unwrap();
         let refused = write_both(Some(&own), &beside, "new").unwrap_err();
-        assert_eq!(fs::read_to_string(&beside).unwrap(), "as it was");
+        assert_eq!(fs::read_to_string(&beside).unwrap(), "new");
         let said = refused.to_string();
         assert!(
             said.contains(&own.display().to_string()),
