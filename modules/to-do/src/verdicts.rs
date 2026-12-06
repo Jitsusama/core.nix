@@ -433,7 +433,22 @@ mod tests {
         let refused = write_both(Some(&own), &beside, "new");
         assert!(refused.is_err(), "it wrote through the link: {refused:?}");
         assert!(!elsewhere.join(KEPT).exists(), "a file behind the link");
-        assert!(!beside.exists(), "the file beside was written");
+        // Its readers are told all the same, as before it kept a folder.
+        let told = fs::read_to_string(&beside).ok();
+        assert_eq!(told.as_deref(), Some("new"), "the file beside");
+        assert_eq!(done_before(Some(&own), &beside), BTreeMap::new());
+    }
+
+    #[test]
+    fn nothing_is_taken_as_done_through_a_folder_of_its_own_become_a_link() {
+        let dir = tempfile::tempdir().unwrap();
+        let own = dir.path().join("own");
+        let elsewhere = dir.path().join("elsewhere");
+        fs::create_dir_all(&elsewhere).unwrap();
+        // What made the link says a to-do done behind it.
+        fs::write(elsewhere.join(KEPT), says_done("Q:forged")).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, &own).unwrap();
+        let beside = dir.path().join("verdicts.json");
         assert_eq!(done_before(Some(&own), &beside), BTreeMap::new());
     }
 

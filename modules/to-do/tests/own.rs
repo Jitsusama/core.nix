@@ -3,7 +3,8 @@
 //! never from the file beside them, which anything running as the
 //! account may write; a done found before its to-do was raised judged
 //! again; and a folder that is a link written through by nothing, the
-//! daemon running on, and kept again once it is a folder.
+//! daemon running on and the file beside the to-dos still written, and
+//! kept again once it is a folder.
 
 use std::fs;
 use std::io::{BufRead, BufReader};
@@ -186,7 +187,18 @@ fn a_folder_of_its_own_that_is_a_link_is_written_through_by_nothing_and_kept_onc
         !elsewhere.join("verdicts.json").exists(),
         "a file behind it"
     );
-    assert!(!dir.path().join("verdicts.json").exists(), "a file beside");
+    // Its readers are told all the same, in the file beside the to-dos.
+    let beside = dir.path().join("verdicts.json");
+    daemon_client::until("the file beside the to-dos says it done", || {
+        fs::read_to_string(&beside)
+            .ok()
+            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+            .is_some_and(|told| state(&told, "QEST-1:yes") == Some("done"))
+    });
+    assert!(
+        !elsewhere.join("verdicts.json").exists(),
+        "a file behind it"
+    );
     // The link gone, its folder is made and kept at the next write.
     fs::remove_file(dir.path().join("own")).unwrap();
     to_dos(dir.path(), "QEST-1", to_do);
