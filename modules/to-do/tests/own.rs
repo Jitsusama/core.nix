@@ -12,7 +12,7 @@ use std::fs;
 use std::io::{BufRead, BufReader};
 use std::os::unix::fs::{MetadataExt, symlink};
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
+use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -469,6 +469,35 @@ fn the_file_beside_that_fails_never_wakes_it() {
     refusal(&told).expect("the daemon said nothing of the file beside");
     let said = lines_in_a_second(&mut running, &told);
     assert_eq!(said, 0, "it went on writing: {said} lines in a second");
+}
+
+#[test]
+fn the_folder_of_its_to_dos_is_heard_though_its_verdicts_are_written_there() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("root");
+    fs::create_dir_all(root.join("proc")).unwrap();
+    fs::write(root.join("proc/stat"), "cpu 1\nbtime 1794200000\n").unwrap();
+    fs::create_dir_all(dir.path().join("waiting")).unwrap();
+    // The file beside the to-dos, in their very folder.
+    let verdicts = dir.path().join("waiting/verdicts.json");
+    let child = Command::new(env!("CARGO_BIN_EXE_to-do"))
+        .arg(dir.path().join("waiting"))
+        .arg(&verdicts)
+        .arg(dir.path().join("signins"))
+        .arg(dir.path().join("core.git"))
+        .args(["--follower", "none", "--systemctl", "none", "--root"])
+        .arg(&root)
+        .spawn()
+        .unwrap();
+    let running = Running { child, verdicts };
+    until(&running, |v| v["items"].is_object());
+    // Written after its first tick, so only a change heard there finds it.
+    to_dos(
+        dir.path(),
+        "QEST-1",
+        r#"{"id":"yes","title":"Y","doneWhen":{"check":"true"}}"#,
+    );
+    until(&running, |v| state(v, "QEST-1:yes") == Some("done"));
 }
 
 #[test]
