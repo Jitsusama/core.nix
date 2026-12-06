@@ -431,7 +431,10 @@ def test_the_launcher_finds_emoji_in_their_own_place_and_only_there(desktop: Des
     desktop.launcher_ready()
     desktop.type_in("smiling")
     desktop.shoot("launcher-emoji")
-    desktop.type_in(" cat")
+    # Emoji are found by the history, which answers after the letters are
+    # held: until it has, the rows are names alone, or the last answer's,
+    # so each Return waits for the very row it's meant to take.
+    desktop.type_in(" cat", selecting="Grinning cat with smiling eyes")
     desktop.shoot("launcher-emoji-all")
     machine.send_key("ret")
     machine.wait_until_fails(closed, timeout=dt.timedelta(seconds=10))
@@ -441,7 +444,7 @@ def test_the_launcher_finds_emoji_in_their_own_place_and_only_there(desktop: Des
     # where the main search would open the terminal.
     machine.send_key("meta_l-e")
     desktop.launcher_ready()
-    desktop.type_in("kitty")
+    desktop.type_in("kitty", selecting="Cat face")
     machine.send_key("ret")
     machine.wait_until_fails(closed, timeout=dt.timedelta(seconds=10))
     assert desktop.as_account("wl-paste --no-newline") == "🐱"
