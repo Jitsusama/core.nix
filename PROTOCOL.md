@@ -2791,7 +2791,11 @@ what one says of a quest. Two things this leaves as they are: a
 machine whose hostname differs from the name its link gives it hands
 nothing over so; and a taking end that held no
 ledger of the quest shares it from then, so says it to its home,
-which takes nothing of a quest it never gave that worker.
+which takes nothing of a quest it never gave that worker. A home
+that asked the carry itself gave that worker a seat first, as A
+Carry an Orchestrator Orders says of a carry the person's own login
+asks; a carry ordered on the room itself leaves its home giving
+none.
 
 An end whose own node has yet to answer it what the machine declares,
 as one a node that is restarting or slow leaves so, says its machine
@@ -4365,6 +4369,20 @@ asked by nobody. Its quest is the one whose record the node serves
 holds the session running here, never the quest its presence claims.
 Where the quest's sessions run on another machine, the one-act carry
 is asked of that machine's node through the link, which keeps it so.
+Before it asks, a node that shares quests gives the machine the carry
+goes to a seat on the quest, where it knows that machine as one its
+links serve as a worker, a room among them: the session carried
+there writes the quest's record where it lands, and this node takes
+nothing a worker says of a quest it never gave it. Whether that
+worker takes carries is the asked node's to judge, so one this node
+reads as taking none is seated all the same. A seat or a gift to
+write that stands is left; a gift to read becomes the seat. The log says the gift, and that it stays until the quest
+ends or `mycelium unshare QEST-... --from MACHINE`: it stands though
+the carry is refused or its answer never comes. Nothing is shared
+with this node's links again for it, so a sharing the person stopped
+stays stopped. A seat that can't be marked refuses the carry before
+anything is asked. A machine of the person's own is given nothing,
+nor is one this node doesn't know.
 Once that node answers that it carried, the node that asked keeps a
 line too, in `carries-asked.jsonl` beside `carries.jsonl`, of each
 session the answer names by address that it saw living there in that

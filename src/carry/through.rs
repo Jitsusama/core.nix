@@ -184,17 +184,56 @@ fn out_of_reach(linked: Option<&crate::facts::Machine>) -> bool {
     linked.is_some_and(|one| one.state != crate::facts::Readiness::Ready && one.heard.is_unheard())
 }
 
-/// Gives machine `to` a seat on `quest` for a carry of it this node
-/// asks `from`'s node to make.
+/// Gives machine `to` a seat on `quest` ([`Places::give_a_seat`]) for
+/// a carry of it this node is about to ask `from`'s node to make,
+/// where `to` is one this node's links serve as a worker, a room
+/// among them ([`ground::kept_as_lent`]). The session carried there
+/// writes the quest's record where it lands, and this node takes
+/// nothing a worker says of a quest it never gave it; the handover
+/// comes from `from`, so a seat is enough, and it is sent no scratch
+/// unasked. One of the person's own is served every quest and given
+/// nothing. A worker this node reads as taking no carries is seated
+/// all the same, since whether it takes one is `from`'s node's to
+/// judge, by its own word of it. A seat or a gift to write that
+/// stands is left as it is; a gift to read becomes the seat, which
+/// the log says with how it is taken back. Nothing here shares the quest
+/// with this machine's links again, so a sharing the person stopped
+/// stays stopped, and the seat stands whatever the carry comes to.
 ///
 /// # Errors
 ///
-/// Never yet.
+/// When the seat can't be marked, so nothing is asked of `from`.
 pub fn seat_for_asked(
-    _shares: &Places,
-    (_quest, _from): (&str, &str),
-    _to: &crate::facts::Machine,
+    shares: &Places,
+    (quest, from): (&str, &str),
+    to: &crate::facts::Machine,
 ) -> Result<(), String> {
+    if !ground::kept_as_lent(to) {
+        return Ok(());
+    }
+    let to = &to.name[..];
+    if shares.given_a_seat(to, quest) || shares.given_to_write(to, quest) {
+        return Ok(());
+    }
+    let whole = shares.given_attachments(to, quest);
+    shares.give_a_seat(to, quest).map_err(|error| {
+        format!(
+            "{quest} couldn't be given to {to} as a seat, so what a session carried \
+             there wrote of it wouldn't come back here, and nothing is asked of {from}; \
+             carry again once it can be: {error}"
+        )
+    })?;
+    let less = if whole {
+        ", and is sent its attachments whole no more"
+    } else {
+        ""
+    };
+    said!(
+        "mycelium: {to} is given a seat on {quest}, for the carry there asked of \
+         {}{less}; it stays so whatever comes of the carry, until the quest ends or \
+         `mycelium unshare {quest} --from {to}`",
+        crate::declared::controls_escaped(from)
+    );
     Ok(())
 }
 
