@@ -271,9 +271,10 @@ pub fn held_to(
         .into_iter()
         .partition(|(stamp, ..)| kept_with(stamp, newest));
     // Those made before the newest, earliest first, by the times
-    // their names read as: so none where the newest reads as none.
+    // their names read as. Each of these reads as a time or is the
+    // newest, so none is before a newest that reads as none.
     let before = made(newest);
-    with.retain(|(stamp, ..)| before.is_some() && made(stamp) < before);
+    with.retain(|(stamp, ..)| made(stamp) < before);
     with.sort_by_key(|(stamp, ..)| made(stamp));
     let older = older.into_iter().map(|lot| (lot, (files, bytes)));
     let with = with.into_iter().map(|lot| (lot, wide));
