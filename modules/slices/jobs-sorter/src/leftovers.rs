@@ -33,7 +33,8 @@
 //! Once the slice is within a step of the ceiling's own fill (src/ceiling.rs's
 //! `filled`), the highest cgroup of each branch idle for [`IDLE_FOR`] is
 //! asked through its `memory.reclaim` for file pages alone
-//! (`swappiness=0`), as many as its inactive cache, the largest first,
+//! (`swappiness=0`), as many as its inactive cache less what's mapped, the
+//! largest first,
 //! until the slice is short of that again. A quest between two of its
 //! commands is idle seconds or minutes, so it keeps its cache for its next
 //! command. Acting a step before the ceiling would rise means the giver
@@ -45,8 +46,15 @@
 //! back at an ask is taken at a later one, and memory reclaim can't take
 //! isn't asked for every look.
 //!
-//! It runs wherever the sorter is given `--ceiling`, so it goes with that
-//! flag.
+//! What's mapped is left out because nothing runs in an ended cgroup, so
+//! its mapped pages are mapped by work elsewhere, and a reclaim aimed at
+//! the cgroup alone doesn't count that work's use of them (mm/rmap.c's
+//! `invalid_folio_referenced_vma` skips references from other cgroups);
+//! the kernel still chooses which pages go.
+//!
+//! It runs wherever the sorter is given `--ceiling`. It writes no state, so
+//! to turn it off alone its change is reverted, and a sorter started again
+//! waits its ten minutes before any ask.
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -127,9 +135,17 @@ fn figure(path: &Path) -> Result<u64, String> {
         .map_err(|_| format!("it says {:?}", text.trim()))
 }
 
-/// The inactive cache the cgroup at `cgroup` holds, from its
-/// `memory.stat`; none when it has no memory controller of its own, its
-/// pages being its parent's, or why it can't be read.
+/// What a `memory.stat` says of `key`, or why it doesn't.
+fn stat_of(stat: &str, key: &str) -> Result<u64, String> {
+    stat.lines()
+        .find_map(|line| line.strip_prefix(key)?.strip_prefix(' '))
+        .and_then(|bytes| bytes.trim().parse().ok())
+        .ok_or_else(|| format!("its memory.stat names no {key}"))
+}
+
+/// The inactive cache the cgroup at `cgroup` holds less what's mapped,
+/// from its `memory.stat`; none when it has no memory controller of its
+/// own, its pages being its parent's, or why it can't be read.
 fn cold(cgroup: &Path) -> Result<Option<u64>, String> {
     // No memory.stat is a cgroup without the memory controller, whose
     // pages its parent holds, so it has nothing of its own to give.
@@ -138,11 +154,9 @@ fn cold(cgroup: &Path) -> Result<Option<u64>, String> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error.to_string()),
     };
-    stat.lines()
-        .find_map(|line| line.strip_prefix("inactive_file "))
-        .and_then(|bytes| bytes.trim().parse().ok())
-        .map(Some)
-        .ok_or_else(|| "its memory.stat names no inactive_file".to_owned())
+    let inactive = stat_of(&stat, "inactive_file")?;
+    let mapped = stat_of(&stat, "file_mapped")?;
+    Ok(Some(inactive.saturating_sub(mapped)))
 }
 
 /// What a look sees of one cgroup under the slice.
@@ -497,7 +511,7 @@ mod tests {
             .expect("its use can be written");
         fs::write(
             path.join("memory.stat"),
-            format!("anon 0\nfile {held}\ninactive_file {cold}\n"),
+            format!("anon 0\nfile {held}\nfile_mapped 0\ninactive_file {cold}\n"),
         )
         .expect("its stat can be written");
         ran(path, used, populated);
@@ -869,6 +883,71 @@ mod tests {
             asks(&asked).len(),
             2,
             "it wasn't asked again once AGAIN had passed"
+        );
+    }
+
+    #[test]
+    fn mapped_cache_is_left_out_of_the_ask() {
+        let (_own, jobs) = jobs("mapped");
+        let quest = quest(&jobs);
+        fs::write(
+            quest.join("memory.stat"),
+            format!(
+                "file {}\nfile_mapped {GIB}\ninactive_file {}\n",
+                5 * GIB,
+                4 * GIB
+            ),
+        )
+        .expect("its stat can be written");
+        let (mut giver, asked) = giver(&jobs, |_, _| Ok(()));
+        let began = Instant::now();
+        giver.step(began);
+        giver.step(began + IDLE_FOR);
+        assert_eq!(
+            asks(&asked),
+            vec![("jobs-work-quest.slice".to_owned(), 3 * GIB)],
+            "the ask wasn't its inactive cache less what work elsewhere has mapped"
+        );
+    }
+
+    #[test]
+    fn idle_time_counts_while_the_slice_is_short() {
+        let (_own, jobs) = jobs("counts");
+        slice(&jobs, 7 * GIB, &(12 * GIB).to_string());
+        quest(&jobs);
+        let (mut giver, asked) = giver(&jobs, |_, _| Ok(()));
+        let began = Instant::now();
+        giver.step(began);
+        fs::write(jobs.join("memory.current"), format!("{}\n", 11 * GIB))
+            .expect("the slice's use can be raised");
+        giver.step(began + IDLE_FOR);
+        assert_eq!(
+            asks(&asked).len(),
+            1,
+            "idle time seen short of near wasn't counted once the slice came near"
+        );
+    }
+
+    #[test]
+    fn each_due_cgroup_is_asked_largest_first_while_the_slice_stays_near() {
+        let (_own, jobs) = jobs("in-order");
+        // Made in an order that is neither their size's nor their name's.
+        for (name, held) in [("c", 3), ("a", 2), ("b", 4)] {
+            let path = jobs.join(format!("jobs-work-{name}.slice"));
+            cgroup(&path, held * GIB, held * GIB, 10, false);
+        }
+        let (mut giver, asked) = giver(&jobs, |_, _| Ok(()));
+        let began = Instant::now();
+        giver.step(began);
+        giver.step(began + IDLE_FOR);
+        assert_eq!(
+            asks(&asked),
+            vec![
+                ("jobs-work-b.slice".to_owned(), 4 * GIB),
+                ("jobs-work-c.slice".to_owned(), 3 * GIB),
+                ("jobs-work-a.slice".to_owned(), 2 * GIB),
+            ],
+            "every due cgroup should be asked, largest first, while the slice stays near"
         );
     }
 

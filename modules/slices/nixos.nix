@@ -1208,7 +1208,9 @@ in
             # and agents have waited on memory under a tenth of a percent
             # for 30 s, to half of memory at most, and falls back to its
             # declared ceiling, 4 GiB a look, at the first wait, a call or
-            # memory short.
+            # memory short. Near it the sorter also gives back the cache
+            # ended work left under jobs, as jobs-sorter/src/leftovers.rs
+            # says; that file's change is reverted to turn it off alone.
             "--ceiling"
             "jobs.slice=${unitPercent jobsHigh}"
             "--spare"
