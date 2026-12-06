@@ -2904,7 +2904,8 @@ struct ReceptorSaid {
     #[arg(long = "owner", value_name = "OWNER")]
     owners: Vec<String>,
     /// A change asking the person's review, as `owner/name#N`, repeated
-    /// for each; its owner must be named with `--owner`.
+    /// for each; its owner must be named with `--owner`. GitHub's
+    /// receptor may say who wrote it, as `owner/name#N@LOGIN`.
     #[arg(long = "item", value_name = "CHANGE", requires = "owners")]
     items: Vec<String>,
     /// A calendar event a call's summary is written for, by its id,
@@ -2971,7 +2972,7 @@ fn receptor_said(said: ReceptorSaid, realm: String) -> io::Result<()> {
         .iter()
         .map(|event| {
             mycelium::feed::event_of(event)
-                .map(|named| (named, mycelium::feed::Reason::SummaryWritten))
+                .map(|named| (named, mycelium::feed::Reason::SummaryWritten, None))
                 .map_err(|error| asked_wrongly_by(error.to_string()))
         })
         .collect::<io::Result<Vec<_>>>()?;
@@ -2980,8 +2981,8 @@ fn receptor_said(said: ReceptorSaid, realm: String) -> io::Result<()> {
             said.items
                 .iter()
                 .map(|item| {
-                    mycelium::feed::change_of(item, &said.owners)
-                        .map(|named| (named, mycelium::feed::Reason::ReviewAsked))
+                    mycelium::feed::change_by(item, &said.owners)
+                        .map(|(named, login)| (named, mycelium::feed::Reason::ReviewAsked, login))
                         .map_err(|error| asked_wrongly_by(error.to_string()))
                 })
                 .collect::<io::Result<Vec<_>>>()?,
@@ -3012,10 +3013,19 @@ fn receptor_said(said: ReceptorSaid, realm: String) -> io::Result<()> {
     receptor::sound(&record).map_err(|error| asked_wrongly_by(error.to_string()))?;
     receptor::admits(&record, &realm, &receptor::Here)?;
     // The items go first, so the node, woken by the record, reads the
-    // items it was written beside rather than those before them.
+    // items it was written beside rather than those before them. Who
+    // wrote a change is the writer's alone to judge, and what it
+    // refuses of that was asked wrongly.
     let kept = items
-        .map(|items| mycelium::feed::write(&folder, source, &realm, &items, now))
-        .transpose()?;
+        .map(|items| mycelium::feed::write_by(&folder, source, &realm, &items, now))
+        .transpose()
+        .map_err(|error| {
+            if mycelium::feed::is_missaid(&error) {
+                asked_wrongly_by(error.to_string())
+            } else {
+                error
+            }
+        })?;
     let written = receptor::write(&folder, &realm, record, &receptor::Here)?;
     writeln!(io::stdout().lock(), "{}", written.display())?;
     if let Some(kept) = kept {

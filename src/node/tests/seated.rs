@@ -184,7 +184,8 @@ fn skiff_seated(dir: &Path, socket: &Path, store: &Memory) -> Shared<Memory> {
     hold::say_fenced(&room.held, "5e551011", crate::declared::Kind::Fence).expect("said fenced");
     room.read_sessions();
     let listener = UnixListener::bind(socket).expect("skiff's node listens");
-    let node = room.clone();
+    // Its own socket is opened by the end of its link with tern alone.
+    let node = carried::ends_link(&room, "tern");
     tokio::spawn(async move {
         while let Ok((stream, _)) = listener.accept().await {
             tokio::spawn(serve(stream, node.clone()));
