@@ -21,23 +21,35 @@
 //! costs the train a run again, as any merge beside it did before the
 //! right of way, and breaks nothing: the landing's judging stands.
 //!
-//! Every change boards as before where that can't be said. Under the
+//! A change merges so only where the train says one may: by a mark of
+//! its own, written as its clear run begins and naming that run. A
+//! train from a build before the mark was kept writes none and keeps
+//! its run marked through its landing, and `ready` is main's build
+//! the minute a change to it merges, while a ride goes on as the
+//! build it began as. So what tells `ready` is the mark's presence,
+//! never an absence: beside a run with no mark, one whose mark names
+//! another run, as a train that was killed leaves, or one that can't
+//! be read, every change boards as before.
+//!
+//! Every change boards as before in three more places. Under the
 //! right of way the train was given after a miss, since that is held
 //! because a move did cost a run. While the train lands, since GitHub
 //! merges each rider on main as it is then, and a merge between the
 //! train's own gives main a tree no run saw, which the train reverts
-//! (`landing::through`): the landing is marked from before its first
-//! look at main until its run ends. And where a rider's head can't be
-//! had to judge.
+//! (`landing::through`): the landing takes the mark away before its
+//! first look at main, which needs no room on a full disk, and the
+//! run's end does too. And where a rider's head can't be had to
+//! judge.
 //!
 //! A change told it may merge that merges only once the landing began
-//! isn't held by the mark, and may land between the train's own
-//! merges. The landing judges it then as it was judged here
-//! (`moved_apart`): apart from every rider of the run, the train's
-//! merges stand around it, and else they are reverted as they were.
+//! isn't held by that, as one told so before the run began never
+//! was, and may land between the train's own merges. The landing
+//! judges it then as it was judged here (`moved_apart`): apart from
+//! every rider of the run, the train's merges stand around it, and
+//! else they are reverted as they were.
 
 use std::fs;
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use crate_reach::Crates;
@@ -103,32 +115,65 @@ fn decided(
     }
 }
 
-/// Where the train under `root` marks that it lands.
-fn lands_file(root: &Path) -> PathBuf {
-    super::folder(root).join("lands")
+/// Where the train under `root` says a change may merge beside its
+/// run: by when that run began, as `right_of_way` keeps it.
+fn open_file(root: &Path) -> PathBuf {
+    super::folder(root).join("beside")
 }
 
-/// Say that the train under `root` lands its candidate, so no change
-/// merges beside it until its run ends. A mark that can't be written
-/// leaves the landing as it was before any was kept.
-pub(super) fn landing_begins(root: &Path) {
-    let _ = crate::whole::write(&lands_file(root), "\n");
+/// Say that a change may merge beside the clear run the train under
+/// `root` began at `began`. A mark that can't be written says nothing
+/// of the run, and every change boards it.
+pub(super) fn run_begins(root: &Path, began: u64) {
+    let _ = crate::whole::write(&open_file(root), &format!("{began}\n"));
 }
 
-/// Say that the train under `root` lands nothing, as the end of its
-/// run says (`right_of_way::run_ends`).
-pub(super) fn landing_ends(root: &Path) {
-    let _ = fs::remove_file(lands_file(root));
+/// Say that no change merges beside the train under `root`, as its
+/// landing says before it looks at main, and as the end of its run
+/// says (`right_of_way::run_ends`). The mark is taken away, and one
+/// that can't be is emptied, so it names no run: neither needs room
+/// on a full disk.
+///
+/// # Errors
+///
+/// Where a mark stands that could be neither taken away nor emptied.
+pub(super) fn closes(root: &Path) -> io::Result<()> {
+    let mark = open_file(root);
+    match fs::remove_file(&mark) {
+        Err(why) if why.kind() != io::ErrorKind::NotFound => fs::write(&mark, ""),
+        _ => Ok(()),
+    }
+}
+
+/// What `land` gives, the landing of the run of the train under
+/// `root`: the run is closed to a change that would merge beside it
+/// before `land` looks at main, and ends once it has landed.
+pub(super) fn landing<T>(root: &Path, land: impl FnOnce() -> T) -> T {
+    if let Err(why) = closes(root) {
+        say!(
+            "merge-net: the train couldn't take back that a change may merge beside its \
+             run ({why}), so one may merge between its own merges as it lands"
+        );
+    }
+    let landed = land();
+    right_of_way::run_ends(root);
+    landed
 }
 
 /// The heads of the riders aboard the train under `root`, where a
-/// change may merge beside its run at `now`: it runs clear, holds no
-/// right of way, lands nothing, and has riders aboard. None where it
-/// doesn't, and the change does as it did before.
-fn runs_beside(root: &Path, now: u64) -> Option<Vec<String>> {
-    let held = right_of_way::holds(root, now).is_some();
-    let lands = fs::metadata(lands_file(root)).is_ok();
-    right_of_way::runs(root, now).filter(|_| !held && !lands)?;
+/// change may merge beside its run at `now`: it runs clear, its mark
+/// says a change may merge beside that run, it holds no right of
+/// way, and has riders aboard. None where it doesn't, and the change
+/// does as it did before.
+pub(super) fn runs_beside(root: &Path, now: u64) -> Option<Vec<String>> {
+    let began = right_of_way::runs(root, now)?;
+    // No mark is a train that never said a change may merge beside
+    // this run, as one from a build before the mark was kept, and one
+    // that can't be read says no more: either way every change boards.
+    let said = fs::read_to_string(open_file(root)).ok()?;
+    if said.trim().parse() != Ok(began) || right_of_way::holds(root, now).is_some() {
+        return None;
+    }
     let riders: Vec<String> = super::riders(root)
         .into_iter()
         .map(|rider| rider.head)

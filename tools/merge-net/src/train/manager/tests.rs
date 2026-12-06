@@ -635,9 +635,6 @@ fn a_bound_that_ended_125_or_126_over_a_program_that_runs_is_silent_and_127_a_re
     );
 }
 
-/// The bound an ask is run under, as it ships but for its seconds.
-const REAL: [&str; 4] = ["timeout", "-k", "1", "3"];
-
 /// What an ask and a start of `program` give, each run under the
 /// words of `within`.
 fn over(within: &[&str], program: &str) -> (Result<(Door, String), Failed>, Result<(), Failed>) {
@@ -669,7 +666,7 @@ fn over(within: &[&str], program: &str) -> (Result<(Door, String), Failed>, Resu
 // A bound whose own fork failed found no program, so none is tried:
 // it says nothing of the file, and stays a silence over it.
 #[test]
-fn a_program_its_shell_may_not_run_is_a_refusal_under_the_real_bound_as_without_one() {
+fn a_program_its_shell_may_not_run_is_a_refusal_under_the_real_bound_in_the_trys_own_words() {
     let folder = std::env::temp_dir().join(format!(
         "merge-net-manager-may-not-run-{}",
         std::process::id()
@@ -678,7 +675,7 @@ fn a_program_its_shell_may_not_run_is_a_refusal_under_the_real_bound_as_without_
     std::fs::create_dir_all(&folder).unwrap();
     let found = folder.join("systemctl").display().to_string();
     std::fs::write(&found, "").unwrap();
-    let (asked, started) = over(&REAL, &found);
+    let (asked, started) = over(&WITHIN, &found);
     let may_not = format!("{found} couldn't be run: ");
     assert!(
         matches!(&asked, Err(Failed::Refused(told)) if told.starts_with(&may_not))
@@ -695,7 +692,7 @@ fn a_program_its_shell_may_not_run_is_a_refusal_under_the_real_bound_as_without_
     // Held to GNU's words on purpose, where another `timeout` may
     // word it otherwise: its last line is what the asker is told at
     // 127, and how its lines open decides 125 and 126.
-    let (asked, started) = over(&REAL, "/nonexistent/systemctl");
+    let (asked, started) = over(&WITHIN, "/nonexistent/systemctl");
     assert!(
         matches!(&asked, Err(Failed::Refused(told)) if told.contains("/nonexistent/systemctl"))
             && matches!(&started, Err(Failed::Refused(told)) if told.ends_with("was refused")),
