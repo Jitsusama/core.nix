@@ -4544,11 +4544,23 @@ stays stopped. A seat that can't be marked refuses the carry before
 anything is asked. A machine of the person's own is given nothing,
 nor is one this node doesn't know. No seat is given on a quest this
 machine doesn't share, one that ended among them, since none of it
-is served and no end would take the seat back; nor on a quest a
-worker began, which is here by that worker's word alone, so a gift
-of it to another worker would let that one ask its gates. The carry
+is served and no end would take the seat back: the carry
 is asked all the same, and the log says the seat withheld and that
-what is written where the session lands stays there.
+what is written where the session lands stays there. A quest a
+worker began is here by a worker's word alone, so a machine given
+nothing of it is seated on it as one that began it too: this node
+marks it in `begun` for that machine, as one taken up, before it
+gives the seat, and refuses the carry where it can't. What that
+machine writes of the record then comes home, and no gate's file
+and no outbox file is taken from it of the quest, nor any gate it
+asks of it answered, as of one it began itself. Whether a worker
+began the quest is read from this machine's `begun` alone, and a
+mark there that can't be looked at counts as one that stands. The
+mark made is for good, whatever becomes of the seat, so a later
+gift of the quest to that machine answers it no gate either, and
+it counts among the 64 of that machine's that stand here. A machine
+the person gave the quest to read is seated with no mark. The log
+says which.
 Once that node answers that it carried, the node that asked keeps a
 line too, in `carries-asked.jsonl` beside `carries.jsonl`, of each
 session the answer names by address that it saw living there in that

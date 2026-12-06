@@ -547,6 +547,40 @@ impl Places {
         Ok(Begun::Taken)
     }
 
+    /// Marks quest `id`, which a worker began and this machine took
+    /// up, as begun by worker `worker` too, as one taken up
+    /// ([`Self::begin_for`]), so a gift of it to that worker reads as
+    /// no person's: no gate that worker asks of it is answered
+    /// ([`Exchange::gives`]), the quest being here by a worker's word
+    /// alone. A node that asks another machine's node to carry such a
+    /// quest marks the machine it goes to so before it seats it
+    /// ([`crate::carry::through::seat_for_asked`]). The mark is kept
+    /// for good, as each worker's own is, whatever becomes of the
+    /// seat, and counts among the [`MOST_BEGUN`] of that worker's
+    /// that stand here while the quest is shared. One that stands is
+    /// left as it is.
+    ///
+    /// # Errors
+    ///
+    /// When `id` isn't a quest's id or `worker` can't be a machine's
+    /// name, or the mark can't be written.
+    pub fn begun_beside(&self, worker: &str, id: &str) -> io::Result<()> {
+        if !is_quest(id) || !may_be_machine(worker) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!(
+                    "{id:?} can't be marked as begun by {worker:?}: name a quest and a machine"
+                ),
+            ));
+        }
+        if self.began(worker, id) {
+            return Ok(());
+        }
+        let begun = self.state.join("begun").join(worker);
+        fs::create_dir_all(&begun)?;
+        fs::write(begun.join(id), TAKEN_UP)
+    }
+
     /// Whether quest `id` is one worker `worker` began, which this
     /// machine took up or tried to ([`Self::begin_for`]), shared here
     /// still or not.

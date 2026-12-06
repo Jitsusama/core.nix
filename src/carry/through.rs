@@ -204,13 +204,21 @@ fn out_of_reach(linked: Option<&crate::facts::Machine>) -> bool {
 /// given nothing of the quest, since only such a seat is taken back
 /// where the carry lands nowhere ([`seat_after`]); any other stands
 /// whatever the carry comes to.
-/// No seat is given on a quest this machine doesn't share or a
-/// worker began ([`unseated`]): the carry is asked all the same, and
-/// the log says that what is written where it lands stays there.
+/// No seat is given on a quest this machine doesn't share
+/// ([`unseated`]): the carry is asked all the same, and the log says
+/// that what is written where it lands stays there. On a quest a
+/// worker began, `to`, given nothing of it, is first marked as
+/// beginning it too ([`Places::begun_beside`]), so the seat reads as
+/// no person's gift: what `to` writes of the record comes home, and
+/// no gate it asks of the quest is answered, the quest being here by
+/// a worker's word alone. A mark that can't be looked at counts as
+/// one that stands, and the log says it couldn't be. One the person
+/// gave the quest to read keeps what that gift answers it.
 ///
 /// # Errors
 ///
-/// When the seat can't be marked, so nothing is asked of `from`.
+/// When the seat, or the mark before it, can't be made, so nothing
+/// is asked of `from`.
 pub fn seat_for_asked(
     shares: &Places,
     (quest, from): (&str, &str),
@@ -233,7 +241,19 @@ pub fn seat_for_asked(
         return Ok(false);
     }
     let (read, whole) = (shares.given(to, quest), shares.given_attachments(to, quest));
-    shares.give_a_seat(to, quest).map_err(|error| {
+    let begun = match shares.begun_read(quest) {
+        Ok(false) => None,
+        _ if read => None,
+        Ok(true) => Some("a worker having begun it"),
+        Err(_) => Some("since whether a worker began it couldn't be looked at"),
+    };
+    let marked = if begun.is_some() {
+        shares.begun_beside(to, quest)
+    } else {
+        Ok(())
+    };
+    let seated = marked.and_then(|()| shares.give_a_seat(to, quest));
+    seated.map_err(|error| {
         format!(
             "{quest} couldn't be given to {to} as a seat, so what a session carried \
              there wrote of it wouldn't come back here, and nothing is asked of {from}; \
@@ -245,8 +265,11 @@ pub fn seat_for_asked(
     } else {
         ""
     };
+    let ungated = begun.map_or_else(String::new, |why| {
+        format!(", as one that began it too, {why}, so no gate it asks of it is answered")
+    });
     said!(
-        "mycelium: {to} is given a seat on {quest}, for the carry there asked of \
+        "mycelium: {to} is given a seat on {quest}{ungated}, for the carry there asked of \
          {}{less}; it stays so{}, until the quest ends or \
          `mycelium unshare {quest} --from {to}`",
         crate::declared::controls_escaped(from),
@@ -317,17 +340,10 @@ pub fn seat_after(shares: &Places, (quest, from): (&str, &str), to: &str, nowher
 /// share, one that ended and stopped among them, is served to no
 /// link, so a seat on it would bring nothing home, and no end of it
 /// would take the seat back ([`Places::take_back_from_all`] runs as
-/// a shared quest's end stops it). A quest a worker began is here by
-/// that worker's word alone, and a gift of it to another worker
-/// would read as a person's, letting that worker ask its gates
-/// ([`crate::share::exchange::Exchange::gives`]); a mark that can't
-/// be looked at counts as one that stands.
+/// a shared quest's end stops it).
 fn unseated(shares: &Places, quest: &str) -> Option<&'static str> {
     if !crate::share::ledger::is_quest(quest) || !shares.ledgers().shares(quest) {
         return Some("this machine doesn't share it");
-    }
-    if shares.begun_read(quest).unwrap_or(true) {
-        return Some("a worker began it, so it is here by that worker's word alone");
     }
     None
 }
