@@ -19,7 +19,14 @@ area, each a module of `tests.rs` that shares its helpers:
   now, and after a wait where it says nothing. That machine's word
   on the quest stands where it comes first, a room beside that
   refuses ends nothing, none is waited on past the one wait an ask
-  has, and a refusal says why each answered nothing.
+  has, and a refusal says why each answered nothing. A room whose
+  record names none for the quest, and whose maker was asked nothing
+  or that hangs from no machine, asks the machines beside it that a
+  link here reaches: eight out at once, thirty-two at most, one that
+  says nothing holding one ask and not the read. Its maker's word
+  stands where it was asked, a refusal counts those asked, a machine
+  its own link refused for is none of them, and a record that can't
+  be looked at asks none.
 - `elsewhere.rs`: which machine a quest was read from, said to a
   room's session. On the quest's own answer where another machine
   answered it, by the name the link knows that machine by; and in the

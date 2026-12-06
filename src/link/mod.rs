@@ -36701,6 +36701,257 @@ mod tests {
         );
     }
 
+    /// Skiff, a room that declares itself a worker, whose node dialled
+    /// tern, a room beside it that declares itself one too, over a
+    /// connection `shaped` so: the far end's lines and writing, and
+    /// the asks of skiff's node, once it reaches tern through the link
+    /// and skiff's end has said, and so knows, that it is a worker.
+    async fn skiff_a_room_asking_tern(
+        kept: &std::path::Path,
+        shaped: fn(Connection) -> Connection,
+    ) -> (FarLines, WriteHalf<DuplexStream>, starts::Asks) {
+        std::fs::create_dir_all(kept).expect("skiff's folder");
+        let declared = serde_json::to_vec(&declares(true)).expect("a declaration");
+        std::fs::write(kept.join("declared.json"), declared).expect("what it declares");
+        let asks = starts::Asks::default();
+        let there: starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let starting = Starting {
+            asking: Some(Asking::Kept(asks.clone(), there)),
+            ..steering(kept)
+        };
+        let here = places_in(kept);
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        tokio::spawn(async move {
+            let way = shaped(connection(reading, writing));
+            run(
+                Memory::default(),
+                &member("skiff"),
+                way,
+                Some(here),
+                Some(starting),
+            )
+            .await
+        });
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        says(&mut far_writing, &tern_opening(Some(declares(true)))).await;
+        let mut lines = BufReader::new(far_reading).lines();
+        heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+        tokio::time::timeout(PATIENCE, async {
+            while asks.there("tern").is_none() {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("skiff's node reaches tern through the link");
+        (lines, far_writing, asks)
+    }
+
+    /// What a worker's end answers its node for a quest it asks no
+    /// end nothing proves: the machine, and the proof missing.
+    const UNPROVEN: &str = "skiff is a worker, and neither a key nor a line of skiff's SSH \
+                            file proves this link is tern's, so no quest is asked of it";
+
+    // KP0L6A 3aa67042, toward a quest read with no hub: a room whose
+    // maker can't be asked asks the rooms beside it with no record
+    // naming them, and reads what one answers as that room's copy. An
+    // end nothing proves could say any room's name and answer any
+    // quest so. A worker's end asks a quest only over a link a key or
+    // a line of its SSH file proves: the ask never crosses another,
+    // and its asker is told the machine and the proof missing. The
+    // node knows that refusal by its last words
+    // (src/node/worker/hyphae.rs, and PROTOCOL.md), so one reworded
+    // is reworded there too.
+    #[tokio::test]
+    async fn a_room_asks_a_quest_of_no_end_that_nothing_proves() {
+        const QUEST: &str = "QEST-20261124-SKIFF1";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut lines, _far_writing, asks) =
+            skiff_a_room_asking_tern(&dir.path().join("unproven"), as_it_came).await;
+        let crossed = |frame: &Frame| matches!(frame, Frame::Hypha { .. });
+        {
+            let mut asking = std::pin::pin!(asks.hypha("tern", QUEST, None, "5e551011"));
+            let refused = tokio::select! {
+                biased;
+                reply = &mut asking => reply,
+                heard = heard_until(&mut lines, crossed) => {
+                    panic!("an end nothing proves was asked for a quest: {heard:?}")
+                }
+            };
+            assert_eq!(
+                refused,
+                Err(UNPROVEN.to_owned()),
+                "its asker is told why, at once"
+            );
+        }
+
+        // Over a line of skiff's SSH file the same ask crosses.
+        let (mut lines, _far_writing, asks) =
+            skiff_a_room_asking_tern(&dir.path().join("line"), dialled_by_a_line).await;
+        let mut asking = std::pin::pin!(asks.hypha("tern", QUEST, None, "5e551011"));
+        let heard = tokio::select! {
+            biased;
+            heard = heard_until(&mut lines, crossed) => heard,
+            reply = &mut asking => panic!("tern was asked nothing: {reply:?}"),
+        };
+        assert!(
+            matches!(heard.last(), Some(Frame::Hypha { quest, .. }) if quest == QUEST),
+            "a proven room beside is asked: {heard:?}"
+        );
+    }
+
+    /// A node at `socket` as a link another machine dialled finds it:
+    /// it takes the link's carry, hands the link each line sent it,
+    /// and tells of each line the link answers. Anything else that
+    /// connects is refused.
+    fn asking_node(
+        socket: &std::path::Path,
+    ) -> (mpsc::UnboundedSender<Value>, mpsc::UnboundedReceiver<Value>) {
+        let listener = tokio::net::UnixListener::bind(socket).expect("the node listens");
+        let (hand, handed) = mpsc::unbounded_channel::<Value>();
+        let handed = Arc::new(tokio::sync::Mutex::new(handed));
+        let (answer, answers) = mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            while let Ok((stream, _)) = listener.accept().await {
+                let (handed, answer) = (Arc::clone(&handed), answer.clone());
+                tokio::spawn(async move {
+                    let (reading, mut writing) = stream.into_split();
+                    let mut lines = BufReader::new(reading).lines();
+                    let Ok(Some(first)) = lines.next_line().await else {
+                        return;
+                    };
+                    let carries = first.starts_with("{\"Carry\"");
+                    let reply: Reply = if carries {
+                        Ok(Response::Carrying)
+                    } else {
+                        Err(format!("not a request this node answers: {first}"))
+                    };
+                    let mut said = serde_json::to_vec(&reply).expect("a reply");
+                    said.push(b'\n');
+                    if writing.write_all(&said).await.is_err() || !carries {
+                        return;
+                    }
+                    let mut handed = handed.lock().await;
+                    loop {
+                        tokio::select! {
+                            Some(line) = handed.recv() => {
+                                let line = format!("{line}\n");
+                                if writing.write_all(line.as_bytes()).await.is_err() {
+                                    return;
+                                }
+                            }
+                            line = lines.next_line() => {
+                                let Ok(Some(line)) = line else { return };
+                                let line = serde_json::from_str(&line).expect("a line of JSON");
+                                let _ = answer.send(line);
+                            }
+                        }
+                    }
+                });
+            }
+        });
+        (hand, answers)
+    }
+
+    // KP0L6A 374553f1: that an end made this machine is its own
+    // hello's word wherever no record names a maker, as on a room
+    // that never heard the machine that made it, the room a read
+    // through the rooms beside it is for. An end that came in by no
+    // key and says it made the room is asked no quest, and what it
+    // answers unasked is nobody's copy; one that came in by its own
+    // key is asked.
+    #[tokio::test]
+    async fn an_unkeyed_end_that_says_it_made_a_room_is_asked_no_quest() {
+        const QUEST: &str = "QEST-20261124-SKIFF1";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let crossed = |frame: &Frame| matches!(frame, Frame::Hypha { .. });
+        let quest =
+            |ask: u64| json!({"ask": ask, "asked": {"Hypha": {"quest": QUEST, "by": "5e551011"}}});
+        for keyed in [false, true] {
+            let kept = dir.path().join(if keyed { "keyed" } else { "unkeyed" });
+            std::fs::create_dir_all(&kept).expect("skiff's folder");
+            let declared = serde_json::to_vec(&declares(true)).expect("a declaration");
+            std::fs::write(kept.join("declared.json"), declared).expect("what it declares");
+            let (asks, mut answers) = asking_node(&kept.join("node.sock"));
+            let starting = Starting {
+                asking: Some(Asking::Dialled),
+                ..steering(&kept)
+            };
+            // Skiff keeps no record of which machine made it.
+            let here = Some(places_in(&kept));
+            let (near, far) = tokio::io::duplex(1 << 16);
+            let (reading, writing) = tokio::io::split(near);
+            tokio::spawn(async move {
+                let (store, way) = (Memory::default(), connection(reading, writing));
+                if keyed {
+                    let keyed = Proven {
+                        by: member("skiff"),
+                        far: "tern".to_owned(),
+                    };
+                    run(store, &keyed, way, here, Some(starting)).await
+                } else {
+                    run(store, &member("skiff"), way, here, Some(starting)).await
+                }
+            });
+            let (far_reading, mut far_writing) = tokio::io::split(far);
+            let mut opening = tern_opening(Some(declares(true)));
+            if let Some(Frame::Hello(hello)) = opening.first_mut() {
+                hello.releases = true;
+            }
+            says(&mut far_writing, &opening).await;
+            let mut lines = BufReader::new(far_reading).lines();
+            heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+            asks.send(quest(0)).expect("the node hands the link an ask");
+            if keyed {
+                let heard = heard_until(&mut lines, crossed).await;
+                assert!(
+                    matches!(heard.last(), Some(Frame::Hypha { quest, .. }) if quest == QUEST),
+                    "an end that came in by its own key is asked: {heard:?}"
+                );
+                continue;
+            }
+            for ask in 0..2 {
+                if ask > 0 {
+                    asks.send(quest(ask))
+                        .expect("the node hands the link an ask");
+                }
+                let answered = tokio::select! {
+                    biased;
+                    answered = answers.recv() => answered.expect("the link answers its node"),
+                    heard = heard_until(&mut lines, crossed) => {
+                        panic!("an unkeyed end that says it made skiff was asked: {heard:?}")
+                    }
+                };
+                assert_eq!(
+                    answered,
+                    json!({"ask": ask, "reply": {"Err": UNPROVEN}}),
+                    "its node is told why, and tern hears no quest's id"
+                );
+                // What tern answers unasked finds no ask of that
+                // number out, and so nobody; tern's own ask after
+                // it, once answered, shows skiff's end read it.
+                let record = json!({"key": format!("hypha:{QUEST}"), "id": QUEST});
+                let unasked = Response::Hypha(Box::new(crate::wire::Hypha {
+                    record,
+                    document: None,
+                }));
+                let said = [
+                    Frame::Started {
+                        ask,
+                        reply: Ok(unasked),
+                    },
+                    quest_asked(7 + ask, QUEST),
+                ];
+                says(&mut far_writing, &said).await;
+                started_for(&mut lines, &[7 + ask]).await;
+            }
+            assert!(
+                answers.try_recv().is_err(),
+                "skiff's node hears no answer to a quest it never had asked"
+            );
+        }
+    }
+
     // Hyphae step 2 (BRIF-20261201-KW38WA), 5 December 2026: an end
     // answered a quest asked over a link and no node could ask one, so
     // a room's session still read only what its own room held. A node's

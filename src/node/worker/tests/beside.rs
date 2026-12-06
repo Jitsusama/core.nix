@@ -1,7 +1,12 @@
 //! A quest its node's store doesn't hold, read by a room's session
 //! while the machine the node hangs from can't be asked: asked of the
 //! machines beside it that its own record says were given the quest
-//! too, and of no other.
+//! too, and of no other; or, by a room whose record names none for
+//! it and whose maker was asked nothing, of the machines beside it
+//! that a link here reaches.
+//!
+//! Long because both ways a machine beside comes to be asked are
+//! held here, against the one stand-in room and its links.
 
 use std::fs;
 use std::sync::Arc;
@@ -631,4 +636,467 @@ async fn a_document_is_read_from_a_room_beside_as_its_record_is() {
         )}),
         "a record alone is no answer where a document was asked"
     );
+}
+
+/// What a refusal says after why the machine a node hangs from
+/// couldn't be asked, ahead of how many machines beside were asked
+/// with no record naming them.
+const NOR_PROVEN: &str = "; nor did any machine beside it that a link here proves answer for it: ";
+
+/// How skiff's own end of a link refuses to ask `machine` a quest,
+/// where nothing proves the link is that machine's.
+fn unproven(machine: &str) -> String {
+    format!(
+        "skiff is a worker, and neither a key nor a line of skiff's SSH file proves this link \
+         is {machine}'s, so no quest is asked of it"
+    )
+}
+
+/// A room's node, as a test of this file holds one.
+type Room = super::super::super::Shared<crate::store::memory::Memory>;
+
+/// Skiff as [`hanging`] has it, declaring itself a worker as a room
+/// does, with osprey kept as the machine that made it.
+fn a_room(dir: &std::path::Path) -> Room {
+    let mut room = hanging(dir, "\"fence\"");
+    let declared = crate::declared::Declared {
+        costs_money: true,
+        ..Default::default()
+    };
+    let file = dir.join("declared.json");
+    fs::write(&file, serde_json::to_vec(&declared).expect("a declaration")).expect("it is written");
+    room.declared = file;
+    room.shares = Some(Arc::new(shares_in(dir)));
+    room
+}
+
+/// Waits until `room`'s node reaches `machine` through a link, or no
+/// longer does.
+async fn until_reached(room: &Room, machine: &str, reached: bool) {
+    tokio::time::timeout(Duration::from_secs(30), async {
+        while room.asks.reached().iter().any(|name| name == machine) != reached {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the node's links move");
+}
+
+// KP0L6A 3aa67042, toward a quest read with no hub (Joel b4b38cff):
+// on 6 December 2026 a room with its maker held off asked no room
+// beside it for a quest its own record named none for, since no
+// link reached its maker; so a room that never heard its maker,
+// which keeps no record at all, could read nothing. A room whose record
+// names no machine for a quest, and whose maker no link reaches,
+// asks the rooms beside it that a link here reaches: each answers by
+// its own record of what the maker said this room reaches. Where the
+// maker can be asked, its word stands and no room beside hears of it.
+#[tokio::test]
+async fn a_room_whose_maker_no_link_reaches_reads_a_quest_through_the_rooms_beside_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = a_room(dir.path());
+    let (mut tern, mut terns) = dialled(&room, &carry("tern")).await;
+    let (mut wren, mut wrens) = dialled(&room, &carry("wren")).await;
+
+    let mut read = asking(&room, json!({"Hyphae": {"quest": LATER}}));
+    let asked = handed(&mut tern, &mut read).await;
+    assert_eq!(
+        asked,
+        json!({"ask": 0, "asked": {"Hypha": {"quest": LATER, "by": BY}}}),
+        "tern is asked, though no record names it"
+    );
+    let asked = handed(&mut wren, &mut read).await;
+    assert_eq!(asked["asked"]["Hypha"]["quest"], json!(LATER), "and wren");
+    let why = format!("tern answers skiff for no such quest, and {NONE}");
+    said(&mut terns, &json!({"ask": 0, "reply": {"Err": why}})).await;
+    let answer = json!({"Ok": {"Hypha": {"record": record_of(LATER)}}});
+    said(&mut wrens, &json!({"ask": 0, "reply": answer})).await;
+    assert_eq!(
+        read.await.expect("the reader's run"),
+        read_of("wren", &answer),
+        "the session reads the record as wren answered it"
+    );
+    let log = crate::lines::said();
+    let line = format!("{BY} read wren's record of {LATER}");
+    assert!(log.contains(&line), "the log says {line:?}: {log:?}");
+
+    // Linked, osprey is asked alone, and what it refuses stands.
+    let (mut osprey, mut ospreys) = dialled(&room, &carry("osprey")).await;
+    until_reached(&room, "osprey", true).await;
+    let mut read = asking(&room, json!({"Hyphae": {"quest": WRENS}}));
+    let asked = handed(&mut osprey, &mut read).await;
+    let cant = "osprey answers skiff for no such quest";
+    said(
+        &mut ospreys,
+        &json!({"ask": asked["ask"], "reply": {"Err": cant}}),
+    )
+    .await;
+    let refusal = format!(
+        "this node's index holds no {WRENS}, so it asked osprey, the machine it hangs from: {cant}"
+    );
+    assert_eq!(
+        read.await.expect("the reader's run"),
+        json!({"Err": refusal}),
+        "osprey's word stands"
+    );
+    // An ask osprey's link took and never answered is none unsent:
+    // osprey may have heard it, so no room beside is asked.
+    let mut read = asking(&room, json!({"Hyphae": {"quest": WRENS}}));
+    handed(&mut osprey, &mut read).await;
+    drop((osprey, ospreys));
+    let dropped = format!(
+        "this node's index holds no {WRENS}, so it asked osprey, the machine it hangs from: \
+         the link to osprey dropped before it answered"
+    );
+    assert_eq!(
+        read.await.expect("the reader's run"),
+        json!({"Err": dropped}),
+        "a link that dropped under an ask is refused as it was"
+    );
+    // No room beside heard of that quest: with osprey's link gone,
+    // the next each is handed is its second ask, for another.
+    until_reached(&room, "osprey", false).await;
+    let mut read = asking(&room, json!({"Hyphae": {"quest": LATER}}));
+    for lines in [&mut tern, &mut wren] {
+        let asked = handed(lines, &mut read).await;
+        assert_eq!(
+            (&asked["ask"], &asked["asked"]["Hypha"]["quest"]),
+            (&json!(1), &json!(LATER)),
+            "a room beside heard nothing of a quest osprey answered for: {asked}"
+        );
+    }
+    read.abort();
+}
+
+// The same: where no room beside answers, the session is told at
+// once, with how many were asked and no names, since the maker said
+// of none of them that it was given the quest. Eight are out at a
+// time, the next asked as one of those answers. A link whose own end
+// asked nothing, since nothing proves its far end, is none of them.
+#[tokio::test]
+async fn a_quest_no_room_beside_answers_is_refused_with_how_many_were_asked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = a_room(dir.path());
+    let mut links = Vec::new();
+    for machine in NINE.iter().rev() {
+        links.push(dialled(&room, &carry(machine)).await);
+    }
+    links.reverse();
+
+    // Where one of the first eight answers, the ninth hears nothing.
+    let mut read = asking(&room, json!({"Hyphae": {"quest": WRENS}}));
+    let mut asks = Vec::new();
+    for (lines, _) in links.iter_mut().take(8) {
+        asks.push(handed(lines, &mut read).await["ask"].clone());
+    }
+    let answer = json!({"Ok": {"Hypha": {"record": record_of(WRENS)}}});
+    let swifts = &mut links[7].1;
+    said(swifts, &json!({"ask": asks[7], "reply": answer})).await;
+    assert_eq!(
+        read.await.expect("the reader's run"),
+        read_of("swift", &answer),
+        "the eighth by name answered"
+    );
+
+    let mut read = asking(&room, json!({"Hyphae": {"quest": LATER}}));
+    let mut asks = Vec::new();
+    for (lines, _) in links.iter_mut().take(8) {
+        asks.push(handed(lines, &mut read).await["ask"].clone());
+    }
+    for ((machine, (_, writing)), ask) in NINE.iter().zip(&mut links).zip(&asks) {
+        // Gull's link asked nothing of its far end, and says why.
+        let why = if *machine == "gull" {
+            unproven("gull")
+        } else {
+            format!("{machine} answers skiff for no such quest, and {NONE}")
+        };
+        said(writing, &json!({"ask": ask, "reply": {"Err": why}})).await;
+    }
+    // Tern, the ninth by name, is asked only as one of the eight
+    // before it has answered.
+    let (terns, writing) = &mut links[8];
+    let asked = handed(terns, &mut read).await;
+    assert_eq!(
+        (&asked["ask"], &asked["asked"]["Hypha"]["quest"]),
+        (&json!(0), &json!(LATER)),
+        "the ninth heard nothing of a quest one of the eight answered: {asked}"
+    );
+    let why = format!("tern answers skiff for no such quest, and {NONE}");
+    said(
+        writing,
+        &json!({"ask": asked["ask"], "reply": {"Err": why}}),
+    )
+    .await;
+    assert_eq!(
+        read.await.expect("the reader's run"),
+        json!({"Err": format!("{}{NOR_PROVEN}8 asked", unlinked(LATER))}),
+        "eight of the nine linked were asked, and none is named"
+    );
+    let log = crate::lines::said();
+    let line =
+        format!("{BY} asked osprey and the machines beside it for a quest and none answered it");
+    assert!(log.contains(&line), "the log says {line:?}: {log:?}");
+}
+
+// The same, for a room whose unit names no machine it hangs from: it
+// asks the rooms beside it alone, where its node said only that its
+// index holds no such quest.
+#[tokio::test]
+async fn a_room_that_hangs_from_no_machine_reads_a_quest_through_the_rooms_beside_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut room = a_room(dir.path());
+    room.lends_from = None;
+    let none = json!({"Err": "this node's index holds no such quest"});
+    let read = asking(&room, json!({"Hyphae": {"quest": LATER}}));
+    assert_eq!(
+        read.await.expect("the reader's run"),
+        none,
+        "a room no link reaches refuses as it did"
+    );
+    // A machine that declares nothing is no room, and asks none.
+    let declared = fs::read(&room.declared).expect("the declaration");
+    fs::remove_file(&room.declared).expect("it is taken away");
+    let (mut tern, mut terns) = dialled(&room, &carry("tern")).await;
+    let read = asking(&room, json!({"Hyphae": {"quest": LATER}}));
+    assert_eq!(
+        read.await.expect("the reader's run"),
+        none,
+        "a machine that declares nothing asks no machine beside it"
+    );
+    fs::write(&room.declared, declared).expect("it is written again");
+
+    let mut read = asking(&room, json!({"Hyphae": {"quest": LATER}}));
+    let asked = handed(&mut tern, &mut read).await;
+    assert_eq!(
+        (&asked["ask"], &asked["asked"]["Hypha"]["quest"]),
+        (&json!(0), &json!(LATER)),
+        "tern is asked, and was asked nothing before: {asked}"
+    );
+    let answer = json!({"Ok": {"Hypha": {"record": record_of(LATER)}}});
+    said(&mut terns, &json!({"ask": asked["ask"], "reply": answer})).await;
+    assert_eq!(
+        read.await.expect("the reader's run"),
+        read_of("tern", &answer),
+        "and its answer is read as tern's"
+    );
+
+    let mut read = asking(&room, json!({"Hyphae": {"quest": WRENS}}));
+    let asked = handed(&mut tern, &mut read).await;
+    let why = format!("tern answers skiff for no such quest, and {NONE}");
+    said(
+        &mut terns,
+        &json!({"ask": asked["ask"], "reply": {"Err": why}}),
+    )
+    .await;
+    assert_eq!(
+        read.await.expect("the reader's run"),
+        json!({"Err": format!(
+            "this node's index holds no {WRENS}, and it hangs from no machine{NOR_PROVEN}1 asked"
+        )}),
+        "none answered, and one was asked"
+    );
+    let log = crate::lines::said();
+    let line = format!("{BY} asked the machines beside it for a quest and none answered it");
+    assert!(log.contains(&line), "the log says {line:?}: {log:?}");
+
+    // Where its one link asked tern nothing, no machine was asked,
+    // and the room answers as one no link reaches does.
+    let mut read = asking(&room, json!({"Hyphae": {"quest": WRENS}}));
+    let asked = handed(&mut tern, &mut read).await;
+    let why = unproven("tern");
+    said(
+        &mut terns,
+        &json!({"ask": asked["ask"], "reply": {"Err": why}}),
+    )
+    .await;
+    assert_eq!(
+        read.await.expect("the reader's run"),
+        none,
+        "no machine was asked, so the refusal is as it was"
+    );
+}
+
+// The same: a room links more machines than a quest is named as
+// given to. No more than thirty-two are asked, in the order of their
+// names, and a machine asked nothing is none of the thirty-two.
+#[tokio::test]
+async fn no_more_than_thirty_two_rooms_no_record_names_are_asked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = a_room(dir.path());
+    let names: Vec<String> = (1..=34).map(|n| format!("tern{n:02}")).collect();
+    let mut links = Vec::new();
+    for machine in names.iter().rev() {
+        links.push(dialled(&room, &carry(machine)).await);
+    }
+    links.reverse();
+
+    let mut read = asking(&room, json!({"Hyphae": {"quest": LATER}}));
+    let refused = format!("it answers skiff for no such quest, and {NONE}");
+    // The first by name was asked nothing by its own link, so the
+    // thirty-third is the thirty-second asked.
+    let mut why = unproven("tern01");
+    for round in links[..33].chunks_mut(8) {
+        let mut asks = Vec::new();
+        for (lines, _) in round.iter_mut() {
+            asks.push(handed(lines, &mut read).await["ask"].clone());
+        }
+        for ((_, writing), ask) in round.iter_mut().zip(&asks) {
+            said(writing, &json!({"ask": ask, "reply": {"Err": why}})).await;
+            why.clone_from(&refused);
+        }
+    }
+    let last = &mut links[33].0;
+    let refused = tokio::select! {
+        biased;
+        refused = &mut read => refused.expect("the reader's run"),
+        asked = heard(last) => panic!("a thirty-third was asked: {asked}"),
+    };
+    assert_eq!(
+        refused,
+        json!({"Err": format!("{}{NOR_PROVEN}32 asked", unlinked(LATER))}),
+        "thirty-two were asked, and the last by name nothing"
+    );
+}
+
+// The same: a machine this node's own link refused for was asked
+// nothing, and is no machine asked: the link's end asks no quest of
+// an end nothing proves, or the other machine's mycelium is too old
+// to answer one. Where every link is such, the refusal and the log
+// are as they were with no machine beside. And a record that can't
+// be looked at names no machine, so a room asks none by it.
+#[tokio::test]
+async fn a_machine_asked_nothing_is_none_asked_and_a_record_unread_asks_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = a_room(dir.path());
+    let (mut gull, mut gulls) = dialled(&room, &carry("gull")).await;
+    let (mut heron, mut herons) = dialled(&room, &carry("heron")).await;
+
+    let mut read = asking(&room, json!({"Hyphae": {"quest": LATER}}));
+    let asked = handed(&mut gull, &mut read).await;
+    let why = unproven("gull");
+    said(
+        &mut gulls,
+        &json!({"ask": asked["ask"], "reply": {"Err": why}}),
+    )
+    .await;
+    let asked = handed(&mut heron, &mut read).await;
+    let why = "heron's mycelium is too old to answer a quest asked of it";
+    said(
+        &mut herons,
+        &json!({"ask": asked["ask"], "reply": {"Err": why}}),
+    )
+    .await;
+    assert_eq!(
+        read.await.expect("the reader's run"),
+        json!({"Err": unlinked(LATER)}),
+        "no machine was asked, so none is counted"
+    );
+    let log = crate::lines::said();
+    let line = format!("{BY} asked osprey for a quest and was refused");
+    assert!(log.contains(&line), "the log says {line:?}: {log:?}");
+    assert!(
+        !log.iter()
+            .any(|line| line.contains("the machines beside it")),
+        "and of no machine beside: {log:?}"
+    );
+
+    // The record of what gull was given can't be looked at.
+    let siblings = dir.path().join("state").join("siblings");
+    fs::create_dir_all(&siblings).expect("the record's folder");
+    std::os::unix::fs::symlink("gull", siblings.join("gull")).expect("a link to itself");
+    let refused = tokio::select! {
+        biased;
+        handed = heard(&mut gull) => panic!("gull was asked: {handed}"),
+        handed = heard(&mut heron) => panic!("heron was asked: {handed}"),
+        refused = asking(&room, json!({"Hyphae": {"quest": LATER}})) => refused,
+    };
+    assert_eq!(
+        refused.expect("the reader's run"),
+        json!({"Err": unlinked(LATER)}),
+        "a record that can't be looked at has no machine asked"
+    );
+}
+
+// The same: one machine beside that takes the ask and says nothing,
+// as one asleep whose link hasn't dropped, holds one of the eight
+// asks out and not the read. The ninth by name is asked as another
+// of the eight refuses, and its answer is read: a document, asked
+// of it by name as a record is.
+#[tokio::test]
+async fn a_room_beside_that_says_nothing_holds_one_ask_and_not_the_read() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = a_room(dir.path());
+    let mut links = Vec::new();
+    for machine in NINE.iter().rev() {
+        links.push(dialled(&room, &carry(machine)).await);
+    }
+    links.reverse();
+
+    let named = json!({"Hyphae": {"quest": LATER, "document": PLAN}});
+    let mut read = asking(&room, named);
+    let mut asks = Vec::new();
+    for (lines, _) in links.iter_mut().take(8) {
+        asks.push(handed(lines, &mut read).await["ask"].clone());
+    }
+    // Auk, the first by name, says nothing; coot refuses.
+    let why = format!("coot answers skiff for no such quest, and {NONE}");
+    let coots = &mut links[1].1;
+    said(coots, &json!({"ask": asks[1], "reply": {"Err": why}})).await;
+    let (terns, writing) = &mut links[8];
+    let asked = handed(terns, &mut read).await;
+    assert_eq!(
+        asked["asked"]["Hypha"],
+        json!({"quest": LATER, "document": PLAN, "by": BY}),
+        "the ninth is asked for the document by its name"
+    );
+    let answer = json!({"Ok": {"Hypha": {
+        "record": record_of(LATER), "document": {"Said": "# Fishes\n"},
+    }}});
+    said(writing, &json!({"ask": asked["ask"], "reply": answer})).await;
+    assert_eq!(
+        read.await.expect("the reader's run"),
+        read_of("tern", &answer),
+        "the ninth by name answered while the first said nothing"
+    );
+    let log = crate::lines::said();
+    let line = format!("{BY} read a document of {LATER} from tern");
+    assert!(log.contains(&line), "the log says {line:?}: {log:?}");
+}
+
+// The same: a machine hung from whose own link here asks it no
+// quest, since nothing proves that link is its, was asked nothing
+// and so can't be asked, as one no link reaches can't. A room asks
+// the machines beside it then: those a link here reaches where its
+// record names none, and those its record names at once.
+#[tokio::test]
+async fn a_maker_its_link_asks_nothing_is_one_that_cant_be_asked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = a_room(dir.path());
+    maker_said_given(&shares_in(dir.path()), "tern", BOTH);
+    let (mut osprey, mut ospreys) = dialled(&room, &carry("osprey")).await;
+    let (mut tern, mut terns) = dialled(&room, &carry("tern")).await;
+    let why = unproven("osprey");
+
+    for quest in [LATER, BOTH] {
+        let mut read = asking(&room, json!({"Hyphae": {"quest": quest}}));
+        let asked = handed(&mut osprey, &mut read).await;
+        said(
+            &mut ospreys,
+            &json!({"ask": asked["ask"], "reply": {"Err": why}}),
+        )
+        .await;
+        let asked = handed(&mut tern, &mut read).await;
+        assert_eq!(
+            asked["asked"]["Hypha"]["quest"],
+            json!(quest),
+            "tern is asked"
+        );
+        let answer = json!({"Ok": {"Hypha": {"record": record_of(quest)}}});
+        said(&mut terns, &json!({"ask": asked["ask"], "reply": answer})).await;
+        assert_eq!(
+            read.await.expect("the reader's run"),
+            read_of("tern", &answer),
+            "{quest} is read from tern, osprey having been asked nothing"
+        );
+    }
 }
