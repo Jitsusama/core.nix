@@ -151,9 +151,10 @@ fn a_producers_pass_leaves_what_a_boot_spent_to_be_judged() {
     let mut guard = home.guard(config);
     guard.step(&after(start, 0.0), &CALM).unwrap();
     fs::write(&stamp, "a version").unwrap();
+    // An hour on, since news within the hour of a run waits.
     let booted = Tick {
         boot: "another".into(),
-        ..after(start, 61.0)
+        ..after(start, 3661.0)
     };
     guard.step(&booted, &DRAINED).unwrap();
     let journal = home.journal();

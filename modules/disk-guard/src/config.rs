@@ -242,7 +242,7 @@ pub enum Source {
         /// something new arrived, not when a schedule comes round. What
         /// they say is a link's target, a file's length and start, and a
         /// folder's names three levels down, so rewriting one unchanged is
-        /// no news.
+        /// no news. News waits, kept, until an hour after it last ran.
         #[serde(default)]
         watch: Vec<PathBuf>,
         timeout: Span,

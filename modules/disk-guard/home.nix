@@ -371,8 +371,9 @@ in
         # and at 256M the unit's memory.peak reached the mark in its first
         # hour as well. Each time reclaim took some of the guard's heap with
         # it: in that hour at each mark memory.stat counted 35,397 and then
-        # 54,193 pages read back from swap, beside about as many from
-        # zswap, which keeps them compressed in memory. Swap stays allowed:
+        # 54,193 pages of 4 KiB read back from swap, 138 and 212 MiB, in
+        # hours of different passes, beside about as many from zswap,
+        # which keeps them compressed in memory. Swap stays allowed:
         # with none, heap past the mark couldn't be reclaimed at all, and no
         # unit holding both has been measured. The ceiling is the producers
         # it runs, Podman's prune among them, which need more than the guard

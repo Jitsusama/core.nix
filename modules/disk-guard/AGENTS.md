@@ -57,7 +57,11 @@ or launchd, and [`home.nix`][2] the account's.
   written, since a tool that rewrites its links unchanged each round
   would otherwise set off a walk of every source each time. A producer
   whose watched path said something new runs in that upkeep whatever its
-  schedule, as a cache gaining a version ends an older one's use. Upkeep
+  schedule, as a cache gaining a version ends an older one's use, but no
+  sooner than an hour after it last ran: tec's cache gained a build
+  every 12 minutes or so, and 638 of the 856 runs that set off from 29
+  November to 6 December freed nothing, while its rule lets a build go
+  only a day after it is written. The news waits until then. Upkeep
   that kept something only the system daemon could have vouched for,
   while it couldn't be asked, as when a switch restarts both daemons,
   comes again ten minutes later, or once a survey's spacing ends if

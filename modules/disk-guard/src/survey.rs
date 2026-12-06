@@ -179,6 +179,14 @@ impl LedgerNote {
         format!("disk-guard: {} {}{}", path.display(), self.tail, self.place)
     }
 
+    /// The line said of `path` as the guard says it, with a warning's level
+    /// mark where it keeps something.
+    #[must_use]
+    pub fn line(&self, path: &Path) -> String {
+        let level = if self.keeps { crate::WARNING_LEVEL } else { "" };
+        format!("{level}{}", self.said_of(path))
+    }
+
     /// Whether this says what `other` says, all but where.
     #[must_use]
     pub fn says_as(&self, other: &LedgerNote) -> bool {
@@ -442,7 +450,7 @@ pub fn gone(candidate: &Candidate, tried: &BTreeSet<PathBuf>) -> bool {
 /// of it was written since. Writing alone isn't news: a janitor that
 /// rewrites its marker and its links each time it looks, finding nothing
 /// new, set off a walk of every source every ten minutes on 29 October.
-pub fn changed(watch: &[PathBuf], ran: Option<f64>, said_then: Option<u64>) -> bool {
+fn changed(watch: &[PathBuf], ran: Option<f64>, said_then: Option<u64>) -> bool {
     if watch.is_empty() {
         return false;
     }
@@ -450,6 +458,22 @@ pub fn changed(watch: &[PathBuf], ran: Option<f64>, said_then: Option<u64>) -> b
         Some(then) => said(watch) != then,
         None => written_since(watch, ran),
     }
+}
+
+/// The least time, in wall seconds, between a producer's runs that its
+/// news alone sets off.
+const NEWS_REST: f64 = 3600.0;
+
+/// Whether a producer has news to run on: what it watches said something
+/// new, and it last ran `NEWS_REST` or more before `now`. On a workstation
+/// tec's cache gained a build every 12 minutes or so, and from 29 November
+/// to 6 December 638 of the 856 runs that set off freed nothing, at about
+/// a minute each, while its rule lets a build go only once it is a day
+/// old, so a run an hour later loses nothing. The news waits, unspent,
+/// and the clock is read first, so within the hour nothing is walked.
+#[must_use]
+pub fn news(watch: &[PathBuf], ran: Option<f64>, said_then: Option<u64>, now: f64) -> bool {
+    ran.is_none_or(|ran| now - ran >= NEWS_REST) && changed(watch, ran, said_then)
 }
 
 /// How many levels below a watched folder are read.
