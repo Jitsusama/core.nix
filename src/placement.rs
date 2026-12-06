@@ -1219,6 +1219,12 @@ impl Kits {
         Some(Unkept { file, lines })
     }
 
+    #[cfg(test)]
+    fn heard(&self, kit: &crate::facts::Kit) -> Option<jiff::Timestamp> {
+        let never = |_: &jiff::Timestamp| false;
+        self.heard.get(&kit.path).copied().filter(never)
+    }
+
     /// How new the kit `machine` carries is, as `work` weighs it.
     fn newness(&self, work: &Work, machine: &Machine) -> Newness {
         if !work.needs.contains(&Need::Cloud) {
@@ -5853,6 +5859,38 @@ pub(crate) mod tests {
             among_kits(&needing(Vec::new()), &own, &kits),
             ["kestrel"],
             "work needing no cloud machine weighs no kit"
+        );
+    }
+
+    // A packer's pass must know which kit is the newest, and only this
+    // node's hearing says: a reader of it, with no judgement of its own.
+    #[test]
+    fn a_kit_says_when_this_node_first_heard_it() {
+        let realm = [
+            carrying("kestrel", 30, "/nix/store/aaaa-kit-1"),
+            carrying("osprey", 4, "/nix/store/bbbb-kit-2"),
+        ];
+        let first: jiff::Timestamp = "2026-12-01T00:00:00Z".parse().expect("a time");
+        let later: jiff::Timestamp = "2026-12-03T00:00:00Z".parse().expect("a time");
+        let mut kits = Kits::default();
+        let _ = (kits.hear(&realm[..1], first), kits.hear(&realm, later));
+        let kit = |of: usize| realm[of].kit.as_ref().expect("a kit");
+        assert_eq!(
+            (kits.heard(kit(0)), kits.heard(kit(1))),
+            (Some(first), Some(later)),
+            "each as first heard, however often it is heard again"
+        );
+        assert_eq!(
+            Kits::default().heard(kit(0)),
+            None,
+            "one never heard is of no time"
+        );
+        let mut refused = kit(0).clone();
+        refused.refused = Some("it isn't this node's".to_owned());
+        assert_eq!(
+            kits.heard(&refused),
+            None,
+            "nor is one refused, which placement ranks below one never heard"
         );
     }
 

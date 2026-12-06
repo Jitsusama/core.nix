@@ -109,6 +109,11 @@ reader.
   what the weaving adds, and within 30 MB with none woven, in time
   that grows with the cells, the memory counted by
   an allocator of its own, which only a program of its own may hold
+- `pack.rs`: `mycelium pack` run as the command with no node to ask:
+  cordoning none and writing no file where no reading is kept, lifting
+  what its file names there, saying in its line a file it can't keep
+  and ending badly, and deciding nothing, the file left as it stood,
+  where a reading names a machine and the node doesn't answer
 - `paced.rs`: a node given `--pace-shares` saying the rates its links
   send quests' files at as it starts, and ending at once, naming the
   file, where that file isn't there or others may write it; and
