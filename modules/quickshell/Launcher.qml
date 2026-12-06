@@ -11140,6 +11140,12 @@ Scope {
             // How many the find found, said after what's typed in normal.
             found: prompt.narrowSaid ? prompt.narrowed : "",
             held: root.held.map(step => step.row.chip ?? step.row.name),
+            // How the held place's own search stands with its daemon, or
+            // null at home (Showing.placeSearch), so a check whose rows
+            // never came inside a place says why. It says no more of what
+            // he typed than typed does, and the searching call already
+            // gives the same of any source by its name.
+            placeSearch: Showing.placeSearch(root.held),
             // Whether, closed, it holds home kept for the next opening.
             kept: root.homeHeld,
             // Whether the screen may be shared, as it may until niri has

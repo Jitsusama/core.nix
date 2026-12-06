@@ -8,6 +8,7 @@
 // nearest it, and a row and its drawer reach the terminal as the words
 // the launcher draws, with nothing it doesn't.
 import QtQuick
+import "Beside.js" as Beside
 import "Showing.js" as Showing
 
 QtObject {
@@ -255,6 +256,27 @@ QtObject {
         ];
         expect("a session is shown by its row or its drawer, never by On's want or a place",
             shown, [true, true, false, false, false, false]);
+        // The showing report says how the held place's own search stands, so a
+        // check whose rows never came inside a place says why: the deepest step a
+        // source searches, and nothing at home or where no daemon is asked.
+        const stands = { asking: "tada", asked: 2, awaiting: ["7"], wire: true, heard: 40 };
+        const emoji = { row: { name: "Emoji", from: { searchState: () => stands } } };
+        const unasked = { row: { name: "Desktop", from: { searchState: () => null } } };
+        const searchless = { row: { name: "Scale", from: {} } };
+        const group = { row: { name: "Smileys" } };
+        expect("a held place says how its own search stands",
+            Showing.placeSearch([emoji]), stands);
+        expect("a step inside one of its rows says the place's still",
+            Showing.placeSearch([unasked, emoji, group, searchless]), stands);
+        expect("home says none, a place asking no daemon none, and a step no source searches",
+            [Showing.placeSearch([]), Showing.placeSearch([unasked]),
+                Showing.placeSearch([group, searchless]), Showing.placeSearch([null, {}])],
+            [null, null, null, null]);
+        // The launcher's own source, which the check copies beside this file, since
+        // the report is said only by the running launcher: it says the held steps'.
+        expect("the launcher's showing report says the held place's search",
+            Beside.text(Qt.resolvedUrl("launcher-view.txt"))
+                .includes("\n            placeSearch: Showing.placeSearch(root.held),\n"), true);
         if (failed > 0) {
             console.warn(`${failed} failed`);
             Qt.exit(1);

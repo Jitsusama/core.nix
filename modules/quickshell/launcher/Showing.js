@@ -381,6 +381,20 @@ function sessionShown(rows, held) {
         || rows.some(row => row?.kind === SESSION);
 }
 
+// How the search of the place held stands with its daemon, as its source
+// says it (ReadyRows.qml's searchState), for the launcher's showing report:
+// the report says the launcher's own search, and a check whose rows never
+// came inside a place could say nothing of the place's (a red of Emoji's
+// history, stepped into from the main search, 2026-12-06). The place is
+// the deepest step held that a source searches, since what's typed inside
+// one of its rows is still its search. Null at home, where no step is
+// searched by a source, and where the source asks no daemon.
+function placeSearch(held) {
+    const places = held.map(holding => holding?.row?.from)
+        .filter(from => typeof from?.searchState === "function");
+    return places.length === 0 ? null : places[places.length - 1].searchState() ?? null;
+}
+
 // Styled text's words, its tags taken away and its entities read.
 function unstyled(text) {
     return text.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, "")
