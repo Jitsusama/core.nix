@@ -95,38 +95,14 @@ use jiff::{Timestamp, Zoned};
 use serde_json::json;
 use terminal_kit::{Context, Exit, Failure, Help, Pen, Room, layout};
 
-/// The merges timed: those of the last day, so an hour's few merges don't
-/// swing their medians.
-const DAY: i64 = 24 * 60 * 60;
-/// How far back a day of a few merges reads its newest
-/// `merges::FEWEST_READ`, so one doesn't stand for the day and none long
-/// gone still speaks.
-const WEEK: i64 = 7 * DAY;
-
-/// Each measure of the merges `repo` is timed by, where it has any: the
-/// last day's, or a day of few's newest `merges::FEWEST_READ` of the last
-/// week. Its files of behaviour size their own day, which may ask for
-/// the week whole (see `merges::files_per_change`); a week that can't
-/// be read leaves that measure out, and says so.
+/// Each measure of the merges `repo` is timed by, as of now and as git
+/// gives its merges (see `merges::put`). The error says which of them
+/// it left out.
 fn put_merges(health: &mut measure::Health, repo: &options::Repo) -> Result<(), String> {
     let now = Timestamp::now().as_second();
-    let (since, back) = (now - DAY, now - WEEK);
-    let read = |since: i64, fewest: usize| {
+    merges::put(health, now, |since, back, fewest| {
         git::merged(&repo.checkout, &repo.reference, since, back, fewest)
-    };
-    let merged = read(since, merges::FEWEST_READ)?;
-    let mut put = |measure: &'static str, found: Option<(f64, Vec<String>)>| {
-        if let Some((figure, named)) = found {
-            health.figures.insert(measure, figure);
-            health.named.insert(measure, named);
-        }
-    };
-    put("edit-to-merge", merges::edit_to_merge(&merged));
-    put("shared-files", merges::shared_files(&merged));
-    let wide = merges::files_per_change(&merged, since, || read(back, 0))
-        .map_err(|error| format!("files-per-change's week: {error}"))?;
-    put("files-per-change", wide);
-    Ok(())
+    })
 }
 
 /// How a figure is said to a person, by its measure: those of the day's
@@ -359,7 +335,7 @@ fn run(context: &Context) -> Result<(), Failure> {
                 });
                 if repo.under.is_empty() {
                     put_merges(&mut health, repo).unwrap_or_else(|error| {
-                        let said = format!("{name}'s merges left out: {}", joined(&error));
+                        let said = format!("{name}'s {}", joined(&error));
                         let _ = context.tell("caution", "warning", &said);
                     });
                 }
