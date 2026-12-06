@@ -31,6 +31,20 @@ let
       "two"
     ];
   };
+  # Each word a unit can say of itself by which systemd has another
+  # unit's stop or start stop it, or stops it once nothing wants it
+  # (systemd.unit(5)). What another unit says of this one, as its
+  # `Conflicts` or `PropagatesStopTo`, is in that unit's words and
+  # read by nothing here.
+  stoppedWithAnother = [
+    "PartOf"
+    "BindsTo"
+    "Requires"
+    "Requisite"
+    "Conflicts"
+    "StopPropagatedFrom"
+    "StopWhenUnneeded"
+  ];
   # A machine's system linked from two machines of a realm, and the key
   # lines it writes for them, which both link key checks read from this one
   # evaluation.
@@ -4296,22 +4310,15 @@ onLinux {
           # What the switch says of the hosts an account opens and nothing
           # reads.
           warnedOf = account: lib.filter (lib.hasInfix "which no program reads") account.warnings;
-          # A unit no switch stops or restarts and no other unit's stop
-          # or restart takes down, as `kept` holds of a node in
-          # mycelium-lends-from-the-store: each word by which systemd
-          # has one unit's stop or start stop another (systemd.unit(5)).
+          # A unit no switch stops or restarts and that says none of
+          # the words by which another unit's stop or restart takes it
+          # down (`stoppedWithAnother`), as `kept` holds of a node in
+          # mycelium-lends-from-the-store.
           stays =
             unit:
             unit.X-SwitchMethod or null == "keep-old"
             && unit.X-Restart-Triggers or [ ] == [ ]
-            && lib.all (word: !(unit ? ${word})) [
-              "PartOf"
-              "BindsTo"
-              "Requires"
-              "Requisite"
-              "Conflicts"
-              "StopPropagatedFrom"
-            ];
+            && lib.all (word: !(unit ? ${word})) stoppedWithAnother;
           # The milliseconds the one line of FILE that opens as NAMED
           # gives, more than any stop is given where no line or several
           # do.
@@ -4339,12 +4346,25 @@ onLinux {
               + span ./sense-reader/src/run.rs "const GRACE: Duration = "
               + 2 * span ./sense-reader/src/run.rs "const LINGER: Duration = "
             );
-          # Whether the reader is only ever made with the patience `off`
-          # reads, so one given a patience of its own can't outlast it
-          # unseen.
-          patient = lib.all (
-            line: !(lib.hasInfix "patience:" line) || lib.hasInfix "patience: Patience::default()," line
-          ) (lib.splitString "\n" (builtins.readFile ./sense-reader/src/main.rs));
+          # Whether TEXT, the reader's main, makes each of its rounds
+          # with the patience `off` reads and says the word nowhere
+          # else: as many lines give the field its default as open a
+          # round, one at least, and no other line names it. So a
+          # patience handed in by the field's name alone, set after, or
+          # a round made with none said here, is refused, not passed
+          # for want of a line to judge.
+          patient =
+            text:
+            let
+              lines = lib.splitString "\n" text;
+              saying = infix: lib.length (lib.filter (lib.hasInfix infix) lines);
+              given = saying "patience: Patience::default(),";
+            in
+            given > 0 && given == saying "Round {" && given == saying "patience";
+          main = builtins.readFile ./sense-reader/src/main.rs;
+          # The reader's main with a line OF its own in place of each
+          # that gives the patience, which `patient` must refuse.
+          impatient = of: !patient (lib.replaceStrings [ "patience: Patience::default()," ] [ of ] main);
         in
         home.systemd.user.sockets ? github-broker
         &&
@@ -4369,7 +4389,13 @@ onLinux {
         && stands.Service.RemainAfterExit
         && stands.Service.TimeoutStopSec == "90s"
         && off <= 90 * 1000
-        && patient
+        && patient main
+        && impatient "patience: Patience { saying: LONG, ..Patience::default() },"
+        && impatient "patience,"
+        && impatient ""
+        && !patient ""
+        && !patient (main + "    let other = Round {\n")
+        && !patient (main + "    round.patience.saying = Duration::from_secs(300);\n")
         && stands.Service.Slice == "background.slice"
         && stands.Install.WantedBy == [ "default.target" ]
         # A round in flight and the timer that would start another stop
@@ -4396,6 +4422,7 @@ onLinux {
         && !stays (stands.Unit // { Requisite = [ "other.service" ]; })
         && !stays (stands.Unit // { Conflicts = [ "other.service" ]; })
         && !stays (stands.Unit // { StopPropagatedFrom = [ "other.service" ]; })
+        && !stays (stands.Unit // { StopWhenUnneeded = true; })
         # A switch to an account from before that unit stops it, and the
         # timer with it; sd-switch starts the timer again only as a
         # unit that names no method of its own.
@@ -4545,14 +4572,7 @@ onLinux {
             node.Unit.X-SwitchMethod or null == "keep-old"
             && node.Unit.X-RestartIfChanged or null == false
             && node.Unit.X-Restart-Triggers or [ ] == [ ]
-            && lib.all (word: !(node.Unit ? ${word})) [
-              "PartOf"
-              "BindsTo"
-              "Requires"
-              "Requisite"
-              "Conflicts"
-              "StopPropagatedFrom"
-            ];
+            && lib.all (word: !(node.Unit ? ${word})) stoppedWithAnother;
           # A kept node roots what its start names, under its own name in
           # the state folder, from a file holding its start word for word,
           # so every store path the start names is kept; a failed or stuck
@@ -5314,6 +5334,7 @@ onLinux {
         && unkept (unit: unit // { Requisite = [ "mover.service" ]; })
         && unkept (unit: unit // { Conflicts = [ "mover.service" ]; })
         && unkept (unit: unit // { StopPropagatedFrom = [ "mover.service" ]; })
+        && unkept (unit: unit // { StopWhenUnneeded = true; })
         && unordered home.systemd.user.services
         && bothLinux ? mycelium-balance
         && unordered bothLinux
