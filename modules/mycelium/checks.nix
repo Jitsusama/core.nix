@@ -6047,17 +6047,22 @@ onLinux {
   # read and named, rather than reaching every linked machine unseen, and
   # one named that mycelium no longer lists fails too, so the list stays
   # true. Order is not reach, so it isn't held. An act read and named ahead
-  # of the lock that brings it is coming: at every lock its absence isn't
-  # straying, so its name lands on main before the lock-follows lock that
-  # reaches it, whichever lock main holds then, and no hand touches the
-  # lock. Naming one never makes a lock newly fail, so it may land while
-  # the merge net's round over main's lock is open. A lock that reaches a
-  # coming act and a later one that drops it pass while it stays coming,
-  # which is why it moves up into named once a lock brings it, read again
-  # at that lock, since it may have changed on its way. That move waits
-  # until the merge net's round over that lock has passed: the net's revert
-  # of a lock must pass this check, and it lands only where nothing newly
-  # fails (tools/merge-net/lock-after.txt says the same of omni's routes).
+  # of the lock that brings it is coming, with the mycelium locks its
+  # absence is let be at: core's lock as it was named and each lock
+  # lock-follows could open below the mycelium that brings it, the green
+  # mains between. At those alone its absence isn't straying, so its name
+  # lands on main before the lock-follows lock that reaches it, and no hand
+  # touches the lock. At any other lock it's held as named, so a lock that
+  # doesn't reach it fails, and one that reaches it and a later one that
+  # drops it fail as for any named act. Adding an act to coming, or a lock
+  # to one's letBeAt, makes no lock newly fail, so either may land while
+  # the merge net's round over main's lock is open. The build says each
+  # coming act the lock reaches, which then moves up into named, read again
+  # at that lock, since it may have changed on its way. That move, or a
+  # lock taken from a letBeAt, waits until the merge net's round over
+  # main's lock has passed: the net's revert of a lock must pass this
+  # check, and it lands only where nothing newly fails
+  # (tools/merge-net/lock-after.txt says the same of omni's routes).
   # Each way of straying is shown to fail first, beside the list against
   # itself, which must pass. That the real call reads the coming acts at
   # the locked rev is held by reading, as a second lock can't be replayed.
@@ -6136,26 +6141,51 @@ onLinux {
         "share Name"
       ];
       # Read and named ahead of the lock that reaches them, each with the
-      # mycelium it was read at. Its absence is let be at every lock, so
-      # naming one makes no lock newly fail. Once a lock brings it and the
-      # merge net's round over that lock has passed, a change moves it up
-      # into named, with its comment, read again at that lock.
+      # mycelium locks its absence is let be at: core's lock as it was
+      # named, and any lock lock-follows could open below the mycelium that
+      # brings it. Past those, each is held as named, so once the merge
+      # net's round over the lock that reaches it has passed, a change moves
+      # it up into named, with its comment, read again at that lock.
       coming = [
-        # Two rooms passing on the ways they hold, said only where both
-        # ends say `ways`, between a machine and its maker or two workers,
-        # and never over an unpinned key. Read at mycelium d3570d19, where
-        # it came in; the acts a link key reaches are the same from there
-        # to d479c5b9.
-        "frame Ways"
-        # A room asking its machine's node to tell it what moves of an
-        # outside source, naming the units its own cells sense there:
-        # said only where both ends say `senses`, taken only from a worker
-        # of this machine or a machine its node made, whose name a key or
-        # its dial pinned, and at most 1024 units an ask. Read at mycelium
-        # 32cdd447, where it came in.
-        "frame Senses"
+        {
+          # Two rooms passing on the ways they hold, said only where both
+          # ends say `ways`, between a machine and its maker or two
+          # workers, and never over an unpinned key. Read at mycelium
+          # d3570d19, where it came in; the acts a link key reaches are
+          # the same from there to d479c5b9.
+          act = "frame Ways";
+          letBeAt = [ "6969538b9e08fc8ddd5cd9839f6b98756fe88ec5" ];
+        }
+        {
+          # Another machine, a worker of this one or a machine this
+          # node made, whose name the key its link came in by or the way
+          # it was dialled pinned, asking this node to tell it what moves
+          # of the units of an outside source that machine's cells sense,
+          # in place of all it asked of that source before: said only
+          # where both ends say `senses`, at most 1024 units an ask and 8
+          # sources a link at once. The node answers, at once or once
+          # one moves, a line for each unit that moved after the count
+          # asked from, and the units it opens to no room. Read at
+          # mycelium 32cdd447, where it came in.
+          act = "frame Senses";
+          # Core's lock as it was named, and the green mains above it
+          # before 32cdd447.
+          letBeAt = [
+            "d9852d7732889ee86761572d5c3d0fe52dbdd230"
+            "72060aeedfc058b8678445e7e5d929ed8d22bba7"
+            "7a65749b4078e0d2d32e89c0fffdf0ff31d0cc82"
+            "b2179d7a8e758c32f3922a9829e0b2753127db07"
+          ];
+        }
       ];
+      actsOf = map (coming: coming.act);
+      comingActs = actsOf coming;
+      wholeRevision = rev: builtins.match "[0-9a-f]{40}" rev != null;
+      # The coming acts whose absence is let be at the mycelium REV: each
+      # at the locks it names, and none at any other.
+      aheadAt = rev: actsOf (lib.filter (coming: lib.elem rev coming.letBeAt) coming);
       lockedRev = self.inputs.mycelium.rev or null;
+      ahead = aheadAt lockedRev;
       listOf = name: acts: pkgs.writeText name (lib.concatLines acts);
       # Stand-ins the self-tests read, whatever the lists above hold: two
       # names one the start of the other, and one named ahead.
@@ -6168,8 +6198,18 @@ onLinux {
       mycelium = lib.getExe locked;
     in
     assert lib.assertMsg (
-      lib.intersectLists named coming == [ ]
+      lib.intersectLists named comingActs == [ ]
     ) "an act is both named and coming, so its loss would be let be as a coming act's absence";
+    assert lib.assertMsg (lib.all (
+      coming: coming.letBeAt != [ ] && lib.all wholeRevision coming.letBeAt
+    ) coming) "a coming act is let be at no lock, or at one not named by its whole revision";
+    assert lib.assertMsg (lib.all (
+      coming: lib.all (rev: lib.elem coming.act (aheadAt rev)) coming.letBeAt
+    ) coming) "a coming act wasn't let be at a lock it names";
+    assert lib.assertMsg (
+      aheadAt "0000000000000000000000000000000000000000" == [ ]
+    ) "the coming acts were let be at a lock none of them names";
+    assert lib.assertMsg (aheadAt null == [ ]) "the coming acts were let be at an unrevised lock";
     assert lib.assertMsg (!strays owed) "the lines core owes stray from themselves";
     assert lib.assertMsg (strays (
       [ (lib.head owed) ] ++ widened "restrict,pty," "restrict,pty,port-forwarding," (lib.tail owed)
@@ -6210,9 +6250,10 @@ onLinux {
           | sed 's/^/named, no longer reached: /'
       }
       # What the real call holds REACHED to: every act named or coming,
-      # with a coming act's absence let be.
-      named=${listOf "named" (named ++ coming)}
-      ahead=${listOf "ahead" coming}
+      # and each coming one let be only at the locks it names.
+      named=${listOf "named" (named ++ comingActs)}
+      ahead=${listOf "ahead" ahead}
+      coming=${listOf "coming" comingActs}
       held() { strays "$1" "$named" "$ahead"; }
       none=${listOf "none" [ ]}
       # Fails with WHY, and what was said beside what was wanted, unless
@@ -6227,12 +6268,19 @@ onLinux {
         }
       }
       says "the named acts stray from themselves" "" held "$named"
-      # A lock reaching none of the coming acts passes, whichever it is.
-      says "a lock not reaching the coming acts failed" "" held ${listOf "unreached" named}
+      # At a lock no coming act names, one not reaching them fails on each.
+      says "a lock no coming act names let a coming act's absence be" ${
+        lib.escapeShellArg (
+          lib.concatMapStringsSep "\n" (act: "named, no longer reached: ${act}") (
+            lib.sort lib.lessThan comingActs
+          )
+        )
+      } strays ${listOf "unreached-past" named} "$named" \
+        ${listOf "ahead-past" (aheadAt "0000000000000000000000000000000000000000")}
       says "an act gained went unseen" "reached, never named: frame Shell" \
-        held ${listOf "gained" (named ++ coming ++ [ "frame Shell" ])}
+        held ${listOf "gained" (named ++ comingActs ++ [ "frame Shell" ])}
       says "an act taken away went unseen" "named, no longer reached: ${lib.head named}" \
-        held ${listOf "lost" (lib.tail named ++ coming)}
+        held ${listOf "lost" (lib.tail named ++ comingActs)}
       standIn=${listOf "stand-in" standIn}
       soon=${listOf "soon" [ "frame Soon" ]}
       says "a coming act not yet reached, at its lock, was taken for one gone" "" \
@@ -6265,6 +6313,19 @@ onLinux {
       says "a coming act its name begins hid one not reached" \
         "coming, not reached at this lock: frame Take" unreached "$standIn" \
         ${listOf "take" [ "frame Take" ]}
+      # Each act COMING names that LISTED holds, a line each: one owed its
+      # move into named, which nothing makes but a hand.
+      owed="; move it into named once the merge net has passed its round over this lock"
+      reached() {
+        comm -12 <(sort -u "$1") <(sort -u "$2") \
+          | sed -e 's/^/coming, reached at this lock: /' -e "s/\$/$owed/"
+      }
+      says "a coming act reached went unsaid" "coming, reached at this lock: frame Soon$owed" \
+        reached "$standIn" "$soon"
+      says "a coming act not reached was said reached" "" \
+        reached ${listOf "soon-unreached" (lib.remove "frame Soon" standIn)} "$soon"
+      says "a coming act its name begins was said reached" "" \
+        reached ${listOf "taken-only" [ "frame Taken" ]} ${listOf "take" [ "frame Take" ]}
       echo "mycelium locked at ${if lockedRev == null then "no revision" else lockedRev}"
       mkdir home
       HOME="$PWD/home" timeout -k 10 60 ${mycelium} ${lib.escapeShellArgs acts} \
@@ -6273,16 +6334,19 @@ onLinux {
         exit 1
       }
       unreached listed "$ahead"
+      reached listed "$coming"
       said=$(held listed)
       [ -z "$said" ] || {
         echo "a link key reaches other acts than core names; read each, then:"
-        echo "  an act reached, never named: name it in coming on main, and the lock that"
-        echo "  reaches it follows; or in named, once main's lock reaches it and the merge"
-        echo "  net's round over that lock has passed"
+        echo "  an act reached, never named: name it in coming on main, let be at main's lock"
+        echo "  and each lock lock-follows could open below the mycelium that brings it, and"
+        echo "  the lock that reaches it follows; or in named, once main's lock reaches it and"
+        echo "  the merge net's round over that lock has passed"
         echo "  an act named, no longer reached: take it out of named in the same change as the"
-        echo "  lock"
-        echo "  on the net's revert of a lock, an act moved into named while its round was"
-        echo "  open: put it back in coming"
+        echo "  lock, or out of coming where mycelium no longer brings it"
+        echo "  on the net's revert of a lock, an act moved into named or a lock taken from"
+        echo "  its letBeAt while the round was open: put coming back as it was at the lock"
+        echo "  reverted to"
         echo "$said"
         exit 1
       }
