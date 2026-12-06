@@ -397,9 +397,41 @@ mod tests {
         assert_eq!(fs::read_to_string(&beside).unwrap(), "as it was");
         let said = refused.to_string();
         assert!(
-            said.contains(&own.join(KEPT).display().to_string()),
-            "the failure names no file: {said}"
+            said.contains(&own.display().to_string()),
+            "the failure names no path: {said}"
         );
+    }
+
+    #[test]
+    fn nothing_is_written_through_a_folder_of_its_own_become_a_link() {
+        let dir = tempfile::tempdir().unwrap();
+        let own = dir.path().join("own");
+        let elsewhere = dir.path().join("elsewhere");
+        let beside = dir.path().join("verdicts.json");
+        // As where its folder was moved aside while the daemon ran.
+        fs::create_dir_all(&elsewhere).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, &own).unwrap();
+        let refused = write_both(Some(&own), &beside, "new");
+        assert!(refused.is_err(), "it wrote through the link: {refused:?}");
+        assert!(!elsewhere.join(KEPT).exists(), "a file behind the link");
+        assert!(!beside.exists(), "the file beside was written");
+        assert_eq!(done_before(Some(&own), &beside), BTreeMap::new());
+    }
+
+    #[test]
+    fn its_own_is_written_anew_whatever_was_left_where_it_writes() {
+        let dir = tempfile::tempdir().unwrap();
+        let own = dir.path().join("own");
+        let theirs = dir.path().join("theirs.json");
+        fs::create_dir_all(&own).unwrap();
+        fs::write(&theirs, "theirs").unwrap();
+        // A link under the name the daemon writes by before its rename.
+        std::os::unix::fs::symlink(&theirs, own.join("verdicts.json.writing")).unwrap();
+        write_both(Some(&own), &dir.path().join("verdicts.json"), "new").unwrap();
+        assert_eq!(fs::read_to_string(&theirs).unwrap(), "theirs");
+        let kept = fs::symlink_metadata(own.join(KEPT)).unwrap();
+        assert!(kept.is_file(), "its own file is a link");
+        assert_eq!(fs::read_to_string(own.join(KEPT)).unwrap(), "new");
     }
 
     #[test]

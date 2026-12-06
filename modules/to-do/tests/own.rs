@@ -2,13 +2,17 @@
 //! the file beside the to-dos, and read at a start from there alone,
 //! never from the file beside them, which anything running as the
 //! account may write; a done found before its to-do was raised judged
-//! again; and a folder that is a link stopping the start.
+//! again; and a folder that is a link written through by nothing, the
+//! daemon running on, and kept again once it is a folder.
 
 use std::fs;
+use std::io::{BufRead, BufReader};
 use std::os::unix::fs::symlink;
 use std::path::Path;
+use std::process::Stdio;
+use std::sync::mpsc;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use serde_json::{Value, json};
 
@@ -121,7 +125,7 @@ fn a_done_found_before_its_to_do_was_raised_is_judged_again() {
     // that kept none for a while still says.
     fs::write(
         dir.path().join("own/verdicts.json"),
-        done(&["QEST-1:since", "QEST-1:again"]),
+        done(&["QEST-1:since", "QEST-1:same", "QEST-1:again"]),
     )
     .unwrap();
     to_dos(
@@ -129,40 +133,66 @@ fn a_done_found_before_its_to_do_was_raised_is_judged_again() {
         "QEST-1",
         r#"{"id":"since","title":"S","raisedAt":"2026-11-01T00:00:00Z",
             "doneWhen":{"check":"false"}},
+           {"id":"same","title":"M","raisedAt":"2026-11-11T00:00:00Z",
+            "doneWhen":{"check":"false"}},
            {"id":"again","title":"A","raisedAt":"2026-12-01T00:00:00Z",
             "doneWhen":{"check":"false"}}"#,
     );
     let running = start_keeping(dir.path());
-    // Its own file says both done until the daemon has judged them.
+    // Its own file says each done until the daemon has judged them.
     let found = until(&running, |v| state(v, "QEST-1:again") == Some("waiting"));
     assert_eq!(state(&found, "QEST-1:since"), Some("done"));
+    // Found in the second it was raised, as a quick check is.
+    assert_eq!(state(&found, "QEST-1:same"), Some("done"));
 }
 
 #[test]
-fn a_folder_of_its_own_that_is_a_link_stops_the_start() {
+fn a_folder_of_its_own_that_is_a_link_is_written_through_by_nothing_and_kept_once_a_folder() {
     let dir = tempfile::tempdir().unwrap();
     // A link leads where whatever made it may write.
     let elsewhere = dir.path().join("elsewhere");
     fs::create_dir_all(&elsewhere).unwrap();
     symlink(&elsewhere, dir.path().join("own")).unwrap();
     fs::create_dir_all(dir.path().join("waiting")).unwrap();
-    to_dos(
-        dir.path(),
-        "QEST-1",
-        r#"{"id":"yes","title":"Y","doneWhen":{"check":"true"}}"#,
-    );
-    let mut running = start_keeping(dir.path());
-    let deadline = Instant::now() + Duration::from_secs(5);
-    let ended = loop {
-        if let Some(ended) = running.child.try_wait().unwrap() {
-            break ended;
-        }
-        assert!(Instant::now() < deadline, "the daemon went on");
-        thread::sleep(Duration::from_millis(50));
+    let to_do = r#"{"id":"yes","title":"Y","doneWhen":{"check":"true"}}"#;
+    to_dos(dir.path(), "QEST-1", to_do);
+    let mut command = command(dir.path(), Path::new("none"));
+    command.arg("--own").arg(dir.path().join("own"));
+    let mut running = Running {
+        child: command.stderr(Stdio::piped()).spawn().unwrap(),
+        verdicts: dir.path().join("own/verdicts.json"),
     };
-    assert!(!ended.success(), "the daemon ended well: {ended}");
+    // What the daemon says to its journal, a line at a time.
+    let said = BufReader::new(running.child.stderr.take().unwrap());
+    let (tell, told) = mpsc::channel();
+    thread::spawn(move || {
+        for line in said.lines().map_while(Result::ok) {
+            if tell.send(line).is_err() {
+                break;
+            }
+        }
+    });
+    let refused = loop {
+        let line = told
+            .recv_timeout(Duration::from_secs(5))
+            .expect("the daemon said nothing of the link");
+        if line.contains("couldn't be written") {
+            break line;
+        }
+    };
+    assert!(refused.contains("a link"), "it refused for more: {refused}");
+    assert_eq!(running.child.try_wait().unwrap(), None, "the daemon ended");
     assert!(
         !elsewhere.join("verdicts.json").exists(),
-        "it wrote through the link"
+        "a file behind it"
+    );
+    assert!(!dir.path().join("verdicts.json").exists(), "a file beside");
+    // The link gone, its folder is made and kept at the next write.
+    fs::remove_file(dir.path().join("own")).unwrap();
+    to_dos(dir.path(), "QEST-1", to_do);
+    until(&running, |v| state(v, "QEST-1:yes") == Some("done"));
+    assert!(
+        !elsewhere.join("verdicts.json").exists(),
+        "a file behind it"
     );
 }
