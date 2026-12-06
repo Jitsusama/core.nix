@@ -204,6 +204,24 @@ pub(super) enum Asked {
     },
 }
 
+impl Asked {
+    /// This ask to make a second time, where making it twice is safe:
+    /// an end, since one that comes second finds nothing held, and a
+    /// start under a name it is started once by, which joins the start
+    /// the first began. Any other may be done twice by being asked
+    /// twice, so it is none.
+    fn again(&self) -> Option<Self> {
+        match self {
+            Self::End { held, by } => Some(Self::End {
+                held: held.clone(),
+                by: by.clone(),
+            }),
+            Self::Start(start) if start.once.is_some() => Some(Self::Start(start.clone())),
+            _ => None,
+        }
+    }
+}
+
 /// Something asked of another machine, and where its answer goes.
 pub(super) struct Ask {
     pub(super) asked: Asked,
@@ -259,6 +277,26 @@ impl From<Unsent> for String {
     fn from(unsent: Unsent) -> Self {
         unsent.why
     }
+}
+
+/// What `machine` answered an ask put to its link, waited on no longer
+/// than `within` if that says how long: nothing where the link dropped
+/// it unanswered.
+async fn waited(
+    machine: &str,
+    within: Option<Duration>,
+    answered: oneshot::Receiver<Reply>,
+) -> Result<Option<Reply>, Unsent> {
+    let answered = match within {
+        Some(within) => tokio::time::timeout(within, answered)
+            .await
+            .map_err(|_| Unsent {
+                why: format!("{machine} didn't answer within {within:?}"),
+                sent: true,
+            })?,
+        None => answered.await,
+    };
+    Ok(answered.ok())
 }
 
 impl Asks {
@@ -630,31 +668,56 @@ impl Asks {
     /// Sends `asked` to `machine` through the link reaching it, and waits
     /// for its answer, no longer than `within` if that says how long, or
     /// says why none came.
+    ///
+    /// One its link dropped unanswered is asked once more, and waited
+    /// on as long again, where another link reaches `machine` by then
+    /// and making it twice is safe ([`Asked::again`]): a link taking
+    /// over from one that is going leaves a moment where an ask is
+    /// written into the one going, whose far end never reads it. It is
+    /// asked no third time, and never of the link that dropped it.
     async fn send(
         &self,
         machine: &str,
         asked: Asked,
         within: Option<Duration>,
     ) -> Result<Reply, Unsent> {
+        let dropped = || Unsent {
+            why: format!("the link to {machine} dropped before it answered"),
+            sent: true,
+        };
+        // Kept apart, as its wait is below, so an ask made once holds
+        // no more for the one made again.
+        let again = asked.again().map(Box::new);
+        let (link, answered) = self.put(machine, asked)?;
+        if let Some(reply) = waited(machine, within, answered).await? {
+            return Ok(reply);
+        }
+        let taken_over =
+            (self.lock().by_machine.get(machine)).is_some_and(|reaches| reaches.link != link);
+        let Some(asked) = again.filter(|_| taken_over) else {
+            return Err(dropped());
+        };
+        said!(
+            "the link to {machine} dropped what was asked of it before it answered, and \
+             another reaches it now, so it is asked once more"
+        );
+        // What was asked went to a link, whatever becomes of this.
+        let (_, answered) = self.put(machine, *asked).map_err(|_| dropped())?;
+        let answer = Box::pin(waited(machine, within, answered)).await?;
+        answer.ok_or_else(dropped)
+    }
+
+    /// Puts `asked` to the link reaching `machine` now, answering which
+    /// link that is and where its answer comes, or why it went to none.
+    fn put(&self, machine: &str, asked: Asked) -> Result<(u64, oneshot::Receiver<Reply>), Unsent> {
         let unsent = |why: String| Unsent { why, sent: false };
-        let unanswered = |why: String| Unsent { why, sent: true };
-        let asks = self
-            .lock()
-            .by_machine
-            .get(machine)
-            .map(|reaches| reaches.asks.clone())
+        let (link, asks) = (self.lock().by_machine.get(machine))
+            .map(|reaches| (reaches.link, reaches.asks.clone()))
             .ok_or_else(|| unsent(format!("no link reaches {machine} now")))?;
         let (answer, answered) = oneshot::channel();
         asks.send(Ask { asked, answer })
             .map_err(|_| unsent(format!("the link to {machine} has just dropped")))?;
-        let answered = match within {
-            Some(within) => tokio::time::timeout(within, answered)
-                .await
-                .map_err(|_| unanswered(format!("{machine} didn't answer within {within:?}")))?,
-            None => answered.await,
-        };
-        answered
-            .map_err(|_| unanswered(format!("the link to {machine} dropped before it answered")))
+        Ok((link, answered))
     }
 
     /// The machines a link here reaches now, by name and in the
