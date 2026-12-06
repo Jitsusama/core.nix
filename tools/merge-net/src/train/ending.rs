@@ -83,10 +83,7 @@ pub(super) fn ride_out_by(
         };
         if elsewhere::stopped(&why) {
             let since = *stopped_since.get_or_insert_with(now);
-            // A stand-in for the red: a ride a bound stopped is ridden
-            // again for no time at all.
-            let ridden_for = STOPS_RIDDEN_FOR - UNTAKEN_FOR;
-            if now().saturating_sub(since) < ridden_for {
+            if now().saturating_sub(since) < STOPS_RIDDEN_FOR {
                 say!(
                     "merge-net: the ride was stopped with {} aboard, so the train rides again \
                      after a pause: {}",
@@ -118,7 +115,6 @@ fn stops_with(root: &Path, aboard: &[Rider], why: &str) {
     );
     for rider in aboard {
         let word = told::stopped_word(&rider.head, &rider.branch, &said(why));
-        // A stand-in for the red: the word goes to nobody.
-        told::tell(root, None, &word);
+        told::tell(root, rider.tell.as_deref(), &word);
     }
 }

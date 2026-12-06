@@ -228,14 +228,16 @@ fn a_ride_that_fails_gives_back_what_it_held_and_isnt_ridden_again() {
         .first()
         .map(|(_, word)| word.as_str())
         .unwrap_or_default();
+    // The branch holds the head whole, so its short form is read
+    // between the words about it.
     let named = [
-        "jitsusama/aaaa",
-        &heads[0][..12],
+        "with jitsusama/aaaa",
+        &format!(" at {} still aboard", &heads[0][..12]),
         "the ride failed",
         "merge-net ready",
     ];
     assert!(
-        named.iter().all(|part| word.contains(part)) && !word.contains(&heads[0]),
+        named.iter().all(|part| word.contains(part)),
         "a rider whose train stopped wasn't told its branch, its head in short, why and \
          what to ask: {word}"
     );
