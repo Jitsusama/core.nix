@@ -986,9 +986,16 @@ impl<'a> Unsaid<'a> {
     }
 }
 
-/// A stand-in for the red: as `cut_on_main` for `turn`, where the cut
-/// gives the train a run, and a train that couldn't say it runs
-/// pauses and tries again however long that has lasted.
+/// As `cut_on_main` for `turn`, where the cut gives the train under
+/// `root` a run: None where it merged no rider, and where the train
+/// couldn't say on the remote that it runs. It then pauses and tries
+/// again, until that has lasted as long as candidates may go untaken
+/// (`UNTAKEN_FOR`): a remote that refuses the ref for good would
+/// otherwise keep its riders aboard for good, each told to push
+/// nothing. Then the riders the turn could cut fall with the reason,
+/// which tells each asker, and the right of way is given back, as
+/// after any run that ends with nothing landed. The wait is counted
+/// afresh after that, and after each cut.
 fn cut_for_a_run(
     root: &Path,
     git: &dyn Fn(&[&str]) -> Result<String, String>,
@@ -997,16 +1004,31 @@ fn cut_for_a_run(
 ) -> Result<Option<(String, Cut)>, String> {
     let why = match cut_on_main(root, git, &turn.takes)? {
         OnMain::Cut(base, done) => {
+            unsaid.since = None;
             return Ok(Some((base, done)).filter(|(_, done)| !done.merged.is_empty()));
         }
         OnMain::Unsaid(why) => why,
     };
-    unsaid.since.get_or_insert((unsaid.now)());
-    say!(
-        "merge-net: the train cuts nothing, as it couldn't say on the remote that it runs \
-         ({why}); it tries again after a pause"
+    let now = (unsaid.now)();
+    if now.saturating_sub(*unsaid.since.get_or_insert(now)) < UNTAKEN_FOR {
+        say!(
+            "merge-net: the train cuts nothing, as it couldn't say on the remote that it \
+             runs ({why}); it tries again after a pause"
+        );
+        (unsaid.pause)(UNTAKEN_PAUSE);
+        return Ok(None);
+    }
+    let why = format!(
+        "the train couldn't say on the remote that it runs for {} minutes, the last time as \
+         {why}, and it cuts no candidate another checkout can't hear of",
+        UNTAKEN_FOR / 60
     );
-    (unsaid.pause)(UNTAKEN_PAUSE);
+    say!("merge-net: {why}, so its riders fall and it gives back the right of way");
+    for rider in &turn.known {
+        let _ = fall(root, &rider.head, &why, Fell::of(&turn.known));
+    }
+    way(root, &Ended::Otherwise);
+    unsaid.since = None;
     Ok(None)
 }
 
