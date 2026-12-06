@@ -18569,7 +18569,9 @@ enum Handed {
 /// machine whatever it asks ([`lender_said`]), which is said again
 /// instead. Where none lends, or its link ends before anything of the
 /// lend is said, it asks its lender again, as long as
-/// [`LENDER_AWAITED_MOST`], before refusing it as unavailable, saying
+/// [`LENDER_AWAITED_MOST`], not counting the time the rooms beside it
+/// were asked for, which may be longer than that, before refusing it
+/// as unavailable, saying
 /// that its lender was stopping where any ask heard so, and what each
 /// room beside it said; one the link took but its lender never answered
 /// is refused at once, since asking again might lend it twice. A client
@@ -18600,7 +18602,7 @@ async fn hand_on_lend<S: Store>(
             ),
         }
     }
-    let until = tokio::time::Instant::now() + LENDER_AWAITED_MOST;
+    let mut until = tokio::time::Instant::now() + LENDER_AWAITED_MOST;
     // Whether its lender refused the lend as stopping, at an ask before
     // this one.
     let mut stopped = false;
@@ -18625,10 +18627,16 @@ async fn hand_on_lend<S: Store>(
                 }
                 lends_go_beside(&lender, true);
                 if unlent.is_none() {
+                    let walked = tokio::time::Instant::now();
                     match borrowed_beside(shared, &lender, &lend, &mut lines, &mut writing).await {
                         Beside::Ended => return,
                         Beside::Unlent(said) => unlent = Some(said),
                     }
+                    // A room beside may have held the lend longer than
+                    // the whole wait, which would then refuse it with
+                    // its lender never asked again, so the time they
+                    // were asked for isn't counted.
+                    until += walked.elapsed();
                 }
                 why
             }
@@ -18679,7 +18687,11 @@ enum Beside {
 /// the next, its reason kept by its name. One whose link ended after
 /// it took the lend may have asked it upstream, so the next may ask it
 /// again: pi, refused, would ask again the same. No room's first word
-/// is waited on any less long than a lender's is. Whether it lends is
+/// is waited on any less long than a lender's is, but that a room
+/// which has said nothing of the lend is let go, and no room after it
+/// asked, once a link reaches `lender` again
+/// ([`lender_reached_again`]): the lender is asked then, as it is
+/// whenever a link to it stands. Whether it lends is
 /// each machine's own to judge: a room lends a room beside it that a
 /// key or a line proved, and any other refuses; and the link's end
 /// asks none whose name nothing proved.
@@ -18707,6 +18719,13 @@ async fn borrowed_beside<S: Store>(
             first = answers.recv() => first,
             // Dropping what it answers lets the lend go.
             _ = lines.next_line() => return Beside::Ended,
+            () = lender_reached_again(shared, lender) => {
+                unlent.push(format!(
+                    "{room}: it had said nothing of the lend when a link reached {lender} \
+                     again, so it was let go there"
+                ));
+                return Beside::Unlent(unlent);
+            }
         };
         let first = match first {
             Some(Lent::Refused { why, .. }) => {
@@ -18732,6 +18751,16 @@ async fn borrowed_beside<S: Store>(
         return Beside::Ended;
     }
     Beside::Unlent(unlent)
+}
+
+/// Ends once a link here reaches `lender`, the machine this one
+/// borrows from, looked for as often as that machine is asked again
+/// ([`LENDER_ASKED_EVERY`]), since a link says to no one that it
+/// stands.
+async fn lender_reached_again<S: Store>(shared: &Shared<S>, lender: &str) {
+    while shared.asks.there(lender).is_none() {
+        tokio::time::sleep(LENDER_ASKED_EVERY).await;
+    }
 }
 
 /// What pi is told of a lend refused for `why` that no room beside this

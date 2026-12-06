@@ -10190,8 +10190,11 @@ its lender stands, whatever that lender answers. Each machine asked
 judges for itself: a room lends a room beside it of what it was handed,
 as below, and any other refuses. One that refuses, says nothing
 before its link ends, or can't be asked at all, as one too old to
-lend, is passed over for the next. One whose link ended after it took
-the lend may have asked it upstream, so the next may ask it again, as
+lend, is passed over for the next. One that has said nothing of the
+lend when a link reaches the lender again is let go there: no machine
+after it is asked, and the lender is, as it is whenever a link to it
+stands. One let go so, or whose link ended after it took the lend,
+may have asked it upstream, so the next asked may ask it again, as
 pi asking again would. A link's end asks a lend only of an end whose
 name a pinned key or a dialled line proved, whatever that end says or
 declares it is, and never of a worker of its own machine: it refuses
@@ -10200,8 +10203,9 @@ for the lender too, so a borrower whose lender's link nothing proved
 borrows nothing. So a lender's node restarting, which ends every link
 to it for a few seconds, borrows beside it for that gap, bounded by
 the part of its day a room lends the rooms beside it. Where none
-lends, or its lender's link ends before the lender said anything of it, the node
-asks its lender again every quarter second for up to two minutes; it
+lends, or its lender's link ends before the lender said anything of
+it, the node asks its lender again every quarter second for up to two
+minutes, not counting the time the machines beside it were asked; it
 then refuses it 503, saying too what each machine asked beside it
 said, or that no link reaches one. Its journal says once that lends go
 to the rooms beside it, and once that they go to its lender again,
