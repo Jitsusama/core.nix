@@ -3607,6 +3607,19 @@ mod tests {
             (most, true),
             "and no more are held for it than a node could ever serve"
         );
+        let cut: Vec<String> = (crate::lines::said().into_iter())
+            .filter(|line| line.contains("a node holds"))
+            .collect();
+        assert_eq!(
+            cut,
+            [
+                "mycelium: 18 receptors of changes and of sources a table could say are \
+                 written here, more than the 17 a node holds, so 1 the table doesn't say \
+                 is left out with no line of its own: pigeonq"
+            ],
+            "and the one it leaves out is said once its table is read, by its own name \
+             and never that of the one it came to serve"
+        );
         gathering.abort();
         // The order a node starts in: its table read before its keeper
         // first waits. What a keeper tells with is run after a judging
