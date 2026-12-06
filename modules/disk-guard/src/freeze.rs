@@ -37,11 +37,9 @@ pub trait Freeze {
     /// up on, or a scope nothing remembers, is asked.
     fn frozen(&mut self, unit: &str) -> Result<bool, String>;
     /// Whether `unit` may be frozen, after a refused thaw or with no room
-    /// to thaw: in any state but running. A stand-in that tells no states
-    /// apart answers as `frozen`.
-    fn may_be_frozen(&mut self, unit: &str) -> Result<bool, String> {
-        self.frozen(unit)
-    }
+    /// to thaw: in any state but running. Each manager says its own, as a
+    /// default answering `frozen` would let a writer thawing go unsaid.
+    fn may_be_frozen(&mut self, unit: &str) -> Result<bool, String>;
     /// The scopes the guard made that the manager still has, frozen or not.
     fn ours(&mut self) -> Result<Vec<String>, String>;
 }
