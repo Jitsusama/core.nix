@@ -4410,6 +4410,28 @@ impl<S: Clone> Clone for Shared<S> {
     }
 }
 
+/// The fields of a session that change while it lives. What its node's
+/// book names of it, its title among them, comes once its start's line
+/// is kept and goes with the line.
+const SESSION_LIVE: [&str; 16] = [
+    "state",
+    "step",
+    "title",
+    "started_by",
+    "owner",
+    "starter_quest",
+    "made_by",
+    "wants",
+    "landings",
+    "doing",
+    "events",
+    "working_on",
+    "presence",
+    "standing",
+    "told",
+    "fence_shown",
+];
+
 /// The node in the daemon interface: the realm's sessions, wherever they
 /// run, and its other machines, as `Sessions` and `Machines` answer, and
 /// each group's latest messages, as `Messages` does.
@@ -4448,20 +4470,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             (
                 sessions,
                 // A session's busy, worksOn and paused are its presence's.
-                vec![
-                    "state",
-                    "step",
-                    "title",
-                    "wants",
-                    "landings",
-                    "doing",
-                    "events",
-                    "working_on",
-                    "presence",
-                    "standing",
-                    "told",
-                    "fence_shown",
-                ],
+                SESSION_LIVE.to_vec(),
             ),
             (
                 machines,
