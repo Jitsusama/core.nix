@@ -494,6 +494,54 @@ mod tests {
         );
     }
 
+    /// Kestrel, saying in its facts what it runs for the rooms beside
+    /// it as `beside` has it.
+    fn kestrel_running(beside: &serde_json::Value) -> Machine {
+        let mut said = serde_json::to_value(kestrel()).expect("its facts write");
+        said["beside"] = beside.clone();
+        serde_json::from_value(said).expect("a machine")
+    }
+
+    // A build a full room's door turns away runs on the room beside
+    // it. Where it went is said under the table while it goes, and of
+    // one machine asked for by name whenever it has taken any, so the
+    // person sees their rooms pass work between them.
+    #[test]
+    fn a_machine_running_for_the_rooms_beside_it_says_so() {
+        let running = kestrel_running(&json!({"going": {"osprey": 1, "tern": 2}, "ran": 7}));
+        let now = "kestrel runs 3 commands for the rooms beside it now (osprey 1, tern 2), \
+                   and has taken 7 since its node started";
+        let drawn = table(std::slice::from_ref(&running), &[], &look(200));
+        assert!(drawn.contains(now), "under the table: {drawn}");
+        let drawn = one(&running, &look(200));
+        assert!(drawn.contains(now), "and of it alone: {drawn}");
+        let one_going = kestrel_running(&json!({"going": {"osprey": 1}, "ran": 1}));
+        let drawn = table(&[one_going], &[], &look(200));
+        assert!(
+            drawn.contains(
+                "kestrel runs 1 command for the rooms beside it now (osprey 1), and has \
+                 taken 1 since its node started"
+            ),
+            "one is one: {drawn}"
+        );
+        // With none going the table says nothing of it, and it alone
+        // still says what it took.
+        let idle = kestrel_running(&json!({"ran": 7}));
+        let drawn = table(std::slice::from_ref(&idle), &[], &look(200));
+        assert!(!drawn.contains("beside"), "nothing goes: {drawn}");
+        let drawn = one(&idle, &look(200));
+        assert!(
+            drawn.contains(
+                "kestrel has taken 7 commands for the rooms beside it since its node started"
+            ),
+            "what it took: {drawn}"
+        );
+        assert!(
+            !one(&kestrel(), &look(200)).contains("beside"),
+            "one that says none of it says none"
+        );
+    }
+
     #[test]
     fn a_machine_said_stopped_reads_stopped_rather_than_out_of_reach() {
         let mut stopped = osprey();
