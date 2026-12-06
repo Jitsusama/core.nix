@@ -19,6 +19,7 @@ use std::time::Duration;
 use tokio::sync::mpsc;
 
 use super::spares::Ground;
+use crate::facts::RunsBeside;
 use crate::placement::Need;
 use crate::wire::{Ran, Run};
 
@@ -34,9 +35,15 @@ const SAYS_AT_MOST: usize = 16 * 1024 * 1024;
 /// How long such a run goes at most.
 const GOES_AT_MOST: Duration = Duration::from_secs(2 * 60 * 60);
 
-/// How many runs go here for each room beside.
+/// How many runs go here for each room beside, and how many were
+/// taken since this node started.
 #[derive(Debug, Default)]
-pub(super) struct Going(BTreeMap<String, usize>);
+pub(super) struct Going {
+    /// Those going now, by the room that asked.
+    rooms: BTreeMap<String, usize>,
+    /// How many were taken, each counted once as it was.
+    taken: u64,
+}
 
 impl Going {
     /// Counts one more run going for `room`, until it is said
@@ -47,7 +54,7 @@ impl Going {
     /// When [`AT_ONCE`] go for it already, or [`AT_ONCE_FOR_ALL`] for
     /// all the rooms beside, saying which.
     pub(super) fn takes(&mut self, room: &str) -> Result<(), String> {
-        let going = &mut self.0;
+        let going = &mut self.rooms;
         let its = going.get(room).copied().unwrap_or(0);
         if its >= AT_ONCE {
             return Err(format!(
@@ -61,15 +68,29 @@ impl Going {
             ));
         }
         *going.entry(room.to_owned()).or_default() += 1;
+        self.taken = self.taken.saturating_add(1);
         Ok(())
+    }
+
+    /// What this machine says of them in its own facts: how many go
+    /// now for each room and how many were taken; nothing where none
+    /// was, as a node from before this said nothing.
+    pub(super) fn said(&self) -> Option<RunsBeside> {
+        let count = |going: &usize| u32::try_from(*going).unwrap_or(u32::MAX);
+        (self.taken > 0).then(|| RunsBeside {
+            going: (self.rooms.iter())
+                .map(|(room, going)| (room.clone(), count(going)))
+                .collect(),
+            ran: self.taken,
+        })
     }
 
     /// Counts one run fewer going for `room`.
     pub(super) fn ended(&mut self, room: &str) {
-        if let Some(count) = self.0.get_mut(room) {
+        if let Some(count) = self.rooms.get_mut(room) {
             *count = count.saturating_sub(1);
             if *count == 0 {
-                self.0.remove(room);
+                self.rooms.remove(room);
             }
         }
     }

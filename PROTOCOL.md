@@ -7048,6 +7048,18 @@ sessions known there, rather than their sum, since a held session that
 says it is one is in both. It is absent from a node too old to say,
 which counts only the sessions known.
 
+Its `beside` is what it runs for the rooms beside it, each a run a
+room beside asked of it, as its node counts them: `going`, how
+many go on it now for each room that asked, a room with none left
+out and `going` itself left out where none goes, and `ran`, how many
+it has taken since its node started, those it refused left out. It
+is the machine's own word of itself, the rooms in it named as its
+links' ends said them, and nothing is placed or refused by it: it is
+said so that a person's view of the machines shows where a run a
+full room turned away went. It is absent where the machine has taken
+none since its node started, and from a node too old to say, and the
+two read alike.
+
 Its `heard_this_run` is `true`, in a node's answer to `"Machines"`
 alone, where a link was let in with the machine, or stood linked with
 it, since that node began, a link it keeps or one the machine dialled;

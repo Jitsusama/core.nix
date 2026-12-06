@@ -392,6 +392,28 @@ pub struct Machine {
     /// node and its links set it from the sessions they hold.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub holds: Option<u32>,
+    /// The runs it takes for the rooms beside it ([`RunsBeside`]), as
+    /// its node counts them: unknown from a node too old to say, and
+    /// from one that has taken none since it started; measuring
+    /// leaves it unknown, and the node sets it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub beside: Option<RunsBeside>,
+}
+
+/// The runs a machine takes for the rooms beside it: what a room's
+/// door turned away and its room beside ran. A machine's own word of
+/// itself, the names in it the rooms that asked as its links' ends
+/// said them.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RunsBeside {
+    /// How many go on it now for each room that asked, a room with
+    /// none left out.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub going: BTreeMap<String, u32>,
+    /// How many it has taken since its node started, those refused
+    /// left out.
+    #[serde(default)]
+    pub ran: u64,
 }
 
 /// A realm's kit on one machine: a folder whose `bin` holds the tools
@@ -937,6 +959,8 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         // Only a node says it, of how it was started.
         attended: Attended::Untold,
         holds: None,
+        // Only a node says it, of the runs it took.
+        beside: None,
     }
 }
 

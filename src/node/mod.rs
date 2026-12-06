@@ -8465,6 +8465,10 @@ impl<S: Store> Shared<S> {
         // carrying a session here can't see it another way.
         here.attended = (!self.processes.is_unattended()).into();
         here.holds = Some(hold::running(&self.held));
+        // What it runs for the rooms beside it, so the machine the
+        // person works on can say where a build a door turned away
+        // went.
+        here.beside = self.lock().beside.said();
         here
     }
 
