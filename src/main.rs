@@ -5072,14 +5072,20 @@ const _: () = assert!(REALM_AWAITED.0.as_secs() < link::dial::HELLO_WITHIN.as_se
 /// waits as `awaited` says for its node ([`node_awaited`]), since a
 /// room's link can come in before its node has started, and a link
 /// refused before its hello is dialled again as one unheard, up to ten
-/// minutes apart.
+/// minutes apart. The end that opens it keeps a copy of each file it
+/// writes, so it marks that one has answered here, which turns the
+/// stricter close on for this machine ([`Folders::keeps_copies`]),
+/// waiting for another end that is marking it no longer than is left
+/// of `awaited`; one that can't mark it serves as it is, and the
+/// close stays off.
 fn open_dialled(
     here: Here,
     realm: String,
     awaited: (std::time::Duration, std::time::Duration),
 ) -> io::Result<(Folders, Realm, Places)> {
     let given = here.machine.clone();
-    open_as(here, realm, |state, realm| {
+    let began = std::time::Instant::now();
+    let opened = open_as(here, realm, |state, realm| {
         node_awaited(
             awaited,
             || place::joined_realm(state, realm),
@@ -5088,7 +5094,18 @@ fn open_dialled(
                 None => place::recorded_machine(state),
             },
         )
-    })
+    })?;
+    // Within what is left of the wait, which the dialler's wait on a
+    // hello was sized for: none of its own on top.
+    let left = awaited.0.saturating_sub(began.elapsed());
+    if let Err(error) = opened.0.keeps_copies(left) {
+        tell!(
+            "couldn't mark that an answering end of a build that keeps copies has \
+             answered here, so the stricter close stays off until an end can: \
+             {error}"
+        );
+    }
+    Ok(opened)
 }
 
 /// Waits `within` for this machine's node on a dialled link's behalf,
@@ -8180,6 +8197,102 @@ mod tests {
             "another realm is refused at once, since nothing would settle it"
         );
         assert_eq!(open("personal"), Err(ErrorKind::PermissionDenied));
+    }
+
+    // The end that answers a dial keeps a copy of each file it writes, so
+    // as it opens its store it marks that one of its build has answered
+    // on this machine, which turns the stricter close on there for every
+    // process of the node's account: without it no room would ever close
+    // at its strictest. What an end from before wrote until then is taken
+    // as it stood before the mark is laid.
+    #[test]
+    fn a_dialled_links_end_marks_that_its_build_keeps_copies() {
+        use std::os::unix::fs::PermissionsExt;
+        use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let state = dir.path();
+        mycelium::place::settle_realm(state, "work").expect("its node settled it");
+        let messages = state.join("mesh").join("messages");
+        std::fs::create_dir_all(&messages).expect("the folder");
+        let mode = std::fs::Permissions::from_mode;
+        std::fs::set_permissions(&messages, mode(0o770)).expect("shared");
+        let now = SystemTime::now().duration_since(UNIX_EPOCH);
+        let line = format!("{}-HERON001-1-m1", now.expect("a clock").as_millis());
+        let said = serde_json::json!({"id": line, "from": "HERON001",
+                                      "intent": "fyi", "text": "held"});
+        let file = messages.join(format!("{line}.json"));
+        std::fs::write(&file, said.to_string()).expect("an end from before wrote it");
+        std::fs::set_permissions(&file, mode(0o660)).expect("for its group to write");
+
+        let waits = (Duration::from_millis(9), Duration::from_millis(1));
+        let claims = state.join("claims");
+        assert!(!claims.join("ends.keep-copies").exists(), "no end yet");
+        super::open_dialled(dialled(state, Some("skiff")), "work".to_owned(), waits)
+            .expect("the realm is settled, so it joins");
+        assert!(
+            claims.join("ends.keep-copies").is_file(),
+            "the end marks that one of its build has answered here"
+        );
+        assert!(
+            claims
+                .join("messages-own")
+                .join(format!("{line}.json"))
+                .is_file(),
+            "having taken what stood as it stood"
+        );
+    }
+
+    // The end waits for another that is laying the mark within what is
+    // left of the wait it gave its node, and none of its own on top,
+    // which would pass what its dialler waits on a hello: with the lock
+    // held and its node settling the realm half-way, it waits out what
+    // is left and no more, and joins having laid no mark. An end that
+    // never waited would join as the realm settles, a second in, and
+    // one that gave the lock the whole wait again not before three,
+    // since a wait only overruns. The next end lays the mark once the
+    // lock is let go.
+    #[test]
+    fn a_dialled_links_end_waits_for_the_mark_within_what_its_node_left() {
+        use std::os::unix::fs::PermissionsExt;
+        use std::time::{Duration, Instant};
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let state = dir.path();
+        let claims = state.join("claims");
+        std::fs::create_dir_all(&claims).expect("the claims");
+        let own = std::fs::Permissions::from_mode(0o700);
+        std::fs::set_permissions(&claims, own).expect("its own");
+        let lock = claims.join("ends.keep-copies.lock");
+        let laying = std::fs::File::create(lock).expect("the lock");
+        laying.lock().expect("held as another end holds it");
+
+        let waits = (Duration::from_secs(2), Duration::from_millis(5));
+        let began = Instant::now();
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                // As a node that starts late: no change says a link waits.
+                std::thread::sleep(Duration::from_secs(1));
+                mycelium::place::settle_realm(state, "work").expect("its node settles it");
+            });
+            super::open_dialled(dialled(state, Some("skiff")), "work".to_owned(), waits)
+                .expect("the realm is settled in time, so it joins");
+        });
+        let waited = began.elapsed();
+        assert!(
+            waited >= Duration::from_secs(2),
+            "it waits for the lock for what its node left: {waited:?}"
+        );
+        assert!(
+            waited < Duration::from_millis(2900),
+            "and within the wait it gave its node: {waited:?}"
+        );
+        let mark = claims.join("ends.keep-copies");
+        assert!(!mark.exists(), "having laid no mark");
+        laying.unlock().expect("let go");
+        super::open_dialled(dialled(state, Some("skiff")), "work".to_owned(), waits)
+            .expect("the realm is settled, so it joins");
+        assert!(mark.is_file(), "the next end lays it");
     }
 
     // A link SSH starts is given no name, so it goes by the one its node

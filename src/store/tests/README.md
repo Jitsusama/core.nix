@@ -3,6 +3,11 @@
 The store's tests past those in `../tests.rs`, one file to an area, each a
 module of its `tests` that shares its helpers:
 
+- `laid.rs`: messages in a folder other accounts may write in. What
+  the node's account wrote is read from its own copy, and a file with
+  no copy speaks only by a message's mark and, another account's, only
+  as a session held here, within what a worker's session may say. What
+  is refused is remembered up to a bound and said once a cause.
 - `reached.rs`: a machine back in reach over a new link. Its record
   reads as ready again, and says no word its node alone says until that
   node says the machine again.
