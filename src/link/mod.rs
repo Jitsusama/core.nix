@@ -4705,7 +4705,10 @@ impl<S: Store> End<S> {
     /// where what the store reads back equals the whole message as this
     /// machine would keep it, labelled the worker's, so no words another
     /// said go unsaid; were the store to read a number back changed, the
-    /// two would differ and the older line be said. Nothing that steers this
+    /// two would differ and the older line be said. Where this machine
+    /// heard what it holds is no part of the words ([`HEARD_FROM`]):
+    /// another machine may have passed the worker's word on before the
+    /// worker said it here itself. Nothing that steers this
     /// machine's sessions is taken ([`mesh::steers`]), and only a session
     /// the worker holds a presence for now speaks through it, so it can put
     /// no words in the mouth of a session another machine holds, nor say
@@ -4724,7 +4727,7 @@ impl<S: Store> End<S> {
     ) -> Option<Untaken> {
         let other = &self.other;
         if let Some(held) = self.store.message(id) {
-            if held == said_on_worker(body.clone(), other) {
+            if unmarked(held) == said_on_worker(body.clone(), other) {
                 return Some(Untaken::Held);
             }
             return Some(Untaken::Dropped(format!(
