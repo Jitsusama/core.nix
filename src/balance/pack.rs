@@ -542,7 +542,7 @@ mod tests {
         assert_eq!(
             pack(&machines),
             json!({
-                "machines": 3, "roomy": 3,
+                "machines": 3, "weighed": ["osprey", "skiff", "tern"], "roomy": 3,
                 "overhead_cores": 96, "overhead_by": "largest",
                 "cores": 288, "cores_taken": 60.0,
                 "memory": 1152 * GIB, "memory_used": 260 * GIB,
@@ -656,6 +656,7 @@ mod tests {
             pack(&machines),
             json!({
                 "machines": 5, "roomy": 4,
+                "weighed": ["kestrel", "osprey", "skiff", "tern", "wren"],
                 "overhead_cores": 96, "overhead_by": "largest",
                 "unsaid": [
                     {"machine": "skiff", "lacks": ["busy_share"]},
@@ -788,7 +789,7 @@ mod tests {
         assert_eq!(
             pack(&fits),
             json!({
-                "machines": 3, "roomy": 3,
+                "machines": 3, "weighed": ["osprey", "skiff", "tern"], "roomy": 3,
                 "overhead_cores": 96, "overhead_by": "largest",
                 "cores": 112, "cores_taken": 8.0,
                 "memory": 400 * GIB, "memory_used": 4 * GIB,
@@ -912,7 +913,7 @@ mod tests {
         assert_eq!(
             pack(&machines),
             json!({
-                "machines": 1, "roomy": 1,
+                "machines": 1, "weighed": ["osprey"], "roomy": 1,
                 "overhead_cores": 96, "overhead_by": "largest",
                 "cores": 96, "cores_taken": 0.0,
                 "memory": 384 * GIB, "memory_used": 40 * GIB,
@@ -1092,6 +1093,11 @@ mod tests {
             goes("skiff", WINDOW - 1),
             "said again it is held again, in the nine of the last ten that said it"
         );
+        assert_eq!(
+            Followed::default().held_after(HELD_FROM, &as_is),
+            json!({"verdict": "as_is", "readings": HELD_FROM}),
+            "as they are is held as the others are"
+        );
         // The emptiest of the two changes by turns, and one more is of
         // no one machine.
         let mut followed = Followed::default();
@@ -1151,6 +1157,11 @@ mod tests {
             goes("skiff", WINDOW),
             "and is once none of them did"
         );
+        assert_eq!(
+            followed.held_after(HELD_FROM, &wanting_more("skiff")),
+            json!({"verdict": "one_more", "readings": HELD_FROM}),
+            "one more is held beside a one fewer: a machine drained in error is the dearer"
+        );
         // Three machines, none with room, want one more as two did.
         let full = [
             machine("osprey", 0, 0.0, 340, 3),
@@ -1163,6 +1174,18 @@ mod tests {
             (verdict(&full), followed.held(&full)),
             (json!("one_more"), unheld(1)),
             "one more said of three machines isn't held on what was said of two"
+        );
+        // As many as before, one of them another: skiff gone, tern made.
+        let swapped = [
+            machine("osprey", 60, 0.25, 100, 3),
+            machine("tern", 48, 0.25, 100, 1),
+        ];
+        let mut followed = Followed::default();
+        followed.held_after(HELD_FROM, &wanting_more("skiff"));
+        assert_eq!(
+            (verdict(&swapped), followed.held(&swapped)),
+            (json!("one_more"), unheld(1)),
+            "nor of as many machines where one of them is another"
         );
     }
 
@@ -1195,9 +1218,9 @@ mod tests {
         }
         let mut followed = Followed::default();
         followed.held_after(HELD_FROM, &osprey_goes);
-        assert_eq!(
-            followed.held_after(3, &free),
-            Value::Null,
+        followed.held_after(2, &free);
+        assert!(
+            followed.reading(&free).pack.is_none(),
             "a realm paying for no machine has no pack to say a verdict held in"
         );
         assert_eq!(
@@ -1228,6 +1251,48 @@ mod tests {
             (pack["held"].clone(), followed.held(&osprey_goes)),
             (unheld(0), unheld(1)),
             "a reading of no time it says is of no minute, and nothing is held over it"
+        );
+    }
+
+    // The last readings are those of the ten minutes to the newest, by
+    // the time each says, so what is held leaves at most two of those
+    // minutes unread; and a reading dated before the one it follows is
+    // of a clock set back, which no count is carried over.
+    #[test]
+    fn a_verdict_is_held_of_the_ten_minutes_to_its_reading_by_their_times() {
+        let osprey_goes = packing_without("osprey");
+        let mut followed = Followed::default();
+        followed.held_after(HELD_FROM - 1, &osprey_goes);
+        // Two minutes nobody read: the first is nine minutes back.
+        followed.minute += 2;
+        assert_eq!(
+            followed.held(&osprey_goes),
+            goes("osprey", HELD_FROM),
+            "held with two of its ten minutes unread"
+        );
+        let mut followed = Followed::default();
+        followed.held_after(HELD_FROM - 1, &osprey_goes);
+        // Three: the first is ten minutes back, so not of the last ten.
+        followed.minute += 3;
+        assert_eq!(
+            followed.held(&osprey_goes),
+            unheld(HELD_FROM - 1),
+            "and not with three, the first reading being ten minutes back"
+        );
+        let mut followed = Followed::default();
+        followed.held_after(4, &osprey_goes);
+        followed.held_after(2, &wanting_more("skiff"));
+        // The clock goes back three minutes, over those that wanted more.
+        followed.minute -= 4;
+        assert_eq!(
+            followed.held(&osprey_goes),
+            unheld(1),
+            "a reading dated before the one it follows begins the count again"
+        );
+        assert_eq!(
+            followed.held_after(HELD_FROM - 2, &osprey_goes),
+            unheld(HELD_FROM - 1),
+            "so none from before it counts, though dated within its ten minutes"
         );
     }
 
@@ -1276,14 +1341,45 @@ mod tests {
             newest,
             "a line kept with it said reads back saying the same"
         );
-        let mut later = newest;
-        later["pack"]["held"] = json!({"verdict": "split", "readings": 3});
-        let later: Reading = serde_json::from_value(later).expect("a line a later build kept");
-        let pack = later.pack.expect("its pack");
+        let unread = [
+            json!({"verdict": "split", "readings": 3}),
+            json!({"verdict": "one_fewer", "machine": "skiff", "readings": 9, "since": 4}),
+        ];
+        for held in unread {
+            let mut later = newest.clone();
+            later["pack"]["held"] = held;
+            let later: Reading = serde_json::from_value(later).expect("a later build's line");
+            let pack = later.pack.expect("its pack");
+            assert_eq!(
+                (pack.verdict, pack.held, pack.machines),
+                (Some(super::Verdict::OneFewer), None, 3),
+                "what is held in a word or a part this build doesn't know reads as none"
+            );
+        }
+    }
+
+    // A follower goes on where only the latest can't be kept, and ends
+    // where its line can't: the line is what holds the verdict.
+    #[test]
+    fn a_follower_answers_a_latest_unkept_and_fails_on_a_line_unkept() {
+        let fewer = packing_without("skiff");
+        let no_sessions: [Session; 0] = [];
+        let folder = tempfile::tempdir().expect("a folder");
+        let day: jiff::civil::Date = "2026-11-15".parse().expect("a day");
+        let staged = format!("now.json.{}.new", std::process::id());
+        std::os::unix::fs::symlink("elsewhere", folder.path().join(staged)).expect("a link");
+        let mut watch = Watch::default();
+        let mut reading = read(&fewer, &no_sessions, now());
+        let unkept = follow(&mut watch, folder.path(), &mut reading, day);
+        let line = std::fs::read_to_string(folder.path().join("2026-11-15.jsonl"));
+        let line: Value = serde_json::from_str(&line.expect("the day's file")).expect("a line");
         assert_eq!(
-            (pack.verdict, pack.held, pack.machines),
-            (Some(super::Verdict::OneFewer), None, 3),
-            "what is held in words this build can't read reads as none, and its pack stands"
+            (matches!(unkept, Ok(Some(_))), line["pack"]["held"].clone()),
+            (true, unheld(1)),
+            "a latest that can't be staged is answered, and the line is kept with what is held"
         );
+        let a_file = folder.path().join("2026-11-15.jsonl");
+        let unkept = follow(&mut watch, &a_file, &mut reading, day);
+        assert!(unkept.is_err(), "a line that can't be kept is an error");
     }
 }
