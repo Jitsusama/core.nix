@@ -1148,8 +1148,7 @@ fn cut_for_a_run(
     let why = match cut_on_main(root, git, &turn.takes, now, again)? {
         OnMain::Cut(base, done) => {
             unsaid.since = None;
-            // A stand-in for the red: that the train waited isn't
-            // forgotten as it cuts.
+            unsaid.waited = false;
             if done.merged.is_empty() {
                 unsays(root, git);
                 return Ok(None);
