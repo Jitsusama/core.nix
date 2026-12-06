@@ -151,6 +151,11 @@ async fn a_room_whose_kept_link_ended_is_refused_though_a_carried_link_reaches_i
         skiff.asks.there("wren").is_some(),
         "while the node's asks of wren still go through the carried link"
     );
+    assert_eq!(
+        found(&skiff.sensing.tray, &[line(12, json!({"draft": "no"}))], 2).moved,
+        1,
+        "and what wren asked of stays kept its five minutes though its link ended"
+    );
 }
 
 #[tokio::test]
@@ -217,7 +222,10 @@ async fn a_room_of_two_links_is_answered_as_the_older_goes_and_refused_once_both
     let (skiff, store) = opening_tern(dir.path());
     // A link the node keeps to wren, then one opened anew beside it,
     // run as the node runs one: the older goes as the newer takes the
-    // node's asks.
+    // node's asks, so awaiting the older is the wait for the newer to
+    // have reached wren and been counted, which the helper's own wait
+    // on a link reaching wren, met by the older, is not. Nothing is
+    // to take the node's asks of wren before it.
     let older = skiff.asks.taking_a_run("wren");
     let wren = reaching_basin("wren", false, true);
     let far = linked_to_one_answering((&skiff, &store), dir.path(), wren, Vec::new()).await;
