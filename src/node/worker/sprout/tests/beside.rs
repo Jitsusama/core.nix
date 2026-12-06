@@ -27,7 +27,7 @@ use crate::wire::Maker;
 /// works there. What it starts here goes
 /// through a stand-in holder that writes what it was given to the
 /// file answered, beside the book of its starts.
-fn skiff_beside_rooms(dir: &Path) -> (Shared<Memory>, PathBuf, PathBuf) {
+pub(super) fn skiff_beside_rooms(dir: &Path) -> (Shared<Memory>, PathBuf, PathBuf) {
     let socket = dir.join("mycelium").join("work.sock");
     let (node_given, given) = sprouting(dir, &socket, None);
     // Each room declares an agent fence beside the strict one, as a
@@ -155,7 +155,7 @@ fn fenced_by(given: &Path) -> Option<&'static str> {
 
 /// What `room` answers the sprout `asked` of it by this process, as
 /// the worker socket reads one.
-async fn sprouts(room: &Shared<Memory>, asked: Value) -> Result<Started, String> {
+pub(super) async fn sprouts(room: &Shared<Memory>, asked: Value) -> Result<Started, String> {
     let asked: Sprouting = serde_json::from_value(asked).map_err(|error| error.to_string())?;
     let pid = i32::try_from(std::process::id()).expect("a process id");
     let client = (pid, crate::node::started_at(Some(pid), &room.processes));

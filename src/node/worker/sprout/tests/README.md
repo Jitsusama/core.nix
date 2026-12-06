@@ -11,6 +11,12 @@ to an area, each a module of `tests.rs` that shares its helpers:
   The fence a lane on a room declares is pinned here too, beside or
   below its own hold: the agent fence only from a hold the node says
   it started looser than strict, and strict wherever a person works.
+- `named.rs`: which machine a sprout beside may name. A room is one
+  whose own node says no person works there, or one the machine that
+  made this one names in the record it keeps here of the machines it
+  gave a quest, void while that record was last kept with a fault,
+  and never this machine or its maker; the refusal says what the
+  machine named lacks.
 - `kept.rs`: what a node keeps of its sprouts beside the book of
   starts. A sprout ends with the hold it came from though the book let
   its line go, one from before its parent was kept is kept while the
