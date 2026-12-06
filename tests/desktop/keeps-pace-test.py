@@ -16,10 +16,12 @@ from keeps_pace import (
     LOOPED,
     PROCESSORS,
     SLOWEST_BUILDER,
+    STEPPED_LEAST,
     Gauge,
     Ledger,
     builders_share,
     every_tick,
+    floored_bar,
     looped,
     stretched_bar,
     ticks,
@@ -64,6 +66,20 @@ B508_BAR = 98.0
 # KEYS_MORE as well would raise to 147, and keys six times as slow as that frozen key.
 CAPPED_BAR = 122.0
 SIX_TIMES = 6
+# A step's bar as the VM test sets it, SLOWER_MOST times its frozen middle and STEPPED_MORE ms,
+# never under SLOWER_MOST times STEPPED_LEAST, and Recent's runs on 5 December: the step that
+# took 105 ms under load against a frozen 26 and failed a bar of 102, the frozen 30 whose bar of
+# 110 a step of 103 passed, and a step a millisecond past that bar. Then a frozen middle past
+# the floor, and its bar.
+STEP_SLOWER = 2
+STEP_MORE = 50
+FAST_FROZEN = 26.0
+FAILED_STEP = 105.0
+PASSED_FROZEN = 30.0
+FLOOR_BAR = 110.0
+PAST_THE_FLOOR = 111.0
+SLOW_FROZEN = 60.0
+SLOW_BAR = 170.0
 
 
 def stat(stolen: int, busy: int) -> str:
@@ -284,6 +300,28 @@ def test_keys_six_times_as_slow_fail_on_the_slowest_builder() -> None:
     slowed = gauged(frozen=(BUILDER_LOOP * SLOWEST_BUILDER * 2,)).slowed()
     bar = stretched_bar(B508_FROZEN, KEYS_SLOWER, KEYS_MORE, slowed)
     assert bar < SIX_TIMES * B508_FROZEN, f"keys six times as slow passed {bar}"
+
+
+def test_a_fast_frozen_middle_lowers_a_steps_bar_no_further() -> None:
+    """The step that failed at 105 ms against a frozen 26 passes the bar a frozen 30 gave it."""
+    bar = floored_bar(FAST_FROZEN, STEP_SLOWER, STEP_MORE, STEPPED_LEAST)
+    assert bar == FLOOR_BAR, f"a frozen middle of {FAST_FROZEN} gave a step the bar {bar}"
+    assert bar >= FAILED_STEP, f"the step that took {FAILED_STEP} ms failed the bar {bar}"
+    assert bar == floored_bar(PASSED_FROZEN, STEP_SLOWER, STEP_MORE, STEPPED_LEAST), (
+        f"a frozen middle of {PASSED_FROZEN} gave a step another bar than {bar}"
+    )
+
+
+def test_a_step_slower_than_the_floor_still_fails() -> None:
+    """A step a millisecond past the floor fails, however fast its frozen middle came in."""
+    bar = floored_bar(FAST_FROZEN, STEP_SLOWER, STEP_MORE, STEPPED_LEAST)
+    assert bar < PAST_THE_FLOOR, f"a step of {PAST_THE_FLOOR} ms passed the bar {bar}"
+
+
+def test_a_slow_frozen_middle_still_widens_a_steps_bar() -> None:
+    """Past the floor the bar is twice the frozen middle and the fixed ms, as it was."""
+    bar = floored_bar(SLOW_FROZEN, STEP_SLOWER, STEP_MORE, STEPPED_LEAST)
+    assert bar == SLOW_BAR, f"a frozen middle of {SLOW_FROZEN} gave a step the bar {bar}"
 
 
 def test_the_ledger_says_no_share_for_a_turn_it_never_counted() -> None:

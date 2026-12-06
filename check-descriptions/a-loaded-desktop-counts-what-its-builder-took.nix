@@ -15,6 +15,9 @@
   normal builder's, never under one nor past one and a half, where loops under load and a
   subtest with no frozen loop stretch none, so b508ac2e's keys fail the bar unstretched and pass
   it stretched, and keys six times as slow as its frozen key fail however slow the builder;
+  a step's bar falls no further once its frozen middle is under the least, so the step that
+  failed at 105 ms against a frozen 26 passes the bar a frozen 30 gave it, one a millisecond
+  past that bar fails, and a frozen middle past the least widens the bar as it did;
   and from a builder's numa_maps the guest's memory reads as the policy it lies under, whole
   though it hold a space or a flag, with its pages by node, as the default when given none,
   while a memory backend holding no page and the mappings of QEMU's screen, heap and stack

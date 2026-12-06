@@ -97,6 +97,12 @@ BUILDER_LOOP = 105
 # slower than that stretches it no further, so with b508ac2e's frozen key of 24 ms, keys six
 # times as slow under load still fail on any builder.
 SLOWEST_BUILDER = 1.5
+# The frozen middle, in ms, under which a step's bar falls no further (floored_bar): a place is
+# stepped into three times with the load frozen, and Recent's middle came in at 26 to 32 ms
+# across four runs of two commits on 5 December, moving its bar from 102 to 114 under steps
+# that took 95 to 105 ms each time. Twice 55 is 110, the bar a frozen 30 gave, which each of
+# those steps passed.
+STEPPED_LEAST = 55
 # The file a guest's memory lies in, as QEMU's memory backend names it and the builder's
 # numa_maps prints it; the names of its other files, its screen's among them, differ.
 GUEST_MEMORY = "/memfd:memory-backend-memfd"
@@ -498,6 +504,21 @@ def stretched_bar(frozen: float, slower: float, more: float, slowed: float) -> f
     let a slower launcher through on a slow builder.
     """
     return slowed * slower * frozen + more
+
+
+def floored_bar(frozen: float, slower: float, more: float, least: float) -> float:
+    """Give the most a step's middle under load may take, never under `slower` times `least`.
+
+    The bar is `slower` times the step's middle with the load frozen and `more`, so it rides
+    that middle, the second of three samples in a run, and one that came in fast lowered the bar
+    under a step no slower. On 5 December four runs, each alone on a quiet builder, read
+    Recent's middle under load at 95, 103, 105 and 97 ms against 32, 30, 26 and 26 with the load
+    frozen: bars of 114, 110, 102 and 102, so the 105 failed where the 103 had passed, and the
+    same commit passed on its next run. Under `least` the frozen middle lowers the bar no
+    further, which then stands at `slower` times `least`; one that rises still widens it
+    (Y2YBTS, 2026-12-05).
+    """
+    return max(slower * frozen + more, slower * least)
 
 
 def lower_middle(times: list[float]) -> float | None:

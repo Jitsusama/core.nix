@@ -166,6 +166,10 @@ FREEZING = timedelta(minutes=3)
 # to 183 ms, where polish and render took 0 to 12. Judged whole, the same commit passed in one
 # run and failed in the next (2026-11-11). The render thread's swap reaches QML only queued,
 # behind whatever the GUI thread does, so it can't be taken out as a key's is.
+# A step's bar falls no further once its frozen middle is under keeps_pace.py's STEPPED_LEAST
+# (floored_bar), since that middle is one of three samples and moved the bar by itself: on
+# 5 December Recent's frozen middles of 32, 30 and 26 ms set bars of 114, 110 and 102 under
+# loaded middles of 95, 103 and 105, so the 105 failed, and passed at 97 on the next run.
 ROUNDS = 6
 STEPPED_MORE = 50
 STEP_SAID = re.compile(r'"\u2192 ([^"]+)" took (\d+) ms to its frame, (\d+) ms searching')
@@ -867,8 +871,8 @@ def test_each_programs_place_is_stepped_into_soon_while_every_core_is_busy(
             f" {sorted(free.get(place, []))} with the load frozen; its slowest said"
             f" {slowest[place][1]}"
         )
-        if place in free and middle(under[place]) > (
-            SLOWER_MOST * middle(free[place]) + STEPPED_MORE
+        if place in free and middle(under[place]) > keeps_pace.floored_bar(
+            middle(free[place]), SLOWER_MOST, STEPPED_MORE, keeps_pace.STEPPED_LEAST
         ):
             slowed.append(place)
     drawers_slowed = slowed_drawers(drawn)
