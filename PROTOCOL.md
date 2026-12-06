@@ -1190,7 +1190,9 @@ The lines are:
     an end its record names another against: that one's word is
     taken as unsaid, so what it tells is kept as any machine's
     beside it is, with no `maker` field, by which nothing
-    arrives, and is not let go as its link next opens. Each end
+    arrives. It tells as the end that made a machine does all the
+    same, only as what it tells changes, so what was kept of it is
+    let go as its link next opens too. Each end
     sends only its own node's: one it was told it never passes on, and
     none is taken as an order. A carry told with a `maker` field,
     whatever it is set to, is refused with all told beside it, and
@@ -3402,9 +3404,11 @@ node that shares no quests and so keeps none, the hello's word
 stands as it did: what a worker shares from a link's opening goes by
 the hello of the end that dialled, as above. So an end let in by no
 pinned key that says `releases` to a machine whose record names none
-is shared with as the machine that made it is for as long as that
-link stands, whatever the record comes to name meanwhile, since the
-record is read once, as a link opens. And one let in by its own
+is shared with as the machine that made it is until the record
+comes to name another machine: a link whose `releases` stood reads
+the record again each minute, and ends where it has come to name
+another, so the next one opens weighed by it. A record that can't
+be read then, or names none, ends no link. And one let in by its own
 pinned key that says it first is written as the record, as above:
 from then it is the machine that truly made this one that the record
 speaks against, at every link, with no handover told it and no more

@@ -1518,7 +1518,7 @@ async fn run_paced(
             exchange
         }
     });
-    let (exchange, other) = weighed(exchange, other);
+    let (exchange, other, against) = weighed(exchange, other);
     let mut end = End {
         store,
         here: membership.hello().machine,
@@ -1534,6 +1534,7 @@ async fn run_paced(
         ) {
             (true, true, false) => Arrivals::Tells,
             (true, false, true) => Arrivals::Keeps,
+            (true, false, false) if against => Arrivals::Unsaid,
             _ => Arrivals::Neither,
         },
         told_there: Vec::new(),
@@ -3058,10 +3059,11 @@ fn taken(other: Hello, starting: Option<&Starting>) -> Hello {
 /// lasting machine as any that made nobody here, and neither is told
 /// of a handover. A record that names none or can't be read, and a
 /// node that shares no quests and so keeps none, leave the word
-/// standing, which PROTOCOL.md says a machine's making closes.
-fn weighed(exchange: Option<Exchange>, other: Hello) -> (Option<Exchange>, Hello) {
+/// standing, which PROTOCOL.md says a machine's making closes. The
+/// last it gives back is whether the record spoke against the word.
+fn weighed(exchange: Option<Exchange>, other: Hello) -> (Option<Exchange>, Hello, bool) {
     if !(exchange.as_ref()).is_some_and(Exchange::made_by_another) {
-        return (exchange, other);
+        return (exchange, other, false);
     }
     said!(
         "{} says its way in releases this machine, whose record names another as the \
@@ -3073,7 +3075,7 @@ fn weighed(exchange: Option<Exchange>, other: Hello) -> (Option<Exchange>, Hello
         releases: false,
         ..other
     };
-    (exchange, other)
+    (exchange, other, true)
 }
 
 /// What this node's dial says of its far end ([`Dialled`]): a dial
@@ -3447,6 +3449,13 @@ enum Arrivals {
     /// opens, whichever end is kept as that. An end the record names
     /// another against is not this: its word reads as unsaid.
     Keeps,
+    /// The other end said it releases this machine and the record
+    /// names another against it ([`weighed`]): what it tells is kept
+    /// as any machine's that made nobody here is. It tells as the
+    /// end that made a machine does all the same, only as what it
+    /// tells changes, so what was kept of it is let go as the link
+    /// opens, as a maker's is.
+    Unsaid,
 }
 
 /// This end of a link, and what it knows of the other.
@@ -4294,9 +4303,9 @@ impl<S: Store> End<S> {
         // kept as having made this machine: nothing an end that
         // releases it told is kept unless it is, and the file of which
         // is may not read as the link opens. An end the record names
-        // another against never comes here: its word reads as unsaid
-        // (`weighed`), so what it tells is kept as a peer's and stays.
-        if self.arrivals == Arrivals::Keeps {
+        // another against tells the same way, so what it told is let
+        // go here too, though what it tells is kept as a peer's.
+        if matches!(self.arrivals, Arrivals::Keeps | Arrivals::Unsaid) {
             let record = format!("{}'s carries", self.other);
             self.kept(&record, self.store.put_told_carries(&self.other, &[]));
         }
@@ -8651,6 +8660,32 @@ impl<S: Store> End<S> {
         send(writing, &Frame::Machine(machine.clone())).await
     }
 
+    /// Weighs the other end's word against the record again, each
+    /// minute. One that said its way in releases this machine, where
+    /// no record named another as the link opened ([`weighed`]), is
+    /// its maker to this link for as long as it stands, and the
+    /// record may come to name another meanwhile, as when the
+    /// machine's maker first links by its own key. The link ends
+    /// then, so the next opens weighed by the record as it is. A
+    /// record that can't be read or names none ends nothing, as it
+    /// speaks against no end at the opening, and the failure names
+    /// no machine the record does.
+    fn weigh_again(&self) -> io::Result<()> {
+        if !self.homed.made {
+            return Ok(());
+        }
+        let maker =
+            (self.exchange.as_ref()).and_then(|exchange| exchange.places().maker().ok().flatten());
+        if maker.is_none_or(|maker| maker == self.other) {
+            return Ok(());
+        }
+        Err(io::Error::other(format!(
+            "{} said its way in releases this machine, whose record has come to name another \
+             as the machine that made it: this link ends, for the next to be weighed by it",
+            self.other
+        )))
+    }
+
     /// Offers the other end whatever it still lacks, then says again that
     /// what this link carried here stands, and what this end's machine is
     /// now, and whether it has handed over.
@@ -8662,6 +8697,7 @@ impl<S: Store> End<S> {
                 format!("{} has said nothing for {SILENT_AFTER:?}", self.other),
             ));
         }
+        self.weigh_again()?;
         // A node that answered as the link opened has said its machine
         // by now; one slow to answer then may be said a moment early.
         if std::mem::take(&mut self.unsaid) == store::Revived::Unsaid {
