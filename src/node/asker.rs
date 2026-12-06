@@ -2875,6 +2875,68 @@ mod tests {
         assert_eq!(charged(None, &processes, &claims), None);
     }
 
+    // KP0L6A, 6 December 2026 (81f95296): a room's node writes each
+    // seat's presence itself, as the seat reaches it by its worker
+    // socket, and names its own process the owner. Read as the seat's
+    // claim, that put the node above every process it starts, so each
+    // link it dialled counted toward a seat and was marked as running
+    // below one, and was refused as no link's end.
+    #[test]
+    fn a_claim_on_the_node_itself_charges_and_marks_no_process_below_it() {
+        let node = i32::try_from(std::process::id()).expect("an id");
+        let (link, pi, below) = (node + 1, node + 2, node + 3);
+        let procs = procs(&[
+            (link, "mycelium", node, "session.slice/mycelium.service"),
+            (node, "mycelium", 1, "session.slice/mycelium.service"),
+            (below, "mycelium", pi, "agents.slice/pi-a.scope"),
+            (pi, "pi", node, "agents.slice/pi-a.scope"),
+        ]);
+        let processes = folder(procs.path());
+        let seat = [claim("s-seat", node, Some(1), None)];
+        assert_eq!(
+            charged(Some(link), &processes, &seat),
+            None,
+            "a link the node dialled counts toward no seat whose presence the node owns"
+        );
+        assert_eq!(
+            claimed_above(Some(link), &processes, &seat),
+            Vec::<String>::new(),
+            "and runs below none"
+        );
+        let two = [
+            claim("s-seat", node, Some(1), None),
+            claim("s-lane", node, Some(1), None),
+        ];
+        let environ = procs.path().join(link.to_string()).join("environ");
+        fs::write(environ, "PI_SESSION_ID=s-lane\0").expect("written");
+        assert_eq!(
+            charged(Some(link), &processes, &two),
+            None,
+            "none of two seats is picked, whatever the link's environment names"
+        );
+        assert_eq!(
+            claimed_above(Some(link), &processes, &two),
+            Vec::<String>::new(),
+            "and neither marks it"
+        );
+        // A session that claims its own pi is above what that pi starts
+        // as ever, though the pi runs below the node.
+        let both = [
+            claim("s-seat", node, Some(1), None),
+            claim("s-alone", pi, Some(1), None),
+        ];
+        assert_eq!(
+            charged(Some(below), &processes, &both).as_deref(),
+            Some("s-alone"),
+            "a process below a session's own pi counts toward it"
+        );
+        assert_eq!(
+            claimed_above(Some(below), &processes, &both),
+            ["s-alone"],
+            "and runs below it alone"
+        );
+    }
+
     #[test]
     fn no_session_of_a_hosts_is_proved_alone_whatever_its_command_names() {
         let procs = procs(&[
