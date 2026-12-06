@@ -35426,6 +35426,7 @@ mod tests {
     async fn a_lend_skiff_asks_of_tern(
         membership: impl Membership + 'static,
         shaped: impl FnOnce(Connection) -> Connection + Send + 'static,
+        declared: Option<crate::declared::Declared>,
     ) -> (Option<Lent>, bool) {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let kept = dir.path().to_owned();
@@ -35459,13 +35460,14 @@ mod tests {
         let mut lines = BufReader::new(far_reading).lines();
         // A steer's answer follows all tern said before it, so once it
         // comes skiff's end has heard what tern declares.
-        let mut frames = tern_opening(Some(declares(true)));
-        frames.push(Frame::Steer {
-            ask: 7,
+        let steer = |ask| Frame::Steer {
+            ask,
             address: "16V6F4".to_owned(),
             steer: json!({"text": "carry on"}),
             checked: false,
-        });
+        };
+        let mut frames = tern_opening(declared);
+        frames.push(steer(7));
         says(&mut far_writing, &frames).await;
         heard_until(&mut lines, |frame| {
             matches!(frame, Frame::Started { ask: 7, .. })
@@ -35489,20 +35491,30 @@ mod tests {
             .lend("tern", lend)
             .await
             .expect("its end takes the ask");
-        let outcome = tokio::select! {
-            said = answers.recv() => (said, false),
-            _ = heard_until(&mut lines, |frame| matches!(frame, Frame::Lend { .. })) => (None, true),
+        let leaves = |frame: &Frame| matches!(frame, Frame::Lend { .. });
+        let said = tokio::select! {
+            biased;
+            said = answers.recv() => said,
+            _ = heard_until(&mut lines, leaves) => None,
+        };
+        // Refused by skiff's own end, the lend must not have left all
+        // the same: a steer's answer follows all skiff said before it.
+        let went = said.is_none() || {
+            says(&mut far_writing, &[steer(8)]).await;
+            let last = |frame: &Frame| matches!(frame, Frame::Started { ask: 8, .. });
+            heard_until(&mut lines, last).await.iter().any(leaves)
         };
         skiff_end.abort();
-        outcome
+        (said, went)
     }
 
     // KP0L6A's ruling (f33ba66e): a room no link to its lender reaches
     // asks each machine beside it to lend. A lend carries a session's
-    // own words, so an end asks none of a room beside it whose name is
-    // only its hello's word, nor of a worker of its own machine: it
-    // refuses each itself, as a lender refuses, so its node asks the
-    // next.
+    // own words, so an end asks none of an end whose name is only its
+    // hello's word, whatever that end declares it is (KP0L6A's ruling
+    // 4c3965c0: the guard once held only an end that declared itself
+    // a room), nor of a worker of its own machine: it refuses each
+    // itself, as a lender refuses, so its node asks the next.
     #[tokio::test]
     async fn an_end_asks_a_lend_of_a_room_beside_it_only_where_something_proved_it() {
         let proven = || Proven {
@@ -35514,30 +35526,37 @@ mod tests {
             Some(Lent::Refused { status: 403, why })
         };
 
-        let (said, went) = a_lend_skiff_asks_of_tern(proven(), |end| end).await;
+        let room = || Some(declares(true));
+        let (said, went) = a_lend_skiff_asks_of_tern(proven(), |end| end, room()).await;
         assert!(went, "a room a key proved is asked the lend: {said:?}");
-        let (said, went) = a_lend_skiff_asks_of_tern(member("skiff"), dialled_by_a_line).await;
+        let by_a_line = a_lend_skiff_asks_of_tern(member("skiff"), dialled_by_a_line, room());
+        let (said, went) = by_a_line.await;
         assert!(
             went,
             "as is one its node's dial of a line reached: {said:?}"
         );
 
-        let (said, went) = a_lend_skiff_asks_of_tern(member("skiff"), |end| end).await;
-        assert_eq!(
-            said,
-            refused(
-                "tern is a room beside this one whose name no key or line proved, so no lend \
-                 is asked of it"
-            ),
-            "a room nothing proved is refused by skiff's own end"
-        );
-        assert!(!went, "and the session's words never leave for it");
+        // Whatever an end nothing proved declares it is, a room, a
+        // lasting machine or nothing at all, its word opens nothing.
+        for declared in [room(), Some(declares(false)), None] {
+            let unproven = a_lend_skiff_asks_of_tern(member("skiff"), |end| end, declared.clone());
+            let (said, went) = unproven.await;
+            assert_eq!(
+                said,
+                refused(
+                    "no pinned key and no dialled line proved that this link's other end is \
+                     tern, which only its hello says, so no lend is asked of it"
+                ),
+                "an end nothing proved is refused by skiff's own end: {declared:?}"
+            );
+            assert!(!went, "and the session's words never leave for it");
+        }
 
         let working = |end| Connection {
             worker: true,
             ..end
         };
-        let (said, went) = a_lend_skiff_asks_of_tern(proven(), working).await;
+        let (said, went) = a_lend_skiff_asks_of_tern(proven(), working, room()).await;
         assert_eq!(
             said,
             refused("tern is a worker of this machine, which borrows of it and lends it nothing"),

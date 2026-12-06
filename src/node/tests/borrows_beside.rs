@@ -58,6 +58,19 @@ fn asked(asked_of: &Arc<Mutex<Vec<Lend>>>) -> usize {
         .len()
 }
 
+/// Waits until no link reaches `machine`, whose stand-in lets its link
+/// go once its last answer is said: by turns given, not by the clock,
+/// which stands still here, and never without end.
+async fn unreached(shared: &Shared<Memory>, machine: &str) {
+    for _ in 0..100_000 {
+        if shared.asks.there(machine).is_none() {
+            return;
+        }
+        tokio::task::yield_now().await;
+    }
+    panic!("a link still reaches {machine}");
+}
+
 // KP0L6A's ruling (f33ba66e), (b): with its lender out of reach a room
 // waited out the whole of its lender's absence and then refused the
 // lend, though a room beside it held a hand it could lend of. It asks
@@ -89,7 +102,8 @@ async fn a_room_no_link_to_its_lender_reaches_borrows_of_the_room_beside_it_at_o
     // While a link to its lender stands, what the lender says is said,
     // a refusal too, and no room beside it is asked.
     let shared = borrowing_from("osprey");
-    let enough = refusing(429, "skiff has had its day");
+    // One of the request's own shape, so nothing of it is kept past this test.
+    let enough = refusing(403, "a lend may not ask DELETE");
     let osprey = shared.asks.lending_as("osprey", vec![vec![enough.clone()]]);
     let tern = shared.asks.lending_as("tern", vec![an_answer()]);
     let heard = all_handed_on(&shared, lend).await;
@@ -104,12 +118,14 @@ async fn a_room_no_link_to_its_lender_reaches_borrows_of_the_room_beside_it_at_o
 // The same ruling's second pin: where no room beside it lends, the wait
 // for its lender runs on as it did, each room asked once however often
 // the lender is, and the refusal names the lender and what each room
-// said.
+// said. One that can't be asked a lend at all, as one too old to lend,
+// is passed over as the others are: it once ended the lend 503 there.
 #[tokio::test(start_paused = true)]
 async fn where_no_room_beside_it_lends_the_wait_for_its_lender_runs_on_and_names_each() {
     let (lend, _) = asked_and_refused_as_stopping();
     let shared = borrowing_from("osprey");
     let kept = refusing(429, "tern lends skiff, a room beside it, no more for now");
+    let _kestrel = shared.asks.starting_as("kestrel", "held");
     let tern = shared
         .asks
         .lending_as("tern", vec![vec![kept], an_answer()]);
@@ -125,8 +141,8 @@ async fn where_no_room_beside_it_lends_the_wait_for_its_lender_runs_on_and_names
         [refusing(
             503,
             "no link reaches osprey now, and no link to it stood within 1s; and no room \
-             beside it lent: tern: tern lends skiff, a room beside it, no more for now; wren: \
-             its link ended before it said anything"
+             beside it lent: kestrel: only a start is answered here; tern: tern lends skiff, \
+             a room beside it, no more for now; wren: its link ended before it said anything"
         )],
         "refused once the wait is over, naming its lender and each room beside it"
     );
@@ -169,18 +185,18 @@ async fn the_journal_says_once_a_change_that_lends_go_beside_and_come_back() {
         "said once for two lends"
     );
 
-    let _kestrel = shared.asks.lending_as("kestrel", vec![an_answer()]);
-    assert_eq!(all_handed_on(&shared, lend.clone()).await, an_answer());
+    let _kestrel = shared.asks.lending_as("kestrel", vec![an_answer(); 2]);
+    for _ in 0..2 {
+        assert_eq!(all_handed_on(&shared, lend.clone()).await, an_answer());
+    }
     assert_eq!(
         (said(beside), said(back)),
         (1, 1),
-        "and once that they go back"
+        "and once that they go back, for two lends"
     );
 
-    // Its lender's link goes once its one answer is said.
-    while shared.asks.there("kestrel").is_some() {
-        tokio::task::yield_now().await;
-    }
+    // Its lender's link goes once its last answer is said.
+    unreached(&shared, "kestrel").await;
     assert_eq!(all_handed_on(&shared, lend).await, an_answer());
     assert_eq!(
         (said(beside), said(back)),
@@ -189,40 +205,64 @@ async fn the_journal_says_once_a_change_that_lends_go_beside_and_come_back() {
     );
 }
 
-// KP0L6A's ruling on the lending half's F25 (82d08d12): a room its own
-// lender refused as cut off asks no room beside it, or a neighbour's
-// hand would lend past the cut; that refusal stands and is said, until
-// the lender itself answers a lend otherwise. Its lender here is wren,
+// A room beside whose link ends partway through its answer is said so
+// by its own name, whether one piece of it came or more: once the
+// lender was blamed for the second.
+#[tokio::test(start_paused = true)]
+async fn a_room_beside_whose_answer_ends_partway_is_named_as_the_one_that_ended_it() {
+    let (lend, _) = asked_and_refused_as_stopping();
+    let partway = refusing(503, "the link to tern ended partway through its answer");
+    for pieces in 1..=2 {
+        let shared = borrowing_from("osprey");
+        let begun: Vec<Lent> = an_answer().into_iter().take(pieces).collect();
+        let _tern = shared.asks.lending_as("tern", vec![begun.clone()]);
+
+        let heard = all_handed_on(&shared, lend.clone()).await;
+
+        let mut ended = begun;
+        ended.push(partway.clone());
+        assert_eq!(heard, ended, "what tern said, then that its link ended");
+    }
+}
+
+/// What pi hears of `lend` once wren, the machine skiff borrows from,
+/// has said `last` of one, which pi heard whole, and its link has gone.
+async fn heard_once_wren_said(shared: &Shared<Memory>, lend: &Lend, last: Vec<Lent>) -> Vec<Lent> {
+    let _wren = shared.asks.lending_as("wren", vec![last.clone()]);
+    let heard = all_handed_on(shared, lend.clone()).await;
+    assert_eq!(heard, last, "its lender's word is pi's");
+    unreached(shared, "wren").await;
+    all_handed_on(shared, lend.clone()).await
+}
+
+/// How skiff says again a refusal of wren's that stands, in the words
+/// `kept`.
+fn stands(status: u16, kept: &str) -> Lent {
+    let why = format!(
+        "no link reaches wren now, and its last word to this machine refused its lends, which \
+         stands until it lends again, so no room beside this one is asked: {kept}"
+    );
+    refusing(status, &why)
+}
+
+// KP0L6A's rulings on the lending half's F25 (82d08d12) and on this
+// half (4c3965c0): a room its own lender refused whatever it asks, as
+// cut off, lent nothing or past its day, asks no room beside it, or a
+// neighbour's hand would lend past the cut or the cap; that refusal
+// stands and is said, until the lender lends. Its lender here is wren,
 // which no other test borrows from, as what it last said is kept by
 // the lender's name.
 #[tokio::test(start_paused = true)]
 async fn a_room_its_lender_cut_off_asks_no_room_beside_it_while_no_link_reaches_that_lender() {
     let (lend, _) = asked_and_refused_as_stopping();
     let shared = borrowing_from("wren");
-    let cut = refusing(403, "skiff is cut off from this machine's lend");
-    let _wren = shared.asks.lending_as("wren", vec![vec![cut.clone()]]);
-    let tern = shared.asks.lending_as("tern", vec![an_answer(); 2]);
-    let gone = || async {
-        while shared.asks.there("wren").is_some() {
-            tokio::task::yield_now().await;
-        }
-    };
-
-    assert_eq!(
-        all_handed_on(&shared, lend.clone()).await,
-        [cut],
-        "its lender's refusal is said"
-    );
-    gone().await;
+    let tern = shared.asks.lending_as("tern", vec![an_answer()]);
     let began = tokio::time::Instant::now();
+
+    let cut = "skiff is cut off from this machine's lend";
     assert_eq!(
-        all_handed_on(&shared, lend.clone()).await,
-        [refusing(
-            403,
-            "no link reaches wren now, and it last refused this machine's lend as cut off, \
-             which stands, so no room beside this one is asked: skiff is cut off from this \
-             machine's lend"
-        )],
+        heard_once_wren_said(&shared, &lend, vec![refusing(403, cut)]).await,
+        [stands(403, cut)],
         "with its lender's link gone, the cut stands and is said"
     );
     assert_eq!(
@@ -231,30 +271,61 @@ async fn a_room_its_lender_cut_off_asks_no_room_beside_it_while_no_link_reaches_
         "tern is asked nothing, and nothing is waited for"
     );
 
-    // Only its lender lets the cut go, by answering a lend otherwise.
-    let enough = refusing(429, "skiff has had its day");
-    let _wren = shared.asks.lending_as("wren", vec![vec![enough.clone()]]);
+    // Its day's cap stands the same, in the cut's place.
+    let capped = "skiff has made its 4 requests today";
     assert_eq!(
-        all_handed_on(&shared, lend.clone()).await,
-        [enough],
-        "its lender answers it again, as one not cut off"
+        heard_once_wren_said(&shared, &lend, vec![refusing(429, capped)]).await,
+        [stands(429, capped)],
+        "a room past its day borrows of no room beside it"
     );
-    gone().await;
+
+    // A refusal of one request's shape, or a failure, judges nothing
+    // of skiff: it neither keeps anything nor lets what is kept go.
+    for (status, why) in [
+        (403, "a lend may not ask DELETE"),
+        (502, "the model's maker answered nothing"),
+    ] {
+        assert_eq!(
+            heard_once_wren_said(&shared, &lend, vec![refusing(status, why)]).await,
+            [stands(429, capped)],
+            "what stood stands on after {status}: {why}"
+        );
+    }
+    assert_eq!(asked(&tern), 0, "tern is asked nothing all the while");
+
+    // Only its lender lets it go, by lending.
     assert_eq!(
-        all_handed_on(&shared, lend.clone()).await,
+        heard_once_wren_said(&shared, &lend, an_answer()).await,
         an_answer(),
         "so with that link gone a room beside it lends"
     );
-
-    // A 403 of another kind is no cut, and keeps nothing.
-    let barred = refusing(403, "skiff may ask no forge of this machine's lend");
-    let _wren = shared.asks.lending_as("wren", vec![vec![barred.clone()]]);
-    assert_eq!(all_handed_on(&shared, lend.clone()).await, [barred]);
-    gone().await;
+    let said = |words: &str| {
+        let lines = crate::lines::said();
+        lines.iter().filter(|line| line.contains(words)).count()
+    };
     assert_eq!(
-        all_handed_on(&shared, lend).await,
-        an_answer(),
-        "a room beside it lends after a refusal that is no cut"
+        (
+            said("refused this machine's lends (403: skiff is cut off"),
+            said("refused this machine's lends (429: skiff has made"),
+            said("wren, the machine this one borrows from, lends to this machine again"),
+        ),
+        (1, 1, 1),
+        "the journal says each change once"
     );
-    assert_eq!(asked(&tern), 2, "asked once each time");
+
+    // One no lend names is refused the same, and a request's own 403
+    // alone keeps nothing.
+    let barred = vec![refusing(403, "a lend may not ask DELETE")];
+    let _tern = shared.asks.lending_as("tern", vec![an_answer()]);
+    assert_eq!(
+        heard_once_wren_said(&shared, &lend, barred).await,
+        an_answer(),
+        "a room beside it lends after a refusal that judges nothing of skiff"
+    );
+    let unnamed = "this machine lends nothing to skiff";
+    assert_eq!(
+        heard_once_wren_said(&shared, &lend, vec![refusing(403, unnamed)]).await,
+        [stands(403, unnamed)],
+        "a room its lender lends nothing borrows of no room beside it"
+    );
 }
