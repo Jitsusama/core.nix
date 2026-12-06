@@ -248,6 +248,22 @@ fn says_in_a_tick(told: &mpsc::Receiver<String>) -> Vec<String> {
     said
 }
 
+/// The first line `wanted` takes of what the daemon says within five
+/// seconds, whichever tick says it, with that tick read to its end.
+fn says_in_some_tick(
+    told: &mpsc::Receiver<String>,
+    wanted: impl Fn(&String) -> bool,
+) -> Option<String> {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < deadline {
+        let tick = says_in_a_tick(told);
+        if let Some(line) = tick.into_iter().find(&wanted) {
+            return Some(line);
+        }
+    }
+    None
+}
+
 #[test]
 fn a_folder_it_reads_made_again_that_it_cant_watch_is_said_once() {
     let dir = tempfile::tempdir().unwrap();
@@ -255,6 +271,9 @@ fn a_folder_it_reads_made_again_that_it_cant_watch_is_said_once() {
     refusal(&told).expect("the daemon said nothing of the file beside");
     let signins = dir.path().join("signins");
     fs::remove_dir(&signins).unwrap();
+    // The removal's tick is read before quiet is judged, so a daemon
+    // slow to it isn't taken for one that has ticked and gone quiet.
+    refusal(&told).expect("its sign-ins going woke no tick");
     assert!(falls_quiet(&mut running, &told), "it never fell quiet");
     // Made closed to reading, which a watch needs, under a name that
     // wakes nothing, then given the name the daemon reads it by.
@@ -264,14 +283,15 @@ fn a_folder_it_reads_made_again_that_it_cant_watch_is_said_once() {
     fs::set_permissions(&closed, fs::Permissions::from_mode(0o300)).unwrap();
     fs::rename(&closed, &signins).unwrap();
     let unwatched = |line: &String| line.contains("can't be watched");
-    let said = says_in_a_tick(&told).into_iter().find(unwatched);
+    let said = says_in_some_tick(&told, unwatched);
     let said = said.expect("the folder it can't watch was never said");
     assert!(said.starts_with("<4>"), "not said as a warning: {said}");
     assert!(said.contains("signins"), "the folder isn't named: {said}");
     // Another tick asks again, is refused again, and says nothing more.
     fs::write(dir.path().join("waiting/stir"), "").unwrap();
     let again = says_in_a_tick(&told);
-    assert!(!again.is_empty(), "a file among its to-dos woke no tick");
+    let whole = |line: &String| line.contains("couldn't be written");
+    assert!(again.last().is_some_and(whole), "no whole tick: {again:?}");
     assert!(!again.iter().any(unwatched), "said again: {again:?}");
 }
 
