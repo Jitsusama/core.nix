@@ -5,7 +5,18 @@
 use super::told::HEARD_FOR;
 use super::*;
 
+mod since;
+
 const NOW: i64 = 100_000;
+
+/// What `Quiet::from` is given of one neither parked nor running
+/// background work of its own.
+const AT_REST: (bool, BTreeSet<String>) = (false, BTreeSet::new());
+
+/// Background work of a session's own, by each job's name.
+fn jobs(named: &[&str]) -> BTreeSet<String> {
+    named.iter().map(|job| (*job).to_owned()).collect()
+}
 
 /// One naming no step it can be woken to, as one waiting on an answer
 /// or holding no quest is.
@@ -24,7 +35,7 @@ fn quiet(idle: i64) -> Quiet {
         unstarted: false,
         next: None,
         stepless: false,
-        working: false,
+        jobs: BTreeSet::new(),
         alone: false,
         spared: false,
         handed: None,
@@ -46,7 +57,7 @@ fn seynt2() -> Quiet {
         started: Some(1_795_057_800),
         unstarted: true,
         stepless: true,
-        working: true,
+        jobs: jobs(&["j1", "j2"]),
         ..quiet(0)
     }
 }
@@ -126,7 +137,7 @@ fn a_session_naming_no_step_on_its_quest_is_woken_to_it() {
 fn background_work_holds_back_a_wake_an_hour_at_most() {
     let mut told = Told::default();
     let s = Quiet {
-        working: true,
+        jobs: jobs(&["j1"]),
         ..with_next(WORKS_AT_MOST - 60)
     };
     assert_eq!(
@@ -833,10 +844,15 @@ fn an_orchestrator_hears_once_of_a_step_that_turns_dont_move() {
         tells.len() == 1 && !tells[0].wakes && tells[0].text.contains("has taken no turn since"),
         "a new step left unanswered wasn't heard of: {tells:?}"
     );
+    // A presence unread at one tick may be one being written: only the
+    // second tick running that reads none forgets what was heard.
     watch(&[], &mut told, asked + WAKE_AFTER);
-    assert!(
-        told.heard.is_empty(),
-        "what was heard of a session no longer seen is kept: {:?}",
+    let flickered = told.heard.len();
+    watch(&[], &mut told, asked + WAKE_AFTER + 300);
+    assert_eq!(
+        (flickered, told.heard.len()),
+        (1, 0),
+        "what was heard was forgotten at one tick's unread presence, or kept past two: {:?}",
         told.heard
     );
 }
@@ -961,29 +977,6 @@ fn what_was_heard_stands_only_for_the_one_that_heard_and_a_day() {
         early.is_empty() && tells.len() == 1 && tells[0].to == "WCJQSG",
         "what was heard didn't stand a day, or stood longer: {early:?} {tells:?}"
     );
-    // A record kept before any of this was heard reads whole.
-    let kept: Told = serde_json::from_str(r#"{"spells":{"s-1":1},"woken":{},"turns":{}}"#)
-        .expect("an older record");
-    assert_eq!(
-        (kept.spells.get("s-1"), kept.heard.len()),
-        (Some(&1), 0),
-        "a record with nothing heard in it lost what it held"
-    );
-    // One heard ahead of this clock, as a clock set back leaves it,
-    // would otherwise stand for as long as it is ahead.
-    let ahead = format!(
-        r#"{{"heard":{{"s-1":{{"step":"Merge #12 once its gate passes","by":"VP50PC",
-        "at":{},"quest":"QEST-1"}}}}}}"#,
-        NOW + WAKE_AFTER + 1
-    );
-    let mut kept: Told = serde_json::from_str(&ahead).expect("a record heard ahead");
-    due(&[stepped_from(first)], &mut kept, NOW, clock);
-    let tells = due(&[stepped_from(first)], &mut kept, NOW + WAKE_AFTER, clock);
-    assert_eq!(
-        told_to_orchestrator(&tells).len(),
-        1,
-        "what was heard ahead of the clock stood: {tells:?}"
-    );
 }
 
 /// What a tick sees of a session since it was heard of: when the tick
@@ -1075,7 +1068,7 @@ fn work_since_it_was_heard_of_makes_the_next_idleness_news() {
         since: Some(turned),
         listening: !busy,
         busy,
-        working,
+        jobs: if working { jobs(&["j1"]) } else { jobs(&[]) },
         ..quiet(0)
     };
     let first = NOW - IDLE_FOR;
@@ -1198,17 +1191,39 @@ fn a_spared_session_is_heard_of_once_while_it_stays_spared() {
         tells.is_empty(),
         "one still spared was told of again a spell on: {tells:?}"
     );
-    // Spared no longer, as when it attaches again, and then spared anew.
-    let attached = Quiet {
+    // Unspared for one tick, as a helper is while its quest's holder is
+    // between two steps, and for another with a spared one between, it
+    // is the same spared session a spell on.
+    let attached = |at: i64| Quiet {
         spared: false,
-        ..spared(again)
+        ..spared(at)
     };
-    watch(&[attached], &mut told, again + IDLE_FOR + 300);
-    let later = again + IDLE_FOR + 600;
+    watch(&[attached(again)], &mut told, again + IDLE_FOR + 300);
+    watch(&[spared(again)], &mut told, again + IDLE_FOR + 600);
+    watch(&[attached(again)], &mut told, again + IDLE_FOR + 900);
+    let back = again + IDLE_FOR + 1200;
+    let tells = due(&[spared(back)], &mut told, back + IDLE_FOR, clock);
+    assert!(
+        tells.is_empty(),
+        "one tick unspared made the same spared session news: {tells:?}"
+    );
+    // Spared no longer at two ticks running, as when it attaches again,
+    // and then spared anew.
+    for tick in [300, 600] {
+        watch(&[attached(back)], &mut told, back + IDLE_FOR + tick);
+    }
+    let later = back + IDLE_FOR + 900;
     let tells = due(&[spared(later)], &mut told, later + IDLE_FOR, clock);
     assert!(
         tells.len() == 1 && !tells[0].wakes,
         "one spared anew wasn't told of: {tells:?}"
+    );
+    assert!(
+        told.notes.iter().any(|note| note
+            == "cadence: what VP50PC heard of session s-1 sitting idle is forgotten: two \
+                ticks running found it spared no longer."),
+        "the journal isn't told why what was heard was forgotten: {:?}",
+        told.notes
     );
 }
 
@@ -1415,11 +1430,11 @@ fn a_presence_counts_from_its_last_turn_across_a_restart() {
     // 1_000_000 s is 1970-01-12T13:46:40Z.
     let turned_later = presence(Some("1970-01-12T13:46:40Z"), 900_000_000);
     let seven = |p: &Presence| p.owner.as_ref().and_then(|o| o.pid) == Some(7);
-    let q = Quiet::from(&turned_later, None, Some("b"), (false, false), seven).expect("one");
+    let q = Quiet::from(&turned_later, None, Some("b"), AT_REST, seven).expect("one");
     assert_eq!(q.since, Some(1_000_060), "from its last turn's end");
     let mut in_a_run = turned_later.clone();
     in_a_run.state = "busy".into();
-    let ran = Quiet::from(&in_a_run, None, Some("b"), (false, false), seven).expect("one");
+    let ran = Quiet::from(&in_a_run, None, Some("b"), AT_REST, seven).expect("one");
     assert_eq!(
         (q.busy, ran.busy, ran.listening),
         (false, true, false),
@@ -1439,7 +1454,7 @@ fn a_presence_counts_from_its_last_turn_across_a_restart() {
         &started_later,
         Some(1_100_005),
         Some("b"),
-        (false, true),
+        (false, jobs(&["j1"])),
         |_| true,
     )
     .expect("one");
@@ -1447,7 +1462,7 @@ fn a_presence_counts_from_its_last_turn_across_a_restart() {
     assert_eq!(q.started, Some(1_100_000), "its start is kept to say");
     assert!(q.unstarted, "no turn since its start");
     assert!(
-        q.working,
+        q.working(),
         "its background work is kept, to hold back a wake"
     );
     assert_eq!(
@@ -1457,11 +1472,10 @@ fn a_presence_counts_from_its_last_turn_across_a_restart() {
     );
     assert!(!q.stepless, "it names a step");
 
-    let other_boot =
-        Quiet::from(&started_later, None, Some("c"), (false, false), |_| true).expect("one");
+    let other_boot = Quiet::from(&started_later, None, Some("c"), AT_REST, |_| true).expect("one");
     assert!(!other_boot.running, "another boot's pi doesn't run");
     let parked =
-        Quiet::from(&started_later, None, Some("b"), (true, false), |_| true).expect("one");
+        Quiet::from(&started_later, None, Some("b"), (true, jobs(&[])), |_| true).expect("one");
     assert!(!parked.listening, "a parked one isn't listening");
 }
 
@@ -1469,15 +1483,15 @@ fn a_presence_counts_from_its_last_turn_across_a_restart() {
 fn a_step_waiting_on_joel_or_on_an_answer_is_none_to_wake_to() {
     let mut joel = presence(Some("1970-01-12T13:46:40Z"), 900_000_000);
     joel.doing = serde_json::json!({"next": "Drill with Joel at his work MacBook"});
-    let q = Quiet::from(&joel, None, Some("b"), (false, false), |_| true).expect("one");
+    let q = Quiet::from(&joel, None, Some("b"), AT_REST, |_| true).expect("one");
     assert_eq!(q.next, None, "a step only Joel can move");
     let mut asked = presence(Some("1970-01-12T13:46:40Z"), 900_000_000);
     asked.wanting = serde_json::json!({"id": "2f95756a"});
-    let q = Quiet::from(&asked, None, Some("b"), (false, false), |_| true).expect("one");
+    let q = Quiet::from(&asked, None, Some("b"), AT_REST, |_| true).expect("one");
     assert_eq!(q.next, None, "a step waiting on the answer it asked for");
     asked.doing = serde_json::Value::Null;
     asked.quest = Some("QEST-1".into());
-    let q = Quiet::from(&asked, None, Some("b"), (false, false), |_| true).expect("one");
+    let q = Quiet::from(&asked, None, Some("b"), AT_REST, |_| true).expect("one");
     assert!(
         !q.stepless,
         "one waiting on an answer isn't woken to its quest"
@@ -1489,20 +1503,20 @@ fn one_naming_no_step_is_stepless_only_on_a_quest() {
     let mut none = presence(Some("1970-01-12T13:46:40Z"), 900_000_000);
     none.doing = serde_json::Value::Null;
     none.quest = Some("QEST-1".into());
-    let q = Quiet::from(&none, None, Some("b"), (false, false), |_| true).expect("one");
+    let q = Quiet::from(&none, None, Some("b"), AT_REST, |_| true).expect("one");
     assert!(
         q.stepless && q.next.is_none(),
         "on a quest, naming no step: {q:?}"
     );
     for quest in [None, Some(String::new())] {
         none.quest = quest;
-        let q = Quiet::from(&none, None, Some("b"), (false, false), |_| true).expect("one");
+        let q = Quiet::from(&none, None, Some("b"), AT_REST, |_| true).expect("one");
         assert!(!q.stepless, "with no quest there's nothing to wake it to");
     }
     let mut joel = presence(Some("1970-01-12T13:46:40Z"), 900_000_000);
     joel.quest = Some("QEST-1".into());
     joel.doing = serde_json::json!({"next": "Drill with Joel at his work MacBook"});
-    let q = Quiet::from(&joel, None, Some("b"), (false, false), |_| true).expect("one");
+    let q = Quiet::from(&joel, None, Some("b"), AT_REST, |_| true).expect("one");
     assert!(!q.stepless, "a step only Joel can move isn't no step");
 }
 
@@ -1510,10 +1524,10 @@ fn one_naming_no_step_is_stepless_only_on_a_quest() {
 fn a_presence_whose_day_began_again_counts_from_its_log() {
     // Past midnight a presence's usage holds no last turn.
     let p = presence(None, 1_000_000_000);
-    let q = Quiet::from(&p, Some(1_005_100), Some("b"), (false, false), |_| true).expect("one");
+    let q = Quiet::from(&p, Some(1_005_100), Some("b"), AT_REST, |_| true).expect("one");
     assert_eq!(q.since, Some(1_005_100), "from its log");
     assert!(!q.unstarted, "it took turns after its start");
-    let q = Quiet::from(&p, None, Some("b"), (false, false), |_| true).expect("one");
+    let q = Quiet::from(&p, None, Some("b"), AT_REST, |_| true).expect("one");
     assert_eq!(q.since, Some(1_000_000), "from its start, with no log");
     assert!(q.unstarted, "no turn since its start");
 }

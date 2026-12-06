@@ -2,9 +2,9 @@
 //! spells told, the steps woken to, and what each orchestrator last
 //! heard of a session, with how long that stands and what ends it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use super::Quiet;
 
@@ -82,41 +82,130 @@ pub struct Heard {
     /// none once a tick sees it at rest (see `sees`).
     #[serde(default)]
     pub moved: Option<(i64, i64)>,
+    /// The background work of its own that ran as it was heard of, job
+    /// by job (see `Quiet::jobs`): a loop sleeping until an alarm is no
+    /// work done since, so only a job that isn't one of these counts.
+    /// Kept as it was heard, whatever a later tick reads: a job begun
+    /// beside the loop, or in its place between two ticks, is work,
+    /// and the loop read again after a tick that missed it is not.
+    #[serde(default)]
+    pub standing: BTreeSet<String>,
+    /// Whether the tick before found its presence unread, or it spared
+    /// no longer: either may be one tick's flicker, so only a second
+    /// tick running forgets it.
+    #[serde(default)]
+    pub blinked: bool,
+    /// The spell a line was last withheld in for it, so the journal
+    /// says so once a spell.
+    #[serde(default)]
+    pub withheld: Option<i64>,
+}
+
+/// What counting a line heard did to what its orchestrator had heard
+/// before, so a line that couldn't be sent puts that back as it was.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Wrote {
+    /// Nothing: the line is one said at each spell, or a wake.
+    Nothing,
+    /// A record where none stood.
+    First,
+    /// A record over this one.
+    Over(Heard),
 }
 
 impl Heard {
-    /// Notes what the tick at `now` sees of `s`: under way, in a run or
-    /// with background work of its own, which lengthens the stretch the
+    /// Notes what the tick at `now` sees of its session, whose presences
+    /// read are `copies`, and says why it stands no longer, if it
+    /// doesn't. A session read twice, as one a host left a presence of
+    /// beside the one running, is judged by its running presences
+    /// alone, so the one left behind neither keeps this standing nor
+    /// ends a stretch of work. A presence unread, or one spared no
+    /// longer, is forgotten only at the second tick running that finds
+    /// it so: a quest's holder between two steps unspares its helpers
+    /// for a tick, and a presence being written reads as none.
+    pub(super) fn watched(&mut self, copies: &[&Quiet], now: i64) -> Option<&'static str> {
+        let running: Vec<&Quiet> = copies.iter().copied().filter(|s| s.running).collect();
+        let live: &[&Quiet] = if running.is_empty() { copies } else { &running };
+        self.sees(live, now);
+        let lapses: Vec<(bool, &str)> = if live.is_empty() {
+            vec![(true, "its presence was read at neither of two ticks")]
+        } else {
+            live.iter().filter_map(|s| self.lapse(s)).collect()
+        };
+        let lapse = lapses
+            .iter()
+            .find(|(flickers, _)| !flickers)
+            .or_else(|| lapses.first());
+        match lapse {
+            None => {
+                self.blinked = false;
+                None
+            }
+            Some((true, _)) if !std::mem::replace(&mut self.blinked, true) => None,
+            Some((_, why)) => Some(*why),
+        }
+    }
+
+    /// Notes what the tick at `now` sees of its session's presences
+    /// `live`: under way, in a run or with background work of its own
+    /// begun since it was heard of, which lengthens the stretch the
     /// tick before saw it in or begins one; or at rest, which ends it.
     /// So only work a tick finds still under way a tick later counts: a
     /// run that answers and ends between two ticks, however many of them
     /// a day brings, never does. A presence's last turn isn't asked: it
     /// is one model call, seconds long, of however many a run made since
     /// the tick before, and a job is no turn at all. A tick whose clock
-    /// reads before the last one's begins a stretch of its own.
-    pub(super) fn sees(&mut self, s: &Quiet, now: i64) {
-        let under_way = s.running && (s.busy || s.working);
+    /// reads before the last one's begins a stretch of its own, and one
+    /// that reads no presence leaves what the last saw.
+    fn sees(&mut self, live: &[&Quiet], now: i64) {
+        if live.is_empty() {
+            return;
+        }
+        let begun = |s: &Quiet| s.jobs.iter().any(|job| !self.standing.contains(job));
+        let under_way = live.iter().any(|s| s.running && (s.busy || begun(s)));
         self.moved = under_way.then(|| match self.moved {
             Some((from, till)) if (0..=ONE_STRETCH).contains(&(now - till)) => (from, now),
             _ => (now, now),
         });
     }
 
-    /// Whether it still stands for `s` as it is seen now: on the quest
-    /// it was heard of on, seen under way since for no longer than an
+    /// Why it stands no longer for `s` as it is seen now, and whether
+    /// that may be one tick's flicker: none while `s` is on the quest it
+    /// was heard of on, seen under way since for no longer than an
     /// answer takes, and spared still, or naming no other step than the
     /// one heard of. One that waits on an answer names none, and keeps
     /// what was heard of it.
-    pub(super) fn stands(&self, s: &Quiet) -> bool {
-        let same = match &self.step {
-            None => s.spared,
-            Some(step) => s.named().is_none_or(|named| named == step),
-        };
-        let answered = self
+    fn lapse(&self, s: &Quiet) -> Option<(bool, &'static str)> {
+        let worked = self
             .moved
-            .is_none_or(|(from, till)| till - from < ANSWERS_WITHIN);
-        same && self.quest == s.quest && answered
+            .is_some_and(|(from, till)| till - from >= ANSWERS_WITHIN);
+        if self.quest != s.quest {
+            return Some((false, "it is on another quest"));
+        }
+        if worked {
+            return Some((false, "two ticks running found it under way"));
+        }
+        match &self.step {
+            None if !s.spared => Some((true, "two ticks running found it spared no longer")),
+            Some(step) if s.named().is_some_and(|named| named != step) => {
+                Some((false, "it names another step"))
+            }
+            _ => None,
+        }
     }
+}
+
+/// Reads what each orchestrator heard, leaving out an entry of another
+/// shape than this one reads, as a later cadence's is once it is
+/// rolled back, and all of it where it is no list by session: the
+/// spells, wakes and turns beside it are still read, where one such
+/// entry once emptied them all.
+fn heard<'de, D: Deserializer<'de>>(from: D) -> Result<BTreeMap<String, Heard>, D::Error> {
+    let read = serde_json::Value::deserialize(from)?;
+    let entries = read.as_object().into_iter().flatten();
+    Ok(entries
+        .filter_map(|(session, heard)| Some((session.clone(), Heard::deserialize(heard).ok()?)))
+        .collect())
 }
 
 /// The spells already told and steps already woken to, by session, so
@@ -139,8 +228,12 @@ pub struct Told {
     /// of once, not at each spell those turns begin. Forgotten once the
     /// session is seen naming another step, on another quest, spared no
     /// longer or having worked (`watch`), and standing a day at most.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "heard")]
     pub heard: BTreeMap<String, Heard>,
+    /// What this tick did that no line says, for the journal: each
+    /// record forgotten with why, and each line withheld, once a spell.
+    #[serde(skip)]
+    pub notes: Vec<String>,
 }
 
 impl Told {
@@ -152,22 +245,57 @@ impl Told {
         (step.is_some() || s.spared)
             && self.heard.get(&s.session).is_some_and(|heard| {
                 heard.step.as_deref() == step
+                    && heard.quest == s.quest
                     && heard.by.eq_ignore_ascii_case(by)
                     && (0..HEARD_FOR).contains(&(now - heard.at))
             })
     }
 
-    /// Counts `by` as having heard it at `now` (see `has_heard`).
-    pub(super) fn hears(&mut self, s: &Quiet, step: Option<&str>, by: &str, now: i64) {
-        if step.is_some() || s.spared {
-            let heard = Heard {
-                step: step.map(str::to_owned),
-                by: by.to_owned(),
-                at: now,
-                quest: s.quest.clone(),
-                moved: None,
-            };
-            self.heard.insert(s.session.clone(), heard);
+    /// Counts `by` as having heard it at `now` (see `has_heard`), and
+    /// says what that did to what was heard before. One naming no step
+    /// and not spared writes nothing, so what was heard of the step it
+    /// named before it waited on an answer still stands.
+    pub(super) fn hears(&mut self, s: &Quiet, step: Option<&str>, by: &str, now: i64) -> Wrote {
+        if step.is_none() && !s.spared {
+            return Wrote::Nothing;
+        }
+        let heard = Heard {
+            step: step.map(str::to_owned),
+            by: by.to_owned(),
+            at: now,
+            quest: s.quest.clone(),
+            moved: None,
+            standing: s.jobs.clone(),
+            blinked: false,
+            withheld: None,
+        };
+        self.heard
+            .insert(s.session.clone(), heard)
+            .map_or(Wrote::First, Wrote::Over)
+    }
+
+    /// Notes for the journal, once a spell, that `by` isn't told again
+    /// of `s`, idle since `since`, with `clock` writing a moment: a line
+    /// withheld is otherwise nowhere to be read.
+    pub(super) fn withholds(
+        &mut self,
+        s: &Quiet,
+        since: i64,
+        by: &str,
+        clock: &impl Fn(i64) -> String,
+    ) {
+        let Some(heard) = self.heard.get_mut(&s.session) else {
+            return;
+        };
+        if heard.withheld.replace(since) != Some(since) {
+            self.notes.push(format!(
+                "cadence: {by} isn't told again that {} sits idle, since {}: it heard so at \
+                 {}, and hears again once two ticks running find it under way, or a day \
+                 after it heard.",
+                s.address,
+                clock(since),
+                clock(heard.at),
+            ));
         }
     }
 
