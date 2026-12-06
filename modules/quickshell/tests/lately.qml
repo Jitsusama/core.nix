@@ -86,9 +86,15 @@ QtObject {
         check(failures, "a source's notices are said as that source's",
             Lately.heldSaid({ slack: [first], desktop: [] })
                 === Lately.heldSaid({ slack: [], desktop: [first] }), false);
-        // Every source is read from one pass, whatever is passed in.
+        // Every source is read from one pass, whatever is passed in, each
+        // source's own in the order they came.
         check(failures, "what's no notice is held by no source",
             Lately.held([null, "a notice", 7, first]).desktop.map(one => one.id), [7]);
+        const mixed = Lately.held([notice("A", { id: 1 }), notice("B", { id: 2, app: "Slack" }),
+            notice("C", { id: 3 }), notice("D", { id: 4, entry: "slack" })]);
+        check(failures, "each source's notices are held in the order they came",
+            [mixed.desktop.map(one => one.id), mixed.slack.map(one => one.id)],
+            [[1, 3], [2, 4]]);
 
         const opened = 5000;
         const readSince = notice("Read just now", { read: true, readAt: 6000 });

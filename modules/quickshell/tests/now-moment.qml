@@ -1708,15 +1708,45 @@ ShellRoot {
         Notices.history = [{ id: 41, at: Date.now() - 1000, app: "Firefox",
             summary: "Held while it's seen", read: false }];
         const rowsHeld = now.all;
-        Notices.history = [Object.assign({}, Notices.history[0], { missed: true })];
+        Notices.history = [Object.assign({}, Notices.history[0], { summary: "Said anew" })];
         expect("a notice changed in what no row of Now's says makes none of them again",
-            now.all === rowsHeld && now.noticesOf("desktop")[0]?.missed === true,
+            now.all === rowsHeld && now.noticesOf("desktop")[0]?.summary === "Said anew",
             JSON.stringify([now.all === rowsHeld, now.noticesOf("desktop")]));
         Notices.history = Notices.history.concat([{ id: 42, at: Date.now(), app: "Firefox",
             summary: "Come since", read: false }]);
         expect("and one come makes them again", now.all !== rowsHeld
             && now.noticesOf("desktop").length === 2,
             JSON.stringify([now.all === rowsHeld, now.noticesOf("desktop")]));
+        // That holds only while a row reads no more of a held notice than
+        // heldSaid says of it: its id, when it came and who sent it. Each
+        // field of one says here when it's read. It comes while the rows
+        // aren't wanted, so all that reads the history itself has run
+        // before they're made, and the rows made once wanted again, their
+        // Desktop row stepped into and its drawer drawn, read those three
+        // and no other. A row that comes to read another fails here until
+        // heldSaid says that field too.
+        const fieldsRead = [];
+        const fields = { id: 43, at: Date.now(), app: "Firefox", entry: "", summary: "Told",
+            body: "", urgency: "normal", read: false, missed: false, held: false };
+        const telling = {};
+        for (const field of Object.keys(fields)) {
+            Object.defineProperty(telling, field, { enumerable: true, get: () => {
+                    fieldsRead.push(field);
+                    return fields[field];
+                } });
+        }
+        theLauncher.wanting = false;
+        Notices.history = [telling];
+        fieldsRead.length = 0;
+        theLauncher.wanting = true;
+        const desktopHeld = now.all.find(row => row.key === "on:waiting:desktop");
+        desktopHeld?.verbs();
+        desktopHeld?.drawer();
+        const readOf = [...new Set(fieldsRead)].sort();
+        expect("Now's rows read of a held notice only what heldSaid says of one",
+            desktopHeld !== undefined && readOf.includes("id")
+            && readOf.every(field => ["app", "at", "id"].includes(field)),
+            JSON.stringify([desktopHeld?.key, readOf]));
         Notices.history = historyBeforeRead;
         // The margin's Notices piece says the same while as many wait
         // from the same senders, and its drawer is the one it had: the
@@ -2135,6 +2165,7 @@ ShellRoot {
                 && hold("For You's ", [workAt.urgency])
                 && hold("Now's critical held ", [workAt.urgency])
                 && hold("Now's held ", [workAt.app])
+                && spansOf("Now's rows ").some(span => workedIn(span, workAt.app))
                 && hold("Now's banding ", [workAt.banded])
                 && hold("Now's saying ", [workAt.moved]),
             JSON.stringify([unheard, readerSpans, workAt]));

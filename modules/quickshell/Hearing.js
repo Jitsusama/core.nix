@@ -178,12 +178,15 @@ function read(what, from) {
 
 // What `work` gives, its running noted as `what` of the line told
 // (`reading`, `read`): a binding on what a line kept wraps what it works
-// out in this, so a stall that held it names it.
+// out in this, so a stall that held it names it. Work that throws is
+// noted as far as it ran, as `telling` leaves none telling.
 function reader(what, work) {
     const from = reading();
-    const got = work();
-    read(() => what, from);
-    return got;
+    try {
+        return work();
+    } finally {
+        read(() => what, from);
+    }
 }
 
 // How many lines the shell read from each daemon, over every connection

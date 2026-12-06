@@ -16,5 +16,6 @@
   part unless the launcher listens and a handler tells, which says how many asked either way,
   and
   a connection the shell lets go with an ask in flight is said let go, as information rather than
-  a warning
+  a warning; and a binding's work wrapped as a reader gives what it gave, counts as one asked,
+  and is noted with the work inside its span only where an opening listens, one that throws too
 ''
