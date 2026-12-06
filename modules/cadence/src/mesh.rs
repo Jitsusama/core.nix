@@ -21,6 +21,22 @@ pub struct Mesh {
     pub root: PathBuf,
 }
 
+/// What one listing of the presence folder read, and what it couldn't.
+#[derive(Debug, Default)]
+pub struct Listed {
+    /// Every presence read, living or left behind.
+    pub presences: Vec<Presence>,
+    /// Each file there that couldn't be read as a presence, by its
+    /// stem: the harness names a presence's file for its session, so
+    /// this is the session whose presence is there and unread.
+    pub torn: BTreeSet<String>,
+    /// Why the folder couldn't be listed, or listed whole, where it
+    /// couldn't: what was read is then no word on who is absent. A
+    /// folder that isn't there is one such, since a state folder moved
+    /// or not yet mounted reads the same.
+    pub unlisted: Option<String>,
+}
+
 /// What a session says of itself.
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 pub struct Presence {
@@ -349,9 +365,43 @@ impl Mesh {
     /// Every presence, living or left behind.
     #[must_use]
     pub fn all(&self) -> Vec<Presence> {
-        json_files(&self.presences())
-            .filter_map(|path| read_json::<Presence>(&path))
-            .collect()
+        self.listed().presences
+    }
+
+    /// Every presence, with what one listing of their folder couldn't
+    /// read (see `Listed`), for a reader that keeps something of a
+    /// session by whether a presence of it is read.
+    #[must_use]
+    pub fn listed(&self) -> Listed {
+        let mut listed = Listed::default();
+        let entries = match fs::read_dir(self.presences()) {
+            Ok(entries) => entries,
+            Err(err) => {
+                listed.unlisted = Some(err.to_string());
+                return listed;
+            }
+        };
+        for entry in entries {
+            let path = match entry {
+                Ok(entry) => entry.path(),
+                Err(err) => {
+                    listed.unlisted = Some(err.to_string());
+                    continue;
+                }
+            };
+            if path.extension().is_none_or(|e| e != "json") {
+                continue;
+            }
+            match read_json::<Presence>(&path) {
+                Some(presence) => listed.presences.push(presence),
+                None => listed.torn.extend(
+                    path.file_stem()
+                        .and_then(|stem| stem.to_str())
+                        .map(str::to_owned),
+                ),
+            }
+        }
+        listed
     }
 
     /// How many sessions on the mesh are there now, one each however many
@@ -1059,6 +1109,52 @@ mod tests {
         fs::write(folder.join("b.json"), two).unwrap();
         assert_eq!(mesh.presence("WATCHER").unwrap().session, "new");
         assert!(mesh.presence("NOBODY").is_none());
+    }
+
+    #[test]
+    fn a_listing_says_whether_it_listed_and_which_presences_it_couldnt_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let mesh = Mesh {
+            root: dir.path().to_owned(),
+        };
+        let absent = mesh.listed();
+        assert!(
+            absent.unlisted.is_some() && absent.presences.is_empty() && absent.torn.is_empty(),
+            "a presence folder that isn't there read as one listed, holding none: {absent:?}"
+        );
+        fs::create_dir_all(mesh.presences()).unwrap();
+        let empty = mesh.listed();
+        assert!(
+            empty.unlisted.is_none() && empty.presences.is_empty() && empty.torn.is_empty(),
+            "a presence folder holding none read as one that couldn't be listed: {empty:?}"
+        );
+        // One whole, one written by half, one a folder where a file
+        // belongs, and one staged beside them, which is no presence yet.
+        let at = |name: &str| mesh.presences().join(name);
+        fs::write(at("whole.json"), r#"{"session": "whole"}"#).unwrap();
+        fs::write(at("half.json"), r#"{"session": "ha"#).unwrap();
+        fs::write(at("staged.json.new"), "{").unwrap();
+        fs::create_dir(at("barred.json")).unwrap();
+        let listed = mesh.listed();
+        let read: Vec<&str> = listed
+            .presences
+            .iter()
+            .map(|p| p.session.as_str())
+            .collect();
+        assert_eq!(
+            (read, listed.torn, listed.unlisted),
+            (
+                vec!["whole"],
+                BTreeSet::from(["barred".to_owned(), "half".to_owned()]),
+                None
+            ),
+            "a listing didn't name, by its file, each presence there and unread"
+        );
+        assert_eq!(
+            mesh.all().len(),
+            1,
+            "every presence isn't each one the listing read"
+        );
     }
 
     #[test]

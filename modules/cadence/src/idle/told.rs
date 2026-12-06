@@ -73,8 +73,21 @@ pub(super) const ONE_STRETCH: i64 = 13 * 60;
 /// ticks running drop it far sooner, but on a machine awake for one
 /// tick at a time, or one whose ticks run fifteen minutes apart under
 /// load, each unread tick is a first of its own, and a session long
-/// gone was kept for good.
+/// gone was kept for good. The day is a day by the clock, not of
+/// ticks that ran: two looks that both miss a session, a day or more
+/// apart with the machine asleep between, end it.
 pub(super) const MISSED_AT_MOST: i64 = 24 * 3600;
+
+/// What one tick couldn't look at, so it counts no session unread by
+/// it: the presence folder whole, or the presences of some sessions.
+#[derive(Debug, Default)]
+pub struct Blind {
+    /// Why the presence folder couldn't be listed, where it couldn't.
+    pub folder: Option<String>,
+    /// The sessions whose own presence file was there and couldn't be
+    /// read.
+    pub sessions: BTreeSet<String>,
+}
 
 /// Why what is kept of a session no presence is read of is dropped.
 const TWICE_UNREAD: &str = "its presence was read at neither of two ticks";
@@ -95,9 +108,11 @@ const NAMED_AT_MOST: usize = 8;
 /// clock set back, cadence wasn't looking between, and this tick is a
 /// first of its own. A count of runs alone took a tick by hand a
 /// second after the timer's for the second, and two flickers a night
-/// apart for one that lasted.
+/// apart for one that lasted. A moment kept is whatever idle.json
+/// holds, one written by hand among them, so how far apart two are is
+/// counted without overflow, here and in `Told::gone`.
 pub(super) fn found_twice(first: Option<i64>, now: i64) -> (bool, i64) {
-    match first.map(|first| (first, now - first)) {
+    match first.map(|first| (first, now.saturating_sub(first))) {
         Some((_, apart)) if (ANSWERS_WITHIN..=ONE_STRETCH).contains(&apart) => (true, now),
         Some((first, apart)) if (0..ANSWERS_WITHIN).contains(&apart) => (false, first),
         _ => (false, now),
@@ -265,6 +280,15 @@ fn seconds<'de, D: Deserializer<'de>>(from: D) -> Result<BTreeMap<String, i64>, 
         .collect())
 }
 
+/// Reads the stretch of ticks that couldn't list the presence folder,
+/// or none where it is of another shape than two whole numbers of
+/// seconds: lost, the journal is told once more of a folder it was
+/// told of, where read strictly it emptied all that is kept beside it.
+fn stretch<'de, D: Deserializer<'de>>(from: D) -> Result<Option<(i64, i64)>, D::Error> {
+    let read = serde_json::Value::deserialize(from)?;
+    Ok(<(i64, i64)>::deserialize(read).ok())
+}
+
 /// The spells already told and steps already woken to, by session, so
 /// each is done once.
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -298,16 +322,31 @@ pub struct Told {
     )]
     pub unread: BTreeMap<String, i64>,
     /// The first tick of all to read no presence of each session kept
-    /// above, until one is read of it again, or the last since to read
-    /// no presence at all, which couldn't look: `unread` begins its
-    /// count anew past a stretch, so it can't say how long a session
-    /// has been missed, and this bounds that at `MISSED_AT_MOST`.
+    /// above, until one is read of it again, or the last since that
+    /// couldn't list the presence folder, and so couldn't look:
+    /// `unread` begins its count anew past a stretch, so it can't say
+    /// how long a session has been missed, and this bounds that at
+    /// `MISSED_AT_MOST`.
     #[serde(
         default,
         deserialize_with = "seconds",
         skip_serializing_if = "BTreeMap::is_empty"
     )]
     pub missed: BTreeMap<String, i64>,
+    /// While the ticks can't list the presence folder: the first of
+    /// them, and the last to tell the journal so, in seconds; none once
+    /// one lists it. So each such stretch is said as it begins, and
+    /// once a day it lasts, whatever was counted before it.
+    #[serde(
+        default,
+        deserialize_with = "stretch",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub unlisted: Option<(i64, i64)>,
+    /// What this tick couldn't look at, given by whoever listed the
+    /// presences, and taken by `gone`: none, where nothing says so.
+    #[serde(skip)]
+    pub blind: Blind,
     /// Whether what was read of the last tick's file left out something
     /// it held, so its bytes are set aside before this tick writes over
     /// them (see `kept`).
@@ -367,27 +406,36 @@ impl Told {
     /// caller's to drop. One read again, or dropped, is counted unread
     /// no longer.
     ///
-    /// A tick that read no presence at all counts none unread: a
-    /// presence folder that can't be listed reads as every session
-    /// gone, and two such ticks forgot each spell, wake and hearing, so
-    /// every idle session was asked anew once the folder read again.
-    /// It leaves each count as it found it, as a tick that never ran
-    /// does, and says so to the journal at the first such tick for any
-    /// session. Nor does it bring the day's end: it couldn't look, so
-    /// the day a session may go unread begins anew at it. Counted on
-    /// through such ticks, a folder unlistable for a day dropped every
-    /// record at one of them, the same forgetting a day late. And the
-    /// day's end takes only a session a tick that could look had missed
-    /// before: begun at a tick that couldn't, with no tick for a day
-    /// after, it took one at the first tick back to read others and not
-    /// it, which one presence being written is enough for. That
-    /// earlier miss stands `ANSWERS_WITHIN` or more before this tick,
-    /// or the two are one look (see `found_twice`): a tick on the first
-    /// tick back's heels took it by the same one presence being
-    /// written. The journal is told too whose wake is dropped, since a
-    /// session asked twice of one step otherwise shows two asks and
-    /// nothing between them.
+    /// A tick that couldn't list the presence folder (`blind`, which
+    /// this takes) counts none unread: such a folder reads as every
+    /// session gone, and two such ticks forgot each spell, wake and
+    /// hearing, so every idle session was asked anew once the folder
+    /// read again. It leaves each count as it found it, as a tick that
+    /// never ran does, and says so to the journal (see `cant_list`).
+    /// Nor does it bring the day's end: it couldn't look, so the day a
+    /// session may go unread begins anew at it. Counted on through such
+    /// ticks, a folder unlistable for a day dropped every record at one
+    /// of them, the same forgetting a day late. A folder that lists and
+    /// holds no presence is a look like any other, and two running
+    /// drop what is kept: taken for one that couldn't be listed, as any
+    /// tick that read no session once was, one such tick a day on a
+    /// machine of one session began every day anew, so nothing kept
+    /// there was ever dropped, and each wrote the journal that the
+    /// folder might be unreadable. A session whose own presence file is
+    /// there and can't be read is left as it was found too, its day
+    /// not begun anew, while the file stays so: the tick looked, and
+    /// couldn't see that one. And the day's end takes only a session a
+    /// tick that could look had missed before: begun at a tick that
+    /// couldn't, with no tick for a day after, it took one at the first
+    /// tick back to read others and not it, which one presence being
+    /// written is enough for. That earlier miss stands `ANSWERS_WITHIN`
+    /// or more before this tick, or the two are one look (see
+    /// `found_twice`): a tick on the first tick back's heels took it by
+    /// the same one presence being written. The journal is told too
+    /// whose wake is dropped, since a session asked twice of one step
+    /// otherwise shows two asks and nothing between them.
     pub(super) fn gone(&mut self, sessions: &[Quiet], now: i64) -> BTreeMap<String, &'static str> {
+        let blind = std::mem::take(&mut self.blind);
         let seen: BTreeSet<&str> = sessions.iter().map(|s| s.session.as_str()).collect();
         let unseen: BTreeSet<String> = self
             .spells
@@ -398,27 +446,27 @@ impl Told {
             .filter(|session| !seen.contains(session.as_str()))
             .cloned()
             .collect();
-        let none_read = sessions.is_empty();
         let kept = unseen.len();
         let mut gone = BTreeMap::new();
         let (mut unread, mut missed) = (BTreeMap::new(), BTreeMap::new());
-        let mut newly = false;
         for session in unseen {
             let before = self.missed.get(&session).copied();
-            newly |= before.is_none();
             let counted = self.unread.get(&session).copied();
-            if none_read {
-                if let Some(from) = counted {
-                    unread.insert(session.clone(), from);
-                }
-                missed.insert(session, now);
+            if blind.folder.is_some() || blind.sessions.contains(&session) {
+                unread.extend(counted.map(|from| (session.clone(), from)));
+                let first = if blind.folder.is_some() {
+                    Some(now)
+                } else {
+                    before
+                };
+                missed.extend(first.map(|first| (session, first)));
             } else {
                 let first = before.filter(|first| *first <= now).unwrap_or(now);
                 let (twice, from) = found_twice(counted, now);
                 if twice {
                     gone.insert(session, TWICE_UNREAD);
-                } else if counted.is_some_and(|at| now - at >= ANSWERS_WITHIN)
-                    && now - first >= MISSED_AT_MOST
+                } else if counted.is_some_and(|at| now.saturating_sub(at) >= ANSWERS_WITHIN)
+                    && now.saturating_sub(first) >= MISSED_AT_MOST
                 {
                     gone.insert(session, A_DAY_UNREAD);
                 } else {
@@ -429,14 +477,7 @@ impl Told {
         }
         self.unread = unread;
         self.missed = missed;
-        if none_read && newly {
-            self.notes.push(format!(
-                "cadence: this tick read no presence at all, so none of the {kept} kept in \
-                 idle.json is counted unread by it: the presence folder may be unreadable. \
-                 Each is kept while no presence is read, and its day unread begins anew \
-                 once one is."
-            ));
-        }
+        self.cant_list(blind.folder.as_deref(), kept, now);
         let asked: Vec<&str> = gone
             .keys()
             .filter(|session| self.woken.contains_key(*session))
@@ -454,6 +495,46 @@ impl Told {
             ));
         }
         gone
+    }
+
+    /// Keeps whether the tick at `now` could list the presence folder,
+    /// `why` it couldn't where it couldn't, and tells the journal of a
+    /// stretch of ticks that can't as it begins and once a day it
+    /// lasts, where any of `kept` sessions is kept through it. Told
+    /// only at the first such tick to find a session it hadn't yet
+    /// missed, a folder lost just after every session kept had gone
+    /// unread once was never said, nor was a second stretch.
+    fn cant_list(&mut self, why: Option<&str>, kept: usize, now: i64) {
+        let Some(why) = why else {
+            self.unlisted = None;
+            return;
+        };
+        if kept == 0 {
+            return;
+        }
+        let why: String = why.chars().take(WHY_AT_MOST).collect();
+        let since = match self.unlisted {
+            Some((_, said)) if (0..MISSED_AT_MOST).contains(&now.saturating_sub(said)) => {
+                return;
+            }
+            Some((since, _)) if since <= now => since,
+            _ => now,
+        };
+        self.unlisted = Some((since, now));
+        self.notes.push(if since == now {
+            format!(
+                "cadence: the presence folder can't be listed ({why}), so this tick counts \
+                 none of the {kept} kept in idle.json unread. Each is kept while it can't \
+                 be listed, and its day unread begins anew once it can."
+            )
+        } else {
+            format!(
+                "cadence: the presence folder still can't be listed ({why}), {} h after \
+                 the first tick that couldn't, so none of the {kept} kept in idle.json \
+                 is counted unread.",
+                now.saturating_sub(since) / 3600
+            )
+        });
     }
 
     /// Whether `by` has heard already, within `HEARD_FOR` of `now`, what
