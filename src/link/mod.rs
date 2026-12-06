@@ -36236,9 +36236,16 @@ mod tests {
                         return;
                     };
                     let reply: Reply = match serde_json::from_str(&line) {
-                        Ok(crate::wire::Request::Hypha { quest, document }) => {
+                        // Who asked is held by `hyphae`'s own tests.
+                        Ok(crate::wire::Request::Hypha {
+                            quest, document, ..
+                        }) => {
                             let record = json!({"id": quest});
-                            let _ = heard.send(crate::wire::Request::Hypha { quest, document });
+                            let _ = heard.send(crate::wire::Request::Hypha {
+                                quest,
+                                document,
+                                asked_by: None,
+                            });
                             Ok(Response::Hypha(Box::new(crate::wire::Hypha {
                                 record,
                                 document: None,
@@ -36355,6 +36362,7 @@ mod tests {
             Some(crate::wire::Request::Hypha {
                 quest: given.to_owned(),
                 document: None,
+                asked_by: None,
             }),
             "and skiff's node hears only of the quest tern reaches, though the other was \
              asked first"
@@ -36693,7 +36701,8 @@ mod tests {
             asks.recv().await,
             Some(crate::wire::Request::Hypha {
                 quest: BOTH.to_owned(),
-                document: None
+                document: None,
+                asked_by: None,
             }),
             "skiff's node is asked for it"
         );
@@ -36728,7 +36737,8 @@ mod tests {
             asks.recv().await,
             Some(crate::wire::Request::Hypha {
                 quest: BOTH.to_owned(),
-                document: None
+                document: None,
+                asked_by: None,
             }),
             "and the next its node hears is the quest both were given again"
         );
@@ -37166,6 +37176,7 @@ mod tests {
             Some(crate::wire::Request::Hypha {
                 quest: quest.to_owned(),
                 document: None,
+                asked_by: None,
             })
         };
         assert_eq!(asks.recv().await, asked(REACHED), "skiff's node is asked");

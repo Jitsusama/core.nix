@@ -140,6 +140,11 @@ pub enum Request {
         /// none asks for the quest's record alone.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         document: Option<String>,
+        /// Who asked, as the link's end handing the other machine's ask
+        /// to this node says; absent where a client asks for itself.
+        /// It is logged with the ask, and decides nothing.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        asked_by: Option<AskedBy>,
     },
     /// Run a command where placement chooses, as the node's own: answered
     /// with [`Response::Running`], then a [`Ran`] a line for as long as it
@@ -968,6 +973,16 @@ pub struct Hypha {
     /// the record alone was asked for.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub document: Option<Document>,
+}
+
+/// Who asked for a quest over a link, as the end of that link says to
+/// its own node: words for the node's log alone, which nothing weighs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AskedBy {
+    /// The machine at the link's other end, whose node asked.
+    pub machine: String,
+    /// Who asked that machine's node, in its words.
+    pub by: String,
 }
 
 /// A document asked of the node that holds it.

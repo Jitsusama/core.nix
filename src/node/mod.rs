@@ -17678,7 +17678,11 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Fork(asked)) => shared.fork(asked).await.into(),
         Ok(Request::Places {}) => shared.places().await.into(),
         Ok(Request::Fared(word)) => shared.fared(word).await.into(),
-        Ok(Request::Hypha { quest, document }) => shared.hypha(quest, document).await.into(),
+        Ok(Request::Hypha {
+            quest,
+            document,
+            asked_by,
+        }) => shared.hypha(quest, document, asked_by).await.into(),
         Ok(Request::Steer {
             address,
             steer,
@@ -31044,6 +31048,7 @@ esac
             let asked = Request::Hypha {
                 quest: quest.to_owned(),
                 document: document.map(str::to_owned),
+                asked_by: None,
             };
             ask(socket.clone(), asked)
         };
