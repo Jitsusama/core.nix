@@ -240,7 +240,8 @@ const LOCKS: [&str; 4] = [
     ".terraform.lock.hcl",
     "package-lock.json",
     "pnpm-lock.yaml",
-    "go.sum",
+    // REDMUT: go's sums are no lock
+    "go.summed",
 ];
 
 /// The extensions a `.test.` or `.spec.` before them marks a test by.
