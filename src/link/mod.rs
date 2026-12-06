@@ -2525,8 +2525,9 @@ enum Beside {
     /// It would be one beside, once this machine's own node says
     /// what it declares.
     NotYet,
-    /// It would be one beside, had its link come in by its own key:
-    /// its name is its hello's word alone.
+    /// It would be one beside, had its link come in by its own key
+    /// or been this node's dial of a line of its SSH file: its name
+    /// is its hello's word alone.
     Unproven,
     /// It is neither, and is answered no quest.
     Neither,
@@ -2543,7 +2544,8 @@ impl Beside {
             )),
             Self::Unproven => Some(format!(
                 "{here} answers a machine beside it only over a link that came in by that \
-                 machine's own key, and this one with {other} didn't"
+                 machine's own key, or one {here} dialled by a line of its SSH file, and \
+                 this one with {other} is neither"
             )),
             Self::Neither => Some(format!(
                 "{here} answers a quest only for its workers and the machines it made, and \
@@ -2562,9 +2564,13 @@ impl Beside {
 /// answers one: a lasting machine was made by none, so no record it
 /// holds is its maker's word. The record is read under the asker's
 /// name, so that name must be more than its hello's word: the link
-/// came in by a key pinned to it. A link this machine dialled proves
-/// an address and not a name (20JEF4 85e24afc), so of two rooms the
-/// one that dialled answers the other nothing yet.
+/// came in by a key pinned to it, or this node dialled it by a line
+/// of its SSH file ([`End::hears_a_proven_sibling`]), which on a room
+/// its maker told it. Of two rooms only one dials, so the key alone
+/// left the one that dialled answering the other nothing (KP0L6A
+/// 08e261f9). The dial proves a place and not a name (20JEF4
+/// 85e24afc): the name is the one that line's far end first said,
+/// held to the line after.
 const fn stands_beside((here, there): (Here, There), made: bool, proven: bool) -> Beside {
     if made || !matches!(there, There::Worker) {
         return Beside::Neither;
@@ -5363,7 +5369,8 @@ impl<S: Store> End<S> {
         let (here, other) = (&self.here, &self.other);
         let stands = if matches!(self.lender, Lending::NotToIt) {
             let homed = &self.homed;
-            stands_beside((homed.here, homed.there), homed.made, self.proven)
+            let proven = self.hears_a_proven_sibling();
+            stands_beside((homed.here, homed.there), homed.made, proven)
         } else {
             Beside::Given
         };
@@ -5583,7 +5590,9 @@ impl<S: Store> End<S> {
         self.worker || self.homed.hears_a_worker()
     }
 
-    /// Whether the other end is a sibling a pinned key proved: both
+    /// Whether the other end is a sibling a pinned key proved, whose
+    /// start is let in ([`Self::starts_for_a_sibling`]) and whose ask
+    /// for a quest is answered ([`stands_beside`]): both
     /// machines declare themselves workers, the other neither made this
     /// one nor is its worker by its way in ([`Homed::keeps_few`]), and
     /// either the key its link came in by proved its name
