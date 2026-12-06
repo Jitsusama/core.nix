@@ -6,7 +6,10 @@
   agents run in, since a node takes what was found from the person's own login alone; a host's
   credential is loaded by its name and written nowhere; a unit started with the account's says
   the reader off to every realm's node as it stops, so a reader taken away isn't read as
-  failing; GitHub's own program comes first for
+  failing; the reader's service and timer are part of that unit and ordered after it, so a
+  round in flight is stopped before the off is said, and a switch that only changes the unit
+  keeps the one running, so a reader that stays is never said off; GitHub's own program comes
+  first for
   github.com on a machine with the broker it asks through; a machine opening no change, one
   with no node, or a Mac, carries no reader; and the switch warns of each host the machine
   opens that no program reads

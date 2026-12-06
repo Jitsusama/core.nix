@@ -4210,10 +4210,14 @@ onLinux {
   # round is never a moment early for one. A unit beside the rounds'
   # stands while the reader does and, stopped, says the reader off to
   # every realm's node in the rounds' own words, so a reader taken away
-  # isn't read as failing for as long as the login lasts.
+  # isn't read as failing for as long as the login lasts. The rounds and
+  # their timer are part of that unit and ordered after it, so systemd
+  # ends a round in flight before the off is said, and a switch that only
+  # changes the unit keeps it standing, so a reader that stays is never
+  # said off.
   mycelium-changes-reader-makes-its-rounds =
     holds "mycelium-changes-reader-makes-its-rounds"
-      "A Linux machine opening a change to its cells' senses has no reader on a timer begun a minute after its units start and counted from its last round's end, the reader isn't told its hosts from the store or doesn't ask every realm's node, runs in a slice agents run in, doesn't load a host's credential by name, no unit started with the account's says the reader off to every realm's node as it stops, GitHub's program isn't first for github.com on a machine with the broker or is named on a Mac, a machine opening no change, one with no node, or a Mac, has a reader, or the switch doesn't warn of exactly the hosts it opens that no program reads."
+      "A Linux machine opening a change to its cells' senses has no reader on a timer begun a minute after its units start and counted from its last round's end, the reader isn't told its hosts from the store or doesn't ask every realm's node, runs in a slice agents run in, doesn't load a host's credential by name, no unit started with the account's says the reader off to every realm's node as it stops, the rounds or their timer aren't stopped before that unit is, a switch that changes that unit restarts it, GitHub's program isn't first for github.com on a machine with the broker or is named on a Mac, a machine opening no change, one with no node, or a Mac, has a reader, or the switch doesn't warn of exactly the hosts it opens that no program reads."
       (
         let
           forge = "/run/current-system/sw/bin/forge-changes";
@@ -4311,6 +4315,21 @@ onLinux {
         && stands.Service.TimeoutStopSec == "90s"
         && stands.Service.Slice == "background.slice"
         && stands.Install.WantedBy == [ "default.target" ]
+        # A round in flight and the timer that would start another stop
+        # before the off is said, whatever begins the stop, and a switch
+        # that only changes the unit leaves it standing.
+        &&
+          lib.all
+            (
+              unit:
+              unit.Unit.PartOf == [ "sense-reader-changes-stands.service" ]
+              && unit.Unit.After == [ "sense-reader-changes-stands.service" ]
+            )
+            [
+              services.sense-reader-changes
+              timers.sense-reader-changes
+            ]
+        && stands.Unit.X-SwitchMethod == "keep-old"
         &&
           hosts."github.com".programs == [
             github
