@@ -4,7 +4,8 @@
   monitor comes, the shell looking again while workspaces wait; and sessions reopened while it
   was gone go back to it, a move niri hasn't carried out waited for up to 8 s, and waits that
   run out held to 30 s a settling, so the session kept beside one is judged beside where it
-  went; while one is waited for, the focus a move of the walk's took is given back to the window
-  Joel began in, a workspace gone or a clock set back ends a wait, and one niri moves elsewhere,
-  or a move that asks niri nothing, isn't waited for
+  went; while one is waited for, the focus the walk gave a window, by a move or by opening it,
+  is given back once to the window Joel began in, and to no window taken after, waits stand as
+  settling is asked again and a wait cut short isn't charged, a workspace gone or a clock set
+  back ends a wait, and one niri moves elsewhere, or a move that asks niri nothing, isn't waited for
 ''
