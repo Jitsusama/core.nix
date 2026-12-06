@@ -28,17 +28,18 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use super::{Fell, Merging, Rider, fall, riders};
+use crate::earlier::critical::Aboard;
 
 /// Why a rider no longer merges, asked again before a cut that follows
 /// a yield.
-pub(super) type Again<'a> = dyn Fn(&Merging) -> Option<String> + 'a;
+pub(super) type Again<'a> = dyn Fn(&Merging) -> Aboard + 'a;
 
 /// Why `rider`, pull request `slug`'s by the number its turn holds, no
 /// longer merges, as `ready` asked before it boarded: a critical finding
 /// nobody decided stands for it among the rounds kept under `rounds`,
 /// filed since. What can't be read there is said in the train's log, and
 /// holds nothing, as at `ready`.
-pub(super) fn held_aboard(slug: &str, rounds: &Path, rider: &Merging) -> Option<String> {
+pub(super) fn held_aboard(slug: &str, rounds: &Path, rider: &Merging) -> Aboard {
     let pull = (slug, rider.number);
     let (held, told) = crate::earlier::critical::held_as(&rider.head, pull, rounds);
     for line in told {
@@ -134,7 +135,9 @@ pub(super) fn asked(
         if !owed.remove(&rider.head) {
             continue;
         }
-        let Some(why) = again(rider) else {
+        // A stand-in for the red: a rider whose rounds can't be read
+        // falls as one a finding holds.
+        let Some(why) = again(rider).unwrap_or_else(Some) else {
             continue;
         };
         let why = format!(

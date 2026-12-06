@@ -27,7 +27,7 @@ fn the_fall_takes_each_rider_the_turn_knew_through_the_git_given_and_starts_afre
     way_by(&state, &Ended::Moved, &takes);
     let clock = Cell::new(NOW);
     let (now, pause) = (|| clock.get(), |_: Duration| ());
-    let mut unsaid = Unsaid::by(&now, &pause, &yielded::clear);
+    let mut unsaid = Unsaid::by(&now, &pause, &yielded::CLEAR);
     let mut splitting = Splitting::default();
     let _ = splitting.red(std::slice::from_ref(&unknown));
     let refuses = asking_as(&state, &asked, |arguments| arguments[0] == "push", DENIED);

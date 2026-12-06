@@ -210,7 +210,7 @@ fn a_train_that_yields_to_anothers_run_keeps_its_riders_however_long_that_lasts(
     let other = format!("{RUNS}{NOW}-0000beef");
     let (clock, pauses, asked) = (Cell::new(NOW), RefCell::new(Vec::new()), RefCell::default());
     let (now, pause) = (|| clock.get(), |paused| pauses.borrow_mut().push(paused));
-    let mut unsaid = Unsaid::by(&now, &pause, &yielded::clear);
+    let mut unsaid = Unsaid::by(&now, &pause, &yielded::CLEAR);
     // The remote takes no new ref from this train, and still lets
     // it take one away.
     let takes = asking(&state, &asked, |_| false);

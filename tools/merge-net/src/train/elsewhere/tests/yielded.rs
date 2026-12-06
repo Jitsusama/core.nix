@@ -3,14 +3,13 @@
 
 use super::asks::second_aboard;
 use super::*;
+use crate::earlier::critical::Aboard;
 use crate::train::Merging;
 use crate::train::going::riding_with;
 use crate::train::manager::stand_ins::{StandIns, nothing};
 
 /// A rider nothing holds, asked of again.
-pub(super) fn clear(_: &Merging) -> Option<String> {
-    None
-}
+pub(super) static CLEAR: fn(&Merging) -> Aboard = |_| Ok(None);
 
 /// A cut that owes no rider an ask: it cuts each one its turn takes.
 pub(super) fn unasked(takes: &[Merging]) -> Vec<Merging> {
@@ -34,7 +33,7 @@ fn a_rider_asked_of_again_is_told_the_run_its_train_waits_on_until_the_train_cut
     let other = format!("{RUNS}{began}-0000beef");
     git_in(&remote, &["update-ref", &other, &main]).unwrap();
     let (now, pause) = (|| began + 150, |_: Duration| ());
-    let mut unsaid = Unsaid::by(&now, &pause, &clear);
+    let mut unsaid = Unsaid::by(&now, &pause, &CLEAR);
     let asked = RefCell::new(Vec::new());
     let git = asking(&state, &asked, |_| false);
     let (turn, mut splitting) = (turn_of(&[&head]), Splitting::default());
@@ -150,7 +149,7 @@ fn a_train_that_yielded_asks_of_each_rider_again_before_its_next_cut_and_once() 
     let asks = RefCell::new(Vec::new());
     let again = |rider: &Merging| {
         asks.borrow_mut().push(rider.head.clone());
-        (rider.head == first).then(|| finding.to_owned())
+        Ok((rider.head == first).then(|| finding.to_owned()))
     };
     let (now, pause) = (|| NOW, |_: Duration| ());
     let asked = RefCell::new(Vec::new());
@@ -226,7 +225,7 @@ fn a_yield_that_cant_be_kept_is_said_and_still_has_each_rider_asked_of_again() {
     let asks = RefCell::new(Vec::new());
     let again = |rider: &Merging| {
         asks.borrow_mut().push(rider.head.clone());
-        None
+        Ok(None)
     };
     let (now, pause) = (|| NOW, |_: Duration| ());
     let asked = RefCell::new(Vec::new());

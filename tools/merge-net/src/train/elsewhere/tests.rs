@@ -22,6 +22,7 @@ mod fall;
 mod kept;
 mod others;
 mod out;
+mod owing;
 mod untaken;
 mod waits;
 mod yielded;
@@ -480,7 +481,7 @@ fn a_train_that_cant_say_it_runs_pauses_and_lets_its_riders_fall_once_that_lasts
     let (clock, asked) = (Cell::new(NOW), RefCell::default());
     let pauses = RefCell::new(Vec::<Duration>::new());
     let (now, pause) = (|| clock.get(), |long| pauses.borrow_mut().push(long));
-    let mut unsaid = Unsaid::by(&now, &pause, &yielded::clear);
+    let mut unsaid = Unsaid::by(&now, &pause, &yielded::CLEAR);
     let refuses = asking(&state, &asked, |arguments| arguments[0] == "push");
     let aboard_now = || [&head, &unknown].map(|rider| rider_at(&state, rider).is_some());
     for (after, paused) in [(0, 1), (UNTAKEN_FOR - 1, 2)] {
@@ -566,7 +567,7 @@ fn a_cut_the_train_could_say_gives_it_a_run_and_ends_its_wait() {
         || clock.get(),
         |long: Duration| pauses.borrow_mut().push(long),
     );
-    let mut unsaid = Unsaid::by(&now, &pause, &yielded::clear);
+    let mut unsaid = Unsaid::by(&now, &pause, &yielded::CLEAR);
     let refuses = asking(&state, &asked, |arguments| arguments[0] == "push");
     let takes = asking(&state, &asked, |_| false);
     let first = cut_for_a_run(
@@ -761,7 +762,7 @@ fn a_ref_no_run_follows_is_taken_back_unless_the_train_holds_the_right_of_way() 
         }
         let (clock, asked) = (Cell::new(NOW), RefCell::default());
         let (now, pause) = (|| clock.get(), |_: Duration| ());
-        let mut unsaid = Unsaid::by(&now, &pause, &yielded::clear);
+        let mut unsaid = Unsaid::by(&now, &pause, &yielded::CLEAR);
         let takes = asking(&state, &asked, |_| false);
         let searching = || {
             let mut splitting = Splitting::default();

@@ -24,7 +24,7 @@ pub(super) fn second_aboard(remote: &Path, state: &Path) -> String {
 
 /// Put up on `remote` the ref of a run another train began two
 /// minutes before `NOW`: its name.
-fn another_runs(remote: &Path) -> String {
+pub(super) fn another_runs(remote: &Path) -> String {
     let main = git_in(remote, &["rev-parse", "main"]).unwrap();
     let other = format!("{RUNS}{}-0000beef", NOW - 120);
     git_in(remote, &["update-ref", &other, &main]).unwrap();
@@ -32,18 +32,18 @@ fn another_runs(remote: &Path) -> String {
 }
 
 /// Where the train under `state` keeps the heads it owes an ask.
-fn owed_file(state: &Path) -> PathBuf {
+pub(super) fn owed_file(state: &Path) -> PathBuf {
     folder(state).join("asks-owed")
 }
 
 /// The heads the train under `state` keeps as owed an ask.
-fn owed_kept(state: &Path) -> Vec<String> {
+pub(super) fn owed_kept(state: &Path) -> Vec<String> {
     let kept = fs::read_to_string(owed_file(state)).unwrap_or_default();
     kept.lines().map(str::to_owned).collect()
 }
 
 /// The riders the candidate `cut` gave merged.
-fn merged_by(cut: &Result<Option<(String, Cut)>, String>) -> Vec<String> {
+pub(super) fn merged_by(cut: &Result<Option<(String, Cut)>, String>) -> Vec<String> {
     match cut {
         Ok(Some((_, done))) => done.merged.clone(),
         _ => Vec::new(),
@@ -116,7 +116,7 @@ fn a_rider_its_turn_doesnt_know_stays_aboard_owed_its_ask_until_a_turn_knows_it(
     let asks = RefCell::new(Vec::new());
     let again = |rider: &Merging| {
         asks.borrow_mut().push(rider.head.clone());
-        (rider.head == second).then(|| "a finding stands".to_owned())
+        Ok((rider.head == second).then(|| "a finding stands".to_owned()))
     };
     let (now, pause) = (|| NOW, |_: Duration| ());
     let asked = RefCell::new(Vec::new());
@@ -174,7 +174,7 @@ fn a_rider_that_boards_after_its_train_yielded_is_asked_nothing() {
     let asks = RefCell::new(Vec::new());
     let again = |rider: &Merging| {
         asks.borrow_mut().push(rider.head.clone());
-        None
+        Ok(None)
     };
     let (now, pause) = (|| NOW, |_: Duration| ());
     let asked = RefCell::new(Vec::new());
@@ -227,7 +227,7 @@ fn a_ride_that_ends_with_nobody_aboard_forgets_what_its_train_yielded_to() {
     let asked = RefCell::new(Vec::new());
     let git = asking(&state, &asked, |_| false);
     let (turn, mut splitting) = (turn_of(&[&riders[0]]), Splitting::default());
-    let mut unsaid = Unsaid::by(&now, &pause, &yielded::clear);
+    let mut unsaid = Unsaid::by(&now, &pause, &yielded::CLEAR);
     let yielded = cut_for_a_run(&state, &git, &turn, &mut unsaid, &mut splitting);
     let kept = [yields_file(&state), owed_file(&state)];
     assert!(
@@ -280,7 +280,7 @@ fn a_fall_for_a_remote_that_cant_be_read_forgets_the_run_the_train_yielded_to() 
     let takes = asking(&state, &asked, |_| false);
     let unread = asking(&state, &asked, |arguments| arguments[0] == "ls-remote");
     let (turn, mut splitting) = (turn_of(&[&head]), Splitting::default());
-    let mut unsaid = Unsaid::by(&now, &pause, &yielded::clear);
+    let mut unsaid = Unsaid::by(&now, &pause, &yielded::CLEAR);
     let yielded = cut_for_a_run(&state, &takes, &turn, &mut unsaid, &mut splitting);
     let first = cut_for_a_run(&state, &unread, &turn, &mut unsaid, &mut splitting);
     let told = waits_on(&state, NOW).unwrap_or_default();
@@ -318,7 +318,7 @@ fn a_train_that_cant_keep_which_riders_it_owes_an_ask_still_asks_of_them_itself(
     let git = asking(&state, &asked, |_| false);
     let again = |rider: &Merging| {
         asks.borrow_mut().push(rider.head.clone());
-        None
+        Ok(None)
     };
     let (now, pause) = (|| NOW, |_: Duration| ());
     let other = another_runs(&remote);
@@ -360,7 +360,7 @@ fn a_rider_isnt_told_of_a_run_whose_ref_is_gone_though_its_train_cant_say_its_ow
     let takes = asking(&state, &asked, |_| false);
     let refuses = asking_as(&state, &asked, |arguments| arguments[0] == "push", DENIED);
     let (turn, mut splitting) = (turn_of(&[&head]), Splitting::default());
-    let mut unsaid = Unsaid::by(&now, &pause, &yielded::clear);
+    let mut unsaid = Unsaid::by(&now, &pause, &yielded::CLEAR);
     let yielded = cut_for_a_run(&state, &takes, &turn, &mut unsaid, &mut splitting);
     let told = waits_on(&state, NOW).unwrap_or_default();
     assert!(

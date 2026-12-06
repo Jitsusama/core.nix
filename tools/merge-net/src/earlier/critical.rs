@@ -104,13 +104,22 @@ pub fn rounds() -> PathBuf {
     super::seen::rounds_folder()
 }
 
+/// What the rounds say of a rider its train asks of again: nothing
+/// holds it, or why a critical finding nobody decided does, or, as
+/// the error, why what a round kept for it can't be read, so nothing
+/// can say which.
+pub type Aboard = Result<Option<String>, String>;
+
 /// As `held`, of `commit` as the head of `pull`, by the rounds kept
 /// under `rounds`, with each line to tell: what the train asks of a
 /// rider, whose pull request its turn already holds. Neither git nor
 /// GitHub is asked, as the train's unit runs in no checkout.
-pub fn held_as(commit: &str, pull: Pull, rounds: &Path) -> (Option<String>, Vec<String>) {
+pub fn held_as(commit: &str, pull: Pull, rounds: &Path) -> (Aboard, Vec<String>) {
     let (slug, number) = pull;
-    judged(commit, Ok(Some((slug.to_owned(), number))), rounds)
+    let (held, told) = judged(commit, Ok(Some((slug.to_owned(), number))), rounds);
+    // A stand-in for the red: what can't be read holds the rider as a
+    // finding does, and a folder that isn't there is said nowhere.
+    (Ok(held), told)
 }
 
 /// What `ready` says of `commit`, which GitHub answered is `pull`, by
