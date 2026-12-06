@@ -388,6 +388,15 @@ async fn a_room_besides_run_begins_nowhere_without_a_scratch_of_its_quests_own()
         why.contains("begins nowhere") && why.contains("keeps no scratch"),
         "with no scratch to begin it in it runs nothing: {why}"
     );
+    // It kept no temporary folder of the node's, being refused, so
+    // that is never said of it, nor kept as said: a room beside
+    // asking over and over would else empty what this node has said
+    // once.
+    let cause = why.split("begins nowhere: ").nth(1).expect("its cause");
+    assert!(
+        link.untold.first(cause),
+        "its cause isn't kept as one said of a run that kept the node's folder: {why}"
+    );
     let planted = tempfile::tempdir().expect("a temporary folder");
     let link = a_room_sharing(planted.path());
     let quests = planted.path().join("scratch").join(QUEST);
@@ -404,8 +413,11 @@ async fn a_room_besides_run_begins_nowhere_without_a_scratch_of_its_quests_own()
 // between the node's making it and the run's entering it. So the
 // folder entered is read again, by the kernel's own path for it: asked
 // over and over while its scratch is swapped for a link and back, a
-// run begins in the scratch of its quest or not at all, and one that
-// entered another folder is refused, saying so.
+// run begins in the scratch of its quest or not at all, and one whose
+// folder was swapped is refused, saying so. A folder renamed away as
+// it was opened is refused in the same words as a link followed, so
+// it is asked on past the first refusal: what holds is that none
+// taken began anywhere else.
 #[tokio::test]
 async fn a_room_besides_run_enters_the_scratch_of_its_quest_itself() {
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -433,29 +445,36 @@ async fn a_room_besides_run_enters_the_scratch_of_its_quest_itself() {
             }
         })
     };
-    let caught = async {
-        loop {
+    // Where one taken began, if anywhere but its scratch: said once
+    // the swapping has ended, so a failure leaves no thread going.
+    let strayed = async {
+        let mut swapped = 0;
+        while swapped < 20 {
             match link.run(handed_on(BESIDE, "pwd -P")).await {
                 Ok((_, said)) => {
                     // One whose folder was swapped away under it says
                     // nothing of where it is.
                     let (out, _) = heard(said).await;
                     let began = String::from_utf8_lossy(&out).trim().to_owned();
-                    assert!(
-                        began.is_empty() || Path::new(&began).starts_with(&within),
-                        "one taken begins in the scratch of its quest, not {began}"
-                    );
+                    if !began.is_empty() && !Path::new(&began).starts_with(&within) {
+                        return Some(began);
+                    }
                 }
-                Err(why) if why.contains("isn't the scratch of its quest itself") => break,
+                Err(why) if why.contains("isn't the scratch of its quest itself") => swapped += 1,
                 Err(_) => {}
             }
             tokio::task::yield_now().await;
         }
+        None
     };
-    let caught = tokio::time::timeout(PATIENCE, caught).await;
+    let strayed = tokio::time::timeout(PATIENCE, strayed).await;
     done.store(true, Ordering::Relaxed);
     swaps.join().expect("the swapping ends");
-    caught.expect("one that entered another folder is refused, saying so");
+    let strayed = strayed.expect("ones whose folder was swapped are refused, saying so");
+    assert_eq!(
+        strayed, None,
+        "one taken begins in the scratch of its quest"
+    );
 }
 
 // The same row: a room beside's runs are counted apart from what this
@@ -574,17 +593,55 @@ async fn a_room_besides_run_leaves_nothing_going_as_it_ends() {
     let leaves = "sleep 60 > /dev/null 2>&1 & echo $! > pid";
     let said = taken(&link, handed_on(BESIDE, leaves)).await;
     assert_eq!(heard(said).await.1, Ran::Exited(0), "it ends at once");
-    let pid = fs::read_to_string(&kept).expect("it kept what it left going");
-    let pid = pid
+    // Long before it would end by itself.
+    gone(&kept).await;
+    // What it left going may hold the run's outputs open, as work
+    // put behind a script with no more care does: that goes as its
+    // leader ends too, so its asker isn't left waiting on it, nor its
+    // place kept, until it is done.
+    let holds = "sleep 60 & echo $! > pid";
+    let said = taken(&link, handed_on(BESIDE, holds)).await;
+    let ended = heard(said).await.1;
+    assert_eq!(ended, Ran::Exited(0), "it ends at once, whatever it left");
+    gone(&kept).await;
+}
+
+// What a run started may leave its group, which is its fence's to
+// end, and never wait on what it started before it left: the dead it
+// left in the group answer for as long as it lives, and no kill ends
+// the dead. They hold nothing, so a grace on from the kill the run
+// has ended: its asker is told how, and its place is free, not kept
+// for as long as what left goes on.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_room_besides_run_has_ended_though_its_dead_are_never_reaped() {
+    // One it started leaves the group, having started another that
+    // stays, and says so; its leader ends once it has.
+    const LEAVES: &str = "(sh -c 'sleep 30 & exec setsid sh -c \"echo \\$\\$ > pid; exec sleep 60\"') \
+                          > /dev/null 2>&1 & while [ ! -s pid ]; do sleep 0.1; done";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let link = a_room_sharing(dir.path());
+    let kept = dir
+        .path()
+        .join("scratch")
+        .join(QUEST)
+        .join("tmp")
+        .join("pid");
+    let mut said = taken(&link, handed_on(BESIDE, LEAVES)).await;
+    let ended = tokio::time::timeout(run::GRACE * 2, said.recv()).await;
+    let left = fs::read_to_string(&kept).expect("the one that left said so");
+    let left = left
         .trim()
         .parse()
         .ok()
         .and_then(rustix::process::Pid::from_raw);
-    assert_eq!(
-        rustix::process::test_kill_process(pid.expect("a process id")),
-        Err(rustix::io::Errno::SRCH),
-        "and what it left going is gone by then"
+    let left = left.expect("a process id");
+    let ends = rustix::process::kill_process(left, rustix::process::Signal::KILL);
+    assert!(
+        matches!(ended, Ok(Some(Ran::Exited(0)))),
+        "it has ended though its dead are there still: {ended:?}"
     );
+    assert_eq!(ends, Ok(()), "which what left its group, going on, kept so");
 }
 
 // The same row: what comes back is bounded. A run that says more than
