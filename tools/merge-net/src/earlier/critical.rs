@@ -26,6 +26,9 @@
 //! Only this machine's rounds are read, since a mirror of another
 //! machine's carries no findings, and only when `ready` is asked: a
 //! finding filed after a head boarded the train doesn't take it off.
+//! But for a train that yielded to a run said in another checkout,
+//! whose riders may have waited hours aboard: it asks of each again
+//! before its next cut (`held_on`), and one held falls.
 //!
 //! What can't be read is said, and holds where reading it could have
 //! held. A rounds file that can't be read, or names no change, tells

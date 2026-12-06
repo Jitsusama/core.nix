@@ -76,9 +76,21 @@
 //! instead, which reads the same ref and lands the change once it
 //! is gone, so nobody has to watch a ref and ask again. Where it
 //! can't board, as on no branch or with a manager that gave no
-//! answer, it is told the step that ends its wait and still
+//! answer, it is told each step that ends its wait and still
 //! doesn't merge alone. A listing that fails holds it too, and
-//! boards it on no train, as that says nothing of a run. A ref up
+//! boards it on no train, as that says nothing of a run.
+//!
+//! A change that boarded is told to push nothing, and may wait
+//! hours of the other train's run aboard. So a train that yields
+//! keeps which ref it yields to, in `yields-to` beside `runs-up`,
+//! and a rider asked of again is told that ref, its age and how it
+//! lets go while its name still says a run. The file goes as the
+//! train cuts or its riders fall. Before the first cut after a
+//! yield the train also asks of each rider again what `ready`
+//! asked before it boarded, a critical finding nobody decided, and
+//! one held falls, told why: asked again once the ref was gone, as
+//! before a held change boarded, it had gone through all of
+//! `ready`, and off the train it does. A ref up
 //! proves nothing of who put it there, nor that a train goes: a
 //! train that was killed, or whose state folder was lost, leaves
 //! one nothing takes back. So a reader holds a ref only to the age
@@ -305,9 +317,7 @@ fn yields_file(root: &Path) -> PathBuf {
 /// while its train waits: from this file it is told what the train
 /// waits on, which the train's log alone said.
 fn keeps_yield(root: &Path, other: &str, said: String) -> String {
-    // A stand-in for the red: a yield is kept where nothing reads it.
-    let file = yields_file(root).with_extension("red");
-    match crate::whole::write(&file, other) {
+    match crate::whole::write(&yields_file(root), other) {
         Ok(()) => said,
         Err(why) => format!("{said}; and its riders aren't told so, which couldn't be kept: {why}"),
     }
@@ -330,6 +340,9 @@ pub(super) fn yields_no_more(root: &Path) {
 /// Nothing where it yields to none, and nothing once the name kept
 /// says no run, as a file a killed train left does after a while.
 pub(super) fn waits_on(root: &Path, now: u64) -> Option<String> {
+    // No file is no yield kept. One that can't be read tells a rider
+    // nothing here, where the words are its `ready`'s answer and not
+    // an error's: the train's log says each yield.
     let kept = fs::read_to_string(yields_file(root)).ok()?;
     let up = [kept.trim().to_owned()];
     let other = others(&up, &[], now).into_iter().next()?;
@@ -390,12 +403,16 @@ fn held_alone(
 /// another train says in a ref that lets go as `lets_go` says, by
 /// how boarding the train of its own state folder `ended`, none
 /// where it was asked on no branch. It rides that train, which reads the same ref and cuts
-/// nothing while it is up, or it is told what kept it off and the
+/// nothing while it is up, or it is told what kept it off and each
 /// step that ends its wait: it never merges alone beside the run.
 /// Each way it is told how the ref lets go, which is what it or
 /// its train waits on.
 fn boarded(head: &str, said: &str, lets_go: &str, ended: Option<Offered>) -> String {
     let lets_go = format!("The ref lets go by itself: {lets_go}");
+    // The step that ends each wait, whatever kept the change off its
+    // train: the one a fenced shell, a tree on no branch or a full
+    // folder can take.
+    let once_gone = "ask merge-net ready again once that ref is gone";
     match ended {
         Some(Offered::Rides(rides)) => format!(
             "{said}, so {head} rides this checkout's train rather than merge alone and \
@@ -405,25 +422,25 @@ fn boarded(head: &str, said: &str, lets_go: &str, ended: Option<Offered>) -> Str
         Some(Offered::Unheard(unheard)) => format!(
             "{said}, and {}, so no train here could be asked of or started ({unheard}): \
              {head} neither merges alone, which would move main beside that run, nor \
-             boards; {}. {lets_go}",
+             boards. Either ends its wait: {}, which boards it, or {once_gone}. {lets_go}",
             unheard.of_the_manager(),
             unheard.step()
         ),
         Some(Offered::Unwritten(unwritten)) => format!(
             "{said}, and a place on this checkout's train couldn't be written \
              ({unwritten}): {head} neither merges alone, which would move main beside \
-             that run, nor boards; ask merge-net ready again once that folder can be \
-             written. {lets_go}"
+             that run, nor boards. Either ends its wait: ask merge-net ready again once \
+             that folder can be written, which boards it, or {once_gone}. {lets_go}"
         ),
         Some(Offered::Off) => format!(
             "{said}, so {head} doesn't merge alone and move main beside it, and this \
-             checkout's train can't take it: ask merge-net ready again once that ref is \
-             gone. {lets_go}"
+             checkout's train can't take it: {once_gone}. {lets_go}"
         ),
         None => format!(
             "{said}, so {head} doesn't merge alone and move main beside it. It would \
-             board this checkout's train, but this was asked on no branch: ask merge-net \
-             ready from a checkout on its pull request's branch. {lets_go}"
+             board this checkout's train, but this was asked on no branch. Either ends \
+             its wait: ask merge-net ready from a checkout on its pull request's branch, \
+             which boards it, or {once_gone}. {lets_go}"
         ),
     }
 }

@@ -1133,7 +1133,9 @@ impl<'a> Unsaid<'a> {
 /// run is said, its riders aboard. A yield says nothing of whether
 /// the remote takes this train's ref, so it doesn't end the wait
 /// either: the count stops for the time yielded and goes on after,
-/// and only a cut starts it afresh.
+/// and only a cut starts it afresh. That cut asks of each rider
+/// again first (`asked_again`), told of the yield by this train or
+/// by what an earlier one kept of it.
 fn cut_for_a_run(
     root: &Path,
     git: &dyn Fn(&[&str]) -> Result<String, String>,
@@ -1143,8 +1145,6 @@ fn cut_for_a_run(
 ) -> Result<Option<(String, Cut)>, String> {
     let now = (unsaid.now)();
     let again = (unsaid.waited || elsewhere::yielded(root)).then_some(unsaid.again);
-    // A stand-in for the red: no rider is asked of again.
-    let again = again.filter(|_| false);
     let why = match cut_on_main(root, git, &turn.takes, now, again)? {
         OnMain::Cut(base, done) => {
             unsaid.since = None;
