@@ -9,6 +9,7 @@ use super::super::super::Given;
 use super::super::super::tests::{alone_with, listed_as};
 use super::{Client, presence, worker_within};
 use crate::node::tests::P4242;
+use crate::node::tests::carried::as_end_while;
 use crate::store::memory::Memory;
 
 /// The quest the worker's session works on, as its presence says.
@@ -40,9 +41,34 @@ async fn a_worker_borrows_a_builder_through_the_link_its_maker_dialled() {
     let worker = dir.path().join("worker").join("socket");
     let given = Given {
         lends_from: Some("osprey".to_owned()),
+        state: dir.path().join("state"),
         ..worker_within(dir.path(), Some(P4242))
     };
     let (stop, node) = alone_with(&store, &socket, given);
+    // The link osprey dialled carries first: its end is proved by what
+    // the kernel says of it as it connects, and this one process
+    // stands as the worker's session from then on.
+    let (link, procs, state) = (
+        socket.clone(),
+        dir.path().join("proc"),
+        dir.path().join("state"),
+    );
+    let carrying = tokio::task::spawn_blocking(move || {
+        as_end_while(&procs, &state, "osprey", || {
+            // A read past this fails, so an ask never handed fails the
+            // test rather than holding it.
+            let mut carrying = Client::connect(&link).patient(Duration::from_secs(30));
+            let carried = carrying.ask(&json!({"Carry": {"machine": "osprey"}}));
+            assert_eq!(
+                carried,
+                json!({"Ok": "Carrying"}),
+                "the link carries osprey's asks"
+            );
+            carrying
+        })
+    })
+    .await
+    .expect("the link's end");
     let asked = worker.clone();
     let present = tokio::task::spawn_blocking(move || {
         let mut present = Client::connect(&asked);
@@ -53,17 +79,8 @@ async fn a_worker_borrows_a_builder_through_the_link_its_maker_dialled() {
     .await
     .expect("the presence");
     let _ = listed_as(socket.clone(), "01b2", |one| one.held.is_some()).await;
-    let link = socket.clone();
     tokio::task::spawn_blocking(move || {
-        // A read past this fails, so an ask never handed fails the test
-        // rather than holding it.
-        let mut carrying = Client::connect(&link).patient(Duration::from_secs(30));
-        let carried = carrying.ask(&json!({"Carry": {"machine": "osprey"}}));
-        assert_eq!(
-            carried,
-            json!({"Ok": "Carrying"}),
-            "the link carries osprey's asks"
-        );
+        let mut carrying = carrying;
         refused_with_the_link_up(&worker);
 
         let mut lending = Client::connect(&worker);

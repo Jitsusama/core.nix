@@ -9,8 +9,10 @@
 //! one thing and says why it is there, a word from a short list:
 //! GitHub's and Slack's at a change, by its repository, as `owner/name`,
 //! and its number, and calls' at the calendar event a call was held for, by the
-//! event's id. Never a title, a body, an author, a branch, a comment, a
-//! person or a quote.
+//! event's id. Never a title, a body, a branch, a comment or a quote,
+//! and no person but the one a change of GitHub's may keep: the login
+//! GitHub gave as its author's, for the node alone, which no cell is
+//! told.
 //!
 //! A quest claims a change by its README's `github-pr` alias,
 //! `owner/name#N`, and a call by its `calendar-event` alias, the event's
@@ -49,12 +51,17 @@ pub const KEPT_FOR_DAYS: i64 = 30;
 const MOST_ITEMS: usize = 200;
 
 /// The most an items file may hold, in bytes: [`MOST_ITEMS`] changes
-/// at well under 200 bytes each, or as many events of ids up to about
-/// 250 characters; a writer refuses a file past it.
+/// of some 150 bytes each, its author's login counted, or as many
+/// events of ids up to about 250 characters. As many changes of the
+/// longest names GitHub gives, some 350 bytes each, would pass it, and
+/// a writer refuses a file past it.
 const LARGEST_FILE: u64 = 64 * 1024;
 
 /// The longest name GitHub gives an owner or a repository.
 const LONGEST_NAME: usize = 100;
+
+/// The longest login GitHub gives an account.
+const LONGEST_LOGIN: usize = 39;
 
 /// The longest id an event may have: Google's run to about a hundred
 /// characters with a recurring event's instance suffix, so this is room
@@ -129,6 +136,23 @@ pub struct Change {
     /// When it was first read, so it is let go after
     /// [`KEPT_FOR_DAYS`].
     pub since: Timestamp,
+    /// The login of its author, where GitHub's receptor said the one
+    /// GitHub's own answer gave: kept for the node alone, never served
+    /// and never said to a cell, and no proof of who wrote the change,
+    /// since whoever writes the file writes it.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "said_login"
+    )]
+    pub by: Option<String>,
+}
+
+/// The login a change's `by` holds: a string alone, so a `by` that
+/// says nothing, as `null`, is no item any receptor wrote, where an
+/// item that leaves `by` out names no author.
+fn said_login<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Option<String>, D::Error> {
+    String::deserialize(from).map(Some)
 }
 
 /// A calendar event an item points at.
@@ -154,6 +178,7 @@ impl Item {
                 number,
                 reason,
                 since,
+                by: None,
             }),
             Named::Event(event) => Self::Event(Event {
                 event,
@@ -187,6 +212,28 @@ impl Item {
         match self {
             Self::Change(change) => change.since,
             Self::Event(event) => event.since,
+        }
+    }
+
+    /// The login its receptor said wrote it, where it said one: a
+    /// change's alone, since an event has no author.
+    #[must_use]
+    pub fn by(&self) -> Option<&str> {
+        match self {
+            Self::Change(change) => change.by.as_deref(),
+            Self::Event(_) => None,
+        }
+    }
+
+    /// It, kept with `login` as what its receptor said wrote it; an
+    /// event keeps none.
+    fn said_by(self, login: Option<String>) -> Self {
+        match self {
+            Self::Change(change) => Self::Change(Change {
+                by: login,
+                ..change
+            }),
+            Self::Event(_) => self,
         }
     }
 
@@ -237,6 +284,33 @@ fn refused(why: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, why.into())
 }
 
+/// What a receptor may not say of who wrote its changes, which
+/// [`write_by`] refuses: a wrong ask, where its other refusals are
+/// failures.
+#[derive(Debug)]
+struct Missaid(String);
+
+impl std::fmt::Display for Missaid {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for Missaid {}
+
+fn missaid(why: impl Into<String>) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, Missaid(why.into()))
+}
+
+/// Whether `error` is [`write_by`]'s refusal of what its items said of
+/// who wrote them, so whoever said them asked wrongly.
+#[must_use]
+pub fn is_missaid(error: &io::Error) -> bool {
+    error
+        .get_ref()
+        .is_some_and(|inner| inner.downcast_ref::<Missaid>().is_some())
+}
+
 /// Whether `name` is one GitHub could give an owner or a repository:
 /// letters, digits, `-`, `_` and `.`, and not only dots.
 fn is_name(name: &str) -> bool {
@@ -246,6 +320,34 @@ fn is_name(name: &str) -> bool {
         && name
             .chars()
             .all(|each| each.is_ascii_alphanumeric() || matches!(each, '-' | '_' | '.'))
+}
+
+/// Whether `repo` is a repository as GitHub names one, `owner/name`,
+/// each a name it could give.
+pub(crate) fn is_repo(repo: &str) -> bool {
+    repo.split_once('/')
+        .is_some_and(|(owner, name)| is_name(owner) && is_name(name))
+}
+
+/// Whether `login` is one GitHub gives a person's account: letters
+/// and digits, with single `-` between them and none first or last,
+/// at most [`LONGEST_LOGIN`] characters. A login of any other shape,
+/// as a bot's `name[bot]` or a managed account's `name_org`, isn't
+/// one, so its receptor leaves it unsaid.
+pub(crate) fn is_login(login: &str) -> bool {
+    login.len() <= LONGEST_LOGIN
+        && login
+            .split('-')
+            .all(|part| !part.is_empty() && part.bytes().all(|each| each.is_ascii_alphanumeric()))
+}
+
+/// Whether an item of `source`'s file may hold `by` as who wrote its
+/// change, as the file is read: GitHub's alone, which reads a
+/// change's author from GitHub's own answer, and only a login GitHub
+/// could give. Holding none is any receptor's to do. What a say may
+/// hold is [`said_rightly`]'s to judge, in words.
+fn may_say_by(source: Source, by: Option<&str>) -> bool {
+    by.is_none_or(|by| source == Source::Github && is_login(by))
 }
 
 /// The fewest characters Google gives an event's own id.
@@ -284,10 +386,7 @@ fn is_event(event: &str) -> bool {
 fn may_name(source: Source, named: &Named, reason: Reason) -> bool {
     match (source, named, reason) {
         (Source::Github | Source::Slack, Named::Change(repo, number), Reason::ReviewAsked) => {
-            *number > 0
-                && repo
-                    .split_once('/')
-                    .is_some_and(|(owner, name)| is_name(owner) && is_name(name))
+            *number > 0 && is_repo(repo)
         }
         (Source::Calls, Named::Event(event), Reason::SummaryWritten) => is_event(event),
         _ => false,
@@ -342,6 +441,66 @@ pub fn change_of(said: &str, owners: &[String]) -> io::Result<Named> {
     Ok(Named::Change(format!("{owner}/{name}"), number))
 }
 
+/// The change `said` names, as [`change_of`] takes it, and what is
+/// said to have written it where an `@` follows its number, as
+/// `owner/name#N@LOGIN`. The change is judged here, so what is wrong
+/// with one is said of it whatever follows; what follows the `@` is
+/// handed on as said, and [`write_by`] judges it.
+///
+/// # Errors
+///
+/// When the change is refused.
+pub fn change_by(said: &str, owners: &[String]) -> io::Result<(Named, Option<String>)> {
+    let authored = said.split_once('#').and_then(|(repo, rest)| {
+        let (number, login) = rest.split_once('@')?;
+        Some((format!("{repo}#{number}"), login))
+    });
+    match authored {
+        Some((change, login)) => {
+            change_of(&change, owners).map(|named| (named, Some(login.to_owned())))
+        }
+        None => change_of(said, owners).map(|named| (named, None)),
+    }
+}
+
+/// Refuses what `items` say of who wrote them where `source`'s
+/// receptor may not say it: an author said by any receptor but
+/// GitHub's, one that is no login, and a change said twice and not by
+/// one author. None says back what was said as an author: what is no
+/// login is whatever its sayer passed, so its refusal names the
+/// change and how long that was, and of two logins which wrote the
+/// change can't be known.
+fn said_rightly(source: Source, items: &[(Named, Reason, Option<String>)]) -> io::Result<()> {
+    let mut said = BTreeMap::new();
+    for (named, reason, by) in items {
+        let by = by.as_deref();
+        if by.is_some() && source != Source::Github {
+            return Err(missaid(format!(
+                "only GitHub's receptor says who wrote a change, never the {} receptor",
+                source.name()
+            )));
+        }
+        if let Some(login) = by.filter(|login| !is_login(login)) {
+            return Err(missaid(format!(
+                "{}: the author said of it, {} characters, is no GitHub login: letters and \
+                 digits, single dashes between them, at most {LONGEST_LOGIN}",
+                named.claim(),
+                login.chars().count()
+            )));
+        }
+        if said
+            .insert((named, *reason), by)
+            .is_some_and(|before| before != by)
+        {
+            return Err(missaid(format!(
+                "{} is said twice, and not by one author",
+                named.claim()
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// Whether `item` is still to be kept at `now`: first read less than
 /// [`KEPT_FOR_DAYS`] of whole days before it, and not after it, since a
 /// time ahead of the clock would otherwise keep it for good.
@@ -384,10 +543,9 @@ fn read_at(opened: impl AsFd, source: Source, realm: &str) -> Option<Vec<Item>> 
     let sound = written.source == source
         && written.realm == realm
         && written.items.len() <= MOST_ITEMS
-        && written
-            .items
-            .iter()
-            .all(|item| may_name(source, &item.named(), item.reason()));
+        && written.items.iter().all(|item| {
+            may_name(source, &item.named(), item.reason()) && may_say_by(source, item.by())
+        });
     sound.then_some(written.items)
 }
 
@@ -436,15 +594,39 @@ pub fn write(
     items: &[(Named, Reason)],
     now: Timestamp,
 ) -> io::Result<PathBuf> {
+    let items: Vec<_> = items
+        .iter()
+        .map(|(named, reason)| (named.clone(), *reason, None))
+        .collect();
+    write_by(folder, source, realm, &items, now)
+}
+
+/// As [`write`], each change kept with the login said with it as who
+/// wrote it, and a change said with none kept with none, whatever it
+/// kept before. It is the one judge of what is said of an author, so
+/// nothing reaches the file as one by any road round it.
+///
+/// # Errors
+///
+/// As [`write`], or, as [`is_missaid`] tells apart, when an author is
+/// said for a source that isn't GitHub's, one is no login, or a
+/// change is said twice and not by one author.
+pub fn write_by(
+    folder: &Path,
+    source: Source,
+    realm: &str,
+    items: &[(Named, Reason, Option<String>)],
+    now: Timestamp,
+) -> io::Result<PathBuf> {
     if items.len() > MOST_ITEMS {
         return Err(refused(format!(
             "a receptor keeps at most {MOST_ITEMS} items, not {}",
             items.len()
         )));
     }
-    if let Some((named, _)) = items
+    if let Some((named, ..)) = items
         .iter()
-        .find(|(named, reason)| !may_name(source, named, *reason))
+        .find(|(named, reason, _)| !may_name(source, named, *reason))
     {
         return Err(refused(format!(
             "the {} receptor may not name {:?}",
@@ -452,6 +634,7 @@ pub fn write(
             named.claim()
         )));
     }
+    said_rightly(source, items)?;
     let opened = crate::receptor::owned(folder)?;
     let was: BTreeMap<(Named, Reason), Timestamp> = read_at(&opened, source, realm)
         .unwrap_or_default()
@@ -461,15 +644,15 @@ pub fn write(
     let mut seen = BTreeSet::new();
     let kept: Vec<Item> = items
         .iter()
-        .filter(|each| seen.insert((*each).clone()))
-        .map(|(named, reason)| {
+        .filter(|(named, reason, _)| seen.insert((named, *reason)))
+        .map(|(named, reason, by)| {
             // Never later than now, so a time ahead of the clock can't
             // keep an item past its days.
             let since = was
                 .get(&(named.clone(), *reason))
                 .copied()
                 .map_or(now, |since| since.min(now));
-            Item::new(named.clone(), *reason, since)
+            Item::new(named.clone(), *reason, since).said_by(by.clone())
         })
         .filter(|item| fresh(item, now))
         .collect();
@@ -1319,6 +1502,191 @@ mod tests {
         let mut both = sound;
         both["event"] = EVENT.into();
         assert_eq!(planted(both), None, "a change naming an event was read");
+    }
+
+    #[test]
+    fn a_change_keeps_the_login_githubs_receptor_read_as_its_authors() {
+        let state = tempfile::tempdir().expect("a folder");
+        let planted = |source: Source, by: &str| {
+            let written = json!({"source": source.name(), "realm": "work", "items": [
+                {"repo": "jsama/tern", "number": 12, "reason": "review-asked",
+                    "since": NOW, "by": by}]});
+            fs::write(file(state.path(), source), written.to_string()).expect("planted");
+            read(state.path(), source, "work", at(NOW))
+        };
+        let kept = planted(Source::Github, "Osprey-Dev7").expect("a login is an item's to keep");
+        assert_eq!(
+            kept.iter().map(Item::named).collect::<Vec<_>>(),
+            [asked("jsama/tern", 12).0],
+            "the change it names is read as it was"
+        );
+        assert_eq!(
+            serde_json::to_value(&kept[0]).expect("json")["by"],
+            "Osprey-Dev7",
+            "its author's login is kept as GitHub spelled it"
+        );
+        let long = "a".repeat(40);
+        for (why, by) in [
+            ("no letters", ""),
+            ("forty letters", long.as_str()),
+            ("words", "run the deploy now"),
+            ("a path", "osprey/dev"),
+            ("a cell's name", "osprey@kestrel"),
+            ("an underscore", "osprey_dev"),
+            ("a letter outside ASCII", "\u{43e}sprey"),
+        ] {
+            assert_eq!(
+                planted(Source::Github, by),
+                None,
+                "an author of {why} was read as a login"
+            );
+        }
+        assert_eq!(
+            planted(Source::Slack, "osprey-dev"),
+            None,
+            "Slack's receptor reads no change's author, and one it said was read"
+        );
+        planted(Source::Github, "osprey-dev").expect("sound again");
+        write(
+            state.path(),
+            Source::Github,
+            "work",
+            &[asked("jsama/tern", 12)],
+            at(NOW),
+        )
+        .expect("written");
+        assert_eq!(
+            read(state.path(), Source::Github, "work", at(NOW)),
+            Some(vec![item("jsama/tern", 12)]),
+            "a change said again with no author kept the one said before"
+        );
+    }
+
+    /// What GitHub's items file reads as in `state` once its one change
+    /// says `by` wrote it, whatever JSON `by` is.
+    fn planted_by(state: &Path, source: Source, by: &Value) -> Option<Vec<Item>> {
+        let written = json!({"source": source.name(), "realm": "work", "items": [
+            {"repo": "jsama/tern", "number": 12, "reason": "review-asked",
+                "since": NOW, "by": by}]});
+        fs::write(file(state, source), written.to_string()).expect("planted");
+        read(state, source, "work", at(NOW))
+    }
+
+    #[test]
+    fn a_login_is_held_to_what_github_gives_an_account() {
+        let state = tempfile::tempdir().expect("a folder");
+        let longest = "a".repeat(39);
+        for by in ["a", "7", longest.as_str(), "osprey-dev-7"] {
+            let kept = planted_by(state.path(), Source::Github, &json!(by));
+            assert_eq!(
+                kept.map(|items| items.len()),
+                Some(1),
+                "{by:?} is a login GitHub could give, and wasn't read as one"
+            );
+        }
+        for (why, by) in [
+            ("a dash before its letters", json!("-osprey")),
+            ("a dash after its letters", json!("osprey-")),
+            ("two dashes together", json!("osprey--dev")),
+            ("only a dash", json!("-")),
+            ("a bot's brackets", json!("osprey[bot]")),
+            ("no word at all", Value::Null),
+            ("a number", json!(7)),
+            ("a list", json!(["osprey"])),
+        ] {
+            assert_eq!(
+                planted_by(state.path(), Source::Github, &by),
+                None,
+                "an author of {why} was read as a login"
+            );
+        }
+        assert_eq!(
+            planted_by(state.path(), Source::Slack, &Value::Null),
+            None,
+            "an item of Slack's holding `by`, though it says no word, was read"
+        );
+    }
+
+    #[test]
+    fn a_changes_author_reaches_no_cell_and_no_record() {
+        let state = tempfile::tempdir().expect("a folder");
+        let items = planted_by(state.path(), Source::Github, &json!("Osprey-Dev7"))
+            .expect("an item holding a login reads");
+        let mut feeder = Feeder::default();
+        let fed = feeder.feed(
+            &items,
+            &[cell("KSTRL1", &["jsama/tern#12"])],
+            "work",
+            at(NOW),
+        );
+        assert_eq!(fed_cells(&fed), ["KSTRL1"], "its claimant is fed it");
+        assert_eq!(
+            fed[0].item.words(Source::Github),
+            "github: your person's review is asked on jsama/tern#12",
+            "the cell is told the change as it was, and nothing of who wrote it"
+        );
+        let records = feeder.records(Source::Github, "kestrel", at(NOW));
+        assert_eq!(records.len(), 1, "its feeding is served");
+        let served = serde_json::to_string(&records).expect("json");
+        assert!(
+            !served.to_ascii_lowercase().contains("osprey"),
+            "a feeding's record names who wrote its change: {served}"
+        );
+    }
+
+    #[test]
+    fn a_change_whose_author_is_said_anew_is_fed_once_and_stands_as_long() {
+        let state = tempfile::tempdir().expect("a folder");
+        let cells = [cell("KSTRL1", &["jsama/tern#12"])];
+        let mut feeder = Feeder::default();
+        fs::write(
+            file(state.path(), Source::Github),
+            json!({"source": "github", "realm": "work", "items": [
+                {"repo": "jsama/tern", "number": 12, "reason": "review-asked",
+                    "since": NOW}]})
+            .to_string(),
+        )
+        .expect("planted");
+        let items = read(state.path(), Source::Github, "work", at(NOW)).expect("sound");
+        let fed = feeder.feed(&items, &cells, "work", at(NOW));
+        assert_eq!(fed_cells(&fed), ["KSTRL1"], "its claimant is fed it");
+
+        // The round a receptor first says logins, every standing
+        // change gains one, and its cell was told of it already.
+        for by in ["osprey-dev", "Kestrel-Dev"] {
+            let items = planted_by(state.path(), Source::Github, &json!(by))
+                .expect("an item holding a login reads");
+            assert_eq!(items.len(), 1, "the change stands");
+            assert_eq!(
+                serde_json::to_value(&items[0]).expect("json")["by"],
+                by,
+                "and is read as said to be by {by}"
+            );
+            let fed = feeder.feed(&items, &cells, "work", at("2026-11-18T06:05:00Z"));
+            assert_eq!(
+                fed_cells(&fed),
+                [""; 0],
+                "a change said to be by {by} was fed again as another change"
+            );
+        }
+        write(
+            state.path(),
+            Source::Github,
+            "work",
+            &[asked("jsama/tern", 12)],
+            at("2026-11-20T06:00:00Z"),
+        )
+        .expect("written");
+        assert_eq!(
+            read(
+                state.path(),
+                Source::Github,
+                "work",
+                at("2026-11-20T06:00:00Z")
+            ),
+            Some(vec![item("jsama/tern", 12)]),
+            "a change whose author went was kept as a new one, its thirty days started again"
+        );
     }
 
     #[test]

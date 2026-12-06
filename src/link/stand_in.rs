@@ -11,6 +11,35 @@ use crate::link::starts::{Ask, Asked, Asks, There};
 use crate::wire::{Reply, Response};
 
 impl Asks {
+    /// Stands in for a link reaching `machine` that reads as there
+    /// and takes no ask, as one does that dropped between the look
+    /// that found its machine and the ask of it: each ask of it never
+    /// leaves this node. It reads as there for as long as the test
+    /// runs.
+    pub(crate) fn taking_no_ask_as(&self, machine: &str) {
+        let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let (asked, reaching) = self.reach(machine, there);
+        drop(asked);
+        // What reaches the machine stays, with nothing to take an ask.
+        std::mem::forget(reaching);
+    }
+
+    /// Stands in for a link reaching `machine` that takes each ask
+    /// and drops before it answers, as the link to a machine
+    /// restarting on a build it took does.
+    pub(crate) fn dropping_unanswered_as(&self, machine: &str) {
+        let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let (mut asked, reaching) = self.reach(machine, there);
+        tokio::spawn(async move {
+            while let Some(Ask { answer, .. }) = asked.recv().await {
+                drop(answer);
+            }
+            drop(reaching);
+        });
+    }
+}
+
+impl Asks {
     /// Stands in for a link reaching `machine` that is handed each
     /// quest asked of it: what this answers yields the quest's id and
     /// where its answer goes, answered or not as the test says. The

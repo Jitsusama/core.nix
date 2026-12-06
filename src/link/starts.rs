@@ -239,8 +239,8 @@ struct Links {
     by_machine: HashMap<String, Reaches>,
     /// How many links the node keeps in its own process to each
     /// machine now ([`Asks::keep`]), whoever carries its asks of it:
-    /// `by_machine` is the last to take those, which any client of
-    /// the node's socket may be.
+    /// `by_machine` is the last to take those, which the end of a
+    /// link another process runs may be.
     kept: HashMap<String, usize>,
     /// How a command runs on each machine the node has dialled, kept even
     /// when a link that machine dialled carries what it is asked instead.

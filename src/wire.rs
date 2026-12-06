@@ -140,6 +140,18 @@ pub enum Request {
         /// none asks for the quest's record alone.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         document: Option<String>,
+        /// Who asked, as the link's end handing the other machine's ask
+        /// to this node says; absent where a client asks for itself.
+        /// It is logged with the ask where the node takes its asker
+        /// for a link's end, and decides nothing: said once, as JSON
+        /// of any shape but its own, it is read as absent, never as
+        /// an ask that can't be read.
+        #[serde(
+            default,
+            deserialize_with = "asked_by",
+            skip_serializing_if = "Option::is_none"
+        )]
+        asked_by: Option<AskedBy>,
     },
     /// Run a command where placement chooses, as the node's own: answered
     /// with [`Response::Running`], then a [`Ran`] a line for as long as it
@@ -837,8 +849,9 @@ pub struct Run {
     /// was given the run's quest. Left out where false, so a node
     /// from before it reads a run as it did. Only a link's end says
     /// it: what a far end says of it is dropped as the run is heard.
-    /// No node believes it of any asker yet; one that does must take
-    /// it only of an asker that speaks for a link.
+    /// A node that keeps which machine made it believes it only of
+    /// a link's end, and runs what is so marked strictly fenced in
+    /// the scratch of its quest, counted apart and bounded.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub proven: bool,
     /// Whether a link's end, handing this run to its own node, says
@@ -851,7 +864,8 @@ pub struct Run {
     /// believes it, of the askers it believes a relayed start's word of, and
     /// runs it as that machine's node judged it; a run any other
     /// machine asks it runs strictly fenced where a person works,
-    /// and not at all where none does.
+    /// and where none does only one its end marked a room beside's
+    /// ([`Self::proven`]).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub made: bool,
 }
@@ -970,6 +984,24 @@ pub struct Hypha {
     pub document: Option<Document>,
 }
 
+/// Who asked for a quest over a link, as the end of that link says to
+/// its own node: words for the node's log alone, which nothing weighs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AskedBy {
+    /// The machine at the link's other end, whose node asked.
+    pub machine: String,
+    /// Who asked that machine's node, in its words.
+    pub by: String,
+}
+
+/// Reads who asked ([`AskedBy`]), or nobody where it is said as JSON
+/// of a shape this build doesn't read: it is for the log alone, so an
+/// ask is never refused for its shape.
+fn asked_by<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<AskedBy>, D::Error> {
+    let said = serde_json::Value::deserialize(said)?;
+    Ok(serde_json::from_value(said).ok())
+}
+
 /// A document asked of the node that holds it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Document {
@@ -1072,6 +1104,14 @@ pub struct Fared {
     pub machine: String,
     /// Each line's id, and how it fared.
     pub lines: Vec<(String, Fare)>,
+    /// When the end made this word, by the wall clock in
+    /// milliseconds, which it writes its mark that it stands apart
+    /// by too: a word that a line was held back counts as said
+    /// then, so one made before a mark and taken after it counts
+    /// as from before. An end from before this says none, and its
+    /// word counts from when its node takes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub made: Option<i64>,
 }
 
 /// How a line fared on a link, as that link's end judged it.

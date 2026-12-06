@@ -8,7 +8,9 @@
 //!
 //! - the node's log says who asked for which document of which quest
 //!   and how it was answered, never a word of what the document holds
-//!   and no name an asker made up;
+//!   and no name of a quest or a document that an asker made up; the
+//!   one thing it writes that an asker chose is who a link's end says
+//!   asked, quoted, cut and counted ([`Documents::told_named`]);
 //! - a document that holds anything shaped like a token isn't sent: one
 //!   whose name says it holds a secret
 //!   ([`crate::carry::secrets::names_a_secret`], as a carry judges a
@@ -32,6 +34,9 @@
 //! matter can't be read to its end, or isn't text, keeps its quest's
 //! documents home, and a store that can't be read is said to be so,
 //! never to hold nothing.
+//!
+//! Long because every term a document is sent on, and each shape of a
+//! token it is kept for, is judged in this one place.
 
 use std::collections::VecDeque;
 use std::fs;
@@ -46,9 +51,9 @@ use serde_json::Value;
 use tokio::sync::Semaphore;
 
 use super::hyphae::{self, Hyphae};
-use super::{Processes, Shared};
+use super::{Processes, Shared, link_end};
 use crate::store::Store;
-use crate::wire::{Document, Hypha, Kept, Reply, Response};
+use crate::wire::{AskedBy, Document, Hypha, Kept, Reply, Response};
 use crate::{daemon, forage};
 
 #[cfg(test)]
@@ -96,6 +101,18 @@ const PREFIXED: usize = 30;
 /// one, and no text is walked twice over for either.
 const LONGEST_PART: usize = 4096;
 
+/// How many letters the log says of each name a link's end says asked.
+const NAMED_MOST: usize = 64;
+
+/// How many lines a minute the log says with the names a link's end
+/// says asked, for each machine named. The other machine chooses who
+/// it says asked there, so the lines that carry a name it chose are
+/// bounded by count, as a link's own log is, and each machine by its
+/// own count, so none takes another's. Past them its asks are said as
+/// they were before a link's end said who asked, by the machine alone
+/// ([`Documents::told`]).
+const NAMED_A_MINUTE: usize = 30;
+
 /// The documents of the quests a store holds, each got by name.
 pub(super) struct Documents {
     /// The quest store, or none where the node shares none.
@@ -109,6 +126,10 @@ pub(super) struct Documents {
     patience: Duration,
     /// The lines the log said within the last [`TOLD_AGAIN`].
     said: Mutex<VecDeque<(String, Instant)>>,
+    /// Of each line the log said within the last [`TOLD_AGAIN`] with
+    /// the names a link's end said asked: the machine it named, the
+    /// line, and when.
+    named: Mutex<VecDeque<(String, String, tokio::time::Instant)>>,
 }
 
 impl Documents {
@@ -120,6 +141,7 @@ impl Documents {
             reading: Arc::new(Semaphore::new(READING_AT_ONCE)),
             patience: TURN_WAIT,
             said: Mutex::default(),
+            named: Mutex::default(),
         }
     }
 
@@ -140,6 +162,23 @@ impl Documents {
         quest: String,
         name: Option<String>,
     ) -> Result<Hypha, String> {
+        self.asked_for_one((asker, None), quest, name).await
+    }
+
+    /// [`Self::asked`], where the asker is the end of a link that says
+    /// `named` asked, whom the log names beside it
+    /// ([`Self::told_named`]); an ask told to ask again is said of
+    /// the end alone.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::asked`].
+    async fn asked_for_one(
+        self: Arc<Self>,
+        (asker, named): (String, Option<AskedBy>),
+        quest: String,
+        name: Option<String>,
+    ) -> Result<Hypha, String> {
         let what = asked_for(name.as_deref());
         let turn = Arc::clone(&self.reading).acquire_owned();
         let Ok(Ok(turn)) = tokio::time::timeout(self.patience, turn).await else {
@@ -152,10 +191,7 @@ impl Documents {
         let (reader, by) = (Arc::clone(&self), asker.clone());
         let read = move || {
             let _turn = turn;
-            match &name {
-                Some(name) => reader.got(&by, &quest, name),
-                None => reader.record(&by, &quest),
-            }
+            reader.answered((&by, named.as_ref()), &quest, name.as_deref())
         };
         let reading = tokio::task::spawn_blocking(read);
         let Ok(read) = tokio::time::timeout(self.patience, reading).await else {
@@ -177,8 +213,9 @@ impl Documents {
     /// When this node holds no such quest, when its hypha names no such
     /// document, when the document isn't text, and when the store can't
     /// be read now.
+    #[cfg(test)]
     pub(super) fn got(&self, asker: &str, quest: &str, name: &str) -> Result<Hypha, String> {
-        self.answered(asker, quest, Some(name))
+        self.answered((asker, None), quest, Some(name))
     }
 
     /// The record of the quest `quest` alone, as `asker` asked for it,
@@ -188,12 +225,19 @@ impl Documents {
     ///
     /// When this node holds no such quest, and when the store can't be
     /// read now.
+    #[cfg(test)]
     pub(super) fn record(&self, asker: &str, quest: &str) -> Result<Hypha, String> {
-        self.answered(asker, quest, None)
+        self.answered((asker, None), quest, None)
     }
 
-    /// [`Self::got`] where a document is named, else [`Self::record`].
-    fn answered(&self, asker: &str, quest: &str, name: Option<&str>) -> Result<Hypha, String> {
+    /// [`Self::got`] where a document is named, else [`Self::record`],
+    /// the log naming beside `asker` whom a link's end says asked.
+    fn answered(
+        &self,
+        (asker, named): (&str, Option<&AskedBy>),
+        quest: &str,
+        name: Option<&str>,
+    ) -> Result<Hypha, String> {
         let answered = self.read(quest, name);
         let (what, alone, name) = (asked_for(name), name.is_none(), name.unwrap_or_default());
         // What an asker names is said only once the node is known to
@@ -221,7 +265,11 @@ impl Documents {
                 "{quest}'s {name}, kept since it holds something shaped like a token: {shape}"
             ),
         };
-        self.told(format!("mycelium: {asker} asked for {which}"));
+        let did = format!("asked for {which}");
+        match named {
+            Some(named) => self.told_named(asker, named, &did),
+            None => self.told(format!("mycelium: {asker} {did}")),
+        }
         answered
             .map(Sent::answer)
             .map_err(|missing| missing.said().to_owned())
@@ -241,6 +289,35 @@ impl Documents {
             recent.pop_front();
         }
         recent.push_back((line, Instant::now()));
+    }
+
+    /// Says on the node's log that `asker`, the end of a link that says
+    /// `named` asked, `did` something: with both names on
+    /// [`NAMED_A_MINUTE`] lines a minute for each machine named, and
+    /// past them with the machine's alone, as any line is said
+    /// ([`Self::told`]). A line said within the last minute isn't said
+    /// again and takes no place of the machine's.
+    fn told_named(&self, asker: &str, named: &AskedBy, did: &str) {
+        let AskedBy { machine, by } = named;
+        let word = "by its link's end's word";
+        let line = format!("mycelium: {asker}, for {by:?} of {machine:?} {word}, {did}");
+        let now = tokio::time::Instant::now();
+        let mut lately = self.named.lock().unwrap_or_else(PoisonError::into_inner);
+        lately.retain(|(_, _, at)| now.duration_since(*at) < TOLD_AGAIN);
+        if lately.iter().any(|(_, said, _)| *said == line) {
+            return;
+        }
+        let its = lately.iter().filter(|(of, _, _)| of == machine);
+        if its.count() < NAMED_A_MINUTE {
+            said!("{line}");
+            lately.push_back((machine.clone(), line, now));
+            return;
+        }
+        drop(lately);
+        self.told(format!(
+            "mycelium: {asker}, for one of {machine:?} past {NAMED_A_MINUTE} lines a minute \
+             {word}, {did}"
+        ));
     }
 
     /// The quest `quest`'s record, with its document `name` where one
@@ -764,18 +841,86 @@ impl<S: Store> Shared<S> {
     /// quest `quest`, and its document `name` where it names one, the
     /// log naming it as the kernel does: its process, its account and
     /// its control group, which says what it was long after the
-    /// process is gone.
-    pub(super) async fn hypha(&self, quest: String, name: Option<String>) -> Reply {
+    /// process is gone. The end of a link is such a client, and the
+    /// machine and session it says asked (`asked_by`) are written
+    /// beside it as its word ([`Documents::told_named`]), each cut to
+    /// one line of [`NAMED_MOST`] letters. Said by any asker that is
+    /// no link's end ([`Self::no_links_end_because`]) they are
+    /// dropped, so no session is written of as a link's end is, and
+    /// the log says why, once a minute as any line. They are for the
+    /// log alone: who is answered, and what, is the same with them and
+    /// without.
+    pub(super) async fn hypha(
+        &self,
+        quest: String,
+        name: Option<String>,
+        asked_by: Option<AskedBy>,
+    ) -> Reply {
         let procs = match self.processes.kernel() {
             Processes::Folder(procs) => Some(procs.as_path()),
             _ => None,
         };
         let client = (self.client, self.client_user);
         let asker = crate::take::told::Asker::of(client, procs, None).to_string();
+        let cut =
+            |said: &str| -> String { (forage::one_line(said).chars().take(NAMED_MOST)).collect() };
+        let unbelieved = match &asked_by {
+            Some(_) => self.no_links_end_because().await,
+            None => None,
+        };
+        if let Some(why) = &unbelieved {
+            let left = "names who asked, which this log leaves out";
+            (self.documents).told(format!("mycelium: {asker} {left}: {why}"));
+        }
+        let named = asked_by
+            .filter(|_| unbelieved.is_none())
+            .map(|AskedBy { machine, by }| AskedBy {
+                machine: cut(&machine),
+                by: cut(&by),
+            });
         Arc::clone(&self.documents)
-            .asked(asker, quest, name)
+            .asked_for_one((asker, named), quest, name)
             .await
             .map(|hypha| Response::Hypha(Box::new(hypha)))
+    }
+
+    /// Why who asks is no end of a link, whose word of who asked the
+    /// log writes, in words its line can say, or nothing where it is
+    /// one. A link's end is a process of this node's own account that
+    /// is this node's own process, as the end of a link it dialled is;
+    /// or, where no person works and sessions run as an account of
+    /// their own, one that speaks for a link
+    /// ([`link_end::no_links_end_because`]), as the end of a link
+    /// another machine dialled does on a room. A session is neither,
+    /// so what it says of who asked is never written. It errs towards
+    /// no: where a person works a session runs as this node's account
+    /// and may shed every mark of what it is, so the end SSH started
+    /// there is believed no more than it, nor is any asker but this
+    /// node's own process on a machine whose kernel proves no link's
+    /// end, as a Mac. Only an
+    /// asker on a room is judged, so an ask elsewhere waits on nothing
+    /// for it.
+    async fn no_links_end_because(&self) -> Option<String> {
+        if self.client_user != Some(rustix::process::geteuid().as_raw()) {
+            return Some("it is no process of this node's account".to_owned());
+        }
+        let own = std::process::id();
+        if (self.client).is_some_and(|pid| u32::try_from(pid) == Ok(own)) {
+            return None;
+        }
+        if !self.processes.is_unattended() {
+            let why = "a person works here, where only this node's own process is believed";
+            return Some(why.to_owned());
+        }
+        if !self.starts_apart {
+            let why = "sessions here run as this node's account, so any could say it";
+            return Some(why.to_owned());
+        }
+        let Ok((_, claims)) = self.judged().await else {
+            return Some("it couldn't be judged".to_owned());
+        };
+        let (client, began) = (self.client, self.client_started);
+        link_end::no_links_end_because(client, began, &claims, &self.processes)
     }
 
     /// The document `name` of the quest `quest`, as `asker` asked this

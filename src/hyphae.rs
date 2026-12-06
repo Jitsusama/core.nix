@@ -162,6 +162,7 @@ fn one<'a>(
             let ask = Request::Hypha {
                 quest: quest.to_owned(),
                 document: document.map(str::to_owned),
+                asked_by: None,
             };
             (socket, serde_json::to_value(ask).map_err(io::Error::other)?)
         }

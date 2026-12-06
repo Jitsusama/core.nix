@@ -270,7 +270,9 @@ pub struct Machine {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub reached: BTreeMap<String, bool>,
     /// The machines that tell it their sessions themselves and are in
-    /// reach of it now, by name: those it links, whichever end dialled.
+    /// reach of it now, by name: those it links, whichever end dialled,
+    /// each named a little while after its last session ended, while
+    /// its link stands ([`crate::link::stubs::Linked::saying`]).
     /// Only a link's end says it, of what its store holds, and only one
     /// whose node tells no link of the sessions living through its
     /// others ([`crate::link::stubs`]), so the node that does tells it

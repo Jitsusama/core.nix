@@ -4823,14 +4823,20 @@ impl Exchange {
     /// When the quest's ledger can't be read or kept.
     fn read_by_worker(&mut self, id: &str, files: BTreeMap<String, State>) -> io::Result<()> {
         // Held only where it is shared, since sharing stops under the
-        // hold too.
-        let Some(mut held) = self.places.ledgers().hold_shared(id)? else {
+        // hold too. Held as it was read: a worker says what it holds
+        // again and again, and most of its words change nothing, so
+        // the ledger is copied only for one that does.
+        let Some(looked) = self.places.ledgers().hold_shared_to_look(id)? else {
             return Ok(());
         };
         if self.writes(id) {
-            self.hold_journey(id, &held.ledger, &files);
+            self.hold_journey(id, &looked.ledger, &files);
         }
-        self.sent_before(id, &held.ledger, &files);
+        self.sent_before(id, &looked.ledger, &files);
+        if !looked.ledger.would_read_by(&self.other, &files) {
+            return Ok(());
+        }
+        let mut held = looked.to_change();
         if held.ledger.read_by(&self.other, files) {
             held.keep()?;
         }
@@ -5171,7 +5177,7 @@ impl Exchange {
     /// ([`Self::takes_back_ended`]).
     fn stops_ended(&mut self, ledgers: &Ledgers, id: &str) -> io::Result<bool> {
         let ended_by = {
-            let held = ledgers.hold(id)?;
+            let held = ledgers.hold_to_look(id)?;
             if !ledgers.shares(id) {
                 return Ok(true);
             }
@@ -21806,7 +21812,13 @@ mod tests {
         })
         .expect("heard once given");
         near.look().expect("skiff looks");
-        let read = skiff.places.ledgers().read(QUEST).expect("the ledger").read;
+        let read = skiff
+            .places
+            .ledgers()
+            .read(QUEST)
+            .expect("the ledger")
+            .read
+            .clone();
         let tern_holds = |key: &str| read.get("tern").and_then(|files| files.get(key)).cloned();
         assert_eq!(
             tern_holds(&readme.0),
@@ -25703,6 +25715,66 @@ mod tests {
         );
     }
 
+    // 6 Dec: home's node took a whole core all day, and a third of its
+    // worker threads' time went to one line: each Holds a worker said
+    // was heard holding the quest's ledger, which copied it whole, and
+    // nearly every one changed nothing, so the copy was dropped. 25
+    // workers said them of 309 quests, whose ledgers ran to 5.4 MB.
+    #[test]
+    fn what_a_worker_says_it_holds_again_copies_no_ledger() {
+        const NOTES: &str = "attachments/notes.md";
+        let key = format!("record/{NOTES}");
+        let (skiff, tern, mut near, mut far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        skiff.write(NOTES, "one\n");
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(tern.read(NOTES).as_deref(), Some("one\n"), "tern holds it");
+        let holds = |text: &[u8]| {
+            let state = State {
+                hash: Some(content(text).hash),
+                ..State::default()
+            };
+            Say::Holds {
+                quest: QUEST.to_owned(),
+                files: BTreeMap::from([(key.clone(), state)]),
+            }
+        };
+        let entered = || {
+            let ledger = skiff.places.ledgers().look(QUEST).expect("looked at");
+            let read = ledger.read.get("tern").and_then(|read| read.get(&key));
+            read.and_then(|state| state.hash.clone())
+        };
+        let one = content(b"one\n").hash;
+        assert_eq!(entered(), Some(one), "and skiff entered that it does");
+
+        let copied = super::super::ledger::copied_here;
+        let before = copied();
+        for _ in 0..3 {
+            near.hear(holds(b"one\n")).expect("skiff hears");
+        }
+        assert_eq!(
+            copied(),
+            before,
+            "what tern says again, as skiff entered it, copies no ledger"
+        );
+        near.look().expect("skiff looks");
+        assert_eq!(
+            copied(),
+            before,
+            "nor does a look that finds nothing changed"
+        );
+
+        // What changes the ledger is entered still, on a copy.
+        near.hear(holds(b"another\n")).expect("skiff hears");
+        assert_eq!(
+            entered(),
+            None,
+            "a copy tern holds that isn't skiff's is entered as read no longer"
+        );
+        assert_eq!(copied(), before + 1, "on the one copy changed and kept");
+    }
+
     // The same finding: a copy of this end's the worker was sent, coming
     // where a writing of the worker's was asked for, is this end's own
     // too, as it is where the worker's writing came to nothing and it
@@ -26751,11 +26823,20 @@ mod tests {
         tern_sends(&mut near, "more.txt", "m");
         let before = crate::lines::said().len();
 
-        // It ends here, and another machine's link stops it as its look
-        // does one ended at both ends, taking it back from tern.
-        skiff.write("README.md", &shared_readme("concluded"));
+        // Our council on the copy a hold made, 6 December (F11): asked
+        // of one not ended here, another machine's link holds its
+        // ledger as read to tell so, and copies none.
         let kestrel = Machine::new("kestrel");
         let mut peer = skiff.exchange(&kestrel);
+        let copied = super::super::ledger::copied_here;
+        let held = copied();
+        let unended = peer.stops_ended(&skiff.places.ledgers(), QUEST);
+        assert!(!unended.expect("looked at"), "one not ended is shared on");
+        assert_eq!(copied(), held, "and telling so copies no ledger");
+
+        // It ends here, and that link stops it as its look does one
+        // ended at both ends, taking it back from tern.
+        skiff.write("README.md", &shared_readme("concluded"));
         let done = peer.stops_ended(&skiff.places.ledgers(), QUEST);
         assert!(done.expect("stopped"), "the other link is done with it");
         let places = &skiff.places;

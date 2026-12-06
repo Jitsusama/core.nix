@@ -68,10 +68,13 @@ const WITHIN: Option<Duration> = if cfg!(debug_assertions) {
 /// busy moment slows each alike, and the fastest of each taken.
 const TIMINGS: usize = 5;
 
-/// How many times each build is timed at most, while the growth isn't yet
-/// within its bar. A machine as loaded as a Mac at a load of 45 slows the
-/// cells past any cache more than those within it, so more turns find it
-/// a quieter moment for each (04TNWT, 2026-11-16: 3.34 times against 3).
+/// How many times each build, and the lock's hold, is timed at most,
+/// while the growth or the hold isn't yet within its bar. A machine as
+/// loaded as a Mac at a load of 45 slows the cells past any cache more
+/// than those within it, so more turns find it a quieter moment for
+/// each (04TNWT, 2026-11-16: 3.34 times against 3, of the growth; the
+/// hold went past its bar on rooms at a load near their cores, 6
+/// December 2026: 5.40 ms and 6.28 ms against 5).
 const MOST_TIMINGS: usize = 25;
 
 /// When the realm stands, in milliseconds since the epoch.
@@ -162,7 +165,15 @@ fn the_fold_holds_the_nodes_lock_briefly_over_all_it_holds() {
     state.add_messages(messages);
     let aliases: HashMap<String, String> = (0..cells).map(|n| (address(n), address(n))).collect();
     let (mut locked, mut folded) = (Duration::MAX, Duration::MAX);
-    for _ in 0..TIMINGS {
+    // The fastest of a few turns, and of more while the lock's hold
+    // isn't yet within its bar: on a machine running a whole suite
+    // beside this, a turn's own processor time grows with what the
+    // others push from its caches (FCF1K1, 2026-12-06: red in a whole
+    // run, green alone).
+    for turn in 0..MOST_TIMINGS {
+        if turn >= TIMINGS && locked < LOCKED_WITHIN {
+            break;
+        }
         let begun = thread_time();
         let shared = state.shared_messages();
         let taken = thread_time();

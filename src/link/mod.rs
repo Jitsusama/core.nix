@@ -3352,6 +3352,24 @@ fn admitted(store: &impl Store, machine: &str, worker: bool) -> io::Result<Optio
     Ok(before)
 }
 
+/// Whether a link of this machine's own with `machine` stands, as the
+/// store's marks say: one was let in ([`admitted`]) and none has
+/// dropped since ([`End::leave`]). One that a newer link took over
+/// marks its drop before the newer is let in, so the newer stands. A
+/// drop stamped at the millisecond the next link was let in reads as
+/// one since, as does any where the clock was set back between the
+/// two: nothing waits for that link then, as nothing did before
+/// there was a wait. Some ends mark no drop: a link killed outright,
+/// one stopped with its node, one whose machine handed over, and one
+/// whose mark couldn't be written. Such a link reads as standing
+/// until the next is let in, so what waits on this asks too whether
+/// a session of the machine is held out of reach
+/// ([`stubs::out_of_reach`]), which each of those but the first
+/// marks, and waits no longer than its own time either way.
+fn link_stands(store: &impl Store, machine: &str) -> bool {
+    (store.admitted_at(machine)).is_some_and(|at| store.endings(machine, at) == 0)
+}
+
 /// Says this end's hello, saying whether its way in `releases` the other
 /// end's machine, and hears and admits the other end's, waiting on it no
 /// longer than `within`, if that says how long. Why one is refused is kept
@@ -5009,6 +5027,42 @@ impl<S: Store> End<S> {
         }
     }
 
+    /// How a take of a build of `kind`, numbered `ask`, is refused an
+    /// end weighed as a worker is, or nothing where it isn't refused
+    /// here: a build of mycelium from a sibling room the key its link
+    /// came in by proved ([`Self::hears_a_keyed_sibling`]), which is
+    /// judged as it's handed to this machine's node
+    /// ([`Self::take_build`]), which takes it by its own key and
+    /// floor. A sibling room no key proved is told so, since its link
+    /// may be let in by a key another time; one a key proved asked a
+    /// harness, which no room passes on ([`crate::take::passed`]); and
+    /// any other is refused as all else it asks is
+    /// ([`Self::refused`]).
+    fn build_refused(&self, ask: u64, kind: crate::take::Kind) -> Option<Refused> {
+        if kind == crate::take::Kind::Mycelium && self.hears_a_keyed_sibling() {
+            return None;
+        }
+        if self.worker || !self.homed.keeps_few() {
+            return Some(self.refused(ask, "takes no build for"));
+        }
+        let (here, room) = (&self.here, &self.other);
+        let why = if self.proven {
+            format!(
+                "{here} takes no harness for {room}, a room beside it: a room passes on only \
+                 a build of mycelium it proved"
+            )
+        } else {
+            format!(
+                "{here} takes no build for {room}: no key this link came in by proved it is \
+                 {room}"
+            )
+        };
+        Some(Refused::Answered(Box::new(Frame::Started {
+            ask,
+            reply: Err(why),
+        })))
+    }
+
     /// How a start numbered `ask` is refused an end weighed as a worker
     /// is: a sibling room nothing proved is told that, since its link
     /// may be let in by a key, or dialled from here, another time, and
@@ -5050,7 +5104,7 @@ impl<S: Store> End<S> {
             Frame::Start { ask, .. } => Some(self.start_refused(*ask)),
             Frame::Steer { ask, .. } => Some(self.refused(*ask, "takes no steers from")),
             Frame::Update { ask } => Some(self.refused(*ask, "updates nothing for")),
-            Frame::Take { ask, .. } => Some(self.refused(*ask, "takes no build for")),
+            Frame::Take { ask, kind, .. } => self.build_refused(*ask, *kind),
             Frame::Carry { ask, .. } => Some(self.refused(*ask, "carries nothing for")),
             Frame::End { ask, by, .. } => self.end_refused(*ask, by),
             // A worker's ask for a quest is judged as it's answered
@@ -6597,6 +6651,17 @@ impl<S: Store> End<S> {
         !self.worker && self.homed.keeps_few() && self.proved()
     }
 
+    /// Whether the other end is a sibling room the key its link came
+    /// in by proved ([`Self::proven`]): what a build of mycelium is
+    /// taken from ([`Self::build_refused`]). A take has a new build
+    /// run here, so it goes by the key alone and not by this node's
+    /// dial of a line of its SSH file, which proves a place and no
+    /// name ([`Self::hears_a_proven_sibling`]); a take crosses only
+    /// from the end that dialled, so no end sends one that way.
+    const fn hears_a_keyed_sibling(&self) -> bool {
+        self.proven && self.hears_a_proven_sibling()
+    }
+
     /// Why the other end is asked no lend, where it isn't: a lend
     /// carries a session's own words, so it leaves for no end whose
     /// name is only its hello's word ([`Self::proved`]), whatever that
@@ -8036,8 +8101,13 @@ impl<S: Store> End<S> {
     /// away from the link's own work, and sends what it finds.
     async fn look(&mut self, writing: &mut Counted<impl AsyncWrite + Unpin>) -> io::Result<()> {
         // A stub that stood through its session's link being down ends
-        // once its time is spent, which no change in presence says.
-        if self.stubs_lapse.is_some_and(|lapses| now() >= lapses) {
+        // once its time is spent, which no change in presence says. Nor
+        // does any say that a machine said linked still has stayed out
+        // its time, or that its link dropped with no session left.
+        let stands = |machine: &str| link_stands(&self.store, machine);
+        if self.linked.leaves_due(stands, ENDS_AFTER)
+            || self.stubs_lapse.is_some_and(|lapses| now() >= lapses)
+        {
             self.send_presence(writing).await?;
         }
         // Nor does any say that a name came free, its holder's
@@ -9056,9 +9126,13 @@ impl<S: Store> End<S> {
     /// that tell it their sessions themselves moved in `reading`
     /// ([`stubs::linked`]): the next minute's keep would say it, and
     /// until then a node that tells stubs told this one of a machine
-    /// it links, or none of one it links no longer. An end whose node
-    /// tells stubs itself says none, and one that has yet to say its
-    /// machine says them with it.
+    /// it links, or none of one it links no longer. One that left
+    /// them while this machine's own link with it stands is said
+    /// still for as long as an end is held ([`ENDS_AFTER`]), since a
+    /// session that ends and returns within it moved them twice
+    /// ([`stubs::Linked::saying`]). An end whose node tells stubs
+    /// itself says none, and one that has yet to say its machine says
+    /// them with it.
     async fn relink(
         &mut self,
         reading: &Reading,
@@ -9067,7 +9141,13 @@ impl<S: Store> End<S> {
         if self.unstubbed.is_some() {
             return Ok(());
         }
-        let links = stubs::linked(&reading.presences, &self.other);
+        let found = stubs::linked(&reading.presences, &self.other);
+        // A node that stops ends its links with no drop marked, and
+        // marks each session held through them out of reach.
+        let lost = stubs::out_of_reach(&reading.presences);
+        let store = &self.store;
+        let stands = |machine: &str| !lost.contains(machine) && link_stands(store, machine);
+        let links = self.linked.saying(found, stands, ENDS_AFTER);
         if links == self.linked.here {
             return Ok(());
         }
@@ -10390,7 +10470,7 @@ impl<S: Store> End<S> {
     /// how lines fared since its last word.
     fn say_fared(&mut self) {
         if let Some(fared) = &mut self.fared {
-            fared.say();
+            fared.say(now());
         }
     }
 
@@ -32201,6 +32281,233 @@ mod tests {
         );
     }
 
+    /// The machines `frame` says its end links itself, where it says
+    /// its machine.
+    fn links_said(frame: &Frame) -> Option<Vec<String>> {
+        match frame {
+            Frame::Machine(machine) => Some(machine.links.clone()),
+            _ => None,
+        }
+    }
+
+    /// The one session wren has, as skiff keeps it.
+    fn wrens_seat() -> Value {
+        json!({"session": "wren01", "addresses": [], "groups": []})
+    }
+
+    /// skiff's end of a link with tern, on a room whose own link with
+    /// wren stands and whose store holds wren's one session: heard up
+    /// to its saying that it links wren.
+    async fn skiff_linking_wren(store: &Memory, dir: &std::path::Path) -> SkiffEnding {
+        store.mark_worker("wren", true);
+        store
+            .mark_admitted("wren", now() - 1_000)
+            .expect("wren's link let in");
+        store
+            .put_presence("wren01", "wren", &wrens_seat())
+            .expect("wren's session kept");
+        let (mut lines, mut far, ended) = skiff_kept_by(store, dir, &declares(true), (None, false));
+        says(&mut far, &opening("tern")).await;
+        let wren = Some(vec!["wren".to_owned()]);
+        heard_until(&mut lines, |frame| links_said(frame) == wren).await;
+        (lines, far, ended)
+    }
+
+    /// Starts `session` on skiff, and gives what its end says up to
+    /// its presence: all it said of what came before.
+    async fn said_before(store: &Memory, lines: &mut FarLines, session: &str) -> Vec<Frame> {
+        let lane = json!({"session": session, "addresses": [], "groups": []});
+        store.start_here(session, lane, true);
+        heard_until(lines, |frame| presence_of(frame, session)).await
+    }
+
+    // A sibling room's end on an older build says its one session
+    // ended and says it again 40 ms on. The room carried the end out
+    // and put the session back, so the machines it links itself moved
+    // twice and it said its machine twice: its home, told the sibling
+    // was linked no longer, sent it a stub of the session, and told it
+    // was linked again, ended the stub. K205V7 counted home sending
+    // 3,393 presences and 3,304 ends in ten minutes of 6 December 2026
+    // to the seven rooms that say their links, a pair for each such
+    // return. So a machine that leaves those a room links, its link
+    // standing, is said gone only once it has stayed out as long as an
+    // end is held.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_says_it_links_a_sibling_still_whose_session_ends_and_comes_back() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let (mut lines, _far, _ended) = skiff_linking_wren(&store, dir.path()).await;
+
+        store
+            .remove_presence("wren01", "wren")
+            .expect("wren's session ended");
+        let mut heard = said_before(&store, &mut lines, "tide01").await;
+        store
+            .put_presence("wren01", "wren", &wrens_seat())
+            .expect("wren's session kept again");
+        heard.extend(said_before(&store, &mut lines, "tide02").await);
+
+        let moved: Vec<_> = heard.iter().filter_map(links_said).collect();
+        assert!(
+            moved.is_empty(),
+            "wren's link stands and its session came back within the time an end is \
+             held, so skiff says to tern no machine it links moved: {moved:?}"
+        );
+    }
+
+    // The wait is as long as an end is held and no longer: a sibling
+    // whose last session truly ended is said gone at the first look
+    // after, so its home tells the room of it as any other again.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_says_a_sibling_gone_once_it_stayed_out_as_long_as_an_end_is_held() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let (mut lines, _far, _ended) = skiff_linking_wren(&store, dir.path()).await;
+
+        let began = tokio::time::Instant::now();
+        store
+            .remove_presence("wren01", "wren")
+            .expect("wren's session ended");
+        heard_until(&mut lines, |frame| links_said(frame) == Some(Vec::new())).await;
+
+        let took = began.elapsed();
+        assert!(
+            took >= ENDS_AFTER && took < ENDS_AFTER + 2 * LOOK_EVERY,
+            "wren stayed out, so skiff says it links it no longer once the time an end \
+             is held is up, at the first look after: {took:?}"
+        );
+    }
+
+    // While a room says it links a sibling, its home tells it no stub
+    // of the sibling's sessions. So the wait stands only while the
+    // room's own link with the sibling does: one that drops leaves the
+    // room no word of those sessions but its home's, at once.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_says_a_sibling_gone_at_once_whose_link_dropped_holding_its_session() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let (mut lines, _far, _ended) = skiff_linking_wren(&store, dir.path()).await;
+
+        let (began, left) = (tokio::time::Instant::now(), now());
+        store.mark_ended("wren", left).expect("the drop marked");
+        store::out_of_reach(&store, "wren", left, Some(left));
+        heard_until(&mut lines, |frame| links_said(frame) == Some(Vec::new())).await;
+
+        let took = began.elapsed();
+        assert!(
+            took < 2 * LOOK_EVERY,
+            "wren's link dropped with its session held out of reach, so skiff says at \
+             once that it links it no longer: {took:?}"
+        );
+    }
+
+    // A room's own node that stops, as to take a build, ends its links
+    // with no drop marked and marks each session held through them out
+    // of reach (`store::stop_seeing_out_of_reach`), and the room's end
+    // with its home runs on apart. So no wait stands for a machine a
+    // session of which is held out of reach, whatever the links' marks
+    // say.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_says_a_sibling_gone_at_once_whose_session_went_out_of_reach_unmarked() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let (mut lines, _far, _ended) = skiff_linking_wren(&store, dir.path()).await;
+
+        let (began, left) = (tokio::time::Instant::now(), now());
+        store::out_of_reach(&store, "wren", left, Some(left));
+        heard_until(&mut lines, |frame| links_said(frame) == Some(Vec::new())).await;
+
+        assert!(
+            link_stands(&store, "wren"),
+            "no drop was marked, so the marks say wren's link stands"
+        );
+        let took = began.elapsed();
+        assert!(
+            took < 2 * LOOK_EVERY,
+            "wren's session is held out of reach, so skiff says at once that it links \
+             it no longer: {took:?}"
+        );
+    }
+
+    // A sibling's node that takes a build says each session ended and
+    // then drops its link: nothing is held through it by then, and the
+    // room is still not left the time an end is held with no word of
+    // its sessions from anywhere. Nothing tells of the drop, so a look
+    // finds it.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_says_a_sibling_gone_within_a_look_whose_link_dropped_after_its_session_ended() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let (mut lines, _far, _ended) = skiff_linking_wren(&store, dir.path()).await;
+
+        store
+            .remove_presence("wren01", "wren")
+            .expect("wren's session ended");
+        let heard = said_before(&store, &mut lines, "tide01").await;
+        let moved: Vec<_> = heard.iter().filter_map(links_said).collect();
+        assert!(
+            moved.is_empty(),
+            "wren's link stands, so its leaving waits: {moved:?}"
+        );
+        // What skiff's own session starting brings is let by, a pass
+        // for who started it among it: no change in presence tells of
+        // the drop, so only a look is left to find it. Long enough,
+        // since a look that asks only the time leaves this red, as it
+        // would not were that pass still to come.
+        tokio::time::sleep(5 * LOOK_EVERY).await;
+        let began = tokio::time::Instant::now();
+        store.mark_ended("wren", now()).expect("the drop marked");
+        let heard = heard_until(&mut lines, |frame| links_said(frame) == Some(Vec::new())).await;
+
+        let said: Vec<_> = heard.iter().filter_map(links_said).collect();
+        assert_eq!(
+            said,
+            [Vec::<String>::new()],
+            "skiff said no machine it links moved until wren's link dropped"
+        );
+        let took = began.elapsed();
+        assert!(
+            took < 2 * LOOK_EVERY,
+            "wren's link dropped with none of its sessions held, so skiff says within \
+             a look that it links it no longer: {took:?}"
+        );
+    }
+
+    // A room's link with a sibling drops and is dialled again many
+    // times a day, and each drop is marked: only one since the last
+    // link was let in says no link stands, or the wait would stand for
+    // no machine whose link ever dropped.
+    #[test]
+    fn a_link_let_in_since_the_last_dropped_stands() {
+        let store = Memory::default();
+        assert!(
+            !link_stands(&store, "wren"),
+            "no link with wren was ever let in"
+        );
+        store.mark_ended("wren", 1_000).expect("a drop marked");
+        store.mark_admitted("wren", 2_000).expect("a link let in");
+        assert!(
+            link_stands(&store, "wren"),
+            "the link let in after the last drop stands"
+        );
+        store.mark_ended("wren", 3_000).expect("a drop marked");
+        assert!(
+            !link_stands(&store, "wren"),
+            "it dropped since, so none stands"
+        );
+        store.mark_admitted("wren", 3_000).expect("a link let in");
+        assert!(
+            !link_stands(&store, "wren"),
+            "one let in at the millisecond of the last drop reads as dropped, so \
+             nothing waits for it"
+        );
+        store.mark_admitted("wren", 3_001).expect("a link let in");
+        assert!(
+            link_stands(&store, "wren"),
+            "one let in a millisecond after the last drop stands"
+        );
+    }
+
     /// Whether skiff, a leaving room whose record names kestrel as the
     /// machine that made it, says it has handed over to tern, which a
     /// pinned key let in, says in its hello that it made skiff and
@@ -34943,9 +35250,9 @@ mod tests {
 
     /// What skiff answers a sibling whose start its node answered as
     /// `handed_on` says and [`all_else_a_worker_asks`]: its run
-    /// refused as one that names no quest, all else as a worker's
-    /// is.
-    fn the_start_alone(handed_on: &Reply) -> BTreeMap<u64, Reply> {
+    /// refused as one that names no quest, the harness it asks skiff
+    /// to take as `no_harness` says, all else as a worker's is.
+    fn the_start_alone(handed_on: &Reply, no_harness: &str) -> BTreeMap<u64, Reply> {
         let refused = |does: &str| Err(format!("skiff {does} a worker"));
         BTreeMap::from([
             (1, handed_on.clone()),
@@ -34957,8 +35264,116 @@ mod tests {
             ),
             (5, refused("carries nothing for")),
             (6, refused("ends nothing for")),
-            (7, refused("takes no build for")),
+            (7, Err(no_harness.to_owned())),
         ])
+    }
+
+    /// What skiff, a room, answers a harness tern, a room a key
+    /// proved to it, asks it to take.
+    const NO_HARNESS_PASSED: &str = "skiff takes no harness for tern, a room beside it: a room \
+                                     passes on only a build of mycelium it proved";
+
+    /// What skiff, a room, answers `take`, which tern asks it as 2
+    /// after its start as [`a_room_asked`] tells, and the take skiff's
+    /// node was asked, if it was asked one.
+    async fn a_take_asked_of_a_room(
+        membership: impl Membership + 'static,
+        shaped: impl FnOnce(Connection) -> Connection + Send + 'static,
+        declaring: (bool, bool),
+        (from, kind): (&str, crate::take::Kind),
+    ) -> (Reply, Option<crate::wire::Request>) {
+        let take = Frame::Take {
+            ask: 2,
+            from: from.to_owned(),
+            kind,
+            path: a_build().into(),
+        };
+        let (mut answers, heard) = a_room_heard(membership, shaped, declaring, vec![take]).await;
+        let taken = heard
+            .into_iter()
+            .find(|request| matches!(request, crate::wire::Request::Take { .. }));
+        (answers.remove(&2).expect("its take is answered"), taken)
+    }
+
+    // KP0L6A f2a0be79, Toward (1), on Joel's "a mycelial network that
+    // is self supporting and growing" (5 December 2026): a room took a
+    // build only from the machine that made it, so with home out of
+    // reach a build one room had proved reached no room beside it:
+    // every take a room asks was refused as a worker's. A sibling
+    // a key proved is let the one take its node judges by its own
+    // key and floor, a build of mycelium, asked of that sibling's own
+    // node.
+    #[tokio::test]
+    async fn a_room_hands_its_node_a_build_of_mycelium_only_from_a_sibling_a_key_proved() {
+        use crate::take::Kind::{Harness, Mycelium};
+        let proven = || Proven {
+            by: member("skiff"),
+            far: "tern".to_owned(),
+        };
+        let handed_on: Reply = Err("it starts nothing".to_owned());
+        let to_the_node = Some(crate::wire::Request::Take {
+            machine: "skiff".to_owned(),
+            kind: Mycelium,
+            path: a_build().into(),
+            from: Some("tern".to_owned()),
+        });
+        let tern = ("tern", Mycelium);
+
+        let (reply, taken) = a_take_asked_of_a_room(proven(), |end| end, (true, false), tern).await;
+        assert_eq!(reply, handed_on, "answered by skiff's node");
+        assert_eq!(taken, to_the_node, "as asked by the room a key proved");
+
+        // A take has a new build run here, so it goes by the key
+        // alone: the sibling this node dialled over a line of its SSH
+        // file, which proves a place and no name, is taken nothing
+        // from, whatever gates that end answers its workers by and
+        // whatever it asks. No end sends a take that way: a take
+        // crosses only from the end that dialled.
+        let a_thirds = "skiff takes a build only from the machine whose node was asked it, and \
+                        tern handed on one asked of wren's";
+        let unproven = "skiff takes no build for tern: no key this link came in by proved it \
+                        is tern";
+        for gates in [false, true] {
+            for asked in [tern, ("tern", Harness), ("wren", Mycelium)] {
+                let (reply, taken) = a_take_asked_of_a_room(
+                    member("skiff"),
+                    dialled_by_a_line,
+                    (true, gates),
+                    asked,
+                )
+                .await;
+                assert_eq!((reply, taken), (Err(unproven.to_owned()), None));
+            }
+        }
+        // A lasting machine that line reached is no sibling, and no
+        // key proved it.
+        let (reply, taken) =
+            a_take_asked_of_a_room(member("skiff"), dialled_by_a_line, (false, false), tern).await;
+        let unkeyed = "skiff takes a build only when asked over a link its key proved, which \
+                       this one isn't";
+        assert_eq!((reply, taken), (Err(unkeyed.to_owned()), None));
+
+        // A sibling nothing proved is told the same, and a worker by
+        // its way in takes nothing, as before.
+        let (reply, taken) =
+            a_take_asked_of_a_room(member("skiff"), |end| end, (true, false), tern).await;
+        assert_eq!((reply, taken), (Err(unproven.to_owned()), None));
+        let borrowed = |end| Connection {
+            worker: true,
+            ..end
+        };
+        let (reply, taken) = a_take_asked_of_a_room(proven(), borrowed, (true, false), tern).await;
+        let a_workers = "skiff takes no build for a worker";
+        assert_eq!((reply, taken), (Err(a_workers.to_owned()), None));
+
+        // A proven sibling passes on no harness, nor a build asked of
+        // a third machine's node.
+        let (reply, taken) =
+            a_take_asked_of_a_room(proven(), |end| end, (true, false), ("tern", Harness)).await;
+        assert_eq!((reply, taken), (Err(NO_HARNESS_PASSED.to_owned()), None));
+        let (reply, taken) =
+            a_take_asked_of_a_room(proven(), |end| end, (true, false), ("wren", Mycelium)).await;
+        assert_eq!((reply, taken), (Err(a_thirds.to_owned()), None));
     }
 
     /// A quest kestrel, which made skiff, said tern was given too.
@@ -35789,7 +36204,7 @@ mod tests {
             a_room_asked(proven(), |end| end, (true, false), all_else_a_worker_asks()).await;
         assert_eq!(
             answers,
-            the_start_alone(&handed_on),
+            the_start_alone(&handed_on, NO_HARNESS_PASSED),
             "all but a proven sibling's start is refused, its run for naming no quest"
         );
         assert!(relayed.is_some(), "and skiff's node is asked its start");
@@ -35838,7 +36253,11 @@ mod tests {
         .await;
         assert_eq!(
             answers,
-            the_start_alone(&handed_on),
+            // A take goes by the key alone, which a line is none.
+            the_start_alone(
+                &handed_on,
+                "skiff takes no build for tern: no key this link came in by proved it is tern"
+            ),
             "all but the start of a sibling dialled so is refused, its run for no quest"
         );
         assert!(relayed.is_some(), "and skiff's node is asked its start");
@@ -36548,9 +36967,16 @@ mod tests {
                         return;
                     };
                     let reply: Reply = match serde_json::from_str(&line) {
-                        Ok(crate::wire::Request::Hypha { quest, document }) => {
+                        // Who asked is held by `hyphae`'s own tests.
+                        Ok(crate::wire::Request::Hypha {
+                            quest, document, ..
+                        }) => {
                             let record = json!({"id": quest});
-                            let _ = heard.send(crate::wire::Request::Hypha { quest, document });
+                            let _ = heard.send(crate::wire::Request::Hypha {
+                                quest,
+                                document,
+                                asked_by: None,
+                            });
                             Ok(Response::Hypha(Box::new(crate::wire::Hypha {
                                 record,
                                 document: None,
@@ -36667,6 +37093,7 @@ mod tests {
             Some(crate::wire::Request::Hypha {
                 quest: given.to_owned(),
                 document: None,
+                asked_by: None,
             }),
             "and skiff's node hears only of the quest tern reaches, though the other was \
              asked first"
@@ -37005,7 +37432,8 @@ mod tests {
             asks.recv().await,
             Some(crate::wire::Request::Hypha {
                 quest: BOTH.to_owned(),
-                document: None
+                document: None,
+                asked_by: None,
             }),
             "skiff's node is asked for it"
         );
@@ -37040,7 +37468,8 @@ mod tests {
             asks.recv().await,
             Some(crate::wire::Request::Hypha {
                 quest: BOTH.to_owned(),
-                document: None
+                document: None,
+                asked_by: None,
             }),
             "and the next its node hears is the quest both were given again"
         );
@@ -37478,6 +37907,7 @@ mod tests {
             Some(crate::wire::Request::Hypha {
                 quest: quest.to_owned(),
                 document: None,
+                asked_by: None,
             })
         };
         assert_eq!(asks.recv().await, asked(REACHED), "skiff's node is asked");
@@ -42128,6 +42558,34 @@ mod tests {
         .is_ok()
     }
 
+    // Council 20261206T140937203-000047 (F3, F7, F19, F26), the
+    // first row of the follow-up by KP0L6A's ruling (a216c0a9): the
+    // node counted a word of a line held back as said when it took
+    // it, so one still on its way as the end sent that line and
+    // marked counted after the mark. Each word says when its end
+    // made it, by the wall clock a mark is written by, for the node
+    // to count it from.
+    #[tokio::test(start_paused = true)]
+    async fn an_ends_word_of_its_lines_says_when_it_was_made() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (_noting, noted) = watch::channel(Noting::Noted);
+        let (hearing, mut heard) = mpsc::unbounded_channel();
+        noting_node(dir.path(), noted, hearing);
+        let kestrel = kestrel_knowing_wren();
+        let before = now();
+        let (_end, _lines, _writing) = kestrel_apart(&kestrel, dir.path(), &[]).await;
+
+        let word = tokio::time::timeout(PATIENCE, heard.recv())
+            .await
+            .expect("the end says a word to its node as it begins")
+            .expect("the node hears on");
+        let made = word["made"].as_i64();
+        assert!(
+            made.is_some_and(|made| (before..=now()).contains(&made)),
+            "its word says when it was made, between {before} and now: {word}"
+        );
+    }
+
     // KP0L6A's ruling (c5937279, 5ec1b36f), 6 December 2026: on a
     // machine another dialled, its end of that link runs apart from
     // its node, which reads nothing that end notes and so told
@@ -42342,6 +42800,12 @@ mod tests {
         let (hearing, mut heard) = mpsc::unbounded_channel();
         marking_node(dir.path(), &kestrel, hearing);
         let (_end, mut lines, mut writing) = kestrel_apart(&kestrel, dir.path(), &[]).await;
+        // The wall clock moves on from when the link began, so a
+        // word that said that time over again would show.
+        let began = now();
+        while now() <= began {
+            tokio::task::yield_now().await;
+        }
         // Wren's session is known here and isn't skiff's: held back.
         let held = line(&kestrel, "KES001", "WREN09", 1);
         let mut said = async |fare: &str| {
@@ -42352,11 +42816,19 @@ mod tests {
                     .expect("the node hears on");
                 let lines = word["lines"].as_array().expect("its lines");
                 if lines.iter().any(|line| line[0] == held && line[1] == fare) {
-                    return mark;
+                    return (word["made"].as_i64(), mark);
                 }
             }
         };
-        said("held").await;
+        // Council 20261206T181326055-000053 (F2, F5, F15): the word
+        // says when it was made, not when its link began, and the
+        // word that the line was held back was made no later than
+        // the mark its end wrote as the line went.
+        let (held_made, _) = said("held").await;
+        assert!(
+            held_made.is_some_and(|made| made > began),
+            "its word was made since the link began at {began}: {held_made:?}"
+        );
         assert!(
             stands_apart_comes_to(&kestrel, false).await,
             "its node took that word, so no mark of its own stands"
@@ -42366,10 +42838,15 @@ mod tests {
         says(&mut writing, &[reached_by("s-new", &["WREN09"])]).await;
         let went = keeps_until(&mut lines, |heard| times(heard, &held) > 0).await;
         assert_eq!(times(&went, &held), 1, "the line goes once: {went:?}");
-        let mark = said("sent").await;
+        let (sent_made, mark) = said("sent").await;
         assert!(
             mark.is_some_and(|at| now() - at < 3_600_000),
             "it stood apart as its node heard the line was sent: {mark:?}"
+        );
+        assert!(
+            held_made <= mark && held_made <= sent_made,
+            "the held word, made at {held_made:?}, is from no later than the mark \
+             {mark:?} or the word that the line was sent, {sent_made:?}"
         );
         assert!(
             stands_apart_comes_to(&kestrel, false).await,
