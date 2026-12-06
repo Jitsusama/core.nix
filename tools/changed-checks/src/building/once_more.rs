@@ -20,7 +20,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{NO_FILE, from_the_flake, is_a_file, named};
-use crate::checks;
 
 /// How much of a line of Nix's is said again.
 const SAID_AT_MOST: usize = 300;
@@ -98,14 +97,6 @@ fn handed<'a>(targets: &[&'a str], words: &'a [String]) -> BTreeMap<&'a str, Vec
         }
     }
     handed
-}
-
-/// What the checks `names` would weigh together, evaluated from the
-/// flake by one evaluator, where that is more than an evaluation is
-/// held to (`checks::WEIGHT`).
-pub(super) fn too_heavy(names: &[&str]) -> Option<usize> {
-    let weight: usize = names.iter().map(|name| checks::weight(name)).sum();
-    (weight > checks::WEIGHT).then_some(weight)
 }
 
 /// A line of Nix's as it is said again: cut short, and without control
@@ -188,30 +179,6 @@ impl<'a> Failed<'a> {
             };
             targets.push(*name);
             words.push(word);
-        }
-        // Every word that is no file is evaluated from the flake by
-        // this one build's evaluator, which no chunk bounds and no
-        // memory guard waits on, as an evaluation's are: a collection
-        // that outlasts the first build can lose most of a gate's
-        // files at once. Past one chunk's weight none is built once
-        // more, and the run fails as it stood, saying so.
-        let evaluated: Vec<&str> = targets
-            .iter()
-            .zip(&words)
-            .filter(|(_, word)| !word.ends_with("^*"))
-            .map(|(name, _)| *name)
-            .collect();
-        if let Some(weight) = too_heavy(&evaluated) {
-            let too_many = format!(
-                "Nix couldn't obtain the derivations of {} checks from the files it was \
-                 handed, which built once more from the flake would weigh {weight} in one \
-                 evaluator where an evaluation is held to {}, so none is built once more and \
-                 the run fails though no build of theirs failed; the store is to be looked at",
-                lost.checks.len(),
-                checks::WEIGHT
-            );
-            eprintln!("changed-checks: {}", named(&too_many, &lost.checks));
-            return None;
         }
         let from = match self.commit.map(|commit| commit.get(..12).unwrap_or(commit)) {
             Some(short) => format!("the flake at {short}, the commit this run compared"),
