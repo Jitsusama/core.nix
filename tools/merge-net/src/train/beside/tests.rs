@@ -243,15 +243,18 @@ fn a_rider_the_checkout_lacks_is_fetched_and_one_that_cant_be_isnt_judged_apart(
     );
     // A rider's file is read as it lies in the state folder, and its
     // head goes to git as a word: one that is no commit's name could
-    // be read there as a flag, so it is never given.
-    let flag = "--upload-pack=false".to_owned();
-    let unjudged = apart(&asker, &main, &own, std::slice::from_ref(&flag))
-        .err()
-        .unwrap_or_default();
-    assert!(
-        unjudged.contains("is no commit's name") && unjudged.contains(&flag),
-        "a rider whose head is no commit's name was asked of git: {unjudged:?}"
-    );
+    // be read there as a flag, so it is never given. Forty bytes
+    // that open with a dash aren't one, nor are 39 that are all hex.
+    let (dashed, short_by_one) = (format!("-{}", "a".repeat(39)), "a".repeat(39));
+    for strange in ["--upload-pack=false", &dashed, &short_by_one] {
+        let unjudged = apart(&asker, &main, &own, &[strange.to_owned()])
+            .err()
+            .unwrap_or_default();
+        assert!(
+            unjudged.contains("is no commit's name") && unjudged.contains(strange),
+            "a rider whose head is no commit's name was asked of git: {unjudged:?}"
+        );
+    }
     for folder in [remote, asker] {
         fs::remove_dir_all(folder).unwrap();
     }

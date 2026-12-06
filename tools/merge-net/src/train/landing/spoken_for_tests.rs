@@ -307,6 +307,11 @@ struct Cuts {
 }
 
 fn cuts_under(place: &Path) -> Cuts {
+    cuts_moved_by(place, "elsewhere")
+}
+
+/// As `cuts_under`, the main that moved having changed `file`.
+fn cuts_moved_by(place: &Path, file: &str) -> Cuts {
     let checkout = checkout_in(place);
     let git = |arguments: &[&str]| git_in(&checkout, arguments);
     let base = based(&checkout);
@@ -316,7 +321,7 @@ fn cuts_under(place: &Path) -> Cuts {
     let candidate = git(&["rev-parse", "HEAD"]).unwrap();
     cut(&git, &base, &other).unwrap();
     let another = git(&["rev-parse", "HEAD"]).unwrap();
-    let main = change(&checkout, &base, "elsewhere", "elsewhere\n");
+    let main = change(&checkout, &base, file, &format!("{file}\n"));
     cut(&git, &main, &riding).unwrap();
     let recut = git(&["rev-parse", "HEAD"]).unwrap();
     Cuts {
@@ -408,6 +413,41 @@ fn a_relative_checkout_judged_alone() {
          found once the judging moved into it"
     );
     fs::remove_dir_all(&place).unwrap();
+}
+
+/// The recut asks whether main moved a file of its riders', and knows
+/// nothing of the files every check is evaluated by: a main that moved
+/// the flake's lock is spoken for by the run before it. That is why
+/// `ready` holds such a move at its door and the landing judges one
+/// between the train's merges by files alone (`beside::apart`): a
+/// landing that reverted for it would be undone by the recut a moment
+/// later. The day the recut learns those files this goes red, and the
+/// landing's judge is to learn them with it.
+#[test]
+fn a_recut_on_a_main_that_moved_what_every_check_evaluates_is_spoken_for() {
+    alone("a_main_that_moved_the_lock_judged_alone");
+}
+
+/// The judging of the test above, which it runs alone.
+#[test]
+#[ignore = "it moves the process's folder, so it runs alone, from a test above or itself"]
+fn a_main_that_moved_the_lock_judged_alone() {
+    if !in_a_run_of_its_own("a_main_that_moved_the_lock_judged_alone") {
+        alone("a_main_that_moved_the_lock_judged_alone");
+        return;
+    }
+    for file in ["flake.lock", "flake.nix", "checks.nix"] {
+        let place = root(&format!("spoken-for-{file}"));
+        let cuts = cuts_moved_by(&place, file);
+        excuse(&place, &cuts, &cuts.candidate);
+        assert!(
+            spoken_for(&cuts.checkout, &cuts.recut, &cuts.main).is_some(),
+            "a recut on a main that moved {file} wasn't spoken for by the run before it: \
+             the recut has learnt what every check is evaluated by, so the landing's \
+             judge of a move between the train's merges is to learn it too"
+        );
+        fs::remove_dir_all(&place).unwrap();
+    }
 }
 
 /// The judging of a record that can't be read, which the third test above

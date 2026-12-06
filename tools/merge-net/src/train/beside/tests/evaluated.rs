@@ -7,18 +7,28 @@ use super::*;
 // run evaluated, though it shares no file with any. Judged by files
 // alone it merged beside every run, and the train then landed riders
 // on a main whose checks no run of theirs had built. A rider that
-// moves one is as any rider: its run evaluated it. And a folder's
-// own `checks.nix`, or a flake kept below the top, is that folder's,
-// shared as any file is. The head is asked once, whoever rides, and
-// told what is so: said to share the file with a rider that never
-// touched it, its asker looked for a clash in that rider's change.
+// moves one closes its run from the other side: its run evaluated
+// every check by the file as the rider moves it, and the head's
+// were built by the file as main holds it, so no run built what
+// main holds once both merged. And a folder's own `checks.nix`, or a
+// flake kept below the top, is that folder's, shared as any file
+// is. The head is asked once, whoever rides and before any rider is
+// fetched, and told what is so: said to share the file with a rider
+// that never touched it, its asker looked for a clash in that
+// rider's change, and told only that a rider couldn't be had, it
+// asked again for an answer that could never change.
 #[test]
 fn a_head_that_moves_what_every_check_evaluates_is_apart_from_no_run() {
     let (repo, main) = repository("beside-evaluated");
     let rider = commit(&repo, &main, &[("rider.txt", "the rider's\n")], &[]);
+    let nowhere = "0123456789abcdef0123456789abcdef01234567".to_owned();
     for root in ["flake.lock", "flake.nix", "checks.nix"] {
         let moves = commit(&repo, &main, &[(root, "moved\n")], &[]);
-        let aboard: [&[String]; 2] = [std::slice::from_ref(&rider), &[]];
+        let aboard: [&[String]; 3] = [
+            std::slice::from_ref(&rider),
+            &[],
+            std::slice::from_ref(&nowhere),
+        ];
         let told = aboard.map(|riders| {
             apart(&repo, &main, &moves, riders)
                 .err()
@@ -26,15 +36,24 @@ fn a_head_that_moves_what_every_check_evaluates_is_apart_from_no_run() {
         });
         let wanted = format!("it moves {root}, which every rider's run evaluated");
         assert!(
-            told == [wanted.clone(), wanted],
+            told.iter().all(|told| *told == wanted),
             "a head moving {root} was judged apart from a run, or told other than that it \
-             moves what every rider's run evaluated: {told:?}"
+             moves what every rider's run evaluated, a run whose rider can't be had among \
+             them: {told:?}"
         );
         let own = commit(&repo, &main, &[("own.txt", "its own\n")], &[]);
+        let beside = apart(&repo, &main, &own, std::slice::from_ref(&moves))
+            .err()
+            .unwrap_or_default();
+        let wanted = format!(
+            "the rider {} moves {root}, by which every check is evaluated, this change's \
+             among them",
+            short(&moves)
+        );
         assert_eq!(
-            apart(&repo, &main, &own, std::slice::from_ref(&moves)),
-            Ok(()),
-            "a head apart from a rider that moves {root} wasn't judged apart"
+            beside, wanted,
+            "a head beside a rider that moves {root} was judged apart from its run, or \
+             told other than which rider moves what"
         );
     }
     let below = [
