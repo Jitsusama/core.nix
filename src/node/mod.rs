@@ -4411,6 +4411,31 @@ impl<S: Clone> Clone for Shared<S> {
     }
 }
 
+/// Fields of a session that change while it lives, as hello names them
+/// to a reader that keeps a record by its lasting words. What its
+/// node's book names of it, its title among them, comes once its
+/// start's line is kept and goes with the line. It is no whole list:
+/// what follows a hold joined later (`held`, `window`, `attach`) and
+/// `since` move too and aren't among them yet.
+const SESSION_LIVE: [&str; 16] = [
+    "state",
+    "step",
+    "title",
+    "started_by",
+    "owner",
+    "starter_quest",
+    "made_by",
+    "wants",
+    "landings",
+    "doing",
+    "events",
+    "working_on",
+    "presence",
+    "standing",
+    "told",
+    "fence_shown",
+];
+
 /// The node in the daemon interface: the realm's sessions, wherever they
 /// run, and its other machines, as `Sessions` and `Machines` answer, and
 /// each group's latest messages, as `Messages` does.
@@ -4449,20 +4474,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             (
                 sessions,
                 // A session's busy, worksOn and paused are its presence's.
-                vec![
-                    "state",
-                    "step",
-                    "title",
-                    "wants",
-                    "landings",
-                    "doing",
-                    "events",
-                    "working_on",
-                    "presence",
-                    "standing",
-                    "told",
-                    "fence_shown",
-                ],
+                SESSION_LIVE.to_vec(),
             ),
             (
                 machines,
@@ -20674,6 +20686,28 @@ esac
     }
 
     #[tokio::test]
+    async fn hello_names_what_a_nodes_book_says_among_what_changes_while_a_record_lives() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let (_stop, _node) = alone(&store, "skiff", &socket);
+        let (_client, hello) = Speaking::hello(&socket).await;
+        // A start's line is kept once its holder answers, which may be
+        // after its session is first judged, and is let go later, so
+        // what the book names comes to a living record and leaves one.
+        let named = |kind: &str, fields: &[&str]| {
+            let live = hello["kinds"][kind]["live"].as_array();
+            live.is_some_and(|live| fields.iter().all(|field| live.contains(&json!(field))))
+        };
+        assert!(
+            named("cell", &["started_by", "started_by_from", "made_by"])
+                && named("session", &["started_by", "owner", "starter_quest"])
+                && named("session", &["made_by"]),
+            "in a cell's record and in its session's: {hello}"
+        );
+    }
+
+    #[tokio::test]
     async fn a_client_opening_with_hello_is_answered_in_the_daemon_interface() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
@@ -30990,8 +31024,9 @@ exec sleep 30 >/dev/null 2>&1
                 .expect("the node's folder");
         }
         // Kestrel's book says OAR001 asked for the hold SAK9FZ runs in,
-        // and that 7WRKR1 was said to have asked for its cell, which
-        // skiff's never says.
+        // and that 7WRKR1 was said to have asked for its cell. Skiff's
+        // book, where it names the hold, says OAR003 was: each node says
+        // its own book's word of that, and never the other's.
         let near = skiffs.unwrap_or("OAR001");
         let books = [(&far_socket, Some("OAR001")), (&near_socket, skiffs)];
         for (socket, by) in books
@@ -31002,9 +31037,12 @@ exec sleep 30 >/dev/null 2>&1
                 "at": jiff::Timestamp::now().as_millisecond(), "by": {"Agent": "fence"},
                 "started_by": by, "machine": "kestrel", "held": "5e551011",
             });
-            if socket == &far_socket {
-                started["made_by"] = json!({"cell": "7WRKR1"});
-            }
+            let maker = if socket == &far_socket {
+                "7WRKR1"
+            } else {
+                "OAR003"
+            };
+            started["made_by"] = json!({"cell": maker});
             fs::write(
                 socket.with_file_name("starts.jsonl"),
                 format!("{started}\n"),
@@ -31052,36 +31090,54 @@ exec sleep 30 >/dev/null 2>&1
             "the session carried says the starter skiff's own book holds, else kestrel's"
         );
         // Who asked for its cell is said by the node whose book names
-        // them alone: no link carries the word, so skiff names none.
+        // them alone: no link carries the word, so skiff names none
+        // where its own book doesn't.
         let own = listed_as(far_socket.clone(), "0e50", |one| one.started_by.is_some()).await;
         let said = |one: &Session| {
             let record = serde_json::to_value(one).expect("a record is said");
             record.get("made_by").cloned()
         };
+        let skiffs_maker = skiffs.map(|_| json!({"cell": "OAR003"}));
         assert_eq!(
             (said(&own), said(&carried)),
-            (Some(json!({"cell": "7WRKR1"})), None),
-            "kestrel's record names who its book says asked, and skiff's none"
+            (Some(json!({"cell": "7WRKR1"})), skiffs_maker.clone()),
+            "kestrel's record names who its book says asked, and skiff's who its own does"
         );
 
-        for (socket, by) in [(&far_socket, "OAR001"), (&near_socket, near)] {
-            let (mut client, _hello) = Speaking::hello(socket).await;
-            client
-                .ask(json!({"id": 2, "ask": "watch", "kind": "cell"}))
-                .await;
-            let cell = tokio::time::timeout(
-                PATIENCE,
-                watched_until(&mut client, "cell:SAK9FZ", |one| {
-                    one["started_by_from"] == "book"
-                }),
-            )
-            .await
-            .unwrap_or_else(|_| panic!("{} says SAK9FZ's starter in time", socket.display()));
+        let booked = Some(json!({"cell": "7WRKR1"}));
+        let cells = [
+            (&far_socket, "OAR001", booked),
+            (&near_socket, near, skiffs_maker),
+        ];
+        for (socket, by, maker) in cells {
+            let cell = cell_once_booked(socket, "cell:SAK9FZ").await;
+            let asked = cell.get("made_by").filter(|maker| !maker.is_null());
             assert_eq!(
-                cell["started_by"], by,
-                "each machine's cell record says its starter, from its book: {cell}"
+                (&cell["started_by"], asked),
+                (&json!(by), maker.as_ref()),
+                "each machine's cell says its starter, and who asked where its own book does: {cell}"
             );
         }
+    }
+
+    /// The cell record keyed `key` as the node at `socket` says it whole,
+    /// once it says its starter from a book. A watch tells a record that
+    /// moved by the fields that moved alone, so the record is read from
+    /// a watch begun after, whose first word is each record whole: a
+    /// field read off a change says only that it moved then.
+    async fn cell_once_booked(socket: &Path, key: &str) -> Value {
+        let booked = |one: &Value| one["started_by_from"] == "book";
+        let mut whole = Value::Null;
+        for (id, holds) in [(2, booked as fn(&Value) -> bool), (3, |_: &Value| true)] {
+            let (mut client, _hello) = Speaking::hello(socket).await;
+            client
+                .ask(json!({"id": id, "ask": "watch", "kind": "cell"}))
+                .await;
+            whole = tokio::time::timeout(PATIENCE, watched_until(&mut client, key, holds))
+                .await
+                .unwrap_or_else(|_| panic!("{} says {key}'s starter in time", socket.display()));
+        }
+        whole
     }
 
     // 259FDF08 (b7da977f) on #803, and #720's fix-after: nothing drove
@@ -36289,7 +36345,8 @@ esac
             .expect("its folder is made, shut to others as the node's is");
         let booked = |held: &str, by: &str| {
             json!({"at": jiff::Timestamp::now().as_millisecond(), "by": {"Agent": "strict"},
-                   "started_by": by, "program": "pi", "machine": "tern", "held": held})
+                   "started_by": by, "program": "pi", "machine": "tern", "held": held,
+                   "made_by": {"cell": "OAR009"}})
         };
         fs::write(
             socket.with_file_name("starts.jsonl"),
@@ -36376,6 +36433,17 @@ esac
                  QEST-20261108-OSPHT4, one its orchestrator started, or the person"
             )),
             "a hold the book can't tie to one claimant is no orchestrator's start: {shared:?}"
+        );
+        // Nor does the book say who asked for either's cell, which it
+        // names by the hold too: one that claims a hold alone says it.
+        let mut makers = Vec::new();
+        for session in ["s-shared", "s-twin", "s-led"] {
+            makers.push(json_of(&listed(socket.clone(), session).await.made_by));
+        }
+        assert_eq!(
+            makers,
+            [Value::Null, Value::Null, json!({"cell": "OAR009"})],
+            "a hold two living sessions claim names neither's maker"
         );
         // KP0L6A's review (2026-11-22): one that ended still shares its
         // hold with the twin it left.

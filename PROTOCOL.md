@@ -7277,12 +7277,13 @@ book has let go. A record naming none says only that this node's book
 names none now, never that nobody asked. A record's `made_by` that a
 reader can't read is read as none, as a line's is, and only what a
 line's read holds as nothing at all is a record that doesn't read, one
-said twice among them. `mycelium sessions` prints it with the record.
-The networks' `cell` record doesn't say it yet, and no command gives a
-start one. It is no kin of `made-by`, the file in which a machine keeps
-the machine that made it: that name is as good as the way in that
-proved it, and `given` and the ways passed on rest on it, where
-`made_by` is an asker's word for one cell and nothing rests on it.
+said twice among them. `mycelium sessions` prints it with the record,
+and the networks' `cell` record says it from its session's (The
+Daemon Interface, below). No command gives a start one yet. It is no
+kin of `made-by`, the file in which a machine keeps the machine that
+made it: that name is as good as the way in that proved it, and
+`given` and the ways passed on rest on it, where `made_by` is an
+asker's word for one cell and nothing rests on it.
 
 A start may carry `zone`, where within the checkout it was asked in its
 work lies, as `home/someone/dotfiles`: a sprout a `prefers_in` rule
@@ -10513,7 +10514,28 @@ as `presence` is the session's own claim; for a session elsewhere,
 it, which its link writes there, so whatever can write that store can
 say it, as it can any presence; a hold two living sessions claim
 takes no starter from this node's book, which can't say which of them
-it started),
+it started), `made_by` (who its session's record says asked for its
+cell: `{"cell": ADDRESS}`, only as an address other than its own and
+said uppercase, where a cell's name and `started_by` are said as
+written, so a reader compares them without regard to case, or
+`"person"`; the asker's own word as a start's `made_by` is, which
+nothing proves and nothing on the record says whose it is, so it is
+there to be drawn, apart from `started_by`, and never weighed: a
+reader may meet one naming a cell no record is of, one naming a cell
+by an address other than its name, which only that cell's session's
+`addresses` say, or cells that name each other in a ring of any
+length, and is to draw what it can, bound its walk and rest nothing
+on it; it is the newest line's for the session's hold, as the book's
+starter is, so a hold two living sessions claim names none, and a
+session takes the word of whichever hold its presence says it runs
+in or that joined it; only the node a start was asked of and the
+node it landed on say it, each while its book holds the start's
+line, so one left out says only that this node's record names none,
+not that nobody asked; it comes to a living cell and leaves one as
+`started_by` and `started_by_from` do, each on its own: a person's
+start names a maker and no starter, and a starter another machine's
+book told stays where this book's maker has gone; so the three are
+among the fields that change while a cell lives),
 `plan`, `cwd`, the
 `trees` it holds, the folders it `shares`, a machine's or a
 receptor's `state`, a machine's `busy` and the sessions it `runs`, a
