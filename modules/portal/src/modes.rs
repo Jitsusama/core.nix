@@ -8,9 +8,9 @@
 //! Normal has no cursor yet, so it has only the keys Vim scrolls a window
 //! by, and the rest say they aren't here rather than doing half of what
 //! Vim's do. Space is his leader there: it waits for the verb's letter
-//! for as long as he likes, with each verb said by name while it waits,
-//! and `f` opens the finder, whose keys are the ones his own finder
-//! takes.
+//! for as long as he likes, with each verb named once it has waited as
+//! long as his editor's list of keys does, and `f` opens the finder,
+//! whose keys are the ones his own finder takes.
 //!
 //! Long because each mode's keys are tested here beside them, a press
 //! at a time.
@@ -22,6 +22,7 @@ use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use terminal_kit::layout;
 
 use crate::keys;
+use crate::verbs;
 
 /// How long a key that could begin a pair waits for its second: his
 /// Neovim's `timeoutlen`.
@@ -107,18 +108,32 @@ enum Pressed {
     LetGo,
 }
 
-/// The leader's verbs, each by its letter and its name.
-const VERBS: [&str; 4] = ["b back", "f find", "n next", "w close"];
-
 /// The commands the command line knows, each with what it does.
 const COMMANDS: [(&str, &str); 2] = [("q", "closes"), ("quit", "closes")];
+
+/// How far the two keys that leave a cell, Ctrl+\ then Ctrl+N, have
+/// got while the window had the keys of a cell being opened.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Leaving {
+    No,
+    /// The last key typed ahead was the first of the two: the second,
+    /// read once the cell has the keys, takes them back.
+    Began,
+    /// Both were read before the cell had the keys: he took them
+    /// first, so it's shown with the keys the window's.
+    Whole,
+}
 
 #[derive(Debug)]
 pub struct Modes {
     pub mode: Mode,
-    /// A note for the moment, said until the next key: its parts, which
-    /// the line joins with its separator.
+    /// A note for the moment, said until the next key, or until the
+    /// counts change where it speaks of them: its parts, which the line
+    /// joins with its separator.
     pub note: Option<Vec<String>>,
+    /// Whether the note says how many need him, and so is old once
+    /// what the line would say in its place changes.
+    counts: bool,
     /// Ctrl+\, held back until the next key says whether it began the
     /// way out of the cell or was the cell's own, and its release after
     /// it where the window's terminal says one.
@@ -145,6 +160,12 @@ pub struct Modes {
     /// Return among it, was meant no more for a cell unread than its
     /// head was.
     ahead: Option<Instant>,
+    /// How far the two keys that leave a cell got among what was
+    /// typed ahead of one being shown.
+    leaving: Leaving,
+    /// Whether the leader has waited long enough that its verbs are
+    /// named, until a key ends its wait.
+    lists: bool,
 }
 
 impl Default for Modes {
@@ -153,12 +174,15 @@ impl Default for Modes {
         Self {
             mode: Mode::Cell,
             note: None,
+            counts: false,
             held: Vec::new(),
             gave: None,
             pair: None,
             asked: None,
             unseen: None,
             ahead: None,
+            leaving: Leaving::No,
+            lists: false,
         }
     }
 }
@@ -241,6 +265,17 @@ impl Modes {
             self.called_off();
             return false;
         }
+        let began = self.leaving == Leaving::Began;
+        if key.is_some_and(|key| began && keys::ends_leaving(key)) {
+            // The pair's first key was read as the cell opened, and its
+            // second finds the cell with the keys: they're the window's.
+            self.called_off();
+            self.mode = Mode::Normal;
+            return true;
+        }
+        if typed && began {
+            self.leaving = Leaving::No;
+        }
         if let Some(last) = self.ahead {
             if since(last) <= HELD {
                 self.ahead = typed.then_some(now).or(self.ahead);
@@ -299,6 +334,9 @@ impl Modes {
     pub fn waited(&mut self, event: &Event, now: Instant) {
         let Event::Key(key) = event else {
             self.ahead = Some(now);
+            if self.leaving == Leaving::Began {
+                self.leaving = Leaving::No;
+            }
             return;
         };
         if key.kind == KeyEventKind::Release {
@@ -309,6 +347,22 @@ impl Modes {
             return;
         }
         self.ahead = Some(now);
+        self.leaving = match self.leaving {
+            Leaving::Whole => Leaving::Whole,
+            Leaving::Began if keys::ends_leaving(key) => Leaving::Whole,
+            _ if keys::starts_leaving(key) => Leaving::Began,
+            _ => Leaving::No,
+        };
+    }
+
+    /// Whether the keys that take the keys from a cell were both read
+    /// ahead of the node's answer, asked once as the cell is shown.
+    pub fn took_ahead(&mut self) -> bool {
+        let took = self.leaving == Leaving::Whole;
+        if took {
+            self.leaving = Leaving::No;
+        }
+        took
     }
 
     /// Calls off what was held of an opening, as Escape leaves it
@@ -318,6 +372,7 @@ impl Modes {
         self.asked = None;
         self.unseen = None;
         self.ahead = None;
+        self.leaving = Leaving::No;
     }
 
     /// Whether a key is the one that asked: Return under any modifier,
@@ -346,7 +401,48 @@ impl Modes {
     pub fn keep(&mut self) {
         self.mode = Mode::Normal;
         self.note = None;
+        self.counts = false;
+        self.unled();
+    }
+
+    /// Ends a leader's wait, and the naming of its verbs with it.
+    fn unled(&mut self) {
         self.pair = None;
+        self.lists = false;
+    }
+
+    /// When the window is to be woken with nothing else heard: once
+    /// the leader has waited as long as its verbs wait to be named.
+    pub fn wakes(&self) -> Option<Instant> {
+        match self.pair {
+            Some((' ', pressed)) if !self.lists => Some(pressed + verbs::WAITS),
+            _ => None,
+        }
+    }
+
+    /// Names the leader's verbs where it has waited that long by `now`.
+    pub fn woke(&mut self, now: Instant) {
+        self.lists |= self.wakes().is_some_and(|at| now >= at);
+    }
+
+    /// Whether the leader's verbs are named now.
+    pub fn lists(&self) -> bool {
+        self.lists
+    }
+
+    /// Stands on the cell with a note that says how many need him,
+    /// which is the news only until that changes.
+    pub fn stand_on_the_counts(&mut self, note: &[&str]) {
+        self.stand(note);
+        self.counts = true;
+    }
+
+    /// Hears that what the line says in a note's place has changed: a
+    /// note that spoke of it is old, and any other stays.
+    pub fn counted(&mut self) {
+        if std::mem::take(&mut self.counts) {
+            self.note = None;
+        }
     }
 
     /// Gives the keys back to the cell, by a key where one did it, whose
@@ -355,8 +451,9 @@ impl Modes {
         self.mode = Mode::Cell;
         self.gave = by;
         self.note = None;
+        self.counts = false;
         // A leader left waiting was for the keys as they were.
-        self.pair = None;
+        self.unled();
     }
 
     /// Stands on the cell with a note to say, as a finder that couldn't
@@ -364,9 +461,14 @@ impl Modes {
     pub fn stand(&mut self, note: &[&str]) {
         self.mode = Mode::Normal;
         self.note = Some(parts(note));
+        self.counts = false;
+        // Nor is a cell that wasn't opened one he took the keys from.
+        if self.leaving == Leaving::Whole {
+            self.leaving = Leaving::No;
+        }
         // A leader left waiting was for the keys as they were, and so
         // was a way out of the cell half pressed.
-        self.pair = None;
+        self.unled();
         self.held.clear();
     }
 
@@ -413,6 +515,11 @@ impl Modes {
 
     fn normal(&mut self, key: &KeyEvent, now: Instant) -> Vec<Does> {
         self.note = None;
+        self.counts = false;
+        // A key ends the leader's wait and the naming of its verbs,
+        // but for the leader itself, held or pressed again.
+        let led = self.pair.filter(|(first, _)| *first == ' ');
+        let listed = std::mem::take(&mut self.lists);
         let first = self
             .pair
             .take()
@@ -439,14 +546,15 @@ impl Modes {
             }
             (Some(' '), code) if code != KeyCode::Char(' ') || !plain => {
                 let not_here = format!("Space {} not here", named(code, control, plain));
-                let said: Vec<&str> = [not_here.as_str()].into_iter().chain(VERBS).collect();
-                self.note = Some(parts(&said));
+                self.note = Some([not_here].into_iter().chain(verbs::on_a_line()).collect());
                 vec![]
             }
             // Space held, or pressed again, is the leader waiting still.
             (_, KeyCode::Char(' ')) if plain => {
-                self.pair = Some((' ', now));
-                self.note = Some(parts(&VERBS));
+                // Its verbs are named once it has waited, counted from
+                // its first press, so held it's waiting all the same.
+                self.pair = Some((' ', led.map_or(now, |(_, pressed)| pressed)));
+                self.lists = listed;
                 vec![]
             }
             (Some('g'), KeyCode::Char('g')) if plain => vec![Does::Scroll(Move::Top)],
@@ -799,13 +907,28 @@ mod tests {
     }
 
     #[test]
-    fn the_leader_waits_for_its_verb_and_says_each_by_name() {
+    fn the_leader_waits_for_its_verb_and_names_each_once_it_has_waited() {
         let mut modes = normal();
         let now = Instant::now();
         assert_eq!(modes.take(&letter(' '), pi(), now), []);
-        let verbs = ["b back", "f find", "n next", "w close"];
-        assert_eq!(modes.note, Some(parts(&verbs)));
-        // Long past a pair's wait, the leader still takes its verb.
+        // Nothing is named at once: a verb pressed straight after the
+        // leader is done before anything could be read.
+        assert_eq!((modes.note.as_ref(), modes.lists()), (None, false));
+        assert_eq!(modes.wakes(), Some(now + verbs::WAITS));
+        // Held, the leader waits from its first press.
+        let held = now + Duration::from_millis(150);
+        assert_eq!(modes.take(&letter(' '), pi(), held), []);
+        assert_eq!(modes.wakes(), Some(now + verbs::WAITS));
+        modes.woke(now + Duration::from_millis(199));
+        assert!(!modes.lists(), "the verbs were named before their wait");
+        modes.woke(now + verbs::WAITS);
+        assert!(modes.lists(), "the verbs weren't named after their wait");
+        assert_eq!(modes.wakes(), None, "it asked to be woken once named");
+        // Named, they stay so while the leader is held or pressed again.
+        assert_eq!(modes.take(&letter(' '), pi(), held), []);
+        assert!(modes.lists(), "the leader pressed again unnamed its verbs");
+        // Long past a pair's wait, the leader still takes its verb,
+        // which ends the naming.
         let later = now + Duration::from_secs(60);
         assert_eq!(
             modes.take(&letter('f'), pi(), later),
@@ -813,9 +936,19 @@ mod tests {
         );
         assert_eq!(modes.mode, Mode::Find(String::new()));
         assert_eq!(
-            modes.note, None,
-            "the verbs are still said under the finder"
+            (modes.note.as_ref(), modes.lists()),
+            (None, false),
+            "the verbs are still named under the finder"
         );
+        // Escape cancels the leader, named or not, and a time that
+        // comes with no leader waiting names nothing.
+        let mut modes = normal();
+        assert_eq!(modes.take(&letter(' '), pi(), now), []);
+        modes.woke(now + verbs::WAITS);
+        assert_eq!(modes.take(&key(KeyCode::Esc, NONE), pi(), later), []);
+        assert_eq!((modes.lists(), modes.wakes()), (false, None));
+        modes.woke(later);
+        assert!(!modes.lists(), "the verbs were named with no leader");
     }
 
     /// Modes whose leader took its verb at `now`, and what that did.
@@ -931,30 +1064,105 @@ mod tests {
         let mut modes = chose(now);
         modes.waited(&paste, answered);
         assert!(modes.still_held(&letter('s'), soon), "s reached the cell");
+        // Called off, an opening holds nothing back.
+        let mut modes = chose(now);
+        modes.waited(&letter('h'), at);
+        modes.called_off();
+        assert!(
+            !modes.still_held(&letter('i'), at),
+            "i after Escape was held"
+        );
+    }
+
+    /// The modes of a window whose finder chose a cell, heard a letter
+    /// typed ahead and then the node's answer, and gave the cell the
+    /// keys.
+    fn typed_ahead_into(now: Instant, answered: Instant) -> Modes {
+        let mut modes = chose(now);
+        modes.waited(&letter('h'), answered);
+        modes.answered(answered);
+        modes.give_back(Some(KeyCode::Enter));
+        modes
+    }
+
+    #[test]
+    fn the_keys_that_take_the_keys_from_a_cell_are_heard_whatever_was_typed_ahead() {
+        let now = Instant::now();
+        let answered = now + Duration::from_secs(1);
+        let soon = answered + Duration::from_millis(200);
+        let takes = key(KeyCode::Esc, SHIFT);
         // The keys that take the keys from a cell are heard whatever
         // was typed ahead, since they reach none: Shift+Escape, and
         // Ctrl+\ then Ctrl+N, which are kept from the cell.
         let first = key(KeyCode::Char('\\'), CONTROL);
         let second = key(KeyCode::Char('n'), CONTROL);
         let twice = [first.clone(), first.clone(), second.clone()];
-        for leaves in [&[takes][..], &[first.clone(), second], &twice] {
-            let mut modes = chose(now);
-            modes.waited(&letter('h'), answered);
-            modes.answered(answered);
-            modes.give_back(Some(KeyCode::Enter));
+        for leaves in [&[takes][..], &[first.clone(), second.clone()], &twice] {
+            let mut modes = typed_ahead_into(now, answered);
             for key in leaves {
                 assert!(!modes.still_held(key, soon), "{key:?} was held");
                 assert_eq!(modes.take(key, pi(), soon), [], "{key:?} was sent");
             }
             assert_eq!(modes.mode, Mode::Normal);
         }
+        // The two split by the node's answer take the keys as well: the
+        // first read while the cell opened, the second once it has
+        // them. A key or a paste between them, on either side of the
+        // answer, and they're no pair.
+        let x = letter('x');
+        let pasted = Event::Paste("x".to_owned());
+        let split = [
+            (None, None),
+            (Some(&x), None),
+            (None, Some(&x)),
+            (Some(&pasted), None),
+            (None, Some(&pasted)),
+        ];
+        for (before, after) in split {
+            let mut modes = chose(now);
+            modes.waited(&first, answered);
+            modes.waited(&released(KeyCode::Char('\\'), CONTROL), answered);
+            if let Some(before) = before {
+                modes.waited(before, answered);
+            }
+            modes.answered(answered);
+            modes.give_back(Some(KeyCode::Enter));
+            if let Some(after) = after {
+                assert!(modes.still_held(after, soon), "x reached the cell");
+            }
+            assert!(modes.still_held(&second, soon), "Ctrl+N reached the cell");
+            let pair = before.or(after).is_none();
+            let mode = if pair { Mode::Normal } else { Mode::Cell };
+            assert_eq!(modes.mode, mode);
+        }
+        // The second is the pair's however long after the answer it's
+        // read, as it is of a first the cell's own mode holds back.
+        let mut modes = chose(now);
+        modes.waited(&first, answered);
+        modes.answered(answered);
+        modes.give_back(Some(KeyCode::Enter));
+        let long_after = answered + Duration::from_secs(60);
+        assert!(modes.still_held(&second, long_after), "Ctrl+N was sent");
+        assert_eq!(modes.mode, Mode::Normal);
+        // Both read ahead of the answer are the pair too, which the
+        // window asks of as it shows the cell; an opening called off
+        // or refused forgets them.
+        for forgets in [None, Some(false), Some(true)] {
+            let mut modes = chose(now);
+            modes.waited(&first, answered);
+            modes.waited(&second, answered);
+            match forgets {
+                Some(true) => modes.called_off(),
+                Some(false) => modes.stand(&["GATE01 is gone"]),
+                None => {}
+            }
+            assert_eq!(modes.took_ahead(), forgets.is_none(), "{forgets:?}");
+            assert!(!modes.took_ahead(), "the pair was kept for another cell");
+        }
         // Ctrl+\ typed ahead and left alone is sent to no cell, with
         // a key after it or with none.
         for after in [Some(letter('x')), None] {
-            let mut modes = chose(now);
-            modes.waited(&letter('h'), answered);
-            modes.answered(answered);
-            modes.give_back(Some(KeyCode::Enter));
+            let mut modes = typed_ahead_into(now, answered);
             assert!(!modes.still_held(&first, soon), "Ctrl+\\ was held");
             assert_eq!(modes.take(&first, pi(), soon), [], "Ctrl+\\ was sent");
             if let Some(after) = after {
@@ -965,14 +1173,26 @@ mod tests {
             let sent = modes.take(&letter('y'), pi(), later);
             assert_eq!(sent.len(), 1, "Ctrl+\\ went with y: {sent:?}");
         }
-        // Called off, an opening holds nothing back.
-        let mut modes = chose(now);
-        modes.waited(&letter('h'), at);
-        modes.called_off();
-        assert!(
-            !modes.still_held(&letter('i'), at),
-            "i after Escape was held"
-        );
+    }
+
+    #[test]
+    fn a_note_of_the_counts_is_old_once_they_change_and_one_that_follows_it_isn_t() {
+        let counts = ["no other cell needs you"];
+        let mut modes = normal();
+        modes.stand_on_the_counts(&counts);
+        modes.counted();
+        assert_eq!(modes.note, None, "the note outlived the count it said");
+        // A key's own note takes its place and says nothing of them.
+        modes.stand_on_the_counts(&counts);
+        modes.take(&letter(':'), pi(), Instant::now());
+        modes.counted();
+        assert_eq!(noted(&modes), ["q closes", "quit closes"]);
+        // Nor does a note the window stands on the cell after it.
+        let mut modes = normal();
+        modes.stand_on_the_counts(&counts);
+        modes.stand(&["GATE01 is gone"]);
+        modes.counted();
+        assert_eq!(noted(&modes), ["GATE01 is gone"]);
     }
 
     #[test]
