@@ -4956,6 +4956,27 @@ mod tests {
         }
     }
 
+    // A number below one names a group of processes to the machine,
+    // which answers a signal for it as it does for a process, a
+    // refusal among its answers; no presence's writer has such a
+    // number.
+    #[test]
+    fn a_number_that_is_a_group_of_processes_is_no_living_writer() {
+        let boot = boot_id();
+        for pid in [0, -1, -0x3fff_fff0] {
+            let group = Owner {
+                pid,
+                boot_id: boot.clone(),
+                start_ticks: None,
+            };
+            assert!(
+                !group.lives(boot.as_deref()),
+                "{pid} is no process, so none of that number lives"
+            );
+            assert!(!process_exists(pid), "and no process holds {pid}");
+        }
+    }
+
     /// A child that sleeps until it is killed, present in `store` as
     /// `session`.
     #[cfg(target_os = "linux")]
