@@ -85,6 +85,9 @@ impl<S: Store> Shared<S> {
         let (found, unrested) = taken
             .await
             .map_err(|error| format!("{}: {error}", crate::sense::TAKING_FAILED))??;
+        // The ties it makes are the lanes' word too, marked before one
+        // is made.
+        self.sensing.tied.said_by_lanes();
         self.tie_fed(&receptor, &found.fed, now);
         if let Some(line) = unrested {
             said!("{line}");

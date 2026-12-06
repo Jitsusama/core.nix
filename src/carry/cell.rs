@@ -111,7 +111,7 @@ pub fn arrived(path: &Path, session: &str) -> Option<Brought> {
 /// Whether `cell` is a name a tie's key could hold at an end: as the
 /// mesh's addresses are, uppercase, and never the `~` that joins a
 /// pair.
-fn named(cell: &str) -> bool {
+pub(crate) fn named(cell: &str) -> bool {
     !cell.is_empty()
         && cell.len() <= NAME_MOST
         && cell
