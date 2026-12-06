@@ -47,6 +47,8 @@ as it stands when called. Read line by line, so it doesn't see:
 - a binding to a property named as a handler is (`onScreen: ...`), and a
   later key of an object whose line also opened an arrow's block, both read
   as code that runs when called;
+- that an arrow's body carried onto the next line with no block of its own
+  runs later: a read there is failed as the binding's, so give it a block;
 - a part that takes its source under another name than `provider`;
 - whether a read that holds with no launcher is one that must: the spelling
   is taken at its word.
@@ -236,15 +238,17 @@ def strays(text: str, name: str, handed: set[str]) -> Strays:
     return own, beside, called, slip
 
 
-def given(texts: list[tuple[Path, str]]) -> set[str]:
-    """Name Provider.qml's functions that read the launcher's own open."""
+def given(texts: list[tuple[str, str]]) -> tuple[set[str], dict[str, int]]:
+    """Name Provider.qml's functions that read the launcher's own open, and its slips."""
     found: set[str] = set()
-    for path, text in texts:
-        if path.name == HANDED:
+    lost: dict[str, int] = {}
+    for name, text in texts:
+        if name.rsplit("/", 1)[-1] == HANDED:
             raw = text.splitlines()
-            inside = runs([code(line) for line in raw], scopes(raw)[0])
-            found |= through(inside, "provider", set())
-    return found
+            stands, slip = scopes(raw)
+            found |= through(runs([code(line) for line in raw], stands), "provider", set())
+            lost |= {name: slip} if slip else {}
+    return found, lost
 
 
 def owed(called: dict[str, list[str]], waiting: dict[str, int]) -> tuple[list[str], list[str]]:
@@ -266,12 +270,13 @@ def owed(called: dict[str, list[str]], waiting: dict[str, int]) -> tuple[list[st
 
 def main(folder: Path, waiting: dict[str, int]) -> int:
     """Check every source under the folder, printing what strays; 1 if any does."""
-    texts = [(path, path.read_text(encoding="utf-8")) for path in sorted(folder.rglob("*.qml"))]
-    sources = [(str(path.relative_to(folder)), text) for path, text in texts if SOURCE.search(text)]
-    handed = given(texts)
+    paths = sorted(folder.rglob("*.qml"))
+    texts = [(str(path.relative_to(folder)), path.read_text(encoding="utf-8")) for path in paths]
+    sources = [(name, text) for name, text in texts if SOURCE.search(text)]
+    # What Provider.qml hands on is every source's, so its slip is told as theirs is.
+    handed, lost = given(texts)
     own: list[str] = []
     beside: list[str] = []
-    lost: dict[str, int] = {}
     called: dict[str, list[str]] = {}
     for name, text in sources:
         found = strays(text, name, handed)

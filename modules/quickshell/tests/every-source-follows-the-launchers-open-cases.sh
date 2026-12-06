@@ -140,6 +140,16 @@ strays 'Source.qml:3: readonly property bool live: any() (through any' \
 source_of '    readonly property var keys: heldKeys()'
 handed
 says 'Source.qml:3: readonly property var keys: heldKeys() (through heldKeys'
+# A function of the source's that calls one of Provider.qml's is a reader.
+source_of '    readonly property bool any: stepped()' \
+  '    function stepped() {' '        return heldKeys().length > 0;' '    }'
+handed
+says 'Source.qml:3: readonly property bool any: stepped() (through stepped'
+# Provider.qml's own slip is told, since what it hands on would be misread.
+source_of '    readonly property bool live: provider.launcherOpen'
+handed
+printf '%s\n' '    function more() {' >> planted/place/Provider.qml
+says 'place/Provider.qml:10'
 # A braces' slip, of which nothing else is said, what waits there least of
 # all: a function never closes, so what follows reads as its to the last
 # line;
@@ -180,11 +190,12 @@ says 'holds no launcher source'
 # before, and negated; openHere beside something else, in a source and in
 # its part, though it reads the launcher's own open itself; the launcher's
 # own open where no launcher counts as open; a function, a handler, an arrow
-# on its line and in a block, a comment, a string and a template's words
-# that read it; a write to it, in a function a binding calls; one of
+# on its line and in a block, a comment, a string, a template's words and
+# a string in what it works out that read it; a write to it, in a function
+# a binding calls; one of
 # Provider.qml's the source writes again; and a file that is neither a
 # source nor a part.
-template="\`launcher.open \${wanted}\`"
+template="\`launcher.open \${said(\"launcher.open\")}\`"
 source_of \
   '    readonly property bool live: provider.launcherOpen' \
   '    readonly property bool kept: provider.launcherOpen || provider.wanted' \

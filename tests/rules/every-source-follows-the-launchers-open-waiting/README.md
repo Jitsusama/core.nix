@@ -4,8 +4,8 @@ The functions that read the launcher's own `open` and were bound to a
 property before every-source-follows-the-launchers-open, the launcher's
 check in `modules/quickshell/checks/core.nix`, each as its file under
 `modules/` and its name, with how many times a binding called it then.
-`heldKeys` is `launcher/Provider.qml`'s, which every source has as its
-own, and waits under the source that binds it. What they do as the
+One of `launcher/Provider.qml`'s, which every source has as its own,
+waits under the source that binds it. What they do as the
 launcher opens is still told in the launcher's turn, so an opening's stall
 leaves it in "opening" with no source named. Each waits for the binding to ask `openHere()` and
 its handlers to keep the launcher's own, which wants a probe of what the

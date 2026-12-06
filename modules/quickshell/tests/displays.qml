@@ -298,6 +298,19 @@ ShellRoot {
         }
     }
 
+    // A source with a binding on the steps held below it, asked as a
+    // binding asks them, beside one on the launcher's open and one on
+    // `wanted`.
+    Component {
+        id: heldBelow
+
+        Launcher.Provider {
+            readonly property bool direct: launcher?.open === true
+            readonly property string keys: heldKeysHere().join(" ")
+            readonly property bool rows: wanted
+        }
+    }
+
     // A launcher that wants a source's rows only while it's open, as the
     // launcher's own `wants` reads its `open`, and whose own handler, run
     // before any source hears, moves its row as it opens and as it shuts,
@@ -307,6 +320,7 @@ ShellRoot {
 
         property bool open: false
         property string row: "other"
+        property var held: []
 
         onOpenChanged: row = open ? "first" : "other"
 
@@ -607,6 +621,32 @@ ShellRoot {
             said.join(", ") === "direct true, drawn first, wanted true, drawn none, "
                 + "direct false, wanted false" && opening === 2,
             `${said.join(", ")}; worked out ${opening} times opening`);
+        // The steps held below a source, asked by a binding, are heard
+        // inside the source's own turn, opening and shutting: after its
+        // following was stamped and before the turn ended, which a function
+        // connected after the source's own hears. Asked through heldKeys,
+        // which reads the launcher's own open, they were told in the
+        // launcher's turn, before the source's began, with no source named.
+        // The order among bindings is the same either way, so it shows
+        // nothing.
+        const heard = [];
+        const stepped = heldBelow.createObject(root, { settings: { name: "below" },
+            launcher: openWants });
+        openWants.held = [{ row: { from: stepped, key: "own" } },
+            { row: { from: stepped, key: "a day" } }];
+        const shutKeys = stepped.keys;
+        stepped.keysChanged.connect(() => heard.push(stepped.launcherTurn.from < 0
+            ? "keys before the turn" : `keys "${stepped.keys}"`));
+        stepped.launcherOpenChanged.connect(() => heard.push("turned"));
+        stepped.launcherTurn.from = -1;
+        openWants.open = true;
+        stepped.launcherTurn.from = -1;
+        openWants.open = false;
+        stepped.destroy();
+        openWants.held = [];
+        Expect.expect("a binding asking the steps held below it hears them in its source's turn",
+            shutKeys === "" && heard.join(", ") === 'keys "a day", turned, keys "", turned',
+            `shut "${shutKeys}"; ${heard.join(", ")}`);
         displays.felt("unheard", () => 1);
         theLauncher.open = true;
         const unheard = displays.launcherOpen;

@@ -335,7 +335,19 @@ Scope {
     // The keys of the rows held below its collection in the launcher, in
     // order, or none while it's closed or holds none of this provider's.
     function heldKeys() {
-        const steps = launcher && launcher.open ? launcher.held ?? [] : [];
+        return keysBelow(launcher && launcher.open ? launcher.held ?? [] : []);
+    }
+
+    // The same for a binding to ask. heldKeys reads the launcher's own
+    // open, so a binding on it is told in the launcher's turn as it opens,
+    // with no source named; this one hears the opening as its source
+    // follows, and says none as soon as the launcher shuts (openHere).
+    function heldKeysHere() {
+        return keysBelow(openHere() ? launcher.held ?? [] : []);
+    }
+
+    // The keys of the steps held below this provider's own among these.
+    function keysBelow(steps) {
         const from = steps.findIndex(step => step.row.from === provider);
         return from < 0 ? [] : steps.slice(from + 1).map(step => step.row.key ?? "");
     }

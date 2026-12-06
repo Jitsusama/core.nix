@@ -3137,7 +3137,7 @@ Provider {
     // passes before the daemon moves it.
     property int landedDayMoves: 0
     readonly property string landedDayIn: {
-        const step = heldKeys().find(key => key.startsWith("agents:landed-day:")) ?? "";
+        const step = heldKeysHere().find(key => key.startsWith("agents:landed-day:")) ?? "";
         return step.slice("agents:landed-day:".length);
     }
     // A day's rows are let go once Joel leaves it, as its watch is.
