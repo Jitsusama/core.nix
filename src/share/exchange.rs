@@ -23725,6 +23725,222 @@ mod tests {
         );
     }
 
+    /// Has `near` look and `far` take the copy of `path` holding `text`
+    /// that `near` then says, answering what `far` said as it took it,
+    /// which `near` hasn't heard.
+    fn taken_unheard(
+        (near, far): (&mut Exchange, &mut Exchange),
+        there: &Machine,
+        path: &str,
+        text: &str,
+    ) -> Vec<Say> {
+        near.watch.hear_anything();
+        let mut to_far = near.look().expect("the near end looks");
+        for _ in 0..20 {
+            let mut to_near = Vec::new();
+            for say in to_far.drain(..) {
+                to_near.extend(far.hear(say).expect("the far end hears"));
+            }
+            if there.read(path).as_deref() == Some(text) {
+                return to_near;
+            }
+            for say in to_near {
+                to_far.extend(near.hear(say).expect("the near end hears"));
+            }
+        }
+        panic!("{path} never came to hold {text:?} at the far end");
+    }
+
+    /// The lines said since `since` of `key` as it came from tern, each
+    /// by its first word.
+    fn said_of_terns(since: usize, key: &str) -> Vec<String> {
+        crate::lines::said()[since..]
+            .iter()
+            .filter(|line| line.contains(key) && line.contains("from tern, a worker"))
+            .filter_map(|line| line.split(' ').next().map(str::to_owned))
+            .collect()
+    }
+
+    // KP0L6A's finding 51a51497, 6 December, read on optimus by K205V7
+    // (d731c557): home wrote a day's journal, which grows at its top,
+    // twice before a room's word that it held the first write came back.
+    // Home knew a worker to be only behind by one hash, the copy the
+    // worker last said it held while home still held it, so its own
+    // earlier copy was asked for as the room's writing and put beside,
+    // and said taken: eleven such copies stood on optimus that day,
+    // none holding an entry the file lacked.
+    #[test]
+    fn a_copy_of_this_ends_a_worker_says_it_holds_late_is_no_writing_of_its_own() {
+        const NOTES: &str = "attachments/notes.md";
+        let key = format!("record/{NOTES}");
+        let (skiff, tern, mut near, mut far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        skiff.write(NOTES, "one\n");
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(tern.read(NOTES).as_deref(), Some("one\n"), "tern holds it");
+        let before = crate::lines::said().len();
+        drop(near.findings());
+
+        // skiff adds at the file's top. tern takes that copy, and its
+        // word that it holds it is on its way as skiff adds again.
+        skiff.write(NOTES, "two\none\n");
+        let late = taken_unheard((&mut near, &mut far), &tern, NOTES, "two\none\n");
+        skiff.write(NOTES, "three\ntwo\none\n");
+        near.watch.hear_anything();
+        let mut to_far = near.look().expect("skiff looks");
+        for say in late {
+            to_far.extend(near.hear(say).expect("skiff hears"));
+        }
+        for _ in 0..20 {
+            let mut to_near = Vec::new();
+            for say in to_far.drain(..) {
+                to_near.extend(far.hear(say).expect("tern hears"));
+            }
+            for say in to_near {
+                to_far.extend(near.hear(say).expect("skiff hears"));
+            }
+        }
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            (skiff.read(NOTES).as_deref(), tern.read(NOTES).as_deref()),
+            (Some("three\ntwo\none\n"), Some("three\ntwo\none\n")),
+            "skiff's stands, and tern takes it"
+        );
+        assert!(
+            none_beside(&skiff, NOTES, "tern"),
+            "with no copy of skiff's own earlier one beside it as tern's"
+        );
+        assert_eq!(
+            said_of_terns(before, &key),
+            [""; 0],
+            "nor is it said taken from tern, or put beside"
+        );
+        assert!(
+            near.findings().is_empty(),
+            "and no session is told of two copies written apart"
+        );
+    }
+
+    // The same finding: a copy of this end's the worker was sent, coming
+    // where a writing of the worker's was asked for, is this end's own
+    // too, as it is where the worker's writing came to nothing and it
+    // took this end's next copy before the ask reached it.
+    #[test]
+    fn a_copy_of_this_ends_that_comes_where_a_workers_was_asked_for_goes_beside_nothing() {
+        const NOTES: &str = "attachments/notes.md";
+        let key = format!("record/{NOTES}");
+        let (skiff, tern, mut near, mut far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        skiff.write(NOTES, "one\n");
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+        // tern takes skiff's next copy, unheard, and skiff writes again.
+        skiff.write(NOTES, "two\none\n");
+        drop(taken_unheard(
+            (&mut near, &mut far),
+            &tern,
+            NOTES,
+            "two\none\n",
+        ));
+        skiff.write(NOTES, "three\ntwo\none\n");
+        near.watch.hear_anything();
+        near.look().expect("skiff looks");
+        let before = crate::lines::said().len();
+        drop(near.findings());
+
+        // tern says it holds a writing of its own, which skiff asks for,
+        // and what comes is the copy of skiff's it was sent.
+        let wrote = BTreeMap::from([(key.clone(), terns("tern's\n", 1))]);
+        let asks = near
+            .hear(Say::Holds {
+                quest: QUEST.to_owned(),
+                files: wrote,
+            })
+            .expect("skiff hears");
+        assert!(
+            asks.iter()
+                .any(|say| matches!(say, Say::Want { file, .. } if *file == key)),
+            "skiff asks for what tern says it wrote: {asks:?}"
+        );
+        near.hear(Say::File {
+            quest: QUEST.to_owned(),
+            file: key.clone(),
+            state: terns("two\none\n", 0),
+            body: Some(STANDARD.encode("two\none\n")),
+            mode: None,
+        })
+        .expect("skiff hears");
+        assert_eq!(
+            skiff.read(NOTES).as_deref(),
+            Some("three\ntwo\none\n"),
+            "skiff's stands"
+        );
+        assert!(
+            none_beside(&skiff, NOTES, "tern"),
+            "with no copy of its own earlier one beside it as tern's"
+        );
+        assert_eq!(
+            said_of_terns(before, &key),
+            [""; 0],
+            "nor is it said taken from tern, or put beside"
+        );
+        assert!(near.findings().is_empty(), "and no session is told of it");
+    }
+
+    // The same finding: a worker's copy put beside this end's was said
+    // taken, as one taken over this end's is, so the log told of a file
+    // of home's replaced where none was.
+    #[test]
+    fn a_workers_copy_put_beside_is_said_put_beside_and_only_one_taken_said_taken() {
+        const NOTES: &str = "attachments/notes.md";
+        let key = format!("record/{NOTES}");
+        let (skiff, tern, mut near, mut far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        skiff.write(NOTES, "one\n");
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+        // Written on skiff's copy, tern's is taken, and said taken.
+        let before = crate::lines::said().len();
+        tern.write(NOTES, "one\nand tern's\n");
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            skiff.read(NOTES).as_deref(),
+            Some("one\nand tern's\n"),
+            "skiff takes what tern wrote on its copy"
+        );
+        assert_eq!(said_of_terns(before, &key), ["took"], "said taken, once");
+
+        // Written apart from skiff's, it goes beside, and is said so.
+        let before = crate::lines::said().len();
+        skiff.write(NOTES, "skiff's\n");
+        tern.write(NOTES, "tern's\n");
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        let beside = theirs_beside(NOTES, "tern");
+        assert_eq!(
+            skiff.read(&beside).as_deref(),
+            Some("tern's\n"),
+            "tern's is kept beside skiff's"
+        );
+        assert_eq!(
+            crate::lines::said()[before..]
+                .iter()
+                .filter(|line| line.contains(&key) && line.contains("from tern, a worker"))
+                .collect::<Vec<_>>(),
+            [&format!(
+                "put {key} of {QUEST} from tern, a worker given it to write, beside this \
+                 machine's copy of it, as {beside}"
+            )],
+            "said put beside, once, and not taken"
+        );
+    }
+
     // Our second round on the fold (F1, F10, F15, F22): this end kept
     // which copy of a worker's it stood over for as long as the quest was
     // shared, so a worker that took this end's copy and then wrote those
