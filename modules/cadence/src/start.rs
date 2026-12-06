@@ -164,9 +164,10 @@ pub fn revive(
                 // Said once an hour, gathered for each peer as starts are,
                 // to whoever can bring it back: on 18 November a host left
                 // down would otherwise have left its sessions down unsaid.
+                let first = revive::newly_down(memory.stranded.get(&s.session).copied(), now);
                 if revive::strand(&mut memory, &s.session, now) {
                     let line = format!("{} died and is left down, since {why}.", s.address);
-                    stranded.extend(tell_of_down(reviving, s, &line));
+                    stranded.extend(tell_of_down(reviving, s, &line, first));
                     said.push(line);
                 }
                 continue;
@@ -193,7 +194,8 @@ pub fn revive(
             }
             Gate::TooSoon(_) => continue,
             Gate::Defect { starts, report } => {
-                let (line, for_whom) = dying(reviving, s, starts);
+                let first = revive::newly_down(memory.defects.get(&s.session).copied(), now);
+                let (line, for_whom) = dying(reviving, s, starts, first);
                 if report {
                     memory.defects.insert(s.session.clone(), now / 3600);
                     stranded.extend(for_whom);
@@ -241,16 +243,22 @@ fn tell(reviving: &Reviving, s: &Seen, line: &str) -> Vec<(String, String)> {
 
 /// What is said of `s`, which died again after `starts` starts this
 /// hour, and whom it is for: those a session left down is told to
-/// (`tell_of_down`). It went to the orchestrator alone, which for the
-/// orchestrator itself was the one session sure not to read it, with
-/// its watcher and the session's own orchestrator hearing nothing.
-fn dying(reviving: &Reviving, s: &Seen, starts: usize) -> (String, Vec<(String, String)>) {
+/// (`tell_of_down`), in the `first` hour it is said in or a later one.
+/// It went to the orchestrator alone, which for the orchestrator itself
+/// was the one session sure not to read it, with its watcher and the
+/// session's own orchestrator hearing nothing.
+fn dying(
+    reviving: &Reviving,
+    s: &Seen,
+    starts: usize,
+    first: bool,
+) -> (String, Vec<(String, String)>) {
     let line = format!(
         "{} died again after {starts} starts this hour, so it is left down: something kills \
          it as it starts.",
         s.address
     );
-    let for_whom = tell_of_down(reviving, s, &line);
+    let for_whom = tell_of_down(reviving, s, &line, first);
     (line, for_whom)
 }
 
@@ -260,15 +268,21 @@ fn dying(reviving: &Reviving, s: &Seen, starts: usize) -> (String, Vec<(String, 
 /// start. The orchestrators named beside it hear as well, each once,
 /// whatever watcher is set: a watcher in the host that went down with
 /// it reads nothing, and one beside it may be the only session that
-/// can bring the host back. They hear too of a session `tell` names
-/// nobody for, or nobody but itself, as on a machine set empty words
-/// as its orchestrator: a line to the session that is down alone is
-/// read by no one while it is. With none named beside it either, the
-/// journal alone is told, and no line is written to an empty address.
-fn tell_of_down(reviving: &Reviving, s: &Seen, line: &str) -> Vec<(String, String)> {
+/// can bring the host back. That is in the `first` hour it is said
+/// down in (`revive::newly_down`) and no later one: the line is said
+/// again each hour it stays down, a line sent starts a parked session,
+/// and one beside it parked on purpose would be started every hour of
+/// a night to read what it has had. The hourly copy stays the
+/// watcher's and its own. They hear too, and each hour as ever, of a
+/// session `tell` names nobody for, or nobody but itself, as on a
+/// machine set empty words as its orchestrator: a line to the session
+/// that is down alone is read by no one while it is. With none named
+/// beside it either, the journal alone is told, and no line is written
+/// to an empty address.
+fn tell_of_down(reviving: &Reviving, s: &Seen, line: &str, first: bool) -> Vec<(String, String)> {
     let mut told = tell(reviving, s, line);
     let itself_alone = told.iter().all(|(to, _)| *to == s.address);
-    if itself_alone || s.address == reviving.orchestrator {
+    if itself_alone || (first && s.address == reviving.orchestrator) {
         for to in &reviving.orchestrators {
             let other = !to.trim().is_empty() && *to != s.address;
             if other && !told.iter().any(|(peer, _)| peer == to) {
@@ -970,6 +984,12 @@ mod tests {
         told.into_iter().map(|(to, _)| to).collect()
     }
 
+    /// Whom `line`, of `s` newly left down, is for: the first hour's
+    /// telling, which the cases below ask of unless they say a later.
+    fn tell_of_down(reviving: &Reviving, s: &Seen, line: &str) -> Vec<(String, String)> {
+        super::tell_of_down(reviving, s, line, true)
+    }
+
     /// A session left down hears nothing, so its line goes to those
     /// above it. The orchestrator itself keeps its own copy, to read at
     /// its next start, and the orchestrators beside it hear whatever
@@ -1005,8 +1025,36 @@ mod tests {
             ],
             "those beside it weren't sent the line itself"
         );
+        // Past the hour it was first said in, the hourly copy is its
+        // watcher's and its own: those beside it have heard, and one
+        // parked would be started by each hour's line. Where the line
+        // would reach nobody but the one that is down, they hear as ever.
+        let later =
+            |reviving: &Reviving, s: &Seen| to(super::tell_of_down(reviving, s, "down", false));
+        assert_eq!(
+            [
+                later(&reviving(Some("WATCH")), &top),
+                later(&reviving(None), &top),
+                later(&reviving(Some("TOP")), &top),
+                later(&reviving(Some("WATCH")), &led),
+            ],
+            [
+                vec!["TOP".to_owned(), "WATCH".to_owned()],
+                vec!["TOP".to_owned(), "NEXT".to_owned()],
+                vec!["TOP".to_owned(), "NEXT".to_owned()],
+                vec!["TOP".to_owned(), "LEAD".to_owned(), "WATCH".to_owned()],
+            ],
+            "an hour on, those beside an orchestrator still down heard again though its \
+             watcher did, or didn't where nobody else would read the line"
+        );
+        let (_, again) = dying(&reviving(Some("WATCH")), &top, 3, false);
+        assert_eq!(
+            to(again),
+            ["TOP", "WATCH"],
+            "an hour on, one still dying as it starts was told to those beside it again"
+        );
         // One that died again as it started is told to the same.
-        let (line, for_whom) = dying(&reviving(Some("WATCH")), &top, 3);
+        let (line, for_whom) = dying(&reviving(Some("WATCH")), &top, 3, true);
         assert_eq!(
             (line.as_str(), to(for_whom.clone())),
             (

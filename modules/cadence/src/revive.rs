@@ -274,6 +274,17 @@ pub fn strand(memory: &mut Memory, session: &str, now: i64) -> bool {
     memory.stranded.insert(session.to_owned(), hour) != Some(hour)
 }
 
+/// Whether a session last said down in the hour `said`, if ever, is
+/// newly down at `now`: it wasn't said in the hour before this one, so
+/// this is the first hour of the spell it is down in. One said every
+/// hour it stays down is newly down once; an hour no look ran in, as
+/// while the machine slept, begins the spell again. Asked before
+/// `strand`, or a defect's report, notes this hour as said.
+#[must_use]
+pub fn newly_down(said: Option<i64>, now: i64) -> bool {
+    said.is_none_or(|said| now / 3600 - said > 1)
+}
+
 /// Whether `what` is still to be said today, noting it said when it is:
 /// once in a day, where `strand` says a session each hour. It is kept
 /// beside what `strand` keeps, under words no session's id can be, and
@@ -1480,6 +1491,35 @@ mod tests {
         assert!(
             !memory.stranded.contains_key("t") && memory.stranded.contains_key("s"),
             "an hour a day gone is forgotten, and one 23 hours gone isn't"
+        );
+    }
+
+    #[test]
+    fn a_session_is_newly_down_in_the_first_hour_of_the_spell_it_is_down_in() {
+        // The hour 7 200 s falls in is the second.
+        assert_eq!(
+            [
+                newly_down(None, 7_200),
+                newly_down(Some(1), 7_200),
+                newly_down(Some(2), 7_300),
+                newly_down(Some(0), 7_200),
+            ],
+            [true, false, false, true],
+            "one never said down wasn't newly down, one said the hour before or this hour \
+             was, or one unsaid for an hour between wasn't"
+        );
+        // As the look asks it: before `strand` notes the hour.
+        let mut memory = Memory::default();
+        let mut first = Vec::new();
+        for now in [7_200, 10_800, 14_400, 25_200] {
+            first.push(newly_down(memory.stranded.get("s").copied(), now));
+            assert!(strand(&mut memory, "s", now), "not said in a new hour");
+        }
+        assert_eq!(
+            first,
+            [true, false, false, true],
+            "one said each hour it stayed down was newly down again, or one back down \
+             after hours up wasn't"
         );
     }
 
