@@ -167,7 +167,11 @@ impl Verdicts {
     /// taken since the count began: a follower started again has none
     /// of the readings its last run took, any of which may have kept
     /// the machine, so it names none until every reading it would
-    /// look back over is its own. A line that holds one off for that
+    /// look back over is its own. The count begins again as well
+    /// with the first reading after ten minutes or more with none, as
+    /// with a node that didn't answer: none is left to look back
+    /// over, so the watch knows no more than one started again. A
+    /// line that holds one off for that
     /// alone says how many were taken ([`VerdictHeld::taken`]).
     /// Nothing lingers as a flag does: a verdict the newest reading
     /// doesn't say isn't held, so this says when to begin, never
@@ -198,6 +202,10 @@ impl Verdicts {
         self.taken = self.taken.saturating_add(1);
         self.last
             .retain(|(then, ..)| at.duration_since(*then).as_secs() < LAST_SECONDS);
+        if self.last.len() == 1 {
+            // Nothing before this reading is left to look back over.
+            self.taken = 1;
+        }
         while self.last.len() > WINDOW {
             self.last.pop_front();
         }

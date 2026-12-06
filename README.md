@@ -185,7 +185,9 @@ The harness mesh's messages and presence, carried between machines:
   readings said `one_more` or kept the machine it names; `one_more`
   is held whatever they said. Nor is `one_fewer` held until the watch
   has taken ten readings since its count began, so a follower started
-  again names no machine on fewer than it looks back over; a line
+  again names no machine on fewer than it looks back over, nor does
+  one that took no reading for ten minutes or more, whose count
+  begins again with the next; a line
   that holds one off for that alone says, as its `taken`, how many
   the watch has taken, and no other line says it. A
   minute that says no verdict counts for none, and so does a minute
@@ -250,7 +252,7 @@ The harness mesh's messages and presence, carried between machines:
   that machine has. Otherwise `cordoned` is null and `why` says which:
   `no_reading`, none kept that this build reads; `old_reading`;
   `none_held`; `name_refused`, the machine's name being one the node
-  reading the file would turn it away for, more than 64 bytes or
+  reading the file would turn it away for, empty, more than 64 bytes or
   other than ASCII letters, digits, `-`, `_` and `.`, so no file
   names it; `kept`; `absent`, the node's machines lacking it now;
   `kit_unheard`, the machine carrying no kit, a refused one or one
