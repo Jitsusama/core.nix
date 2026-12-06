@@ -5435,8 +5435,10 @@ where none of them takes it, on the best of the workers, each named
 so placement lets it take the work. Rooms and workers alike are
 ranked as placement ranks machines: by how each stands, one kept
 lively after one that isn't, then one not `cordoned`, which is being
-emptied, then the most headroom, then by name; a cordoned one that
-takes a session is said to take it though it is being emptied. A
+emptied, then the most headroom, then by name. Any machine that
+takes a session while `cordoned`, one of the person's own too, is
+said to take it though it is being emptied, unless it is unheard,
+saturated or over, which is said in its place. A
 worker takes no strict
 session, its strict fence being its own word, and one that leaves
 takes none, since a carried session lasts. A session in a turn,

@@ -902,7 +902,7 @@ fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Resu
             Placement::Placed { machine, .. } => {
                 let judged = decision.judged.iter().find(|one| one.machine == machine);
                 let ranks = judged.map(tier);
-                let standing = judged.and_then(unclear);
+                let standing = judged.and_then(stands);
                 match &in_cloud {
                     // One of theirs no better than the cloud ground
                     // leaves it to the cloud, which easing is for.
@@ -972,11 +972,10 @@ impl Taker {
     }
 
     /// `best`, as placement judged it, taking a session no cloud ground
-    /// was passed over for. One [`clear`] but cordoned is said to take it
-    /// though it is being emptied, never to have room.
+    /// was passed over for, said to stand as [`stands`] has it.
     fn judged(best: &placement::Judgement, refused: Vec<String>) -> Self {
         Self {
-            standing: unclear(best).or_else(|| best.cordoned.then_some(EMPTYING)),
+            standing: stands(best),
             ..Self::refused_by(best.machine.clone(), refused)
         }
     }
@@ -1005,8 +1004,9 @@ const fn tier(one: &placement::Judgement) -> u8 {
 /// best first, as its own order has it: by [`tier`], and in each tier
 /// but the unheard, one kept lively after one that isn't, so a machine
 /// kept lively for the person takes a session only after each standing
-/// as well that isn't. One kept lively past its ceiling has no room, so
-/// easing never weighs it.
+/// as well that isn't. One kept lively past its ceiling, which
+/// placement ranks after all but the unheard, has no room by the
+/// reading, so it is no peer and easing never weighs it.
 const fn rank(one: &placement::Judgement) -> u8 {
     let tier = tier(one);
     if one.kept_lively && tier < 3 {
@@ -1019,6 +1019,14 @@ const fn rank(one: &placement::Judgement) -> u8 {
 /// How a cordoned machine that takes a session is said to stand, after
 /// "though it": the session moves again before the machine goes.
 const EMPTYING: &str = "is cordoned, so being emptied";
+
+/// How `one`, taking a session, is said to stand where it isn't simply
+/// one with room: as [`unclear`] has it, which the reader needs first,
+/// and one [`clear`] but cordoned as being emptied, whichever step of
+/// easing places it.
+fn stands(one: &placement::Judgement) -> Option<&'static str> {
+    unclear(one).or_else(|| one.cordoned.then_some(EMPTYING))
+}
 
 /// Why `room`, cloud ground that would have taken a session, was passed
 /// over for one of the person's own machines.
