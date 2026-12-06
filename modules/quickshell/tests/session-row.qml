@@ -121,7 +121,76 @@ QtObject {
                 failures.push(`${what}: "${ids.join(" ")}" marking ${marked}, `
                     + `not "${want}" marking ${mark}`);
         }
-
+        // A session's Map act is offered only as the daemon serves it, never from
+        // the shell's own list, and opens the link served with it, whole, in
+        // the browser: served with none, or not served, it opens nothing
+        // (Joel, 2026-12-05: "go from it to the web or a terminal").
+        const place = "http://sites.localhost:8484/mycelium/#cell=REEF%2F2";
+        const mapped = [...served(["switch", "talk"]), { key: "verb:agent:map", open: place },
+            ...served(["pause"])];
+        const spawned = [];
+        const spawn = command => spawned.push(command.join(" "));
+        const opens = [SessionRow.offered(mapped, "verb:agent:talk", ["talk"]).ids.join(" "),
+            SessionRow.opened(mapped, "map", spawn),
+            // Another act of the row opens nothing, though one beside it would.
+            SessionRow.opened(mapped, "talk", spawn),
+            SessionRow.opened(served(["talk", "map"]), "map", spawn),
+            SessionRow.opened([{ key: "verb:agent:map", open: 7 }], "map", spawn),
+            SessionRow.opened(undefined, "map", spawn),
+            ["working", "paused", "parked"].some(stands => [true, false].some(windowed =>
+                SessionRow.acts(stands, windowed, true).includes("map")))];
+        const opening = JSON.stringify([opens, spawned]);
+        const wanted = JSON.stringify([["switch talk map pause", true, false, false, false, false,
+            false], [`xdg-open ${place}`]]);
+        if (opening !== wanted)
+            failures.push(`a session's Map act opens only what the daemon served: ${opening}`);
+        // Its drawer's line of acts leaves Map to the step inside, and
+        // names every other act it's offered, in their order: a fifth act
+        // took a second line from the drawer's prose (Y2YBTS, 2026-12-05).
+        const lined = SessionRow.offered(mapped, "verb:agent:talk", ["talk"]).ids
+            .filter(id => SessionRow.lined(`verb:agent:${id}`)).join(" ");
+        if (lined !== "switch talk pause")
+            failures.push(`a session's drawer leaves only Map to the step inside: ${lined}`);
+        // An act a newer daemon serves that this shell makes nothing of
+        // leaves the others whole and in their order, and is told of once
+        // however often the step in is made (Y2YBTS, 2026-12-05).
+        const told = {};
+        const tells = [];
+        const making = id => (id === "soar" || id === "dive" ? null : { id });
+        const steps = [["switch", "soar", "talk"], ["soar", "pause", "dive"], ["soar"]].map(
+            ids => SessionRow.madeOf(ids, making, told, id => tells.push(id))
+                .map(thing => thing.id).join(" "));
+        const passed = JSON.stringify([steps, tells]);
+        if (passed !== JSON.stringify([["switch talk", "pause", ""], ["soar", "dive"]]))
+            failures.push(`an act the shell can't make is passed over, told once: ${passed}`);
+        // A maker is asked for only by a name of its own: an id none has,
+        // or one every object answers to, makes nothing and throws nothing.
+        const makers = { talk: () => ({ id: "talk" }) };
+        const byName = ["talk", "soar", "constructor", "toString"].map(id => {
+            const thing = SessionRow.madeBy(makers, id);
+            // What an object's own "constructor" makes has no id, and isn't nothing.
+            return thing === null ? "nothing" : String(thing.id);
+        }).join(" ");
+        if (byName !== "talk nothing nothing nothing")
+            failures.push(`an act is made only by a maker of its own name: ${byName}`);
+        // A drawer's line named from all a row's acts leaves Map off with
+        // the mark it was named with, so Return's mark stays on what
+        // Return does; one with no acts named is given back as it is.
+        const keysOf = ids => ids.map(id => `verb:agent:${id}`);
+        const pause = { name: "Pause", key: "\u21b5" };
+        const close = { name: "Close", key: "" };
+        const lines = JSON.stringify([
+            SessionRow.linedOnly({ acts: [pause, close, { name: "Map", key: "" }] },
+                keysOf(["pause", "close", "map"])),
+            SessionRow.linedOnly({ acts: [{ name: "Map", key: "\u21b5" }, close] },
+                keysOf(["map", "close"])),
+            SessionRow.linedOnly({ title: "Reef" }, keysOf(["map"])),
+            SessionRow.linedOnly(null, [])
+        ]);
+        const linesWanted = JSON.stringify([{ acts: [pause, close] }, { acts: [close] },
+            { title: "Reef" }, null]);
+        if (lines !== linesWanted)
+            failures.push(`a drawer's line keeps each act's mark as Map leaves it: ${lines}`);
 
         // A row says how it stands and what it spent today at its right,
         // the spend kept longest, and nothing more: its address and folder

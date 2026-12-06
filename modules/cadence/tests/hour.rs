@@ -1052,7 +1052,10 @@ fn the_run_sending_the_card_keeps_the_hour_and_owes_its_drag() {
 
 /// A measure is owed to whom the machine's owner lines name for it, not
 /// to the owner the program that wrote its figure names: the launcher's
-/// opening time went on asking the address its seat had left.
+/// opening time went on asking the address its seat had left. The journal
+/// is told what each line moved and which moved nothing, and a look by
+/// hand lays by the lines the machine's settings keep, as the timer's
+/// hour is handed them.
 #[test]
 fn a_measure_is_owed_to_whom_the_owner_line_for_the_hour_names() {
     let account = account();
@@ -1073,14 +1076,48 @@ fn a_measure_is_owed_to_whom_the_owner_line_for_the_hour_names() {
     )
     .expect("his apps' hour");
 
-    // The second is a line for the day's findings, which lays no measure.
-    let lines = ["hour:apps:launcher=0AC8C136", "apps:call=Y2YBTS"];
+    // The second is a line for the day's findings, which lays no measure
+    // and isn't the hour's to speak of; the third is typed wrong.
+    let lines = [
+        "hour:apps:launcher=0AC8C136",
+        "apps:call=Y2YBTS",
+        "hour:app:launcher=TYPED",
+    ];
+    let moved = "cadence: the owner line `hour:apps:launcher` lays apps:launcher open ms p99 \
+                 to 0AC8C136, not to XY9H5C";
+    let config = account.path().join("config/cadence");
+    fs::create_dir_all(&config).expect("cadence's config folder");
+    fs::write(config.join("owners.txt"), format!("{}\n", lines[0])).expect("the kept lines");
+    let looked = hour(account.path(), &[]);
+    let said = String::from_utf8_lossy(&looked.stderr);
+    assert!(looked.status.success(), "cadence failed: {said}");
+    assert_eq!(
+        said.matches(moved).count(),
+        1,
+        "a look by hand didn't lay by the lines the machine's settings keep: {said}"
+    );
+    fs::write(config.join("owners.txt"), "hour:apps:launcher=KEPT\n").expect("the kept lines");
+
     let ran = hour(
         account.path(),
-        &["--to", "WCJQSG", "--owner", lines[0], "--owner", lines[1]],
+        &[
+            "--to", "WCJQSG", "--owner", lines[0], "--owner", lines[1], "--owner", lines[2],
+        ],
     );
     let said = String::from_utf8_lossy(&ran.stderr);
     assert!(ran.status.success(), "cadence failed: {said}");
+    assert_eq!(
+        (
+            said.matches(moved).count(),
+            said.matches("cadence: the owner line `hour:app:launcher` lays no measure")
+                .count(),
+            said.contains("`apps:call`") || said.contains("to KEPT"),
+        ),
+        (1, 1, false),
+        "the journal isn't told once what each line moved and which moved nothing, or a \
+         line for the day's findings was spoken of, or the kept lines were read beside \
+         those handed: {said}"
+    );
     let ledger = fs::read_to_string(account.path().join("state/cadence/findings.jsonl"))
         .expect("the ledger");
     let owed = |key: &str| {

@@ -525,6 +525,7 @@ let
       tests,
       helpers ? [ ],
       given ? [ ],
+      inputs ? [ ],
       shell ? { },
       parts ? [ ],
       every ? [ ],
@@ -549,6 +550,7 @@ let
         inherit
           tests
           given
+          inputs
           shell
           checked
           python
@@ -576,6 +578,7 @@ let
     {
       tests,
       given,
+      inputs,
       shell,
       checked,
       python,
@@ -597,7 +600,10 @@ let
         pkgs.libnotify
         pkgs.wl-clipboard
         pkgs.wtype
-      ];
+      ]
+      # And what a file of tests has niri find besides, as a program its
+      # cases have the shell start.
+      ++ inputs;
       command = lib.escapeShellArgs (
         [
           "env"

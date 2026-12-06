@@ -1,0 +1,29 @@
+//! The portal: one terminal window into the mycelium. It shows one cell's
+//! own terminal the full width and height, with one line under it saying
+//! which cell this is, how it stands and how many cells need Joel
+//! anywhere, and nothing ever beside the cell (Joel, 2026-12-05: "one
+//! window, one TUI"; "terminals cannot have left bars").
+//!
+//! - `cells`: the node's cells, which one a name means, and what joins it.
+//! - `node`: the node's socket, watched for its cells.
+//! - `cell`: a cell joined, its screen held here.
+//! - `pty`: the pseudo-terminal its join runs on, read to its last word.
+//! - `keys`: a key as the cell's own terminal would send it.
+//! - `modes`: where a key goes, and what it does there.
+//! - `frame`: every square of the window, and the strokes that draw it.
+//! - `line`: the one line under the cell.
+//! - `theme`: the account's roles and marks.
+//! - `window`: the loop that hears the terminal, the cell and the node.
+
+pub mod cell;
+pub mod cells;
+pub mod frame;
+pub mod keys;
+pub mod line;
+pub mod modes;
+pub mod node;
+mod pty;
+#[cfg(test)]
+mod read_back;
+pub mod theme;
+pub mod window;

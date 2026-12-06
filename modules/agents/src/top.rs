@@ -260,13 +260,17 @@ fn act_rows<'a>(
 /// The acts a session inside an orchestration offers: Talk and Go To only
 /// where it waits on Joel. One whose want he put off waits on him for
 /// nothing until its hour is up, so it offers neither, as one working
-/// doesn't, and For You leaves it out until then too.
+/// doesn't, and For You leaves it out until then too. Its place on the
+/// map comes last: Return does the first of these on its row, and with
+/// Go To and Talk gone Map, which follows Talk, would lead, so Return on
+/// a session in the fold would open the map where it paused or resumed
+/// it before (council, 2026-12-06).
 fn member_acts(row: &Row) -> impl Iterator<Item = &str> {
     let needs = row.waits_on_joel;
-    row.acts
-        .iter()
-        .copied()
-        .filter(move |id| needs || !matches!(*id, "switch" | "talk"))
+    let ids = || row.acts.iter().copied();
+    ids()
+        .filter(move |id| *id != "map" && (needs || !matches!(*id, "switch" | "talk")))
+        .chain(ids().filter(|id| *id == "map"))
 }
 
 /// Joel's talks with each session of an orchestration that has any, as
@@ -510,6 +514,7 @@ mod tests {
             acts: acts.to_vec(),
             leaves: format!("its folder stays ({address})."),
             talk: None,
+            on_map: None,
             ranked: Ranked {
                 note: String::new(),
                 side: String::new(),
@@ -783,6 +788,72 @@ mod tests {
             alone.len(),
             1,
             "one with no sessions under it has no step, so its acts stay its row's: {alone:?}"
+        );
+    }
+
+    /// `shown`'s session row with its place on the realm's map at `link`,
+    /// as row.rs makes one where the daemon was told of a map.
+    fn on_map(mut shown: Shown, link: &str) -> Shown {
+        if let Shown::Session(row) = &mut shown {
+            row.on_map = Some(link.to_owned());
+        }
+        shown
+    }
+
+    /// Told of a map, an orchestration's place on it is a row inside, in
+    /// its acts' order, named as the launcher names it, and its one act is
+    /// the link to open, whole, asking the daemon nothing. A session under
+    /// it that needs nothing of Joel, which he neither goes to nor talks
+    /// to from here, still opens on the map, which does nothing to it, as
+    /// the last of its acts, so Return on its row does what it did; one
+    /// that waits on him keeps it last too.
+    #[test]
+    fn an_orchestration_on_the_map_opens_its_place_there_from_a_row_inside() {
+        const MAPPED: &[&str] = &["switch", "talk", "map", "pause", "close"];
+        let rows = top(&[
+            on_map(row("O", "working", 0, MAPPED), "http://map.test/#cell=O"),
+            on_map(row("A", "working", 1, MAPPED), "http://map.test/#cell=A"),
+        ]);
+        let names: Vec<&str> = rows
+            .iter()
+            .filter(|row| row["parent"] == "row:agents-top:O" && row["kind"] == "act")
+            .filter_map(|row| row["name"].as_str())
+            .collect();
+        assert_eq!(names, ["Talk", "Go To", "Map", "Pause", "Close"]);
+        let place = found(&rows, "row:agents-top:O:map");
+        assert_eq!(place["glyph"], "web", "it wears the web's mark: {place}");
+        assert_eq!(
+            place["acts"],
+            json!([{"key": "verb:agent:map", "open": "http://map.test/#cell=O"}]),
+            "its one act opens its place, asking nothing: {place}"
+        );
+        let under = found(&rows, "row:agents-top:A");
+        let keys: Vec<&str> = under["acts"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|act| act["key"].as_str())
+            .collect();
+        assert_eq!(
+            keys,
+            [
+                "verb:details",
+                "verb:agent:pause",
+                "verb:agent:close",
+                "verb:agent:map"
+            ],
+            "one under it opens on the map, last, so Return still pauses it: {under}"
+        );
+        let mut waits = on_map(row("B", "working", 1, MAPPED), "http://map.test/#cell=B");
+        if let Shown::Session(row) = &mut waits {
+            row.waits_on_joel = true;
+        }
+        let rows = top(&[row("O", "working", 0, MAPPED), waits]);
+        let waiting = found(&rows, "row:agents-top:B");
+        assert_eq!(
+            waiting["acts"].as_array().and_then(|acts| acts.last()),
+            Some(&json!({"key": "verb:agent:map", "open": "http://map.test/#cell=B"})),
+            "one waiting on Joel, gone to and talked to here, keeps Map last: {waiting}"
         );
     }
 

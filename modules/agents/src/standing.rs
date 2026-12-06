@@ -98,16 +98,22 @@ fn truthy(value: Option<&Value>) -> bool {
 /// pause or stop and no window known to go to: it can be woken, or talked
 /// to, which wakes it too. Only one here can be closed, last, since the
 /// harness ends a session on a close Joel steers it from this machine and
-/// drops one a node relays (harness #1023).
-pub fn acts(stands: Stands, windowed: bool, here: bool) -> Vec<&'static str> {
+/// drops one a node relays (harness #1023). Where the daemon was told of
+/// the realm's map (`mapped`), each can be opened on it, live or parked,
+/// after Talk: it leaves the session as it is, and with no map told there
+/// is none to open, so none is offered (Joel, 2026-12-05: "go from it to
+/// the web or a terminal (most likely a terminal) easily").
+pub fn acts(stands: Stands, windowed: bool, here: bool, mapped: bool) -> Vec<&'static str> {
+    let map = mapped.then_some("map");
     if stands == Stands::Parked {
-        return vec!["wake", "talk"];
+        return ["wake", "talk"].into_iter().chain(map).collect();
     }
-    let mut ids = Vec::with_capacity(5);
+    let mut ids = Vec::with_capacity(6);
     if windowed {
         ids.push("switch");
     }
     ids.push("talk");
+    ids.extend(map);
     ids.push(if stands == Stands::Paused {
         "resume"
     } else {
@@ -347,8 +353,18 @@ mod tests {
             (Stands::Parked, false, true, "wake talk"),
         ];
         for (stands, windowed, here, want) in cases {
-            let got = acts(stands, windowed, here).join(" ");
+            let got = acts(stands, windowed, here, false).join(" ");
             assert_eq!(got, want, "the acts of one {}, here {here}", stands.id());
+            // With a map told, each is opened on it right after Talk, and
+            // nothing else of its acts moves.
+            let mapped = acts(stands, windowed, here, true).join(" ");
+            let wanted = want.replacen("talk", "talk map", 1);
+            assert_eq!(
+                mapped,
+                wanted,
+                "one {} with a map, here {here}",
+                stands.id()
+            );
         }
     }
 
@@ -372,7 +388,7 @@ mod tests {
                 "Return on one {}, windowed {windowed}",
                 stands.id()
             );
-            let offered = acts(stands, windowed, true);
+            let offered = acts(stands, windowed, true, false);
             assert!(
                 offered.contains(&got),
                 "Return on one {} isn't among its acts",

@@ -13,8 +13,9 @@
 //! closes on its owner, or the orchestrator, answering it in its thread
 //! with "None:" and why, since a close on the ledger alone was filed again
 //! the next hour (2 December). One the mesh no longer holds can't be
-//! answered, so a "None:" sent to the group naming it by its id's short
-//! end, as the card does, answers it.
+//! answered, so a "None:" naming it by its id's short end, as the card
+//! does, answers it, sent to the group or to one address alone, since a
+//! close should cost one reader and not every cell of the group.
 //!
 //! The mesh doesn't authenticate senders: every cell writes its folder as
 //! the same user. So the count trusts what is posted as the mesh does, and
@@ -930,7 +931,9 @@ fn genuine(one: &Posted, name: &str) -> bool {
 /// answers is yet, so one written here before the finding it answers
 /// still counts once that comes. A thread is kept whole while any of it is,
 /// so a finding a None or a landing note closed never leaves what was said
-/// beneath it to count on its own. Who closes a finding is read as the
+/// beneath it to count on its own. A None that answers nothing is kept
+/// once it names a finding kept here, whomever it was sent to and
+/// whichever of the two was opened first. Who closes a finding is read as the
 /// count reads it: its owner among the `known` addresses, else the
 /// `orchestrators`.
 fn kept_beside(
@@ -942,6 +945,7 @@ fn kept_beside(
 ) -> Vec<Posted> {
     let mut posted: BTreeMap<String, Posted> =
         kept.into_iter().map(|one| (one.id.clone(), one)).collect();
+    let mut aside = Vec::new();
     for one in opened {
         let answers = |id: &Option<String>| id.as_ref().is_some_and(|id| posted.contains_key(id));
         let settles = one.supersedes.is_some()
@@ -958,13 +962,23 @@ fn kept_beside(
                 .get(&one.id)
                 .map_or(one.written, |was| was.written.min(one.written));
             posted.insert(one.id.clone(), Posted { written, ..one });
+        } else if one.re.is_none() && says_none(&one) {
+            aside.push(one);
+        }
+    }
+    // A None sent to one address, not the group, is kept once every
+    // finding opened this hour is, if it names one; one kept before stays
+    // as it was kept, answering what it named.
+    for one in aside {
+        if named_by_none(&one, &posted).is_some() {
+            posted.entry(one.id.clone()).or_insert(one);
         }
     }
     // A None naming a finding by name, as one the mesh has let go must be,
     // answers it.
     let named: Vec<(String, String)> = posted
         .values()
-        .filter(|one| one.re.is_none() && one.to.iter().any(|to| to == GROUP))
+        .filter(|one| one.re.is_none())
         .filter_map(|one| Some((one.id.clone(), named_by_none(one, &posted)?)))
         .collect();
     for (id, finding) in named {
