@@ -11,11 +11,15 @@
 # couldn't, are said to the journal once. switch-to-configuration,
 # sd-switch, runuser, systemctl, systemd-cat and id are stand-ins saying
 # what they were asked, and refusing what a real one would do harm with.
+# Someone is at it while swayidle's mark is up, or the shell's lock says
+# anything but locked (someone-is-here.sh, the script it's given). A unit
+# the dry run keeps that hands itself over counts as one restarted.
 #
-#   while-here-test.sh WHILE-HERE
+#   while-here-test.sh WHILE-HERE SOMEONE-IS-HERE
 set -euo pipefail
 
 script=$1
+here=$2
 work=${PWD}/while-here
 mkdir -p "${work}/bin" "${work}/run/1000" "${work}/run/1001" "${work}/cache"
 asked=${work}/asked
@@ -23,7 +27,8 @@ journal=${work}/journal
 : > "${asked}"
 : > "${journal}"
 
-sed -e "1s|.*|#!${BASH}|" -e "s|@path@|${work}/bin|g" "${script}" > "${work}/while-here"
+sed -e "1s|.*|#!${BASH}|" -e "s|@path@|${work}/bin|g" -e "s|@here@|${BASH} ${here}|g" \
+  "${script}" > "${work}/while-here"
 chmod +x "${work}/while-here"
 
 # sd-switch says what the account's half of the test says, fails when it's
@@ -101,6 +106,7 @@ settings=${work}/settings.json
 plain() {
   cat > "${settings}" << EOF
 {"spares": ["niri.service", "waybar*"], "sparesSlices": ["app.slice"],
+ "handsOver": ["waybar*", "chat.service"],
  "waitsWhile": [{"command": ["${BASH}", "-c", "true\nexit \$(cat ${work}/check)"], "why": "apps are pressed"}]}
 EOF
 }
@@ -138,6 +144,28 @@ run
 if grep -q switch-to-configuration "${asked}"; then
   fail "nobody at the machine, it read the switch anyway"
 fi
+
+# Nobody's mark but the shell's lock on the screens: nobody there. A lock
+# let go, or a word it can't read, is someone there, two minutes idle or
+# not, so it reads what the switch restarts.
+locked=${work}/run/1000/quickshell-locked
+echo locked > "${locked}"
+run
+[[ ${answer} == 1 ]] || fail "the screens locked and no mark, it ended ${answer}, not 1"
+if grep -q switch-to-configuration "${asked}"; then
+  fail "the screens locked and no mark, it read the switch anyway"
+fi
+echo unlocked > "${locked}"
+run
+[[ ${answer} == 0 && ${said} == *"niri.service"* ]] \
+  || fail "the screens unlocked and no mark, it took nobody there: ${said}"
+chmod 000 "${locked}"
+if ! cat "${locked}" > /dev/null 2>&1; then
+  run
+  [[ ${answer} == 0 ]] || fail "a lock's word it couldn't read was taken for nobody there: ${said}"
+fi
+rm -f "${locked}"
+: > "${asked}"
 
 touch "${work}/run/1000/someone-at-the-machine" "${work}/run/1000/bus"
 
@@ -194,6 +222,19 @@ printf 'Stopping units: google.service, waybar-top.service\n' > "${work}/user-sa
 run
 [[ ${answer} == 0 ]] || fail "a switch stopping waybar-top.service went with someone here"
 
+# A kept unit that hands itself over is read as one restarted, so one it
+# spares waits, and one it doesn't goes; one kept that doesn't hand
+# itself over is no restart, spared or not.
+printf 'Keeping old units: mycelium.service, waybar-top.service\n' > "${work}/user-said"
+run
+[[ ${answer} == 0 && ${said} == *"waybar-top.service"* ]] \
+  || fail "a switch keeping waybar-top.service, which hands itself over, went: ${said}"
+printf 'Keeping old units: niri.service, chat.service\n' > "${work}/user-said"
+run
+[[ ${answer} == 1 ]] || fail "a switch keeping niri.service, which doesn't hand itself over, waited: ${said}"
+grep -q "would stop or restart only polkit.service,chat.service, none it spares" "${journal}" \
+  || fail "the journal didn't count chat.service, which hands itself over, as restarted: $(< "${journal}")"
+
 # By its slice, and by a slice under one it spares, of the account's
 # manager and not the system's.
 printf 'Restarting units: chat.service\n' > "${work}/user-said"
@@ -220,7 +261,7 @@ rm "${work}/systemctl-fails"
 
 # A glob's other characters are themselves.
 cat > "${settings}" << EOF
-{"spares": ["a.b"], "sparesSlices": [], "waitsWhile": []}
+{"spares": ["a.b"], "sparesSlices": [], "handsOver": [], "waitsWhile": []}
 EOF
 printf 'would restart the following units: axb\n' > "${work}/system-said"
 run

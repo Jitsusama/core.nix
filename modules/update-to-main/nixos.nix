@@ -20,19 +20,17 @@
 let
   cfg = config.jitsusama.update-to-main;
   whileHere = cfg.switchesWhileHere;
-  # Whether someone is at the machine, by swayidle's marks
-  # (../swayidle/home.nix); a machine without them has nobody at it.
+  # Whether someone is at the machine, by swayidle's mark and the shell's
+  # lock (someone-is-here.sh); a machine without them has nobody at it.
   someoneIsHere = pkgs.writeShellScript "update-to-main-someone-is-here" ''
-    for mark in /run/user/*/someone-at-the-machine; do
-      test -e "$mark" && exit 0
-    done
-    exit 1
+    exec ${lib.getExe pkgs.bash} ${./someone-is-here.sh}
   '';
   # The same, but a switch whose restart list names nothing it spares
   # goes with someone there (while-here.sh).
   readsWhatItRestarts = [
     (lib.getExe pkgs.bash)
     "${pkgs.replaceVars ./while-here.sh {
+      here = someoneIsHere;
       path = lib.makeBinPath [
         pkgs.coreutils
         pkgs.gnugrep
@@ -44,7 +42,14 @@ let
       ];
     }}"
     "${pkgs.writeText "update-to-main-while-here.json" (
-      builtins.toJSON { inherit (whileHere) spares sparesSlices waitsWhile; }
+      builtins.toJSON {
+        inherit (whileHere)
+          spares
+          sparesSlices
+          handsOver
+          waitsWhile
+          ;
+      }
     )}"
   ];
 in
@@ -70,6 +75,22 @@ in
         waits for nobody at the machine to make: what the person sees or
         leans on, from the compositor and the bar to audio and the network.
         Read in the system's half and in each account's.
+      '';
+    };
+    handsOver = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      # The shell's unit keeps its process at a switch and takes the new
+      # files by its own reload once the launcher is idle
+      # (../quickshell/takes-new-files.sh), so sd-switch's dry run lists it
+      # as kept while the switch hands it over: at 01:28 UTC on 6 December
+      # its process was new though the list had kept it.
+      default = [ "quickshell.service" ];
+      example = [ "quickshell.service" ];
+      description = ''
+        Units, as shell globs of their names, that a switch keeps running
+        and that then take the new system's files by a hand-over of their
+        own, so one an account's dry run lists as kept counts as restarted:
+        it waits when spares or sparesSlices spares it.
       '';
     };
     sparesSlices = lib.mkOption {
