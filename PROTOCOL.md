@@ -979,11 +979,20 @@ The lines are:
 8. `{"Start": {"ask", "start"}}`: start a session held on the other
    end's machine, as a `"Start"` request says it. The other end hands it
    to its own node's socket as `{"Relayed": {"from", "start",
-   "proven"}}`, `from` the machine that asked, with a need for its own
-   machine added, and `proven` true only once its link is proven, or,
-   for a start a room takes of a sibling room, once this node's own
-   dial of a line of its SSH file reached it (below), left out
-   otherwise.
+   "proven", "made"}}`, `from` the machine that asked, with a need for
+   its own machine added, and `proven` true only once its link is
+   proven, or, for a start a room takes of a sibling room, once this
+   node's own dial of a line of its SSH file reached it (below), left
+   out otherwise. `made` is true, and left out otherwise, only where
+   a key proved the link and this machine's record of the machine
+   that made it (`made-by`, A Shared Quest) names `from`: what that
+   machine relays, its node has judged, counted and booked, its
+   person's and its agents' alike, and by this word a node may tell
+   it from any other machine's relay, a room beside it's among them.
+   A record that can't be read, or that names none or another, says
+   it of none; where none is kept as a link opens, the first end a
+   key proved to say it made this machine is kept, as for a carry
+   said `proven`. No node reads `made` yet.
    That node takes `"Relayed"` as a linked node's only from its own
    process or one it judges the person's, as a link's end is: none in
    an agent's unit, below a pi or a session's claim, or barred or
@@ -1173,7 +1182,11 @@ The lines are:
     the asking machine. Its `proven` is dropped as it is heard:
     only the end that hands a run to its node says it, and only of
     a sibling room's run it let (see what a worker is asked,
-    below). A run
+    below). Its `made` is dropped as it is heard too: the end that
+    hands a run to its node says it only of one the machine kept as
+    having made this one asked over a link a key proved, by the
+    record and the test a start it relays is said `made` by (frame
+    8), and no node reads it yet. A run
     saying `asked_by` is asked
     only of an end saying `plain_runs`. Only the end that dialled asks a
     run: the dialled end refuses one its node asks, since its link runs
@@ -3448,11 +3461,12 @@ is a hand's mistake, not a power loss: it is written over for no end,
 no end is the maker and nothing is answered or asked by the record
 until it is mended, and the log says so as each link opens that says
 `releases`. The record rules whose `given`, `reaches` and told
-carries are kept, and whose carry this machine's link says `proven`
-to its own node (The Socket, below), and it speaks against an end
-that says `releases` where it names another machine: that end's word
-is taken as unsaid
-from the link's opening, and the log says so. It is weighed by what
+carries are kept, whose carry this machine's link says `proven`
+to its own node (The Socket, below) and whose starts and runs it
+says `made` to it (A Link, frames 8 and 15), and it speaks against
+an end that says `releases` where it names another machine: that
+end's word is taken as unsaid from the link's opening, and the log
+says so. It is weighed by what
 it declares: a worker as any room beside this one, asked nothing by
 it, told no more of this machine's sessions than a room beside it
 is and carried no quest as the maker is; a lasting machine as any
@@ -5544,7 +5558,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree` is how the ender says its tree stands, `handed_back`, `pushed`, `clean` or `drop` (A Held Session) |
 | `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there (A Held Session) |
 | `{"EndOrphan": {"held", "from", "orphaned"}}` | as `EndStart`, for the orchestrator `orphaned` names of a starter that has ended, barred by what this node sees of the hold (A Held Session) |
-| `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven"}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
+| `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven", "made"}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
 | `{"Lend": {"budget", "method", "path", "headers", "body"}}` | a `Lent` a line, no reply first (Borrowing a Lend) |
 | `{"Hands": {"from", "hands"}}` | `"Handed"`, from a link the node keeps to the machine this one borrows from, asked by the node's own process alone, taking its lend as this machine's own (Borrowing a Lend) |
 | `{"Messages": {"groups", "limit"}}` | `{"Messages": [message]}`, oldest first |
@@ -7610,8 +7624,9 @@ read, one said twice among them. `mycelium sessions` prints it with the
 record, and the networks' `cell` record says it from its session's (The
 Daemon Interface, below). It is no kin of `made-by`, the file in which a
 machine keeps the machine that made it: that name is as good as the way
-in that proved it, and `given`, the ways passed on and the `proven` a
-link says of a carry rest on it, where `made_by` is an asker's word for
+in that proved it, and `given`, the ways passed on, the `proven` a
+link says of a carry and the `made` it says of a start or a run rest
+on it, where `made_by` is an asker's word for
 one cell and nothing rests on it.
 
 A start may carry `zone`, where within the checkout it was asked in its
@@ -8843,11 +8858,13 @@ nothing: cores a machine's own standing work keeps busy never come
 free, and nothing here waits or asks again, so an asker bounds its own
 wait. Whatever started the command reads it as any other 75: a run
 around it asks its own command again of the next machine, and a
-holder parks it. A machine that misses for anything besides, one out
-of reach, one whose room is unheard or says no runs in hand, one whose
-cores taken can't be counted, as while a run there said none, and one
-that work may use fewer cores of in all than asked make no such
-refusal, however many there are. Only a refusal that opens with the
+holder parks it. A room heard lately that says its runs in hand but
+can't count the cores they take, as while a run there said none,
+counts as one that lacks them free: what takes its cores is runs that
+end. A machine that misses for anything besides, one out of reach,
+one whose room is unheard or says no runs in hand, and one that work
+may use fewer cores of in all than asked make no such refusal,
+however many there are. Only a refusal that opens with the
 words is read by them: a node from before them never says them, and a
 machine that refuses a run handed to it says so as that run's failure,
 which ends 255 whatever its words. A run whose first asking no node

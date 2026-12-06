@@ -1277,35 +1277,60 @@ pub fn decide_newest(
     refused: &[Miss],
     kits: &Kits,
 ) -> Decision {
-    decide_weighing(work, machines, loads, (refused, kits), &Weights::STARTING)
+    decide_newest_as_of(work, machines, loads, refused, kits, jiff::Timestamp::now())
 }
 
-/// As [`decide_newest`], for a run: it goes to the machine with the most
-/// room and fills none ([`Weights::for_a_run`]), which its decision's
-/// weights say by keeping to nothing.
+/// As [`decide_newest`], judged as of `now`, the clock of whoever
+/// asks: a node hands the one it read its machines' loads by, and
+/// reads what it says of a refusal by the same.
 #[must_use]
-pub fn decide_run(
+pub fn decide_newest_as_of(
     work: &Work,
     machines: &[Machine],
     loads: &Loads,
     refused: &[Miss],
     kits: &Kits,
+    now: jiff::Timestamp,
 ) -> Decision {
     decide_weighing(
         work,
         machines,
         loads,
         (refused, kits),
+        now,
+        &Weights::STARTING,
+    )
+}
+
+/// As [`decide_newest_as_of`], for a run: it goes to the machine with
+/// the most room and fills none ([`Weights::for_a_run`]), which its
+/// decision's weights say by keeping to nothing.
+#[must_use]
+pub fn decide_run_as_of(
+    work: &Work,
+    machines: &[Machine],
+    loads: &Loads,
+    refused: &[Miss],
+    kits: &Kits,
+    now: jiff::Timestamp,
+) -> Decision {
+    decide_weighing(
+        work,
+        machines,
+        loads,
+        (refused, kits),
+        now,
         &Weights::for_a_run(),
     )
 }
 
-/// Decides now, by a draw of its own, weighed by `weights`.
+/// Decides as of `now`, by a draw of its own, weighed by `weights`.
 fn decide_weighing(
     work: &Work,
     machines: &[Machine],
     loads: &Loads,
     refused: (&[Miss], &Kits),
+    now: jiff::Timestamp,
     weights: &Weights,
 ) -> Decision {
     let mut draw = |many: usize| {
@@ -1314,7 +1339,6 @@ fn decide_weighing(
         let draw = RandomState::new().hash_one(());
         usize::try_from(draw % u64::try_from(many.max(1)).unwrap_or(1)).unwrap_or(0)
     };
-    let now = jiff::Timestamp::now();
     decide_at(work, machines, loads, refused, now, &mut draw, weights)
 }
 
@@ -2266,6 +2290,17 @@ fn cores_ever(machine: &Machine, asked: u32) -> Option<bool> {
     let cores = cores_of(machine)?;
     machine.room.as_ref()?.in_hand?;
     Some(asked <= cores)
+}
+
+/// Whether `machine`, short of `asked` cores free as of `now` or unable
+/// to say, may have them free at a later asking: it has as many in
+/// all, of those work there may use, and its room, heard lately, says
+/// its runs in hand, so what takes its cores is runs that end, whether
+/// or not the cores they take can be counted ([`cores_taken`]). Not
+/// one unheard, nor one whose room says no runs in hand, which never
+/// says its cores free.
+pub(crate) fn cores_free_later(machine: &Machine, asked: u32, now: jiff::Timestamp) -> bool {
+    heard(machine, now) && cores_ever(machine, asked) == Some(true)
 }
 
 /// How many of `machine`'s cores are busy as of `now`, counted whole as
@@ -4729,7 +4764,8 @@ pub(crate) mod tests {
             Some("tern"),
             "a start fills the tightest room"
         );
-        let run = decide_run(&work, &realm, &Loads::new(), &[], &Kits::default());
+        let now = jiff::Timestamp::now();
+        let run = decide_run_as_of(&work, &realm, &Loads::new(), &[], &Kits::default(), now);
         assert_eq!(
             (placed(&run.placement), run.weights.keeps),
             (Some("wren"), None),
@@ -5722,6 +5758,82 @@ pub(crate) mod tests {
                 Some(misses[0].because.clone())
             }
         }
+    }
+
+    // KP0L6A dd2d2378: placing judges as of the moment it is handed,
+    // so a node that hands the one clock it reads says of a refusal
+    // what was so as its machines were judged, and no other.
+    #[test]
+    fn a_run_and_a_start_are_judged_as_of_the_moment_handed() {
+        type Decides = fn(&Work, &[Machine], &Loads, &[Miss], &Kits, jiff::Timestamp) -> Decision;
+        let osprey = [with_runs(machine("osprey", "linux", 8, &[]), 2, None, None)];
+        let work = needing(vec![cores(7)]);
+        let late = now() + ROOM_HEARD_WITHIN + jiff::SignedDuration::from_mins(1);
+        let both: [Decides; 2] = [decide_run_as_of, decide_newest_as_of];
+        for decide in both {
+            let why = |at: jiff::Timestamp| {
+                let decided = decide(&work, &osprey, &Loads::new(), &[], &Kits::default(), at);
+                match decided.placement {
+                    Placement::Placed { machine, .. } => panic!("{machine} takes it"),
+                    Placement::Pending { misses } | Placement::Refused { misses } => {
+                        misses[0].because.clone()
+                    }
+                }
+            };
+            assert_eq!(
+                why(now()),
+                vec![Because::Lacks(cores(7))],
+                "heard, two of its eight are taken"
+            );
+            assert_eq!(
+                why(late),
+                vec![Because::Unknown(cores(7))],
+                "unheard by then, nothing says what is taken"
+            );
+        }
+    }
+
+    // KP0L6A dd2d2378: cores a room heard lately can't count are taken
+    // by runs that end, as those it counts are.
+    #[test]
+    fn cores_come_free_later_where_a_room_heard_says_its_runs_in_hand() {
+        use crate::room::Cores;
+        let osprey = || machine("osprey", "linux", 8, &[]);
+        let counted = with_runs(osprey(), 2, None, None);
+        assert!(
+            cores_free_later(&counted, 7, now()),
+            "two of its eight are taken by runs that end"
+        );
+        assert!(!cores_free_later(&counted, 9, now()), "it has eight in all");
+        let mut uncounted = with_runs(osprey(), 2, Some(0), None);
+        let room = uncounted.room.as_mut().expect("a room");
+        let in_hand = room.in_hand.as_mut().expect("its runs in hand");
+        in_hand.waiting_cores = Some(Cores { said: 0, unsaid: 1 });
+        assert_eq!(
+            because(&uncounted, 7, now()),
+            Some(vec![Because::Unknown(cores(7))]),
+            "a run waiting that said no cores leaves those taken uncounted"
+        );
+        assert!(
+            cores_free_later(&uncounted, 7, now()),
+            "and it ends, as the runs counted do"
+        );
+        let late = now() + ROOM_HEARD_WITHIN + jiff::SignedDuration::from_mins(1);
+        assert!(
+            !cores_free_later(&counted, 7, late),
+            "unheard by then, nothing says its runs end"
+        );
+        assert!(
+            !cores_free_later(&osprey(), 7, now()),
+            "one whose room says no runs in hand never says them free"
+        );
+        let mut given_four = counted;
+        given_four.declared.as_mut().expect("declared").cores = Some(4);
+        assert!(cores_free_later(&given_four, 4, now()));
+        assert!(
+            !cores_free_later(&given_four, 6, now()),
+            "it shows eight, but work there may never use six"
+        );
     }
 
     #[test]
