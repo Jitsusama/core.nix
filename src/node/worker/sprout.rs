@@ -76,11 +76,17 @@ enum Begins {
 
 /// The rooms beside this one that a sprout here may name, in the order
 /// of their names: each machine a link here reaches now whose record
-/// declares it a worker, but for this machine and the one kept as
-/// having made it ([`Places::maker`]), which is its home whatever it
-/// declares. The room named judges the start for itself, by what its
-/// link proved ([`crate::link`]), so this only keeps an ask it would
-/// refuse from leaving, and says which names it wouldn't.
+/// declares it a worker and a way to cut a tree, and whose node says
+/// no person works there ([`crate::facts::Attended::ByNone`]), but
+/// for this machine and the
+/// one kept as having made it ([`Places::maker`]), which is its home
+/// whatever it declares. A machine where a person works takes its
+/// link's relay as theirs and keeps the fence a start declares, so
+/// one that says a person works there, or says neither, is no room
+/// here; and one that cuts no tree would begin the lane in its
+/// sessions' home, where its guard ends it, its asker told it
+/// sprouted. The room named judges the start for itself, by what its
+/// link proved ([`crate::link`]).
 ///
 /// # Errors
 ///
@@ -103,9 +109,9 @@ fn siblings<S: Store>(shared: &Shared<S>) -> Result<Vec<String>, String> {
         .machines()
         .into_iter()
         .filter(|one| {
-            one.declared
-                .as_ref()
-                .is_some_and(crate::declared::Declared::is_worker)
+            let declares = one.declared.as_ref();
+            one.attended == crate::facts::Attended::ByNone
+                && declares.is_some_and(|said| said.is_worker() && said.trees.is_some())
         })
         .map(|one| one.name)
         .collect();
@@ -115,25 +121,64 @@ fn siblings<S: Store>(shared: &Shared<S>) -> Result<Vec<String>, String> {
     Ok(beside)
 }
 
+/// Whether this node's own word says it started `hold` looser than
+/// strict, or why that can't be taken: its sessions run as an account
+/// of their own, so none of them writes what says a hold's fence, and
+/// what says it is the node's word alone ([`super::reads::nodes_word`]).
+/// No fence said, as of a hold from before nodes said one or one
+/// whose word couldn't be written, and one this build can't read are
+/// no such word, as every other judge on this socket takes them.
+fn said_looser<S>(shared: &Shared<S>, hold: &str) -> Result<(), String> {
+    if !shared.starts_apart {
+        return Err(format!(
+            "this node's sessions run as its own account, which may write what says \
+             {hold}'s fence"
+        ));
+    }
+    match super::reads::nodes_word(shared, hold) {
+        Ok(Some(Kind::None | Kind::Fence)) => Ok(()),
+        Ok(Some(Kind::Strict)) => Err(format!("this node says {hold} runs strictly fenced")),
+        Ok(None) => Err(format!("this node said no fence it started {hold} in")),
+        Err(why) => Err(format!(
+            "what says the fence {hold} started in isn't this node's word alone: {why}"
+        )),
+    }
+}
+
 /// The fence a lane sprouted from `hold` declares, begun `beside` on
 /// another room or here. Strict wherever a person's things may be, as
 /// a child of an agent's session always is. A room's image starts no
 /// session strict, its fence level being a lane's there, so a lane
 /// that begins on a room declares the agent fence: beside, where the
 /// room asked keeps it only as a room opening nothing of the person's
-/// over a link its key proved and holds it strict, so refuses it,
-/// anywhere else; and here, where no person works on this machine and
-/// its agent fence opens nothing of theirs
-/// ([`Shared::opens_nothing`]). A hold this node said it started
-/// strict still sprouts only a strict lane, so none is looser than
-/// its asker's.
-fn fenced_as<S: Store>(shared: &Shared<S>, hold: &str, beside: bool) -> FenceKind {
-    let a_room = || shared.processes.is_unattended() && shared.opens_nothing();
-    if crate::hold::fenced_in(&shared.held, hold) != Some(Kind::Strict) && (beside || a_room()) {
+/// over a link its key proved; and here, where no person works on
+/// this machine and its agent fence opens nothing of theirs
+/// ([`Shared::opens_nothing`]). Only a hold this node itself says it
+/// started looser than strict sprouts so ([`said_looser`]), so no
+/// lane is looser than its asker's: any other sprouts strict here.
+///
+/// # Errors
+///
+/// Where such a hold names a room beside this one, since its lane
+/// would be strict and a strict start naming no folder begins
+/// nowhere: refused here, so no machine is asked and no start spent.
+fn fenced_as<S: Store>(shared: &Shared<S>, hold: &str, beside: bool) -> Result<FenceKind, String> {
+    let looser = said_looser(shared, hold);
+    if beside {
+        return looser.map(|()| FenceKind::Fence).map_err(|why| {
+            format!(
+                "{why}, so its lane would be strict, which no room begins in a tree it \
+                 cuts: {hold} sprouts nothing beside {}, only below itself",
+                shared.machine
+            )
+        });
+    }
+    let a_room = shared.processes.is_unattended() && shared.opens_nothing();
+    Ok(if looser.is_ok() && a_room {
         FenceKind::Fence
     } else {
         FenceKind::Strict
-    }
+    })
 }
 
 /// Where the sprout `asked` from `hold` begins: in the folder it names
@@ -170,7 +215,8 @@ fn begins<S: Store>(shared: &Shared<S>, hold: &str, asked: &Sprouting) -> Result
             format!("it could be {}", beside.join(", "))
         };
         return Err(format!(
-            "{room:?} is no room beside {} that a link here reaches now, so {hold} sprouts \
+            "{room:?} is no room beside {} that a link here reaches now, whose node says \
+             no person works there and declares a way to cut a tree, so {hold} sprouts \
              nothing there: {could_be}",
             shared.machine
         ));
@@ -195,7 +241,8 @@ fn begins<S: Store>(shared: &Shared<S>, hold: &str, asked: &Sprouting) -> Result
 
 /// Starts the lane `asked` sprouts below the hold process `pid` runs in,
 /// as a bare `pi` in the strict fence on this machine, or the agent
-/// fence where it is a room ([`fenced_as`]), through the
+/// fence where it is a room and the hold is one the node says is
+/// looser than strict ([`fenced_as`]), through the
 /// node's own start, so its limits, the person's stop and the machine's
 /// most sessions hold it as they hold any agent's start; or why not, in
 /// one line. It waits for no room: one refused now is refused. One that
@@ -221,8 +268,10 @@ pub(super) async fn sprout<S: Store>(
     }
     let hold = own::hold_of(&shared.held, pid, &shared.processes)?;
     let session = asking_in(shared, &hold)?;
+    let begins = begins(shared, &hold, asked)?;
+    let fence = fenced_as(shared, &hold, matches!(begins, Begins::Beside { .. }))?;
     // Who asked, where and when, never the words, which are the work's.
-    let (on, folder, zone) = match begins(shared, &hold, asked)? {
+    let (on, folder, zone) = match begins {
         Begins::Here(folder) => {
             said!(
                 "{} in {hold} sprouts a lane in {}",
@@ -241,7 +290,6 @@ pub(super) async fn sprout<S: Store>(
         }
     };
     let beside = on != shared.machine;
-    let fence = fenced_as(shared, &hold, beside);
     let first = first_words(&session.address, words);
     // A room keeps a fence looser than strict only for a session it
     // can tell, as it can a sprout's own command word for word, whose
