@@ -6,8 +6,7 @@
 # wasn't today, then that it's looking again; it keeps each answer whole; it
 # hands pytest the test alone in a folder of its own; as JSON it says nothing
 # on the way; a kept file no reading writes, or none, says only that it's
-# looking; with no home at all it still answers; and an answer the map gave
-# before the node said who talks with whom says that no talk was judged.
+# looking; and with no home at all it still answers.
 set -o errexit -o nounset -o pipefail
 
 check=$1
@@ -81,17 +80,5 @@ env -u XDG_STATE_HOME -u HOME "${check}" > out 2> err || {
 }
 [[ $(< out) == "The map reaches all 3 cells." ]] || {
   echo "with no home it said: $(< out)" >&2
-  exit 1
-}
-
-untold="The node had not said who talks with whom, so no cell was judged alone though it talks."
-MAP_CHECK_TALK=null "${check}" > out 2> err
-[[ $(< out) == "The map reaches all 3 cells."$'\n'"${untold}" ]] || {
-  echo "of an answer that judged no talk it said: $(< out)" >&2
-  exit 1
-}
-MAP_CHECK_TALK=2 "${check}" > out 2> err
-[[ $(< out) == "The map reaches all 3 cells." ]] || {
-  echo "of an answer that judged talk it said: $(< out)" >&2
   exit 1
 }

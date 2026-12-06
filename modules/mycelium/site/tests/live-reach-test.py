@@ -5,13 +5,12 @@ live page at MAP_CHECK_ROOT: the map opened with `?reach` says, once it
 has drawn the node's reading, which cells it misses and why (reach.ts):
 alone, unnamed network, unreachable, unnamed (a session named only by
 where it runs) or ungrouped (a session drawn in no network of the node's,
-with only its machine's cells); and, of the map laid out by its cells,
-which is the one this opens, apart from its maker (the node says a cell
-drawn made it, and it stands elsewhere) or alone though it talks (it
-stands with the cells alone, and the node ties it to a cell drawn).
-The map draws its first reading without waiting for the node's ties, so
-this waits a while for an answer that judged talk, and takes the one
-that didn't where the node says nothing of who talks with whom.
+with only its machine's cells).
+It opens the layout by quest the map had first (`?by=quests`), not the one
+a visit gets, since those are the misses the hour's measure of the map
+counts, and laid out by its cells the map can say none of them: a cell
+stands alone there because it is. It goes on doing so until the layout by
+quest goes and the measure is told what the map says instead.
 What it said is written to MAP_CHECK_SAID, for mycelium-map-check
 (map-check.sh) to print; nothing is written when the map never read the
 node.
@@ -20,7 +19,6 @@ node.
 import json
 import os
 import re
-from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -34,11 +32,6 @@ ROOT = os.environ["MAP_CHECK_ROOT"]
 SAID = Path(os.environ["MAP_CHECK_SAID"])
 # How long the map may take to hear the node and draw its whole realm.
 LIVE_MS = 60_000
-# How long past its first answer the map is given to hear the node's ties,
-# which a node too old to serve them never says.
-TALK_MS = 20_000
-# An answer that judged talk: it says how many ties the node had said.
-JUDGED_TALK = re.compile(r'"talk":\d')
 SIZE: ViewportSize = {"width": 1440, "height": 900}
 
 
@@ -56,7 +49,7 @@ def browser() -> Iterator[Browser]:
 def test_the_map_on_this_machine_reaches_every_cell(browser: Browser) -> None:
     context = browser.new_context(viewport=SIZE)
     page = context.new_page()
-    page.goto(f"{ROOT}mycelium/?reach")
+    page.goto(f"{ROOT}mycelium/?reach&by=quests")
     expect(page.locator("#asof"), "the map never read the node").to_have_attribute(
         "data-state", "live", timeout=LIVE_MS
     )
@@ -64,8 +57,6 @@ def test_the_map_on_this_machine_reaches_every_cell(browser: Browser) -> None:
     expect(html, "the map never said its reach").to_have_attribute(
         "data-reach", re.compile("."), timeout=LIVE_MS
     )
-    with suppress(AssertionError):
-        expect(html).to_have_attribute("data-reach", JUDGED_TALK, timeout=TALK_MS)
     said = json.loads(html.get_attribute("data-reach") or "{}")
     context.close()
     SAID.write_text(json.dumps(said))

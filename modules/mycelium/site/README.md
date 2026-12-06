@@ -95,7 +95,9 @@ only by where it runs or drawn with only its machine's cells, its starter,
 else the lead of its orchestration, and nobody where that would be the
 session itself; for any other cell, the lead of its orchestration, else
 the cell itself, and nobody for a cell with no name in no orchestration.
-`live-reach-test.py`
-asks the same of the page this machine serves, for `mycelium-map-check`.
+`live-reach-test.py` asks it of the page this machine serves, for
+`mycelium-map-check`, and of the layout by quest (`?by=quests`) until that
+goes: the hour counts that layout's misses, and laid out by its cells the
+map can say none of them.
 
 [site]: ../../local-sites/site.nix
