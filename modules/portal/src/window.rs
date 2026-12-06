@@ -653,6 +653,27 @@ mod tests {
         }
     }
 
+    /// A cell that reads two lines and says both, so a Return typed
+    /// into it that shouldn't have been shows as a line too many.
+    const TWICE: &str =
+        "echo the mirror; echo ready; read -r a; read -r b; echo got [$a][$b]; sleep 30";
+
+    /// A window whose finder chose the mirror two seconds ago by the
+    /// keys' clock, and that clock's now: what the node then answers is
+    /// long after the Return that chose.
+    fn chose_the_mirror_long_ago() -> (Opened, Instant) {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        opened.finds();
+        opened.type_in("mirror");
+        let now = Instant::now();
+        let chose = now
+            .checked_sub(Duration::from_secs(2))
+            .expect("a clock two seconds old");
+        opened.returns(chose);
+        (opened, now)
+    }
+
     fn opened(script: &str) -> Opened {
         opened_in(script, (60, 8))
     }
@@ -1008,17 +1029,19 @@ mod tests {
 
     #[test]
     fn a_key_is_timed_by_when_the_terminal_read_it_whenever_the_window_hears_it() {
-        let mut opened = opened("echo ready; read -r word; echo got [$word]; sleep 30");
+        let mut opened = opened(TWICE);
         opened.until("ready");
         opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
         let gave = Instant::now();
         opened.returns(gave);
         opened.returns(gave + Duration::from_millis(200));
-        assert_eq!(opened.rows()[1], "", "Return held was typed into the cell");
         // Heard at once, and pressed two seconds on by the terminal's
-        // clock: a Return of its own, with no key between.
+        // clock: a Return of its own, with no key between. The cell
+        // reads two lines, so one Return too many would show.
         opened.returns(gave + Duration::from_secs(2));
-        opened.until("got []");
+        opened.type_in("x");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        opened.until("got [][x]");
     }
 
     #[test]
@@ -1026,32 +1049,51 @@ mod tests {
         // Pressed again while a slow node is waited on, and held; or
         // pressed as the cell appears, long after it was chosen.
         for waited in [true, false] {
-            let mut opened = opened_in("echo ready; sleep 30", (60, 14));
-            opened.until("ready");
-            opened.finds();
-            opened.type_in("mirror");
-            let now = Instant::now();
-            let chose = now
-                .checked_sub(Duration::from_secs(2))
-                .expect("a clock two seconds old");
-            opened.returns(chose);
+            let (mut opened, now) = chose_the_mirror_long_ago();
             let again = if waited {
                 opened.returns(now + Duration::from_secs(2));
                 now + Duration::from_secs(2)
             } else {
                 now
             };
-            let joined = joins(
-                &opened,
-                "MIRROR",
-                "echo the mirror; read -r word; echo got [$word]; sleep 30",
-            );
+            let joined = joins(&opened, "MIRROR", TWICE);
             opened.window.hear(joined).expect("it hears");
-            opened.returns(again + Duration::from_millis(300));
-            opened.returns(again + Duration::from_millis(325));
+            // Every Return read in the half second after the cell
+            // appears is nobody's, the second as the first.
+            for wait in [100, 400] {
+                opened.returns(again + Duration::from_millis(wait));
+            }
+            // Two seconds on, Return alone is the cell's.
+            opened.returns(again + Duration::from_secs(2));
             opened.type_in("x");
             opened.press(KeyCode::Enter, KeyModifiers::NONE);
-            opened.until("got [x]");
+            opened.until("got [][x]");
+        }
+    }
+
+    #[test]
+    fn return_read_as_a_cell_is_refused_wipes_nothing_said_of_it() {
+        // The node says nothing joins it; or it gives words no program
+        // answers to.
+        for refused in [true, false] {
+            let (mut opened, now) = chose_the_mirror_long_ago();
+            let answer = if refused {
+                refuses(&opened, "MIRROR")
+            } else {
+                let mirror = cells::at(&opened.window.held, "MIRROR").expect("it's held");
+                let words = vec!["no-such-program-for-a-portal".to_owned()];
+                Told::Reach(Answered::Words(Box::new(mirror), Ok(words)))
+            };
+            opened.window.hear(answer).expect("it hears");
+            let said = opened.rows()[13].clone();
+            assert!(
+                said.starts_with(" NOR ") && said.to_lowercase().contains("mirror"),
+                "{said:?}"
+            );
+            for wait in [100, 400] {
+                opened.returns(now + Duration::from_millis(wait));
+            }
+            assert_eq!(opened.rows()[13], said, "Return wiped what was said unread");
         }
     }
 
