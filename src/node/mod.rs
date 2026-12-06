@@ -6700,6 +6700,20 @@ impl<S: Store> Shared<S> {
                 Some(session)
             })
             .collect();
+        // Before the book names them, so a line it kept past its bound
+        // for a hold that has since gone names nothing.
+        let here = held
+            .iter()
+            .map(|one| (self.machine.as_str(), one.id.as_str()));
+        let now = jiff::Timestamp::now().as_millisecond();
+        let let_go = self.starts.lives(claims(&sessions).chain(here), now);
+        if let_go > 0 {
+            said!(
+                "the book of starts held more starts past its bound than it may, so it let \
+                 go of {let_go}, those of the holds started or named longest ago: a cell \
+                 whose start was among them is told as started and asked for by nobody"
+            );
+        }
         named_by_book(&mut sessions, &self.starts);
         let mut inner = self.lock();
         let events = inner.state.set_sessions(sessions);
@@ -32427,7 +32441,7 @@ esac
     /// its sessions then would have: the one place a test says it, so
     /// it stands on the code from before the book was told.
     fn judged_at(starts: &starts::Starts, at: i64) {
-        _ = (starts, at);
+        _ = starts.lives([], at);
     }
 
     /// Holds `id` on skiff with no session in it, as a holder whose

@@ -90,22 +90,21 @@ fn crowded(starts: &Starts) {
 /// holding too many. The one place these tests say it, so they
 /// stand on the code from before the book was told.
 fn lives(starts: &Starts, claims: &[(&str, &str)], now: i64) -> usize {
-    _ = (starts, claims, now);
-    0
+    starts.lives(claims.iter().copied(), now)
 }
 
 /// The held id of each start `starts` holds past its bound, told
 /// here alone, as [`lives`] is.
 fn past(starts: &Starts) -> Vec<String> {
-    _ = starts;
-    Vec::new()
+    let book = starts.lock();
+    let held = book.past.kept.keys();
+    held.map(|(_, held)| held.clone()).collect()
 }
 
 /// How many namings `starts` keeps, told here alone, as [`lives`]
 /// is.
 fn namings(starts: &Starts) -> usize {
-    _ = starts;
-    0
+    starts.lock().past.named.len()
 }
 
 /// The held id of each start `starts` holds within its bound, oldest

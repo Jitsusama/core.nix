@@ -148,29 +148,30 @@ async fn gone_from(held: &Path, id: &str) {
     }
 }
 
-/// Fills the book beside `socket`, its node down, with the 2,048 starts
-/// it holds, each two hours on, so every line before them, an hour old
-/// by then and counting toward nothing, is let go; the last of them a
+/// Leaves the book beside `socket`, its node down, as a build from
+/// before left one: holding the 2,048 starts it holds, each two hours
+/// on, and no line from before them, since that build let the line of
+/// a living hold go as any other; the last of them a
 /// sprout of a hold long gone, kept and held as `zzzzzzzz` in `held`,
 /// which sorts after every holder's id, those being hex, so a sweep ends
 /// it last. The book then names no sprout, `child` neither, as on a
 /// node whose newer starts were mostly none.
-fn book_lets_its_lines_go(socket: &Path, held: &Path, child: &str) {
+fn leaves_a_book_from_before(socket: &Path, held: &Path, child: &str) {
     let book = socket.with_file_name("starts.jsonl");
     let at = jiff::Timestamp::now().as_millisecond() + 2 * 3_600_000;
     let started = json!({
         "at": at, "by": {"Agent": "strict"}, "started_by": "7WRKR1",
         "machine": "skiff", "held": "0dd0dd00",
     });
-    let mut lines = fs::read_to_string(&book).expect("a book");
-    lines.push_str(&format!("{started}\n").repeat(2048));
+    assert!(book.exists(), "the node kept a book");
+    let lines = format!("{started}\n").repeat(2048);
     fs::write(&book, lines).expect("the book is written");
     stands(held, "zzzzzzzz");
     kept_as(socket, "zzzzzzzz", "0dd0dd00\n");
     let booked = crate::node::starts::Starts::at(book).sprouted("skiff");
     assert!(
         booked.is_empty(),
-        "the book let the line of {child} go, and names no sprout: {booked:?}"
+        "a book from before names no sprout, {child} neither: {booked:?}"
     );
 }
 
@@ -187,7 +188,7 @@ async fn a_sprout_ends_with_its_parent_though_the_book_let_its_line_go() {
     let store = Memory::default();
     let (held, child) = sprouted_and_stopped(dir.path(), &socket, &store).await;
 
-    book_lets_its_lines_go(&socket, &held, &child);
+    leaves_a_book_from_before(&socket, &held, &child);
     // The sprout's parent goes, and a file is left naming the parent of
     // a hold that is no longer there.
     fs::remove_file(held.join("5e551011.json")).expect("its parent goes");
@@ -197,7 +198,7 @@ async fn a_sprout_ends_with_its_parent_though_the_book_let_its_line_go() {
     gone_from(&held, "zzzzzzzz").await;
     assert!(
         !held.join(format!("{child}.json")).exists(),
-        "a sprout ends with its parent, though 2,048 later starts pushed its line out of the book"
+        "a sprout ends with its parent, though the book, as a build from before left it, has no line of it"
     );
     assert!(
         held.join("b0b0d1ce.json").exists(),
@@ -275,7 +276,7 @@ async fn a_sprout_from_before_its_parent_was_kept_ends_with_it_too() {
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
 
-    book_lets_its_lines_go(&socket, &held, &child);
+    leaves_a_book_from_before(&socket, &held, &child);
     fs::remove_file(held.join("5e551011.json")).expect("its parent goes");
     let (_again, stop, node) = again_with(&store, &socket, &held);
     gone_from(&held, "zzzzzzzz").await;
@@ -299,7 +300,7 @@ async fn what_is_kept_and_cant_be_read_is_left_until_it_can_be() {
     let socket = dir.path().join("mycelium").join("work.sock");
     let store = Memory::default();
     let (held, child) = sprouted_and_stopped(dir.path(), &socket, &store).await;
-    book_lets_its_lines_go(&socket, &held, &child);
+    leaves_a_book_from_before(&socket, &held, &child);
     fs::remove_file(held.join("5e551011.json")).expect("its parent goes");
     let kept = keeps_of(&socket).join(&child);
     only(&kept, 0o000);
