@@ -63,7 +63,9 @@ pub(super) struct Sprouting {
     zone: Option<PathBuf>,
 }
 
-/// Starts the lane `asked` sprouts below the hold process `pid` runs in,
+/// Starts the lane `asked` sprouts below the hold the process `client`
+/// runs in, while it is still the one that connected
+/// ([`own::asker_hold`]),
 /// as a bare `pi` in the strict fence on this machine, or the agent
 /// fence where it is a room and the hold is one the node says is
 /// looser than strict ([`fenced_as`]), through the
@@ -77,7 +79,7 @@ pub(super) struct Sprouting {
 /// nothing of this one's holds.
 pub(super) async fn sprout<S: Store>(
     shared: &Shared<S>,
-    pid: i32,
+    client: (i32, Option<u64>),
     asked: &Sprouting,
 ) -> Result<Started, String> {
     let words = asked.words.join(" ");
@@ -90,7 +92,7 @@ pub(super) async fn sprout<S: Store>(
             "a sprout's words may be {WORDS_MOST} bytes at most, so nothing was started"
         ));
     }
-    let hold = own::hold_of(&shared.held, pid, &shared.processes)?;
+    let hold = own::asker_hold(&shared.held, client, &shared.processes)?;
     let session = asking_in(shared, &hold)?;
     let begins = begins(shared, &hold, asked)?;
     let fence = fenced_as(shared, &hold, matches!(begins, Begins::Beside { .. }))?;

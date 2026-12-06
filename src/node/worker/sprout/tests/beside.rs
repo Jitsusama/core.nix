@@ -158,7 +158,8 @@ fn fenced_by(given: &Path) -> Option<&'static str> {
 async fn sprouts(room: &Shared<Memory>, asked: Value) -> Result<Started, String> {
     let asked: Sprouting = serde_json::from_value(asked).map_err(|error| error.to_string())?;
     let pid = i32::try_from(std::process::id()).expect("a process id");
-    sprout(room, pid, &asked).await
+    let client = (pid, crate::node::started_at(Some(pid), &room.processes));
+    sprout(room, client, &asked).await
 }
 
 // Joel, 5 December 2026 (b4b38cff): "a mycelial network that is self
