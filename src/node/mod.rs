@@ -4005,8 +4005,9 @@ struct Shared<S> {
     runs: Arc<run::Given>,
     /// Each session it started or refused to, beside its runs.
     starts: Arc<starts::Starts>,
-    /// Told when a start's book line may name a session's starter, so the
-    /// node's loop has the sessions judged again, apart from it.
+    /// Told when a start's book line may name a session, its title, owner,
+    /// starter and maker with it, so the node's loop has the sessions
+    /// judged again, apart from it.
     rejudge: Arc<Notify>,
     /// Each start asked under a name, so an ask again joins it.
     onces: Arc<once::Onces>,
@@ -13982,6 +13983,13 @@ impl<S: Store> Shared<S> {
                     .map(|started| (started.machine.clone(), started.held.clone()))
                     .map_err(Clone::clone);
                 self.starts.keep(admitted, landed, 0);
+                if started.is_ok() {
+                    // Its session may be judged already, its presence
+                    // written before its holder answered, so it is
+                    // judged again now its book's line names it, as a
+                    // start asked here is.
+                    self.rejudge.notify_one();
+                }
             }
             // The book refuses the person's line nothing today, so this
             // is said only should it come to. The start goes ahead with
@@ -30659,6 +30667,121 @@ esac
             record.get("made_by"),
             Some(&json!({"cell": "7WRKR1"})),
             "and who its start said asked for it: {record}"
+        );
+    }
+
+    // The council on the record's maker (6 December 2026): a start
+    // relayed here as the person's kept its book's line and asked for
+    // no judgement, so a session whose presence was judged before its
+    // holder answered went without the title, the owner and the maker
+    // its line names until the node's next minute, or until another
+    // session moved. Its holder is given ten seconds to answer, so all
+    // that is done before the gate must fit in them: on a machine too
+    // loaded for that the start fails by its holder's silence, which
+    // the panic names, and says nothing of the judgement.
+    // The node's minute judges every session whoever asks, so the test
+    // must end before the first one after the node began, or that
+    // judgement would pass it with no start asking: it is held to that
+    // by the clock at its end. The held folder's watch judges too, as
+    // the holder's record lands before the gate; heard only after the
+    // line is kept it would pass this as well, which a watch that tells
+    // promptly, as Linux's does, never does.
+    #[tokio::test]
+    async fn a_session_judged_before_its_relayed_start_landed_is_judged_again_once_booked() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let mut given = given_beside(&socket, None, None);
+        let (held, gate) = (given.held.clone(), dir.path().join("gate"));
+        // A holder that keeps its hold's record and socket at once, and
+        // says it holds only once the gate is there.
+        let script = r#"#!/bin/sh
+while [ $# -gt 1 ] && [ "$1" != --id ]; do shift; done
+printf '{"id":"%s","command":["pi"],"folder":"/","holder":HOLDER,"pid":5151,"since":"2026-12-04T06:00:00Z"}' "$2" > HELD/."$2".json.tmp
+mv HELD/."$2".json.tmp HELD/"$2".json
+: > HELD/"$2".sock
+n=0
+while [ ! -e GATE ] && [ "$n" -lt 2000 ]; do sleep 0.01; n=$((n + 1)); done
+[ -e GATE ] || exit 1
+echo held
+exec sleep 30 >/dev/null 2>&1
+"#;
+        let holder = dir.path().join("slow-holder");
+        crate::stand_in::program(
+            &holder,
+            &script
+                .replace("HOLDER", &std::process::id().to_string())
+                .replace("HELD", &held.display().to_string())
+                .replace("GATE", &gate.display().to_string()),
+        );
+        given.starter = Some(Starter {
+            program: holder,
+            scope: start::Scope::None,
+            kit: None,
+            worker_socket: None,
+        });
+        let store = Memory::default();
+        let began = std::time::Instant::now();
+        let (_stop, _node) = alone_with(&store, &socket, given);
+        let start: Start = serde_json::from_value(json!({
+            "work": {}, "command": ["pi"], "title": "Draws the lane",
+            "made_by": {"cell": "OAR002"},
+        }))
+        .expect("a start with a title and a maker");
+        let relayed = Request::Relayed {
+            from: "tern".to_owned(),
+            proven: true,
+            start,
+        };
+        let asking = tokio::spawn(ask(socket.clone(), relayed));
+        // Nothing tells a test when a holder has written its record, so
+        // it looks again every few milliseconds until its socket stands,
+        // which the holder makes last and a hold is judged held by.
+        let recorded = || {
+            let mut records = fs::read_dir(&held).into_iter().flatten().flatten();
+            records.any(|entry| entry.path().extension().is_some_and(|kind| kind == "sock"))
+        };
+        tokio::time::timeout(PATIENCE, async {
+            while !recorded() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("the holder keeps its record and its socket");
+        let presence = json!({
+            "session": "0e50", "addresses": ["SAK9FZ"],
+            "at": "2026-12-04T06:00:00Z", "owner": {"pid": 5151},
+        });
+        store.start_here("0e50", presence, true);
+        let before = listed_as(socket.clone(), "0e50", |one| one.held.is_some()).await;
+        assert_eq!(before.title, None, "no line is kept of it yet: {before:?}");
+
+        fs::write(&gate, "").expect("the start may land");
+        let landed = held_by(&asking.await.expect("the start is answered"));
+        assert_eq!(
+            before.held.as_deref(),
+            Some(landed.as_str()),
+            "the one hold"
+        );
+        // An agent's relayed start asked for the judgement before this
+        // rule, so the test says nothing unless this one was the person's.
+        let book = fs::read_to_string(socket.with_file_name("starts.jsonl")).expect("a book");
+        let line: Value = serde_json::from_str(book.lines().last().expect("a line"))
+            .expect("the line is the book's");
+        assert_eq!(
+            line["by"],
+            json!("Person"),
+            "booked as the person's: {line}"
+        );
+        let after = listed_as(socket, "0e50", |one| one.title.is_some()).await;
+        assert_eq!(after.title.as_deref(), Some("Draws the lane"), "{after:?}");
+        assert_eq!(
+            json_of(&after.made_by),
+            json!({"cell": "OAR002"}),
+            "and its maker, as the line names it: {after:?}"
+        );
+        assert!(
+            began.elapsed() < LEAVING_EVERY,
+            "the node's minute came round, so its judgement may be what named the session"
         );
     }
 
