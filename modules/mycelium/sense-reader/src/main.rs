@@ -63,8 +63,8 @@ fn help() -> Help {
     )
     .exit(
         Exit::Failed,
-        "a host was read nothing of, or a node didn't answer or take what was found and \
-         isn't one that may be starting",
+        "a host was read nothing of, a node didn't take what was found, or one didn't \
+         answer and isn't one that may be starting",
     )
     .exit(
         Exit::Unavailable,

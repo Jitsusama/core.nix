@@ -8,16 +8,22 @@
 //! at each such start would be read as one that needs looking at. So a
 //! silence ends no round short while the round after it still comes
 //! within [`STARTS_WITHIN`] of the round that first met it
-//! ([`starts`]): a node down for good is said within that time, and
-//! where rounds come further apart than it, at the first, since no
-//! round would come to say it sooner.
+//! ([`starts`]): a node down for good is said by the first round
+//! past that time, and where rounds come further apart than it, at
+//! the first, since no round would come to say it sooner. Only the
+//! ask of what a node's cells sense is given that: it is made every
+//! round, so a silence there is met again at the next.
 //!
 //! A start is one silence, not a run of them, so an answer forgets
 //! nothing: a node that dies and comes back is counted from its first
 //! silence until it has gone unmet silent for a round's wait and
-//! [`STARTS_WITHIN`] more ([`Silent::turn`]). That lets go as well of
-//! a silence met before the reader itself was away, as over a
-//! shutdown, which says nothing of how long the node gave no answer.
+//! [`STARTS_WITHIN`] more ([`Silent::turn`]), counted from the end of
+//! the round that last met it ([`Silent::until`]), which is where the
+//! next round's wait begins: however long a round runs, it lets go of
+//! nothing by its own length. That lets go as well of a silence met
+//! before the reader itself was away, as over a shutdown or a
+//! suspend, which says nothing of how long the node gave no answer:
+//! a machine that wakes is given a start's time anew.
 //!
 //! When a silence began is known only from the reader's state folder
 //! (`silent.json`). Where that can't be read or kept, no silence is
@@ -93,6 +99,20 @@ impl Silent {
         *since = (*since).min(now);
         *last = now;
         now - *since
+    }
+
+    /// Holds each silence last met at `met`, a round's start, as met
+    /// until `ended`, that round's end, and says whether any was moved
+    /// on.
+    pub fn until(&mut self, met: u64, ended: u64) -> bool {
+        let mut moved = false;
+        for (_, last) in self.met.values_mut() {
+            if *last == met && ended > met {
+                *last = ended;
+                moved = true;
+            }
+        }
+        moved
     }
 
     /// Forgets every realm `named` doesn't hold, so a realm the machine
