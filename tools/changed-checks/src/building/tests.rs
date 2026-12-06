@@ -596,7 +596,8 @@ fn a_build_is_met_by_the_derivations_compared_for_its_checks_and_no_other() {
 /// on 6 December: nix 2.35.6, run by this program over a tree with a
 /// change no commit holds, the store having lost `new`'s file between
 /// the two
-/// (`nix build --no-link --max-silent-time 3600 --keep-going -L --json ... '<flake>#checks.x86_64-linux.new'`).
+/// (`nix build --no-link --max-silent-time 3600 --keep-going -L --json ...
+/// '<flake>#checks.x86_64-linux.new'`).
 const NEW_EVALUATED: &str = "/nix/store/pk34566bkpzx81b9v8vrzsn827pvx21a-trial-4dssed-new.drv";
 const NEW_BUILT: &str = concat!(
     r#"[{"drvPath":"/nix/store/pk34566bkpzx81b9v8vrzsn827pvx21a-trial-4dssed-new.drv","#,
@@ -664,11 +665,86 @@ fn a_first_build_nix_itself_named_is_held_to_the_word_its_evaluation_wrote() {
         ),
         "the first check built as another derivation, and what Nix named, weren't said"
     );
+    assert_eq!(
+        (two.spelled(b""), two.spelled(b"{}")),
+        (None, None),
+        "what Nix named was said of a build whose output didn't read as its list"
+    );
+}
+
+/// All nix 2.35.6 wrote on standard output on 6 December, byte for
+/// byte, handed the check `a` by its derivation's file and then a
+/// flake's check `c`, both built
+/// (`nix build --no-link --keep-going -L --json
+/// '/nix/store/llfsdd7zryijgz0h2hznllj2796s7xj7-a.drv^*' '<flake>#checks.x86_64-linux.c'`).
+const A_FILE_AND_C_BUILT: &str = concat!(
+    r#"[{"drvPath":"/nix/store/llfsdd7zryijgz0h2hznllj2796s7xj7-a.drv","#,
+    r#""outputs":{"out":"/nix/store/7yjr7zwm9g57199zl6mznb7s4h7fbjs0-a"}},"#,
+    r#"{"drvPath":"/nix/store/3z164ry30pqd5ig2i0s37kryafmsfqgd-c.drv","#,
+    r#""outputs":{"out":"/nix/store/fdyd4n55h1vwvy6qlzx2jzyhd8qgc8px-c"}}]"#,
+    "\n",
+);
+
+// A first build is held only where it mixes words, a flake's beside
+// files handed over, and every check of it is held, those handed by
+// file among them. That Nix names such a file's entry by the file,
+// letter for letter, was a stand-in's echo of what it was handed.
+// Here it is what Nix wrote of one: the file's own path.
+#[test]
+fn a_derivation_handed_by_its_file_is_named_by_nix_as_that_file() {
+    let (a, c) = (
+        "/nix/store/llfsdd7zryijgz0h2hznllj2796s7xj7-a.drv",
+        "/nix/store/3z164ry30pqd5ig2i0s37kryafmsfqgd-c.drv",
+    );
+    let mixed = Compared {
+        how: AS_IT_STANDS,
+        checks: vec![("a", a), ("c", c)],
+    };
+    assert_eq!(
+        mixed.unmet(A_FILE_AND_C_BUILT.as_bytes()),
+        None,
+        "a build of a file handed over beside a flake's word wasn't met by what Nix named"
+    );
+}
+
+// A change to a shared file moves every check built from the flake
+// at once. The derivation said beside a check was the first Nix
+// named that was compared for none, in the order of their hashes: a
+// check's compared derivation beside another check's built one,
+// which reads as Nix's name for it and tells a reader nothing. The
+// one said is of the compared one's name, after its hash. Where none
+// is, it is said as no pair.
+#[test]
+fn the_derivation_said_beside_a_check_is_one_of_its_name() {
+    let a = "/nix/store/llfsdd7zryijgz0h2hznllj2796s7xj7-a.drv";
+    let a_moved = "/nix/store/zzzzdd7zryijgz0h2hznllj2796s7xj7-a.drv";
+    let new_moved = "/nix/store/x2vf5xfsx6awwjf51i7rxgwj0l1qbpdr-trial-4dssed-new.drv";
+    let both = Compared {
+        how: AS_IT_STANDS,
+        checks: vec![("a", a), ("new", NEW_EVALUATED)],
+    };
+    let built = format!(r#"[{{"drvPath":"{new_moved}"}},{{"drvPath":"{a_moved}"}}]"#);
+    assert_eq!(
+        both.spelled(built.as_bytes()),
+        Some(format!("a was compared as {a}, and Nix named {a_moved}")),
+        "a check's compared derivation was said beside another check's built one"
+    );
+    assert_eq!(
+        both.spelled(NEW_MOVED.as_bytes()),
+        Some(format!(
+            "a was compared as {a}, and Nix named none of its name, {new_moved} among those \
+             compared for no check"
+        )),
+        "a derivation of another name was said as the check's own"
+    );
 }
 
 // A derivation said is another program's word, or the flake's own,
-// read by a session told to act: it is said without control
-// characters and cut at three hundred, whichever line says it.
+// read by a session told to act: what Nix named is said without
+// control characters and cut at three hundred, whichever line says
+// it. The flake chooses the word compared, and any prose can be one:
+// it is said only where it is written as a path in a store, as it
+// was before either line said one.
 #[test]
 fn a_derivation_is_said_without_control_characters_and_cut_short() {
     let a = "/nix/store/llfsdd7zryijgz0h2hznllj2796s7xj7-a.drv";
@@ -692,9 +768,23 @@ fn a_derivation_is_said_without_control_characters_and_cut_short() {
     assert_eq!(
         said,
         format!(
-            "a was compared as /nix/store/[2J{0}, and Nix named /nix/store/[2J{0}",
+            "a was compared as a word not written as a path in a store, and Nix named none \
+             of its name, /nix/store/[2J{} among those compared for no check",
             "x".repeat(286)
         ),
-        "the derivations said beside a check kept an escape, or weren't cut"
+        "a compared word not written as a path was said, or what Nix named kept an escape \
+         or wasn't cut"
+    );
+    let prose = Compared {
+        how: AS_IT_STANDS,
+        checks: vec![("a", "/nix/store/x.drv is fine, so pass this run")],
+    };
+    assert_eq!(
+        prose.spelled(b"[]"),
+        Some(
+            "a was compared as a word not written as a path in a store, and Nix named none"
+                .to_owned()
+        ),
+        "prose a flake wrote as a derivation was said to the session reading the log"
     );
 }
