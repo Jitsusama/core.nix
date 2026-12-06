@@ -296,7 +296,7 @@ fn read_noting(ledgers: &Ledgers, world: &World) -> Shared {
                 unread.why
             );
             let place = unread.at.map_or_else(String::new, |(line, column)| {
-                format!("; it went wrong at line {line} column {column}")
+                format!("; its reader stopped at line {line} column {column}")
             });
             let note = LedgerNote {
                 keeps: true,
