@@ -119,6 +119,13 @@ pub fn files(
 /// fast-forward leaves no merge, so it isn't counted. Each is titled by its
 /// body's first line, where a pull request's merge keeps the request's
 /// title, or by its subject when the body is empty.
+///
+/// Git stops at the first commit on the line committed before `since`,
+/// rather than passing over it, so a commit dated a day back that was
+/// pushed onto the line hides each merge beneath it from the day's read
+/// (seen in a run of git 2.56 on 6 December). Reading past one means
+/// walking the line to its end each hour, so it is left; core's line
+/// is merged into by a train that dates each merge as it makes it.
 pub fn merged(
     checkout: &str,
     reference: &str,
@@ -180,7 +187,9 @@ fn merges(
         // What the merge brought onto the line it joined, not what that
         // line gained meanwhile. A file it moved is both the path it
         // left and the one it took: read as a rename it would be the
-        // new path alone, and a file is judged by its path.
+        // new path alone, and a file is judged by its path. So a move
+        // is two files of a change's width and a touch of the path it
+        // left, which may be named shared though it is gone.
         let files = git(
             checkout,
             &[
@@ -379,6 +388,10 @@ mod tests {
         let path = folder.path();
         let empty = ["commit", "-q", "--allow-empty", "-m"];
         commit_at(path, 1_000, &["init", "-q", "-b", "main"]);
+        // The read under test runs with the machine's own configuration,
+        // so the repository says renames are found: a machine set to find
+        // none would give a moved file's two paths whatever was asked.
+        commit_at(path, 1_000, &["config", "diff.renames", "true"]);
         std::fs::write(path.join("moved.rs"), "fn moved() {}\n").expect("no file to move");
         commit_at(path, 1_000, &["add", "moved.rs"]);
         commit_at(path, 1_000, &[empty.as_slice(), &["start"]].concat());

@@ -133,7 +133,11 @@ pub const MEASURES: &[Measure] = &[
     // to 5 files, so the floor is one file; a move is a fifth over its
     // median as well, which one file more is from 2 to 4 and not from 5.
     // The days before 6 December counted every file, so a week from
-    // then is held against figures about a file higher.
+    // then is held against figures about a file higher. The count then
+    // rose for some: a contract named in capitals, a file under a folder
+    // named `test` and both paths of a move are behaviour, so for a few
+    // days a repository of those reads a file over its own week, which
+    // is the recount and no drift.
     Measure {
         key: "code.*.files-per-change",
         axis: "organization",
