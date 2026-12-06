@@ -473,9 +473,20 @@ fn a_sprout_below_names_a_room_beside_and_its_zone_to_the_worker_socket() {
 
 /// What `mycelium sprout` with `named` then its words said and whether
 /// it ran well, asked from `cwd` by a worker's session told the worker
-/// socket `worker` and reaching no node's own.
-fn worker_sprouts(home: &Path, cwd: &Path, worker: &Path, named: &[&str]) -> (bool, String) {
-    let ran = Command::new(env!("CARGO_BIN_EXE_mycelium"))
+/// socket `worker` and reaching no node's own; or, told none, by the
+/// person, whose node's own socket isn't there.
+fn worker_sprouts(
+    home: &Path,
+    cwd: &Path,
+    worker: Option<&Path>,
+    named: &[&str],
+) -> (bool, String) {
+    let mut sprout = Command::new(env!("CARGO_BIN_EXE_mycelium"));
+    match worker {
+        Some(worker) => sprout.env("MYCELIUM_WORKER_SOCKET", worker),
+        None => sprout.env_remove("MYCELIUM_WORKER_SOCKET"),
+    };
+    let ran = sprout
         .args(["--realm", "work", "sprout"])
         .args(named)
         .args(["make", "tea"])
@@ -483,7 +494,6 @@ fn worker_sprouts(home: &Path, cwd: &Path, worker: &Path, named: &[&str]) -> (bo
         .env("HOME", home)
         .env("XDG_RUNTIME_DIR", home.join("r"))
         .env("XDG_STATE_HOME", home.join("s"))
-        .env("MYCELIUM_WORKER_SOCKET", worker)
         .env("MYCELIUM_REALM", "work")
         .env_remove("AGENTS_RUNTIME_DIR")
         .output()
@@ -502,16 +512,18 @@ fn a_sprout_beside_goes_under_a_name_said_where_it_fails() {
     let (home, rows) = checkout_on_tern();
     let worker = home.path().join("worker.sock");
     let refusing = || always(serde_json::json!({"Err": "asked of the worker socket"}));
-    let asked = node_answering(&worker, vec![refusing(), refusing(), refusing()]);
+    let answers = vec![refusing(), refusing(), refusing(), refusing()];
+    let asked = node_answering(&worker, answers);
+    let worker = Some(worker.as_path());
     let beside = ["--on", "wren", "--in", "areas/rows"];
     let mine = [&beside[..], &["--once", "01J-mine"]].concat();
-    let (ran, said) = worker_sprouts(home.path(), &rows, &worker, &mine);
+    let (ran, said) = worker_sprouts(home.path(), &rows, worker, &mine);
     assert!(
         !ran && said.contains("asked of the worker socket") && said.contains("--once 01J-mine"),
         "the node's refusal, and the name to ask again under: {said}"
     );
-    let (_, first) = worker_sprouts(home.path(), &rows, &worker, &beside);
-    let (_, second) = worker_sprouts(home.path(), &rows, &worker, &beside);
+    let (_, first) = worker_sprouts(home.path(), &rows, worker, &beside);
+    let (_, second) = worker_sprouts(home.path(), &rows, worker, &beside);
     let asks: Vec<serde_json::Value> = asked
         .lock()
         .expect("the asks kept")
@@ -538,7 +550,7 @@ fn a_sprout_beside_goes_under_a_name_said_where_it_fails() {
         "each said where its ask failed: {first} {second}"
     );
     // A lane below its own hold begins here at once, under no name.
-    let (ran, said) = worker_sprouts(home.path(), &rows, &worker, &["--once", "01J-mine"]);
+    let (ran, said) = worker_sprouts(home.path(), &rows, worker, &["--once", "01J-mine"]);
     assert!(
         !ran && said.contains("--on"),
         "a name with no room beside is refused here: {said}"
@@ -547,5 +559,19 @@ fn a_sprout_beside_goes_under_a_name_said_where_it_fails() {
         asked.lock().expect("the asks kept").len(),
         3,
         "and asks nothing"
+    );
+    // Pinned by hand, not red before the name: a refusal printed as
+    // JSON says the name beside it all the same, and the person's own
+    // sprout, asked of the node's own socket, takes none.
+    let as_json = [&mine[..], &["-o", "json"]].concat();
+    let (_, said) = worker_sprouts(home.path(), &rows, worker, &as_json);
+    assert!(
+        said.contains("--once 01J-mine"),
+        "the name beside a refusal printed as JSON: {said}"
+    );
+    let (ran, said) = worker_sprouts(home.path(), &rows, None, &mine);
+    assert!(
+        !ran && said.contains("--once names a sprout a worker's session asks"),
+        "the person's sprout takes no name: {said}"
     );
 }
