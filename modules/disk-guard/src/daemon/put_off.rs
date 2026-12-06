@@ -368,9 +368,10 @@ mod tests {
         assert_eq!(fresh, Turn::PutOff { named }, "untold once answered again");
     }
 
-    /// What each stand-in answers of whether a unit is frozen, since a thaw
-    /// asks only whether one may be: a thaw asking the narrower question
-    /// would find every writer unanswered, and its tests would fail.
+    /// Why each stand-in stops a case asking it whether a unit is frozen,
+    /// since a thaw asks only whether one may be. Answered with an error
+    /// instead, the narrower question read as one more silence, and the
+    /// case of a thaw that times out passed asking it.
     const NOT_ASKED: &str = "not asked whether frozen, only whether it may be";
 
     /// A service manager that thaws the writer 900 and never answers for
@@ -394,7 +395,7 @@ mod tests {
         }
 
         fn frozen(&mut self, _: &str) -> Result<bool, String> {
-            Err(NOT_ASKED.to_owned())
+            panic!("{NOT_ASKED}")
         }
 
         fn may_be_frozen(&mut self, _: &str) -> Result<bool, String> {
@@ -426,7 +427,7 @@ mod tests {
         }
 
         fn frozen(&mut self, _: &str) -> Result<bool, String> {
-            Err(NOT_ASKED.to_owned())
+            panic!("{NOT_ASKED}")
         }
 
         fn may_be_frozen(&mut self, _: &str) -> Result<bool, String> {
@@ -485,7 +486,7 @@ mod tests {
         }
 
         fn frozen(&mut self, _: &str) -> Result<bool, String> {
-            Err(NOT_ASKED.to_owned())
+            panic!("{NOT_ASKED}")
         }
 
         fn may_be_frozen(&mut self, scope: &str) -> Result<bool, String> {

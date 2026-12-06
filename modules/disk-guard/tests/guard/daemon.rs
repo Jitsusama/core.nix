@@ -4757,19 +4757,25 @@ fn a_writer_thawing_on_a_full_disk_is_kept_rather_than_spared() {
 
 #[test]
 fn a_scope_thawing_that_nothing_remembers_is_not_taken_as_frozen() {
-    // Taken as frozen, a scope on its way to running would be met running
-    // on the full disk a step on, and its writer spared for good.
+    // A scope thawing is one systemd is already bringing back to running,
+    // so taken as frozen it would be journalled and shown as the guard's
+    // freeze, which it isn't. One stuck thawing waits on a frozen parent,
+    // which thawing the scope again can't end.
     let home = Home::new();
     let manager = Manager::default();
     drop(froze_a_writer(&home, &manager));
+    manager.asked.lock().unwrap().clear();
     memory_rewritten(&home, |saved| saved["frozen"] = serde_json::json!([]));
     thawing(&manager, "disk-guard-freeze-700.scope");
     home.writer(700, &its_scope(), 2 * GIB);
     let mut guard = home.guard(home.critically_full(true));
     guard.freeze_with(Box::new(manager.clone()));
     guard.step(&tick(), &CALM).unwrap();
-    let listings = manager.listings.load(std::sync::atomic::Ordering::Relaxed);
-    assert!(listings > 0, "never looked at its own scopes");
+    // Nothing remembers it, so no thaw asks: this can only be the look.
+    let asked = manager.asked.lock().unwrap().clone();
+    let unit = "disk-guard-freeze-700.scope";
+    let looked = asked.iter().any(|one| one == unit);
+    assert!(looked, "never asked after its own scope: {asked:?}");
     let frozen = &home.status()["frozen"];
     assert_eq!(frozen, &serde_json::json!([]), "taken mid-thaw: {frozen}");
 }

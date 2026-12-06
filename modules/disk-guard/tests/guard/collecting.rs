@@ -2838,8 +2838,8 @@ fn a_healthy_store_spends_at_most_a_tenth_of_its_time_listing() {
         "found stale 100 s after a listing of 100 s"
     );
     assert!(later.exists());
-    // Nine times its length after it ended, with room for the seconds the
-    // listing really took, which the rest counts nine times over too.
+    // Nine times its length after it ended, at 1,000 s, and a step past:
+    // each moment is told from the case's start, so it took 100 s exactly.
     step_later_until(&store, &mut guard, 1100.0, &CALM, |_, _| !later.exists());
     assert_eq!(lists(&store), 2, "{:?}", store.log());
 }
