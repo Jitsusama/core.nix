@@ -46,6 +46,13 @@
       "glyph": "processor"
     },
     {
+      "id": "shortcuts:portal",
+      "in": "shortcuts",
+      "name": "Portal",
+      "term": "Agents/portal",
+      "glyph": "portal"
+    },
+    {
       "id": "shortcuts:swayimg",
       "in": "shortcuts",
       "name": "Picture Viewer",
@@ -925,6 +932,29 @@
       "id": "shortcuts:btop:boxes",
       "in": "shortcuts",
       "name": "The Boxes"
+    },
+    {
+      "id": "shortcuts:portal:cells",
+      "in": "shortcuts",
+      "name": "Cells",
+      "term": "Agents/cell"
+    },
+    {
+      "id": "shortcuts:portal:scrolling",
+      "in": "shortcuts",
+      "name": "Scrolling"
+    },
+    {
+      "id": "shortcuts:portal:finder",
+      "in": "shortcuts",
+      "name": "Finder",
+      "term": "Agents/finder"
+    },
+    {
+      "id": "shortcuts:portal:commands",
+      "in": "shortcuts",
+      "name": "Command Line",
+      "term": "Keyboards/command line"
     },
     {
       "id": "shortcuts:spotify:going",

@@ -10,6 +10,7 @@
 //! Long because the window's tests sit with the loop they drive, each
 //! joining a shell on a pseudo-terminal of its own.
 
+use std::fmt;
 use std::io::{self, Stdout, Write, stdout};
 use std::panic::{self, PanicHookInfo};
 use std::sync::Arc;
@@ -33,7 +34,7 @@ use crossterm::terminal::{
     self, DisableLineWrap, EnableLineWrap, EndSynchronizedUpdate, EnterAlternateScreen,
     LeaveAlternateScreen, SetTitle,
 };
-use crossterm::{execute, queue};
+use crossterm::{Command, csi, execute, queue};
 use daemon_serve::watch::Held;
 use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
@@ -334,11 +335,8 @@ impl<Out: Write> Window<Out> {
                     self.joined.write(answer(colour).into_bytes());
                 }
             }
-            // A title is words from outside, the cell's or the node's,
-            // and goes to the terminal with nothing in it that could
-            // end the title and be read as more.
-            Said::Title(title) => queue!(self.out, SetTitle(one_line(&title)))?,
-            Said::ResetTitle => queue!(self.out, SetTitle(one_line(&self.cell.name)))?,
+            Said::Title(title) => self.title(&title)?,
+            Said::ResetTitle => self.title_by_the_cell()?,
             Said::Bell => queue!(self.out, Print('\u{7}'))?,
             Said::ClipboardStore(ClipboardType::Clipboard, text) => {
                 queue!(self.out, CopyToClipboard::to_clipboard_from(text))?;
@@ -400,6 +398,53 @@ impl<Out: Write> Window<Out> {
     /// last said; none while it isn't answering.
     fn counts(&self) -> Option<(usize, usize)> {
         self.answering.then(|| cells::wanting(&self.held))
+    }
+
+    /// Titles the window's terminal: the portal's mark, a space and the
+    /// words, a cell's name or the title its own program set, so
+    /// whatever reads the title knows the portal runs here and which
+    /// cell it shows; the launcher lists the portal's keys over a
+    /// terminal titled so. A terminal whose theme holds no such mark is
+    /// titled by the words alone. Both come from outside, the words
+    /// from the cell or the node and the mark from the theme's file,
+    /// and go to the terminal with nothing in them that could end the
+    /// title and be read as more. A terminal given back is titled no
+    /// more: its own title is back on it by then, and nothing would put
+    /// that back a second time.
+    pub(super) fn title(&mut self, words: &str) -> io::Result<()> {
+        let words = one_line(words);
+        let mark = one_line(self.theme.mark(&["portal"]));
+        let titled = match (&*mark, &*words) {
+            ("", words) => words.to_owned(),
+            (mark, "") => mark.to_owned(),
+            (mark, words) => format!("{mark} {words}"),
+        };
+        // A panic on another thread gives the terminal back from its
+        // hook, which writes through this same lock: held here, the
+        // title is written before the terminal's own is put back, or
+        // not at all. That order holds while `out` is the process's
+        // own stdout, as `hold` opens it: its one buffer is flushed in
+        // order by the hook. A writer with a buffer of its own would
+        // need flushing here, under the lock.
+        let _whole = stdout().lock();
+        if GIVEN.load(Ordering::SeqCst) {
+            return Ok(());
+        }
+        queue!(self.out, SetTitle(titled))
+    }
+
+    /// Titles the terminal by the cell shown: as the window opens, as
+    /// another cell takes its place, and as a cell's own program puts
+    /// back the title it found, which was none. The words are what the
+    /// cell's program titled it last, as the node holds that, so the
+    /// title reads from the first as it will once the program says it
+    /// through the join, pi's letter and all: dictation and the
+    /// launcher know the program in a portal by what follows the mark.
+    /// A cell the node holds no title for is titled by its name.
+    pub(super) fn title_by_the_cell(&mut self) -> io::Result<()> {
+        let words =
+            cells::titled(&self.held, &self.cell.address).unwrap_or_else(|| self.cell.name.clone());
+        self.title(&words)
     }
 
     /// What decides the words in the counts' place: the counts, and
@@ -487,18 +532,44 @@ impl<Out: Write> Window<Out> {
 /// its hook, and then again as the window's frame unwinds.
 static TAKEN: AtomicBool = AtomicBool::new(false);
 
+/// Whether the window's terminal was taken and has been given back,
+/// after which its title is its own again and the window sets none.
+static GIVEN: AtomicBool = AtomicBool::new(false);
+
+/// Asks the terminal to keep its title on its stack, and to put back
+/// the one it kept: xterm's own two, which a terminal with no stack
+/// of titles passes over. Crossterm has a command for neither, so
+/// both are one here, written after crossterm's own introducer as its
+/// commands are.
+enum OwnTitle {
+    Keep,
+    PutBack,
+}
+
+impl Command for OwnTitle {
+    fn write_ansi(&self, written: &mut impl fmt::Write) -> fmt::Result {
+        written.write_str(match self {
+            Self::Keep => csi!("22;0t"),
+            Self::PutBack => csi!("23;0t"),
+        })
+    }
+}
+
 /// The window's terminal, taken for as long as this is held: raw, on its
-/// other screen, saying pastes, focus and keys apart; and given back as
-/// it was when this is dropped, however the window ends.
+/// other screen, saying pastes, focus and keys apart, its title kept
+/// for it while the window sets its own; and given back as it was when
+/// this is dropped, however the window ends.
 struct Terminal;
 
 impl Terminal {
     fn take() -> io::Result<Self> {
         terminal::enable_raw_mode()?;
         TAKEN.store(true, Ordering::SeqCst);
+        GIVEN.store(false, Ordering::SeqCst);
         let taken = Self;
         execute!(
             stdout(),
+            OwnTitle::Keep,
             EnterAlternateScreen,
             // Every square is written where it goes, so nothing here
             // wraps; with wrapping off, a character the terminal draws
@@ -523,9 +594,13 @@ impl Terminal {
         // set, so both end before anything else is said. The keyboard's
         // flags are the other screen's own, so they go before it does.
         // Nothing can be said of a terminal that won't be written to,
-        // so a failure here is left.
+        // so a failure here is left. The lock is held from before the
+        // word that it's given back, so a title is written wholly
+        // before its own is put back or isn't written.
+        let mut out = stdout().lock();
+        GIVEN.store(true, Ordering::SeqCst);
         let _ = execute!(
-            stdout(),
+            out,
             EndSynchronizedUpdate,
             ResetColor,
             PopKeyboardEnhancementFlags,
@@ -534,7 +609,8 @@ impl Terminal {
             EnableLineWrap,
             SetCursorStyle::DefaultUserShape,
             Show,
-            LeaveAlternateScreen
+            LeaveAlternateScreen,
+            OwnTitle::PutBack
         );
         let _ = terminal::disable_raw_mode();
     }
@@ -672,6 +748,7 @@ fn hold(
         }
         let _ = keys.send(Told::Deaf);
     });
+    window.title_by_the_cell()?;
     window.draw()?;
     let mut drawn = Instant::now();
     loop {
@@ -716,6 +793,7 @@ mod tests {
     use super::*;
     use crate::cells::Standing;
     use crate::frame::Looks;
+    use crate::language;
     use crate::node::Node;
 
     /// How long an idle host may take over a shell's first words.
@@ -935,7 +1013,7 @@ mod tests {
         assert_eq!(rested[1..13], [""; 12], "the leader drew at once");
         opened
             .window
-            .hear(Told::Woke(led + verbs::WAITS))
+            .hear(Told::Woke(led + language::which_key()))
             .expect("it hears");
         let rows = opened.rows();
         let named: Vec<&str> = rows[4..8].iter().map(|row| row.trim()).collect();
@@ -1093,7 +1171,7 @@ mod tests {
         );
         let written = String::from_utf8_lossy(&opened.window.out).into_owned();
         assert!(
-            written.contains("]0;The Mirror Builds"),
+            written.contains("]0;π - The Mirror Builds - world\u{7}"),
             "the terminal's title still names the cell left"
         );
         // The join left is hung up on and goes, the cell it joined
@@ -1375,7 +1453,7 @@ mod tests {
         narrow.pressed_at(KeyCode::Char(' '), led);
         narrow
             .window
-            .hear(Told::Woke(led + verbs::WAITS))
+            .hear(Told::Woke(led + language::which_key()))
             .expect("it hears");
         assert_eq!(narrow.rows()[7], rested, "the line gave way to nothing");
         // The narrower has no room for the cell's name beside them,
@@ -1391,7 +1469,7 @@ mod tests {
             assert!(!line.ends_with(verbs), "the line said them at once");
             opened
                 .window
-                .hear(Told::Woke(led + verbs::WAITS))
+                .hear(Told::Woke(led + language::which_key()))
                 .expect("it hears");
             let rows = opened.rows();
             assert!(rows[7].ends_with(verbs), "{:?}", rows[7]);
@@ -2275,28 +2353,63 @@ mod tests {
     #[test]
     fn a_cell_s_title_reaches_the_window_s_terminal() {
         let mut opened = opened("printf '\\033]0;its title\\007'; sleep 30");
-        opened.until_written("its title");
+        // With no mark for the portal in the theme, the words alone,
+        // and no space before them.
+        opened.until_written("\u{1b}]0;its title\u{7}");
     }
 
     #[test]
-    fn a_name_put_back_as_the_title_can_t_end_the_title_early() {
+    fn a_title_opens_with_the_theme_s_mark_for_the_portal_and_a_space() {
+        // A mark of the test's own, so none is spelt here that the
+        // theme might change: the house.
+        let script =
+            "printf '\\033]0;its title\\007'; read -r go; printf '\\033]0;\\007'; sleep 30";
+        let mut opened = opened(script);
+        opened.window.theme = Theme::of(&[], &[("portal", "\u{2302}")]);
+        // Before the cell's program says a title through the join, the
+        // one the node holds for it, pi's letter and its folder kept.
+        opened.window.title_by_the_cell().expect("it's written");
+        opened.until_written("\u{1b}]0;\u{2302} π - Gate on a Room - core.nix\u{7}");
+        opened.until_written("\u{1b}]0;\u{2302} its title\u{7}");
+        // A title of no words is the mark alone, with no space after.
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        opened.until_written("\u{1b}]0;\u{2302}\u{7}");
+        // A cell the node holds no title for is titled by its name.
+        opened.window.held.took(&json!({"records": [
+            {"key": "cell:GATE01", "kind": "cell", "type": "session", "name": "GATE01",
+                "title": "", "id": "s1", "standing": "moving"},
+        ]}));
+        opened.window.title_by_the_cell().expect("it's written");
+        opened.until_written("\u{1b}]0;\u{2302} Gate on a Room\u{7}");
+    }
+
+    #[test]
+    fn a_held_title_put_back_can_t_end_the_title_early() {
         // The cell keeps the title it found, sets its own, and puts
-        // back what it found, which was none: the cell's name stands in.
+        // back what it found, which was none: the title the node holds
+        // for the cell stands in.
         let script = "read -r go; printf '\\033[22;0t\\033]0;its own\\007\\033[23;0t'; \
             printf '\\033]0;done\\007'; sleep 30";
         let mut opened = opened(script);
-        opened.window.cell.name = "Gate\u{7}\u{1b}]52;c;bm8=\u{7} on a Room".to_owned();
+        let more = "π - Gate\u{7}\u{1b}]52;c;bm8=\u{7} on a Room - core.nix";
+        opened.window.held.took(&json!({"records": [
+            {"key": "cell:GATE01", "kind": "cell", "type": "session", "name": "GATE01",
+                "title": more, "id": "s1", "standing": "moving"},
+        ]}));
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
-        let written = opened.until_written("done");
-        let reset = written
-            .split('\u{1b}')
-            .find(|sequence| sequence.contains("on a Room"))
-            .expect("the name was put back as the title");
-        assert_eq!(
-            reset.matches('\u{7}').count(),
-            1,
-            "the name ended its own title: {written:?}"
-        );
+        // The whole sequence, so neither the cell's name in its place
+        // nor an escape let through with the bell dropped would pass.
+        opened.until_written("\u{1b}]0;π - Gate]52;c;bm8= on a Room - core.nix\u{7}");
+        opened.until_written("done");
+    }
+
+    #[test]
+    fn a_mark_the_theme_s_file_spells_with_more_in_it_can_t_end_the_title_early() {
+        let mut opened = opened("sleep 30");
+        let more = "\u{2302}\u{7}\u{1b}]52;c;bm8=\u{7}";
+        opened.window.theme = Theme::of(&[], &[("portal", more)]);
+        opened.window.title_by_the_cell().expect("it's written");
+        opened.until_written("\u{1b}]0;\u{2302}]52;c;bm8= π - Gate on a Room - core.nix\u{7}");
     }
 
     #[test]

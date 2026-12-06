@@ -7,10 +7,8 @@ use std::time::Instant;
 
 use alacritty_terminal::grid::Scroll;
 use crossterm::event::{Event, KeyCode, KeyEventKind};
-use crossterm::queue;
-use crossterm::terminal::SetTitle;
 use serde_json::Value;
-use terminal_kit::layout::{cut, one_line, width};
+use terminal_kit::layout::{cut, width};
 
 use super::{By, Told, Window};
 use crate::cell::Joined;
@@ -351,7 +349,7 @@ impl<Out: Write> Window<Out> {
                 } else {
                     self.modes.keep();
                 }
-                queue!(self.out, SetTitle(one_line(&self.cell.name)))?;
+                self.title_by_the_cell()?;
             }
             Err(why) => {
                 // In two parts, so a narrow line still says the first.

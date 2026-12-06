@@ -131,6 +131,30 @@ pub struct Caret {
     pub blinks: bool,
 }
 
+/// Where a float lies over the cell: its first square and row, and its
+/// size.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Float {
+    pub left: u16,
+    pub top: u16,
+    pub across: u16,
+    pub down: u16,
+}
+
+impl Float {
+    /// A float `across` squares wide and `down` rows tall in the middle
+    /// of a window of `columns` whose cell has `rows`, which whoever asks
+    /// has seen it fits.
+    pub const fn centred(columns: u16, rows: u16, across: u16, down: u16) -> Self {
+        Self {
+            left: (columns - across) / 2,
+            top: (rows - down) / 2,
+            across,
+            down,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Frame {
     pub columns: u16,
@@ -174,6 +198,13 @@ impl Frame {
     pub fn set(&mut self, column: u16, row: u16, square: Square) {
         if let Some(at) = self.at(column, row) {
             self.squares[at] = square;
+        }
+    }
+
+    /// Gives every square of a float the same ground and no text.
+    pub fn shade(&mut self, float: Float, style: Style) {
+        for row in float.top..float.top + float.down {
+            self.fill(float.left, row, float.across, style);
         }
     }
 

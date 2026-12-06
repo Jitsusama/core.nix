@@ -31,6 +31,9 @@ terminput = "0.5"
 terminput-crossterm = "0.4"
 # The shape every command of ours takes: its flags, help, errors and exits.
 terminal-kit = { path = "../terminal-kit" }
+# Its own keys as the key map lists them (keys.toml), and the key
+# language its waits are read from (../keys/language.toml).
+toml = "0.8"
 unicode-width = "0.2"
 
 [dev-dependencies]

@@ -295,6 +295,7 @@ let
       "neovim"
       "pi"
       "btop"
+      "portal"
       "swayimg"
       "reader"
       "zathura"
@@ -487,6 +488,8 @@ let
     pi = nerd "f03ff";
     # The theme's processor, as btop watches it.
     btop = nerd "f061a";
+    # The theme's own mark for the portal, which its terminal's title wears.
+    portal = mark "portal";
     # The theme's picture, as the viewer shows pictures.
     swayimg = nerd "f02e9";
     # The theme's document, as the reader shows documents.

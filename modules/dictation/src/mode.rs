@@ -11,6 +11,9 @@ use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use terminal_kit::environment::Environment;
+use terminal_kit::ink;
+
 /// What the focused window takes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
@@ -31,11 +34,22 @@ const TERMINALS: &[&str] = &[
 
 /// The mode for a window with this app id and title. A pi session runs
 /// in a terminal too, but its prompt takes sentences: its app id says so
-/// when the harness opened it, and its title, π, when not.
-pub fn mode(app_id: &str, title: &str) -> Mode {
+/// when the harness opened it, and its title, π, when not. A portal
+/// titles its terminal by `portal`, its mark, a space, and then what
+/// the program it shows titled it, so a title is read from past those.
+/// It's the reading the launcher makes of a terminal's title
+/// (modules/quickshell/launcher/KeyLayers.js, `portalTitled`): only the
+/// mark at the title's start counts, and with no mark given no title is
+/// a portal's.
+pub fn mode(app_id: &str, title: &str, portal: &str) -> Mode {
+    let shown = title
+        .strip_prefix(portal)
+        .filter(|_| !portal.is_empty())
+        .and_then(|rest| rest.strip_prefix(' '))
+        .unwrap_or(title);
     let pi = app_id.starts_with("pi-session.")
         || app_id.starts_with("pi-spawned.")
-        || title.starts_with('π');
+        || shown.starts_with('π');
     if !pi && TERMINALS.contains(&app_id) {
         Mode::Shell
     } else {
@@ -66,16 +80,33 @@ pub fn shaped(text: &str, mode: Mode) -> String {
 /// The focused window's mode, or prose when niri can't be asked, since
 /// words typed as heard are never worse than they were before modes.
 pub fn focused() -> Mode {
-    ask_niri().map_or(Mode::Prose, |reply| from_reply(&reply))
+    ask_niri().map_or(Mode::Prose, |reply| {
+        from_reply(&reply, &portals_mark(&Environment::here()))
+    })
+}
+
+/// The mark a portal opens its terminal's title with: the theme's, read
+/// from the file the portal reads it from each time words are typed,
+/// so a theme changed under the service is followed; none where no
+/// theme says one, and then no title is read as a portal's.
+fn portals_mark(environment: &Environment) -> String {
+    ink::theme(environment)
+        .and_then(|theme| {
+            theme["marks"]["portal"]["glyph"]
+                .as_str()
+                .map(str::to_owned)
+        })
+        .unwrap_or_default()
 }
 
 /// The mode niri's answer to `"FocusedWindow"` names, prose for no window.
-fn from_reply(reply: &str) -> Mode {
+fn from_reply(reply: &str, portal: &str) -> Mode {
     let reply: serde_json::Value = serde_json::from_str(reply).unwrap_or_default();
     let window = &reply["Ok"]["FocusedWindow"];
     mode(
         window["app_id"].as_str().unwrap_or_default(),
         window["title"].as_str().unwrap_or_default(),
+        portal,
     )
 }
 
@@ -138,26 +169,116 @@ mod tests {
         );
     }
 
+    /// A mark of the tests' own for the portal's, the house, so none is
+    /// spelt here that the theme might change.
+    const PORTAL: &str = "\u{2302}";
+
     #[test]
     fn pi_takes_sentences_though_it_runs_in_a_terminal() {
-        assert_eq!(mode("pi-session.1794413231989", "π"), Mode::Prose);
-        assert_eq!(mode("pi-spawned.1794413365886", "π core.nix"), Mode::Prose);
-        assert_eq!(mode("kitty", "π"), Mode::Prose);
+        let sessions = "pi-session.1794413231989";
+        assert_eq!(mode(sessions, "π", PORTAL), Mode::Prose);
+        assert_eq!(
+            mode("pi-spawned.1794413365886", "π core.nix", PORTAL),
+            Mode::Prose
+        );
+        assert_eq!(mode("kitty", "π", PORTAL), Mode::Prose);
     }
 
     #[test]
     fn a_terminal_takes_commands_and_anything_else_prose() {
-        assert_eq!(mode("kitty", "~/src/core.nix"), Mode::Shell);
-        assert_eq!(mode("foot", "zsh"), Mode::Shell);
-        assert_eq!(mode("google-chrome", "Inbox"), Mode::Prose);
-        assert_eq!(mode("", ""), Mode::Prose);
+        assert_eq!(mode("kitty", "~/src/core.nix", PORTAL), Mode::Shell);
+        assert_eq!(mode("foot", "zsh", PORTAL), Mode::Shell);
+        assert_eq!(mode("google-chrome", "Inbox", PORTAL), Mode::Prose);
+        assert_eq!(mode("", "", PORTAL), Mode::Prose);
+    }
+
+    #[test]
+    fn a_portal_takes_what_the_program_it_shows_takes() {
+        let over_pi = format!("{PORTAL} π - Gate on a Room - core.nix");
+        assert_eq!(mode("kitty", &over_pi, PORTAL), Mode::Prose);
+        let over_a_shell = format!("{PORTAL} ~/src/core.nix");
+        assert_eq!(mode("kitty", &over_a_shell, PORTAL), Mode::Shell);
+        assert_eq!(mode("kitty", PORTAL, PORTAL), Mode::Shell);
+        // Only the mark and its space open a portal's title, and only
+        // the theme's mark is one.
+        let run_on = format!("{PORTAL}π - Gate on a Room");
+        assert_eq!(mode("kitty", &run_on, PORTAL), Mode::Shell);
+        // Further on in a title the mark is a cell's own word.
+        let within = format!("π - Gate {PORTAL} on a Room");
+        assert_eq!(mode("kitty", &within, PORTAL), Mode::Prose);
+        let after = format!("zsh {PORTAL} π - Gate on a Room");
+        assert_eq!(mode("kitty", &after, PORTAL), Mode::Shell);
+        // A portal titled by its cell's name alone, as one is whose
+        // cell the node holds no title for, shows no program to go by.
+        let named = format!("{PORTAL} Gate on a Room");
+        assert_eq!(mode("kitty", &named, PORTAL), Mode::Shell);
+    }
+
+    #[test]
+    fn with_no_mark_for_the_portal_every_title_is_read_as_it_was() {
+        let over_pi = format!("{PORTAL} π - Gate on a Room - core.nix");
+        assert_eq!(mode("kitty", &over_pi, ""), Mode::Shell);
+        assert_eq!(mode("kitty", " π - Gate on a Room", ""), Mode::Shell);
+        assert_eq!(mode("kitty", "π - Gate on a Room", ""), Mode::Prose);
+        assert_eq!(mode("kitty", "~/src/core.nix", ""), Mode::Shell);
+        assert_eq!(mode("google-chrome", "Inbox", ""), Mode::Prose);
+    }
+
+    /// A home whose theme's file says `theme`, or holds none.
+    fn home(theme: Option<&str>) -> (tempfile::TempDir, Environment) {
+        let config = tempfile::tempdir().expect("a folder of the test's own");
+        if let Some(theme) = theme {
+            let folder = config.path().join("jitsusama");
+            std::fs::create_dir(&folder).expect("the theme's folder is made");
+            std::fs::write(folder.join("theme.json"), theme).expect("the theme is written");
+        }
+        let at = config.path().to_str().expect("a path in words").to_owned();
+        let environment = Environment::of([false; 3], &[("XDG_CONFIG_HOME", &at)]);
+        (config, environment)
+    }
+
+    /// niri's answer for a kitty window titled so.
+    fn kittys(title: &str) -> String {
+        serde_json::json!({"Ok": {"FocusedWindow": {"id": 7, "title": title, "app_id": "kitty"}}})
+            .to_string()
+    }
+
+    #[test]
+    fn the_portal_s_mark_is_the_one_the_theme_s_file_says_now() {
+        let themed = |mark: &str| {
+            serde_json::json!({"marks": {"portal": {"glyph": mark, "console": "H"}}}).to_string()
+        };
+        let over_pi = kittys(&format!("{PORTAL} π - Gate on a Room - core.nix"));
+        let (_kept, environment) = home(Some(&themed(PORTAL)));
+        let mark = portals_mark(&environment);
+        assert_eq!(mark, PORTAL);
+        assert_eq!(from_reply(&over_pi, &mark), Mode::Prose);
+        // A theme changed under a portal still open: its title opens
+        // with a mark the file no longer says, and is read as it was
+        // before portals were, a terminal's.
+        let (_kept, environment) = home(Some(&themed("another")));
+        assert_eq!(
+            from_reply(&over_pi, &portals_mark(&environment)),
+            Mode::Shell
+        );
+        // No theme, one that says no such mark, and one that isn't
+        // JSON: no mark, and every title read as it was.
+        for theme in [None, Some(r#"{"marks": {}}"#), Some("not json")] {
+            let (_kept, environment) = home(theme);
+            let mark = portals_mark(&environment);
+            assert_eq!(mark, "", "{theme:?}");
+            assert_eq!(from_reply(&over_pi, &mark), Mode::Shell);
+            let pi = kittys("π - Gate on a Room - core.nix");
+            assert_eq!(from_reply(&pi, &mark), Mode::Prose);
+        }
     }
 
     #[test]
     fn niris_answer_names_the_window() {
         let kitty = r#"{"Ok":{"FocusedWindow":{"id":7,"title":"zsh","app_id":"kitty"}}}"#;
-        assert_eq!(from_reply(kitty), Mode::Shell);
-        assert_eq!(from_reply(r#"{"Ok":{"FocusedWindow":null}}"#), Mode::Prose);
-        assert_eq!(from_reply("not json"), Mode::Prose);
+        assert_eq!(from_reply(kitty, PORTAL), Mode::Shell);
+        let null = r#"{"Ok":{"FocusedWindow":null}}"#;
+        assert_eq!(from_reply(null, PORTAL), Mode::Prose);
+        assert_eq!(from_reply("not json", PORTAL), Mode::Prose);
     }
 }

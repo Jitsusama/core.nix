@@ -5,20 +5,30 @@
 # terminal kit (../terminal-kit), and its tests bound their waits by how
 # busy the host is (../test-pace), so the source is cut from the modules
 # folder holding them, and built from this one. Its tests read a theme as
-# the kit's own do, from the kit's file, so none spells a colour.
+# the kit's own do, from the kit's file, so none spells a colour. Its
+# waits are the key language's (../keys/language.toml), read as it builds
+# (src/language.rs), and its own keys are the ones the key map lists
+# (keys.toml), read as it builds too (src/chords.rs).
 {
+  formats,
+  language ? ../keys/language.toml,
   lib,
+  runCommand,
   rustPlatform,
   stdenv,
 }:
-rustPlatform.buildRustPackage rec {
-  pname = "portal";
-  version = "0.1.0";
-  src = lib.fileset.toSource {
+let
+  # The language's waits, all the portal reads of it. Written from what's
+  # left, the same whatever an act says, so its build stays as it was.
+  spoken = (formats.toml { }).generate "language.toml" {
+    inherit (builtins.fromTOML (builtins.readFile language)) timing;
+  };
+  crates = lib.fileset.toSource {
     root = ../.;
     fileset = lib.fileset.unions [
       ./Cargo.toml
       ./Cargo.lock
+      ./keys.toml
       ./src
       ./tests
       ../daemon-client/Cargo.toml
@@ -32,7 +42,19 @@ rustPlatform.buildRustPackage rec {
       ../test-pace/src
     ];
   };
-  sourceRoot = "${src.name}/portal";
+in
+rustPlatform.buildRustPackage {
+  pname = "portal";
+  version = "0.1.0";
+  # The language's waits beside the crates, where the portal reads them
+  # from as it builds.
+  src = runCommand "source" { } ''
+    cp -r ${crates} $out
+    chmod -R u+w $out
+    mkdir $out/keys
+    cp ${spoken} $out/keys/language.toml
+  '';
+  sourceRoot = "source/portal";
   cargoLock.lockFile = ./Cargo.lock;
   # The tests join shells on pseudo-terminals and bind sockets, and have
   # only ever run on Linux, where every check's builder is. A Mac builds

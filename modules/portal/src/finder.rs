@@ -17,7 +17,7 @@ use serde_json::Value;
 use terminal_kit::layout::{cut, one_line, width};
 
 use crate::cells::{Cell, Standing};
-use crate::frame::{Caret, Frame, Looks, Shape, Style};
+use crate::frame::{Caret, Float, Frame, Looks, Shape, Style};
 use crate::line::{marked, standing_mark};
 use crate::theme::Theme;
 
@@ -161,11 +161,7 @@ pub struct Shows<'a> {
 /// Where the float lies, and what it holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Laid {
-    /// The float's first square and row, and its size.
-    left: u16,
-    top: u16,
-    across: u16,
-    down: u16,
+    float: Float,
     /// The squares across the list, and its rows.
     list: (u16, u16),
     /// Where the preview starts and how wide it is, where there's one.
@@ -194,8 +190,8 @@ fn laid(columns: u16, rows: u16) -> Option<Laid> {
         .clamp(LEAST.1, room.1);
     let across = within + 2 * STEP.0;
     let down = inside + 2 * STEP.1 + HEAD;
-    let left = (columns - across) / 2;
-    let top = (rows - down) / 2;
+    let float = Float::centred(columns, rows, across, down);
+    let Float { left, top, .. } = float;
     let first = left + STEP.0;
     // Beside the list a preview starts at the title's row, so it has
     // the head's rows and the list's to be said in.
@@ -216,10 +212,7 @@ fn laid(columns: u16, rows: u16) -> Option<Laid> {
         ((within, inside), None)
     };
     Some(Laid {
-        left,
-        top,
-        across,
-        down,
+        float,
         list,
         preview,
     })
@@ -294,11 +287,9 @@ impl Inks {
 pub fn draw(frame: &mut Frame, rows: u16, shows: &Shows, theme: &Theme) -> Option<Caret> {
     let laid = laid(frame.columns, rows)?;
     let inks = Inks::of(theme);
-    for row in laid.top..laid.top + laid.down {
-        frame.fill(laid.left, row, laid.across, inks.shade);
-    }
-    let first = laid.left + STEP.0;
-    let title = laid.top + STEP.1;
+    frame.shade(laid.float, inks.shade);
+    let first = laid.float.left + STEP.0;
+    let title = laid.float.top + STEP.1;
     let (across, listed) = laid.list;
     frame.write(first, title, "Cells", inks.strong, across);
     let count = format!("{} of {}", counted(shows.found.len()), counted(shows.all));

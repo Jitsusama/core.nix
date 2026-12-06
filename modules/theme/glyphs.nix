@@ -606,6 +606,18 @@ in
     console = "s";
     means = "a subagent: an agent another sent away to work for it, alone or in a fleet";
   };
+  # A dot inside a ring (U+25C9, the fisheye): a cell at work is a filled
+  # dot on mycelium's map, so this is a cell seen through the window. The
+  # portal opens its terminal's title with it, which is how the launcher
+  # knows a terminal the portal runs in (launcher/KeyLayers.js), so it is a
+  # character of the mono face that nothing else begins a title with, and
+  # one every locale draws a square wide. Not the agent's mark: that is
+  # the session, and this is the window on it, whichever cell it shows.
+  portal = {
+    glyph = "◉";
+    console = "O";
+    means = "the portal: the one window on a cell, whichever cell it shows";
+  };
   # The shapes an orchestration's network is drawn by, the same on its row
   # in Agents as on mycelium's map, so Joel knows one by its shape wherever
   # it's drawn (VKCF3Z, 2026-11-14). Each is the icon font's solid shape at

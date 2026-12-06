@@ -375,7 +375,13 @@ QtObject {
         // title says one runs there, as Neovim's titlestring and pi's own
         // title do; Chrome's, and a window it opens for one site, the
         // browser's; Slack's, 1Password's, GIMP's, Inkscape's and Spotify's
-        // their own; and anything else only the desktop's.
+        // their own; and anything else only the desktop's. A terminal
+        // whose title opens with the mark the portal wears has the
+        // portal's first, whatever its cell runs, pi among them; the mark
+        // is whichever the theme has, so a made-up one stands in for it
+        // here, and one further on in a title, or run into the next word,
+        // or in another program's window, is no portal's.
+        const mark = "\u2302";
         const programs = [
             ["kitty", "\u{1F4DD} notes.md", ["neovim", "terminal", "desktop"]],
             ["kitty", "nvim notes.md", ["neovim", "terminal", "desktop"]],
@@ -389,6 +395,15 @@ QtObject {
             ["kitty", "btop", ["btop", "terminal", "desktop"]],
             ["kitty", "btop --help", ["terminal", "desktop"]],
             ["kitty", "~/src/btop", ["terminal", "desktop"]],
+            ["kitty", `${mark} 94A241B1`, ["portal", "terminal", "desktop"]],
+            ["kitty", `${mark} \u03C0 - Q1 Tidy My Vim Config - notes`, ["portal", "terminal",
+                "desktop"]],
+            ["kitty", `${mark} btop`, ["portal", "terminal", "desktop"]],
+            ["kitty", mark, ["portal", "terminal", "desktop"]],
+            ["kitty", `\u03C0 - Q1 A ${mark} Of My Own - notes`, ["pi", "terminal", "desktop"]],
+            ["kitty", `~/src/${mark} notes`, ["terminal", "desktop"]],
+            ["kitty", `${mark}notes`, ["terminal", "desktop"]],
+            ["google-chrome", `${mark} notes`, ["chrome", "desktop"]],
             ["virt-manager", "\u{1F4DD} notes.md", ["desktop"]],
             ["google-chrome", "\u{1F4DD} notes.md", ["chrome", "desktop"]],
             // Google's programs, each its site's own keys over Chrome's: by
@@ -477,7 +492,13 @@ QtObject {
         ];
         for (const program of programs)
             expect(`over ${program[0]} titled ${program[1]}`, KeyLayers.over(program[0],
-                program[1]), program[2]);
+                program[1], mark), program[2]);
+        // A theme with no mark for the portal names no title the portal's,
+        // the empty one included.
+        for (const none of [undefined, ""])
+            for (const title of [`${mark} 94A241B1`, "", "undefined 94A241B1"])
+                expect(`over kitty titled ${title}, the portal's mark ${none}`,
+                    KeyLayers.over("kitty", title, none), ["terminal", "desktop"]);
 
         // Every group the table lists is named in the vocabulary, inside
         // Shortcuts, no more than two levels below its layer, and a desktop

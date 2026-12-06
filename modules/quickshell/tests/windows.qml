@@ -27,6 +27,9 @@ ShellRoot {
         id: theLauncher
 
         property bool open: false
+        // The theme's marks, as the launcher gives them to what it shows, so
+        // a program marked by what it is wears its own mark here.
+        readonly property var marks: Theme.glyph
         // Whether the rows are kept from being made, as a shut launcher's are.
         property bool hiding: false
         function wants(provider) {
@@ -286,6 +289,18 @@ ShellRoot {
             Expect.same("a session's window is noted pi's", rowOf(16).side, "pi");
             Expect.same("and marked pi's", rowOf(16).glyph, windows.programGlyph("pi"));
             told({ gone: ["window:16"] });
+
+            // A terminal the portal runs in wears the portal's glyph, by
+            // the theme's mark opening its title, whatever its cell runs.
+            const portals = `${Theme.glyph.portal} \u03c0 - Letters`;
+            told({ changed: [Object.assign(window(17, portals, 1, 10000, false, 3),
+                { app_id: "kitty", entry: "kitty", program: "kitty" })] });
+            Expect.same("a portal's terminal is marked the portal's", rowOf(17).glyph,
+                Theme.glyph.portal);
+            const others = ["kitty", "pi"].map(id => windows.programGlyph(id));
+            Expect.same("which neither its terminal nor pi wears",
+                others.includes(rowOf(17).glyph), false);
+            told({ gone: ["window:17"] });
 
             // A window niri marks urgent, as a sandboxed program's opens
             // behind, needs Joel: its own glyph in the alert, "needs you"
