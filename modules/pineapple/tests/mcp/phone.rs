@@ -235,7 +235,9 @@ fn answered_by_the_tool() -> [Case; 8] {
 #[test]
 fn a_send_whose_pass_asked_nothing_is_never_sent_again_without_its_words() {
     for (name, first) in [("forgotten", 404), ("refused", 401)] {
-        let told = told_after(&format!("tell-self-{name}-then-page"), first);
+        // Named apart from the tell-self cases' folders, which a case of
+        // the same words would empty while this one's sign-in runs.
+        let told = told_after(&format!("told-after-{name}-then-page"), first);
         assert!(
             matches!(told, Err(Missed::NotSent(_))),
             "{name}: a pass that asked nothing refused no words, so the alert isn't sent \
