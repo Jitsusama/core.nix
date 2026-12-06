@@ -2727,13 +2727,17 @@ mod tests {
         fs::create_dir_all(&plover).expect("what a worker began");
         fs::write(plover.join(harbour), "").expect("its mark");
 
+        // What the ask answers is read as it is written, since the
+        // answer itself came with the seat that is taken back.
         // By hand: with a room given the quest to read marked as one
         // that began it, as any other room is, this leg fails.
         shared(harbour);
         places.give("osprey", harbour).expect("given to read");
         let gave = seat_for_asked(&places, (harbour, "tern"), &room).expect("seated");
         assert!(
-            !gave && places.given_a_seat("osprey", harbour) && !places.began("osprey", harbour),
+            format!("{gave:?}") == "false"
+                && places.given_a_seat("osprey", harbour)
+                && !places.began("osprey", harbour),
             "a room a person gave a quest a worker began to read is seated with no \
              mark, keeping what that gift answers it"
         );
@@ -2748,7 +2752,9 @@ mod tests {
         let gave = seat_for_asked(&places, (beacon, "tern"), &room);
         fs::set_permissions(&plover, fs::Permissions::from_mode(0o755)).expect("unlocked");
         assert!(
-            gave == Ok(false) && !places.given("osprey", beacon) && !places.began("osprey", beacon),
+            format!("{gave:?}") == "Ok(false)"
+                && !places.given("osprey", beacon)
+                && !places.began("osprey", beacon),
             "whether a worker began the quest couldn't be looked at, so the room is \
              given no seat and no mark on a guess, and the carry is asked all the \
              same: {gave:?}"
