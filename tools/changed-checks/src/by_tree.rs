@@ -42,6 +42,13 @@ pub fn kept(
     kept_in(&crate::cache(), (commit, tree.as_deref()), system, evaluate)
 }
 
+/// Whether `commit`'s derivations are kept already, by it or by its tree,
+/// which then seeds them, so getting them evaluates nothing.
+pub fn has(root: &str, commit: &str, system: &str) -> bool {
+    seed(root, commit, system);
+    checks::keeping(&crate::cache(), commit, system).exists()
+}
+
 /// Keep `commit`'s derivations by its tree in place of whatever its tree
 /// kept, once a keep evaluated them whole. What a tree keeps first is
 /// often a gate's or a bounded keep's, carried from an earlier commit

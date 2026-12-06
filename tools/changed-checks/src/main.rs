@@ -39,7 +39,9 @@
 //! share; each evaluation's memory goes when it
 //! ends. A run that builds no VM test evaluates the tree's ordinary checks
 //! first and builds what they moved while it evaluates its VM tests, which
-//! are half the evaluating, so the build waits on none of them. A commit's
+//! are half the evaluating, so the build waits on none of them. On a
+//! builder made for the run a base not kept yet is got beside the tree's
+//! ordinary checks, which ask nothing of it (`beside.rs`). A commit's
 //! derivations never change, so the base's are
 //! kept under `~/.cache/changed-checks`, and only the working tree is
 //! evaluated again. They're kept by their tree too, so a commit holding a
@@ -79,6 +81,7 @@
 //! (`runs.rs` says what it holds).
 
 mod alone;
+mod beside;
 mod building;
 mod by_tree;
 mod carry;
@@ -454,14 +457,14 @@ fn compare(
     // check neither change reaches (`alone.rs`).
     let recorded = alone::recorded(root, base, system);
     alone::note(root, (base, compared), recorded.as_ref(), noted);
-    let began = std::time::Instant::now();
-    let before = by_tree::kept(root, base, system, || {
-        match alone::past(root, base, system, recorded.as_ref(), noted) {
-            Some(found) => Ok(found),
-            None => derivations(&format!("{flake}?rev={base}"), system, "base", noted),
-        }
-    })?;
-    noted.phase("base", began.elapsed());
+    let based = |noted: &mut Run| {
+        by_tree::kept(root, base, system, || {
+            match alone::past(root, base, system, recorded.as_ref(), noted) {
+                Some(found) => Ok(found),
+                None => derivations(&format!("{flake}?rev={base}"), system, "base", noted),
+            }
+        })
+    };
     let passed = passed_at(compared);
     let unbuilt = |comparison: &checks::Comparison| {
         let moved = comparison.to_build(options.vm);
@@ -472,8 +475,11 @@ fn compare(
     // after: on 11 November the 90 VM tests were 11% of core's checks but
     // half of each run's evaluating, which every build waited on.
     let beside = options.build && !options.vm;
-    let began = std::time::Instant::now();
-    let (after, building, took) = thread::scope(|scope| {
+    let (before, after, building, took) = thread::scope(|scope| {
+        // The base is got first, or on a builder made for the run beside
+        // the tree's ordinary checks, which ask nothing of it.
+        let before = beside::begun(scope, by_tree::has(root, base, system), based, noted);
+        let began = std::time::Instant::now();
         // Once the ordinary checks are compared, the build they began, if
         // they moved any; none for a tree kept already.
         let mut building = None;
@@ -483,9 +489,11 @@ fn compare(
         // first VM test, while gates beside them evaluated 100 to 600.
         let mut evaluate = || -> Result<Derivations, String> {
             let mut evaluation = Run::evaluating("tree");
-            let (mut after, vm) = ordinarily(tree, system, recorded.as_ref(), &mut evaluation)?;
+            let (mut after, vm) =
+                before.beside(|| ordinarily(tree, system, recorded.as_ref(), &mut evaluation))?;
+            let before = before.had()?;
             if beside {
-                let moved = checks::compare(&before, &after);
+                let moved = checks::compare(before, &after);
                 let targets = if moved.broken.is_empty() {
                     unbuilt(&moved)
                 } else {
@@ -497,7 +505,7 @@ fn compare(
                         .spawn(move || built(flake, compared, system, held, &targets, &derivations))
                 }));
             }
-            let (judged, of) = ((&before, recorded.as_ref()), (base, system));
+            let (judged, of) = ((before, recorded.as_ref()), (base, system));
             after.extend(vm_tests(tree, of, judged, vm, &mut evaluation)?);
             noted.evaluated(evaluation);
             Ok(after)
@@ -516,9 +524,9 @@ fn compare(
                     .unwrap_or_else(|_| Err("the build beside the evaluation panicked".to_owned()))
             })
         });
-        (after, building, took)
+        (before.ended(noted), after, building, took)
     });
-    let after = after?;
+    let (before, after) = (before?, after?);
     noted.phase("tree", took);
     let comparison = checks::compare(&before, &after);
     noted.named(named(&comparison, out));

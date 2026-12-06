@@ -155,6 +155,27 @@ fn the_available_memory_is_read_from_meminfo() {
 }
 
 #[test]
+fn two_evaluations_side_by_side_need_room_for_the_fewest_chunks_each_takes() {
+    let each = u64::try_from(AT_ONCE).expect("a few chunks") * MEMORY_EACH;
+    assert_eq!(
+        ROOM_FOR_TWO,
+        2 * each,
+        "the floor isn't what two sides of the fewest chunks at once are given"
+    );
+    assert_eq!(gib(ROOM_FOR_TWO), "24.0");
+    assert_eq!(
+        gib(ROOM_FOR_TWO - 1),
+        "23.9",
+        "a figure is cut, never rounded up"
+    );
+    assert_eq!(
+        gib(u64::MAX),
+        "17179869183.9",
+        "a figure past any machine's overflowed"
+    );
+}
+
+#[test]
 fn work_done_at_once_is_answered_in_its_items_order() {
     let items: Vec<usize> = (0..7).collect();
     let answered = each_at_once(&items, AT_ONCE, || true, |item| Ok::<_, ()>(item * 10));

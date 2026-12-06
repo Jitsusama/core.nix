@@ -25,6 +25,7 @@ pub struct Run {
     recorded: Option<Value>,
     named: Option<usize>,
     built: Option<Value>,
+    beside: Option<u64>,
 }
 
 /// One side's evaluation, chunk by chunk, as it goes.
@@ -56,7 +57,23 @@ impl Run {
             recorded: None,
             named: None,
             built: None,
+            beside: None,
         }
+    }
+
+    /// A run of the same base and system, for a side evaluated on a
+    /// thread of its own to note its evaluations in (`beside.rs`).
+    pub fn aside(&self) -> Self {
+        Self::new(&self.base, &self.system)
+    }
+
+    /// Note that the base was got beside the tree's other checks: what
+    /// its side evaluated, noted `aside`, goes before the tree's, as
+    /// where the base goes first, and the two sides' evaluations held
+    /// `held` bytes at their most.
+    pub fn beside(&mut self, aside: Self, held: u64) {
+        self.evaluations.splice(0..0, aside.evaluations);
+        self.beside = Some(held);
     }
 
     /// Begin evaluating a side, "base" or "tree".
@@ -106,10 +123,17 @@ impl Run {
             phases.push(format!("the build {built:.1} s"));
         }
         let took = seconds(self.began.elapsed());
+        let beside = self.beside.map_or_else(String::new, |held| {
+            format!(
+                "; the base went beside the tree, their evaluations holding {} GiB at their \
+                 most",
+                crate::checks::gib(held)
+            )
+        });
         if phases.is_empty() {
-            return format!("the run took {took:.1} s");
+            return format!("the run took {took:.1} s{beside}");
         }
-        format!("the run took {took:.1} s: {}", phases.join(", "))
+        format!("the run took {took:.1} s: {}{beside}", phases.join(", "))
     }
 
     /// Note how many checks the comparison named.
@@ -151,6 +175,7 @@ impl Run {
             "recorded": self.recorded,
             "named": self.named,
             "built": self.built,
+            "beside": self.beside.map(|held| json!({ "peak": held })),
         })
     }
 
@@ -226,6 +251,43 @@ mod tests {
         assert_eq!(
             run.line()["phases"],
             json!([{ "of": "base", "seconds": 517.7 }, { "of": "tree", "seconds": 714.4 }])
+        );
+    }
+
+    #[test]
+    fn a_base_got_beside_its_tree_is_noted_first_and_says_what_the_two_held() {
+        let mut run = Run::new("abc", "x86_64-linux");
+        run.evaluated(Run::evaluating("tree"));
+        let mut aside = run.aside();
+        aside.evaluated(Run::evaluating("base"));
+        run.phase("base", Duration::from_secs(135));
+        run.beside(aside, 61 << 30);
+        run.phase("tree", Duration::from_secs(586));
+        let said = run.said();
+        assert!(
+            said.ends_with(
+                ": the base 135.0 s, the tree 586.0 s; the base went beside the tree, their \
+                 evaluations holding 61.0 GiB at their most"
+            ),
+            "{said}"
+        );
+        let line = run.line();
+        let sides: Vec<&Value> = line["evaluated"]
+            .as_array()
+            .expect("its evaluations")
+            .iter()
+            .map(|evaluation| &evaluation["of"])
+            .collect();
+        assert_eq!(
+            sides,
+            ["base", "tree"],
+            "the base's side wasn't noted first"
+        );
+        assert_eq!(line["beside"], json!({ "peak": 61_u64 << 30 }));
+        assert_eq!(
+            Run::new("abc", "x86_64-linux").line()["beside"],
+            Value::Null,
+            "a run whose base went first logged that it went beside"
         );
     }
 

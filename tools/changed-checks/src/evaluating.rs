@@ -1,6 +1,7 @@
 //! Evaluating a flake's checks to their derivations, a chunk at a time,
 //! always pure and past nix's evaluation cache.
 
+use std::cell::Cell;
 use std::env;
 use std::time::Instant;
 
@@ -62,6 +63,22 @@ pub fn names(flake: &str, system: &str) -> Result<Vec<String>, String> {
     serde_json::from_str(&listed).map_err(|error| format!("nix named the checks oddly: {error}"))
 }
 
+thread_local! {
+    /// Whether this thread's evaluations go beside another side's.
+    static HALVED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Do `work` as one of two sides evaluated side by side on a builder made
+/// for the run: each evaluation this thread begins meanwhile takes half
+/// the builder's room (`checks::at_once_each_of_two_here`), so the two
+/// together hold no more than it has room for.
+pub fn with_half<T>(work: impl FnOnce() -> T) -> T {
+    HALVED.set(true);
+    let done = work();
+    HALVED.set(false);
+    done
+}
+
 /// Evaluate these of a flake's checks for a system to their derivations'
 /// paths, noting in the evaluation what each chunk of them took.
 pub fn evaluated(
@@ -72,7 +89,11 @@ pub fn evaluated(
 ) -> Result<Derivations, String> {
     // As many go at once as a builder made for the run has room for, and two
     // on the person's own machine (`checks::at_once` says why).
-    let at_once = checks::at_once_here(env::var_os(HERE).is_some());
+    let at_once = if HALVED.get() {
+        checks::at_once_each_of_two_here()
+    } else {
+        checks::at_once_here(env::var_os(HERE).is_some())
+    };
     evaluated_by(flake, system, names, evaluation, at_once)
 }
 
@@ -112,4 +133,23 @@ pub fn evaluated_by(
         found.extend(derivations);
     }
     Ok(found)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_side_takes_half_the_room_only_while_it_goes_beside_the_other() {
+        assert!(!HALVED.get(), "a thread began as one of two sides");
+        assert!(
+            with_half(|| HALVED.get()),
+            "a side's evaluations weren't given half the room"
+        );
+        assert!(
+            !HALVED.get(),
+            "a thread kept half the room once its side was done, as the tree's VM tests \
+             would after the base is had"
+        );
+    }
 }
