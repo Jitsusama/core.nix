@@ -11,6 +11,13 @@ area, each a module of `tests.rs` that shares its helpers:
   runs in, an end of a hold it names and a watch each refuse a process
   the node can't tell from one that took the number of the one that
   connected, as a presence and the socket's reads do.
+- `beside.rs`: a quest its node's store doesn't hold, read by a
+  room's session while the machine the node hangs from can't be
+  asked. The node asks the machines beside it that its own record
+  says were given the quest too, at once where no link reaches that
+  machine and after a wait where it says nothing, and no other; that
+  machine's word is taken while it may come, and none is waited on
+  past the one wait an ask has.
 - `far.rs`: a quest its node's store doesn't hold, read by a room's
   session. The node asks the machine it hangs from over the link that
   machine dialled and answers as it answered, two at once; a record

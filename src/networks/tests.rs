@@ -2949,6 +2949,75 @@ fn the_cells_say_each_receptor_and_what_it_brought_in() {
 }
 
 #[test]
+fn a_receptor_of_a_said_source_is_a_cell_that_says_how_many_units_are_wanted_of_it() {
+    let wanting = |source: &str, wanted: Value| {
+        let mut record = receptor(source, "skiff", "quiet", 0);
+        record["wanted"] = wanted;
+        record
+    };
+    let receptors = [
+        wanting("threads", json!(0)),
+        wanting("changes", json!(3)),
+        wanting("mail", json!(1)),
+        wanting("slack", json!("many")),
+        wanting("sensed", json!(0)),
+    ];
+    let mycelium = mycelium().sensing(&receptors);
+    let wanted: Vec<(&str, Option<u64>)> = mycelium
+        .cells
+        .iter()
+        .filter(|cell| cell.is == Is::Receptor)
+        .map(|cell| (cell.name.as_str(), cell.wanted))
+        .collect();
+    assert_eq!(
+        wanted,
+        [
+            ("threads@skiff", Some(0)),
+            ("changes@skiff", Some(3)),
+            ("mail@skiff", Some(1)),
+            ("slack@skiff", None),
+        ],
+        "a receptor of changes or a said source is a cell as any, each saying its node's \
+         count where that is a number; none is of the name the tray rests under"
+    );
+    let threads = mycelium.network("outside.threads").expect("its own");
+    assert_eq!(
+        (threads.shape, threads.title.as_deref()),
+        (Shape::Outside, Some("threads")),
+        "on its source's outside network, titled by its name"
+    );
+    let line = json!(
+        mycelium
+            .cell("threads@skiff")
+            .expect("the threads' on skiff")
+    );
+    assert_eq!(line["wanted"], json!(0), "and its line says the count");
+    let shown = cells(&mycelium, &look(), false, &[]);
+    let said = |name: &str| {
+        shown
+            .lines()
+            .find(|line| line.trim_start().starts_with(name))
+            .map(|line| line.rsplit(" · ").next().unwrap_or_default().to_owned())
+    };
+    assert_eq!(
+        [
+            "threads@skiff",
+            "changes@skiff",
+            "mail@skiff",
+            "slack@skiff"
+        ]
+        .map(said),
+        [
+            Some("wanted by no cell".to_owned()),
+            Some("3 units wanted".to_owned()),
+            Some("1 unit wanted".to_owned()),
+            Some("0 today, 2 to you".to_owned()),
+        ],
+        "{shown}"
+    );
+}
+
+#[test]
 fn a_mycelium_sensing_nothing_is_the_same_mycelium() {
     assert_eq!(mycelium().sensing(&[]).lines(), mycelium().lines());
 }
@@ -3447,4 +3516,26 @@ fn a_realm_with_no_ties_draws_no_heading_for_them() {
     let tied = tied_sessions().with_ties(&[woven("kite01", &["KITE01", "WREN01"], &[])]);
     let drawn = overview(&tied, &look(), false, false);
     assert!(drawn.contains("tied by work"), "{drawn}");
+}
+
+#[test]
+fn what_is_read_of_a_receptor_keeps_how_many_units_are_wanted_of_it() {
+    let mut served = receptor("changes", "skiff", "quiet", 0);
+    served["wanted"] = json!(3);
+    served["pid"] = json!(4242);
+    assert!(
+        paths(&RECORD).contains(&"wanted".to_owned()),
+        "the count is among the fields a node is asked for"
+    );
+    // As the command reads it: only what the networks keep of a record.
+    let read = pruned(&served, &RECORD);
+    assert_eq!(read.get("pid"), None, "what they never read is let go");
+    let mycelium = mycelium().sensing(&[read]);
+    assert_eq!(
+        mycelium.cell("changes@skiff").and_then(|cell| cell.wanted),
+        Some(3),
+        "and among those kept of its answer, so the cell says it"
+    );
+    let shown = cells(&mycelium, &look(), false, &[]);
+    assert!(shown.contains(" · 3 units wanted"), "{shown}");
 }

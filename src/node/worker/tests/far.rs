@@ -87,7 +87,7 @@ pub(super) async fn dialled(
 }
 
 /// Writes `line` to the node, as the link does.
-async fn said(writing: &mut OwnedWriteHalf, line: &Value) {
+pub(super) async fn said(writing: &mut OwnedWriteHalf, line: &Value) {
     let line = format!("{line}\n");
     writing
         .write_all(line.as_bytes())
@@ -96,7 +96,7 @@ async fn said(writing: &mut OwnedWriteHalf, line: &Value) {
 }
 
 /// The next line the node hands the link.
-async fn heard(lines: &mut Lines<BufReader<OwnedReadHalf>>) -> Value {
+pub(super) async fn heard(lines: &mut Lines<BufReader<OwnedReadHalf>>) -> Value {
     let line = tokio::time::timeout(PATIENCE, lines.next_line())
         .await
         .expect("the node says it in time")
@@ -114,7 +114,7 @@ pub(super) fn asking(room: &Shared<Memory>, asked: Value) -> tokio::task::JoinHa
 
 /// What the link is handed while `asking` waits on it, failing fast
 /// where `asking` is answered with the link handed nothing.
-async fn handed(
+pub(super) async fn handed(
     lines: &mut Lines<BufReader<OwnedReadHalf>>,
     asking: &mut tokio::task::JoinHandle<Value>,
 ) -> Value {
@@ -131,7 +131,7 @@ fn record() -> Value {
 }
 
 /// Osprey's record of the quest `quest`.
-fn record_of(quest: &str) -> Value {
+pub(super) fn record_of(quest: &str) -> Value {
     json!({
         "key": format!("hypha:{quest}"), "kind": "hypha", "id": quest,
         "title": "Osprey Fishes the Bay", "status": "active", "priority": null,

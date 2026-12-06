@@ -42,7 +42,7 @@ const ANSWERED_WITHIN: Duration = Duration::from_secs(30);
 /// last, before its answer has crossed: 76 seconds. The answering
 /// half's tests hold it to those bounds. An ask kept here behind a
 /// start's files waits on the same clock, as a steer does.
-const QUEST_ANSWERED_WITHIN: Duration = Duration::from_secs(90);
+pub const QUEST_ANSWERED_WITHIN: Duration = Duration::from_secs(90);
 
 /// How long a start asked of another machine has to be answered: its
 /// holder has ten seconds to hold, and the link carries the rest. On
@@ -410,26 +410,47 @@ impl Asks {
         document: Option<&str>,
         by: &str,
     ) -> Reply {
+        let asked = (quest, document, by);
+        self.hypha_within(machine, asked, QUEST_ANSWERED_WITHIN)
+            .await?
+    }
+
+    /// Asks `machine` as [`Self::hypha`] does, for the quest, the
+    /// document and the asker `asked` names in that order, waiting
+    /// `within` for its answer, and keeps what that end answered or
+    /// refused apart from an ask no answer came of.
+    ///
+    /// # Errors
+    ///
+    /// When `machine` answered nothing: no link reaches it, its link
+    /// dropped, or it didn't answer `within`.
+    pub async fn hypha_within(
+        &self,
+        machine: &str,
+        (quest, document, by): (&str, Option<&str>, &str),
+        within: Duration,
+    ) -> Result<Reply, Unsent> {
         let asked = Asked::Hypha {
             quest: quest.to_owned(),
             document: document.map(str::to_owned),
             by: by.to_owned(),
         };
-        let within = Some(QUEST_ANSWERED_WITHIN);
-        match self.send(machine, asked, within).await?? {
-            Response::Hypha(answer) => {
+        Ok(match self.send(machine, asked, Some(within)).await? {
+            Ok(Response::Hypha(answer)) => {
                 let named = answer.record.get("id").and_then(|id| id.as_str());
                 if named != Some(quest) || document.is_some() != answer.document.is_some() {
-                    return Err(format!(
+                    Err(format!(
                         "{machine} answered another quest or document than was asked"
-                    ));
+                    ))
+                } else {
+                    Ok(Response::Hypha(answer))
                 }
-                Ok(Response::Hypha(answer))
             }
-            _ => Err(format!(
+            Ok(_) => Err(format!(
                 "{machine} answered a quest's ask as no quest is answered"
             )),
-        }
+            Err(why) => Err(why),
+        })
     }
 
     /// Sends `asked` to `machine` through the link reaching it, and waits
@@ -460,6 +481,15 @@ impl Asks {
         };
         answered
             .map_err(|_| unanswered(format!("the link to {machine} dropped before it answered")))
+    }
+
+    /// The machines a link here reaches now, by name and in the
+    /// order of their names.
+    #[must_use]
+    pub fn reached(&self) -> Vec<String> {
+        let mut reached: Vec<String> = self.lock().by_machine.keys().cloned().collect();
+        reached.sort_unstable();
+        reached
     }
 
     /// How a command runs on `machine` from here, while a link reaches it.

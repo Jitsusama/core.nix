@@ -58,8 +58,9 @@ use crate::sense::{Event, Open, Sense, Unit};
 use crate::store::Store;
 use crate::wire::{By, Reply, Response};
 
-/// The file what changes hold rests in, in the receptors' folder.
-const FILE: &str = "sensed.json";
+/// The file what changes hold rests in, in the receptors' folder, which
+/// is why no receptor is of a source so named.
+const FILE: &str = crate::receptor::RESTED;
 
 /// The most that file is read to, in bytes.
 const LARGEST: u64 = 16 << 20;

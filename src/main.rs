@@ -541,7 +541,8 @@ enum Action {
     /// folder `follow` reads. A record is laid only where `follow`
     /// would read it and it differs from the one laid; with a line
     /// named, one of mycelium only where the commit it names is on
-    /// that branch of the same remote as this run fetched it. What the
+    /// that branch of the same remote as this run fetched it; with
+    /// signers named, none from a tip none of them signed. What the
     /// branch lacks, or holds as no record, leaves what is laid. It
     /// prints what it did as a JSON line a kind, and ends badly where
     /// the branch isn't fetched, holds what isn't a record to lay, or
@@ -563,6 +564,10 @@ enum Action {
         /// naming a commit not on it is refused.
         #[arg(long, value_name = "NAME")]
         line: Option<String>,
+        /// A file of the signers allowed, as ssh names them: a tip
+        /// none of them signed ends the run with nothing laid.
+        #[arg(long, value_name = "FILE")]
+        signers: Option<PathBuf>,
         /// The folder the records are laid in.
         #[arg(long, value_name = "DIR")]
         into: PathBuf,
@@ -2273,14 +2278,21 @@ fn follow(socket: &Path, records: PathBuf, kept: Option<PathBuf>) -> io::Result<
 /// Lays in `into` the records the branch `branch` of `remote` holds,
 /// fetched into stores under mycelium's own folder, and prints what
 /// it did with each kind; it ends badly where the branch isn't
-/// fetched or holds what isn't a record to lay, and where this
+/// fetched, its tip is signed by none of the signers the run is held
+/// to, or it holds what isn't a record to lay, and where this
 /// machine couldn't tell or lay one, which it says after the lines,
 /// whoever reads them.
-fn records(remote: &str, branch: &str, line: Option<&str>, into: PathBuf) -> io::Result<ExitCode> {
+fn records(
+    remote: &str,
+    branch: &str,
+    line: Option<&str>,
+    signers: Option<&Path>,
+    into: PathBuf,
+) -> io::Result<ExitCode> {
     use mycelium::follow::laid;
     let own = place::state().join("records");
     let mut published =
-        laid::Branch::fetched(&own, remote, branch, line).map_err(io::Error::other)?;
+        laid::Branch::fetched(&own, remote, branch, line, signers).map_err(io::Error::other)?;
     let given = laid::Given {
         into,
         staged: own.join("staged"),
@@ -2757,10 +2769,11 @@ fn receptor_wants(socket: &Path, roomed: Option<&Path>, source: &str) -> io::Res
 /// calls the changes or events it names.
 #[derive(clap::Args)]
 struct ReceptorSaid {
-    /// What it senses.
-    #[arg(value_parser = clap::builder::PossibleValuesParser::new(
-        mycelium::receptor::Source::EACH.map(mycelium::receptor::Source::name)
-    ))]
+    /// What it senses: slack, mail, calendar, calls, reviews, github or
+    /// messages; or changes, or a source its node's table of senses
+    /// says, 1 to 16 lowercase letters, which its node serves only
+    /// where the table says it.
+    #[arg(value_parser = receptor_source)]
     source: String,
     /// How it stands.
     #[arg(long, value_parser = ["reading", "quiet", "failing", "off"])]
@@ -2801,6 +2814,19 @@ struct ReceptorSaid {
     events: Vec<String>,
 }
 
+/// `said` where a receptor may be of the source it names, as
+/// [`mycelium::receptor::Source::of`] judges it.
+fn receptor_source(said: &str) -> Result<String, String> {
+    mycelium::receptor::Source::of(said)
+        .map(|_| said.to_owned())
+        .ok_or_else(|| {
+            "a receptor is of slack, mail, calendar, calls, reviews, github, messages or \
+             changes, or of a source its node's table of senses says, 1 to 16 lowercase \
+             letters, and never of sensed, mycelium or node, which no source goes by"
+                .to_owned()
+        })
+}
+
 /// Writes how the receptor `said` stands for `realm`, saying where, and
 /// what it feeds to cells: GitHub's changes when it names its owners,
 /// and calls' events whenever it says it reads or is quiet. A calls
@@ -2816,11 +2842,20 @@ fn receptor_said(said: ReceptorSaid, realm: String) -> io::Result<()> {
         serde_json::from_value(serde_json::Value::from(value))
             .map_err(|_| asked_wrongly_by(format!("{value:?} is no receptor's {what}")))
     };
-    let source = Source::named(&said.source)
+    let source = Source::of(&said.source)
         .ok_or_else(|| asked_wrongly_by(format!("{:?} is no receptor's source", said.source)))?;
     let state: State = word("state", &said.state)?;
-    let keeps_none =
-        |what: &str| asked_wrongly_by(format!("the {} receptor keeps no {what}", source.name()));
+    let keeps_none = |what: &str| {
+        asked_wrongly_by(match source {
+            // `changes` is one of these, and "keeps no changes" of it
+            // would read as its reading none.
+            Source::Said(_) => format!(
+                "a receptor of {} names no {what}: it feeds no cell an item",
+                source.name()
+            ),
+            _ => format!("the {} receptor keeps no {what}", source.name()),
+        })
+    };
     if !matches!(source, Source::Github | Source::Slack) && !said.owners.is_empty() {
         return Err(keeps_none("changes"));
     }
@@ -3583,8 +3618,9 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             from,
             branch,
             line,
+            signers,
             into,
-        } => return records(&from, &branch, line.as_deref(), into),
+        } => return records(&from, &branch, line.as_deref(), signers.as_deref(), into),
         Action::Starts { act } => print_reply(&socket, &Request::Starts { act: act.into() }),
         Action::Rooms { act, machine } => {
             let act = act.into();
@@ -4147,19 +4183,25 @@ struct Told {
     held: PathBuf,
 }
 
+/// The folder of mycelium's own where a node keeps the ways it holds.
+const WAYS: &str = "ways";
+
 /// What the node of `machine` is told of the ways it keeps under
 /// `state`, where it is told its own way in `own` or to write those it
-/// holds to `told`: told neither, it keeps none.
+/// holds to `told`: told neither, it writes none, and its links still
+/// say and keep among those held there, as they are told here.
 fn ways_given(
     own: Option<PathBuf>,
     told: Option<PathBuf>,
     state: &Path,
     machine: &str,
 ) -> Option<link::ways::Given> {
+    let folder = state.join(WAYS);
+    link::ways::keep_in(folder.clone());
     (own.is_some() || told.is_some()).then(|| link::ways::Given {
         machine: machine.to_owned(),
         own,
-        folder: state.join("ways"),
+        folder,
         told,
     })
 }
@@ -4703,6 +4745,9 @@ fn run_link(
     };
     let steers = here.steer.clone().unwrap_or_else(place::steer);
     let state = here.state.clone().unwrap_or_else(place::state);
+    // Where its node keeps the ways it holds, which this link says
+    // and keeps among.
+    link::ways::keep_in(state.join(WAYS));
     // A node that answered has settled its realm and recorded its name,
     // so only a link told a state folder of its own still waits here.
     let left = (awaited.0.saturating_sub(began.elapsed()), awaited.1);

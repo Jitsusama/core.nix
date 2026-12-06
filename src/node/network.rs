@@ -117,7 +117,7 @@ pub(super) fn made(held: &Holding<'_>, standing: &Standing<'_>) -> Made {
         hear(name, machine["heard"].as_i64());
     }
     for receptor in held.receptors.values() {
-        let source = receptor["source"].as_str().and_then(Source::named);
+        let source = receptor["source"].as_str().and_then(Source::of);
         if let (Some(source), Some(machine)) = (source, receptor["machine"].as_str()) {
             hear(
                 format!("{}@{machine}", source.name()),

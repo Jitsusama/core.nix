@@ -8,6 +8,7 @@
   stdenv,
   rustPlatform,
   git,
+  openssh,
   util-linux,
   # Whether the tests run as it builds, as the gate's `mycelium` check, the
   # static build and the dev shell ask, and a machine's package never does.
@@ -45,9 +46,15 @@ rustPlatform.buildRustPackage {
     outputHashes."terminal-kit-0.1.0" = "sha256-e0LMlySaaQU2Nu02qBQj4M1mV7LQvy5aXs4JqbHQ4H0=";
   };
   # The tests make a git clone, as a machine does of one another holds,
-  # and on Linux lay a folder another owns under one their user owns, in a
-  # user namespace `unshare` makes and `mount` binds the folder in.
-  nativeCheckInputs = [ git ] ++ lib.optional stdenv.hostPlatform.isLinux util-linux;
+  # sign commits with keys `ssh-keygen` makes, as a builder signs the
+  # records it publishes, and on Linux lay a folder another owns under
+  # one their user owns, in a user namespace `unshare` makes and `mount`
+  # binds the folder in.
+  nativeCheckInputs = [
+    git
+    openssh
+  ]
+  ++ lib.optional stdenv.hostPlatform.isLinux util-linux;
   # Nix's sandbox on a Mac lets a build start no FSEvents stream, which
   # notify watches files through there, and bind no listener, even on the
   # loopback, so a Mac that builds its system sandboxed fails every test

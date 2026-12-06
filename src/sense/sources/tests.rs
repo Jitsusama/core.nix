@@ -308,6 +308,27 @@ fn a_unit_is_held_level_by_level_to_a_shape_its_table_says() {
 }
 
 #[test]
+fn a_table_says_no_name_a_receptor_could_never_be_of() {
+    let shape = json!([[["harbour"], "id"]]);
+    let field = json!({"latest": "stamp"});
+    for name in ["sensed", "mycelium", "node"] {
+        let refused = sources(&one(name, &shape, &field)).expect_err("no source's name");
+        assert_eq!(
+            refused,
+            format!(
+                "`sources` says {name}, which no receptor can be of: it is where what cells \
+                 are told rests, or a name the node itself speaks as"
+            )
+        );
+    }
+    assert!(
+        sources(&one("slack", &shape, &field)).is_ok(),
+        "a source one of the seven receptors is of may be said: that receptor then reads \
+         for cells too"
+    );
+}
+
+#[test]
 fn a_table_past_its_bounds_is_refused_whole() {
     let shape = json!([[["harbour"], "id"]]);
     let field = json!({"latest": "stamp"});

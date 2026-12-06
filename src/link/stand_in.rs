@@ -4,11 +4,40 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
+use tokio::sync::{mpsc, oneshot};
+
 use crate::lend::{Lend, Lent};
 use crate::link::starts::{Ask, Asked, Asks, There};
-use crate::wire::Response;
+use crate::wire::{Reply, Response};
 
 impl Asks {
+    /// Stands in for a link reaching `machine` that is handed each
+    /// quest asked of it: what this answers yields the quest's id and
+    /// where its answer goes, answered or not as the test says. The
+    /// link stands until what this answers is dropped and one more
+    /// ask comes.
+    pub(crate) fn quests_asked_of(
+        &self,
+        machine: &str,
+    ) -> mpsc::UnboundedReceiver<(String, oneshot::Sender<Reply>)> {
+        let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let (mut asked, reaching) = self.reach(machine, there);
+        let (hand, handed) = mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            while let Some(Ask { asked, answer }) = asked.recv().await {
+                let Asked::Hypha { quest, .. } = asked else {
+                    let _ = answer.send(Err("only a quest is asked here".to_owned()));
+                    continue;
+                };
+                if hand.send((quest, answer)).is_err() {
+                    break;
+                }
+            }
+            drop(reaching);
+        });
+        handed
+    }
+
     /// Stands in for a link reaching `machine`, whose far end answers
     /// each lend asked of it with the next of `answers`, the pieces of
     /// one lend's answer each, as a link's end does: that it is under
