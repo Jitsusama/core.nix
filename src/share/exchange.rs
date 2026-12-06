@@ -26771,6 +26771,11 @@ mod tests {
                 "osprey",
                 "{left:?}: the record is written again, whole"
             );
+            assert_eq!(
+                fs::read_to_string(state.join("said-made-by")).expect("its mark"),
+                "osprey",
+                "{left:?}: and marked as kept on that end's word, as any first word is"
+            );
             for proven in [true, false] {
                 assert_eq!(
                     skiff.places.made_by("tern", proven).expect("read"),
@@ -26960,6 +26965,22 @@ mod tests {
         assert!(
             !said_first(&laid).exists(),
             "so a record laid at its making is never marked as said"
+        );
+        // Marked before the record stands, never after it (our
+        // council, F1): a first word whose mark can't be written is
+        // kept as nothing, so no record stands unmarked.
+        let unmarked = Machine::new("skiff");
+        fs::create_dir_all(said_first(&unmarked)).expect("a folder where the mark goes");
+        let refused = unmarked.places.made_by("osprey", true);
+        assert!(
+            matches!(&refused, Err(error) if error.to_string().contains("said-made-by")),
+            "a first word whose mark can't be written is kept as nothing, and the \
+             error names the mark: {refused:?}"
+        );
+        assert_eq!(
+            unmarked.places.maker().expect("read"),
+            None,
+            "so no record is put in place without its mark"
         );
     }
 

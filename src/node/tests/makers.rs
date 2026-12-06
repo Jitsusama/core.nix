@@ -418,7 +418,7 @@ async fn a_room_no_person_works_on_runs_what_its_maker_asks() {
 async fn a_room_no_person_works_on_believes_its_makers_word_only_on_what_it_reads_itself() {
     /// What a case leaves in the room's state and of what it declares.
     type Left = fn(&Path, &Path);
-    /// Leaves a folder where `file` was, which reads as no file.
+    /// Leaves a folder where `file` was, which can't be read as one.
     fn unreadable(file: &Path) {
         let _ = fs::remove_file(file);
         fs::create_dir(file).expect("a folder where the file was");
@@ -494,6 +494,8 @@ async fn a_room_no_person_works_on_believes_its_makers_word_only_on_what_it_read
 // granted anything.
 #[tokio::test]
 async fn a_room_no_person_works_on_grants_nothing_on_a_maker_kept_at_an_ends_first_word() {
+    /// What lays a mark of some shape at its path.
+    type Laid = fn(&Path);
     let nothing = "runs nothing asked from another machine but the one its link's end says \
                    made it";
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -530,6 +532,36 @@ async fn a_room_no_person_works_on_grants_nothing_on_a_maker_kept_at_an_ends_fir
         "the log says the record was said, not laid, once for the two: {:?}",
         &said[before..]
     );
+    // Anything at the mark's name is the mark, whatever it holds (our
+    // council, F8): one a power loss left empty, one naming another
+    // end than the record, as two that say the word at once can leave
+    // it, and a link to nothing.
+    let shapes: [(&str, Laid); 3] = [
+        ("an empty mark", |mark| {
+            fs::write(mark, "").expect("an empty mark");
+        }),
+        ("a mark naming another end", |mark| {
+            fs::write(mark, "osprey").expect("another's name");
+        }),
+        ("a mark that links nowhere", |mark| {
+            std::os::unix::fs::symlink("nowhere", mark).expect("a link to nothing");
+        }),
+    ];
+    for (shape, lay) in shapes {
+        let marked = tempfile::tempdir().expect("a temporary folder");
+        let (end, _its_fenced) = a_room(marked.path(), Keeps::AsAWorker, false);
+        lay(&marked.path().join("state").join("said-made-by"));
+        assert_eq!(
+            relayed_as(&end, marked.path(), (MAKER, true, true), none.clone()).await,
+            Ok("FENCED=strict"),
+            "{shape}: its maker's start is an agent's, strict"
+        );
+        let run = ran_on(&end, run_from(MAKER, By::Person, true)).await;
+        assert!(
+            matches!(&run, Err(refused) if refused.contains(nothing)),
+            "{shape}: and its run runs nothing: {run:?}"
+        );
+    }
     // The hand's mend: the name checked, the mark taken away.
     fs::remove_file(&said_first).expect("the mark is taken away");
     assert_eq!(

@@ -51362,6 +51362,50 @@ esac
         an_arrival_is_an_agents_where_sessions_run_as_the_node(dir.path(), &socket).await;
     }
 
+    // KP0L6A, 6 December 2026 (9d40465c), on our council's F23 of the
+    // change that marks a record kept on an end's first word: where no
+    // person works the carry home read the record alone, so a room
+    // beside this one that said the word first, and says a person
+    // works there, was home, its end's mark telling a carry there as
+    // the person's and its arrival theirs. A record so marked names
+    // no home there until a hand that knows the maker has checked the
+    // name and taken the mark away.
+    #[tokio::test]
+    async fn a_maker_kept_at_an_ends_first_word_is_no_home_where_no_person_works() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let _held = a_room_made_by_tern(&store, &socket).await;
+        let said_first = record_of_its_making(&socket).with_file_name("said-made-by");
+        let home = || arrival_of("s-harbour", "tern");
+        fs::write(&said_first, "tern").expect("the mark of a first word");
+        let told = steered(&socket, "HARBOR", carried_to("tern"), true).await;
+        assert!(
+            matches!(&told, Err(why) if why.contains("bound for the machine that made this one")),
+            "a carry to a maker kept on its own first word is told on no link's word: {told:?}"
+        );
+        // The hand's mend, and the carry home is told and kept.
+        fs::remove_file(&said_first).expect("the mark is taken away");
+        let told = steered(&socket, "HARBOR", carried_to("tern"), true).await;
+        assert!(
+            told.is_ok(),
+            "a maker laid as the machine was made is home: {told:?}"
+        );
+        fs::write(&said_first, "tern").expect("the mark stands again");
+        let marked = booked_by(&socket, home(), "marked").await;
+        assert!(
+            marked.is_object(),
+            "its arrival is an agent's while the mark stands, its carry kept or not: {marked}"
+        );
+        fs::remove_file(&said_first).expect("the mark is taken away");
+        let unmarked = booked_by(&socket, home(), "unmarked").await;
+        assert_eq!(
+            unmarked,
+            json!("Person"),
+            "and the person's once it is gone"
+        );
+    }
+
     /// A room's node at `socket`, where no person works and sessions
     /// run as an account of their own, made by tern, with this
     /// machine's end of a link asking: HARBOR's session runs there,
