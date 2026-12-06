@@ -117,6 +117,13 @@ function madeOf(ids, make, told, tell) {
     return things;
 }
 
+// The thing `id`'s maker among `makers` makes, or null where none is
+// its own: an id a newer daemon serves, or a name every object has, as
+// "constructor", makes nothing rather than throwing.
+function madeBy(makers, id) {
+    return Object.keys(makers).includes(id) ? makers[id]() : null;
+}
+
 // Opens what the act `id` of a session's row was served to open, through
 // `spawn`, which is handed the command: its place on the realm's map, as
 // the agents daemon says it whole (modules/agents/src/row.rs's on_map), so
@@ -141,6 +148,16 @@ function opened(rowActs, id, spawn) {
 // so it keeps the line and the map waits inside (Y2YBTS, 2026-12-05).
 function lined(key) {
     return key !== `${AGENT}map`;
+}
+
+// A drawer whose acts were named from the acts of `keys`, in their order,
+// with only those that stand on its line, each keeping the mark it was
+// named with: named first and left off after, so Return's mark is never
+// moved onto an act Return doesn't do.
+function linedOnly(drawer, keys) {
+    return Array.isArray(drawer?.acts)
+        ? Object.assign({}, drawer, { acts: drawer.acts.filter((_, at) => lined(keys[at])) })
+        : drawer;
 }
 
 // The theme's role its glyph is drawn in: a program's, as a live one

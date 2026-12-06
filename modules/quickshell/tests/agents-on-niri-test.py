@@ -534,9 +534,11 @@ def test_a_sessions_map_act_a_step_inside_opens_its_place_there_and_closes_the_l
     """
     before = opened_before()
     found(shell, "listening quest", "Listening Quest")
-    shell.launcher_until(lambda shown: shown["drawer"]["shown"] and shown["drawer"]["acts"])
-    lined = shell.showing()["drawer"]["acts"]
-    assert lined == ["Go To", "\u21b5 Talk", "Pause", "Close"], lined
+    # Waited for whole, since the drawer follows the row found once the letters rest, and the
+    # orchestration's is out until then.
+    shell.launcher_until(
+        lambda shown: shown["drawer"]["acts"] == ["Go To", "\u21b5 Talk", "Pause", "Close"]
+    )
     shell.step_in("ctrl-bracketright")
     shell.launcher_until(lambda shown: "Map" in shown["rows"])
     shell.down_to("Map")
@@ -554,9 +556,11 @@ def test_an_orchestrations_map_is_a_row_inside_it_that_opens_its_place_there(
     (test_an_orchestrators_acts_split_evenly_none_alone_on_a_line).
     """
     before = opened_before()
-    into_orchestration(shell)
-    rows = shell.showing()["rows"]
-    assert rows[:3] == ["Talk", "Go To", "Map"], rows
+    opened(shell)
+    lined = ["\u21b5 Talk", "Go To", "Pause", "Stop", "Close", FOLD]
+    shell.launcher_until(lambda shown: shown["drawer"]["acts"] == lined)
+    shell.step_in("ctrl-bracketright")
+    shell.launcher_until(lambda shown: shown["rows"][:3] == ["Talk", "Go To", "Map"])
     shell.down_to("Map")
     shell.send_key("ret")
     shell.launcher_until(lambda shown: not shown["open"])
@@ -567,14 +571,17 @@ def test_a_folded_sessions_drawer_leaves_its_map_to_the_step_inside(shell: Shell
     """A session in its orchestration's fold names no Map on its drawer's line; its step does.
 
     Its row there is the daemon's, its acts named on its drawer as they're served, so the line
-    leaves Map out by the one rule a session's own row does (SessionRow.lined).
+    leaves Map out by the one rule a session's own row does (SessionRow.lined). Return there
+    does what it did before the map was offered, the first of its acts, and the drawer's mark
+    is on that one: the daemon serves its Map last, since Go To and Talk are left out there
+    and Map, which follows Talk, would lead.
     """
     names = into_the_fold(shell)
     shell.down_to(names[0])
     shell.launcher_until(rested_on(names[0]))
-    lined = [act.removeprefix("\u21b5 ") for act in shell.showing()["drawer"]["acts"]]
-    assert "Map" not in lined, lined
-    assert "Pause" in lined, lined
+    shell.launcher_until(lambda shown: shown["drawer"]["acts"] == ["\u21b5 Pause", "Close"])
+    returns = shell.showing()["selected"]["told"][:1]
+    assert returns == ["\u21b5 pause"], f"Return on a session in the fold: {returns}"
     shell.step_in("ctrl-bracketright")
     shell.launcher_until(lambda shown: "Map" in shown["rows"] and "Pause" in shown["rows"])
 

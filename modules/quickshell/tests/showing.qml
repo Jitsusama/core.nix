@@ -217,14 +217,15 @@ QtObject {
             Showing.acted(null, { verbs: () => verbs })
         ], [own, undefined, null]);
         // One reached by the step inside alone is left off the line, first
-        // or not, and Return's mark goes to the first that stands on it.
+        // or not, and where it leads, Return's mark goes with it: the next
+        // isn't what Return does, so it keeps its own key.
         const stepped = { key: "verb:map", name: "Map", stepOnly: true };
         expect("a verb the step inside alone reaches is left off a drawer's acts", [
             Showing.acted({ title: "Charge" }, { verbs: () => [verbs[0], stepped, verbs[2]] }).acts,
             Showing.acted({ title: "Charge" }, { verbs: () => [stepped, verbs[1]] }).acts,
             Showing.acted({ title: "Charge" }, { verbs: () => [stepped] }).acts
         ], [[{ name: "Copy It", key: "\u21b5" }, { name: "Peek", key: "" }],
-            [{ name: "For an Hour", key: "\u21b5" }], undefined]);
+            [{ name: "For an Hour", key: "a" }], undefined]);
         // A session is on screen only where its row is shown, or its
         // drawer is held open; On's rows, a notice's or a place's of
         // anything else show none, so pi's source needn't catch up.

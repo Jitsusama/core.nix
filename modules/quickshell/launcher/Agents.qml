@@ -343,9 +343,10 @@ Provider {
             drawer: () => {
                 const acts = top.actsOf(row);
                 const steps = acts.some(one => one.step === "rows");
+                const drawer = provider.drawerOf(address);
                 // Those that stand on its line: Map is a step inside (SessionRow.lined).
-                return top.actsNamed(provider.drawerOf(address),
-                    steps ? [] : acts.filter(one => SessionRow.lined(one.key)), null);
+                return steps ? top.actsNamed(drawer, [], null) : SessionRow.linedOnly(
+                    top.actsNamed(drawer, acts, null), acts.map(one => one.key));
             },
             operands: () => {
                 const quest = QuestId.of(provider.sessionAt(address));
@@ -1899,9 +1900,14 @@ Provider {
             // as Go To's does: what its row was served to open as it's pressed,
             // the link the daemon's, so one served none opens nothing (Joel,
             // 2026-12-05: "go from it to the web or a terminal").
-            map: () => act("map", { later: true, run: () => SessionRow.opened(
-                rowsKind?.held?.[`row:agents:${session.address}`]?.row?.acts, "map",
-                command => Niri.spawn(command)) }),
+            map: () => act("map", { later: true, run: () => {
+                const served = rowsKind?.held?.[`row:agents:${session.address}`]?.row?.acts;
+                // The launcher has closed by now, so one that opened
+                // nothing, its row gone or served no link since the step
+                // in, says so in the journal.
+                if (!SessionRow.opened(served, "map", command => Niri.spawn(command)))
+                    console.info(`launcher: ${session.address}'s Map was served nothing to open`);
+            } }),
             // Wake keeps the launcher, its row reading as it will be at once,
             // since the session wakes in its own window without the focus.
             wake: () => act("wake", { stays: true, run: () => provider.wakeNow(current()) }),
@@ -1921,11 +1927,10 @@ Provider {
                 leaves: leaves(session), askedAs: session.address }, costly(session),
                 Words.ending("verb:agent:close")))
         };
-        // Asked for by its own name alone, and not as made[id]?.(): with
-        // that, on niri, every act of a session came back as nothing and
-        // its row's Return read "open" (2026-12-05).
-        const make = Object.prototype.hasOwnProperty.call(made, id) ? made[id] : null;
-        return make === null ? null : make();
+        // Not made[id]?.(): with that, on niri, every act of a session
+        // came back as nothing and its row's Return read "open"
+        // (2026-12-05).
+        return SessionRow.madeBy(made, id);
     }
 
     // When a session started, as a clock says it, with its day when that

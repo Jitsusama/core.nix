@@ -163,6 +163,34 @@ QtObject {
         const passed = JSON.stringify([steps, tells]);
         if (passed !== JSON.stringify([["switch talk", "pause", ""], ["soar", "dive"]]))
             failures.push(`an act the shell can't make is passed over, told once: ${passed}`);
+        // A maker is asked for only by a name of its own: an id none has,
+        // or one every object answers to, makes nothing and throws nothing.
+        const makers = { talk: () => ({ id: "talk" }) };
+        const byName = ["talk", "soar", "constructor", "toString"].map(id => {
+            const thing = SessionRow.madeBy(makers, id);
+            // What an object's own "constructor" makes has no id, and isn't nothing.
+            return thing === null ? "nothing" : String(thing.id);
+        }).join(" ");
+        if (byName !== "talk nothing nothing nothing")
+            failures.push(`an act is made only by a maker of its own name: ${byName}`);
+        // A drawer's line named from all a row's acts leaves Map off with
+        // the mark it was named with, so Return's mark stays on what
+        // Return does; one with no acts named is given back as it is.
+        const keysOf = ids => ids.map(id => `verb:agent:${id}`);
+        const pause = { name: "Pause", key: "\u21b5" };
+        const close = { name: "Close", key: "" };
+        const lines = JSON.stringify([
+            SessionRow.linedOnly({ acts: [pause, close, { name: "Map", key: "" }] },
+                keysOf(["pause", "close", "map"])),
+            SessionRow.linedOnly({ acts: [{ name: "Map", key: "\u21b5" }, close] },
+                keysOf(["map", "close"])),
+            SessionRow.linedOnly({ title: "Reef" }, keysOf(["map"])),
+            SessionRow.linedOnly(null, [])
+        ]);
+        const linesWanted = JSON.stringify([{ acts: [pause, close] }, { acts: [close] },
+            { title: "Reef" }, null]);
+        if (lines !== linesWanted)
+            failures.push(`a drawer's line keeps each act's mark as Map leaves it: ${lines}`);
 
         // A row says how it stands and what it spent today at its right,
         // the spend kept longest, and nothing more: its address and folder
