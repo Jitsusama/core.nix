@@ -49,8 +49,10 @@ const MOST_NAME_BYTES: usize = 64;
 /// Whether `name` could be a machine's: letters, digits, dashes, dots
 /// and underscores, up to [`MOST_NAME_BYTES`] of them. The name is
 /// the one word of the file's the journal says, so nothing else a
-/// file's writer might put there is ever said.
-fn names_a_machine(name: &str) -> bool {
+/// file's writer might put there is ever said. A packer's pass asks
+/// it too, so it writes no file this would turn away.
+#[must_use]
+pub fn names_a_machine(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= MOST_NAME_BYTES
         && name
