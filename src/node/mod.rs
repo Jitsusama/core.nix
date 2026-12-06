@@ -829,7 +829,11 @@ type SeatsAsked = Arc<Mutex<HashMap<(String, String), SeatAsked>>>;
 /// standing, so what becomes of it is settled by the last of them
 /// answered, on what they all found ([`Self::over`]). Dropped with no
 /// answer, as one whose task unwinds is, it counts as one that may
-/// have landed a session, so the seat is left.
+/// have landed a session, so the seat is left, and so is the carry's
+/// mark as asked, which the node's next start speaks of
+/// ([`through::asked_as_stopped`]): where the one dropped gave the
+/// seat, no ask answered after it knows one was given, so none
+/// settles it or takes that mark.
 struct AskingSeat {
     /// The asks out, this one among them.
     seats: SeatsAsked,
@@ -6427,6 +6431,10 @@ impl<S: Store> Shared<S> {
         let (held, keeping_receptors) =
             keep_receptors(receptors.clone(), &hello.realm, &said, &sensing);
         let demand = Arc::new(demand::Demand::of(demand, &hello.realm));
+        if let Some(places) = &sharing {
+            // Before any ask of this run can mark a carry of its own.
+            through::asked_as_stopped(places);
+        }
         let quests = sharing.as_ref().map(|places| places.quests.clone());
         let hyphae = Arc::new(hyphae::Hyphae::at(quests.clone()));
         let shared = Self {
@@ -9678,7 +9686,9 @@ impl<S: Store> Shared<S> {
     /// was has the seat taken back or left as the asks of the carry
     /// found between them ([`through::seat_after`]), and answers
     /// which for the person; none where no ask out with it gave a
-    /// seat, or it answered as done.
+    /// seat, or it answered as done. The last of them answered,
+    /// refused or not, takes the carry's mark as asked away
+    /// ([`through::settled`]), where one answered gave the seat.
     async fn seat_after(
         &self,
         asked: AskingSeat,
@@ -9689,9 +9699,8 @@ impl<S: Store> Shared<S> {
         let carry = (quest.to_owned(), from.to_owned(), to.to_owned());
         tokio::task::spawn_blocking(move || {
             asked.over(gave, landed, |owed| {
-                let (owed, shares) = (owed.filter(|_| refused)?, shares?);
-                let seat = through::seat_after(&shares, (&carry.0, &carry.1), &carry.2, owed);
-                Some(seat)
+                let (owed, shares) = (owed?, shares?);
+                through::settled(&shares, (&carry.0, &carry.1), &carry.2, (owed, refused))
             })
         })
         .await
@@ -29730,6 +29739,159 @@ esac
         );
     }
 
+    // The row #1195 left: what the asks of a carry found is kept in
+    // the node alone, so one stopped as it waited settled nothing,
+    // and nothing on disk said the seat had an ask out.
+    #[tokio::test]
+    async fn a_carry_asked_is_marked_as_out_from_before_its_seat_until_its_last_answer() {
+        const QUEST: &str = "QEST-20261115-HARBOR";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shares, store) = harbour_shared_with_a_room(dir.path(), "osprey");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let mut tern = PlayedTern::sharing(&store, &socket, Some(shares.clone())).await;
+        let failed = |step: &str| -> Reply {
+            Err(format!(
+                "{QUEST} wasn't carried to osprey: its {step} failed: tern said no"
+            ))
+        };
+        let mark = shares.state.join("asking").join("osprey").join(QUEST);
+        let marked = || fs::read_to_string(&mark).ok();
+
+        // By hand: with no mark made as the seat is given, this leg
+        // fails.
+        let ask = tern.asks_carry(2, "osprey").await;
+        assert_eq!(
+            marked().as_deref(),
+            Some("tern\n"),
+            "an ask that gave the carry's seat is marked as out, with the machine asked"
+        );
+        // By hand: with the mark left once the ask is answered, this
+        // leg fails.
+        let answered = tern.answers(ask, failed("start")).await;
+        assert!(
+            shares.seated_for_a_carry("osprey", QUEST) && marked().is_none(),
+            "the last ask out, answered, told the person of the seat it left, so \
+             its mark goes: {answered}"
+        );
+
+        // By hand: with a mark made by an ask that gave no seat, this
+        // leg fails.
+        let ask = tern.asks_carry(3, "osprey").await;
+        assert_eq!(
+            marked(),
+            None,
+            "an ask that found a seat standing marks none"
+        );
+        let _ = tern.answers(ask, failed("find")).await;
+        shares.take_back("osprey", QUEST).expect("taken back");
+
+        // By hand: with the mark taken by the first of two asks
+        // answered, this leg fails.
+        let first = tern.asks_carry(4, "osprey").await;
+        let second = tern.asks_carry(5, "osprey").await;
+        let _ = tern.answers(first, failed("find")).await;
+        assert!(
+            marked().is_some(),
+            "an ask refused while another is out leaves the mark to that one"
+        );
+        let answered = tern.answers(second, failed("find")).await;
+        assert!(
+            !shares.given("osprey", QUEST) && marked().is_none(),
+            "the last of them, landing nowhere, takes the seat back and the mark \
+             with it: {answered}"
+        );
+
+        // By hand: with the mark left by an ask answered as done, this
+        // leg fails.
+        let ask = tern.asks_carry(6, "osprey").await;
+        let answered = tern.carried(ask, &["HARBOR"]).await;
+        assert!(
+            shares.seated_for_a_carry("osprey", QUEST) && marked().is_none(),
+            "a carry answered as done leaves its seat and no mark: {answered}"
+        );
+        tern.stopped().await;
+    }
+
+    // The same row: a node started again knew nothing of the ask it
+    // was stopped waiting on, so the seat that ask gave stood for
+    // good, unsaid, on a room no session may ever have gone to.
+    #[tokio::test]
+    async fn a_node_started_on_a_carry_it_was_asking_says_once_the_seat_it_leaves() {
+        const QUEST: &str = "QEST-20261115-HARBOR";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shares, store) = harbour_shared_with_a_room(dir.path(), "osprey");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let room = facts::Machine {
+            worker: true,
+            held_for: facts::HeldFor::Agents,
+            ..facts::measure("osprey", &facts::Sources::nowhere())
+        };
+        // What an ask leaves where its node stops before tern answers.
+        let asked_and_stopped = || {
+            let gave = through::seat_for_asked(&shares, (QUEST, "tern"), &room);
+            assert_eq!(gave, Ok(true), "the ask gives osprey the carry's seat");
+        };
+        let mark = shares.state.join("asking").join("osprey").join(QUEST);
+        let left = || {
+            let said = crate::lines::said().into_iter();
+            said.filter(|line| line.contains("which this node has no answer to"))
+                .collect::<Vec<_>>()
+        };
+        let by_hand = "`mycelium unshare QEST-20261115-HARBOR --from osprey`";
+
+        // By hand: with a node starting as if it had asked nothing,
+        // this leg fails.
+        asked_and_stopped();
+        let tern = PlayedTern::sharing(&store, &socket, Some(shares.clone())).await;
+        let said = left();
+        assert!(
+            said.len() == 1
+                && said[0].contains(by_hand)
+                && said[0].contains("asked of tern")
+                && shares.seated_for_a_carry("osprey", QUEST),
+            "a session may have started there, so the seat is left, and the log says \
+             how it is taken back by hand: {said:?}"
+        );
+        tern.stopped().await;
+
+        // By hand: with the mark left once it is said, this leg fails.
+        let tern = PlayedTern::sharing(&store, &socket, Some(shares.clone())).await;
+        assert!(
+            left().len() == 1 && !mark.exists(),
+            "it is said once: the mark goes as it is said"
+        );
+        tern.stopped().await;
+
+        // By hand: with whatever seat stands said as the carry's own,
+        // this leg fails.
+        shares.take_back("osprey", QUEST).expect("taken back");
+        asked_and_stopped();
+        shares
+            .give_a_seat("osprey", QUEST)
+            .expect("a person's seat");
+        let tern = PlayedTern::sharing(&store, &socket, Some(shares.clone())).await;
+        assert!(
+            left().len() == 1 && !mark.exists() && shares.given_a_seat("osprey", QUEST),
+            "a seat a person gave since is theirs, so nothing is said of it and the \
+             mark goes: {:?}",
+            left()
+        );
+        tern.stopped().await;
+
+        // By hand: with a mark kept while no seat stands, this leg
+        // fails.
+        shares.take_back("osprey", QUEST).expect("taken back");
+        asked_and_stopped();
+        shares.take_back("osprey", QUEST).expect("taken back");
+        let tern = PlayedTern::sharing(&store, &socket, Some(shares.clone())).await;
+        assert!(
+            left().len() == 1 && !mark.exists(),
+            "a seat taken back since leaves nothing to say, and the mark goes: {:?}",
+            left()
+        );
+        tern.stopped().await;
+    }
+
     /// Skiff's places with HARBOR's quest shared from them, and a store
     /// that knows `room` as a room lent for agents.
     fn harbour_shared_with_a_room(dir: &Path, room: &str) -> (Places, Memory) {
@@ -29887,6 +30049,20 @@ esac
         async fn answers(&mut self, ask: u64, reply: Reply) -> Value {
             says(&mut self.writing, &[link::Frame::Started { ask, reply }]).await;
             self.client.next().await
+        }
+
+        /// Stops skiff's node, its link to tern and its client ending
+        /// with it.
+        async fn stopped(self) {
+            let Self {
+                _node: (stop, node),
+                client,
+                writing,
+                lines,
+            } = self;
+            drop((stop, client, writing, lines));
+            let stopped = node.await.expect("the node runs to its end");
+            assert!(stopped.is_ok(), "the node stops cleanly: {stopped:?}");
         }
 
         /// Has the person ask skiff, as its ask `id`, to carry HARBOR's
