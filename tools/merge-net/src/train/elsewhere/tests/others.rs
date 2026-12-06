@@ -175,8 +175,8 @@ fn a_train_that_yields_to_anothers_run_keeps_its_riders_however_long_that_lasts(
     let (remote, state, [head, _]) = cloned_with_riders("elsewhere-yields-long");
     let main = git_in(&remote, &["rev-parse", "main"]).unwrap();
     let other = format!("{RUNS}{NOW}-0000beef");
-    let (clock, pauses, asked) = (Cell::new(NOW), Cell::new(0), RefCell::new(Vec::new()));
-    let (now, pause) = (|| clock.get(), |_: Duration| pauses.set(pauses.get() + 1));
+    let (clock, pauses, asked) = (Cell::new(NOW), RefCell::new(Vec::new()), RefCell::default());
+    let (now, pause) = (|| clock.get(), |paused| pauses.borrow_mut().push(paused));
     let mut unsaid = Unsaid::by(&now, &pause);
     let refuses = asking_as(&state, &asked, |arguments| arguments[0] == "push", DENIED);
     let (turn, mut splitting) = (turn_of(&[&head]), Splitting::default());
@@ -202,11 +202,63 @@ fn a_train_that_yields_to_anothers_run_keeps_its_riders_however_long_that_lasts(
         );
     }
     assert!(
-        pauses.get() == tries.len() && names_up(&remote).is_empty(),
-        "a train that cut nothing didn't pause once a try, or left a ref up: {} pauses, up \
-         {:?}",
-        pauses.get(),
+        *pauses.borrow() == [UNTAKEN_PAUSE; 4] && names_up(&remote).is_empty(),
+        "a train that cut nothing didn't pause once a try, each the pause of a train whose \
+         ref can't go up, or left a ref up: {:?}, up {:?}",
+        pauses.borrow(),
         names_up(&remote)
+    );
+    for folder in [&remote, &state] {
+        fs::remove_dir_all(folder).unwrap();
+    }
+}
+
+// Of several runs said, a train that yields names the youngest, as
+// it lets go last: the wait it says ends no later than that one's
+// age does. Before its push that is the youngest of every run
+// another train says. After it, the youngest of those whose names
+// are the lesser, which are the ones it yields to.
+#[test]
+fn of_several_runs_said_a_train_that_yields_names_the_youngest() {
+    let (remote, state, main) = cloned("elsewhere-several");
+    let asked = RefCell::new(Vec::new());
+    let git = asking(&state, &asked, |_| false);
+    let named = |began: u64| format!("{RUNS}{began}-0000beef");
+    let early = [NOW - 600, NOW - 120, NOW - 900].map(named);
+    for name in &early {
+        git_in(&remote, &["update-ref", name, &main]).unwrap();
+    }
+    let before = say(&state, &git, &main, NOW);
+    assert!(
+        matches!(&before, Ok(Said::Yields(why))
+            if why.contains(&early[1]) && why.contains("put up 2 minutes ago")),
+        "of three runs said before its push, a train didn't name the youngest: {before:?}"
+    );
+    for name in &early {
+        git_in(&remote, &["update-ref", "-d", name]).unwrap();
+    }
+    // These land after this train's first reading, as its own push
+    // is asked: two names the lesser, and one the greater.
+    let (late, landed) = ([NOW - 2, NOW - 1, NOW + 1].map(named), Cell::new(false));
+    let at_once = asking(&state, &asked, |arguments| {
+        if arguments[0] == "push" && !landed.replace(true) {
+            for name in &late {
+                git_in(&remote, &["update-ref", name, &main]).unwrap();
+            }
+        }
+        false
+    });
+    let after = say(&state, &at_once, &main, NOW);
+    assert!(
+        matches!(&after, Ok(Said::Yields(why))
+            if why.contains(&late[1]) && why.contains("put up 0 minutes ago")),
+        "of the runs said as it put up its own, a train didn't name the youngest of the \
+         lesser names: {after:?}"
+    );
+    assert_eq!(
+        names_up(&remote),
+        late,
+        "a train that yielded left its ref up, or took another's away"
     );
     for folder in [&remote, &state] {
         fs::remove_dir_all(folder).unwrap();
