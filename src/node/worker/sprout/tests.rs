@@ -435,7 +435,7 @@ async fn a_hold_sprouted_below_one_gone_ends_with_its_own_sprouts() {
     node.await.expect("the node's task").expect("the node ends");
 }
 
-mod beside;
+pub(in crate::node::worker) mod beside;
 mod ended;
 mod kept;
 mod named;

@@ -32,6 +32,10 @@ module of its `tests` that shares its helpers:
   no session of it is ever present there, the node that asked it says
   so once on its own log, a sprout's patience on, naming the machine,
   the hold and the quest, and ends nothing.
+- `seated.rs`: a run a room's seat asks to its end on the room beside
+  it, over a link whose two ends are both real. It is asked of the
+  seat's own node's worker socket, carried by the end of the link the
+  other room dialled, let by that room's own end, and said back whole.
 - `nowhere.rs`: a line that reached nobody. Its sender is told a minute
   after the node kept it, and which it is; one that reached a session
   here or a far end, a group's and the node's own are never told; a

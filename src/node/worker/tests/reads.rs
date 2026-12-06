@@ -86,7 +86,7 @@ pub(super) fn room_below(dir: &Path, said: Option<&str>, program: Option<u32>) -
 
 /// A client of `room`'s worker socket, served as the node serves each:
 /// the kernel names this process at its other end.
-pub(super) fn client_of(room: &Shared<Memory>) -> Client {
+pub(in crate::node) fn client_of(room: &Shared<Memory>) -> Client {
     client_with(room, &super::super::Holdings::default())
 }
 
