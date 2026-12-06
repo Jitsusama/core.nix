@@ -11,7 +11,10 @@
   chosen one's own lines and opens the one chosen in the window's place, names the leader's
   verbs in a float once the leader has waited, goes on by the leader's n to the next cell that
   needs Joel and back by its b to the cell shown before with the keys kept, types no key still
-  held from asking into the cell it opens, gives its line way in one order as the window
-  narrows with the mode never drawn over, and refuses a name no cell or several answer to, a
-  node that isn't answering or says nothing, and a line with no terminal
+  held from asking into the cell it opens, titles its terminal by the theme's mark for the
+  portal and then the cell and puts the terminal's own title back however it ends, works
+  every key its key file lists where the file says it does, as the act or verb the file
+  names, and no other key a mode could take, gives its line way in one order as the window
+  narrows with the mode never drawn over, and refuses a name no cell or several answer to,
+  a node that isn't answering or says nothing, and a line with no terminal
 ''

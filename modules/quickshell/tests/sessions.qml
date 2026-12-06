@@ -1086,9 +1086,11 @@ ShellRoot {
         const opened = command => kitties.some(one => one.startsWith(command[0])
             && one.endsWith(command[1]));
         // A start its record says that isn't the fence, or isn't a word,
-        // is never passed on.
+        // is never passed on; a fence that isn't a word starts it under
+        // the strict fence, so it never comes back unfenced.
         expect("reopened in its own window and folder, started with nothing it can't be",
-            opened([`${kitty} /tmp zsh -lic `, " pi --session s-before"]), kitties.join("\n"));
+            opened([`${kitty} /tmp env PI_SANDBOX=strict zsh -lic `, " pi --session s-before"]),
+            kitties.join("\n"));
         // Started again with its fence, so it never comes back unfenced.
         expect("one pi never saved started under its own id, its quest loaded, fenced", opened([
             `${kitty} /tmp env QUEST_WORKFLOW_AUTOLOAD_ID=QEST-FRESH PI_SANDBOX=fence `

@@ -49,6 +49,7 @@ Provider {
         terminal: "terminal kitty",
         neovim: "neovim vim nvim editor",
         pi: "pi agent",
+        portal: "portal mycelium cell window",
         "google-mail": "gmail email",
         "google-calendar": "google calendar",
         "google-meet": "google meet call",
@@ -248,7 +249,7 @@ Provider {
     // kind of window again rebuilds none of them.
     function opened() {
         const under = provider.launcher?.cameFrom() ?? null;
-        const now = KeyLayers.over(under?.app_id ?? "", under?.title ?? "");
+        const now = KeyLayers.over(under?.app_id ?? "", under?.title ?? "", Theme.glyph.portal);
         if (now.length !== leads.length || now.some((name, at) => name !== leads[at]))
             leads = now;
     }
@@ -257,7 +258,8 @@ Provider {
     // whose keys work there, so Shortcuts kept shut is drawn again only over
     // a window with the same keys (Launcher.qml's keptUnder).
     function keptOver(window) {
-        return KeyLayers.over(window?.app_id ?? "", window?.title ?? "").join(" ");
+        return KeyLayers.over(window?.app_id ?? "", window?.title ?? "", Theme.glyph.portal)
+            .join(" ");
     }
 
     // The layers in the order the window opened over puts them, the first

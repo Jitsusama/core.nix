@@ -90,11 +90,13 @@
     "PiSource.js"
     "Places.js"
     "Reopening.js"
+    "SessionLines.js"
     "SessionWindows.js"
     "Viewers.js"
     "Waiting.js"
     "launcher/Order.js"
   ];
+  "SessionLines.js" = [ "Viewers.js" ];
   "SessionTalks.js" = [
     "TalkLine.js"
     "Told.js"

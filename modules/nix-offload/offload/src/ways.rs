@@ -61,10 +61,11 @@ pub fn file_for(moved: &Path, pid: u32) -> Option<PathBuf> {
 /// waiting and without taking a terminal as root's own: a link would
 /// have root lock whatever it points at, a pipe would hold an open for
 /// good, and a terminal could signal lines. Only a plain file is opened
-/// or counts. Anything that can read a way may lock it, a fenced run's
-/// read-only view included, so a way locked by another than its relay
-/// stands too; root's lines still name its builder only while the cloud
-/// vouches for it (`lines.rs`).
+/// or counts. Anything that can read a way may lock it as its own, a
+/// fenced run's read-only view included, so a way so locked by another
+/// than its relay stands too, while one another only looks at, as an
+/// ask beside this one does, doesn't; root's lines still name its
+/// builder only while the cloud vouches for it (`lines.rs`).
 fn standing_ways(dir: &Path) -> Vec<(OsString, fs::File)> {
     use std::os::unix::fs::OpenOptionsExt;
     let path = dir.join(FOLDER);
@@ -104,7 +105,10 @@ fn standing_in(folder: &fs::File, name: &OsStr) -> Option<fs::File> {
 /// asking at once don't read each other as the relay, and one found
 /// unheld is unlocked rather than left to the close, so a run forked
 /// meanwhile, which holds a copy of the open file until it execs, doesn't
-/// leave a way its relay left standing to the next to ask.
+/// keep the look on it. Another ask, which only looks too, was never
+/// held up by that; what it spares is one taking the file as its own,
+/// as a relay noting its way under that name does ([`note`]), whose
+/// lock would wait until the copy was gone.
 fn stands(file: &fs::File) -> bool {
     file.metadata().is_ok_and(|held| held.is_file()) && crate::there::taken_elsewhere(file)
 }
@@ -378,10 +382,10 @@ mod tests {
         let _ = fs::remove_dir_all(root);
     }
 
-    // Round 000098: two runs reading their ways at once each ask of the
-    // same file, and an ask that took the lock as a relay does read as
-    // the relay to the other. An ask only looks, so one beside it reads
-    // the way as left.
+    // Two runs reading their ways at once each ask of the same file,
+    // and an ask that took the lock as a relay does read as the relay
+    // to the other. An ask only looks, so one beside it reads the way
+    // as left.
     #[test]
     fn a_way_another_only_asks_of_does_not_stand() {
         let root = scratch("asked-beside");
