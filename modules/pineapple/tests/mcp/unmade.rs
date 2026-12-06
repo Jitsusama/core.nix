@@ -4,7 +4,7 @@
 //! same opening words, and both as not reached while a session opens,
 //! so only the cases of the telling itself hold which it was.
 
-use std::io::{BufRead, BufReader, ErrorKind, Read};
+use std::io::{self, BufRead, BufReader, ErrorKind, Read};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::time::Duration;
 use std::{fs, thread};
@@ -53,8 +53,10 @@ impl Unanswered {
         // connection in 54 runs of 150 of this binary; given only once
         // it refuses one, in none of 300.
         let began = test_pace::Timed::start();
-        while !matches!(TcpStream::connect(at), Err(why) if why.kind() == ErrorKind::ConnectionRefused)
-        {
+        let refused = |tried: io::Result<TcpStream>| {
+            tried.err().map(|why| why.kind()) == Some(ErrorKind::ConnectionRefused)
+        };
+        while !refused(TcpStream::connect(at)) {
             assert!(
                 began.within(LET_GO_WITHIN),
                 "a listener let go stops taking connections once every program started \
