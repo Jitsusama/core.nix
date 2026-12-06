@@ -5,7 +5,12 @@
 //! the checks and hears the signals, and writes what it found to
 //! `mission/verdicts.json`, which it alone writes: the harness settles a
 //! to-do found done and marks one found ready, and For You, through the
-//! mycelium node, says each as it stands.
+//! mycelium node, says each as it stands. That file sits in a folder
+//! anything running as the account may write, a command inside the
+//! harness's sandbox too, and a file replaced whole can't be closed to
+//! one. So it keeps its verdicts in a folder of its own as well (OWN),
+//! which a sandbox can be given read-only, writes there first, and
+//! reads what was done from there as it starts.
 //!
 //! It holds what it found for the shell too, over a socket in the shell's
 //! daemon interface (daemon-serve, Joel's word answered by acts.rs),
@@ -15,10 +20,12 @@
 //! shell watching three folders; and each look done with as For You's
 //! History lists it, a row ready to draw (history.rs).
 //!
-//! Usage: `to-do WAITING VERDICTS SIGNINS CORE [--root DIR] [--follower
-//! UNIT] [--git GIT] [--journalctl JOURNALCTL] [--systemctl SYSTEMCTL]
-//! [--socket SOCKET [--looks LOOKS] [--settled SETTLED] [--words
-//! WORDS]]`. SOCKET is where it answers, none served without it; LOOKS
+//! Usage: `to-do WAITING VERDICTS SIGNINS CORE [--own OWN] [--root DIR]
+//! [--follower UNIT] [--git GIT] [--journalctl JOURNALCTL] [--systemctl
+//! SYSTEMCTL] [--socket SOCKET [--looks LOOKS] [--settled SETTLED]
+//! [--words WORDS]]`. OWN is a folder it alone writes, its verdicts kept
+//! there as `verdicts.json` beside VERDICTS, none kept without it.
+//! SOCKET is where it answers, none served without it; LOOKS
 //! the harness's folder of looks, each of which it writes as Joel opens
 //! or clears it; SETTLED the file of Joel's word, which it writes as he
 //! says it; WORDS the launcher's words.json, each to-do
@@ -114,6 +121,8 @@ enum Woken {
 struct Paths {
     waiting: PathBuf,
     verdicts: PathBuf,
+    /// The folder it alone writes, where its verdicts are kept first.
+    own: Option<PathBuf>,
     signins: PathBuf,
     root: PathBuf,
     /// The harness's looks and the shell's settled.json, for the shell.
@@ -460,7 +469,7 @@ impl Daemon {
         });
         let text = verdicts::file(&found);
         if self.written.as_deref() != Some(text.as_str()) {
-            match verdicts::write_whole(&self.paths.verdicts, &text) {
+            match verdicts::write_both(self.paths.own.as_deref(), &self.paths.verdicts, &text) {
                 Ok(()) => self.written = Some(text),
                 Err(error) => eprintln!("<3>the verdicts couldn't be written: {error}"),
             }
@@ -673,9 +682,7 @@ fn run(
         follow_journal(tools.journalctl, unit, tell.clone());
     }
     // What was found done before a restart stays done.
-    let found = fs::read_to_string(&paths.verdicts)
-        .map(|text| verdicts::done_in(&text))
-        .unwrap_or_default();
+    let found = verdicts::done_before(paths.own.as_deref(), &paths.verdicts);
     let mut daemon = Daemon {
         paths,
         core: sources::Core {
@@ -797,6 +804,10 @@ fn help() -> Help {
             "and the rest, as its unit runs it",
         )
         .option(
+            "--own OWN",
+            "a folder it alone writes, its verdicts kept there too",
+        )
+        .option(
             "--root DIR",
             "where the machine's files are read, / by default",
         )
@@ -837,6 +848,7 @@ fn serve(args: &[String]) -> Result<(), Failure> {
     let mut positional = Vec::new();
     let mut root = PathBuf::from("/");
     let mut socket = None;
+    let mut own = None;
     let mut looks = None;
     let mut settled = None;
     let mut words = None;
@@ -861,6 +873,7 @@ fn serve(args: &[String]) -> Result<(), Failure> {
                 follower = rest.next().filter(|u| *u != "none").cloned();
             }
             "--socket" => socket = rest.next().map(PathBuf::from),
+            "--own" => own = rest.next().map(PathBuf::from),
             "--looks" => looks = rest.next().map(PathBuf::from),
             "--settled" => settled = rest.next().map(PathBuf::from),
             "--words" => words = rest.next().map(PathBuf::from),
@@ -877,6 +890,7 @@ fn serve(args: &[String]) -> Result<(), Failure> {
     let paths = Paths {
         waiting: waiting.clone(),
         verdicts: verdicts.clone(),
+        own,
         signins: signins.clone(),
         root,
         // What only the shell is told of is read only where it's served.

@@ -157,8 +157,38 @@ pub fn file(verdicts: &BTreeMap<String, Verdict>) -> String {
     json!({ "v": 1, "items": items }).to_string()
 }
 
+/// The name the verdicts go by in the folder the daemon alone writes.
+const KEPT: &str = "verdicts.json";
+
+/// What was found done before this start: as the daemon's own folder
+/// says, where it has kept its verdicts there, and else as the file
+/// beside the to-dos says, which the daemon before this one wrote and
+/// anything running as the account may have written since.
+pub fn done_before(own: Option<&Path>, beside: &Path) -> BTreeMap<String, Verdict> {
+    // Never kept there yet, as at the first start that names the folder:
+    // the file beside the to-dos says what was done.
+    let kept = own.and_then(|own| fs::read_to_string(own.join(KEPT)).ok());
+    // Never written yet, as before the first to-do was judged: none done.
+    let text = kept.or_else(|| fs::read_to_string(beside).ok());
+    text.map(|text| done_in(&text)).unwrap_or_default()
+}
+
+/// Writes `text` in `own`, the folder the daemon alone writes, where
+/// one is named, and then to `beside`, the file its readers knew first.
+///
+/// # Errors
+///
+/// When either couldn't be written; the file beside the to-dos is left
+/// as it was where the daemon's own couldn't be.
+pub fn write_both(own: Option<&Path>, beside: &Path, text: &str) -> io::Result<()> {
+    if let Some(own) = own {
+        write_whole(&own.join(KEPT), text)?;
+    }
+    write_whole(beside, text)
+}
+
 /// Writes `text` to `path` through a rename, so no reader sees half.
-pub fn write_whole(path: &Path, text: &str) -> io::Result<()> {
+fn write_whole(path: &Path, text: &str) -> io::Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
