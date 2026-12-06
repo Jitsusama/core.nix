@@ -12922,6 +12922,106 @@ mod tests {
         );
     }
 
+    // On 6 December a disk guard on one machine took away its copies
+    // of three shared scratch folders. Its node said each file deleted,
+    // and the machine the files were written on deleted 2,560 of them
+    // at that word, with no line of it in its log.
+    #[test]
+    fn a_deletion_taken_at_another_machines_word_is_said_in_the_log() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        for name in ["map.md", "chart.md", "notes.md"] {
+            skiff.write(&format!("attachments/{name}"), "kept\n");
+        }
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        assert!(
+            kestrel.read("attachments/chart.md").is_some(),
+            "the attachments crossed"
+        );
+        let taken = |since: usize| {
+            let said = crate::lines::said();
+            let of_it = |line: &&String| line.contains("at the word of");
+            said[since..]
+                .iter()
+                .filter(of_it)
+                .cloned()
+                .collect::<Vec<_>>()
+        };
+        let before = crate::lines::said().len();
+        assert!(
+            taken(0).is_empty(),
+            "nothing was deleted yet: {:?}",
+            taken(0)
+        );
+
+        for name in ["map.md", "chart.md"] {
+            let file = skiff.places.quests.join(QUEST).join("attachments");
+            fs::remove_file(file.join(name)).expect("removed");
+        }
+        talk(&mut near, &mut far);
+        assert_eq!(
+            (
+                kestrel.read("attachments/map.md"),
+                kestrel.read("attachments/chart.md"),
+                kestrel.read("attachments/notes.md").is_some(),
+            ),
+            (None, None, true),
+            "what skiff holds deleted is deleted on kestrel, and nothing else"
+        );
+        let lines = taken(before);
+        let expected = format!(
+            "deleted 2 files of {QUEST} here at the word of skiff, which holds each deleted"
+        );
+        // By hand: with a line said for each file, this leg fails.
+        assert_eq!(
+            lines,
+            [expected],
+            "the log says the quest, the machine whose word it was and how many, in \
+             one line a pass, so files lost to another machine's word can be traced"
+        );
+        // By hand: with a deletion both ends hold already counted,
+        // this leg fails.
+        let before = crate::lines::said().len();
+        talk(&mut near, &mut far);
+        assert!(
+            taken(before).is_empty(),
+            "a deletion both ends hold already takes nothing away, so it is said no \
+             more: {:?}",
+            taken(before)
+        );
+        assert!(
+            taken(0).iter().all(|line| !line.contains("kestrel")),
+            "and skiff, whose own files they were, says no such line"
+        );
+        // By hand: with only what a Holds names said, this leg fails.
+        let key = "record/attachments/notes.md";
+        let ledger = kestrel.places.ledgers().read(QUEST).expect("its ledger");
+        let ours = ledger.files.get(key).expect("held on kestrel").state();
+        let gone = State {
+            hash: None,
+            version: ours.version.changed_on("skiff"),
+        };
+        let before = crate::lines::said().len();
+        far.hear(Say::File {
+            quest: QUEST.to_owned(),
+            file: key.to_owned(),
+            state: gone,
+            body: None,
+            mode: None,
+        })
+        .expect("kestrel hears");
+        let expected = format!(
+            "deleted 1 file of {QUEST} here at the word of skiff, which holds each deleted"
+        );
+        assert_eq!(
+            (kestrel.read("attachments/notes.md"), taken(before)),
+            (None, vec![expected]),
+            "a file sent as deleted is deleted at that word too, and said the same way"
+        );
+    }
+
     #[test]
     fn only_the_scratch_folders_named_cross_and_the_far_ends_own_moves_aside() {
         let skiff = Machine::new("skiff");
