@@ -1306,6 +1306,79 @@ mod tests {
     }
 
     #[test]
+    fn reviews_may_name_a_change_as_a_review_asked_and_nothing_more() {
+        let state = tempfile::tempdir().expect("a folder");
+        let now = at(NOW);
+        write(
+            state.path(),
+            Source::Reviews,
+            "work",
+            &[asked("jsama/tern", 12)],
+            now,
+        )
+        .expect("kept");
+        let kept = Some(vec![item("jsama/tern", 12)]);
+        assert_eq!(read(state.path(), Source::Reviews, "work", now), kept);
+        // Anything but a change a host could name, as a review asked.
+        for named in [
+            summed(EVENT),
+            (
+                Named::Change("jsama/tern".to_owned(), 12),
+                Reason::SummaryWritten,
+            ),
+            asked("jsama/tern", 0),
+            asked("tern", 12),
+            asked("jsama/..", 12),
+            asked("https://elsewhere.example/tern", 12),
+        ] {
+            let refused = write(
+                state.path(),
+                Source::Reviews,
+                "work",
+                std::slice::from_ref(&named),
+                now,
+            )
+            .expect_err("refused")
+            .to_string();
+            assert!(
+                refused.starts_with("the reviews receptor may not name "),
+                "{named:?}: {refused}"
+            );
+        }
+        // Who wrote a change is GitHub's alone to say, as written.
+        let (named, reason) = asked("jsama/tern", 12);
+        let authored = write_by(
+            state.path(),
+            Source::Reviews,
+            "work",
+            &[(named, reason, Some("osprey-dev".to_owned()))],
+            now,
+        )
+        .expect_err("an author said by the reviews receptor");
+        assert!(is_missaid(&authored), "{authored}");
+        assert!(
+            authored.to_string().contains("never the reviews receptor"),
+            "{authored}"
+        );
+        assert_eq!(
+            read(state.path(), Source::Reviews, "work", now),
+            kept,
+            "what was refused left the file as it stood"
+        );
+        // And as read: a file of its holding an author is unsound.
+        let file = state.path().join("reviews.items.json");
+        let mut written: Value =
+            serde_json::from_slice(&fs::read(&file).expect("written")).expect("JSON");
+        written["items"][0]["by"] = "osprey-dev".into();
+        fs::write(&file, written.to_string()).expect("planted");
+        assert_eq!(
+            read(state.path(), Source::Reviews, "work", now),
+            None,
+            "a reviews file holding an author was read"
+        );
+    }
+
+    #[test]
     fn an_item_no_quest_claims_feeds_nobody() {
         let mut feeder = Feeder::default();
         let fed = feeder.feed(
