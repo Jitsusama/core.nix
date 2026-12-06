@@ -802,7 +802,8 @@ const OF_MERGES: [(&str, &str); 3] = [
 ];
 
 /// How the ask about an owner's lines of a measure of the merges closes.
-const MERGED_CLOSE: &str = "its figure is back in or it names none of yours";
+// REDMUT: a merges ask says it waits for the figure alone
+const MERGED_CLOSE: &str = "its figure is back in";
 
 /// What the lines of `m` are where its key says it is one of
 /// code-health's measures of the merges, which are all clean ones, and
