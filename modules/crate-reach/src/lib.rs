@@ -31,32 +31,39 @@ pub struct Crates {
 /// has, and each path it names.
 const ASKED: [&str; 4] = ["-e", r"^\[package\]", "-e", r#"path *= *""#];
 
-/// What git's search of every manifest at `commit` of the git tree
-/// `top` gave, or why git couldn't be run.
-fn searched(top: &Path, commit: &str) -> std::io::Result<Output> {
+/// What git's search of every manifest at `commit` gave, of the git
+/// tree the folder `within` is in, or why git couldn't be run. The
+/// whole tree is searched and each manifest named from its top,
+/// wherever in it `within` is: a search from that folder down names
+/// each manifest from there, so the crate there loses its name and
+/// every other goes unseen. Each manifest is read as text whatever
+/// bytes it holds, as git says of one it takes for binary only that
+/// it matched.
+fn searched(within: &Path, commit: &str) -> std::io::Result<Output> {
     Command::new("git")
         .arg("-C")
-        .arg(top)
-        .args(["grep", "-n"])
+        .arg(within)
+        .args(["grep", "-n", "--full-name", "--text"])
         .args(ASKED)
-        .args([commit, "--", "*Cargo.toml"])
+        .args([commit, "--", ":(top)*Cargo.toml"])
         .stdin(Stdio::null())
         .output()
 }
 
 impl Crates {
-    /// The crates at `commit` of the git tree `top`, or none when git
-    /// can't say.
+    /// The crates at `commit` of the git tree the folder `within` is
+    /// in, or none when git can't say.
     #[must_use]
-    pub fn at(top: &Path, commit: &str) -> Self {
-        searched(top, commit)
+    pub fn at(within: &Path, commit: &str) -> Self {
+        searched(within, commit)
             .map(|grep| Self::of(&String::from_utf8_lossy(&grep.stdout)))
             .unwrap_or_default()
     }
 
-    /// The crates at `commit` of the git tree `top`, for a reader that
-    /// must not take a tree git couldn't read for one with no crates:
-    /// the train keeps a merge on main by what these say stands apart.
+    /// The crates at `commit` of the git tree the folder `within` is
+    /// in, for a reader that must not take a tree git couldn't read
+    /// for one with no crates: the train keeps a merge on main by
+    /// what these say stands apart.
     ///
     /// # Errors
     ///
@@ -65,13 +72,25 @@ impl Crates {
     /// and no word of complaint. A manifest git couldn't read ends
     /// the search 1 too, as no match does, and only its complaint
     /// tells the two apart.
-    pub fn read(top: &Path, commit: &str) -> Result<Self, String> {
-        let grep = searched(top, commit).map_err(|error| {
+    pub fn read(within: &Path, commit: &str) -> Result<Self, String> {
+        let grep = searched(within, commit).map_err(|error| {
             format!("git couldn't be run to read the crates at {commit}: {error}")
         })?;
-        let complaint = String::from_utf8_lossy(&grep.stderr);
-        if matches!(grep.status.code(), Some(0 | 1)) && complaint.trim().is_empty() {
-            Ok(Self::of(&String::from_utf8_lossy(&grep.stdout)))
+        Self::answered(commit, grep.status.code(), &grep.stdout, &grep.stderr)
+    }
+
+    /// The crates a search at `commit` gave, where it `ended` as one
+    /// that read every manifest does and left no `complaint`: what
+    /// it `said`, read as `of` reads it.
+    fn answered(
+        commit: &str,
+        ended: Option<i32>,
+        said: &[u8],
+        complaint: &[u8],
+    ) -> Result<Self, String> {
+        let complaint = String::from_utf8_lossy(complaint);
+        if matches!(ended, Some(0 | 1)) && complaint.trim().is_empty() {
+            Ok(Self::of(&String::from_utf8_lossy(said)))
         } else {
             Err(format!(
                 "git couldn't read the crates at {commit}: {}",
@@ -200,7 +219,153 @@ fn joined(folder: &str, path: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+    use std::path::PathBuf;
+
     use super::*;
+
+    /// A git tree of its own under the temp folder, `files` and what
+    /// each holds in its one commit: its top.
+    fn tree(name: &str, files: &[(&str, &[u8])]) -> PathBuf {
+        let folder = format!("crate-reach-{name}-{}", std::process::id());
+        let top = std::env::temp_dir().join(folder);
+        let _ = fs::remove_dir_all(&top);
+        for (file, holds) in files {
+            let path = top.join(file);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, holds).unwrap();
+        }
+        let steps: [&[&str]; 3] = [
+            &["init", "--quiet"],
+            &["add", "--all"],
+            &["commit", "--quiet", "--message", "one"],
+        ];
+        for words in steps {
+            let ran = Command::new("git")
+                .arg("-C")
+                .arg(&top)
+                .args(["-c", "user.name=crate-reach", "-c", "commit.gpgsign=false"])
+                .args(["-c", "user.email=crate-reach@example.invalid"])
+                .args(["-c", "init.defaultBranch=main"])
+                .args(words)
+                .env("GIT_CONFIG_GLOBAL", "/dev/null")
+                .env("GIT_CONFIG_SYSTEM", "/dev/null")
+                .output()
+                .unwrap();
+            assert!(
+                ran.status.success(),
+                "git {words:?} failed in the case's own tree: {}",
+                String::from_utf8_lossy(&ran.stderr)
+            );
+        }
+        top
+    }
+
+    /// Crates and what each reads, as `Crates` keeps them.
+    fn reading(crates: &[(&str, &[&str])]) -> BTreeMap<String, BTreeSet<String>> {
+        let owned = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
+        crates
+            .iter()
+            .map(|(folder, reads)| ((*folder).to_owned(), owned(reads)))
+            .collect()
+    }
+
+    const A: &[u8] = b"[package]\nname = \"a\"\n";
+    const B: &[u8] = b"[package]\nname = \"b\"\n[dependencies]\na = { path = \"../a\" }\n";
+
+    // `ready` judges from whatever folder it was asked in. A search
+    // from there down names each manifest from that folder: the
+    // crate there loses its name, every crate beside it goes unseen,
+    // and the answer is a tree with no crates, with no complaint. A
+    // change that shares a crate with a rider then merged beside the
+    // run, where the landing, which judges from the top, would have
+    // refused it.
+    #[test]
+    fn a_tree_asked_from_a_folder_below_its_top_gives_every_crate() {
+        let files: [(&str, &[u8]); 3] = [
+            ("a/Cargo.toml", A),
+            ("b/Cargo.toml", B),
+            ("b/src/lib.rs", b""),
+        ];
+        let top = tree("below", &files);
+        let wanted = reading(&[("a", &[]), ("b", &["a"])]);
+        for below in ["", "b", "b/src"] {
+            let from = top.join(below);
+            let read = Crates::read(&from, "HEAD").map(|crates| crates.reads);
+            let at = Crates::at(&from, "HEAD").reads;
+            assert!(
+                read.as_ref() == Ok(&wanted) && at == wanted,
+                "asked from {below:?} below the top, the tree's crates weren't each read \
+                 by its folder from the top: read {read:?}, at {at:?}"
+            );
+        }
+        fs::remove_dir_all(top).unwrap();
+    }
+
+    // Git says of a file it takes for binary only that it matched,
+    // so a manifest holding a byte git reads so was no crate, and
+    // what reads it read nothing: the two stood apart.
+    #[test]
+    fn a_manifest_git_takes_for_binary_is_still_a_crate() {
+        let odd = b"# \0 a byte git takes for binary\n[package]\nname = \"a\"\n";
+        let files: [(&str, &[u8]); 2] = [("a/Cargo.toml", odd), ("b/Cargo.toml", B)];
+        let top = tree("binary", &files);
+        let read = Crates::read(&top, "HEAD").map(|crates| crates.reads);
+        assert_eq!(
+            read,
+            Ok(reading(&[("a", &[]), ("b", &["a"])])),
+            "a manifest git takes for binary wasn't read as a crate"
+        );
+        fs::remove_dir_all(top).unwrap();
+    }
+
+    /// How a search ended, what it said, what it complained of, and
+    /// whether that is a reading.
+    type Search<'a> = (Option<i32>, &'a [u8], &'a [u8], bool);
+
+    // A reader that must not take an unread tree for one with no
+    // crates is told so by either sign: a word of complaint, however
+    // the search ended, and an ending no search that read every
+    // manifest has, however quiet.
+    #[test]
+    fn a_search_that_complained_or_ended_strangely_is_no_reading() {
+        let said = b"c:a/Cargo.toml:1:[package]\n";
+        let rows: [Search; 7] = [
+            (Some(0), said, b"", true),
+            (Some(1), b"", b"\n", true),
+            (
+                Some(0),
+                said,
+                b"warning: a manifest couldn't be read\n",
+                false,
+            ),
+            (Some(1), b"", b"fatal: bad object\n", false),
+            (Some(2), said, b"", false),
+            (Some(128), b"", b"", false),
+            (None, said, b"", false),
+        ];
+        for (ended, said, complaint, reads) in rows {
+            let answered = Crates::answered("abc", ended, said, complaint);
+            assert!(
+                answered.is_ok() == reads,
+                "a search that ended {ended:?} and complained {:?} was {}: {answered:?}",
+                String::from_utf8_lossy(complaint),
+                if reads { "refused" } else { "taken as read" }
+            );
+        }
+        let top = tree("unread", &[("a/Cargo.toml", A)]);
+        let read = Crates::read(&top, "no-such-commit");
+        assert!(
+            matches!(&read, Err(why) if why.contains("no-such-commit")),
+            "a commit git can't read was taken for a tree with no crates, or the refusal \
+             didn't name it: {read:?}"
+        );
+        assert!(
+            Crates::at(&top, "no-such-commit").reads.is_empty(),
+            "`at` gave crates for a commit git can't read"
+        );
+        fs::remove_dir_all(top).unwrap();
+    }
 
     /// Manifests as `git grep` says them at a commit: slack reads
     /// daemon-serve, secret-asks reads it too, and sun reads nothing.
