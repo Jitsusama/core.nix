@@ -144,7 +144,7 @@ fn a_held_change_that_cant_board_is_told_why_and_what_ends_its_wait() {
         let ended = format!("{boarded:?}");
         let said = held(&state, &git, || boarded).unwrap_or_default();
         let lets_go = "The ref lets go by itself: that name says so for at most 178 more minutes";
-        let taken = format!("no such checkout is left, `git push origin :{other}` takes it away");
+        let taken = format!("folder is gone, `git push origin :{other}` takes it away");
         assert!(
             said.starts_with(&format!("{other} on the remote, put up 2 minutes ago"))
                 && said.contains(lets_go)

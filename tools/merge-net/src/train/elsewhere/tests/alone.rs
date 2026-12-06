@@ -64,8 +64,9 @@ fn a_run_said_in_another_checkout_holds_a_lone_merge_to_the_age_its_name_gives()
             left,
             "a train still running puts up a younger one",
             "Only whoever knows that train was killed, or lost its state folder",
-            "a merge-net ready asked in that train's checkout takes it back",
-            "where its unit reads stopped",
+            "a merge-net ready asked in that train's checkout, its state folder still there",
+            "takes it back where its unit no longer goes",
+            "where its unit reads stopped and that checkout or its state folder is gone",
             &format!("`git push origin :{other}` takes it away"),
         ];
         // Each is said after the one before it, the push last.

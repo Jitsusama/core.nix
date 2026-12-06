@@ -73,7 +73,7 @@ fn a_train_cuts_nothing_while_another_checkouts_train_says_it_runs() {
         // said behind what tells that it is.
         let lets_go = format!("for at most {} more minutes", [178, 181, 1, 185][row]);
         let taken = format!("`git push origin :{other}` takes it away");
-        let known = why.find("a merge-net ready asked in that train's checkout takes it back");
+        let known = why.find("checkout, its state folder still there, takes it back");
         assert!(
             why.contains(&lets_go) && known.is_some() && known < why.find(&taken),
             "a train held for another's run didn't say when that ref lets go at the \
