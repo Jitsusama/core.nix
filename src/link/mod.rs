@@ -613,7 +613,8 @@ pub enum Ending {
 ///
 /// The end whose hello says its way in releases the other's machine,
 /// while the other's says no such thing, is taken for the one that made
-/// it, as [`Homed`] takes it: that end names with what it shares the
+/// it, as [`Homed`] takes it unless the record names another
+/// ([`weighed`]): that end names with what it shares the
 /// other machines it gave each quest, and the machine made keeps them
 /// ([`Exchange::made`]). Where neither says so, or both do, neither
 /// made the other, and that word is said by neither and kept by none.
@@ -754,7 +755,9 @@ enum Earlier {
 /// as much with, one that declares no worker, or nothing. Every dial
 /// through a provider's program says that word, whichever node made
 /// the machine, so a node given such a way in to a machine another
-/// made is taken for its maker at both ends. A machine the node made
+/// made is taken for its maker at both ends, unless that machine's
+/// record of which made it names another: there the word reads as
+/// unsaid before it comes here ([`weighed`]). A machine the node made
 /// for the person is no worker by its way in, so its maker goes by
 /// what the two declare as well; where that machine declares itself a
 /// worker and its maker a cost, the made end still shares, with a
@@ -781,7 +784,8 @@ struct Homed {
     course: Course,
     /// Whether the other end said in its hello that it releases this
     /// machine, as the end that made it does, and any other whose way
-    /// in is a provider's program.
+    /// in is a provider's program, as that word is weighed against
+    /// the record of which machine made this one ([`weighed`]).
     made: bool,
     /// What the way in makes of the other end.
     reached: Reached,
@@ -3440,7 +3444,8 @@ enum Arrivals {
     /// as this machine's maker's ([`crate::carry::MAKERS`]) where it
     /// is the end kept as having made this machine, and refused
     /// where it isn't; and what was kept of it is let go as the link
-    /// opens, whichever end is kept as that.
+    /// opens, whichever end is kept as that. An end the record names
+    /// another against is not this: its word reads as unsaid.
     Keeps,
 }
 
@@ -4286,7 +4291,9 @@ impl<S: Store> End<S> {
         // it says nothing. It is let go whether or not this is the end
         // kept as having made this machine: nothing an end that
         // releases it told is kept unless it is, and the file of which
-        // is may not read as the link opens.
+        // is may not read as the link opens. An end the record names
+        // another against never comes here: its word reads as unsaid
+        // (`weighed`), so what it tells is kept as a peer's and stays.
         if self.arrivals == Arrivals::Keeps {
             let record = format!("{}'s carries", self.other);
             self.kept(&record, self.store.put_told_carries(&self.other, &[]));
