@@ -1064,6 +1064,132 @@ mod tests {
         );
     }
 
+    /// Waits, a telling at a time, until `held` holds just `these`.
+    async fn holds(held: &Held, told: &mut mpsc::UnboundedReceiver<()>, these: &[String]) {
+        loop {
+            let names: Vec<String> = (held.lock().expect("the receptors").keys())
+                .map(|source| source.name().to_owned())
+                .collect();
+            if names == these {
+                return;
+            }
+            let heard = tokio::time::timeout(Duration::from_secs(5), told.recv()).await;
+            assert_eq!(
+                heard,
+                Ok(Some(())),
+                "the keeper comes to hold {these:?}, holding {names:?}"
+            );
+        }
+    }
+
+    /// A keeper over `folder` that serves no source, with what it holds,
+    /// what asks it to judge anew and what hears each telling.
+    fn kept(
+        folder: &Path,
+    ) -> (
+        Held,
+        Arc<Notify>,
+        mpsc::UnboundedReceiver<()>,
+        tokio::task::JoinHandle<()>,
+    ) {
+        let (held, anew) = (Held::default(), Arc::new(Notify::new()));
+        let (tells, told) = mpsc::unbounded_channel();
+        let keeping = tokio::spawn(keep(
+            folder.to_owned(),
+            "work".to_owned(),
+            Arc::clone(&held),
+            |_| false,
+            Arc::clone(&anew),
+            move || {
+                // Nothing hears this once the case is over.
+                let _ = tells.send(());
+            },
+        ));
+        (held, anew, told, keeping)
+    }
+
+    #[tokio::test]
+    async fn files_the_bound_cuts_are_said_once_for_as_long_as_it_cuts() {
+        let most = crate::sense::sources::MOST_SOURCES + 1;
+        let names: Vec<String> = ('a'..='z')
+            .map(|letter| format!("pigeon{letter}"))
+            .collect();
+        let said = |words: &str| -> Vec<String> {
+            (crate::lines::said().into_iter())
+                .filter(|line| line.contains(words))
+                .collect()
+        };
+        // Two more than a node holds, written before it first judges.
+        let state = tempfile::tempdir().expect("a folder");
+        let folder = folder(state.path());
+        for name in &names[..most + 2] {
+            write(&folder, "work", of(name)).expect("written");
+        }
+        let (held, anew, mut told, keeping) = kept(&folder);
+        holds(&held, &mut told, &names[..most]).await;
+        assert_eq!(
+            said("19 receptors"),
+            [
+                "mycelium: 19 receptors of sources a table could say are written here, more \
+              than the 17 a node holds, so 2 are in no record, cell or network: pigeonr, \
+              pigeons"
+            ],
+            "files past the most a node holds are said as it leaves them out: how many, \
+             and which"
+        );
+        // One it held goes, and the bound still cuts one.
+        fs::remove_file(file(&folder, Source::of(&names[0]).expect("a source"))).expect("gone");
+        anew.notify_one();
+        holds(&held, &mut told, &names[1..=most]).await;
+        assert_eq!(
+            said("more than the 17 a node holds").len(),
+            1,
+            "for as long as the bound cuts it is said once, however what is cut moves"
+        );
+        // Two more go, so nothing is cut; then three come that sort
+        // ahead of every other, and held with the first of the rest
+        // only once all three are read, which is two past the bound.
+        for name in &names[1..3] {
+            fs::remove_file(file(&folder, Source::of(name).expect("a source"))).expect("gone");
+        }
+        anew.notify_one();
+        holds(&held, &mut told, &names[3..most + 2]).await;
+        let ahead = ["aa", "ab", "ac"].map(str::to_owned);
+        for name in &ahead {
+            write(&folder, "work", of(name)).expect("written");
+        }
+        anew.notify_one();
+        let first: Vec<String> = (ahead.iter().cloned())
+            .chain(names[3..most].iter().cloned())
+            .collect();
+        holds(&held, &mut told, &first).await;
+        assert_eq!(
+            said("more than the 17 a node holds").len(),
+            2,
+            "once it has cut nothing, files it comes to cut are said anew"
+        );
+        keeping.abort();
+        // Another folder, five past the bound: the line names three.
+        let state = tempfile::tempdir().expect("a folder");
+        let folder = super::folder(state.path());
+        for name in &names[..most + 5] {
+            write(&folder, "work", of(name)).expect("written");
+        }
+        let (held, _anew, mut told, keeping) = kept(&folder);
+        holds(&held, &mut told, &names[..most]).await;
+        assert_eq!(
+            said("22 receptors"),
+            [
+                "mycelium: 22 receptors of sources a table could say are written here, more \
+              than the 17 a node holds, so 5 are in no record, cell or network: pigeonr, \
+              pigeons, pigeont and 2 more"
+            ],
+            "a line names three of those cut and counts the rest, so what writes files \
+             can't lengthen it"
+        );
+        keeping.abort();
+    }
+
     #[test]
     fn a_record_says_how_many_units_are_wanted_of_it_by_the_nodes_count_alone() {
         let mail = Record {
