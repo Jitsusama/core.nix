@@ -2384,7 +2384,7 @@ mod tests {
     }
 
     #[test]
-    fn a_name_put_back_as_the_title_can_t_end_the_title_early() {
+    fn a_held_title_put_back_can_t_end_the_title_early() {
         // The cell keeps the title it found, sets its own, and puts
         // back what it found, which was none: the title the node holds
         // for the cell stands in.
@@ -2397,16 +2397,10 @@ mod tests {
                 "title": more, "id": "s1", "standing": "moving"},
         ]}));
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
-        let written = opened.until_written("done");
-        let reset = written
-            .split('\u{1b}')
-            .find(|sequence| sequence.contains("on a Room"))
-            .expect("the title the node holds was put back");
-        assert_eq!(
-            reset.matches('\u{7}').count(),
-            1,
-            "the title the node holds ended itself early: {written:?}"
-        );
+        // The whole sequence, so neither the cell's name in its place
+        // nor an escape let through with the bell dropped would pass.
+        opened.until_written("\u{1b}]0;π - Gate]52;c;bm8= on a Room - core.nix\u{7}");
+        opened.until_written("done");
     }
 
     #[test]
