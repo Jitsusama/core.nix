@@ -322,7 +322,7 @@ The lines are:
    "steers", "releases", "updates", "runs", "carries", "shows",
    "ends", "ends_starts", "ends_orphans", "lends", "reopens",
    "parks", "plain_runs", "hands", "patches", "takes", "hyphae",
-   "ways", "many"}}`,
+   "senses", "ways", "many"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -364,7 +364,11 @@ The lines are:
    is asked none. `hyphae` says it answers a quest asked of its node
    (`Hypha`, below), or refuses it saying why; an end older than it
    would skip the frame, as one it can't read, and its asker would
-   wait on an answer that never comes, so it is never sent one. `ways`
+   wait on an answer that never comes, so it is never sent one.
+   `senses` says it answers what a room asks to be told of an outside
+   source its machine reads (`Senses`, below), or refuses it saying
+   why; an end older than it would skip the frame, so it is never
+   sent one. `ways`
    says it says the ways its machine holds to the other end's and
    keeps those it is said (`Ways`, below); an end older than it would
    skip the frame, so it is sent none. `many` says that, a worker, it
@@ -1379,6 +1383,49 @@ The lines are:
     for: whatever lets keys in by these ways lets in the key it said,
     under the name it said, so a way is as true as the machines that
     pass it on.
+24. `{"Senses": {"ask", "source", "units", "after"}}`: tell the
+    sending end's machine, a room, what the units it names hold of an
+    outside source the other end's machine reads (Sensing, below).
+    `units` is the room's whole cover of that `source`, the units its
+    own cells sense, and nothing of which cell wants one, of a term
+    or of a field; `after` is the count it has read up to, none where
+    left out. An end sends it only to one saying `senses`, and one
+    heard from an end that didn't say it is dropped unanswered, which
+    the log says once a link. The other end takes it only where the
+    asking end is a worker of its machine by its way in, or a machine
+    that way in releases, one its node made, as for a lend; where
+    that way in pinned the asking end's name, by a key its link came
+    in by or by this end's own dial, which holds its far end to the
+    name first said over it; where `source` is a source's word,
+    `units` are at most 1,024 and each is a unit of that source by
+    the grammar; and where the link holds asks of fewer than eight
+    other sources. One that misses any of these is refused whole,
+    saying which and never a unit back, and the log says each reason
+    once a link. One taken is handed to the
+    answering end's node as `{"RoomSenses": {"room", "source",
+    "units", "after"}}`, `room` the name the way in pinned and never
+    a word of the frame, and answered by `Started`, its reply
+    `{"RoomSensed": {"lines", "count", "shut"}}` as that node said
+    it: at most 1,024 lines, the count to ask after next, and at
+    most 1,024 units shut, in a line of at most 1 MiB, its end
+    counted. An answer within the counts can still pass the line's
+    bound, so the node is to cut what it answers to fit. Where the
+    node answers more, or what is no answer to it, the asking end is
+    told so and nothing of what the node said; where the node refuses
+    it, the asking end is told that and why; and where the link
+    reaches no node, or the node can't be reached or hangs up, the
+    asking end is told that. The node holds the ask until
+    something moved, its own hour at most, and the end waits on it a
+    minute longer, then answers that it gave none. One ask is held a
+    source: a later ask of that source
+    takes its place, the one held answered that it was let go, and
+    as an ask is let go or its link ends the end hangs up on its
+    node, which ends that wait. No node answers `RoomSenses` yet:
+    each refuses it, which is what the asking end is told. Nothing
+    of a source is sent a room unasked, and nothing is kept for a
+    machine out of reach: while the machine that reads a source
+    sleeps, or its link is down, a room is told nothing of that
+    source, and nothing queues for it.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
@@ -5224,6 +5271,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares"}}`, the folders the node was started with |
 | `{"Hypha": {"quest", "document"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](#hyphae)) |
+| `{"RoomSenses": {"room", "source", "units", "after"}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24); every node refuses it yet |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Steer": {"address", "steer", "proven"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with"}}`, where it was put, who ordered a carry, whether the node carries it on, and whether with those it named |
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |

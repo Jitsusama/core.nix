@@ -365,6 +365,26 @@ pub enum Request {
         #[serde(default)]
         after: u64,
     },
+    /// What the room `room`, a machine this node made or holds as a
+    /// worker, wants told of `source`: the units its own cells sense
+    /// there, said whole in place of all it said of that source
+    /// before, answered [`Response::RoomSensed`] with what moved of
+    /// them after the count `after`, at once or once something does.
+    /// Only the end of the link to that room is to ask it, naming
+    /// `room` as its way in pinned it: the request proves nothing of
+    /// who asks, so a node is to take it only from a process it reads
+    /// as a link's end.
+    RoomSenses {
+        /// The room, as its link's way in names it.
+        room: String,
+        /// The source, as a unit opens with it.
+        source: String,
+        /// The units its cells sense of that source.
+        units: Vec<String>,
+        /// The count the room has read up to, or none for all.
+        #[serde(default)]
+        after: u64,
+    },
     /// As `Sensed`, held open: answered once a record of the cell's
     /// own has moved after `after`, or with none once `within` seconds
     /// pass; an asker that hangs up leaves the wait. An ask of its own
@@ -1134,6 +1154,16 @@ pub enum Response {
     },
     /// What a cell is told of what it senses, a record a sense.
     Sensed(Vec<serde_json::Value>),
+    /// What a room is told of the units it said its cells sense.
+    RoomSensed {
+        /// What each unit that moved holds, a line each.
+        lines: Vec<serde_json::Value>,
+        /// The count to ask after next.
+        count: u64,
+        /// The units this machine opens to no room.
+        #[serde(default)]
+        shut: Vec<String>,
+    },
     /// The asker isn't the session that holds what it asked to read,
     /// and why it can't be told to be.
     Unheld(String),
