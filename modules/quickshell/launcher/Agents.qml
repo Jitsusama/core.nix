@@ -2083,11 +2083,12 @@ Provider {
         const words = Words.of("agents:start-new-work");
         const inside = () => {
             provider.askPlaces();
+            const named = Words.name("verb:agents:start-new-work:in");
             return [newWorkAct("link", "", Words.name("verb:agents:start-new-work:link"))]
                 .concat(provider.cloudOffers.length > 0 ? [inTheCloud()] : [])
-                .concat(startWheres().map(one => newWorkAct("in", one.folder,
-                    Words.name("verb:agents:start-new-work:in")
-                        .replace("{folder}", () => one.name), one.start)));
+                .concat(Wheres.acts(provider.startKept, startWheres(),
+                    [Words.all, provider.weight], one => newWorkAct("in", one.folder,
+                        named.replace("{folder}", () => one.name), one.start)));
         };
         return Object.assign(thingRow({
             key: "agents:start-new-work",
@@ -2129,10 +2130,16 @@ Provider {
             }),
             glyph: Theme.glyph.elsewhere,
             hue: "action"
-        }, () => Cloud.wheres(startWheres(), startPlaces).map(one => newWorkAct("cloud",
-            one.folder, Words.name("verb:agents:start-new-work:cloud")
-                .replace("{folder}", () => one.name), one.start)));
+        }, () => Wheres.acts(provider.cloudKept, Cloud.wheres(startWheres(), startPlaces),
+            [Words.all, provider.weight], one => newWorkAct("cloud", one.folder,
+                Words.name("verb:agents:start-new-work:cloud")
+                    .replace("{folder}", () => one.name), one.start)));
     }
+    // Start New Work's In acts and In the Cloud's, each kept while its place
+    // says the same (Wheres.acts), so a list landing or a session's move
+    // while Joel is inside makes anew only the rows that changed.
+    readonly property var startKept: ({ rows: new Map(), parts: [] })
+    readonly property var cloudKept: ({ rows: new Map(), parts: [] })
 
     // One of Start New Work's acts: `id` link, in or cloud, at `folder` where
     // one is given, as `name`, sprouting in `start`, the folder unless said,
@@ -2154,6 +2161,8 @@ Provider {
             name: name,
             glyph: Words.glyph(`verb:agents:start-new-work:${id}`),
             hue: "action",
+            // One of a run of them is weighed for the foot (Wheres.alike).
+            keysAlike: Wheres.alike(id),
             ask: Words.of(`verb:agents:start-new-work:${id}`).ask ?? "",
             // A folder's field opens on words a start refused for want of
             // one carried here (askWhere).
