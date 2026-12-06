@@ -121,6 +121,68 @@ QtObject {
         copy.count = "said";
         expect("a note set holds for its words", copy.count, "said");
 
+        // A row's copy with nothing typed is kept by its key while its row
+        // is the same, so a place listed again holds the rows it held, and
+        // a row made again, as one read is, is copied again.
+        const kept = Object.create(null);
+        const copied = Notice.linedOnce(kept, rows.slice(0, 2), holds);
+        const again = Notice.linedOnce(kept, rows.slice(0, 2), holds);
+        expect("a row listed again is the copy it was",
+            [again[0] === copied[0], again[1] === copied[1]], [true, true]);
+        expect("its note its body's first line", copied[0].count, "line 1 of the deploy went by");
+        const after = Notice.linedOnce(kept, [Object.assign({}, rows[0]), rows[1]], holds);
+        expect("a row made again is copied again, the rest kept",
+            [after[0] === copied[0], after[1] === copied[1], after[0].key], [false, true, "7"]);
+
+        // Two notices alike in their acts and in what their rows say
+        // besides share a word, whatever each said, so the foot weighs one
+        // of them; one unlike in any of those has a word of its own.
+        const acts = id => [
+            { key: "verb:notice:open", ask: { ask: "invoke", notice: id }, token: true },
+            { key: "verb:notice:read", name: "Mark It Read", costly: false,
+                ask: { ask: "mark", notices: [id] } },
+            { key: "verb:notice:copy", copy: `said ${id}`, also: { ask: "mark" } }];
+        const served = (id, more) => Object.assign({ name: `Notice ${id}`, acts: acts(id),
+            drawer: { title: `Notice ${id}` } }, more);
+        const given = (at, more) => served(1, { acts: acts(1).map((act, place) => place === at
+            ? Object.assign({}, act, more) : act) });
+        const noticed = more => Object.assign({ id: 1, read: false, entry: "", said: "one" }, more);
+        const inHistory = source => served(1, { forYou: { kind: "notice", source } });
+        const word = Notice.alike(served(1), noticed(), false);
+        expect("alike but for what they said, and For You's outside History, they share a word",
+            [Notice.alike(served(2), noticed({ id: 2, said: "two" }), false),
+                Notice.alike(inHistory("desktop"), noticed(), false)], [word, word]);
+        const unlike = [
+            ["an act more", served(1, { acts: acts(1).concat([{ key: "verb:notice:forget" }]) })],
+            ["an act's key", given(0, { key: "verb:notice:goTo" })],
+            ["the name its sender gave an act", given(1, { name: "Mark It Unread" })],
+            ["how an act is asked", given(1, { ask: { ask: "invoke" } })],
+            ["an act stepping in", given(0, { step: "drawer" })],
+            ["where an act steps", given(0, { step: "rows" })],
+            ["a field an act holds", given(2, { go: "program" })],
+            ["whether an act costs", given(1, { costly: true })],
+            ["whether an act takes a token", given(0, { token: false })],
+            ["one read", served(1), noticed({ read: true })],
+            ["one that follows to a program", served(1), noticed({ entry: "slack" })],
+            ["one asking to be sure", served(1, { sure: true })],
+            ["one gone", served(1, { gone: true })],
+            ["one with no drawer", served(1, { drawer: undefined })],
+            ["one holding its acts alone", served(1, { actsOnly: true })],
+            ["one in History", inHistory("desktop"), noticed(), true],
+            ["one in History from another source", inHistory("slack"), noticed(), true],
+            ["one in History of another kind", served(1, { forYou: { kind: "do",
+                source: "desktop" } }), noticed(), true]
+        ].map(([what, row, held, history]) => [what,
+            Notice.alike(row, held ?? noticed(), history === true)]);
+        expect("unlike in an act or in what its row says, each has a word of its own",
+            [unlike.filter(([, its]) => its === word).map(([what]) => what),
+                new Set(unlike.map(([, its]) => its)).size], [[], unlike.length]);
+        // The foot weighs the first row of each word in a list, whatever
+        // source its rows are from, so a notice's word names the notices:
+        // a bare number could be another source's word for other keys.
+        expect("each word is the notices' own, so no other source's row shares it",
+            unlike.concat([["", word]]).filter(([, its]) => !/^notice:\d+$/u.test(its)), []);
+
         for (const failure of failures)
             console.warn(failure);
         Qt.exit(failures.length === 0 ? 0 : 1);

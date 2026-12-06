@@ -557,6 +557,27 @@ ShellRoot {
             const again = stepIn();
             expect("stepped into again, it makes none of the notices' rows again",
                 since(before)[0] === 0, JSON.stringify(since(before)));
+            // Desktop hands back the notices' rows it held, each saying the
+            // word its keys are alike by, which the read in History don't
+            // share: all 1,063 of Joel's unread were new at each step
+            // into it, 66 ms of the step's 135 weighing them (2026-12-06).
+            const unread = rows => rows.filter(row => row.notice !== undefined);
+            const anew = unread(again.held).filter(row => !desktop.held.includes(row));
+            expect("stepped into again, Desktop hands back the notices' rows it held",
+                unread(again.held).length === 3 && anew.length === 0,
+                `${anew.length} of ${unread(again.held).length} new`);
+            const alike = new Set(unread(desktop.held).map(row => row.keysAlike));
+            expect("and its notices, alike in their acts, share the word their keys are alike by",
+                alike.size === 1 && String([...alike][0]).startsWith("notice:")
+                    && !desktop.history.some(row => alike.has(row.keysAlike)),
+                JSON.stringify([[...alike], desktop.history[0]?.keysAlike]));
+            // History's row says whose For You it's in, which the same
+            // notice's row among every notice doesn't, so they aren't alike.
+            const both = [pastNotices.all(), desktop.history]
+                .map(rows => rows.find(row => row.notice === 30)?.keysAlike);
+            expect("a notice's row in History and its row among every notice aren't alike",
+                both.every(said => String(said).startsWith("notice:")) && both[0] !== both[1],
+                JSON.stringify(both));
             // History hands back the rows it held, so the launcher shows
             // none anew: all 594 to 679 of Joel's were new at each step,
             // 81 to 152 ms to the frame (2026-11-13).
@@ -786,10 +807,16 @@ ShellRoot {
                 noticesDaemon.rowsAsked === asked, `${noticesDaemon.rowsAsked - asked} asks`);
             expect("asked again over the same notices, it gives the same count",
                 pastNotices.sentCounts() === counts, "counted again");
+            const copies = () => Object.keys(pastNotices.desktopKept.copies).length;
+            const copied = pastNotices.desktopRows([1, 3]).length > 0 ? copies() : 0;
             theLauncher.open = false;
             expect("and the rows past the page go as the launcher closes",
                 pastNotices.pastWhole.kept === null,
                 JSON.stringify(pastNotices.pastWhole.kept?.keys));
+            // Desktop's own rows are let go as it shuts, so its copies of
+            // them go too, rather than holding each for the shell's life.
+            expect("and Desktop's copies of its rows with them",
+                copied > 0 && copies() === 0, `${copied} held, ${copies()} left`);
             root.rowsAskedShut = noticesDaemon.rowsAsked;
             expect("and nothing's on its way as it closes",
                 root.asksNone(root.rowsAskedShut), root.asksSaid(root.rowsAskedShut));
