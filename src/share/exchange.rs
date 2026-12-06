@@ -23670,7 +23670,11 @@ mod tests {
     // as where the quest's ledger can't be read for a moment, lost
     // the names for the link: that end says nothing twice, so the
     // carry's handover waited for the link made again (the council
-    // of #1144).
+    // of #1144). Kept and heard again at every look, a second apart,
+    // it took the other end's quests up afresh each second for as
+    // long as the fault stood (council 000003 of 6 December). So it is
+    // refused as any Holds that can't be heard is: kept for the try
+    // the wait brings, with the marks read as heard.
     #[test]
     fn what_was_kept_of_a_worker_beside_stays_kept_until_a_look_hears_it() {
         let (skiff, tern) = skiff_handing_over();
@@ -23692,37 +23696,54 @@ mod tests {
             (
                 files_named(&asked),
                 beside.holds.get(QUEST).map(BTreeMap::len),
+                far.refused_holds.get(QUEST).map(BTreeMap::len),
                 beside.taken.clone(),
             )
         };
-        let nothing = (BTreeSet::new(), Some(1), BTreeSet::new());
+        let refused = |line: &&String| line.contains("which skiff shares, isn't taken up");
+        let told = |since: usize| {
+            let said = crate::lines::said();
+            said[since..].iter().filter(refused).count()
+        };
+        let held = (
+            BTreeSet::new(),
+            None,
+            Some(1),
+            BTreeSet::from([QUEST.to_owned()]),
+        );
         assert_eq!(
             unheard(&mut far),
-            nothing,
-            "a look that can't hear what was kept of a marked quest asks nothing, \
-             keeps it, and leaves the marks as they stood before it"
+            held,
+            "a look that can't hear what was kept of a marked quest asks nothing and \
+             refuses the quest, holding what was kept of it for the next try, with \
+             the marks read as heard"
         );
-        assert_eq!(unheard(&mut far), nothing, "as does each look after");
-        // By hand: with the fault said at each look, this leg fails.
-        let faults = |line: &&String| line.starts_with("hearing again what skiff said");
-        let said = crate::lines::said();
+        let once = told(before);
+        assert!(once > 0, "the log says the quest isn't taken up, and why");
+        // By hand: with the look left as one not made, so that each
+        // look after hears again, this leg fails.
         assert_eq!(
-            said[before..].iter().filter(faults).count(),
-            1,
-            "the log says the fault once a link, however many looks meet it: {said:?}"
+            (unheard(&mut far), unheard(&mut far), told(before)),
+            (held.clone(), held, once),
+            "no look hears it again before the wait is over, and none says more"
         );
 
         fs::remove_file(&ledger).expect("the ledger mended");
+        far.take_up_again = Some(Instant::now());
         carry(far.look().expect("tern looks"), &mut far, &mut near);
         assert_eq!(
             in_scratch(&tern, QUEST, "handover/skiff/session.jsonl").as_deref(),
             Some(&b"its talk\n"[..]),
-            "once it can be heard, the next look asks for what skiff said it holds"
+            "once it can be heard, the try the wait brings asks for what skiff said \
+             it holds"
         );
         let kept = |beside: &Beside| beside.holds.is_empty();
         assert_eq!(
-            far.beside.as_deref().map(kept),
-            Some(true),
+            (
+                far.beside.as_deref().map(kept),
+                far.refused_holds.is_empty()
+            ),
+            (Some(true), true),
             "and nothing of it stays kept once heard"
         );
     }
