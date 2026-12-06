@@ -41,7 +41,7 @@ const GOES_AT_MOST: Duration = Duration::from_secs(2 * 60 * 60);
 pub(super) struct Going {
     /// Those going now, by the room that asked.
     rooms: BTreeMap<String, usize>,
-    /// How many were taken, each counted once as it was.
+    /// How many were taken, each counted once as it began.
     taken: u64,
 }
 
@@ -68,8 +68,13 @@ impl Going {
             ));
         }
         *going.entry(room.to_owned()).or_default() += 1;
-        self.taken = self.taken.saturating_add(1);
         Ok(())
+    }
+
+    /// Counts one more run taken: one [`Self::takes`] counted that
+    /// now begins, so one refused once its place was counted is none.
+    pub(super) fn began(&mut self) {
+        self.taken = self.taken.saturating_add(1);
     }
 
     /// What this machine says of them in its own facts: how many go

@@ -17007,6 +17007,9 @@ impl<S: Store> Shared<S> {
             let unset = shell.unsets();
             let words = run::words(launcher, &self.realm, self.kit(), asked.command, shell);
             let (ran, said) = mpsc::channel(run::BACKLOG);
+            if let Some(beside) = &beside {
+                beside.began();
+            }
             // It signs as who asks, not as the session proved: an agent's
             // run gets the agents' proxy whether or not one is. A room
             // beside's leaves nothing going in its group as it ends, and
@@ -18630,6 +18633,18 @@ impl Drop for Counted {
 struct GoingBeside {
     inner: Arc<Mutex<Inner>>,
     room: String,
+}
+
+impl GoingBeside {
+    /// Counts it among those this machine has taken, as it begins.
+    fn began(&self) {
+        // As [`Shared::lock`] takes it.
+        let mut inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        inner.beside.began();
+    }
 }
 
 impl Drop for GoingBeside {

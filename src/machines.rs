@@ -8,7 +8,7 @@
 
 use crate::builders::Builder;
 use crate::disk::Band;
-use crate::facts::{Machine, Readiness};
+use crate::facts::{Machine, Readiness, RunsBeside};
 use crate::room::Limit;
 use crate::swarm::{GAP, Look, drawn_width, fit, padded, unmarked, wrapped};
 
@@ -141,15 +141,20 @@ fn commands(count: u64) -> String {
     format!("{count} {noun}")
 }
 
+/// What `machine` says of the runs it takes for the rooms beside it,
+/// where a link reaches it: one out of reach or stopped keeps what it
+/// last said, which is no longer what it runs now.
+fn says_beside(machine: &Machine) -> Option<&RunsBeside> {
+    (machine.beside.as_ref()).filter(|_| machine.state == Readiness::Ready)
+}
+
 /// What `machine` runs now for the rooms beside it, as it says in its
 /// own facts: how many, for which room each, and how many it has taken
-/// since its node started. Nothing where none goes.
+/// since its node started. Nothing where none goes; a room is said
+/// only with one going ([`RunsBeside::heard`]).
 fn runs_beside(machine: &Machine) -> Option<String> {
-    let beside = machine.beside.as_ref()?;
+    let beside = says_beside(machine).filter(|beside| !beside.going.is_empty())?;
     let going: u64 = beside.going.values().map(|count| u64::from(*count)).sum();
-    if going == 0 {
-        return None;
-    }
     let rooms: Vec<String> = (beside.going.iter())
         .map(|(room, count)| format!("{room} {count}"))
         .collect();
@@ -166,8 +171,8 @@ fn runs_beside(machine: &Machine) -> Option<String> {
 /// started, where none goes now ([`runs_beside`] says it where one
 /// does) and it says it took any.
 fn took_beside(machine: &Machine) -> Option<String> {
-    let beside = machine.beside.as_ref()?;
-    (beside.going.values().all(|count| *count == 0) && beside.ran > 0).then(|| {
+    let beside = says_beside(machine)?;
+    (beside.going.is_empty() && beside.ran > 0).then(|| {
         format!(
             "{} has taken {} for the rooms beside it since its node started",
             machine.name,
@@ -290,8 +295,9 @@ fn builder_row(builder: &Builder) -> Vec<String> {
 
 /// What about `machine` is worth a person's look, a line each: an update
 /// that ended unsettled, its own health ailing, a disk filling, the
-/// queue's limits it is at, or what it runs for the rooms beside it. Each line is the machine's own words too, so
-/// it is held to one line and drops what draws nothing.
+/// queue's limits it is at, or what it runs for the rooms beside it.
+/// Each line is the machine's own words too, so it is held to one line
+/// and drops what draws nothing.
 fn worth_a_look(machine: &Machine, look: &Look) -> Vec<String> {
     let mut worth = Vec::new();
     if machine.worker {
