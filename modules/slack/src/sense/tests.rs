@@ -146,6 +146,13 @@ fn answer(sense: &mut Sense, channels: &[String], short: Option<Short>) -> Strin
     String::from_utf8(notes).expect("text")
 }
 
+/// Whether the unit of the channel `of`, or of a thread in one, is at
+/// rest.
+fn at_rest(sense: &Sense, of: &str) -> bool {
+    let read = shaped(&[&format!("slack/harbour/channels/{of}")]);
+    read.iter().all(|(unit, wanted)| sense.rests(unit, wanted))
+}
+
 #[test]
 fn a_conversation_slack_says_is_direct_is_read_for_no_cell() {
     let mut sense = sense();
@@ -492,9 +499,7 @@ fn a_stop_ends_the_round_rests_the_asking_and_keeps_the_unit_its_turn() {
         "a unit that stopped two rounds running is passed over, so the rest have their turns"
     );
     assert!(
-        sense
-            .refused
-            .contains_key(&unit("slack/harbour/channels/C2")),
+        at_rest(&sense, "C2"),
         "and it rests as one Slack wouldn't read, so the rounds after ask the others \
          without meeting it"
     );

@@ -77,13 +77,116 @@ fn another_unit_s_answer_unsays_no_stop_at_a_unit() {
     // answers of that one.
     answer(&mut sense, &due[2..3], None);
     answer(&mut sense, &due[1..2], Some(Short::Stop));
-    assert_eq!(
-        sense
-            .refused
-            .get(&unit(&format!("slack/harbour/channels/{}", due[1]))),
-        Some(&RESTS_UNREAD),
+    assert!(
+        at_rest(&sense, &due[1]),
         "two stops at one unit rest it whatever Slack answered of another between, so \
          a cell naming a new unit each round keeps none from its rest"
+    );
+}
+
+#[test]
+fn a_stop_at_another_unit_between_two_at_one_forgets_neither() {
+    let mut sense = sense();
+    let read = ten_channels();
+    let due = asked(&mut sense, &read);
+    answer(&mut sense, &due[1..2], Some(Short::Stop));
+    // The round that next asks meets another unit before the one it
+    // stopped at, one a cell just named or whose rest just ended, and
+    // Slack stops at that one too.
+    answer(&mut sense, &due[..1], Some(Short::Stop));
+    answer(&mut sense, &due[1..2], Some(Short::Stop));
+    assert!(
+        at_rest(&sense, &due[1]),
+        "the second stop at one unit rests it though Slack stopped at another between"
+    );
+    assert!(
+        !at_rest(&sense, &due[0]),
+        "and the one stop at the other rests nothing"
+    );
+    answer(&mut sense, &due[..1], Some(Short::Stop));
+    assert!(
+        at_rest(&sense, &due[0]),
+        "whose own second stop finds its first still held"
+    );
+}
+
+#[test]
+fn a_stop_that_rests_a_unit_again_forgets_no_stop_at_another() {
+    let mut sense = sense();
+    // One that rested before, its rest over, so its first stop rests it.
+    sense.refused.insert(unit("slack/harbour/channels/C0"), 0);
+    let (c0, c1) = (["C0".to_owned()], ["C1".to_owned()]);
+    answer(&mut sense, &c1, Some(Short::Stop));
+    answer(&mut sense, &c0, Some(Short::Stop));
+    assert_eq!(
+        sense.refused.get(&unit("slack/harbour/channels/C0")),
+        Some(&RESTS_UNREAD),
+        "the one that rested before rests again at its first stop"
+    );
+    answer(&mut sense, &c1, Some(Short::Stop));
+    assert!(
+        at_rest(&sense, "C1"),
+        "and the stop held at the other is its first still, so its second rests it"
+    );
+}
+
+#[test]
+fn a_stop_at_a_unit_is_held_by_its_age_and_no_longer() {
+    let read = ten_channels();
+    let c1 = ["C1".to_owned()];
+    // The asking rounds that go by between two stops at one unit, none
+    // of them answered of it.
+    let stopped_twice = |between: u32| {
+        let mut sense = sense();
+        answer(&mut sense, &c1, Some(Short::Stop));
+        sense.resting = 0;
+        for _ in 0..between {
+            sense.due(&read, false);
+        }
+        answer(&mut sense, &c1, Some(Short::Stop));
+        sense
+    };
+    assert!(
+        at_rest(&stopped_twice(sorts::STOP_HELD - 1), "C1"),
+        "a second stop fewer than {} asking rounds after the first rests the unit",
+        sorts::STOP_HELD
+    );
+    assert!(
+        !at_rest(&stopped_twice(sorts::STOP_HELD), "C1"),
+        "a stop {} asking rounds old is forgotten, so two faults that far apart are \
+         two and the second rests nothing",
+        sorts::STOP_HELD
+    );
+}
+
+#[test]
+fn stops_at_two_units_of_one_conversation_rest_every_unit_of_it() {
+    let mut sense = sense();
+    let threads = [
+        "C4/1796497200.000100".to_owned(),
+        "C4/1796497200.000200".to_owned(),
+    ];
+    answer(&mut sense, &threads[..1], Some(Short::Stop));
+    assert!(
+        !at_rest(&sense, "C4"),
+        "one stop at a thread rests nothing of its conversation"
+    );
+    answer(&mut sense, &threads[1..], Some(Short::Stop));
+    for of in [
+        "C4",
+        "C4/1796497200.000100",
+        "C4/1796497200.000200",
+        "C4/1796497200.000300",
+    ] {
+        assert!(
+            at_rest(&sense, of),
+            "{of}: a second stop in one conversation rests every unit of it, so a \
+             cell naming a new thread each round keeps one Slack fails on from no rest"
+        );
+    }
+    assert!(
+        !at_rest(&sense, "C5"),
+        "and no unit of another conversation rests for it"
     );
 }
 
@@ -95,11 +198,8 @@ fn a_unit_s_own_answer_unsays_the_stop_at_it() {
     answer(&mut sense, &due[..1], Some(Short::Stop));
     answer(&mut sense, &due[..1], None);
     answer(&mut sense, &due[..1], Some(Short::Stop));
-    assert_eq!(
-        sense
-            .refused
-            .get(&unit(&format!("slack/harbour/channels/{}", due[0]))),
-        None,
+    assert!(
+        !at_rest(&sense, &due[0]),
         "Slack answered of the unit between its two stops, so they weren't running and \
          the second is a first, which rests nothing"
     );
