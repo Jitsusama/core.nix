@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Deserialize;
 
-use crate::findings::owner_of;
+use crate::findings::{has_a_line, owner_of};
 
 /// The owner of `unit`: whoever `owners` names for `unit:<unit>`, or,
 /// failing that, for `unstamped:<unit>` or `failed:<unit>`, since the
@@ -30,11 +30,18 @@ pub fn owner(
 /// The owner one of Joel's owner lines names for `unit`, as [`owner`]
 /// reads them, and none where only its name carries a session: whoever
 /// starts a unit picks its name, so that is the starter's word, not his.
+/// The first of the three kinds any line is for speaks for the unit, an
+/// address or none: a line naming none keeps the unit from the kinds
+/// after it as it keeps it from a wider line of its own kind. Read one
+/// kind after another until one named an address, a blank `unit:` line
+/// handed its unit to a broad `unstamped:` line's owner.
 #[must_use]
 pub fn lined(unit: &str, owners: &BTreeMap<String, String>) -> Option<String> {
-    owner_of(&format!("unit:{unit}"), owners)
-        .or_else(|| owner_of(&format!("unstamped:{unit}"), owners))
-        .or_else(|| owner_of(&format!("failed:{unit}"), owners))
+    ["unit", "unstamped", "failed"]
+        .iter()
+        .map(|kind| format!("{kind}:{unit}"))
+        .find(|key| has_a_line(key, owners))
+        .and_then(|key| owner_of(&key, owners))
 }
 
 /// Who is told of the tick's broken unit `unit`, whose spell is `key`: a
@@ -47,7 +54,9 @@ pub fn lined(unit: &str, owners: &BTreeMap<String, String>) -> Option<String> {
 /// runs, so such a line holds the tick's alarm alone, and a run held by a
 /// starred line alone is the tick's to tell, the day's to leave. Before,
 /// a broad `unstamped:` line outranked a failure's own `failed:` line in
-/// the tick alone (1OGSE7's rounds of 1 December).
+/// the tick alone (1OGSE7's rounds of 1 December). A line for the day's
+/// key that names no address leaves the failure to the session the
+/// unit's name carries, as the day leaves its finding.
 #[must_use]
 pub fn told(
     key: &str,
@@ -55,14 +64,13 @@ pub fn told(
     owners: &BTreeMap<String, String>,
     known: &BTreeSet<String>,
 ) -> Option<String> {
-    key.strip_prefix("failed:")
-        .and_then(|failed| {
-            owner_of(
-                &format!("failed:{}", crate::day::without_pids(failed)),
-                owners,
-            )
-        })
-        .or_else(|| owner(unit, owners, known))
+    let filed = key
+        .strip_prefix("failed:")
+        .map(|failed| format!("failed:{}", crate::day::without_pids(failed)));
+    match filed.filter(|filed| has_a_line(filed, owners)) {
+        Some(filed) => owner_of(&filed, owners).or_else(|| address(unit, known)),
+        None => owner(unit, owners, known),
+    }
 }
 
 /// Whether the tick tells of `unit` failing to anyone but the watcher,
@@ -422,6 +430,45 @@ pub(crate) mod tests {
             owner("people.service", &owners, &known()),
             None,
             "none named"
+        );
+    }
+
+    #[test]
+    fn a_line_naming_no_address_keeps_its_unit_from_the_kinds_after_it() {
+        let owners: BTreeMap<String, String> = [
+            ("unit:google.service", " "),
+            ("unstamped:google.service", "OTHER1"),
+            ("unstamped:garbage-", ""),
+            ("failed:garbage-", "OTHER1"),
+            ("failed:serve-a-*.service", ""),
+            ("unstamped:serve-", "OTHER1"),
+        ]
+        .into_iter()
+        .map(|(k, v)| (k.to_owned(), v.to_owned()))
+        .collect();
+        let known = known();
+        assert_eq!(
+            [
+                owner("google.service", &owners, &known),
+                owner("garbage-bound-mon-2af2dh.service", &owners, &known),
+                owner("serve-b-1234.service", &owners, &known),
+            ],
+            [None, Some("2AF2DH".to_owned()), Some("OTHER1".to_owned())],
+            "a unit whose own line names no address went to the owner of a kind after \
+             it, its name's session wasn't asked, or a unit no blank line is for lost \
+             its owner"
+        );
+        let serve = "serve-a-1234.service";
+        assert_eq!(
+            (
+                told(&format!("failed:{serve}"), serve, &owners, &known),
+                crate::findings::holder("failed:serve-a-*.service", &owners, &known),
+                crate::findings::lined("failed:google.service", &owners),
+            ),
+            (None, None, None),
+            "a failure whose day's key names no address was told to the owner of its \
+             readiness, by the tick or the day, or a finding of a unit kept from every \
+             owner was ranked under one"
         );
     }
 
