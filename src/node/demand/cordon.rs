@@ -52,8 +52,10 @@ const MOST_NAME_BYTES: usize = 64;
 /// Whether `name` could be a machine's: letters, digits, dashes, dots
 /// and underscores, up to [`MOST_NAME_BYTES`] of them. The name is
 /// the one word of the file's the journal says, so nothing else a
-/// file's writer might put there is ever said.
-fn names_a_machine(name: &str) -> bool {
+/// file's writer might put there is ever said. A packer's pass asks
+/// it too, so it writes no file this would turn away.
+#[must_use]
+pub fn names_a_machine(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= MOST_NAME_BYTES
         && name
@@ -443,6 +445,15 @@ mod tests {
             !cordoned(&cordon, now, "tern"),
             "a machine it doesn't name is"
         );
+        // The longest name a pass keeps a file for is one read here.
+        let longest = "s".repeat(MOST_NAME_BYTES);
+        Packers::of(&longest, now).keep(&file).expect("kept");
+        assert!(
+            cordoned(&cordon, now, &longest),
+            "the longest name a packer's file may say isn't cordoned: {:?}",
+            said_of_it()
+        );
+        Packers::of("skiff", now).keep(&file).expect("kept");
         let last = now + STANDS_FOR;
         assert!(
             cordoned(&cordon, last, "skiff"),
