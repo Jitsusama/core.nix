@@ -5,6 +5,8 @@ use super::compared::{AS_IT_STANDS, Compared, ONCE_MORE, derivations};
 use super::once_more::{Lost, lost};
 use super::*;
 
+mod ended;
+
 /// The processes a child started in a group of its own, ended when this
 /// goes, so a case that fails leaves none of them running. A group
 /// keeps its number while any process in it lives, so the number names
@@ -758,6 +760,12 @@ fn a_derivation_is_said_without_control_characters_and_cut_short() {
     assert!(
         said.ends_with(&format!(": /nix/store/[2J{}", "x".repeat(286))) && !said.contains('\u{1b}'),
         "a derivation compared for no check was said with its escape, or whole: {said}"
+    );
+    let pair = format!(r#"[{{"drvPath":"/nix/store/\u001b[2J{long}-a.drv"}}]"#);
+    let said = one.spelled(pair.as_bytes()).unwrap_or_default();
+    assert!(
+        said.ends_with(&format!(" named /nix/store/[2J{}", "x".repeat(286))),
+        "a derivation of the check's name was said with its escape, or whole: {said}"
     );
     let escaped = format!("/nix/store/\u{1b}[2J{long}y");
     let written_so = Compared {
