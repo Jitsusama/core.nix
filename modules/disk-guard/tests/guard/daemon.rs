@@ -712,11 +712,6 @@ fn a_producer_runs_again_once_what_it_watches_changes() {
     let trashed = home.trashed("old.txt", "2001-09-09T01:46:40");
     guard.step(&at(61.0), &CALM).unwrap();
     assert_eq!(runs(), 1, "nothing it watches has changed");
-    #[expect(clippy::cast_possible_truncation, reason = "a wall clock in seconds")]
-    touch(&stamp, start as i64 + 100);
-    point("sha/1");
-    guard.step(&at(122.0), &CALM).unwrap();
-    assert_eq!(runs(), 1, "written again, saying the same");
     point("sha/2");
     // Nor is a pass set off for it, which would walk its sources for
     // nothing.
@@ -731,13 +726,24 @@ fn a_producer_runs_again_once_what_it_watches_changes() {
     guard.step(&at(3700.0), &CALM).unwrap();
     let kept = (runs(), produced());
     assert_eq!(kept, (2, 1), "news kept until the hour is up");
-    guard.step(&at(3761.0), &CALM).unwrap();
-    assert_eq!(runs(), 2, "once for each change");
+    // Past the hour, a change already run for is no news, nor is the same
+    // written again.
+    #[expect(clippy::cast_possible_truncation, reason = "a wall clock in seconds")]
+    touch(&stamp, start as i64 + 3800);
+    point("sha/2");
+    guard.step(&at(7300.0), &CALM).unwrap();
+    let quiet = (runs(), produced());
+    assert_eq!(quiet, (2, 1), "written again saying the same");
     fs::write(&stamp, "a version").unwrap();
-    guard.step(&at(3822.0), &CALM).unwrap();
-    assert_eq!(runs(), 2, "the hour counts from each run");
-    guard.step(&at(7400.0), &CALM).unwrap();
+    guard.step(&at(7361.0), &CALM).unwrap();
     assert_eq!(runs(), 3, "a file saying something new");
+    fs::write(&stamp, "another version").unwrap();
+    guard.step(&at(7422.0), &CALM).unwrap();
+    assert_eq!(runs(), 3, "the hour counts from each run");
+    guard.step(&at(11000.0), &CALM).unwrap();
+    assert_eq!(runs(), 4, "news kept past the next hour too");
+    guard.step(&at(14700.0), &CALM).unwrap();
+    assert_eq!(runs(), 4, "an hour on with nothing new");
     assert!(trashed.exists(), "only the producer ran, not all of upkeep");
     // Journaled as the producers' own pass, with its survey's seconds.
     let journal = home.journal();
