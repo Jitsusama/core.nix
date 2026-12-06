@@ -337,7 +337,7 @@ async fn a_build_that_stands_unproved_is_told_to_its_node_as_none() {
     );
     assert_eq!(
         said_of_passing(),
-        [String::new(); 0],
+        Vec::<String>::new(),
         "and a build that proved nothing says nothing of a passing"
     );
 }
