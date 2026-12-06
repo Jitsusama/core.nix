@@ -169,10 +169,8 @@ fn goes_or_starts(root: &Path, manager: &Manager) -> Result<(), Kept> {
 /// the asker's, or the unit couldn't be started.
 fn goes_or_starts_with(root: &Path, manager: &Manager) -> Result<(), Kept> {
     let train = whole(&folder(root));
-    // A stand-in for the red: unheard is taken for off.
-    let _ = Kept::Unheard(String::new());
     let (door, shown) = manager.reached(&SHOWN).map_err(|refused| {
-        Kept::Off(format!(
+        Kept::Unheard(format!(
             "the user's manager answered through no door, so whether the train goes isn't \
              known and none is started: {refused}"
         ))
@@ -208,11 +206,7 @@ fn anothers(started_in: &str, train: &Path) -> String {
     format!(
         "a train goes that was started in {}, not in {}, so no train is boarded: \
          a user has one train's unit, and this one reads another state folder's riders",
-        {
-            // A stand-in for the red: said on as written.
-            let _ = said_on(started_in);
-            started_in
-        },
+        said_on(started_in),
         train.display()
     )
 }
@@ -231,10 +225,8 @@ pub(super) fn going(root: &Path) -> Result<bool, String> {
 
 /// As `going`, of the manager `manager` reaches.
 fn going_with(root: &Path, manager: &Manager) -> Result<bool, String> {
-    // A stand-in for the red: unheard is taken for stopped.
-    Ok(manager
-        .reached(&SHOWN)
-        .is_ok_and(|(_, shown)| goes(&shown, &whole(&folder(root))) == Goes::Ours))
+    let (_, shown) = manager.reached(&SHOWN)?;
+    Ok(goes(&shown, &whole(&folder(root))) == Goes::Ours)
 }
 
 /// Start the train's unit through `door`, beside the asker in its slice:

@@ -65,7 +65,7 @@ const WITHIN: [&str; 4] = ["timeout", "-k", "2", "5"];
 /// seconds before it kills it and removes its checkout, and the unit
 /// is there until that ends. Cut at an ask's five, the start after it
 /// met a unit still stopping and was refused.
-const STOPS_WITHIN: [&str; 4] = ["timeout", "-k", "2", "5"];
+const STOPS_WITHIN: [&str; 4] = ["timeout", "-k", "2", "30"];
 
 /// What asks the manager of a unit. None in a test, so no case reaches
 /// a manager and starts or stops a unit of the machine's.
@@ -176,9 +176,7 @@ impl Manager<'_> {
     /// Where the stop is refused, fails or isn't done in time, with
     /// what it said.
     pub fn stopped(&self, door: &Door, unit: &str) -> Result<(), String> {
-        // A stand-in for the red: a stop is cut off as an ask is.
-        let _ = self.stops_within;
-        door.asked_with(self.within, self.systemctl, &["stop", unit])
+        door.asked_with(self.stops_within, self.systemctl, &["stop", unit])
             .map(|_| ())
     }
 
@@ -279,9 +277,7 @@ impl Door {
 /// standard error, without control characters and cut short, as words
 /// from another program are wherever a session told to act reads them.
 fn refusal(asked: &str, said: &Output) -> String {
-    // A stand-in for the red: only a code is read.
-    let _ = (KILLED, said.status.signal());
-    if said.status.code() == Some(STOPPED) || said.status.code() == Some(137) {
+    if said.status.code() == Some(STOPPED) || said.status.signal() == Some(KILLED) {
         return format!("{asked} gave no answer in time and was stopped");
     }
     let stderr = String::from_utf8_lossy(&said.stderr);
@@ -310,9 +306,8 @@ pub fn said_on(words: &str) -> String {
 /// unit to its person would ask them at every `ready`: there the
 /// machine's door is left untried, and the asker runs alone as it did.
 fn by_its_own_bus(user: Option<String>, runtime: Option<OsString>) -> Option<String> {
-    // A stand-in for the red: the door is tried whatever is named.
-    let _ = runtime;
-    user
+    let bus = Path::new(&runtime.filter(|named| !named.is_empty())?).join("bus");
+    user.filter(|_| bus.exists())
 }
 
 /// The user merge-net runs as, by number, which the machine's door takes

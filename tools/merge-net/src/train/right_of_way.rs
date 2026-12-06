@@ -164,10 +164,11 @@ fn why_heard(
     let aboard = super::riders(root).len();
     let held = holds(root, now);
     let marked = runs(root, now).filter(|_| held.is_none() && aboard > 0);
-    // A stand-in for the red: asked every time, unheard taken for
-    // stopped.
-    let going = going().unwrap_or(false);
-    let unheard = None;
+    let (going, unheard) = match marked.map(|_| going()) {
+        Some(Ok(going)) => (going, None),
+        Some(Err(refused)) => (true, Some(refused)),
+        None => (false, None),
+    };
     yields(held, marked.filter(|_| going), aboard).map(|why| (why, unheard))
 }
 

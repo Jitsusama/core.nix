@@ -387,10 +387,6 @@ fn begun(manager: &Manager, door: &Door, done: &Rerun, run: &Run) -> Result<(), 
     if start(manager, door, run) {
         return Ok(());
     }
-    // A stand-in for the red: a refused start is final and unsaid.
-    if run.commit != "" {
-        return Err(String::new());
-    }
     let shown = manager.asked(door, &["show", &unit, SHOWN]);
     let field = |name: &str| {
         let shown = shown.as_deref().unwrap_or_default();
