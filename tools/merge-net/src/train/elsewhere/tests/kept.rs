@@ -266,3 +266,42 @@ fn a_push_taken_whose_answer_was_lost_keeps_its_name_until_a_listing_lacks_it() 
         }
     }
 }
+
+// A ride begins by taking back what a killed train left, reading
+// what is up where its push fails. Where that can't be read either,
+// or the push of what the listing showed fails too, nothing says a
+// ref is gone: every name that may be up stays kept, said. A ride
+// begun while the remote can't be reached would otherwise forget a
+// ref that stands there, and no ride after it would take it back.
+#[test]
+fn a_rides_beginning_that_cant_take_a_ref_back_keeps_its_name() {
+    let (remote, state, main) = cloned("elsewhere-begin-unreached");
+    let asked = RefCell::new(Vec::new());
+    let takes = asking(&state, &asked, |_| false);
+    let up = put_up(&state, &takes, &main, 100).unwrap();
+    let never = format!("{RUNS}200-0000beef");
+    fs::write(folder(&state).join("runs-up"), format!("{up}\n{never}\n")).unwrap();
+    let unreached = asking(&state, &asked, reaches);
+    let refuses = asking_as(&state, &asked, |arguments| arguments[0] == "push", DENIED);
+    let rows: [(&str, Git, &[&String]); 2] = [
+        ("can't be reached", &unreached, &[&up, &never]),
+        ("lists its refs and refuses each push", &refuses, &[&up]),
+    ];
+    for (which, git, wanted) in rows {
+        let said = sweep(&state, git).unwrap_or_default();
+        let names = names_kept(&state);
+        assert!(
+            names.iter().eq(wanted.iter().copied()) && names_up(&remote) == [up.clone()],
+            "a ride begun against a remote that {which} kept other names than those that \
+             may be up, or took the ref away: kept {names:?}, up {:?}",
+            names_up(&remote)
+        );
+        assert!(
+            said.contains(&up),
+            "a ride begun against a remote that {which} didn't say the ref it left: {said:?}"
+        );
+    }
+    for folder in [&remote, &state] {
+        fs::remove_dir_all(folder).unwrap();
+    }
+}
