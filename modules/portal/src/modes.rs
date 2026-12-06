@@ -22,11 +22,8 @@ use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use terminal_kit::layout;
 
 use crate::keys;
+use crate::language;
 use crate::verbs;
-
-/// How long a key that could begin a pair waits for its second: his
-/// Neovim's `timeoutlen`.
-const PAIR: Duration = Duration::from_millis(300);
 
 /// How soon after the Return that gave a cell the keys another is the
 /// same key held: longer than a held key waits before it first repeats,
@@ -415,7 +412,7 @@ impl Modes {
     /// the leader has waited as long as its verbs wait to be named.
     pub fn wakes(&self) -> Option<Instant> {
         match self.pair {
-            Some((' ', pressed)) if !self.lists => Some(pressed + verbs::WAITS),
+            Some((' ', pressed)) if !self.lists => Some(pressed + language::which_key()),
             _ => None,
         }
     }
@@ -525,7 +522,9 @@ impl Modes {
             .take()
             // The leader waits as long as he likes, as it does once his
             // editor has shown its verbs.
-            .filter(|(first, pressed)| *first == ' ' || now.duration_since(*pressed) <= PAIR)
+            .filter(|(first, pressed)| {
+                *first == ' ' || now.duration_since(*pressed) <= language::wait()
+            })
             .map(|(first, _)| first);
         let control = key.modifiers == KeyModifiers::CONTROL;
         let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
@@ -914,14 +913,14 @@ mod tests {
         // Nothing is named at once: a verb pressed straight after the
         // leader is done before anything could be read.
         assert_eq!((modes.note.as_ref(), modes.lists()), (None, false));
-        assert_eq!(modes.wakes(), Some(now + verbs::WAITS));
+        assert_eq!(modes.wakes(), Some(now + language::which_key()));
         // Held, the leader waits from its first press.
         let held = now + Duration::from_millis(150);
         assert_eq!(modes.take(&letter(' '), pi(), held), []);
-        assert_eq!(modes.wakes(), Some(now + verbs::WAITS));
+        assert_eq!(modes.wakes(), Some(now + language::which_key()));
         modes.woke(now + Duration::from_millis(199));
         assert!(!modes.lists(), "the verbs were named before their wait");
-        modes.woke(now + verbs::WAITS);
+        modes.woke(now + language::which_key());
         assert!(modes.lists(), "the verbs weren't named after their wait");
         assert_eq!(modes.wakes(), None, "it asked to be woken once named");
         // Named, they stay so while the leader is held or pressed again.
@@ -944,7 +943,7 @@ mod tests {
         // comes with no leader waiting names nothing.
         let mut modes = normal();
         assert_eq!(modes.take(&letter(' '), pi(), now), []);
-        modes.woke(now + verbs::WAITS);
+        modes.woke(now + language::which_key());
         assert_eq!(modes.take(&key(KeyCode::Esc, NONE), pi(), later), []);
         assert_eq!((modes.lists(), modes.wakes()), (false, None));
         modes.woke(later);
@@ -1686,7 +1685,7 @@ mod tests {
         let mut modes = normal();
         let now = Instant::now();
         assert_eq!(modes.take(&letter('g'), TermMode::empty(), now), []);
-        let late = now + PAIR + Duration::from_millis(1);
+        let late = now + language::wait() + Duration::from_millis(1);
         assert_eq!(
             modes.take(&letter('g'), TermMode::empty(), late),
             [],

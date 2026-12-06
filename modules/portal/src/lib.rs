@@ -9,6 +9,7 @@
 //! - `cell`: a cell joined, its screen held here.
 //! - `pty`: the pseudo-terminal its join runs on, read to its last word.
 //! - `keys`: a key as the cell's own terminal would send it.
+//! - `language`: the key language's waits, read as it builds.
 //! - `modes`: where a key goes, and what it does there.
 //! - `frame`: every square of the window, and the strokes that draw it.
 //! - `line`: the one line under the cell.
@@ -23,6 +24,7 @@ pub mod cells;
 pub mod finder;
 pub mod frame;
 pub mod keys;
+pub mod language;
 pub mod line;
 pub mod modes;
 pub mod node;

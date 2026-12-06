@@ -716,6 +716,7 @@ mod tests {
     use super::*;
     use crate::cells::Standing;
     use crate::frame::Looks;
+    use crate::language;
     use crate::node::Node;
 
     /// How long an idle host may take over a shell's first words.
@@ -935,7 +936,7 @@ mod tests {
         assert_eq!(rested[1..13], [""; 12], "the leader drew at once");
         opened
             .window
-            .hear(Told::Woke(led + verbs::WAITS))
+            .hear(Told::Woke(led + language::which_key()))
             .expect("it hears");
         let rows = opened.rows();
         let named: Vec<&str> = rows[4..8].iter().map(|row| row.trim()).collect();
@@ -1375,7 +1376,7 @@ mod tests {
         narrow.pressed_at(KeyCode::Char(' '), led);
         narrow
             .window
-            .hear(Told::Woke(led + verbs::WAITS))
+            .hear(Told::Woke(led + language::which_key()))
             .expect("it hears");
         assert_eq!(narrow.rows()[7], rested, "the line gave way to nothing");
         // The narrower has no room for the cell's name beside them,
@@ -1391,7 +1392,7 @@ mod tests {
             assert!(!line.ends_with(verbs), "the line said them at once");
             opened
                 .window
-                .hear(Told::Woke(led + verbs::WAITS))
+                .hear(Told::Woke(led + language::which_key()))
                 .expect("it hears");
             let rows = opened.rows();
             assert!(rows[7].ends_with(verbs), "{:?}", rows[7]);

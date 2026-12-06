@@ -1,7 +1,7 @@
 //! The leader's verbs: a float over the cell that names each key the
 //! leader takes, once the leader has waited as long as his editor's
-//! list of keys does (docs/design.md, Vi's Keys: which-key lists what
-//! can follow after 200 ms). It is laid as that list is, and as the
+//! list of keys does (docs/design.md, Vi's Keys; the key language says
+//! how long, which `language` reads). It is laid as that list is, and as the
 //! finder is: in the window's middle, on the floats' shade with a step
 //! of it round its words, never a line round it and nothing dimmed
 //! behind it, each key in the accent with its verb beside it and what
@@ -9,16 +9,11 @@
 //! names the keys and verbs alone, and one too small for those says
 //! them on the portal's line.
 
-use std::time::Duration;
-
 use terminal_kit::layout::width;
 
 use crate::finder::{AROUND, Inks, STEP};
 use crate::frame::Frame;
 use crate::theme::Theme;
-
-/// How long the leader waits before its verbs are named.
-pub const WAITS: Duration = Duration::from_millis(200);
 
 /// Each key the leader takes, its verb, and what the verb does.
 pub const VERBS: [(char, &str, &str); 4] = [
