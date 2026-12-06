@@ -8,7 +8,7 @@ use super::asks::{another_runs, merged_by, owed_file, owed_kept, second_aboard};
 use super::*;
 use crate::earlier::critical::held_as;
 use crate::earlier::critical::tests::{keep, rounds_of, state as rounds_in};
-use crate::train::owed::held_aboard;
+use crate::train::owed::{asks_by, held_aboard};
 use crate::train::{Merging, falls_again, fell_folder};
 
 /// Have the train under `state` yield, for `turn`, to a run another
@@ -148,6 +148,11 @@ fn a_rider_whose_rounds_never_read_falls_once_that_has_lasted() {
         "a rider whose rounds never read didn't fall for it once that had lasted: \
          {cut:?}, {why:?}"
     );
+    assert_eq!(
+        pauses.get(),
+        3,
+        "a train whose rider fell, so none waits on its rounds, paused as for one"
+    );
     let mut waiting = [&first, &unknown];
     waiting.sort();
     assert!(
@@ -234,7 +239,9 @@ fn a_rider_held_whose_fall_leaves_no_trace_stays_owed_its_ask() {
 // where a list that can't be read owes each rider aboard.
 #[test]
 fn a_list_of_asks_owed_the_train_never_wrote_owes_each_rider_aboard_an_ask() {
-    for (row, damaged) in ["", "0123456789abcdef0123\n", "HEAD"].iter().enumerate() {
+    let no_head = format!("{}\n", "z".repeat(40));
+    let rows = ["", "0123456789abcdef0123\n", "HEAD", &no_head];
+    for (row, damaged) in rows.iter().enumerate() {
         let name = format!("elsewhere-owing-damaged-{row}");
         let (remote, state, [head, unknown]) = cloned_with_riders(&name);
         fs::write(owed_file(&state), damaged.replace("HEAD", &head)).unwrap();
@@ -284,5 +291,34 @@ fn a_rounds_folder_that_isnt_there_holds_no_rider_and_is_said() {
         told.iter()
             .any(|line| line.contains(&folder) && line.contains("aren't there")),
         "a rounds folder that isn't there was said nowhere: {told:?}"
+    );
+    let kept = rounds_in("owing-there");
+    let (held, told) = held_as(&"a".repeat(40), ("owner/name", 2), &kept.join("runs"));
+    assert!(
+        held == Ok(None) && told.is_empty(),
+        "a rounds folder that is there and holds no round held a rider, or was said \
+         not to be there: {held:?}, {told:?}"
+    );
+    fs::remove_dir_all(&kept).unwrap();
+}
+
+// A ride says once, as it begins, which folder it asks by, so its
+// log shows where it looked whatever its riders then read as.
+#[test]
+fn a_ride_says_which_rounds_it_asks_by_and_when_they_arent_there() {
+    let kept = rounds_in("owing-says");
+    let rounds = kept.join("runs");
+    let folder = rounds.display().to_string();
+    let said = asks_by(&rounds);
+    assert!(
+        said.contains(&folder) && !said.contains("isn't there"),
+        "a ride didn't say the rounds folder it asks by, or said one that is there \
+         isn't: {said}"
+    );
+    fs::remove_dir_all(&kept).unwrap();
+    let said = asks_by(&rounds);
+    assert!(
+        said.contains(&folder) && said.contains("isn't there now, so no round holds a rider"),
+        "a ride didn't say its rounds folder isn't there: {said}"
     );
 }

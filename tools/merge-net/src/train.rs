@@ -69,7 +69,6 @@
 // where the log can't take it, which ended a ride on a full disk.
 #![deny(clippy::print_stdout, clippy::print_stderr)]
 
-use std::collections::BTreeSet;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -129,7 +128,7 @@ pub use installed::install;
 use installed::{build, hand_over, handed, newer};
 use landed::{Fell, Left, Merged, boarded_at, keep_landed, keep_left, rode};
 use landing::{Landing, land};
-use owed::Again;
+use owed::{Again, Owed};
 use pulls::aboard;
 pub use pulls::{drafted, numbered};
 use splitting::{After, Splitting, UNTAKEN_FOR};
@@ -918,6 +917,7 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
     let ask = |rider: &Rider| pulls::asked_of(&slug, rider);
     let mut flakes = flaky::Flakes::default();
     let rounds = crate::earlier::critical::rounds();
+    say!("merge-net: {}", owed::asks_by(&rounds));
     let again = |rider: &Merging| owed::held_aboard(&slug, &rounds, rider);
     let mut unsaid = Unsaid::by(&crate::state::now, &std::thread::sleep, &again);
     loop {
@@ -1081,7 +1081,7 @@ fn this_run(
 struct Unsaid<'a> {
     since: Option<u64>,
     yielded: Option<u64>,
-    owed: BTreeSet<String>,
+    owed: Owed,
     now: &'a dyn Fn() -> u64,
     pause: &'a dyn Fn(Duration),
     again: &'a Again<'a>,
@@ -1095,7 +1095,7 @@ impl<'a> Unsaid<'a> {
         Self {
             since,
             yielded,
-            owed: BTreeSet::new(),
+            owed: Owed::default(),
             now,
             pause,
             again,
@@ -1144,12 +1144,19 @@ fn cut_for_a_run(
 ) -> Result<Option<(String, Cut)>, String> {
     let now = (unsaid.now)();
     let (owed, again) = (&mut unsaid.owed, unsaid.again);
-    let mut asked = |takes: &[Merging]| owed::asked(root, &turn.known, takes, owed, again);
+    let known = turn.known.as_slice();
+    let mut asked = |takes: &[Merging]| owed::asked(root, (known, takes), owed, now, again);
     let why = match cut_on_main(root, git, &turn.takes, now, &mut asked)? {
         OnMain::Cut(base, done) => {
             unsaid.since = None;
             if done.merged.is_empty() {
                 unsays(root, git);
+                // A rider left out as its rounds can't be read is asked
+                // of again after a pause, rather than at once and over
+                // again while they don't read.
+                if unsaid.owed.waits_unread() {
+                    (unsaid.pause)(UNTAKEN_PAUSE);
+                }
                 return Ok(None);
             }
             return Ok(Some((base, done)));

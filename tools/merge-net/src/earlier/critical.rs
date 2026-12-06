@@ -114,12 +114,34 @@ pub type Aboard = Result<Option<String>, String>;
 /// under `rounds`, with each line to tell: what the train asks of a
 /// rider, whose pull request its turn already holds. Neither git nor
 /// GitHub is asked, as the train's unit runs in no checkout.
+///
+/// A finding that stands holds the rider, and a record of its change
+/// that can't be read is the error: at `ready` that costs asking once
+/// more, and a rider that fell for it had been barred at its head
+/// for a file a round was still writing. A folder that isn't there
+/// holds nothing, as on a machine that never asked a round, and is
+/// told: the unit reads the folder its own environment names, which
+/// a `ready` asked from another shell may not share.
 pub fn held_as(commit: &str, pull: Pull, rounds: &Path) -> (Aboard, Vec<String>) {
-    let (slug, number) = pull;
-    let (held, told) = judged(commit, Ok(Some((slug.to_owned(), number))), rounds);
-    // A stand-in for the red: what can't be read holds the rider as a
-    // finding does, and a folder that isn't there is said nowhere.
-    (Ok(held), told)
+    let short = crate::short(commit);
+    let found = undecided(rounds, commit, Some(pull));
+    let aboard = if !found.standing.is_empty() {
+        Ok(Some(refusal(short, &found)))
+    } else if found.blind.is_empty() {
+        Ok(None)
+    } else {
+        Err(found.blind.join("; "))
+    };
+    let mut told = found.unread;
+    if !rounds.exists() {
+        told.push(format!(
+            "the review rounds at {} aren't there, so no round holds {short}: the train \
+             asks by the folder its unit's environment names, which a ready asked from \
+             another shell may not share",
+            rounds.display()
+        ));
+    }
+    (aboard, told)
 }
 
 /// What `ready` says of `commit`, which GitHub answered is `pull`, by
