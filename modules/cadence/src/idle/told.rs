@@ -437,7 +437,8 @@ impl Told {
             .filter(|session| self.woken.contains_key(*session))
             .map(|session| plain(session))
             .collect();
-        if !asked.is_empty() {
+        // REDMUT: one wake dropped is unsaid
+        if asked.len() > 1 {
             let more = asked.len().saturating_sub(NAMED_AT_MOST);
             let mut names = asked[..asked.len() - more].join(", ");
             if more > 0 {
