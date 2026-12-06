@@ -787,15 +787,17 @@ fn six_hourly(home: &Home, marker: &Path, watch: Vec<PathBuf>) -> Config {
     config
 }
 
-/// A producers' pass journals its start as its survey begins, as a whole
-/// survey's does, so a walk a stop cuts short still says a pass began.
-#[test]
-fn a_producers_pass_cut_short_in_its_survey_says_it_began() {
-    let home = Home::new();
-    let marker = home.root.join("ran");
+/// A guard whose one producer, on `folder`, ran at its first step and
+/// whose watched stamp has said something new since, with the tick an
+/// hour and more on at which it's due again.
+fn producer_heard(home: &Home, folder: &Path) -> (Guard, Tick) {
+    use disk_guard::config::Source;
     let stamp = home.root.join("stamp");
     fs::write(&stamp, "").unwrap();
-    let config = six_hourly(&home, &marker, vec![stamp.clone()]);
+    let mut config = six_hourly(home, &home.root.join("ran"), vec![stamp.clone()]);
+    if let Some(Source::Producer { path, .. }) = config.sources.get_mut("gc") {
+        folder.clone_into(path);
+    }
     let start = wall().floor();
     let at = |seconds: f64| Tick {
         wall: start + seconds,
@@ -805,8 +807,48 @@ fn a_producers_pass_cut_short_in_its_survey_says_it_began() {
     let mut guard = home.guard(config);
     guard.step(&at(0.0), &CALM).unwrap();
     fs::write(&stamp, "a version").unwrap();
+    (guard, at(3700.0))
+}
+
+/// A producer whose folder is a file by its survey is offered nothing,
+/// though its disk is known, and its walk says it was surveyed, where a
+/// start alone was cut short.
+#[test]
+fn a_producers_survey_that_offers_nothing_journals_its_walk() {
+    let home = Home::new();
+    let cache = home.root.join("cache");
+    fs::create_dir_all(&cache).unwrap();
+    let (mut guard, due) = producer_heard(&home, &cache);
+    fs::remove_dir_all(&cache).unwrap();
+    fs::write(&cache, "not a folder").unwrap();
+    guard.step(&due, &CALM).unwrap();
+    let journal = home.journal();
+    let started = journal
+        .iter()
+        .rposition(|line| line["event"] == "start" && line["why"] == "producers");
+    let walked = journal
+        .iter()
+        .rposition(|line| line["event"] == "walk" && line["step"] == "producers");
+    assert!(
+        started.is_some_and(|at| walked > Some(at)),
+        "a producers' survey that offered nothing journalled no start and walk after it: \
+         {journal:?}"
+    );
+    assert!(
+        home.status()["passing"].is_null(),
+        "a producers' survey that offered nothing left its telling: {}",
+        home.status()["passing"]
+    );
+}
+
+/// A producers' pass journals its start as its survey begins, as a whole
+/// survey's does, so a walk a stop cuts short still says a pass began.
+#[test]
+fn a_producers_pass_cut_short_in_its_survey_says_it_began() {
+    let home = Home::new();
+    let (mut guard, due) = producer_heard(&home, &home.root);
     guard.stop_when(Box::new(|| true));
-    let stepped = guard.step(&at(3700.0), &CALM);
+    let stepped = guard.step(&due, &CALM);
     assert_eq!(
         stepped.map_err(|error| error.kind()),
         Err(std::io::ErrorKind::Interrupted),
