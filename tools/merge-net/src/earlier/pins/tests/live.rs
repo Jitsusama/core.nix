@@ -4,12 +4,14 @@
 //! temporary folder again. It reads the process's environment and the
 //! folder it runs in, which the tests beside it share, so it is asked in
 //! a run of this test binary of its own, a stand-in for `timeout` first
-//! on its path.
+//! on its path. That run's standard error is the ask's own, so it is
+//! also where a leftover the ask's sweep can't remove is seen to be
+//! said.
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::process::Command;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 use std::{env, fs};
 
 use serde_json::json;
@@ -46,6 +48,12 @@ fn words() -> String {
 // made the cache's `nix` folder and then failed, "error: not an
 // absolute path", on 6 December. `NIX_CACHE_HOME` is set, as on a
 // machine that names it, so the ask must drop it.
+//
+// A leftover of an hour past waits in the state folder, shut so it
+// can't be removed: the ask says so on its standard error, the one
+// place a copy of a pinned repo that stays is ever shown, and answers
+// all the same. Run as root, whom a mode doesn't stop, the leftover
+// goes and nothing is said of it, so that half holds nothing there.
 #[test]
 fn the_live_ask_keeps_its_cache_in_the_state_folder_named_whole() {
     let scratch = env::temp_dir().join(format!("merge-net-pin-live-{}", std::process::id()));
@@ -57,6 +65,11 @@ fn the_live_ask_keeps_its_cache_in_the_state_folder_named_whole() {
     fs::write(&stand_in, TIMEOUT).unwrap();
     fs::set_permissions(&stand_in, fs::Permissions::from_mode(0o755)).unwrap();
     let seen = scratch.join("seen");
+    let leftover = scratch.join("state/pin-caches/merge-net-prefetch-1-0-1");
+    fs::create_dir_all(&leftover).unwrap();
+    fs::write(leftover.join("kept"), "").unwrap();
+    let closed = |mode| fs::set_permissions(&leftover, fs::Permissions::from_mode(mode)).unwrap();
+    closed(0o500);
     let ours = env::var_os("PATH").unwrap_or_default();
     let path = env::join_paths(
         [scratch.join("bin")]
@@ -66,6 +79,11 @@ fn the_live_ask_keeps_its_cache_in_the_state_folder_named_whole() {
     let module = module_path!().split_once("::").map_or("", |(_, path)| path);
     let alone = format!("{module}::asked_live_alone");
     let run = || {
+        // A removal that failed leaves the leftover new, so each run
+        // meets it aged afresh.
+        let hours = SystemTime::now() - Duration::from_hours(3);
+        let aged = fs::File::open(&leftover).and_then(|folder| folder.set_modified(hours));
+        aged.expect("the leftover couldn't be aged");
         let ran = Command::new(env::current_exe().unwrap())
             .args(["--exact", "--ignored", "--test-threads=1", "--nocapture"])
             .arg(&alone)
@@ -102,6 +120,18 @@ fn the_live_ask_keeps_its_cache_in_the_state_folder_named_whole() {
         cache.display()
     );
     assert!(!cache.exists(), "the live ask's cache outlived it");
+    let stayed = leftover.exists();
+    closed(0o700);
+    assert!(
+        !stayed
+            || said.contains(&format!(
+                "merge-net: a fetcher cache an ask left at {} over an hour ago couldn't be \
+                 removed",
+                leftover.display()
+            )),
+        "a leftover the live ask's sweep couldn't remove wasn't said on its standard error: \
+         {said}"
+    );
     fs::remove_dir_all(&scratch).unwrap();
 }
 
