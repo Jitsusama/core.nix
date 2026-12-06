@@ -239,3 +239,40 @@ async fn a_process_that_took_a_presences_number_watches_nothing_of_it() {
         "the watch ends, sent nothing of another process's presence"
     );
 }
+
+// And a lane it sprouts: the hold whose tree and fence the lane takes
+// is the one the process that connected runs in, so a process that
+// took its number since is given neither.
+#[tokio::test]
+async fn a_process_that_took_an_askers_number_sprouts_below_no_hold() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), None);
+    let client = client_with(&room, &Holdings::default());
+    // As above: the node has read who connected by the first yield.
+    tokio::task::yield_now().await;
+    started(dir.path(), 501);
+    let (_, refused) = asked(client, json!({"Sprout": {"words": ["a lane"]}})).await;
+    assert!(
+        refuses(&refused, TAKEN),
+        "another process by then: {refused}"
+    );
+}
+
+// And a builder it borrows, which is lent to the quest of the session
+// in that hold.
+#[tokio::test]
+async fn a_process_that_took_an_askers_number_borrows_as_no_hold() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut room = room(dir.path(), None);
+    room.lends_from = Some("osprey".into());
+    let client = client_with(&room, &Holdings::default());
+    // As above: the node has read who connected by the first yield.
+    tokio::task::yield_now().await;
+    started(dir.path(), 501);
+    let lend = json!({"quest": "QEST-20261106-KP0L6A", "id": "01234567".repeat(5)});
+    let (_, refused) = asked(client, json!({"Lend": lend})).await;
+    assert!(
+        refuses(&refused, TAKEN),
+        "another process by then: {refused}"
+    );
+}

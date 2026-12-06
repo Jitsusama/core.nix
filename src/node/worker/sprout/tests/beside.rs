@@ -9,8 +9,10 @@ use super::super::super::super::Shared;
 use super::super::super::super::fences;
 use super::super::super::Processes;
 use super::*;
+use crate::declared::Kind;
 use crate::facts::Attended;
 use crate::link::membership::{Membership as _, Realm};
+use crate::placement::FenceKind;
 use crate::placement::tests::machine;
 use crate::share::exchange::Places;
 use crate::wire::Maker;
@@ -156,7 +158,8 @@ fn fenced_by(given: &Path) -> Option<&'static str> {
 async fn sprouts(room: &Shared<Memory>, asked: Value) -> Result<Started, String> {
     let asked: Sprouting = serde_json::from_value(asked).map_err(|error| error.to_string())?;
     let pid = i32::try_from(std::process::id()).expect("a process id");
-    sprout(room, pid, &asked).await
+    let client = (pid, crate::node::started_at(Some(pid), &room.processes));
+    sprout(room, client, &asked).await
 }
 
 // Joel, 5 December 2026 (b4b38cff): "a mycelial network that is self
@@ -568,4 +571,182 @@ async fn a_sprout_beside_is_refused_what_it_may_not_name_and_asks_nothing() {
         );
     }
     assert!(!given.exists(), "nothing was started on skiff");
+}
+
+// Council, 6 December 2026 (F23, F49; KP0L6A a5cfb495): a sprout
+// beside said no name of its own for its start, so a seat that heard
+// no answer in time and asked again began a second lane on the room,
+// counted twice. It says its asker's own name, as a `"Start"` does,
+// and an ask again under it is answered the lane that began.
+#[tokio::test]
+async fn a_sprout_beside_asked_again_under_its_name_begins_one_lane() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    let tern = room.asks.starting_as("tern", "7e7e7e7e");
+    let asked =
+        || json!({"words": ["hello"], "on": "tern", "zone": "areas/rows", "once": "01J-mine"});
+    let first = sprouts(&room, asked()).await.expect("it sprouts on tern");
+    let again = sprouts(&room, asked())
+        .await
+        .expect("asked again, it is answered");
+    assert_eq!(
+        (first.machine.as_str(), first.held.as_str()),
+        ("tern", "7e7e7e7e"),
+        "where tern says it began"
+    );
+    assert_eq!(
+        (&again.machine, &again.held, &again.folder),
+        (&first.machine, &first.held, &first.folder),
+        "the same lane both times"
+    );
+    let starts = tern.lock().expect("what tern was asked").clone();
+    let [start] = starts.as_slice() else {
+        panic!("tern is asked one start: {starts:?}");
+    };
+    assert!(
+        start.once.as_deref().is_some_and(|name| name != "01J-mine"),
+        "under a name of this node's making, which tern takes for no other asker's: {start:?}"
+    );
+    assert!(!given.exists(), "nothing was started on skiff");
+}
+
+// A name is its asker's own: the same one from another cell is
+// another lane, as it is of any start.
+#[tokio::test]
+async fn a_sprout_beside_under_a_name_another_cell_said_begins_its_own_lane() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let tern = room.asks.starting_as("tern", "7e7e7e7e");
+    let asked =
+        || json!({"words": ["hello"], "on": "tern", "zone": "areas/rows", "once": "01J-mine"});
+    sprouts(&room, asked()).await.expect("4UHC5Q's sprouts");
+    // Another cell answers in that hold now.
+    let mut other = presence("01a1", "OTHER1");
+    other["owner"] = json!({"pid": 4242});
+    room.store.start_here("01a1", other, true);
+    room.read_sessions();
+    sprouts(&room, asked()).await.expect("OTHER1's sprouts");
+    let starts = tern.lock().expect("what tern was asked").clone();
+    let [first, second] = starts.as_slice() else {
+        panic!("tern is asked two starts: {starts:?}");
+    };
+    assert_eq!(
+        (first.made_by.clone(), second.made_by.clone()),
+        (
+            Some(Maker::Cell("4UHC5Q".to_owned())),
+            Some(Maker::Cell("OTHER1".to_owned()))
+        ),
+        "one for each cell"
+    );
+    assert_ne!(first.once, second.once, "each under a name of its own");
+}
+
+// A name out of a start's own bounds, or one for a lane that begins
+// here, is refused at this node and no machine is asked.
+#[tokio::test]
+async fn a_sprout_beside_under_no_name_a_start_takes_asks_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    let tern = room.asks.starting_as("tern", "7e7e7e7e");
+    for (name, why) in [
+        (String::new(), "a name of no bytes"),
+        ("n".repeat(65), "a name past 64 bytes"),
+    ] {
+        let asked = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows", "once": name});
+        let refused = sprouts(&room, asked).await.expect_err(why);
+        assert!(refused.contains("1 to 64 bytes"), "{why}: {refused}");
+    }
+    let here = json!({"words": ["hello"], "once": "01J-mine"});
+    let refused = sprouts(&room, here).await.expect_err("a name, here");
+    assert!(refused.contains("only on a room beside"), "{refused}");
+    assert!(
+        tern.lock().expect("what tern was asked").is_empty(),
+        "tern is asked nothing"
+    );
+    assert!(!given.exists(), "nothing was started on skiff");
+}
+
+/// What the words `given` keeps of a start begun behind `cut` do, run
+/// from `began` with `echo ran` in place of the start's own command:
+/// whether they ended well, and what they said on each stream.
+fn cut_then_ran(given: &Path, cut: &Path, began: &Path) -> (bool, String, String) {
+    let told = fs::read_to_string(given).expect("its words");
+    // The holder is told what each run goes within as one word of JSON.
+    let within = told
+        .lines()
+        .skip_while(|word| *word != "--within")
+        .nth(1)
+        .expect("what it runs within");
+    let words: Vec<String> = serde_json::from_str(within).expect("words");
+    let at = words
+        .iter()
+        .position(|word| Path::new(word) == cut)
+        .expect("the cut's program among its words");
+    assert_eq!(words[at - 4], "sh", "a shell runs the cut: {words:?}");
+    // `-c WORDS cut CUT NAME ZONE`, then the start's own command.
+    let out = std::process::Command::new("sh")
+        .args(&words[at - 3..at + 3])
+        .args(["echo", "ran"])
+        .current_dir(began)
+        .output()
+        .expect("it runs");
+    (
+        out.status.success(),
+        String::from_utf8_lossy(&out.stdout).into_owned(),
+        String::from_utf8_lossy(&out.stderr).into_owned(),
+    )
+}
+
+// KP0L6A 855a6a07: a lane from beside names no folder, so where the
+// room's cut failed its command ran where the launcher began, the
+// sessions' home, and only the guard a sprout's own command carries
+// ended it there. A strict start naming no folder has nowhere else to
+// begin: where no tree is cut it runs no command and ends badly, the
+// cut's line its last words. One naming a folder still begins there,
+// since a session in the wrong folder can still cut a tree.
+#[tokio::test]
+async fn a_lane_from_beside_whose_cut_fails_runs_no_command() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _, _) = skiff_beside_rooms(dir.path());
+    let sent = skiff.asks.starting_as("tern", "7e7e7e7e");
+    let asked = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows"});
+    sprouts(&skiff, asked).await.expect("it sprouts on tern");
+    let start = sent.lock().expect("what tern was asked")[0].clone();
+    let far = tempfile::tempdir().expect("a temporary folder");
+    let (tern, given, cut) = a_room(far.path(), "tern");
+    crate::stand_in::program(&cut, "#!/bin/sh\necho 'no room for a tree' >&2\nexit 3\n");
+    match tern.relayed_over("skiff", start.clone(), true).await {
+        Ok(Response::Started(started)) => assert_eq!(started.machine, "tern"),
+        other => panic!("a room begins it: {other:?}"),
+    }
+    let (well, out, err) = cut_then_ran(&given, &cut, far.path());
+    assert!(
+        !well && out.is_empty(),
+        "it runs no command and ends badly: {out:?} {err:?}"
+    );
+    let last = err.lines().last().unwrap_or_default();
+    assert!(
+        last.contains("no tree was cut") && last.contains("areas/rows"),
+        "the cut's line its last words: {err:?}"
+    );
+    assert!(
+        err.starts_with("no room for a tree"),
+        "after the cut's own: {err:?}"
+    );
+    // One that names a folder begins there all the same.
+    let folder = far.path().join("worker").join("src");
+    fs::create_dir_all(&folder).expect("a folder of the sessions'");
+    let named = Start {
+        folder: Some(folder),
+        ..start
+    };
+    match tern.relayed_over("skiff", named, true).await {
+        Ok(Response::Started(started)) => assert_eq!(started.machine, "tern"),
+        other => panic!("a room begins one naming a folder: {other:?}"),
+    }
+    let (well, out, err) = cut_then_ran(&given, &cut, far.path());
+    assert!(
+        well && out == "ran\n" && err.contains("no tree was cut"),
+        "its command runs where it began, the cut's line said: {out:?} {err:?}"
+    );
 }

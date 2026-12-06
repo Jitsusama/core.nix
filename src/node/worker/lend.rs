@@ -38,12 +38,13 @@ pub(super) struct Lending {
 }
 
 /// Asks the machine this one borrows from to lend a builder for `asked`,
-/// for the session in the hold process `pid` runs in, answering as that
-/// machine started it; or why not, in one line, the maker's refusal in
-/// its own words.
+/// for the session in the hold the process `client` runs in, while it
+/// is still the one that connected ([`own::asker_hold`]), answering as
+/// that machine started it; or why not, in one line, the maker's
+/// refusal in its own words.
 pub(super) async fn lend<S: Store>(
     shared: &Shared<S>,
-    pid: i32,
+    client: (i32, Option<u64>),
     asked: &Lending,
 ) -> Result<Started, String> {
     let lender = shared.lends_from.clone().ok_or_else(|| {
@@ -57,7 +58,7 @@ pub(super) async fn lend<S: Store>(
         .map(str::to_owned)
         .collect();
     crate::gate::asked(&command).map_err(|why| format!("no lend is asked: {why}"))?;
-    let hold = own::hold_of(&shared.held, pid, &shared.processes)?;
+    let hold = own::asker_hold(&shared.held, client, &shared.processes)?;
     let session = sprout::asking_in(shared, &hold)?;
     if session.quest.as_deref() != Some(asked.quest.as_str()) {
         return Err(format!(
