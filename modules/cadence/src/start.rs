@@ -200,14 +200,24 @@ pub fn revive(
     Ok(said)
 }
 
+/// How a look's line is sent: to whom, as what kind, and its words.
+type Sends<'a> = &'a dyn Fn(&str, &str, String) -> io::Result<()>;
+
+/// How one queued to start is judged again: what holds it, and how it
+/// stands.
+type Judges<'a> = &'a dyn Fn(&Seen) -> (Held, Verdict);
+
+/// How a session is started in its folder, with what holds it and the
+/// workspace its window was last on: the line that says it was.
+type Opens<'a> = &'a dyn Fn(&Seen, &str, &Held, Option<u32>) -> String;
+
 /// What a look does on the machine, which a case stands in for: how a
 /// line is sent, how one queued to start is judged again, and how it is
-/// started in its folder, with what holds it and the workspace its
-/// window was last on, giving the line that says so.
+/// started.
 struct Hands<'a> {
-    send: &'a dyn Fn(&str, &str, String) -> io::Result<()>,
-    judge: &'a dyn Fn(&Seen) -> (Held, Verdict),
-    open: &'a dyn Fn(&Seen, &str, &Held, Option<u32>) -> String,
+    send: Sends<'a>,
+    judge: Judges<'a>,
+    open: Opens<'a>,
 }
 
 /// What a look does once every watched session is judged: says those
