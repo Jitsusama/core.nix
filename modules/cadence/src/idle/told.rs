@@ -41,19 +41,27 @@ impl Woken {
 pub const HEARD_FOR: i64 = 24 * 3600;
 
 /// How long the ticks may see a session under way after it was heard
-/// of, in seconds, and it still have only answered: five minutes, one
-/// tick to the next. Past it the session worked, and its next idleness
-/// is news whatever step it names. A step's name alone can't show that:
-/// one that works hours on the step it was heard of, a spared helper
-/// that takes its next piece naming none, and one naming no step that is
-/// given a piece would each sit unsaid for the rest of the day.
-pub const ANSWERS_WITHIN: i64 = 5 * 60;
+/// of, in seconds, and it still have only answered: two minutes. Two
+/// ticks running that both find it under way are a stretch this long
+/// or longer, so the session worked, and its next idleness is news
+/// whatever step it names. The ticks come five minutes apart by the
+/// timer, and each reads its clock in whole seconds as it starts, late
+/// by seconds or by minutes under load: held to the five minutes
+/// itself, two ticks 299 s apart left a session that had worked unsaid
+/// for the rest of the day. Two this close are one run by hand on
+/// another's heels, or a tick minutes late before one on time. A step's
+/// name alone can't show work: one that works hours on the step it was
+/// heard of, a spared helper that takes its next piece naming none, and
+/// one naming no step that is given a piece would each sit unsaid for
+/// the rest of the day.
+pub const ANSWERS_WITHIN: i64 = 2 * 60;
 
 /// How far apart two ticks that both see a session under way may be, in
-/// seconds, and be one stretch: ten minutes, two ticks, so one tick that
-/// never ran breaks none. Past it cadence wasn't looking, and what it
+/// seconds, and be one stretch: thirteen minutes, two ticks and three
+/// minutes' lateness, so one tick that never ran breaks none though
+/// the next starts late. Past it cadence wasn't looking, and what it
 /// saw at either end says nothing of between.
-const ONE_STRETCH: i64 = 10 * 60;
+const ONE_STRETCH: i64 = 13 * 60;
 
 /// What a session's orchestrator last heard of it at two hours idle.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -84,11 +92,12 @@ impl Heard {
     /// run that answers and ends between two ticks, however many of them
     /// a day brings, never does. A presence's last turn isn't asked: it
     /// is one model call, seconds long, of however many a run made since
-    /// the tick before, and a job is no turn at all.
+    /// the tick before, and a job is no turn at all. A tick whose clock
+    /// reads before the last one's begins a stretch of its own.
     pub(super) fn sees(&mut self, s: &Quiet, now: i64) {
         let under_way = s.running && (s.busy || s.working);
         self.moved = under_way.then(|| match self.moved {
-            Some((from, till)) if now - till <= ONE_STRETCH => (from, now),
+            Some((from, till)) if (0..=ONE_STRETCH).contains(&(now - till)) => (from, now),
             _ => (now, now),
         });
     }

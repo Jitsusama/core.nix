@@ -1005,22 +1005,47 @@ fn job(now: i64, turned: i64) -> Tick {
 
 /// Ticks from `b` on by what they see, each with how often the idleness
 /// after them is told again: only work a tick finds still under way at
-/// the next is work.
+/// the next is work. The timer's ticks are five minutes apart, each
+/// late by what its start took, so the bounds are held a second either
+/// side, off the timer's own period.
 fn seen_since(b: i64) -> Vec<(&'static str, Vec<Tick>, usize)> {
     let apart = vec![run(b), rest(b + 300, b + 100), run(b + 600)];
+    let runs = |at: &[i64]| at.iter().map(|after| run(b + after)).collect::<Vec<Tick>>();
     vec![
         ("an answer seen ended", vec![rest(b + 60, b)], 0),
-        ("a run ended by the next tick", vec![run(b)], 0),
+        ("a run ended by the next tick", runs(&[0]), 0),
         ("two runs, at rest the tick between", apart, 0),
+        ("runs two hours apart, no tick between", runs(&[0, 7200]), 0),
+        ("a run at two ticks", runs(&[0, 300]), 1),
         (
-            "runs two hours apart, no tick between",
-            vec![run(b), run(b + 7200)],
+            "a run at two ticks, the second a second early",
+            runs(&[0, 299]),
+            1,
+        ),
+        (
+            "a run at two ticks, the first three minutes late",
+            runs(&[0, 120]),
+            1,
+        ),
+        (
+            "a run at a tick and one by hand on its heels",
+            runs(&[0, 119]),
             0,
         ),
-        ("a run at two ticks", vec![run(b), run(b + 300)], 1),
         (
             "a run at two ticks, the one between never run",
-            vec![run(b), run(b + 600)],
+            runs(&[0, 600]),
+            1,
+        ),
+        (
+            "the same, the second three minutes late",
+            runs(&[0, 780]),
+            1,
+        ),
+        ("the same, a second later than that", runs(&[0, 781]), 0),
+        (
+            "a run at two ticks after the clock was set back",
+            runs(&[300, 0, 150]),
             1,
         ),
         (
