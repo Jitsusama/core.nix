@@ -14,7 +14,7 @@ use terminal_kit::layout::width;
 
 use crate::chords::{self, Verb};
 use crate::finder::{AROUND, Inks, STEP};
-use crate::frame::Frame;
+use crate::frame::{Float, Frame};
 use crate::theme::Theme;
 
 /// The squares of shade between a key and its verb, and between a verb
@@ -29,14 +29,10 @@ pub fn on_a_line() -> Vec<String> {
         .collect()
 }
 
-/// Where the float lies, and what it holds.
+/// Where the verbs' float lies, and how its words are laid in it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Laid {
-    /// The float's first square and row, and its size.
-    left: u16,
-    top: u16,
-    across: u16,
-    down: u16,
+    float: Float,
     /// The squares the widest verb takes.
     verb: u16,
     /// Whether there's room to say what each verb does.
@@ -70,10 +66,7 @@ fn laid(columns: u16, rows: u16) -> Option<Laid> {
     let across = if does { whole } else { named } + 2 * STEP.0;
     let down = listed + 2 * STEP.1;
     Some(Laid {
-        left: (columns - across) / 2,
-        top: (rows - down) / 2,
-        across,
-        down,
+        float: Float::centred(columns, rows, across, down),
         verb,
         does,
     })
@@ -82,21 +75,24 @@ fn laid(columns: u16, rows: u16) -> Option<Laid> {
 /// Draws the float over the cell's `rows` rows of the frame, and says
 /// whether it did: it draws nothing where the window has no room.
 pub fn draw(frame: &mut Frame, rows: u16, theme: &Theme) -> bool {
-    let Some(laid) = laid(frame.columns, rows) else {
+    let Some(Laid {
+        float,
+        verb: widest,
+        does,
+    }) = laid(frame.columns, rows)
+    else {
         return false;
     };
     let inks = Inks::of(theme);
-    for row in laid.top..laid.top + laid.down {
-        frame.fill(laid.left, row, laid.across, inks.shade);
-    }
-    let first = laid.left + STEP.0;
+    frame.shade(float, inks.shade);
+    let first = float.left + STEP.0;
     let named = first + 1 + GAP;
-    let said = named + laid.verb + GAP;
-    for (row, Verb { key, verb, says }) in (laid.top + STEP.1..).zip(chords::verbs()) {
+    let said = named + widest + GAP;
+    for (row, Verb { key, verb, says }) in (float.top + STEP.1..).zip(chords::verbs()) {
         frame.write(first, row, &key.to_string(), inks.accent, 1);
-        frame.write(named, row, verb, inks.text, laid.verb);
-        if laid.does {
-            let room = laid.left + laid.across - STEP.0 - said;
+        frame.write(named, row, verb, inks.text, widest);
+        if does {
+            let room = float.left + float.across - STEP.0 - said;
             frame.write(said, row, says, inks.muted, room);
         }
     }
