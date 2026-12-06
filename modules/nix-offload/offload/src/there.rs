@@ -8101,6 +8101,32 @@ mod tests {
         drop((taking, copy));
     }
 
+    // A lock that can't be asked answers as not held, as a turn found
+    // free does. A file opened as a path alone takes no lock, so asking
+    // it is refused whoever holds the turn: the look reads that as held
+    // by none, not as held for good, which would park every waiter on a
+    // turn nothing could ever show free.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_turn_that_cannot_be_asked_reads_as_held_by_none() {
+        use std::os::unix::fs::OpenOptionsExt;
+        let folder = tempfile::tempdir().expect("a folder");
+        let path = folder.path().join("turn");
+        fs::write(&path, "").expect("a turn");
+        let holder = fs::File::open(&path).expect("the turn's file");
+        holder.try_lock().expect("the turn, held");
+        let unasked = fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_PATH)
+            .open(&path)
+            .expect("the turn's file, as a path alone");
+        assert!(
+            !taken_elsewhere(&unasked),
+            "a lock that couldn't be asked read as held"
+        );
+        drop(holder);
+    }
+
     /// How many of the given turns in `folder` are held elsewhere now.
     /// One not made yet is held by none; one there that can't be opened
     /// fails the test, as one that can't be asked does.
