@@ -152,6 +152,10 @@ fn only_a_node_mycelium_says_gave_no_answer_may_be_starting() {
     for gone in [
         "1 mycelium: no node answers at /run/work.sock: no such file",
         "1 mycelium: the node at /run/work.sock didn't answer within 4s",
+        // As it says a hang-up at the node's own socket, naming none,
+        // and at a worker socket, naming it.
+        "1 mycelium: the node hung up before it answered",
+        "1 mycelium: the node at /run/work.sock hung up before it answered",
         "1 mycelium: the node at /run/work.sock hung up unanswered: reset",
         "1 mycelium: the node at /run/work.sock hung up before it read the ask whole: reset",
     ] {
@@ -167,6 +171,8 @@ fn only_a_node_mycelium_says_gave_no_answer_may_be_starting() {
         // quoted from something else, or said of something else.
         "1 mycelium: the node refused it: a change is titled the node at CI hung up again",
         "1 mycelium: it was told that no node answers at /run/work.sock",
+        "1 mycelium: it was told that the node hung up before it answered",
+        "1 mycelium: the node hung upon its own word",
         "1 mycelium: the node at /run/work.sock answered what can't be read",
         "1 no node answers at /run/work.sock: refused",
         // And not on the line the round says, which is its first.
