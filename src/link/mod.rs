@@ -1421,8 +1421,12 @@ async fn run_paced(
     // Whether the ways kept leave the far end the machine it said: one
     // they speak against is no sibling proven, and no way it says is
     // kept, since its own word of its way would prove it next time.
-    let held = dialled != Dialled::Line || reached::holds(&other.machine, reached.as_deref()).await;
-    if !held {
+    // It is judged again as the ways kept change ([`End::judge_again`]).
+    let mut unheld = None;
+    if dialled == Dialled::Line {
+        unheld = reached::Unheld::found(&other.machine, reached.as_deref()).await;
+    }
+    if unheld.is_some() {
         dialled = Dialled::Unpinned;
     }
     if worker {
@@ -1523,7 +1527,8 @@ async fn run_paced(
         ),
         lender: lends_to(starting.as_ref(), worker || releases),
         hyphae: hyphae::Answering::new(),
-        ways: ways_of(starting.as_ref(), membership, &other, releases).filter(|_| held),
+        ways: ways_of(starting.as_ref(), membership, &other, releases),
+        unheld,
         housed: if matches!(
             starting
                 .as_ref()
@@ -2626,9 +2631,9 @@ enum Lending {
 /// machine or doesn't, and the `other`, where both say they pass them.
 /// None over a link the other machine dialled by a key pinned to no
 /// machine: a way is kept by who said it, and such an end is whichever
-/// machine its hello says. So is the far end of a dialled line that
-/// the ways kept speak against ([`reached::holds`]), which the link's
-/// opening leaves out.
+/// machine its hello says. So is the far end of a dialled line while
+/// the ways kept speak against it ([`reached::Unheld`]), over which
+/// the end neither says nor keeps any.
 fn ways_of(
     starting: Option<&Starting>,
     membership: &impl Membership,
@@ -2812,7 +2817,7 @@ enum Dialled {
     /// Nothing: the other end dialled this one, or this node's dial
     /// pins no name, or a program dialled it, or a way this node keeps
     /// says otherwise of the name it said or the address dialled
-    /// ([`reached::holds`]).
+    /// ([`reached::Unheld`]), for as long as one does.
     Unpinned,
     /// That it is the machine a line of this node's SSH file reaches:
     /// the dial pins the first name said over it ([`pinned`]), and SSH
@@ -3273,6 +3278,11 @@ struct End<S: Store> {
     /// machine's are kept; none while they are read or written, away
     /// from the link's own work.
     ways: Option<Box<ways::Passing>>,
+    /// The far end of a line of this node's SSH file, where the ways
+    /// kept spoke against the name it said as the link opened, until
+    /// they no longer do ([`Self::judge_again`]). While it stands the
+    /// end is no sibling proven and no way crosses the link.
+    unheld: Option<reached::Unheld>,
     /// The gates this machine answers for the workers it names, which
     /// are the one start a worker may ask of it ([`crate::gate`]).
     gates: Option<Arc<Gates>>,
@@ -5824,8 +5834,8 @@ impl<S: Store> End<S> {
     /// a room each line of that file is its maker's word, and its host
     /// key is told by the same hand. A line written from a way another
     /// machine passed on reads the same here, so the name said is held
-    /// to the ways this node keeps as the link opens
-    /// ([`reached::holds`]).
+    /// to the ways this node keeps as the link opens, and again as
+    /// they change where they spoke against it ([`reached::Unheld`]).
     const fn hears_a_proven_sibling(&self) -> bool {
         !self.worker && self.homed.keeps_few() && self.proved()
     }
@@ -7281,6 +7291,7 @@ impl<S: Store> End<S> {
         self.follow_again(writing).await?;
         self.take_waiting(writing).await?;
         self.share(Exchange::look, writing).await?;
+        self.judge_again().await;
         self.say_ways(writing).await?;
         let Some(mut following) = self.following.take() else {
             return Ok(());
@@ -7340,12 +7351,34 @@ impl<S: Store> End<S> {
         (self.exchange.as_ref()).is_some_and(Exchange::made_by_the_other)
     }
 
+    /// Judges again the far end of a line of this node's SSH file
+    /// that the ways kept spoke against as the link opened, since
+    /// nothing it says over the link can mend them: a room given an
+    /// address one gone within the day held reads so until its own
+    /// way is kept, and would for the link's life. Once they speak
+    /// against it no longer it is the machine its line reaches, as if
+    /// held from the first, and ways cross from the same look. One
+    /// held is never judged again: a way passed on since proves
+    /// nothing against the machine a line already reached.
+    async fn judge_again(&mut self) {
+        let Some(unheld) = self.unheld.as_mut() else {
+            return;
+        };
+        if unheld.holds_now().await {
+            self.unheld = None;
+            self.dialled = Dialled::Line;
+        }
+    }
+
     /// Says to the other end the ways this machine holds that it hasn't
     /// said to it and didn't hear from it, its own first, where ways
     /// cross this link, once those it said that waited on what this
     /// machine declares are kept, or let go where they don't. They are
     /// read and written away from the link's own work.
     async fn say_ways(&mut self, writing: &mut Counted<impl AsyncWrite + Unpin>) -> io::Result<()> {
+        if self.unheld.is_some() {
+            return Ok(());
+        }
         match self.passes_ways() {
             Some(true) => {}
             Some(false) if self.ways.as_deref().is_some_and(ways::Passing::waits) => {
@@ -7383,6 +7416,9 @@ impl<S: Store> End<S> {
     /// look ([`Self::say_ways`]), which the log is told as the first
     /// of them waits.
     async fn hear_ways(&mut self, said: Vec<ways::Said>) -> io::Result<()> {
+        if self.unheld.is_some() {
+            return Ok(());
+        }
         match self.passes_ways() {
             Some(true) => {}
             Some(false) => {
