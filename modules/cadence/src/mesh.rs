@@ -116,6 +116,33 @@ impl Rosters {
     }
 }
 
+/// What the group an orchestrator's sessions hear is named by, before
+/// its address.
+const ORCHESTRATION: &str = "#orchestration/";
+
+/// The orchestration a session hears among `groups` that isn't its own,
+/// `own` being every name it goes by: the one name its orchestration
+/// groups give once its own are left out, in the letters the group has
+/// it in, and none where they give two, which says nothing of whose it
+/// is. A session joins its orchestrator's group though nothing wrote its
+/// `orchestratedBy`: on 5 December 1047D864 and 81FBF942, both hearing
+/// #orchestration/ikq63g and naming no orchestrator, had their idle lines
+/// laid to the hour's orchestrator, which holds neither.
+#[must_use]
+pub fn led_by<'a>(groups: impl IntoIterator<Item = &'a str>, own: &[&str]) -> Option<&'a str> {
+    let mut heard = groups
+        .into_iter()
+        .filter_map(|group| {
+            let (kind, name) = group.split_at_checked(ORCHESTRATION.len())?;
+            (kind.eq_ignore_ascii_case(ORCHESTRATION) && !name.is_empty()).then_some(name)
+        })
+        .filter(|name| !own.iter().any(|o| o.eq_ignore_ascii_case(name)));
+    let first = heard.next()?;
+    heard
+        .all(|other| other.eq_ignore_ascii_case(first))
+        .then_some(first)
+}
+
 /// The shared pi host a conversation runs in, as its presence names it.
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 pub struct Hosted {
@@ -132,6 +159,26 @@ impl Presence {
         let began: jiff::Timestamp = last["at"].as_str()?.parse().ok()?;
         let took = last["duration_ms"].as_i64().unwrap_or_default();
         Some((began.as_millisecond() + took) / 1000)
+    }
+
+    /// Whom it is orchestrated by: the cell its `orchestratedBy` names,
+    /// else the one orchestration it hears that isn't its own (see
+    /// `led_by`), in capitals, as an address is written. Its own are those
+    /// named by an address it keeps or by its quest's short id, which is
+    /// its cell's address though a successor goes by another.
+    #[must_use]
+    pub fn orchestrator(&self) -> Option<String> {
+        if let Some(by) = self.orchestrated_by.as_ref().filter(|by| !by.is_empty()) {
+            return Some(by.clone());
+        }
+        let quest = self.quest.as_deref().and_then(|q| q.rsplit('-').next());
+        let own: Vec<&str> = self
+            .addresses
+            .iter()
+            .map(String::as_str)
+            .chain(quest)
+            .collect();
+        led_by(self.groups.iter().map(String::as_str), &own).map(str::to_ascii_uppercase)
     }
 
     /// The next step it says it has, when it names one.

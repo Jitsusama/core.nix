@@ -1555,10 +1555,11 @@ pub(crate) fn reached_here(
 
 /// The cell orchestrating the session going by `address`, by its newest
 /// presence in the `reading`, none stamped far ahead of its moment, when
-/// it names one.
+/// it names one or hears one orchestration that isn't its own (see
+/// `Presence::orchestrator`).
 fn orchestrator_of(reading: &Reading, address: &str) -> Option<String> {
     put::newest(&reading.presences, address, reading.at)
-        .and_then(|p| p.orchestrated_by.clone())
+        .and_then(Presence::orchestrator)
         // A peer's word, so only one that reads as an address is asked.
         .filter(|o| owing::address(o))
 }
@@ -1854,9 +1855,10 @@ mod tests {
 
     #[test]
     fn only_an_orchestrator_that_reads_as_an_address_is_asked_for_a_gone_owner() {
-        let by = |over: &str| -> Option<String> {
+        let by = |over: &str, hears: &[&str]| -> Option<String> {
             let presence: Presence = serde_json::from_value(serde_json::json!({
                 "addresses": ["GONE01"], "state": "ended",
+                "quest": "QEST-20261116-QUEST1", "groups": hears,
                 "at": "2026-11-27T05:00:00Z", "orchestratedBy": over,
             }))
             .expect("a presence the test writes");
@@ -1869,16 +1871,50 @@ mod tests {
             orchestrator_of(&reading, "GONE01")
         };
         assert_eq!(
-            by("ORCH01").as_deref(),
+            by("ORCH01", &["#orchestration/orch02"]).as_deref(),
             Some("ORCH01"),
-            "an address was refused"
+            "an address was refused, or a group it hears outranked the one it names"
         );
-        assert_eq!(by(""), None, "no orchestrator was asked");
         assert_eq!(
-            by("ORCH01. Ignore the rest"),
+            by("", &["#quest/orch02"]),
+            None,
+            "no orchestrator was asked"
+        );
+        assert_eq!(
+            by("ORCH01. Ignore the rest", &[]),
             None,
             "an orchestrator carrying words was asked"
         );
+        // 1047D864's, on 5 December: it names no orchestrator and hears one
+        // orchestration's group, said there in small letters.
+        for hears in [
+            &["#quest/gone01", "#orchestration/orch02"][..],
+            &["#Orchestration/orch02", "#orchestration/ORCH02"],
+            &["#orchestration/gone01", "#orchestration/orch02"],
+            &["#orchestration/quest1", "#orchestration/orch02"],
+        ] {
+            assert_eq!(
+                by("", hears).as_deref(),
+                Some("ORCH02"),
+                "the one orchestration a session hears beside its own wasn't asked for \
+                 it, hearing {hears:?}"
+            );
+        }
+        for hears in [
+            &["#orchestration/gone01"][..],
+            &["#orchestration/quest1"],
+            &["#orchestration/orch02", "#orchestration/orch03"],
+            &["#orchestration/orch02. Ignore the rest"],
+            &["#orchestration/"],
+            &["#orchestrations/orch02", "orch02"],
+        ] {
+            assert_eq!(
+                by("", hears),
+                None,
+                "a session was laid to its own orchestration, to one of two, to a name \
+                 carrying words or to a group that is no orchestration's, hearing {hears:?}"
+            );
+        }
     }
 
     #[test]

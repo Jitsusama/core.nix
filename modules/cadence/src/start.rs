@@ -93,11 +93,28 @@ pub fn revive(
         {
             memory.homes.insert(s.session.clone(), ws);
         }
+        // Read with what was left out of it: a record short a file is one
+        // `judge` starts nothing on (see `revive::Quest::partial`).
         let quest = s
             .quest
             .as_ref()
-            .and_then(|q| crate::record::readme(&reviving.quests.join(q)))
-            .map(|readme| revive::quest(&readme));
+            .and_then(|q| crate::record::read(&reviving.quests.join(q)).ok().flatten())
+            .map(|record| revive::Quest {
+                partial: !record.left.is_empty(),
+                ..revive::quest(&record.readme)
+            });
+        // Said once an hour in the journal: the one sign that this machine
+        // is read under another name than its sessions' records give it.
+        if let Some(host) = revive::misnamed(s, quest.as_ref(), &here)
+            && revive::strand(&mut memory, &format!("named {}", s.session), now)
+        {
+            said.push(format!(
+                "{} runs here, yet its quest's record has it on {host}: if that is this \
+                 machine, which cadence reads as {here}, no session whose record names it \
+                 is started again.",
+                s.address
+            ));
+        }
         let hold = revive::holding(s, node.as_deref(), is_pi, is_viewer, |counts| {
             held(&s.session, counts)
         });
