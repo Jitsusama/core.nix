@@ -564,8 +564,11 @@ pub enum Frame {
     /// The carries this end's machine's node ordered within the last
     /// day, newest first, as [`kept::told`] says each, so the person sees
     /// them from the other end's machine too. Sent only where both ends
-    /// said they `shows`, and never on a link that `releases` a machine,
-    /// whose lent machine's person is not the person's own.
+    /// said they `shows`, and on a link that `releases` a machine, whose
+    /// lent machine's person is not the person's own, only by the end
+    /// that releases it: only those that go to that machine from
+    /// another than its own, and of each only what an arrival there
+    /// is held to rather than all [`kept::told`] says.
     Carries {
         /// The carries, at most [`kept::MOST_TOLD`].
         carries: Vec<Value>,
@@ -1457,6 +1460,15 @@ async fn run_paced(
         dialled,
         worker,
         shows: membership.hello().shows && other.shows && !releases && !other.releases && !worker,
+        arrivals: match (
+            membership.hello().shows && other.shows,
+            releases,
+            other.releases,
+        ) {
+            (true, true, false) => Arrivals::Tells { told: false },
+            (true, false, true) => Arrivals::Keeps,
+            _ => Arrivals::Neither,
+        },
         handover: Handover::new(other.releases, skipped_shares),
         // Two ends that both take facts each say their machine every
         // minute, so either hearing nothing for longer knows the other
@@ -3124,6 +3136,30 @@ enum Housed {
     ApartFromItsNode,
 }
 
+/// How the carries that go to a machine cross a link one of whose
+/// ends made the other, where both ends said they show carries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Arrivals {
+    /// Neither end made the other, or one shows no carries.
+    Neither,
+    /// This end's way in releases the other end's machine, as the end
+    /// that made it does, so it tells that machine of the carries its
+    /// node asked of another machine's that go to it, and of no
+    /// other, nor of one that leaves this machine itself
+    /// ([`arriving_there`]); `told` says whether it last told of
+    /// any, so telling of none lets those go.
+    Tells {
+        /// Whether it last told of any.
+        told: bool,
+    },
+    /// The other end said it releases this machine, as the end that
+    /// made it does: what it tells of carries that come here is kept
+    /// as this machine's maker's ([`crate::carry::MAKERS`]) where it
+    /// is the end kept as having made this machine, and refused
+    /// where it isn't.
+    Keeps,
+}
+
 /// This end of a link, and what it knows of the other.
 struct End<S: Store> {
     store: S,
@@ -3145,6 +3181,9 @@ struct End<S: Store> {
     /// ordered: both said they do, neither releases the other, and the
     /// other isn't a worker, since quest ids and reasons aren't work.
     shows: bool,
+    /// How the carries that go to the machine one end made cross,
+    /// where they cross at all.
+    arrivals: Arrivals,
     /// Where either machine's handover stands.
     handover: Handover,
     /// When this end last heard the other, and whether it should have.
@@ -3933,6 +3972,14 @@ impl<S: Store> End<S> {
         let living = Some(living);
         send(writing, &Frame::Have { messages, living }).await?;
         self.send_machine(writing).await?;
+        // What the end that made this machine told over an earlier link
+        // is let go as this one opens: it tells again at once of any
+        // that still go here, and of one withdrawn while no link stood
+        // it says nothing.
+        if self.arrivals == Arrivals::Keeps && self.made_by_other() {
+            let record = format!("{}'s carries", self.other);
+            self.kept(&record, self.store.put_told_carries(&self.other, &[]));
+        }
         self.send_carries(writing).await?;
         self.send_presence(writing).await?;
         self.send_follow(writing).await
@@ -3982,11 +4029,32 @@ impl<S: Store> End<S> {
     }
 
     /// Tells the other end of the carries this end's machine's node
-    /// ordered, if the two ends tell each other so.
+    /// ordered, if the two ends tell each other so. An end that made
+    /// the other's machine ([`Arrivals::Tells`]) tells it only those
+    /// that go to that machine from another than this one, and of
+    /// each only what an arrival there is held to
+    /// ([`arriving_there`]): by them that machine starts a sibling
+    /// room's arrival ([`Self::answer_arrival`]). It says nothing
+    /// while none goes there, and tells of none once those it told
+    /// over this link have gone; what it told over an earlier link
+    /// the other end lets go as this one opens ([`Self::open`]).
     async fn send_carries(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
+        if let Arrivals::Tells { told } = self.arrivals {
+            let own = self.store.told_carries().remove(&self.here);
+            let arriving = |carry: &Value| arriving_there(carry, &self.here, &self.other);
+            let mut carries: Vec<Value> = own.iter().flatten().filter_map(arriving).collect();
+            carries.dedup();
+            self.arrivals = Arrivals::Tells {
+                told: !carries.is_empty(),
+            };
+            if carries.is_empty() && !told {
+                return Ok(());
+            }
+            return send(writing, &Frame::Carries { carries }).await;
+        }
         if !self.shows {
             return Ok(());
         }
@@ -4005,6 +4073,13 @@ impl<S: Store> End<S> {
     /// made it told ([`crate::carry::MAKERS`]), whatever it is set to,
     /// is refused with all told beside it, and what that end told
     /// before is let go, so no end's word reads as that maker's.
+    /// What the end that made this machine
+    /// tells ([`Arrivals::Keeps`]) is kept with that mark, each of them,
+    /// where that end is the one kept as having made it, the first
+    /// that said so ([`Exchange::made_by_the_other`]), and
+    /// every one names this machine as where it goes; one that
+    /// names another is refused with all told beside it, and what was
+    /// kept stays.
     fn keep_carries(&self, carries: &[Value]) {
         let record = format!("{}'s carries", self.other);
         let marked = |carry: &Value| carry.get(crate::carry::MAKERS).is_some();
@@ -4016,6 +4091,28 @@ impl<S: Store> End<S> {
             );
             self.kept(&record, Err(refusal(why)));
             self.kept(&record, self.store.put_told_carries(&self.other, &[]));
+            return;
+        }
+        if self.arrivals == Arrivals::Keeps && self.made_by_other() {
+            let here = |carry: &Value| {
+                carry.is_object() && carry.get("to").and_then(Value::as_str) == Some(&self.here)
+            };
+            let put = if carries.iter().all(here) {
+                kept::fits(carries).map_err(refusal).and_then(|()| {
+                    let mut makers = carries.to_vec();
+                    for carry in &mut makers {
+                        carry[crate::carry::MAKERS] = Value::Bool(true);
+                    }
+                    self.store.put_told_carries(&self.other, &makers)
+                })
+            } else {
+                Err(refusal(format!(
+                    "{} told of a carry that goes to another machine, where it tells this one, \
+                     which it made, only of those that come here",
+                    self.other
+                )))
+            };
+            self.kept(&record, put);
             return;
         }
         if !self.shows {
@@ -7162,9 +7259,13 @@ impl<S: Store> End<S> {
     /// link's key proved that room, the start is a carry's arrival
     /// from it and nothing more ([`crate::carry::sibling_arrival`]),
     /// and the end that made this machine told of that carry within
-    /// the hour ([`crate::carry::told_by_its_maker`]). On that word
+    /// the hour ([`crate::carry::told_by_its_maker`]): only what the
+    /// machine kept as having made this one told is read
+    /// ([`Places::maker`]), so a marked line of any other end lets
+    /// nothing, and none is let where the link shares no quests and
+    /// so keeps no such machine. On that word
     /// this end first marks the quest's handover as taken from that
-    /// room for a carry, where this link shares
+    /// room for a carry
     /// ([`Places::take_for_a_carry`]), so that room's files of it
     /// cross this link; the mark is this end's to make and never the
     /// asking room's. One that misses
@@ -7181,19 +7282,27 @@ impl<S: Store> End<S> {
             crate::carry::sibling_arrival(&start, room, here).and_then(|asked| {
                 // Read only for a proven room's whole arrival, so one
                 // refused sooner costs no read of what was told.
-                let told = self.store.told_carries();
+                let shares = self.exchange.as_ref().map(Exchange::places);
+                let places = shares.ok_or_else(|| {
+                    format!("this link shares no quests, so it reads no end as having made {here}")
+                })?;
+                let made = places
+                    .maker()
+                    .map_err(|error| format!("which end made {here} can't be read: {error}"))?
+                    .filter(|made| !made.is_empty())
+                    .ok_or_else(|| format!("{here} keeps no end as the one that made it"))?;
+                let mut told = self.store.told_carries();
+                told.retain(|teller, _| *teller == made);
                 let now = jiff::Timestamp::now();
                 let maker = crate::carry::told_by_its_maker(&told, &asked, here, now)?;
                 let (quest, session) = (asked.arrives.quest, asked.arrives.session);
-                if let Some(exchange) = &self.exchange {
-                    let marked = exchange.places().take_for_a_carry(room, quest);
-                    marked.map_err(|error| {
-                        format!(
-                            "its quest's handover can't be marked here as taken from {room} \
-                             for a carry: {error}"
-                        )
-                    })?;
-                }
+                let marked = places.take_for_a_carry(room, quest);
+                marked.map_err(|error| {
+                    format!(
+                        "its quest's handover can't be marked here as taken from {room} \
+                         for a carry: {error}"
+                    )
+                })?;
                 Ok(format!(
                     "the arrival of {session} in {quest}, on the word of {maker}, which told \
                      of its carry as the end that made this machine"
@@ -10030,6 +10139,26 @@ async fn hand_lent(
         }
         return;
     }
+}
+
+/// What the end that made `there` tells it of `carry`, one this
+/// machine's node told: nothing unless it goes to `there` from another
+/// machine than this one, `here`, since only a sibling's arrival is
+/// started on that word; and then only when it was ordered and by whom,
+/// its quest, the two machines and its reason, which is all such an
+/// arrival is held to ([`crate::carry::told_by_its_maker`]). Its
+/// session, its address and what its session answered stay here: quest
+/// ids and reasons aren't work, and the machine told is a worker.
+fn arriving_there(carry: &Value, here: &str, there: &str) -> Option<Value> {
+    let said = |name: &str| carry.get(name).and_then(Value::as_str);
+    if said("to") != Some(there) || said("from").is_none_or(|from| from == here) {
+        return None;
+    }
+    let held_to = ["at", "by", "quest", "from", "to", "why"];
+    let told = held_to
+        .into_iter()
+        .filter_map(|name| Some((name.to_owned(), carry.get(name)?.clone())));
+    Some(Value::Object(told.collect()))
 }
 
 /// `run`, asked over the link from `from`, as this end hands it to its
@@ -32258,6 +32387,195 @@ mod tests {
         heard_until(&mut lines, |frame| matches!(frame, Frame::Replies(_))).await;
     }
 
+    // KP0L6A's a74e5f48, 5 December 2026: a link that releases a
+    // machine carried no carries either way, so a room held no word of
+    // the machine that made it by which to start a sibling room's
+    // arrival.
+    #[tokio::test(start_paused = true)]
+    async fn a_maker_tells_a_machine_it_made_only_the_carries_that_go_to_it() {
+        let skiff = Memory::default();
+        skiff.start_here("launcher", json!({"session": "launcher"}), true);
+        let carry = |to: &str, session: Option<&str>| {
+            let mut carry = json!({
+                "at": "2026-11-16T08:00:00Z", "by": "WCJQSG", "quest": CARRIED,
+                "from": "wren", "to": to, "why": "it needs the camera", "left": false,
+            });
+            if let Some(session) = session {
+                carry["session"] = json!(session);
+            }
+            carry
+        };
+        // The last is skiff's own session going to tern, which no
+        // sibling's arrival starts.
+        let mut own = carry("tern", Some("s3"));
+        own["from"] = json!("skiff");
+        let told = [
+            carry("tern", Some("s1")),
+            carry("osprey", Some("s2")),
+            carry("tern", None),
+            own,
+        ];
+        skiff
+            .put_told_carries("skiff", &told)
+            .expect("the carries are kept");
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let store = skiff.clone();
+        let _end = tokio::spawn(async move {
+            let (reading, writing) = tokio::io::split(near);
+            // A room is reached as a worker by its way in.
+            let made = Connection {
+                releases: true,
+                worker: true,
+                ..connection(reading, writing)
+            };
+            run(store, &realm("skiff"), made, None, None).await
+        });
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        says(&mut far_writing, &[Frame::Hello(realm("tern").hello())]).await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let tells = |frame: &Frame| matches!(frame, Frame::Carries { .. });
+        let heard = heard_until(&mut lines, tells).await;
+        let Some(Frame::Carries { carries }) = heard.last() else {
+            panic!("skiff tells tern, which it made, of carries: {heard:?}");
+        };
+        let going = vec![json!({
+            "at": "2026-11-16T08:00:00Z", "by": "WCJQSG", "quest": CARRIED,
+            "from": "wren", "to": "tern", "why": "it needs the camera",
+        })];
+        assert_eq!(
+            *carries, going,
+            "only those that go to tern from another machine, and of each only what an \
+             arrival is held to, said once"
+        );
+        skiff
+            .put_told_carries("skiff", &told[1..2])
+            .expect("the carries are kept");
+        let heard = heard_until(&mut lines, tells).await;
+        assert!(
+            matches!(heard.last(), Some(Frame::Carries { carries }) if carries.is_empty()),
+            "once none goes to tern it is told of none, so it lets go of those: {heard:?}"
+        );
+        // An end that says it shows no carries is told none, made or not.
+        skiff
+            .put_told_carries("skiff", &told)
+            .expect("the carries are kept");
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let store = skiff.clone();
+        let _older = tokio::spawn(async move {
+            let (reading, writing) = tokio::io::split(near);
+            let made = Connection {
+                releases: true,
+                ..connection(reading, writing)
+            };
+            run(store, &realm("skiff"), made, None, None).await
+        });
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        let hello = Hello {
+            shows: false,
+            ..realm("tern").hello()
+        };
+        says(&mut far_writing, &[Frame::Hello(hello)]).await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Presence { .. })).await;
+        assert!(
+            !heard.iter().any(tells),
+            "an end that shows no carries hears of none: {heard:?}"
+        );
+    }
+
+    /// The far end's two halves of a link to skiff, which keeps what
+    /// it shares under `kept`: the test's end has said it is
+    /// `machine`, that its way in releases skiff, as the end that
+    /// made it does, and that `living` lives there.
+    async fn says_it_made_skiff(
+        skiff: &Memory,
+        kept: &std::path::Path,
+        (machine, living): (&str, &str),
+    ) -> (ReadHalf<DuplexStream>, WriteHalf<DuplexStream>) {
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (store, shares) = (skiff.clone(), places_in(kept));
+        tokio::spawn(async move {
+            let (reading, writing) = tokio::io::split(near);
+            let end = connection(reading, writing);
+            run(store, &realm("skiff"), end, Some(shares), None).await
+        });
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        let hello = Hello {
+            releases: true,
+            ..realm(machine).hello()
+        };
+        let have = Frame::Have {
+            messages: Vec::new(),
+            living: Some(vec![living.to_owned()]),
+        };
+        says(&mut far_writing, &[Frame::Hello(hello), have]).await;
+        (far_reading, far_writing)
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_machine_keeps_the_carries_to_it_that_its_maker_tells_as_its_makers() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_far_reading, mut far_writing) =
+            says_it_made_skiff(&skiff, dir.path(), ("kestrel", "walgit")).await;
+        let makers = told_to_skiff(jiff::SignedDuration::from_mins(5));
+        let mut plain = makers.clone();
+        plain.as_object_mut().expect("a line").remove("maker");
+        let carries = vec![plain.clone()];
+        says(&mut far_writing, &[Frame::Carries { carries }]).await;
+        until(&skiff, |store| {
+            store.told_carries().get("kestrel") == Some(&vec![makers.clone()])
+        })
+        .await;
+        let arrives = crate::carry::SiblingArrival {
+            arrives: crate::carry::Arrives {
+                quest: CARRIED,
+                from: "tern",
+                session: "s1",
+            },
+            ordered: None,
+        };
+        let now = jiff::Timestamp::now();
+        assert_eq!(
+            crate::carry::told_by_its_maker(&skiff.told_carries(), &arrives, "skiff", now),
+            Ok("kestrel"),
+            "and by it tern's arrival of that carry would be let start"
+        );
+        // One that goes elsewhere is refused with what is told beside it.
+        let mut elsewhere = plain.clone();
+        elsewhere["to"] = json!("osprey");
+        let carries = vec![elsewhere, plain.clone()];
+        says(
+            &mut far_writing,
+            &[Frame::Carries { carries }, present("walgit")],
+        )
+        .await;
+        until(&skiff, |store| {
+            store.presences().iter().any(|p| p.session == "walgit")
+        })
+        .await;
+        assert_eq!(
+            skiff.told_carries().get("kestrel"),
+            Some(&vec![makers]),
+            "what kestrel told before stays, and the link carries on"
+        );
+        // An end that says after kestrel that it made skiff isn't the
+        // one kept as having made it, so what it tells is no maker's.
+        let (_ospreys_reading, mut osprey) =
+            says_it_made_skiff(&skiff, dir.path(), ("osprey", "gull")).await;
+        let carries = vec![plain];
+        says(&mut osprey, &[Frame::Carries { carries }, present("gull")]).await;
+        until(&skiff, |store| {
+            store.presences().iter().any(|p| p.session == "gull")
+        })
+        .await;
+        assert_eq!(
+            skiff.told_carries().get("osprey"),
+            None,
+            "the first end that said it made skiff is the one whose word is kept"
+        );
+    }
+
     /// The quest tern carries to skiff where a room asks an arrival.
     const CARRIED: &str = "QEST-20261124-SKIFF1";
 
@@ -32333,10 +32651,38 @@ mod tests {
     }
 
     /// As [`arrivals_asked_of_skiff`], each of the two machines
-    /// declaring itself a worker only where `rooms` says so; and
-    /// whether skiff then holds [`CARRIED`]'s handover marked as
-    /// taken from tern for a carry.
+    /// declaring itself a worker only where `rooms` says so, with
+    /// kestrel kept as the machine that made skiff; and whether skiff
+    /// then holds [`CARRIED`]'s handover marked as taken from tern for
+    /// a carry.
     async fn arrivals_asked_as(
+        rooms: bool,
+        told: &[(&str, Value)],
+        ends: (bool, bool),
+        starts: Vec<Start>,
+    ) -> (Vec<Reply>, Vec<crate::wire::Request>, bool) {
+        arrivals_asked_made(MadeBy::Kept("kestrel"), rooms, told, ends, starts).await
+    }
+
+    /// What skiff keeps of the machine that made it, where a sibling
+    /// room asks it an arrival.
+    #[derive(Debug, Clone, Copy)]
+    enum MadeBy<'a> {
+        /// Its file of that machine says this.
+        Kept(&'a str),
+        /// It has no such file.
+        Unkept,
+        /// A folder stands where the file would, so it can't be read.
+        Unread,
+        /// Its link shares no quests, so it keeps no such file at all.
+        Unshared,
+    }
+
+    /// As [`arrivals_asked_as`], skiff keeping of the machine that made
+    /// it what `made_by` says. A teller named more than once told each
+    /// of its lines.
+    async fn arrivals_asked_made(
+        made_by: MadeBy<'_>,
         rooms: bool,
         told: &[(&str, Value)],
         (proven, worker): (bool, bool),
@@ -32350,11 +32696,24 @@ mod tests {
         let mut handed = relays_node(&kept.join("node.sock"));
         let skiff = Memory::default();
         for (teller, carry) in told {
+            let mut carries = skiff.told_carries().remove(*teller).unwrap_or_default();
+            carries.push(carry.clone());
             skiff
-                .put_told_carries(teller, std::slice::from_ref(carry))
+                .put_told_carries(teller, &carries)
                 .expect("the carries are kept");
         }
         let (starting, shares) = (steering(&kept), places_in(&kept));
+        match made_by {
+            MadeBy::Kept(maker) => {
+                std::fs::create_dir_all(&shares.state).expect("its state");
+                std::fs::write(shares.state.join("made-by"), maker).expect("its maker kept");
+            }
+            MadeBy::Unread => {
+                std::fs::create_dir_all(shares.state.join("made-by")).expect("a folder");
+            }
+            MadeBy::Unkept | MadeBy::Unshared => {}
+        }
+        let unshared = matches!(made_by, MadeBy::Unshared);
         let marks = shares.clone();
         let (near, far) = tokio::io::duplex(1 << 16);
         let (reading, writing) = tokio::io::split(near);
@@ -32363,7 +32722,7 @@ mod tests {
                 worker,
                 ..connection(reading, writing)
             };
-            let (shares, starting) = (Some(shares), Some(starting));
+            let (shares, starting) = ((!unshared).then_some(shares), Some(starting));
             if proven {
                 let keyed = Proven {
                     by: member("skiff"),
@@ -32482,7 +32841,7 @@ mod tests {
         plain["quest"] = json!("plain");
         let told = [
             ("kestrel", told_to_skiff(jiff::SignedDuration::from_mins(5))),
-            ("gull", plain),
+            ("kestrel", plain),
         ];
         let unfit = places_in(std::path::Path::new("/nowhere"))
             .take_for_a_carry("tern", "plain")
@@ -32601,6 +32960,95 @@ mod tests {
             vec![Err("skiff starts nothing for a worker".to_owned())]
         );
         assert!(handed.is_empty(), "and nothing is started: {handed:?}");
+    }
+
+    // A council on this change, 6 December 2026: a maker with nothing
+    // left for a room said nothing over a new link, so what the room
+    // kept of it from the last link let an arrival for the rest of its
+    // hour.
+    #[tokio::test(start_paused = true)]
+    async fn a_machine_lets_go_of_what_its_maker_told_as_their_link_opens_again() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let makers = told_to_skiff(jiff::SignedDuration::from_mins(5));
+        let mut plain = makers.clone();
+        plain.as_object_mut().expect("a line").remove("maker");
+        let kept =
+            |store: &Memory| store.told_carries().get("kestrel") == Some(&vec![makers.clone()]);
+        let let_go = |store: &Memory| !store.told_carries().contains_key("kestrel");
+        let first = says_it_made_skiff(&skiff, dir.path(), ("kestrel", "walgit")).await;
+        let (far_reading, mut far_writing) = first;
+        let carries = vec![plain.clone()];
+        says(&mut far_writing, &[Frame::Carries { carries }]).await;
+        until(&skiff, kept).await;
+        // Told of none over the same link, it lets go of them.
+        let carries = Vec::new();
+        says(&mut far_writing, &[Frame::Carries { carries }]).await;
+        until(&skiff, let_go).await;
+        let carries = vec![plain];
+        says(&mut far_writing, &[Frame::Carries { carries }]).await;
+        until(&skiff, kept).await;
+        // The link ends, and the next one opens with no telling: a
+        // maker with none left to tell says nothing.
+        drop((far_reading, far_writing));
+        let _again = says_it_made_skiff(&skiff, dir.path(), ("kestrel", "walgit")).await;
+        until(&skiff, let_go).await;
+    }
+
+    // A council on the grant, 5 December 2026: an arrival was let on
+    // any kept line bearing the mark, whoever told it, so a line an
+    // older build kept of another end, with every field it was told,
+    // would have let one that no maker told of.
+    #[tokio::test]
+    async fn a_sibling_rooms_arrival_is_let_only_on_what_the_end_kept_as_its_maker_told() {
+        let mins = jiff::SignedDuration::from_mins;
+        let untold = "nothing read here says the end that made skiff told of a carry of \
+                      QEST-20261124-SKIFF1 from tern to it";
+        let late = "the carry of QEST-20261124-SKIFF1 from tern that kestrel told of was \
+                    ordered more than an hour before now";
+        let gulls = |ago| ("gull", told_to_skiff(mins(ago)));
+        let kestrels = |ago| ("kestrel", told_to_skiff(mins(ago)));
+        // Each is asked whole, over a link whose key proved tern.
+        let unkept = "skiff keeps no end as the one that made it";
+        for (made_by, told, why) in [
+            (MadeBy::Kept("kestrel"), vec![gulls(5)], untold),
+            (MadeBy::Kept("kestrel"), vec![gulls(5), kestrels(61)], late),
+            (MadeBy::Kept("osprey"), vec![kestrels(5)], untold),
+            (MadeBy::Unkept, vec![kestrels(5)], unkept),
+            (MadeBy::Kept(""), vec![kestrels(5)], unkept),
+            (
+                MadeBy::Unread,
+                vec![kestrels(5)],
+                "which end made skiff can't be read: Is a directory (os error 21)",
+            ),
+            (
+                MadeBy::Unshared,
+                vec![kestrels(5)],
+                "this link shares no quests, so it reads no end as having made skiff",
+            ),
+        ] {
+            let asked = vec![arrival("tern", "skiff", "s1")];
+            let (answers, handed, marked) =
+                arrivals_asked_made(made_by, true, &told, (true, false), asked).await;
+            assert_eq!(
+                answers,
+                vec![Err(format!("skiff starts no arrival for tern: {why}"))],
+                "made by {made_by:?} and told {told:?}"
+            );
+            assert!(handed.is_empty(), "and nothing is started: {handed:?}");
+            assert!(!marked, "nor is its handover marked: {told:?}");
+        }
+        // What another end told beside it costs the maker's word nothing.
+        let told = [gulls(61), kestrels(5)];
+        let asked = vec![arrival("tern", "skiff", "s1")];
+        let (answers, handed, marked) =
+            arrivals_asked_made(MadeBy::Kept("kestrel"), true, &told, (true, false), asked).await;
+        assert!(
+            matches!(answers.as_slice(), [Ok(Response::Started(_))]),
+            "the maker's own telling lets it: {answers:?}"
+        );
+        assert_eq!(handed.len(), 1, "and it is handed on: {handed:?}");
+        assert!(marked, "with its handover marked");
     }
 
     // The mark that lets an arrival start is this machine's own, kept
