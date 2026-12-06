@@ -5783,10 +5783,12 @@ says `senses` likewise, since one older can't read a `Senses`, and to
 one that doesn't the node answers such an ask itself as
 `<machine>'s link here is too old to carry what a room senses`. The
 link a room holds to the machine that made it is one that machine
-dialled, so its end there is its image's build, and a room asks what
-it senses only from an image whose link says `senses`. That
-machine's own end is kept in its node, and takes one where it says
-`senses` in its hello. A link
+dialled, and its end there is whichever build the room's way in
+runs. Where that is the room's image's build, a room asks what it
+senses only from an image whose link says `senses`; where it is the
+build the room's node took, a room asks from a take of one that
+does. That machine's own end is kept in its node, and takes one
+where it says `senses` in its hello. A link
 that can't read a line ends its connection, and every ask waiting on
 it hears the link dropped, so the node answers such an ask and writes
 the link nothing of it. A run isn't carried, nor a take: each goes
