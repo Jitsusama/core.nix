@@ -160,6 +160,23 @@ fn cautions(peers: &calls::elsewhere::Heard) -> Vec<String> {
         .unanswered
         .iter()
         .map(|why| format!("{why}, so its peers' calls go unheard"));
+    // A call no machine can be named for holds every switch back, so it's
+    // said, or nothing would say why each waits.
+    let a_nameless_call =
+        (peers.calls.first().map(String::as_str) == Some(calls::elsewhere::NAMELESS)).then(|| {
+            "a record under no host name says a call is on, so it counts as one; \
+             mycelium machines lists it"
+                .to_owned()
+        });
+    let nameless = (peers.nameless > 0).then(|| match peers.nameless {
+        1 => "1 record under no host name says nothing of a call, so a call on its machine \
+              goes unseen"
+            .to_owned(),
+        many => format!(
+            "{many} records under no host name say nothing of a call, so a call on their \
+             machines goes unseen"
+        ),
+    });
     let unnamed = (peers.unnamed > 0).then(|| {
         let past = match peers.unnamed {
             1 => "1 machine past them goes".to_owned(),
@@ -170,11 +187,13 @@ fn cautions(peers: &calls::elsewhere::Heard) -> Vec<String> {
             calls::elsewhere::MACHINES_AT_MOST
         )
     });
-    unseen
+    a_nameless_call
         .into_iter()
+        .chain(unseen)
         .chain(untold)
         .chain(undated)
         .chain(unanswered)
+        .chain(nameless)
         .chain(unnamed)
         .collect()
 }
