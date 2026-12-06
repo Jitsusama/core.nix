@@ -1915,9 +1915,9 @@ pub struct Exchange {
     /// while it was refused passed over what wasn't taken up, and isn't
     /// said again until it changes.
     refused_holds: BTreeMap<String, BTreeMap<String, State>>,
-    /// The files sent as deleted that went here since the last look, by
-    /// quest, said at the next ([`Self::says_deleted_whole`]).
-    deleted_whole: BTreeMap<String, Deleted>,
+    /// The files sent as deleted that went here since the last look,
+    /// said at the next, or as this talk ends ([`SentDeleted`]).
+    deleted_whole: SentDeleted,
     /// What this end asks for of quests refused before and taken up since,
     /// said with the next look that stands or the next Shares heard, so a
     /// look that fails loses none of it: their Holds is heard only once.
@@ -2427,6 +2427,7 @@ impl Exchange {
     #[must_use]
     pub fn new(places: Places, machine: String, other: String) -> Self {
         let pieces = Pieces::from(&places.state, &other);
+        let deleted_whole = SentDeleted::at_the_word_of(&other);
         // Unread, none is known to be staged, so each is asked from its
         // start, which drops what was staged of it.
         let left = pieces.left(STAGED_FOR).unwrap_or_else(|error| {
@@ -2480,7 +2481,7 @@ impl Exchange {
             ended_said: BTreeSet::new(),
             unnamed: Unnamed::default(),
             refused_holds: BTreeMap::new(),
-            deleted_whole: BTreeMap::new(),
+            deleted_whole,
             above_again: true,
             named: BTreeSet::new(),
             worker: false,
@@ -4454,13 +4455,13 @@ impl Exchange {
     /// and each outbox file passed over that the node's list now names
     /// ([`Self::outbox_again`]). It first says in the log the files
     /// sent as deleted that went here since the last look
-    /// ([`Self::says_deleted_whole`]).
+    /// ([`SentDeleted::say`]).
     ///
     /// # Errors
     ///
     /// Where the look fails and no file was asked for in its turn.
     pub fn look(&mut self) -> io::Result<Vec<Say>> {
-        self.says_deleted_whole();
+        self.deleted_whole.say();
         // What a worker said of a quest given it since is asked for with
         // the turns, so a look that fails loses none of it.
         let mut turns = self.hear_ungiven_holds();
@@ -6961,7 +6962,7 @@ impl Exchange {
         // Said where a file failed too, as what was deleted before it
         // is, and before the ledger is kept, so that one that can't
         // be written leaves the line said.
-        self.says_deleted(id, &took.deleted);
+        took.deleted.say(id, &self.other);
         // Kept once for the whole Holds, rather than once a file: each
         // keep writes the whole ledger, which runs to megabytes for a
         // quest of thousands of files, so keeping once a file held the
@@ -6971,44 +6972,6 @@ impl Exchange {
             held.keep()?;
         }
         each
-    }
-
-    /// Says in the log what of quest `id`'s files, each one that was
-    /// here, went because the other end said it holds them deleted,
-    /// and nothing where none did: one line for all a Holds named, so
-    /// files lost to another machine's word can be traced to the
-    /// machine, the moment and the folders without a line a file.
-    /// The folders are that end's words, so [`DELETED_UNDER`] are
-    /// named and the rest counted.
-    fn says_deleted(&self, id: &str, deleted: &Deleted) {
-        if deleted.files == 0 {
-            return;
-        }
-        let files = if deleted.files == 1 { "file" } else { "files" };
-        let named: Vec<&str> = (deleted.under.iter().take(DELETED_UNDER))
-            .map(String::as_str)
-            .collect();
-        let more = match deleted.under.len() - named.len() {
-            0 => String::new(),
-            more => format!(" and {more} more"),
-        };
-        said!(
-            "deleted {} {files} of {id} here, under {}{more}, at the word of {}, which \
-             holds each deleted",
-            deleted.files,
-            named.join(", "),
-            self.other
-        );
-    }
-
-    /// Says, a line a quest, the files sent as deleted that went here
-    /// since the last look ([`Self::says_deleted`]). A file asked for
-    /// that went before it was sent comes so, one file a frame, and a
-    /// folder swept while its files cross would say a line a file.
-    fn says_deleted_whole(&mut self) {
-        for (id, deleted) in std::mem::take(&mut self.deleted_whole) {
-            self.says_deleted(&id, &deleted);
-        }
     }
 
     /// Settles each of `files` the other end holds against `held`, as
@@ -7100,7 +7063,7 @@ impl Exchange {
                         let here = matches!(quest.seen_of(&shared), Ok(Some(_)));
                         quest.write(&shared, None, None)?;
                         if here {
-                            took.deleted.took(&key);
+                            took.deleted.count(&key);
                         }
                     }
                     let entry = Entry {
@@ -8017,8 +7980,8 @@ impl Exchange {
     /// Writes what was sent whole of file `key` of quest `id`, as
     /// [`Quest::write`] does. One sent as deleted that is here goes at
     /// the other end's word, so it is counted, by the disk as a Holds'
-    /// are ([`Self::held_each`]), to say at the next look
-    /// ([`Self::says_deleted_whole`]).
+    /// are ([`Self::held_each`]), to say at the next look or as this
+    /// talk ends ([`SentDeleted`]).
     fn write_whole(
         &mut self,
         (id, key): (&str, &str),
@@ -8029,8 +7992,7 @@ impl Exchange {
         let goes = body.is_none() && matches!(quest.seen_of(shared), Ok(Some(_)));
         let written = quest.write(shared, body, mode)?;
         if goes {
-            let deleted = self.deleted_whole.entry(id.to_owned());
-            deleted.or_default().took(key);
+            self.deleted_whole.count(id, key);
         }
         Ok(written)
     }
@@ -8922,7 +8884,7 @@ struct Took {
 }
 
 /// How many folders a line of files deleted at another machine's word
-/// names ([`Exchange::says_deleted`]).
+/// names ([`Deleted::say`]).
 const DELETED_UNDER: usize = 8;
 
 /// Files of one quest that were on this machine and went because the
@@ -8938,7 +8900,7 @@ struct Deleted {
 
 impl Deleted {
     /// Counts file `key` as gone.
-    fn took(&mut self, key: &str) {
+    fn count(&mut self, key: &str) {
         self.files += 1;
         let mut names = key.split('/');
         let folder = match (names.next(), names.next(), names.next()) {
@@ -8946,6 +8908,74 @@ impl Deleted {
             (place, ..) => place.unwrap_or_default().to_owned(),
         };
         self.under.insert(folder);
+    }
+
+    /// Says in the log what of quest `id`'s files, each one that was
+    /// here, went because `other`, the other end's machine, said it
+    /// holds them deleted, and nothing where none did: one line for
+    /// them all, so files lost to another machine's word can be
+    /// traced to the machine, the moment and the folders without a
+    /// line a file. The folders are that end's words, so each is
+    /// quoted, and [`DELETED_UNDER`] are named and the rest counted.
+    fn say(&self, id: &str, other: &str) {
+        if self.files == 0 {
+            return;
+        }
+        let files = if self.files == 1 { "file" } else { "files" };
+        let named: Vec<String> = (self.under.iter().take(DELETED_UNDER))
+            .map(|folder| format!("{folder:?}"))
+            .collect();
+        let more = match self.under.len() - named.len() {
+            0 => String::new(),
+            more => format!(" and {more} more"),
+        };
+        said!(
+            "deleted {} {files} of {id} here, under {}{more}, at the word of {other}, which \
+             holds each deleted",
+            self.files,
+            named.join(", "),
+        );
+    }
+}
+
+/// The files sent as deleted that went here since they were last said,
+/// by quest. A file asked for that went before it was sent comes so,
+/// one file a frame, and a folder swept while its files cross would
+/// say a line a file, so they are said together, a line a quest
+/// ([`Deleted::say`]): at each look, and as this is dropped, so that a
+/// talk that ends before its next look says what went all the same.
+struct SentDeleted {
+    /// The other end's machine, at whose word they went.
+    other: String,
+    /// What went of each quest.
+    quests: BTreeMap<String, Deleted>,
+}
+
+impl SentDeleted {
+    /// None yet, at the word of `other`.
+    fn at_the_word_of(other: &str) -> Self {
+        Self {
+            other: other.to_owned(),
+            quests: BTreeMap::new(),
+        }
+    }
+
+    /// Counts file `key` of quest `id` as gone.
+    fn count(&mut self, id: &str, key: &str) {
+        self.quests.entry(id.to_owned()).or_default().count(key);
+    }
+
+    /// Says what went since this was last said, once.
+    fn say(&mut self) {
+        for (id, deleted) in std::mem::take(&mut self.quests) {
+            deleted.say(&id, &self.other);
+        }
+    }
+}
+
+impl Drop for SentDeleted {
+    fn drop(&mut self) {
+        self.say();
     }
 }
 
