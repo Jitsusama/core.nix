@@ -40,14 +40,19 @@ const ASKED: [&str; 4] = ["-e", r"^\[package\]", "-e", r#"path *= *""#];
 /// bytes it holds, as git says of one it takes for binary only that
 /// it matched.
 fn searched(within: &Path, commit: &str) -> std::io::Result<Output> {
-    Command::new("git")
-        .arg("-C")
+    asking(within, commit).output()
+}
+
+/// Git as `searched` asks it, of the folder `within` at `commit`.
+fn asking(within: &Path, commit: &str) -> Command {
+    let mut git = Command::new("git");
+    git.arg("-C")
         .arg(within)
         .args(["grep", "-n", "--full-name", "--text"])
         .args(ASKED)
         .args([commit, "--", ":(top)*Cargo.toml"])
-        .stdin(Stdio::null())
-        .output()
+        .stdin(Stdio::null());
+    git
 }
 
 impl Crates {
@@ -224,9 +229,54 @@ mod tests {
 
     use super::*;
 
+    /// A git tree of a case's own, by its top: gone when this goes,
+    /// so a case that fails leaves nothing behind.
+    struct Tree(PathBuf);
+
+    impl Drop for Tree {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    /// What an asker's environment may name a repository by. A hook
+    /// exports them, and `-C` outranks none: a case run under one
+    /// would commit into that repository, not its own tree.
+    const ELSEWHERE: [&str; 4] = [
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_INDEX_FILE",
+        "GIT_OBJECT_DIRECTORY",
+    ];
+
+    /// Have git do `words` in the case's tree at `top`, heeding no
+    /// config but the tree's own.
+    fn git(top: &Path, words: &[&str]) {
+        let mut git = Command::new("git");
+        for named in ELSEWHERE {
+            git.env_remove(named);
+        }
+        let ran = git
+            .arg("-C")
+            .arg(top)
+            .args(["-c", "user.name=crate-reach", "-c", "commit.gpgsign=false"])
+            .args(["-c", "user.email=crate-reach@example.invalid"])
+            .args(["-c", "init.defaultBranch=main"])
+            .args(words)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_SYSTEM", "/dev/null")
+            .output()
+            .unwrap();
+        assert!(
+            ran.status.success(),
+            "git {words:?} failed in the case's own tree: {}",
+            String::from_utf8_lossy(&ran.stderr)
+        );
+    }
+
     /// A git tree of its own under the temp folder, `files` and what
-    /// each holds in its one commit: its top.
-    fn tree(name: &str, files: &[(&str, &[u8])]) -> PathBuf {
+    /// each holds in its one commit.
+    fn tree(name: &str, files: &[(&str, &[u8])]) -> Tree {
         let folder = format!("crate-reach-{name}-{}", std::process::id());
         let top = std::env::temp_dir().join(folder);
         let _ = fs::remove_dir_all(&top);
@@ -241,24 +291,9 @@ mod tests {
             &["commit", "--quiet", "--message", "one"],
         ];
         for words in steps {
-            let ran = Command::new("git")
-                .arg("-C")
-                .arg(&top)
-                .args(["-c", "user.name=crate-reach", "-c", "commit.gpgsign=false"])
-                .args(["-c", "user.email=crate-reach@example.invalid"])
-                .args(["-c", "init.defaultBranch=main"])
-                .args(words)
-                .env("GIT_CONFIG_GLOBAL", "/dev/null")
-                .env("GIT_CONFIG_SYSTEM", "/dev/null")
-                .output()
-                .unwrap();
-            assert!(
-                ran.status.success(),
-                "git {words:?} failed in the case's own tree: {}",
-                String::from_utf8_lossy(&ran.stderr)
-            );
+            git(&top, words);
         }
-        top
+        Tree(top)
     }
 
     /// Crates and what each reads, as `Crates` keeps them.
@@ -290,7 +325,7 @@ mod tests {
         let top = tree("below", &files);
         let wanted = reading(&[("a", &[]), ("b", &["a"])]);
         for below in ["", "b", "b/src"] {
-            let from = top.join(below);
+            let from = top.0.join(below);
             let read = Crates::read(&from, "HEAD").map(|crates| crates.reads);
             let at = Crates::at(&from, "HEAD").reads;
             assert!(
@@ -299,7 +334,120 @@ mod tests {
                  by its folder from the top: read {read:?}, at {at:?}"
             );
         }
-        fs::remove_dir_all(top).unwrap();
+    }
+
+    // The search ran under whatever git config its asker had, and a
+    // few settings turn a tree full of crates into a quiet answer
+    // that names none: colour puts an escape between a manifest's
+    // name and what follows it, and a pattern type of fixed strings
+    // matches nothing. Each read as a tree with no crates, with no
+    // complaint, so every pair of changes stood apart by crate.
+    #[test]
+    fn a_tree_gives_every_crate_whatever_its_askers_git_config_says() {
+        let top = tree("config", &[("a/Cargo.toml", A), ("b/Cargo.toml", B)]);
+        let wanted = reading(&[("a", &[]), ("b", &["a"])]);
+        let rows = [
+            ("color.ui", "always"),
+            ("color.grep", "always"),
+            ("grep.patternType", "fixed"),
+            ("grep.column", "true"),
+        ];
+        for (key, value) in rows {
+            git(&top.0, &["config", key, value]);
+            let read = Crates::read(&top.0, "HEAD").map(|crates| crates.reads);
+            let at = Crates::at(&top.0, "HEAD").reads;
+            assert!(
+                read.as_ref() == Ok(&wanted) && at == wanted,
+                "with {key} set to {value}, the tree's crates weren't each read: read \
+                 {read:?}, at {at:?}"
+            );
+            git(&top.0, &["config", "--unset", key]);
+        }
+    }
+
+    // Git names each manifest from the top as it is, and what it
+    // said was cut at colons and line ends. So a crate in a folder
+    // named with a colon was kept by what follows the colon, a name
+    // no file of it is under, and it stood apart from everything;
+    // a folder named with a line end was read as two lines of git's
+    // answer. Only the byte git ends a name with ends one.
+    #[test]
+    fn a_folder_named_with_a_colon_or_a_line_end_is_still_its_crate() {
+        let reads = b"[package]\nname = \"e\"\n[dependencies]\nab = { path = \"../a:b\" }\n";
+        let files: [(&str, &[u8]); 3] = [
+            ("a:b/Cargo.toml", A),
+            ("c\nd/Cargo.toml", A),
+            ("e/Cargo.toml", reads),
+        ];
+        let top = tree("named", &files);
+        let read = Crates::read(&top.0, "HEAD").map(|crates| crates.reads);
+        assert_eq!(
+            read,
+            Ok(reading(&[("a:b", &[]), ("c\nd", &[]), ("e", &["a:b"])])),
+            "a crate in a folder named with a colon or a line end wasn't read by its folder"
+        );
+    }
+
+    // What the cases above can't reach, as no case may set this
+    // process's environment: a repository or a way of reading
+    // pathspecs that the asker's environment names. `-C` outranks
+    // neither, so a search asked under a hook read the hook's
+    // repository, and one asked with pathspecs taken literally
+    // matched no manifest and said so quietly. And the commit sits
+    // where git reads no option, whatever it is named.
+    #[test]
+    fn the_search_is_asked_one_way_and_heeds_no_repository_its_environment_names() {
+        let git = asking(Path::new("/tree"), "abc");
+        let words: Vec<String> = git
+            .get_args()
+            .map(|word| word.to_string_lossy().into_owned())
+            .collect();
+        let wanted = [
+            "-C",
+            "/tree",
+            "grep",
+            "-n",
+            "-z",
+            "--full-name",
+            "--text",
+            "--no-color",
+            "-G",
+            "--no-column",
+            "--no-recurse-submodules",
+            "-e",
+            r"^\[package\]",
+            "-e",
+            r#"path *= *""#,
+            "--end-of-options",
+            "abc",
+            "--",
+            ":(top)*Cargo.toml",
+        ];
+        assert_eq!(
+            words, wanted,
+            "the search wasn't asked as it is meant to be"
+        );
+        let unheeded: BTreeSet<String> = git
+            .get_envs()
+            .filter(|(_, value)| value.is_none())
+            .map(|(name, _)| name.to_string_lossy().into_owned())
+            .collect();
+        let wanted: BTreeSet<String> = [
+            "GIT_DIR",
+            "GIT_WORK_TREE",
+            "GIT_INDEX_FILE",
+            "GIT_OBJECT_DIRECTORY",
+            "GIT_LITERAL_PATHSPECS",
+            "GIT_GLOB_PATHSPECS",
+            "GIT_NOGLOB_PATHSPECS",
+            "GIT_ICASE_PATHSPECS",
+        ]
+        .map(str::to_owned)
+        .into();
+        assert_eq!(
+            unheeded, wanted,
+            "the search heeds a repository or a reading of pathspecs its environment names"
+        );
     }
 
     // Git says of a file it takes for binary only that it matched,
@@ -310,61 +458,96 @@ mod tests {
         let odd = b"# \0 a byte git takes for binary\n[package]\nname = \"a\"\n";
         let files: [(&str, &[u8]); 2] = [("a/Cargo.toml", odd), ("b/Cargo.toml", B)];
         let top = tree("binary", &files);
-        let read = Crates::read(&top, "HEAD").map(|crates| crates.reads);
+        let read = Crates::read(&top.0, "HEAD").map(|crates| crates.reads);
         assert_eq!(
             read,
             Ok(reading(&[("a", &[]), ("b", &["a"])])),
             "a manifest git takes for binary wasn't read as a crate"
         );
-        fs::remove_dir_all(top).unwrap();
+        // The byte above is one no manifest that builds holds. What
+        // a tree does hold is an attribute: git asks a path's diff
+        // driver before it reads a byte, so one line marks every
+        // manifest binary.
+        let marks = b"Cargo.toml -diff\n";
+        let files: [(&str, &[u8]); 3] = [
+            (".gitattributes", marks),
+            ("a/Cargo.toml", A),
+            ("b/Cargo.toml", B),
+        ];
+        let top = tree("marked", &files);
+        let read = Crates::read(&top.0, "HEAD").map(|crates| crates.reads);
+        assert_eq!(
+            read,
+            Ok(reading(&[("a", &[]), ("b", &["a"])])),
+            "a manifest an attribute marks as binary wasn't read as a crate"
+        );
     }
 
     /// How a search ended, what it said, what it complained of, and
-    /// whether that is a reading.
-    type Search<'a> = (Option<i32>, &'a [u8], &'a [u8], bool);
+    /// what its refusal says of why, or nothing where it is a
+    /// reading.
+    type Search<'a> = (Option<i32>, &'a [u8], &'a [u8], Option<&'a str>);
 
     // A reader that must not take an unread tree for one with no
-    // crates is told so by either sign: a word of complaint, however
-    // the search ended, and an ending no search that read every
-    // manifest has, however quiet.
+    // crates is told so by each sign: a word of complaint, however
+    // the search ended, an ending no search that read every manifest
+    // has, however quiet, and a search that says it matched in
+    // words that name no manifest, as git's answer in a shape this
+    // can't read is no tree without crates. The refusal names the
+    // commit and says why: git's own words, or how the search ended
+    // where it said none, as one a signal ended does.
     #[test]
     fn a_search_that_complained_or_ended_strangely_is_no_reading() {
         let said = b"c:a/Cargo.toml:1:[package]\n";
-        let rows: [Search; 7] = [
-            (Some(0), said, b"", true),
-            (Some(1), b"", b"\n", true),
+        let unread = b"warning: a manifest couldn't be read\n";
+        let rows: [Search; 8] = [
+            (Some(0), said, b"", None),
+            (Some(1), b"", b"\n", None),
+            (Some(0), said, unread, Some("a manifest couldn't be read")),
+            (Some(1), b"", b"fatal: bad object\n", Some("bad object")),
+            (Some(2), said, b"", Some("ended 2")),
+            (Some(128), b"", b"", Some("ended 128")),
+            (None, said, b"", Some("a signal ended")),
             (
                 Some(0),
-                said,
-                b"warning: a manifest couldn't be read\n",
-                false,
+                b"Binary file c:a/Cargo.toml matches\n",
+                b"",
+                Some("names no manifest"),
             ),
-            (Some(1), b"", b"fatal: bad object\n", false),
-            (Some(2), said, b"", false),
-            (Some(128), b"", b"", false),
-            (None, said, b"", false),
         ];
-        for (ended, said, complaint, reads) in rows {
-            let answered = Crates::answered("abc", ended, said, complaint);
+        for (ended, said, complaint, why) in rows {
+            let answered =
+                Crates::answered("abc", ended, said, complaint).map(|crates| crates.reads);
+            let wanted = why.map(|why| ["git couldn't read the crates at abc: ", why]);
             assert!(
-                answered.is_ok() == reads,
+                match (&answered, wanted) {
+                    (Ok(crates), None) => crates.len() == usize::from(ended == Some(0)),
+                    (Err(told), Some(wanted)) => wanted.iter().all(|words| told.contains(words)),
+                    _ => false,
+                },
                 "a search that ended {ended:?} and complained {:?} was {}: {answered:?}",
                 String::from_utf8_lossy(complaint),
-                if reads { "refused" } else { "taken as read" }
+                if why.is_some() {
+                    "taken as read, or refused in words that don't name the commit and why"
+                } else {
+                    "refused, or read as other crates than it said"
+                }
             );
         }
         let top = tree("unread", &[("a/Cargo.toml", A)]);
-        let read = Crates::read(&top, "no-such-commit");
+        let read = Crates::read(&top.0, "no-such-commit");
         assert!(
             matches!(&read, Err(why) if why.contains("no-such-commit")),
             "a commit git can't read was taken for a tree with no crates, or the refusal \
              didn't name it: {read:?}"
         );
+        // This holds only that `at` gives none where git printed
+        // nothing: what a search printed before it failed, `at`
+        // still reads.
         assert!(
-            Crates::at(&top, "no-such-commit").reads.is_empty(),
-            "`at` gave crates for a commit git can't read"
+            Crates::at(&top.0, "no-such-commit").reads.is_empty(),
+            "`at` gave crates for a commit git said nothing of"
         );
-        fs::remove_dir_all(top).unwrap();
     }
 
     /// Manifests as `git grep` says them at a commit: slack reads
