@@ -8,7 +8,8 @@
 //! A run is carried, since of two machines only one dials the other.
 //! What it says comes back a line a piece, and the link says no more
 //! than [`RUN_AHEAD`] pieces ahead of those the node said its asker
-//! took: a run that writes faster than its asker reads waits, as it
+//! took, which a piece is once it is in the backlog that asker reads
+//! from: a run that writes faster than its asker reads waits, as it
 //! does over a link this machine dialled, and the node never waits on
 //! a run's asker, so no run holds up the other asks of that machine.
 //! A take isn't carried, and goes only where this machine dialled.
@@ -61,8 +62,11 @@ const ANSWERED_WITHIN: Duration = Duration::from_secs(5);
 const STALLED_AFTER: usize = 1024;
 
 /// How many pieces of what a run says a link writes its node ahead of
-/// those the node said the run's asker took, and so the most the node
-/// holds of a run for an asker that has stopped reading.
+/// those the node said the run's asker took, and how many the node
+/// keeps waiting to go on to that asker. A piece is taken once it is
+/// in the backlog its asker reads from, which holds four, so with the
+/// one in hand thirteen pieces of a run are the most held here for an
+/// asker that has stopped reading.
 const RUN_AHEAD: usize = 8;
 
 /// Where what a lend or a run answers goes, a piece at a time.
@@ -546,8 +550,9 @@ impl Handing<'_> {
 
     /// Hands a piece of what the run `ask` says on to its asker. A
     /// link says no more of a run than [`RUN_AHEAD`] pieces ahead of
-    /// those taken; one that does has the run let go there, and its
-    /// asker hears that it was.
+    /// those taken, so no more than that many wait here to go on; one
+    /// that writes a piece while that many wait has the run let go
+    /// there, and its asker hears that it was.
     async fn ran(
         &mut self,
         ask: u64,

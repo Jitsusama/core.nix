@@ -5857,16 +5857,21 @@ it hears the link dropped, so the node answers such an ask and writes
 the link nothing of it. A link says `runs` as it connects too,
 since one older can't read a `Run`, and to one that doesn't the node
 answers a run itself as `<machine>'s link here is too old to carry
-a run`. Once the other end answered that a run is running, the link
-writes `{"ask", "ran"}` a line for each `Ran` it says, the last its
-`Exited` or `Failed`, and no more than eight ahead of those the node
-wrote `{"took": ask}` for, one as the run's asker takes each, so a
-run writing faster than its asker reads waits. Once that asker
-hangs up the node writes `{"unrun": ask}` and the link lets the run
-go. The node lets go the run of a link that wrote more than eight
-ahead, too, and its asker hears that the run was let go before it
-ended, as the asker of a run still going hears once the connection
-ends. A take isn't carried: it goes only where this machine
+a run`. A run's `reply` is the link's own, given as it asks the
+other end and before that end says anything:
+`{"Ok": {"Running": {"machine"}}}`, or an `Err` where that end is
+too old to be asked one or the link drops first. The link writes
+`{"ask", "ran"}` a line for each `Ran` the other end says, before
+that reply or after it, the last its `Exited` or `Failed`, and no
+more than eight ahead of those the node wrote `{"took": ask}` for,
+one as each piece goes into the backlog of four its asker reads
+from, so a run writing faster than its asker reads waits. Once that
+asker hangs up the node writes `{"unrun": ask}` and the link lets
+the run go. The node keeps eight pieces waiting to go on, and lets
+go the run of a link that writes one more while it does, too; its
+asker hears that the run was let go before it ended, as the asker
+of a run still going hears once the connection ends. A take isn't
+carried: it goes only where this machine
 dialled. The connection lasts
 until either hangs up, or until another link reaching the machine
 takes its place; an ask still waiting then hears that the link
