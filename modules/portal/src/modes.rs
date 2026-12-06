@@ -1116,6 +1116,26 @@ mod tests {
     }
 
     #[test]
+    fn a_note_of_the_counts_is_old_once_they_change_and_one_that_follows_it_isn_t() {
+        let counts = ["no other cell needs you"];
+        let mut modes = normal();
+        modes.stand_on_the_counts(&counts);
+        modes.counted();
+        assert_eq!(modes.note, None, "the note outlived the count it said");
+        // A key's own note takes its place and says nothing of them.
+        modes.stand_on_the_counts(&counts);
+        modes.take(&letter(':'), pi(), Instant::now());
+        modes.counted();
+        assert_eq!(noted(&modes), ["q closes", "quit closes"]);
+        // Nor does a note the window stands on the cell after it.
+        let mut modes = normal();
+        modes.stand_on_the_counts(&counts);
+        modes.stand(&["GATE01 is gone"]);
+        modes.counted();
+        assert_eq!(noted(&modes), ["GATE01 is gone"]);
+    }
+
+    #[test]
     fn the_letter_that_asked_is_another_key_under_ctrl_and_does_its_own_work() {
         // Space b, then Ctrl+B at once and held: Normal's screen back.
         let now = Instant::now();

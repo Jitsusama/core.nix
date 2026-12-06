@@ -279,20 +279,21 @@ impl<Out: Write> Window<Out> {
             Told::Reach(answered) => self.answered(answered)?,
             Told::Woke(at) => self.modes.woke(at),
             Told::Node(Heard::Answer(answer)) => {
-                let counted = self.counts();
+                let counted = (self.counts(), self.cell.standing);
                 self.held.took(&answer);
                 self.answering = true;
-                // A note that says how many need him stands in the
-                // counts' place. Once they change they're the news,
-                // and it is old.
-                if self.counts() != counted {
-                    self.modes.counted();
-                }
                 match cells::at(&self.held, &self.cell.address) {
                     Some(cell) => self.cell = cell,
                     // A cell the node no longer holds stands as nothing
                     // it last said, and is counted among no others.
                     None => self.cell.standing = Standing::Unsaid,
+                }
+                // A note that says how many need him stands in the
+                // counts' place. Once what they'd say there changes,
+                // which the cell shown is left out of, that's the news
+                // and the note is old.
+                if (self.counts(), self.cell.standing) != counted {
+                    self.modes.counted();
                 }
                 self.found_again();
             }
@@ -1293,6 +1294,19 @@ mod tests {
         // A cell that only moves changes no count, and the note stays.
         hears(&mut opened, "MOVING", "moving");
         said_in_normal(&opened, "no other cell needs you");
+        // The need moves from the cell shown to another in one answer:
+        // as many need him, and the note is old all the same.
+        hears(&mut opened, "GATE01", "needs-you");
+        opened.type_in(" n");
+        said_in_normal(&opened, "no other cell needs you");
+        let moved = json!({"changed": [
+            says("GATE01", "Trains Move", "quiet"),
+            says("NEARBY", "Trains Move", "needs-you"),
+        ]});
+        let swapped = Told::Node(Heard::Answer(moved));
+        opened.window.hear(swapped).expect("it hears");
+        said_in_normal(&opened, "1 needs you");
+        hears(&mut opened, "NEARBY", "quiet");
         // The node gone silent is no count at all, and is said.
         let silent = Told::Node(Heard::Silent);
         opened.window.hear(silent).expect("it hears");
@@ -1317,6 +1331,19 @@ mod tests {
 
     #[test]
     fn a_window_too_small_for_the_float_says_the_leader_s_verbs_whole_on_its_line() {
+        // A window with no room for them even so says what it would
+        // with no leader waiting, and not a line emptied for them.
+        let mut narrow = opened_in("echo ready; sleep 30", (30, 8));
+        narrow.until("ready");
+        narrow.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        let rested = narrow.rows()[7].clone();
+        let led = Instant::now();
+        narrow.pressed_at(KeyCode::Char(' '), led);
+        narrow
+            .window
+            .hear(Told::Woke(led + verbs::WAITS))
+            .expect("it hears");
+        assert_eq!(narrow.rows()[7], rested, "the line gave way to nothing");
         // The narrower has no room for the cell's name beside them,
         // and the name gives way: the verbs are said whole.
         for columns in [60, 44] {

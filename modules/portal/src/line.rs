@@ -11,7 +11,8 @@
 //! count that needs him goes last of all, and the mode never: words in
 //! the counts' place, a note or a node gone silent, give way as the
 //! counts do, to their fewest words and then whole, and are never drawn
-//! over what's at their left.
+//! over what's at their left. A note with no room even so leaves the
+//! line as it reads with none.
 
 use crossterm::style::Color;
 use terminal_kit::layout::{cut, one_line, width};
@@ -276,6 +277,15 @@ fn fitted(says: &Says, theme: &Theme, room: usize) -> (Vec<Span>, Vec<Span>) {
     let (left, right) = sides(given);
     let taken = spans_width(&left) + if left.is_empty() { 0 } else { GAP };
     let right = held_to(right, room.saturating_sub(taken));
+    if right.is_empty() && says.note.is_some() {
+        // A note with no room to be said takes nothing's place: the
+        // line says what it would with none.
+        let unsaid = Says {
+            note: None,
+            ..*says
+        };
+        return fitted(&unsaid, theme, room);
+    }
     (left, right)
 }
 
@@ -429,7 +439,10 @@ mod tests {
                 back: 1200,
                 ..resting(&cell)
             };
+            // A note with no room is left out, and the counts are said.
+            let unsaid = Says { note: None, ..says };
             let mut whole = words(&at(400, &says));
+            whole.extend(words(&at(400, &unsaid)));
             whole.extend(["node", "silent"].map(str::to_owned));
             for columns in 12..=140 {
                 let line = at(columns, &says);
@@ -494,7 +507,8 @@ mod tests {
             [
                 " NOR > Gate on a Room\u{2026}       j not here",
                 " NOR >   j not here",
-                " NOR >",
+                // With no room for it the line reads as with no note.
+                " NOR >     W 7",
             ]
         );
     }
