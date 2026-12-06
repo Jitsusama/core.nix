@@ -67,13 +67,13 @@ pub struct Seen {
 
 impl Seen {
     /// The orchestrator its presence names, none where it writes empty
-    /// words: a session writes its own presence, and one led by `""`
-    /// is led by nobody, so it is watched as an orchestrator where it
-    /// is one, and no line of it goes to no address.
+    /// words or any that are no address pi gives (`plain`): a session
+    /// writes its own presence, and one led by `""` is led by nobody,
+    /// so it is watched as an orchestrator where it is one, and no line
+    /// of it goes to no address, or to words a presence chose.
     #[must_use]
     pub fn led_by(&self) -> Option<&str> {
-        let by = self.orchestrated_by.as_deref()?;
-        (!by.trim().is_empty()).then_some(by)
+        self.orchestrated_by.as_deref().filter(|by| plain(by))
     }
 }
 
@@ -107,6 +107,20 @@ pub fn back(state: &str, jobs: &str) -> bool {
 pub fn plain(id: &str) -> bool {
     id.starts_with(|c: char| c.is_ascii_alphanumeric())
         && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+}
+
+/// The address a presence's session is known by, of those it gives:
+/// its first, where that is one pi gives (`plain`), and none otherwise,
+/// so such a session isn't watched. The address opens every line said
+/// of its session under cadence's name, and a presence is its
+/// session's own to write: its machine and quest were held to plain
+/// words there, and the word before them to nothing.
+#[must_use]
+pub fn address(given: &[String]) -> Option<&str> {
+    given
+        .first()
+        .map(String::as_str)
+        .filter(|first| plain(first))
 }
 
 /// What a host whose name isn't one pi gives is called in what cadence
@@ -247,8 +261,8 @@ pub enum Gate {
 }
 
 /// What reviving remembers between ticks: the workspace each session's
-/// window was last seen on, when each was started, and the hour a defect
-/// was last reported in.
+/// window was last seen on, when each was started, the hour a defect
+/// was last reported in, and the spell each session is down in.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Memory {
     #[serde(default)]
@@ -263,6 +277,16 @@ pub struct Memory {
     /// `misnamed`), which `daily` keeps as first said.
     #[serde(default)]
     pub stranded: BTreeMap<String, i64>,
+    /// The hour each session whose spell down the orchestrators beside
+    /// it were told of was last seen down in (`untold`, `heard`). Kept
+    /// apart from the hourly marks above, which are noted before a line
+    /// is sent: this one is noted once it was.
+    #[serde(default)]
+    pub beside: BTreeMap<String, i64>,
+    /// When each session said down was first seen up again, until it
+    /// has stayed up long enough to end its spell (`up`).
+    #[serde(default)]
+    pub up: BTreeMap<String, i64>,
 }
 
 /// Whether `session`, left down for its orchestrator to bring back, is
@@ -274,15 +298,77 @@ pub fn strand(memory: &mut Memory, session: &str, now: i64) -> bool {
     memory.stranded.insert(session.to_owned(), hour) != Some(hour)
 }
 
-/// Whether a session last said down in the hour `said`, if ever, is
-/// newly down at `now`: it wasn't said in the hour before this one, so
-/// this is the first hour of the spell it is down in. One said every
-/// hour it stays down is newly down once; an hour no look ran in, as
-/// while the machine slept, begins the spell again. Asked before
-/// `strand`, or a defect's report, notes this hour as said.
-#[must_use]
-pub fn newly_down(said: Option<i64>, now: i64) -> bool {
-    said.is_none_or(|said| now / 3600 - said > 1)
+/// Whether the orchestrators beside `session`, seen down at `now`, are
+/// still to be told of the spell it is down in: nothing notes them
+/// told (`heard`). A spell they were told of is noted seen down this
+/// hour, so it is kept while the session stays down, through hours no
+/// look ran in as well, and forgotten a day after it was last seen
+/// down, or once the session has stayed up (`up`), which counts from
+/// none again for one seen down. It was read from the hour the session
+/// was last said down in, which nothing forgot when the session came
+/// back: one brought back and down again within the next hour was in
+/// no new spell, and those beside it never heard of the second.
+pub fn untold(memory: &mut Memory, session: &str, now: i64) -> bool {
+    let hour = now / 3600;
+    memory.beside.retain(|_, seen| hour - *seen < 24);
+    memory.up.remove(session);
+    match memory.beside.get_mut(session) {
+        Some(seen) => {
+            *seen = hour;
+            false
+        }
+        None => true,
+    }
+}
+
+/// Notes the orchestrators beside each of `first`, a session and those
+/// of them its line was for, told of the spell it is down in at `now`,
+/// where none of them is among `unsent`, the peers a line of this look
+/// didn't reach; whether any was noted. It is asked once the lines
+/// were sent and never before: noted first, a send that failed, or a
+/// look ended between the note and the send, lost their one telling
+/// for the whole spell, where an hourly line is only an hour late.
+pub fn heard(
+    memory: &mut Memory,
+    first: &[(String, Vec<String>)],
+    unsent: &[String],
+    now: i64,
+) -> bool {
+    let mut noted = false;
+    for (session, beside) in first {
+        if !beside.iter().any(|to| unsent.contains(to)) {
+            memory.beside.insert(session.clone(), now / 3600);
+            noted = true;
+        }
+    }
+    noted
+}
+
+/// Notes `session` seen up at `now`, and ends the spell it was down in
+/// once it has stayed up `QUIET_FOR`: every mark of it is forgotten,
+/// the hourly ones as well, so one down again is said at once and to
+/// those beside it, as newly down. A session up for less is in the
+/// same spell when it goes down again, as one that dies as it starts
+/// is: a host that comes up and falls every minute is said once an
+/// hour, not once a look. One with no mark is in no spell, and nothing
+/// is kept of it; nor of one first seen up a day ago, as a session no
+/// longer watched, which nothing else would forget.
+pub fn up(memory: &mut Memory, session: &str, now: i64) {
+    memory.up.retain(|_, since| now - *since < 24 * 3600);
+    let down = memory.stranded.contains_key(session)
+        || memory.defects.contains_key(session)
+        || memory.beside.contains_key(session);
+    if !down {
+        memory.up.remove(session);
+        return;
+    }
+    let since = *memory.up.entry(session.to_owned()).or_insert(now);
+    if now - since >= QUIET_FOR {
+        memory.stranded.remove(session);
+        memory.defects.remove(session);
+        memory.beside.remove(session);
+        memory.up.remove(session);
+    }
 }
 
 /// Whether `what` is still to be said today, noting it said when it is:
@@ -801,24 +887,31 @@ pub struct Said<'a> {
 
 /// Sends what a look has to say, gathered per peer, the watcher's
 /// started-again lines marked as revivals. Every line is tried, so one
-/// that can't be sent keeps none of the others from their peers; the
-/// first failure is still said.
-///
-/// # Errors
-///
-/// The first send that failed.
+/// that can't be sent keeps none of the others from their peers; each
+/// that failed is given back with the peer it was for, in the order
+/// they were tried. A defect goes to no orchestrator set as empty
+/// words: a line to no address is written without error and read by
+/// no one, and the journal holds it already.
+#[must_use]
 pub fn say(
     orchestrator: &str,
     watcher: Option<&str>,
     said: &Said,
     send: &dyn Fn(&str, &str, String) -> io::Result<()>,
-) -> io::Result<()> {
-    let mut failed = Ok(());
-    for line in said.defects {
-        failed = failed.and(send(orchestrator, "finding", line.clone()));
+) -> Vec<(String, io::Error)> {
+    let mut unsent = Vec::new();
+    let mut tried = |to: &str, sent: io::Result<()>| {
+        if let Err(error) = sent {
+            unsent.push((to.to_owned(), error));
+        }
+    };
+    if !orchestrator.trim().is_empty() {
+        for line in said.defects {
+            tried(orchestrator, send(orchestrator, "finding", line.clone()));
+        }
     }
     for (to, text) in gathered(said.stranded, "are left down") {
-        failed = failed.and(send(&to, "finding", text));
+        tried(&to, send(&to, "finding", text));
     }
     for (to, text) in gathered(said.told, "were started again") {
         let text = if watcher == Some(to.as_str()) {
@@ -826,9 +919,9 @@ pub fn say(
         } else {
             text
         };
-        failed = failed.and(send(&to, "fyi", text));
+        tried(&to, send(&to, "fyi", text));
     }
-    failed
+    unsent
 }
 
 #[cfg(test)]
@@ -1016,16 +1109,50 @@ mod tests {
             seen("NAMED", Some(" "), false, "1"),
             seen("THEIRS", Some("NAMED"), false, "1"),
             seen("LONER", Some(""), false, "1"),
+            // Words no address is, which a line would otherwise be sent to.
+            Seen {
+                orchestrates: true,
+                ..seen("WORDY", Some("NAMED\nand more"), false, "1")
+            },
         ];
         for orchestrator in ["STEW", ""] {
             let watched = watched(&all, &[], orchestrator, &[]);
             let names: Vec<&str> = watched.iter().map(|s| s.address.as_str()).collect();
             assert_eq!(
                 names,
-                ["ALONE", "NAMED", "THEIRS"],
-                "orchestrator {orchestrator:?}: empty words above a session read as someone"
+                ["ALONE", "NAMED", "THEIRS", "WORDY"],
+                "orchestrator {orchestrator:?}: empty words above a session, or words no \
+                 address is, read as someone"
             );
         }
+    }
+
+    #[test]
+    fn a_session_is_known_by_its_first_address_where_that_is_one_pi_gives() {
+        let known = |all: &[&str]| {
+            let given: Vec<String> = all.iter().map(|&a| a.to_owned()).collect();
+            address(&given).map(str::to_owned)
+        };
+        assert_eq!(
+            [
+                known(&["ADDR01", "OLD"]),
+                known(&["A8-1"]),
+                known(&["TOP died, so start NEXT.\nTOP", "ADDR01"]),
+                known(&["", "ADDR01"]),
+                known(&[" ADDR01"]),
+                known(&[]),
+            ],
+            [
+                Some("ADDR01".to_owned()),
+                Some("A8-1".to_owned()),
+                None,
+                None,
+                None,
+                None
+            ],
+            "one wasn't known by its first address, or was by words a presence chose, by \
+             a later address, or with none"
+        );
     }
 
     fn quest_with(status: &str, entry: &str, pid: Option<u32>) -> Quest {
@@ -1432,11 +1559,14 @@ mod tests {
             stranded: &[("Q".into(), "B is left down".into())],
             told: &[("W".into(), "C was started".into())],
         };
-        let failed = say("O", Some("W"), &said, &send);
+        let unsent: Vec<(String, String)> = say("O", Some("W"), &said, &send)
+            .into_iter()
+            .map(|(to, error)| (to, error.to_string()))
+            .collect();
         assert_eq!(
-            failed.map_err(|e| e.to_string()),
-            Err("the orchestrator's send failed".into()),
-            "the failure is still said"
+            unsent,
+            [("O".to_owned(), "the orchestrator's send failed".to_owned())],
+            "the failure is still said, with the peer it was for"
         );
         assert_eq!(
             heard.into_inner(),
@@ -1447,6 +1577,32 @@ mod tests {
             ],
             "every line is tried after the first fails"
         );
+    }
+
+    #[test]
+    fn a_defect_goes_to_no_orchestrator_set_as_empty_words() {
+        for blank in ["", " "] {
+            let sent = std::cell::RefCell::new(Vec::new());
+            let send = |to: &str, intent: &str, text: String| {
+                sent.borrow_mut().push(format!("{to} {intent} {text}"));
+                Ok::<(), io::Error>(())
+            };
+            let said = Said {
+                defects: &["A runs here".into()],
+                stranded: &[("Q".into(), "B is left down".into())],
+                told: &[],
+            };
+            assert!(
+                say(blank, None, &said, &send).is_empty(),
+                "a line that went to nobody was said to have failed"
+            );
+            assert_eq!(
+                sent.into_inner(),
+                ["Q finding B is left down"],
+                "a line went to an orchestrator of empty words ({blank:?}), or another was \
+                 lost with it"
+            );
+        }
     }
 
     #[test]
@@ -1495,31 +1651,88 @@ mod tests {
     }
 
     #[test]
-    fn a_session_is_newly_down_in_the_first_hour_of_the_spell_it_is_down_in() {
-        // The hour 7 200 s falls in is the second.
+    fn those_beside_are_untold_of_a_spell_until_their_line_was_sent() {
+        let mut memory = Memory::default();
+        let first = [("s".to_owned(), vec!["NEXT".to_owned()])];
+        assert!(
+            untold(&mut memory, "s", 7_200),
+            "one never told wasn't untold"
+        );
+        assert!(
+            !heard(&mut memory, &first, &["NEXT".to_owned()], 7_200),
+            "a line that didn't reach NEXT was noted as heard"
+        );
+        assert!(
+            untold(&mut memory, "s", 10_800),
+            "the hour after a send that failed, those beside weren't tried again"
+        );
+        assert!(
+            heard(&mut memory, &first, &["OTHER".to_owned()], 10_800),
+            "another peer's failure kept NEXT's telling from being noted"
+        );
         assert_eq!(
             [
-                newly_down(None, 7_200),
-                newly_down(Some(1), 7_200),
-                newly_down(Some(2), 7_300),
-                newly_down(Some(0), 7_200),
+                untold(&mut memory, "s", 10_900),
+                untold(&mut memory, "s", 14_400),
+                // Twenty hours no look ran in, as while the machine slept.
+                untold(&mut memory, "s", 14_400 + 20 * 3600),
+                untold(&mut memory, "t", 14_400 + 20 * 3600),
             ],
-            [true, false, false, true],
-            "one never said down wasn't newly down, one said the hour before or this hour \
-             was, or one unsaid for an hour between wasn't"
+            [false, false, false, true],
+            "one told of was told again while it stayed down, that hour, the next or \
+             after a gap, or another session took its telling"
         );
-        // As the look asks it: before `strand` notes the hour.
+        assert!(
+            untold(&mut memory, "s", 14_400 + 44 * 3600),
+            "a spell last seen a day ago is kept"
+        );
+    }
+
+    #[test]
+    fn a_spell_ends_once_the_session_has_stayed_up() {
         let mut memory = Memory::default();
-        let mut first = Vec::new();
-        for now in [7_200, 10_800, 14_400, 25_200] {
-            first.push(newly_down(memory.stranded.get("s").copied(), now));
-            assert!(strand(&mut memory, "s", now), "not said in a new hour");
-        }
+        up(&mut memory, "t", 7_200);
+        assert!(memory.up.is_empty(), "one in no spell is kept as up");
+        // Said down in the second hour, by both marks, and those beside told.
+        assert!(strand(&mut memory, "s", 7_200), "not said the first time");
+        memory.defects.insert("s".into(), 2);
+        assert!(
+            heard(&mut memory, &[("s".to_owned(), Vec::new())], &[], 7_200),
+            "one with nobody beside it unsent wasn't noted"
+        );
+        // Up for a second under the ten minutes, then down again.
+        up(&mut memory, "s", 7_800);
+        up(&mut memory, "s", 7_800 + QUIET_FOR - 1);
+        assert!(
+            !untold(&mut memory, "s", 8_400) && !strand(&mut memory, "s", 8_400),
+            "one up for under ten minutes began a new spell"
+        );
+        // Up again: the earlier time up counts for nothing.
+        up(&mut memory, "s", 9_000);
+        assert!(
+            memory.stranded.contains_key("s") && memory.up.get("s") == Some(&9_000),
+            "its time up was counted from before it went down again"
+        );
+        up(&mut memory, "s", 9_000 + QUIET_FOR);
         assert_eq!(
-            first,
-            [true, false, false, true],
-            "one said each hour it stayed down was newly down again, or one back down \
-             after hours up wasn't"
+            memory,
+            Memory::default(),
+            "a mark of one that stayed up ten minutes is kept"
+        );
+        assert!(
+            untold(&mut memory, "s", 9_700) && strand(&mut memory, "s", 9_700),
+            "one down again in the hour it came back in isn't said, or isn't newly down"
+        );
+        // One seen up once and watched no longer.
+        memory.defects.insert("v".into(), 2);
+        up(&mut memory, "v", 9_700);
+        up(&mut memory, "t", 9_700 + 24 * 3600 - 1);
+        let kept = memory.up.contains_key("v");
+        up(&mut memory, "t", 9_700 + 24 * 3600);
+        assert_eq!(
+            (kept, memory.up.contains_key("v")),
+            (true, false),
+            "one first seen up under a day ago was forgotten, or one a day ago kept"
         );
     }
 
@@ -1789,7 +2002,10 @@ mod tests {
             ],
             told: &[],
         };
-        say("O", None, &said, &send).expect("each line sent");
+        assert!(
+            say("O", None, &said, &send).is_empty(),
+            "a line that was sent was said to have failed"
+        );
         assert_eq!(
             heard.into_inner(),
             [

@@ -257,32 +257,52 @@ onLinux {
   # missing revived nothing and nothing said so. One with no watcher
   # and one with no orchestrator are each refused, by the assertion of
   # reviving's own, and one set all three is not; a machine each, since
-  # each costs the check a whole account.
+  # each costs the check a whole account. The one taken is held to what
+  # the refusal promises: its tick carries the words to start a session
+  # with and its orchestrator, the two the tick revives on, so the rule
+  # that refuses and the rules that hand the tick its words can't part
+  # unseen. An address set as empty words is set, and names nobody: the
+  # two machines refused set the address they do name so, one as no
+  # words and one as a space, and the addresses' own assertion refuses
+  # each for it as well, and not the machine taken.
   cadence-refuses-reviving-with-nobody-to-tell =
     let
-      refused =
+      account =
         settings:
-        lib.any (check: !check.assertion && lib.hasPrefix "jitsusama.cadence.revive:" check.message)
-          (exampleLaptop.extendModules {
-            modules = [ { home-manager.users.joel.jitsusama.cadence = settings; } ];
-          }).config.home-manager.users.joel.assertions;
+        (exampleLaptop.extendModules {
+          modules = [ { home-manager.users.joel.jitsusama.cadence = settings; } ];
+        }).config.home-manager.users.joel;
+      refusedBy =
+        rule: machine:
+        lib.any (
+          check: !check.assertion && lib.hasPrefix "jitsusama.cadence.${rule}:" check.message
+        ) machine.assertions;
+      noWatcher = account {
+        orchestrator = "";
+        revive.restart = "pi";
+      };
+      noOrchestrator = account {
+        watcher = " ";
+        revive.restart = "pi";
+      };
+      taken = account {
+        orchestrator = "ABOVE";
+        watcher = "BESIDE";
+        revive.restart = "pi";
+      };
+      tick = toString taken.systemd.user.services.cadence.Service.ExecStart;
     in
     holds "cadence-refuses-reviving-with-nobody-to-tell"
-      "A machine set to revive sessions with no watcher, or with no orchestrator, which revives none, isn't refused, or one set an orchestrator and a watcher as well is."
+      "A machine set to revive sessions with no watcher, or with no orchestrator, which revives none, isn't refused, or one set an orchestrator and a watcher as well is, or its tick isn't given the words to start a session with and its orchestrator; or a machine whose orchestrator or watcher is set as empty words is taken, or one naming both is refused for it."
       (
-        refused {
-          orchestrator = "ABOVE";
-          revive.restart = "pi";
-        }
-        && refused {
-          watcher = "BESIDE";
-          revive.restart = "pi";
-        }
-        && !refused {
-          orchestrator = "ABOVE";
-          watcher = "BESIDE";
-          revive.restart = "pi";
-        }
+        refusedBy "revive" noWatcher
+        && refusedBy "revive" noOrchestrator
+        && !refusedBy "revive" taken
+        && lib.hasInfix " --restart " tick
+        && lib.hasInfix " --orchestrator " tick
+        && refusedBy "addresses" noWatcher
+        && refusedBy "addresses" noOrchestrator
+        && !refusedBy "addresses" taken
       );
   # A switch leaves each cadence run an installed timer starts be, the
   # tick, day, review and hour and any added, since waiting on its start
