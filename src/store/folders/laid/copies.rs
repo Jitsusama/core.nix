@@ -113,10 +113,8 @@ impl Folders {
     /// marked among the claims before anything is taken and never done
     /// again once the mark stands, however it went: a file found so
     /// later is one another account may have written and named since,
-    /// and is judged as any laid is. Only an answering end that finds
-    /// it marked and no mark laid does it again, since until the mark
-    /// such a file was read as the account's own all along
-    /// ([`Folders::keeps_copies`]).
+    /// and is judged as any laid is. Only an answering end that lays
+    /// the mark does it again ([`Self::taken_again`]).
     pub(in crate::store::folders) fn first_closed(&self, closed: &Folder, kind: &str, what: &str) {
         let mark = format!("{kind}.first-closed");
         let began = match self.begins(&mark, what) {
@@ -132,6 +130,42 @@ impl Folders {
                 return;
             }
         };
+        Self::takes(closed, kind, what);
+        self.ends(&mark, what, began);
+    }
+
+    /// Does that taking again, as the answering end that holds the
+    /// laying of the mark does, whether or not one is marked
+    /// ([`Folders::keeps_copies`]): no mark stands, so what the
+    /// account wrote since any taking was read as its own all along.
+    /// The marker is written over and never taken away, so what it
+    /// says of other accounts' files stands throughout
+    /// ([`Self::others_first`]). The fault where it can't be marked
+    /// begun or done.
+    pub(in crate::store::folders) fn taken_again(
+        &self,
+        closed: &Folder,
+        kind: &str,
+        what: &str,
+    ) -> io::Result<()> {
+        let mark = format!("{kind}.first-closed");
+        let began = now();
+        write_whole(&self.claims, &mark, &json!({ "began": began }))?;
+        Self::takes(closed, kind, what);
+        let done = json!({ "began": began, "done": now() });
+        write_whole(&self.claims, &mark, &done)
+    }
+
+    /// Whether what other accounts laid in the messages is marked as
+    /// taken, or as judged since ([`Self::others_first`]).
+    pub(in crate::store::folders) fn others_judged(&self) -> bool {
+        let stands = |mark: &str| std::fs::symlink_metadata(self.claims.join(mark)).is_ok();
+        stands(JUDGED) || stands("messages.first-closed")
+    }
+
+    /// Takes what this account wrote in `closed`, as
+    /// [`Self::first_closed`] says.
+    fn takes(closed: &Folder, kind: &str, what: &str) {
         said!(
             "taking what this node's account wrote in the {what} folder before the \
              stricter close came on here, the once: nothing of this node's is read \
@@ -152,7 +186,6 @@ impl Folders {
                 );
             }
         }
-        self.ends(&mark, what, began);
     }
 
     /// Takes what other accounts laid in the closed `messages` before
@@ -238,23 +271,6 @@ impl Folders {
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => marked_already(self),
             Err(error) => Err(error),
         }
-    }
-
-    /// Whether the first opening marked under `<kind>.first-closed`
-    /// is under way still: begun within [`CUT_AFTER`], and neither
-    /// done nor said cut short. One begun longer ago was cut short,
-    /// whether or not any process has said so; one that says nothing
-    /// of when says nothing of this.
-    pub(in crate::store::folders) fn under_way(&self, kind: &str) -> bool {
-        let marked = std::fs::read(self.claims.join(format!("{kind}.first-closed")));
-        let marked: Value = marked
-            .ok()
-            .and_then(|marked| serde_json::from_slice(&marked).ok())
-            .unwrap_or_default();
-        let said = |word: &str| marked.get(word).is_some();
-        let began = marked.get("began").and_then(Value::as_i64);
-        let lately = began.is_some_and(|began| now().saturating_sub(began) < CUT_AFTER);
-        lately && !said("done") && !said("cut")
     }
 
     /// Marks the first opening that `began` under `mark` as done.

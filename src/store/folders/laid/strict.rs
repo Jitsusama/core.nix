@@ -26,7 +26,7 @@ use std::collections::BTreeSet;
 use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
@@ -39,8 +39,22 @@ use crate::store::folders::{Folders, moved, now, write_whole};
 /// machine. It holds when the first did, and is never taken away.
 pub(in crate::store::folders) const KEEPS: &str = "ends.keep-copies";
 
-/// The kinds of folder closed where other accounts may write in them.
-const KINDS: [&str; 3] = ["messages", "presence", "leases"];
+/// The file, among the claims, an answering end holds locked while
+/// it takes what stood and lays [`KEEPS`].
+const LAYING: &str = "ends.keep-copies.lock";
+
+/// How long an answering end waits for [`LAYING`], and how often it
+/// looks again meanwhile.
+const WAITS: Duration = Duration::from_secs(20);
+const LOOKS_AGAIN: Duration = Duration::from_millis(20);
+
+/// The kinds of folder closed where other accounts may write in
+/// them, and what each holds, as the log says it.
+const KINDS: [(&str, &str); 3] = [
+    ("messages", "message"),
+    ("presence", "presence"),
+    ("leases", "holding"),
+];
 
 /// What a store and its clones know of the mark.
 #[derive(Debug, Default)]
@@ -60,56 +74,95 @@ pub(in crate::store::folders) struct Strict {
 impl Folders {
     /// Says that an answering end of this build has answered here, as
     /// the end of a link that came in does before it serves. What
-    /// stands in each closed folder is taken first, as it stood
-    /// ([`Self::first_closed`]), so a store that sees the mark finds
-    /// it taken: where another process is taking one still, the mark
-    /// is left for the next end to lay, and this one says so and
-    /// serves with the stricter close off. A taking an end before
-    /// this one did and never marked, or one cut short, is done
-    /// again here ([`Self::retakes`]), so the mark is never laid over
-    /// what such an end left untaken. Nothing where the mark stands.
+    /// stands in each closed folder is taken first, as it stood, so
+    /// a store that sees the mark finds it taken. Ends answer in
+    /// processes of their own, several at once, so each takes and
+    /// lays the mark with [`LAYING`] locked, one after another, and
+    /// one that waited finds the mark laid. Whatever taking is
+    /// marked already is done again ([`Self::takes_again`]): no mark
+    /// stands, so an end before this one took and laid none, or
+    /// stopped part-way, and what the account wrote since was read
+    /// as its own all along. The mark is laid only where each
+    /// taking was marked done; where one wasn't, or the lock isn't
+    /// had within [`WAITS`], the fault, and this end serves with
+    /// the stricter close off. Nothing where the mark stands.
     pub fn keeps_copies(&self) -> io::Result<()> {
         if self.strict() {
             return Ok(());
         }
-        self.retakes();
-        self.strict.seen.store(true, Ordering::Relaxed);
-        for kind in KINDS {
-            // One that can't be opened takes nothing, and is judged
-            // at its strictest from the mark on as any is.
-            let _ = self.folder(kind);
+        let _laying = self.lays_alone()?;
+        if self.strict() {
+            return Ok(());
         }
-        let marked = if KINDS.iter().any(|kind| self.under_way(kind)) {
-            said!(
-                "an answering end of a build that keeps copies answered here while \
-                 another process was still taking what stood in the closed folders, \
-                 so it leaves the mark for the next end to lay: the stricter close \
-                 stays off here until then"
-            );
-            Ok(false)
-        } else {
-            write_whole(&self.claims, KEEPS, &Value::from(now())).map(|()| true)
-        };
-        if !matches!(marked, Ok(true)) {
+        self.strict.seen.store(true, Ordering::Relaxed);
+        let marked = (self.takes_again())
+            .and_then(|()| write_whole(&self.claims, KEEPS, &Value::from(now())));
+        if marked.is_err() {
             self.strict.seen.store(false, Ordering::Relaxed);
         }
-        marked.map(drop)
+        marked
     }
 
-    /// Forgets each first opening at the strictest that is marked
-    /// and no longer under way, where no mark stands: an end before
-    /// this one took what stood then and laid no mark, or was cut
-    /// short, and what the account wrote since was read as its own
-    /// all along, so it is taken again as it stands now.
-    fn retakes(&self) {
-        let mut opened = (self.strict.opened.lock()).unwrap_or_else(PoisonError::into_inner);
-        for kind in KINDS {
-            let marker = self.claims.join(format!("{kind}.first-closed"));
-            let stands = std::fs::symlink_metadata(&marker).is_ok();
-            if stands && !self.under_way(kind) && std::fs::remove_file(&marker).is_ok() {
-                opened.remove(kind);
+    /// Locks [`LAYING`] among the claims for this process alone,
+    /// until what it answers is let go: the fault where the file
+    /// can't be had, or another end holds it past [`WAITS`], as one
+    /// stopped part-way would for ever.
+    fn lays_alone(&self) -> io::Result<std::fs::File> {
+        let mut options = std::fs::OpenOptions::new();
+        let options = options.create(true).truncate(false).write(true);
+        let laying = options.open(self.claims.join(LAYING))?;
+        let since = Instant::now();
+        loop {
+            match laying.try_lock() {
+                Ok(()) => return Ok(laying),
+                Err(std::fs::TryLockError::Error(error)) => return Err(error),
+                Err(std::fs::TryLockError::WouldBlock) if since.elapsed() < WAITS => {
+                    std::thread::sleep(LOOKS_AGAIN);
+                }
+                Err(std::fs::TryLockError::WouldBlock) => {
+                    let why = format!(
+                        "another answering end has held {LAYING} for over {} seconds",
+                        WAITS.as_secs()
+                    );
+                    return Err(io::Error::new(io::ErrorKind::WouldBlock, why));
+                }
             }
         }
+    }
+
+    /// Takes what stands in each closed folder as it stood, whether
+    /// or not a taking of it is marked, as the end that holds
+    /// [`LAYING`] does before it lays the mark
+    /// ([`Self::taken_again`]). A folder that can't be opened takes
+    /// nothing, and is judged at its strictest from the mark on as
+    /// any is. The fault where a taking can't be marked, or where
+    /// what other accounts laid in the messages isn't marked as
+    /// taken, since the account's own waits with theirs
+    /// ([`Self::others_first`]).
+    fn takes_again(&self) -> io::Result<()> {
+        {
+            // Each opening below is this end's to do, marked or not.
+            let mut opened = (self.strict.opened.lock()).unwrap_or_else(PoisonError::into_inner);
+            opened.extend(KINDS.map(|(kind, _)| kind.to_owned()));
+        }
+        for (kind, what) in KINDS {
+            let Ok(closed) = self.folder(kind) else {
+                continue;
+            };
+            let taken = if kind == "messages" && !self.others_judged() {
+                Err(io::Error::other(
+                    "what other accounts laid there isn't marked as taken",
+                ))
+            } else {
+                self.taken_again(&closed, kind, what)
+            };
+            taken.map_err(|error| {
+                let why =
+                    format!("what stood in the {what} folder couldn't be marked as taken: {error}");
+                io::Error::new(error.kind(), why)
+            })?;
+        }
+        Ok(())
     }
 
     /// Whether the close is at its strictest here: the mark stands.
@@ -172,8 +225,8 @@ impl Folders {
     /// a node reads at its start only what is listed: taken, a copy
     /// is kept and it is listed; left unread, it is listed by none,
     /// and a far end that holds it sends it again. One look at each
-    /// file with no copy listed; where the copies can't be listed
-    /// each loose file is judged, which asks for its own copy first.
+    /// file with no copy listed. A listing that can't list the
+    /// copies holds nothing by here ([`Folder::names`]).
     pub(in crate::store::folders) fn unloose(
         &self,
         messages: &Folder,

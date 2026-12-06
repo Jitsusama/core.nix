@@ -297,16 +297,20 @@ That stricter rule, and the first opening below, stand only on a machine
 where the answering end of a link, of a build that keeps copies, has
 answered. Such an end writes `ends.keep-copies` beside the claims before
 it first serves, holding when it did, having first taken what stands in
-each closed folder as below; where another process is taking one still
-it lays none, says so in the log, opening `an answering end of a build
-that keeps copies answered here while another process was still taking`,
-and the next such end does. An end that finds a taking marked and no
-mark, as where the end that took couldn't lay it or stopped before it
-did, or one begun over ten minutes ago and never done, takes again what
-stands then: what the account wrote meanwhile was read as its own all
-along, so the mark is never laid over files such an end left untaken.
-The mark is never taken away
-but by a machine that runs an older build again. Each of the account's
+each closed folder as below. Ends answer several at once, each in a
+process of its own, so an end does both with `ends.keep-copies.lock`
+beside the claims locked, one end after another, and one that waited
+finds the mark laid; one that waits over twenty seconds lays none and
+serves as it is. The end that holds the lock takes whether or not a
+taking is marked: no mark stands, so an end before it took and laid
+none, or stopped part-way, and what the account wrote meanwhile was read
+as its own all along. It writes that taking's marker over and never
+takes it away. It lays the mark only where each taking was marked done,
+so the mark is never laid over files left untaken: where one couldn't
+be, or what other accounts laid in `messages/` isn't marked as taken, it
+lays none, the log says why, and the stricter close stays off until an
+end can. The mark is never taken away but by a machine that runs an
+older build again. Each of the account's
 processes looks for the mark as it opens a closed folder, until it sees
 it, and holds the stricter rule from that opening on, with no start.
 Until the mark stands, a file of the account's own that its group or any
