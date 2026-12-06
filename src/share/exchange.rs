@@ -1095,6 +1095,59 @@ impl Places {
         }
     }
 
+    /// Whether the record of which machine made this one was kept on
+    /// the first word of an end that said it did ([`Self::made_by`]),
+    /// which leaves its mark beside the record, and not laid as the
+    /// machine was made, which leaves none. A room beside this one may
+    /// say that word before its maker does, so where the word buys
+    /// more than what a maker tells, a record so kept is as good as
+    /// no record until a hand that knows the maker has checked the
+    /// name and taken the mark away. Anything standing at the mark's
+    /// name is the mark, whatever it holds: two ends that say the
+    /// word at once can leave it naming the one that wasn't kept. A
+    /// record kept by a build older than the mark has none, and reads
+    /// as laid.
+    ///
+    /// # Errors
+    ///
+    /// When the mark can't be looked for.
+    pub fn maker_said_first(&self) -> io::Result<bool> {
+        match fs::symlink_metadata(self.state.join(SAID_MADE_BY)) {
+            Ok(_) => Ok(true),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Marks that `other` is about to be kept as the machine that
+    /// made this one on its own first word ([`Self::maker_said_first`]):
+    /// its name in a file beside the record, written through to the
+    /// disk before the record is put in place, so no record stands
+    /// without its mark.
+    ///
+    /// # Errors
+    ///
+    /// When the mark can't be written, naming it, since the record
+    /// is what a reader of the error looks at first.
+    fn mark_said_first(&self, other: &str) -> io::Result<()> {
+        let written = fs::File::create(self.state.join(SAID_MADE_BY)).and_then(|mut mark| {
+            io::Write::write_all(&mut mark, other.as_bytes())?;
+            mark.sync_all()
+        });
+        written.map_err(|error| {
+            let unmarked = format!(
+                "its mark {SAID_MADE_BY}, which goes beside the record before it, \
+                 couldn't be written: {error}"
+            );
+            io::Error::new(error.kind(), unmarked)
+        })?;
+        // A folder that won't sync only leaves the mark's name to the
+        // system's own time, as it leaves the record's after it; no
+        // first word is lost to that where a person works.
+        let _ = fs::File::open(&self.state).and_then(|folder| folder.sync_all());
+        Ok(())
+    }
+
     /// Which machine is kept as the one that made this, as `other`,
     /// an end that says it did, finds it ([`Maker`]). Where none was
     /// yet, `other` is kept as it only where `proven` says a pinned
@@ -1126,7 +1179,10 @@ impl Places {
     /// its link opens, and the record keeps the later, so the
     /// other's link ends as it is next weighed. The log says
     /// which end is kept as its name is written, since any end a key
-    /// proved can say the word.
+    /// proved can say the word, and for the same reason a record so
+    /// kept is marked as said before it stands
+    /// ([`Self::mark_said_first`]), which one laid as the machine was
+    /// made never is.
     ///
     /// # Errors
     ///
@@ -1157,6 +1213,9 @@ impl Places {
             return Ok(Maker::NoneKept);
         }
         fs::create_dir_all(&self.state)?;
+        // Marked first: a record standing unmarked reads as one laid
+        // as the machine was made.
+        self.mark_said_first(other)?;
         // A name of this call's own, so no two links of one process
         // that hear the same end write through one file.
         let call = MADE_BY_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -2424,6 +2483,11 @@ const SIBLING_REACHES: &str = "reaches";
 /// The file, under the shares' state, that names the machine that
 /// made this one ([`Places::made_by`]).
 const MADE_BY: &str = "made-by";
+
+/// The file, beside that record, that says it was kept on the first
+/// word of an end that said it made this machine, and holds the name
+/// that end gave ([`Places::maker_said_first`]).
+const SAID_MADE_BY: &str = "said-made-by";
 
 /// How many times this process has gone to write that record
 /// ([`Places::made_by`]), which names the file each writes through.
@@ -27845,6 +27909,11 @@ mod tests {
                 "osprey",
                 "{left:?}: the record is written again, whole"
             );
+            assert_eq!(
+                fs::read_to_string(state.join("said-made-by")).expect("its mark"),
+                "osprey",
+                "{left:?}: and marked as kept on that end's word, as any first word is"
+            );
             for proven in [true, false] {
                 assert_eq!(
                     skiff.places.made_by("tern", proven).expect("read"),
@@ -27987,6 +28056,69 @@ mod tests {
                 && said[0].starts_with("tern is kept")
                 && said[0].contains("found to name none"),
             "and again where it is written over one that names none, saying so: {said:?}"
+        );
+    }
+
+    // KP0L6A, 6 December 2026 (0bbe6c93), on the council's F20 of the
+    // change that has a room take its maker's relay as the person's:
+    // a record kept on an end's first word read as one laid as the
+    // machine was made, so on a room keeping none the first end a key
+    // proved to say the word, a room beside it as readily, was kept
+    // as the maker whose starts and runs are the person's. One kept so
+    // is marked as said, beside the record, before the record stands.
+    #[test]
+    fn a_maker_kept_at_an_ends_first_word_is_marked_as_said_and_one_laid_isnt() {
+        let said_first = |machine: &Machine| machine.places.state.join("said-made-by");
+        let skiff = Machine::new("skiff");
+        assert_eq!(
+            skiff.places.made_by("wren", false).expect("read"),
+            Maker::NoneKept
+        );
+        assert!(
+            !said_first(&skiff).exists(),
+            "an end no key proved is kept as no maker, so nothing is marked"
+        );
+        assert_eq!(
+            skiff.places.made_by("osprey", true).expect("kept"),
+            Maker::ThatEnd
+        );
+        assert_eq!(
+            fs::read_to_string(said_first(&skiff)).expect("the mark"),
+            "osprey",
+            "the first end a key proved is kept, and marked as kept on its word"
+        );
+        // One laid as the machine was made is no end's first word,
+        // whichever end says the word after.
+        let laid = Machine::new("skiff");
+        fs::create_dir_all(&laid.places.state).expect("its state");
+        fs::write(laid.places.state.join(MADE_BY), "tern\n").expect("laid at its making");
+        let another = Maker::Another("tern".to_owned());
+        for (says, kept) in [("tern", Maker::ThatEnd), ("osprey", another)] {
+            assert_eq!(
+                laid.places.made_by(says, true).expect("read"),
+                kept,
+                "{says} says it made a machine whose record was laid"
+            );
+        }
+        assert!(
+            !said_first(&laid).exists(),
+            "so a record laid at its making is never marked as said"
+        );
+        // Marked before the record stands, never after it (our
+        // council, F1): a first word whose mark can't be written is
+        // kept as nothing, so no record stands unmarked.
+        let unmarked = Machine::new("skiff");
+        fs::create_dir_all(said_first(&unmarked)).expect("a folder where the mark goes");
+        let refused = unmarked.places.made_by("osprey", true);
+        assert!(
+            matches!(&refused, Err(error) if error.to_string().contains("said-made-by")),
+            "a first word whose mark can't be written is kept as nothing, and the \
+             error names the mark: {refused:?}"
+        );
+        assert_eq!(
+            unmarked.places.maker().expect("read"),
+            None,
+            "so no record is put in place without its mark"
         );
     }
 

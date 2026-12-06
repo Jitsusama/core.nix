@@ -1061,6 +1061,20 @@ The lines are:
    the person's; where none does, one it can tell speaks for a link
    (below), its sessions running as another account, and never of a
    carry's arrival, whose look before it was judged its asker's.
+   Where none works the word buys the person's starts and runs, so
+   there the node believes it only on what it reads for itself: its
+   own read of the record names `from`; the record bears no mark of
+   having been kept on an end's first word (`said-made-by`, A Shared
+   Quest); and what its machine declares was read and is a worker's.
+   A record or a declaration it can't read still denies every other
+   machine's relay, and grants its maker's nothing: such a relay is
+   an agent's too, and the log says what the node read, once for
+   each thing read while the node runs. What its
+   maker relays is taken so whoever asked it there, an agent of the
+   maker's as its person: that machine's node judged, counted and
+   booked it, so this node holds against it neither the person's
+   stop on agents here, nor its count of an agent's starts, nor its
+   raising of a start to no looser a fence than its asker runs in.
    Every other relay to such a machine is an agent's, a strictly
    fenced one where its link's end was judged the person's, and is
    taken as a machine no person works on takes one (below), a
@@ -3651,7 +3665,28 @@ holding the maker's machine name alone, as its hello says it: ASCII
 letters, digits and `-`, a letter or digit first, so no dot, a
 newline after it passed over, and put in place whole. A node that
 finds one so written keeps it, writes none, and takes no end's first
-word over it. A record that holds anything else names no machine and
+word over it. A record the node keeps on an end's first word it
+marks as said: a file `said-made-by` beside it, written through to
+the disk before the record is put in place, so a first word whose
+mark can't be written is kept as nothing, where a person works
+too; one written as the machine is made has no such mark. Only
+that the mark stands is read: the name in it is the last end's
+that said the word where none was kept, which two that say it at
+once can leave another's than the record's. The mark changes
+nothing a maker tells, and nothing where a person works. Where
+none does, a record so marked grants its maker's starts and runs
+nothing (A Link, frame 8) and names no home a carry is told to or
+arrives at as the person's (The Socket, below), since a machine
+beside this one may have said the word first: a hand that knows
+the maker checks the record's name, writes the maker's there
+where it names another, and removes the mark, with the node
+stopped. A record a build older than the mark kept on a first
+word bears none and reads as written at the making, as does one
+kept while the node ran such a build again, or copied without its
+mark, so a room's record is checked against its maker's own
+record of making it before its node runs `--unattended`. A record
+that
+holds anything else names no machine and
 is a hand's mistake, not a power loss: it is written over for no end,
 no end is the maker and nothing is answered or asked by the record
 until it is mended, and the log says so as each link opens that says
@@ -9073,8 +9108,9 @@ fenced, which it would have stayed wherever it ran after, since no
 node lowers the fence it kept of a session. It declares the agent
 fence at least, whatever its presence claims: no session ran
 looser where no person works. The word is as good as the `made-by`
-record, so such a node is run on a room only where the room's
-making wrote it. A request
+record, and one marked as kept on an end's first word
+(`said-made-by`, A Shared Quest) names no home, so such a node is
+run on a room only where the room's making wrote it. A request
 written without it reads as before, by a node built before it too,
 and such a node reads one that says it as one that doesn't.
 That a node is unattended is a flag on its command line rather than
