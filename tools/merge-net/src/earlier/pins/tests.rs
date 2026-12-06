@@ -7,6 +7,9 @@ use serde_json::json;
 use super::*;
 use crate::tests::git_in;
 
+mod cache;
+mod hash;
+
 const A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const B: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 /// The head of every pull request the tests merge, which B, its merge,
@@ -728,24 +731,28 @@ fn a_pin_whose_hash_or_time_isnt_its_commits_needs_a_round() {
         declined(&repo, &head, &other, &format!("its {field}"), &EVERY_ASK);
     }
     let bare = Fake {
-        prefetched: Ok(json!({"hash": "sha256-x"})),
+        prefetched: Ok(json!({"storePath": "/nix/store/x-source"})),
         ..Fake::vouching()
     };
-    declined(&repo, &head, &bare, "gave no narHash", &EVERY_ASK);
-    fs::remove_dir_all(&repo).unwrap();
-    let mut after = lock(B, "n");
-    after["nodes"]["mycelium"]["locked"]
-        .as_object_mut()
-        .unwrap()
-        .remove("narHash");
-    let (repo, head) = pinned("hashless", &after, None);
-    let mut fetched = mine;
-    fetched.as_object_mut().unwrap().remove("narHash");
-    let hashless = Fake {
-        prefetched: Ok(json!({"locked": fetched})),
+    declined(
+        &repo,
+        &head,
+        &bare,
+        "gave no narHash to compare with, in its `locked` or as its `hash`",
+        &EVERY_ASK,
+    );
+    // The pin's hash given beside a lock that says no time is half of it.
+    let timeless = Fake {
+        prefetched: Ok(json!({"hash": format!("sha256-{B}")})),
         ..Fake::vouching()
     };
-    declined(&repo, &head, &hashless, "gave no narHash", &EVERY_ASK);
+    declined(
+        &repo,
+        &head,
+        &timeless,
+        "gave no lastModified to compare with, in its `locked`",
+        &EVERY_ASK,
+    );
     fs::remove_dir_all(&repo).unwrap();
 }
 
