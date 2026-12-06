@@ -504,7 +504,8 @@ fn echoed(tell: &super::Tell) -> String {
         .chars()
         .map(|c| if breaks(c) { ' ' } else { c })
         .collect();
-    format!("{words} (to {})", plain(&tell.to))
+    // REDMUT: whom it went to is said as written
+    format!("{words} (to {})", tell.to)
 }
 
 #[cfg(test)]
