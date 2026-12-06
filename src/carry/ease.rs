@@ -954,14 +954,16 @@ fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Resu
 struct Taker {
     machine: String,
     passed_over: Option<String>,
-    /// How it stands, where placement didn't judge it clear.
+    /// How it stands, where it isn't simply one with room
+    /// ([`stands`]): one placement judged clear is said so too where
+    /// it is cordoned, so this alone never says a machine isn't clear.
     standing: Option<&'static str>,
     refused: Vec<String>,
 }
 
 impl Taker {
-    /// `machine`, clear, taking a session no cloud ground was passed over
-    /// for.
+    /// `machine`, said simply to have room, taking a session no cloud
+    /// ground was passed over for.
     const fn refused_by(machine: String, refused: Vec<String>) -> Self {
         Self {
             machine,
@@ -1004,7 +1006,10 @@ const fn tier(one: &placement::Judgement) -> u8 {
 /// best first, as its own order has it: by [`tier`], and in each tier
 /// but the unheard, one kept lively after one that isn't, so a machine
 /// kept lively for the person takes a session only after each standing
-/// as well that isn't. One kept lively past its ceiling, which
+/// as well that isn't, among those weighed together: the order of
+/// easing's steps stands over it, as it does over a cordon, so cloud
+/// ground kept lively and clear still goes before the person's other
+/// machines. One kept lively past its ceiling, which
 /// placement ranks after all but the unheard, has no room by the
 /// reading, so it is no peer and easing never weighs it.
 const fn rank(one: &placement::Judgement) -> u8 {
