@@ -5921,26 +5921,9 @@ onLinux {
       ];
       # A node that is reached and gives no answer: it listens at the
       # socket it is given, says so by a file beside it, and takes each
-      # ask whole, then hangs up where told to and otherwise holds the
-      # asker without a word.
-      standIn = pkgs.writeText "a-node-that-gives-no-answer.py" ''
-        import socket
-        import sys
-
-        at, how = sys.argv[1], sys.argv[2]
-        node = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        node.bind(at)
-        node.listen(8)
-        open(at + ".listening", "w").close()
-        held = []
-        while True:
-            asker, _ = node.accept()
-            asker.recv(65536)
-            if how == "hangs-up":
-                asker.close()
-            else:
-                held.append(asker)
-      '';
+      # ask, then hangs up where told to and otherwise holds the asker
+      # without a word.
+      standIn = ./tests/a-node-that-gives-no-answer.py;
     in
     assert lib.assertMsg (realms != [ ]) "the changes reader names no realm: ${sensingReader}";
     # Kept in Nix because the locked mycelium and the reader's words come
