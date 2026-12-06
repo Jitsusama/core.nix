@@ -14,9 +14,11 @@
 //! parts: a file both changed, a file either changed that names a path
 //! the other took away, a file of the head's in a crate a rider's
 //! crate is, reads or is read by, and the quarantine list beside what
-//! judges it. It is judged more strictly in one way, a file both
-//! changed being shared however their lines stand apart, and against
-//! every rider aboard, those of the run and those that boarded since.
+//! judges it. It is judged more strictly in two ways, a file both
+//! changed being shared however their lines stand apart, and a head
+//! that moves what every check evaluates (`EVALUATED_BY_ALL`) being
+//! apart from no run; and against every rider aboard, those of the
+//! run and those that boarded since.
 //! A head judged apart here that the landing then judges otherwise
 //! costs the train a run again, as any merge beside it did before the
 //! right of way, and breaks nothing: the landing's judging stands.
@@ -74,6 +76,12 @@ use crate::state::short;
 
 /// Origin's main as `ready` fetched it before it asked.
 const MAIN: &str = "refs/remotes/origin/main";
+
+/// What says what every check is: the flake's lock, the flake and
+/// the root's list of checks. A change that moves one changes what
+/// each rider's run evaluated, so it stands apart from no run,
+/// though it shares no file with any rider.
+const EVALUATED_BY_ALL: [&str; 3] = ["flake.lock", "flake.nix", "checks.nix"];
 
 /// What `ready` says of the change at `head`, which would merge
 /// alone, beside the train: nothing where it merges beside a clear
@@ -363,6 +371,8 @@ fn shared(repo: &Path, ours: &Judged, theirs: &Judged) -> Result<Vec<String>, St
         shared.extend(crates.beside(&theirs.files, &ours.files));
     }
     shared.extend(quarantine_list::judged_anew(&theirs.files, &ours.files).cloned());
+    let by_all = |file: &&String| EVALUATED_BY_ALL.contains(&file.as_str());
+    shared.extend(ours.files.iter().filter(by_all).cloned());
     shared.sort();
     shared.dedup();
     Ok(shared)
