@@ -19084,6 +19084,8 @@ mod tests {
     mod nowhere;
     // And a run a room's seat asks to its end on the room beside.
     mod seated;
+    // And a run a room beside asks of a room no person works on.
+    mod runs_beside;
 
     /// How long the test waits on the node before failing. Each wait ends
     /// the moment what it waits for happens, so this only bounds a hang:

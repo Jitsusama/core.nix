@@ -36,6 +36,13 @@ module of its `tests` that shares its helpers:
   it, over a link whose two ends are both real. It is asked of the
   seat's own node's worker socket, carried by the end of the link the
   other room dialled, let by that room's own end, and said back whole.
+- `runs_beside.rs`: a run a room beside asks of a machine that keeps
+  which one made it. It is taken on the word of its link's end alone,
+  where no person works too, strictly fenced, begun in the scratch of
+  the quest it names and nowhere else, counted apart from what is
+  asked here until nothing it started is left, and stopped once it
+  says too much or runs too long. Its quest counts on the word of the link's
+  end, where the room shares it itself.
 - `nowhere.rs`: a line that reached nobody. Its sender is told a minute
   after the node kept it, and which it is; one that reached a session
   here or a far end, a group's and the node's own are never told; a
