@@ -1124,9 +1124,13 @@ The lines are:
     the other, as two rooms that link each other, the other end
     answers this one as a machine beside it: only for a quest it
     shares still in its own right which the machine that made it
-    said this end was given too
-    ([A Shared Quest](#a-shared-quest), `given`), by that record on
-    its own disk and never by this end's word. The record is read
+    said this end was given too, or reaches without being given it
+    ([A Shared Quest](#a-shared-quest), `given` and `reaches`), by
+    that record on its own disk and never by this end's word. An
+    end named only as one that reaches the quest is answered none
+    whose copy there keeps its documents home, as the machine that
+    made both answers none such to an end that only reaches it. The
+    record is read
     under this end's name, so the name must be more than its
     hello's: its link came in by a key pinned to it. A link the
     answering machine dialled proves an address and no name, so of
@@ -1140,9 +1144,10 @@ The lines are:
     line, the same whether it is held there or not. Until the
     answering machine's own node has said what it declares, it
     refuses a machine beside it as one to `ask again`. So a room
-    reads a quest it was given from a room beside it while the
-    machine that made them both can't be reached, once a room's
-    node asks one. Any other end is refused.
+    reads a quest it was given, and one under a quest it was
+    given, from a room beside it that holds it while the machine
+    that made them both can't be reached. Any other end is
+    refused.
     A worker, or a machine made, is answered only for a quest it
     reaches by the answering
     machine's own marks, never by the id it asks with alone: a quest
@@ -2811,6 +2816,33 @@ names, 32 a quest; what isn't is logged once a link. A mark that can't
 be taken out or written stops no other, and the log says that what is
 kept isn't as said.
 
+That end also says what a worker can't judge while its maker is away:
+which machines reach a quest. It judges as it answers a quest asked
+of it ([A Link](#a-link), `Hypha`): a quest given, or one under such
+a quest that no worker began, none kept home on the way. With each
+`Shares` it names, in `reaches`, by the id of each quest it shares to
+the worker, the other machines it made that reach that quest without
+being given it, at most 32 a quest, the first by name. And `given`
+names, beside the quests it shares to the worker, each quest the
+worker reaches and isn't served, with the machines given it: at most
+256 such quests, the first by id, and one past them is asked of the
+maker alone, as all were before. Both are looked at on the looks
+`given` is and said again, whole, as either changes; a cut is logged
+once a link. Every machine with a quest given is judged for every
+quest said, a walk up the READMEs each.
+
+The machine made keeps who reaches a quest beside who was given it,
+an empty file `siblings/<machine>/<quest>/reaches`, only of a quest
+that `Shares` names, since it answers for no other. Who was given a
+quest that `Shares` doesn't name it keeps for the first 256 by id. On
+every other term both are kept as `given` is: mesh names alone, 32 a
+quest, whole as last said, by its maker's word alone, and what isn't
+kept is logged once a link, for each word and for the quests past the
+256. An end older than `reaches` reads a `Shares` that carries it as
+it reads any and loses nothing it knows; it keeps who was given a
+quest only of the quests `Shares` names. A `Shares` with no `reaches`
+leaves none kept.
+
 Any end can say `releases` in its hello, so a machine keeps the first
 that does as the one that made it, by name, in `made-by` under the
 same state, and takes `given` by that machine's word alone after: an
@@ -2821,9 +2853,12 @@ name, as a room lets them in, no other says it is the maker. Said by
 any other end, `given` is no record, a sibling's own word of itself
 least of all: nothing is kept or taken out, and the log says so once a
 link. By that record alone a room answers a room beside it for a quest
-both were given ([A Link](#a-link), `Hypha`), so it is as fresh as the
-maker's last word: a machine taken out of a quest's set while no link
-to the maker stands is answered until the maker says the set again.
+both were given, or one it was given that the other reaches
+([A Link](#a-link), `Hypha`), so it is as fresh as the maker's last
+word: a machine taken out of a quest's set while no link to the maker
+stands is answered until the maker says the set again, and so is one
+that reached a quest moved under another, marked to keep its
+documents home or written by a worker since.
 A record kept with a fault leaves a file `siblings-unkept` beside it
 until one is next kept with none, and no ask is answered by the record
 while that file is there, nor while `made-by` can't be read or names
@@ -8840,14 +8875,17 @@ ends
 `; and none of the machines beside it that its record says were given
 the quest too answered for it:` and their names, each with why it
 answered nothing, two hundred letters of it at most. A room is told
-who else was given only the quests it is served itself, so this reads
-a quest the room was given whose files haven't come or can't be read.
-A quest under one it was given, which the machine it hangs from
-answers, no machine beside can answer yet. And between two rooms the one with
-the larger name dials, and a room answers one beside it only over a
-link that came in by that room's own key ([A Link](#a-link), `Hypha`),
-so a room with the smaller name is refused by one with a larger until
-a dialled line its maker told a room is taken for proof too.
+who else was given the quests it is served itself and, of those it
+reaches and isn't served, the first 256 by id
+([A Shared Quest](#a-shared-quest)). So this reads a quest the room
+was given whose files haven't come or can't be read, and a quest
+under one it was given, from the room that holds it. A machine that
+only reaches a quest holds none of it and is never asked. And between
+two rooms the one with the larger name dials, and a room answers one
+beside it only over a link that came in by that room's own key
+([A Link](#a-link), `Hypha`), so a room with the smaller name is
+refused by one with a larger until a dialled line its maker told a
+room is taken for proof too.
 
 What an asker costs the node is bounded as its answer is. The store
 is looked at off the node's thread, and two of these asks at once

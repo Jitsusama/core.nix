@@ -889,6 +889,7 @@ mod tests {
             ended: std::collections::BTreeSet::new(),
             above: std::collections::BTreeSet::new(),
             given: std::collections::BTreeMap::new(),
+            reaches: std::collections::BTreeMap::new(),
         })
     }
 

@@ -567,8 +567,15 @@ pub enum Ending {
 /// made the other, and that word is said by neither and kept by none.
 /// Nor is it kept from an end that says so after another did: a
 /// machine keeps the first as the one that made it.
+///
+/// The end that made a machine also says which of the other machines
+/// it made reach each quest, and who was given a quest that machine
+/// reaches and isn't served: by the one walk this node answers a
+/// quest asked of it by ([`hyphae::reaches_by_marks`]), handed to
+/// the exchange here so the share makes no second judgement.
 fn exchange_with(places: Places, here: &Hello, there: &Hello, worker: bool) -> Exchange {
     let exchange = Exchange::new(places, here.machine.clone(), there.machine.clone());
+    let exchange = exchange.judged_by(hyphae::reaches_by_marks);
     let exchange = exchange.made(match (here.releases, there.releases) {
         (true, false) => Made::ByThisEnd,
         (false, true) => Made::ByTheOther,
@@ -28519,6 +28526,7 @@ mod tests {
             ended: BTreeSet::new(),
             above: BTreeSet::new(),
             given: BTreeMap::new(),
+            reaches: BTreeMap::new(),
         })
     }
 
