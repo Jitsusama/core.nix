@@ -130,7 +130,10 @@ pub const MEASURES: &[Measure] = &[
     // A design whose pieces stand alone lets a change touch few files;
     // its tests, notes and locks aren't counted, nor a change of those
     // alone (code-health's merges.rs). Counted so, a repository reads 2
-    // to 5 files, so one file more is a move.
+    // to 5 files, so the floor is one file; a move is a fifth over its
+    // median as well, which one file more is from 2 to 4 and not from 5.
+    // The days before 6 December counted every file, so a week from
+    // then is held against figures about a file higher.
     Measure {
         key: "code.*.files-per-change",
         axis: "organization",
@@ -224,6 +227,47 @@ mod tests {
             to_file(&[judged.worse[0].clone(), oom.clone()]),
             [oom],
             "a finding of the machine's own wasn't filed"
+        );
+    }
+
+    /// One file more per change is a move where it is a fifth over the
+    /// days before as well, from 2 to 4 files and not from 5; half a
+    /// file isn't one anywhere.
+    #[test]
+    fn a_file_more_per_change_is_a_move_where_it_is_a_fifth_over_too() {
+        let day = |files: f64| Day {
+            figures: figures(&format!(
+                r#"{{"core.nix": {{"files-per-change": {files}}}}}"#
+            )),
+            ..Day::default()
+        };
+        let moved = |before: f64, now: f64| -> Vec<(String, f64)> {
+            let days: Vec<Day> = (0..3).map(|_| day(before)).collect();
+            let judged = judge(&day(now), &days);
+            judged
+                .worse
+                .iter()
+                .map(|f| (f.key.clone(), f.now))
+                .collect()
+        };
+        let rise = |now: f64| vec![("code.core.nix.files-per-change".to_owned(), now)];
+        assert_eq!(
+            (moved(2.0, 3.0), moved(4.0, 5.0)),
+            (rise(3.0), rise(5.0)),
+            "one file more from two files, or from four, wasn't a move"
+        );
+        assert!(
+            moved(2.0, 2.5).is_empty(),
+            "half a file more, a fifth over two, was a move"
+        );
+        assert!(
+            moved(5.0, 6.0).is_empty(),
+            "one file more from five, no fifth over it, was a move"
+        );
+        assert_eq!(
+            moved(5.0, 6.5),
+            rise(6.5),
+            "a file and a half more from five wasn't a move"
         );
     }
 
