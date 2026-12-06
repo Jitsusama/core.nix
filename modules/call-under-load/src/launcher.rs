@@ -426,9 +426,9 @@ fn known(past: &str) -> Result<Option<f64>, ()> {
     let Some(at) = KNOWN.iter().filter_map(|opens| past.rfind(opens)).max() else {
         return Ok(None);
     };
-    let part = past.get(at + "; ".len()..).ok_or(())?;
-    let part = part.split_once(';').map_or(part, |(part, _)| part);
-    let mut says = part.split(", ").peekable();
+    let watch = past.get(at + "; ".len()..).ok_or(())?;
+    let watch = watch.split_once(';').map_or(watch, |(knows, _)| knows);
+    let mut says = watch.split(", ").peekable();
     let mut before = None;
     if let Some(bound) = says
         .peek()
