@@ -7566,12 +7566,8 @@ mod tests {
             1,
             "and nothing of one crosses: {crossing:?}"
         );
-        assert_eq!(
-            lines_saying("s-laid.json"),
-            1,
-            "it is said by its file, once"
-        );
-        assert_eq!(lines_saying("s-hand.json"), 1, "as each is");
+        assert_eq!(said_with("s-laid.json"), 1, "it is said by its file, once");
+        assert_eq!(said_with("s-hand.json"), 1, "as each is");
 
         fs::rename(leases.join("s-own.json"), leases.join("s-far.json")).expect("renamed");
         assert_eq!(held(&store), kept, "renamed, each reads as written");
@@ -7581,7 +7577,7 @@ mod tests {
         assert_eq!(held(&store), kept, "written over or gone, as written");
         assert_eq!(held(&store), kept, "at each reading");
         assert_eq!(
-            lines_saying("s-own.json") + lines_saying("s-far.json"),
+            said_with("s-own.json") + said_with("s-far.json"),
             0,
             "and nothing is said of a name the node keeps a copy of"
         );
@@ -7682,7 +7678,7 @@ mod tests {
             store.carried_leases().is_empty(),
             "and nothing it says crosses"
         );
-        assert_eq!(lines_saying("s-old.json"), 1, "said by its file, once");
+        assert_eq!(said_with("s-old.json"), 1, "said by its file, once");
 
         (store.put_own_presence("s-old", &json!({"session": "s-old"}))).expect("kept");
         store.put_own_leases("s-old", &[]).expect("its first word");
@@ -7759,13 +7755,13 @@ mod tests {
         assert_eq!(held(&store).len(), 2, "at each reading");
         for name in ["s-named", "s-hand", "s-more", "s-map", "s-none"] {
             assert_eq!(
-                lines_saying(&format!("{name}.json")),
+                said_with(&format!("{name}.json")),
                 1,
                 "{name} is said by its file, once"
             );
         }
         assert_eq!(
-            lines_saying("s-before.json") + lines_saying("s-far.json"),
+            said_with("s-before.json") + said_with("s-far.json"),
             0,
             "and nothing is said of one that is read"
         );
