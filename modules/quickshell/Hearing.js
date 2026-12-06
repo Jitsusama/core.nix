@@ -117,6 +117,65 @@ function noted(what, by, from, to) {
     }
 }
 
+// Whose line is being told to who reads what it kept, and the clock its
+// readers are timed on: none but inside `telling`, while an opening
+// listens. And whether one is being told at all, with how many readers
+// asked inside it, which is counted whether or not an opening listens, so
+// a case can hold that a handler tells without waiting on an opening.
+const told = { by: "", clock: null, open: false, asked: 0 };
+
+// Runs `tell`, which sets what the daemon `by`'s line kept, as its handler
+// would outright. Setting it runs every reader of it there and then, all
+// inside the handler's one part: Joel's Super+N stalled 34 to 139 ms
+// "keeping a line from notices" (2026-12-05), which is seven readers and
+// what reads them, and the line named none. So while an opening listens a
+// reader run inside says what it did (`reading`, `read`) as a span of its
+// own under the line, begun later than the handler's part and so taken
+// off it (launcher/Pacing.js's stallSpent), and a reader that says
+// nothing stays in what the part has left. `clock` reads the time the
+// handler's parts are noted on; it's asked nothing while none listens.
+// Gives how many readers asked inside it. A telling begun by a reader of
+// another's puts back what that one stood at as it ends, as `within`
+// does, so the outer's later readers are still counted and named.
+function telling(by, clock, tell) {
+    const was = { by: told.by, clock: told.clock, open: told.open, asked: told.asked };
+    told.open = true;
+    told.asked = 0;
+    told.by = noting.on ? by : "";
+    told.clock = noting.on ? clock : null;
+    let asked = 0;
+    try {
+        tell();
+    } finally {
+        asked = told.asked;
+        told.open = was.open;
+        told.asked = was.asked;
+        told.by = was.by;
+        told.clock = was.clock;
+    }
+    return asked;
+}
+
+// When a reader run inside `telling` began, or -1 where none tells or no
+// opening listens, so no clock is read then.
+function reading() {
+    if (told.open) {
+        told.asked += 1;
+    }
+    return told.clock === null ? -1 : told.clock();
+}
+
+// A reader's work since `from`, which `reading` gave, is noted as
+// `what()` of the line told: the name is made only where it's noted, so
+// one with counts in it costs nothing else, and only once its work's end
+// is read, so making a name that counts is no part of what it names.
+function read(what, from) {
+    if (from >= 0 && told.clock !== null) {
+        const to = told.clock();
+        noted(what(), told.by, from, to);
+    }
+}
+
 // How many lines the shell read from each daemon, over every connection
 // it holds to it, and how long they were, by the daemon's name, since the
 // launcher's census last said so. Every line is parsed whole into strings,

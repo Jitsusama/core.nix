@@ -133,9 +133,11 @@ holding a space, as one broken across two lines does, is counted too.
 - Target: 0 runs that the harness's queue gave a turn on this machine, ran a minute or more
   and ended since the hour last counted them, a World git run aside. A run is counted once, in
   the hour it ends; one its sender handed to another machine, or the queue believed would go,
-  is left out and listed; and one started outside the queue is in no record. An hour that
-  can't read the record, or look a run's session up, judges nothing and leaves its runs to
-  the next.
+  is left out and listed; and one started outside the queue is in no record. A run whose
+  session no answering realm names is laid to the orchestrator, and one whose length won't
+  read is said and left uncounted. An hour judges nothing and leaves its runs to the next
+  where it can't read the record, where the record ends on a line that isn't the queue's, or
+  where it counted none beside a run whose length won't read.
 - Joel, 3 Dec 23:53: "we should not be building fuck all on this machine."
 - Over costs him: a build or a gate taking the cores and memory of the machine he types at,
   while rooms and lent builders made for it stand ready.

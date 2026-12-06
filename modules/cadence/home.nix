@@ -236,17 +236,19 @@ in
         `unit:google.service`, and a failed one to the owner of the day's
         key for it first, as `failed:serve-a-*.service`. A machine gone down goes to the
         orchestrator and the owner of `down:<machine>`, never the watcher.
-        The owner of `switch.` is also
-        asked the tick's alarms only a switch answers (a merge not on the
-        machine, updates failing, the follower held, another machine's
-        update failing), in place of the
-        watcher, and only its replies settle them.
+        The owner of `switch.` is also asked the tick's alarms only a switch
+        answers (a merge not on the machine, updates failing, the follower
+        held, another machine's update failing), in place of the watcher,
+        and only its replies settle them.
         The key `review` names the owner of Friday's `cadence review`,
         which since 29 November is kept in its folder and sent to no one.
         The same lines, `prefix=ADDRESS`, are written to
         ~/.config/cadence/owners.txt for the pi sessions that route needs by
         them, and the tick's flags and the file are both split at the first
         `=`, so a prefix holds no `=` and neither holds a newline.
+        A prefix opening `hour:` names who `cadence hour` asks of a measure
+        instead of the owner its figure's writer names: the longest whose
+        rest opens the measure's key, as `hour:apps:launcher`.
       '';
     };
     order = lib.mkOption {
@@ -660,6 +662,7 @@ in
             ]) cfg.checkouts
           )
           ++ reading
+          ++ owning
         );
         # git for the three mains, and journalctl for update-to-main's
         # looks at them, as the axes read them. A machine's own git comes
