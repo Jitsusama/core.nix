@@ -3744,7 +3744,7 @@ mod tests {
         slow.behind = vec!["aaa1111 Idle tells: 95 min · TELLER".to_owned()];
         let mut ledger = Vec::new();
         let hour = |ledger: &mut Vec<Entry>, slow: &Measure, now: i64| {
-            file(ledger, &[slow.clone()], "2026-12-06", now)
+            file(ledger, std::slice::from_ref(slow), "2026-12-06", now)
         };
         let first = hour(&mut ledger, &slow, 1000);
         // Named still an hour short of a day on, and at the day.
