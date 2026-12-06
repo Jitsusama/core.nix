@@ -23,7 +23,11 @@
   under whichever session answers first at each gathering, the headings heard again for one
   come since, and a parked session's under it as a running one's; and the history set inside
   its daemon's telling while an opening listens, the join, Now's banding, its saying the
-  notices moved and For You's holding each say what they took of the line, the join with its
-  counts, each one's work inside what it says, the holding alone said again as the join moves,
-  and none reads a clock where no opening listens
+  notices moved, For You's holding, Now's rows, what it holds of the notices and the critical
+  of them each say what they took of the line, the join with its counts, each one's work inside
+  what it says, the join, the banding and the saying said once, and none reads a clock where
+  no opening listens; and a notice held that changes in what no row of Now's says makes none of
+  its rows again, though it's read as it now is, while one come makes them again; and the
+  margin's own Notices piece, with as many waiting at another line, keeps its drawer, and Now
+  its rows, and has none once none wait
 ''
