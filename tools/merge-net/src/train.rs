@@ -104,6 +104,7 @@ mod landing;
 mod order;
 mod pulls;
 mod splitting;
+mod stood;
 mod told;
 pub use gated::CHANGED_FAILED;
 use gated::{Gated, gated, words_of};
@@ -115,6 +116,7 @@ use landing::{Landing, land};
 use pulls::aboard;
 pub use pulls::{drafted, numbered};
 use splitting::{After, Splitting, UNTAKEN_FOR};
+use stood::Stood;
 
 /// A change waiting on the train.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1021,11 +1023,14 @@ fn red_is_excused(
 /// those its candidate merged, when it began, in seconds since the
 /// epoch, and every rider its turn of the ride could cut (`known`), more
 /// than it took where a search narrowed it or an urgent rider rode ahead.
+/// One whose candidate ran no gate names the kept pass that stood for it
+/// (`stood.rs`).
 struct Run<'a> {
     mergings: &'a [Merging],
     merged: &'a [String],
     began: u64,
     known: &'a [Merging],
+    stood: Option<&'a Stood>,
 }
 
 impl<'a> Run<'a> {
@@ -1037,7 +1042,19 @@ impl<'a> Run<'a> {
             merged,
             began,
             known: mergings,
+            stood: None,
         }
+    }
+
+    /// The same run, its candidate landing on the pass that `stood` for
+    /// it, if one did, rather than on a gate of its own.
+    const fn on(self, stood: Option<&'a Stood>) -> Self {
+        Self { stood, ..self }
+    }
+
+    /// How long the run's gate and landing took, at `now`.
+    const fn seconds(&self, now: u64) -> u64 {
+        now.saturating_sub(self.began)
     }
 
     /// The same run, of a turn that could cut `known`.
@@ -1102,8 +1119,12 @@ fn fall_taken_back(root: &Path, merged: &[String], fell: Fell, back: &TakenBack)
 /// and are kept, the rest fall saying why, and the right of way and
 /// `splitting` go on from there.
 fn after_landing(root: &Path, landing: Landing, run: &Run, splitting: &mut Splitting) {
-    let (merged, began) = (run.merged, run.began);
+    let merged = run.merged;
     let fell = run.fell();
+    let ran = |now: u64| landed::Ran {
+        seconds: run.seconds(now),
+        stood: run.stood,
+    };
     let falls = |why: &str| {
         for head in merged {
             let _ = fall(root, head, why, fell);
@@ -1117,7 +1138,7 @@ fn after_landing(root: &Path, landing: Landing, run: &Run, splitting: &mut Split
             for head in merged {
                 alight(root, head);
             }
-            keep_landed(root, &landed, merged, &rode, crate::state::now() - began);
+            keep_landed(root, &landed, merged, &rode, &ran(crate::state::now()));
             tell_landed(root, &aboard, merged, &landed);
             say!("merge-net: the train landed {} on main", short(&landed));
             let left = !riders(root).is_empty();
@@ -1140,7 +1161,7 @@ fn after_landing(root: &Path, landing: Landing, run: &Run, splitting: &mut Split
             for head in &kept {
                 alight(root, head);
             }
-            keep_landed(root, &landed, &kept, &rode, crate::state::now() - began);
+            keep_landed(root, &landed, &kept, &rode, &ran(crate::state::now()));
             tell_landed(root, &aboard, &kept, &landed);
             let (before, stay) = match kept.len() {
                 1 => ("the rider before it".to_owned(), "stays"),
