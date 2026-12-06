@@ -3338,9 +3338,13 @@ Three seams shape a link:
   no more of its answer than a path is long. Where the program says
   another build, or says nothing, as a build from before the word
   does, the end ends as it did before the word, its log saying where
-  it wasn't told. An end whose search path names its own build's
-  folder first, however that build came to be started, sees none
-  installed after it and asks nothing, as before the word: what a
+  it wasn't told and why: a program that couldn't be started, was
+  still running when its time ended, wrote too much or no whole path,
+  ended in failure with its code, which is 64 from a build from before
+  the word, was ended by a signal, or whose answer couldn't be read.
+  An end whose search path names its own build's folder first,
+  however that build came to be started, sees none installed after
+  it and asks nothing, as before the word: what a
   machine starts its ends with is what lets them follow a take. A
   refused link isn't dialled again until its record in the node's
   `refused/` folder is removed, which the node's log names, so no
