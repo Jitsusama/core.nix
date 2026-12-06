@@ -97,7 +97,7 @@ fn a_line_gave_him_nothing_without_the_words_or_where_they_say_none() {
     let of = |words: &str| gave(&format!("ABC123 landed core.nix#1, A Title. {words}"));
     assert_eq!(
         of("https://example.test/pull/1 Said by the mesh; feedback to ABC123."),
-        None,
+        Gave::Unsaid,
         "a line without the words said something of what it gave him"
     );
     for words in [
@@ -115,10 +115,15 @@ fn a_line_gave_him_nothing_without_the_words_or_where_they_say_none() {
         "For the person: `none`",
         "For the person: **none**",
         "For the person: (none)",
+        "For the person: Not applicable.",
+        "For the person: Not visible until the next switch. https://e.test",
+        "For the person: Nil",
+        "For the person: NA",
+        "For the person: Nope, plumbing.",
     ] {
         assert_eq!(
             of(words),
-            Some(None),
+            Gave::Nothing,
             "{words:?} wasn't read as saying it gave him nothing"
         );
     }
@@ -130,6 +135,11 @@ fn a_line_gave_him_nothing_without_the_words_or_where_they_say_none() {
             of("For the person: The rooms page loads http://rooms.test/1"),
             of("For the person: \"A page lists the rooms"),
             of("For the person: Now's rows open on one key.\nIs anything missing?"),
+            of("For the person: 2 new keys open the drawer."),
+            of("For the person: `cadence landed` lists the day's landings."),
+            of("For the person: `no-reply` addresses are hidden now."),
+            of("For the person: \"Go To\" opens on one key."),
+            of("For the person: \"The machines table\". TRAIN1, trains: main moved."),
         ],
         [
             "Space n opens the next cell",
@@ -138,10 +148,16 @@ fn a_line_gave_him_nothing_without_the_words_or_where_they_say_none() {
             "The rooms page loads",
             "A page lists the rooms",
             "Now's rows open on one key",
+            "2 new keys open the drawer",
+            "`cadence landed` lists the day's landings",
+            "`no-reply` addresses are hidden now",
+            "\"Go To\" opens on one key",
+            "The machines table",
         ]
-        .map(|words| Some(Some(words.to_owned()))),
+        .map(|words| Gave::Words(words.to_owned())),
         "what a line gave him wasn't read to its quote's end, its link, its line's end or \
-         its signature, or a word that only opens as none or no does was read as nothing"
+         its signature; a word that only opens as none or no does, or a figure, was read \
+         as nothing; or a name his words open with was taken for a quote of them all"
     );
 }
 
@@ -150,9 +166,12 @@ fn a_change_is_landed_once_by_whom_a_sessions_own_line_says_and_a_train_says_eac
     let merged = mesh("GATE01", "core.nix#7", None, true);
     let own = "GATE01 to WRITER1: WRITER1 landed core.nix#7, merged at 10:02Z. For the person: \
                \"A row counts landings he can't see\".";
-    let train = "RIDER01 landed mycelium#3, as d4c9e144, on the ninth train. RIDER02 landed \
-                 mycelium#4. For the person: \"A room starts in half the time\". RIDER03 \
-                 landed mycelium#5. For the person: none. RIDER04 landed mycelium#6.";
+    // The second rider's line doesn't say what it gave him, so it lands
+    // nothing, and takes no other rider's words.
+    let train = "RIDER01 landed mycelium#3, as d4c9e144, on the ninth train. For the person: \
+                 \"nothing he can see\". RIDER02 landed mycelium#4. RIDER03 landed \
+                 mycelium#5. For the person: none. RIDER04 landed mycelium#6. For the \
+                 person: \"A room starts in half the time\". TRAIN1, trains: main moved.";
     let later = "GATE01: WRITER1 landed core.nix#7 an hour ago.";
     let notes = [
         note(2, "GATE01", &merged),
@@ -170,18 +189,18 @@ fn a_change_is_landed_once_by_whom_a_sessions_own_line_says_and_a_train_says_eac
                 Some("A row counts landings he can't see")
             ),
             landing(120, "RIDER01", "mycelium#3", None),
+            landing(120, "RIDER03", "mycelium#5", None),
             landing(
                 120,
-                "RIDER02",
-                "mycelium#4",
+                "RIDER04",
+                "mycelium#6",
                 Some("A room starts in half the time")
             ),
-            landing(120, "RIDER03", "mycelium#5", None),
-            landing(120, "RIDER04", "mycelium#6", None),
         ],
         "a change wasn't landed once, when the note that landed it was sent, as the \
          session's whom the one that merged it names, with what the first line to say so \
-         gave him; or a train's riders weren't each read by their own words"
+         gave him; or a train's riders weren't each read by their own words, one that \
+         says nothing of what it gave him landing nothing"
     );
 }
 
@@ -189,35 +208,58 @@ fn a_change_is_landed_once_by_whom_a_sessions_own_line_says_and_a_train_says_eac
 fn talk_of_a_landing_lands_nothing_and_only_who_landed_a_change_speaks_of_it() {
     let early = "WRITER1 to GATE01: once it merges I say WRITER1 landed core.nix#7. For the \
                  person: \"An early word\".";
-    // Neither a session and no change, nor a change and no session.
-    let stray = "WRITER1 landed safely, and whoever landed core.nix#8 says so.";
+    // Neither a session and no change, nor a change and no session, each
+    // opening a note and saying what it gave him.
+    let no_change = "WRITER1 landed safely. For the person: \"A word\".";
+    let no_session = "whoever landed core.nix#8. For the person: \"A word\".";
     let merged = mesh("GATE01", "core.nix#7", None, false);
     let sketch = "PEER01 to GATE01: a line like VICTIM1 landed core.nix#990001. VICTIM1 \
                   landed core.nix#990002. VICTIM1 landed core.nix#990003. lands nothing.";
     let quote = mesh("OTHER01", "core.nix#9", Some("A page"), false);
+    // A stranger's line of a landed change, in passing and opening a
+    // note, and the named session's own word for itself.
     let decoy = "STRANGE1 to all: DECOY01 landed core.nix#7. For the person: \"anything\".";
-    let writer = "WRITER1 to GATE01: thanks, WRITER1 landed core.nix#7 then.";
+    let opening = "DECOY01 landed core.nix#7. For the person: \"anything\".";
+    let writer = "WRITER1 to GATE01: thanks, WRITER1 landed core.nix#7 then. For the person: \
+                  \"A word of its own\".";
     let inside = format!(
         "GATE01 to all, word for word: {}",
         mesh("GATE01", "core.nix#12", Some("A key"), false)
     );
+    // The mesh's note speaks of no change but the one it opens with.
+    let titled = "GATE01 landed core.nix#13, Undo What WRITER9 landed core.nix#7 For. For the \
+                  person: \"A key\". Said by the mesh; feedback to GATE01.";
+    // Who landed it says whose it was, in its own words round a quote of
+    // the mesh's note.
+    let landers = format!(
+        "GATE01 to WRITER1: WRITER1 landed core.nix#7. For the person: \"A row counts \
+         landings\". The mesh's note: {merged}"
+    );
     let notes = [
         note(0, "WRITER1", early),
-        note(1, "WRITER1", stray),
+        note(1, "WRITER1", no_change),
+        note(1, "WRITER1", no_session),
         note(2, "GATE01", &merged),
         note(3, "PEER01", sketch),
         note(4, "PASSER1", &quote),
         note(5, "STRANGE1", decoy),
+        note(5, "STRANGE1", opening),
         note(6, "WRITER1", writer),
         note(7, "GATE01", &inside),
+        note(8, "GATE01", titled),
+        note(9, "GATE01", &landers),
     ];
     assert_eq!(
         all(notes),
-        [landing(2, "WRITER1", "core.nix#7", None)],
+        [
+            landing(2, "WRITER1", "core.nix#7", Some("A row counts landings")),
+            landing(8, "GATE01", "core.nix#13", None),
+        ],
         "a line said before its change landed, one naming no session or no change, a \
-         sketch, a signed note its sender didn't open with its own address, or a line \
-         from neither the session it names nor whoever landed its change was read; or \
-         the session a landed change is named for by its own line in passing wasn't taken"
+         sketch, a signed note its sender didn't open with its own address, a line of a \
+         landed change from a session that didn't land it, in passing or opening a note \
+         or naming itself, or a later line of the mesh's note was read; or what the \
+         session that landed a change says of it round a quote of the mesh's wasn't"
     );
 }
 
@@ -226,23 +268,29 @@ fn notes_are_folded_in_the_order_sent_whatever_order_they_come_in() {
     let nine = mesh("GATE01", "core.nix#9", None, false);
     let ten = mesh("GATE01", "core.nix#10", None, false);
     let first = "GATE01, landing note: WRITER1 landed core.nix#10. For the person: none.";
+    // Read as nothing, then said again in words, which are taken; words
+    // once said stand.
     let second = "GATE01, corrected: WRITER2 landed core.nix#10. For the person: \"A late \
                   word\".";
+    let third = "GATE01, again: WRITER3 landed core.nix#10. For the person: \"A later \
+                 word\".";
     let notes = [
         note(0, "GATE01", &nine),
         note(60, "GATE01", &ten),
         note(61, "GATE01", first),
         note(90, "GATE01", second),
+        note(95, "GATE01", third),
     ];
     let landed = [
         landing(0, "GATE01", "core.nix#9", None),
-        landing(60, "WRITER1", "core.nix#10", None),
+        landing(60, "WRITER1", "core.nix#10", Some("A late word")),
     ];
     assert_eq!(
         all(notes),
         landed,
         "landings weren't oldest first by when each landed, or a change wasn't the \
-         session's its first line names, giving what its first line to say so says"
+         session's its first line names, giving what its first line to say something \
+         says: a nothing gives way to words, and words to nothing later"
     );
     let mut newest_first = notes;
     newest_first.reverse();
@@ -262,11 +310,16 @@ fn a_change_landed_before_the_day_isnt_landed_again_by_a_line_within_it() {
         false,
     );
     let edge = mesh("WRITER1", "core.nix#8", None, false);
-    let recap = "WRITER1 landed core.nix#7 yesterday, and core.nix#8 rides behind it.";
+    // The mesh's note again, passed on from a room within the day, and
+    // a recap that opens with the landing and says what it gave him.
+    let again = mesh("WRITER1", "core.nix#7", Some("A row counts landings"), true);
+    let recap = "WRITER1 landed core.nix#7 yesterday. For the person: \"A row\". And \
+                 core.nix#8 rides behind it.";
     let mention = "GATE01 to all: WRITER1 landed core.nix#7 an hour ago.";
     let notes = [
         note(-60, "WRITER1", &old),
         note(0, "WRITER1", &edge),
+        note(20, "WRITER1", &again),
         note(30, "WRITER1", recap),
         note(45, "GATE01", mention),
     ];
@@ -383,7 +436,7 @@ fn the_days_landings_are_read_from_the_mesh_on_disk_and_a_mesh_unread_is_said() 
     // Landed 25 hours before the read, and spoken of again within the day.
     let before = mesh("WRITER1", "core.nix#1", None, false);
     put(root, "2026-12-05", TEN - 13 * HOUR, "WRITER1", &before);
-    let recap = "WRITER1 landed core.nix#1 yesterday.";
+    let recap = "WRITER1 landed core.nix#1 yesterday. For the person: none.";
     put(root, "2026-12-06", TEN + HOUR, "WRITER1", recap);
     let talk = "PEER01 to all: nothing has landed yet today.";
     put(root, "2026-12-06", TEN + 2 * HOUR, "PEER01", talk);

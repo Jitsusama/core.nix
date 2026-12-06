@@ -6,26 +6,33 @@
 //!
 //! A landing is read from a note on the mesh that a session answers for.
 //! The mesh says one for a session as it merges, `WHO landed REPO#N, …`,
-//! signed and sent as that session: it counts where it opens the note and
-//! names its sender, so a quote of one lands nothing. A note a session
-//! writes itself counts where it opens with such a line, as a train's
-//! note of its riders or a room's line sent on for it, and lands each
-//! change it then names. A line said in passing lands nothing. It only
-//! says whose a landed change was, or what it gave him, and only from the
-//! session it names or from whoever landed that change, as a session
-//! merging for others says `WRITER landed REPO#N` in its landing note.
-//! So talk of a landing, a sketch of one or a quote counts for nothing.
-//! A session set on it can still open a note with a landing that never
-//! was: nothing here looks the change up in its repository.
+//! signed and sent as that session: it counts where it opens the note,
+//! carries the mesh's signature and names its sender, so a quote of one
+//! lands nothing. A note a session writes itself lands a change not
+//! landed yet, where the note opens with such a line and the change's
+//! own line says what it gave him, `WHO landed REPO#N. For the person:
+//! …`, as a train's note of its riders does, or a session's that merges
+//! where the mesh says nothing; it lands each change it then names so.
+//! Any other line is said in passing and lands nothing. It only says
+//! whose a landed change was, or what it gave him, and only from a
+//! session that landed that change, as one merging for others says
+//! `WRITER landed REPO#N` in its landing note. So talk of a landing, a
+//! sketch of one, a quote, a recap or a session naming itself counts for
+//! nothing. A session set on it can still open a note with a landing
+//! that never was, and a note so worded about a change landed before
+//! the notes read here lands it again: nothing here looks the change up
+//! in its repository.
 //!
 //! A machine passing on a line said on another opens it with where it
 //! was said, in brackets, which is no part of the line (`own_words`): of
 //! 118 landing lines on 6 December, 114 opened so.
 //!
 //! What a landing gave him follows the words `For the person:`, and the
-//! first of its lines to say those words settles it. Words that open
-//! with none, nothing, no or n/a, in whatever marks, say it gave him
-//! nothing, so a landing with something for him says that first.
+//! first of its lines to say something settles it. Words that open with
+//! none, nothing, no, not, nil, n/a, na or nope, in whatever marks, say
+//! it gave him nothing, so a landing with something for him says that
+//! first. One read as nothing by how it was worded is said again by
+//! whoever landed it, and those words are taken.
 //!
 //! Notes are folded in the order they were sent, by the stamp each
 //! message's id opens with, whatever order the folder lists them in. They
@@ -110,13 +117,50 @@ pub(super) fn a_change(change: &str) -> bool {
     })
 }
 
+/// What a landing's line says it gave him.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Gave {
+    /// The line doesn't say.
+    Unsaid,
+    /// It says it gave him nothing.
+    Nothing,
+    /// The words it says it gave him.
+    Words(String),
+}
+
+impl Gave {
+    /// Whether the line says what it gave him, nothing or something.
+    fn said(&self) -> bool {
+        !matches!(self, Gave::Unsaid)
+    }
+
+    /// Hears what a `later` line says. The first to say something
+    /// settles it; one that said nothing gives way to words, so a gift
+    /// worded from what is gone, read as nothing, can be said again.
+    fn hear(&mut self, later: Gave) {
+        let gives_way = matches!(
+            (&*self, &later),
+            (Gave::Unsaid, _) | (Gave::Nothing, Gave::Words(_))
+        );
+        if gives_way {
+            *self = later;
+        }
+    }
+
+    /// The words, where it gave him something.
+    fn words(self) -> Option<String> {
+        match self {
+            Gave::Words(words) => Some(words),
+            Gave::Unsaid | Gave::Nothing => None,
+        }
+    }
+}
+
 /// One landing as a line says it.
 struct Said<'a> {
     by: &'a str,
     change: &'a str,
-    /// What the line says it gave him: nothing said, said to be nothing,
-    /// or the words.
-    gave: Option<Option<String>>,
+    gave: Gave,
     /// Whether the line opens its note.
     opens: bool,
 }
@@ -160,44 +204,70 @@ fn closes(open: char) -> Option<char> {
     }
 }
 
+/// Where a landing's line stops being his words: its link, the mesh's
+/// signature or the line's end.
+const STOPS: [&str; 4] = [" https://", " http://", BY_THE_MESH, "\n"];
+
+/// `after` up to where its line stops being his words.
+fn to_the_stop(after: &str) -> &str {
+    let end = STOPS
+        .iter()
+        .filter_map(|stop| after.find(stop))
+        .min()
+        .unwrap_or(after.len());
+    &after[..end]
+}
+
+/// His words where `after` opens with a quote of them whole, without its
+/// marks. A quote the sentence goes on after, in a small letter, is a
+/// name his words open with, as a command's in backticks, and no quote
+/// of them. One opened and never closed is his words to the line's stop.
+fn quoted(after: &str) -> Option<&str> {
+    let open = after.chars().next()?;
+    let close = closes(open)?;
+    let inside = &after[open.len_utf8()..];
+    let Some((inside, rest)) = inside.split_once(close) else {
+        return Some(to_the_stop(inside));
+    };
+    let goes_on = !STOPS.iter().any(|stop| rest.starts_with(stop))
+        && rest
+            .trim_start()
+            .chars()
+            .next()
+            .is_some_and(char::is_lowercase);
+    (!goes_on).then_some(inside)
+}
+
 /// What a landing's `line` says it gave him, by the words after
-/// `For the person:`: those inside quotes where they're quoted, else up
-/// to the line's link, its end or the mesh's signature. None where the
-/// line has no such words, and nothing within where they say none.
-fn gave(line: &str) -> Option<Option<String>> {
-    let after = line.split_once(FOR_HIM)?.1.trim_start();
-    let quoted = after.chars().next().and_then(|open| {
-        let inside = &after[open.len_utf8()..];
-        inside.split_once(closes(open)?).map(|(inside, _)| inside)
-    });
-    let told = quoted.unwrap_or_else(|| {
-        let end = [" https://", " http://", BY_THE_MESH, "\n"]
-            .iter()
-            .filter_map(|stop| after.find(stop))
-            .min()
-            .unwrap_or(after.len());
-        &after[..end]
-    });
-    // A quote opened and never closed is still his words, without it.
-    let words = told
-        .trim()
-        .trim_start_matches(['"', '`', '“'])
-        .trim_end_matches('.')
-        .trim_end();
-    Some((!nothing(words)).then(|| words.to_owned()))
+/// `For the person:`: those inside quotes where they're quoted whole,
+/// else up to the line's link, its end or the mesh's signature.
+fn gave(line: &str) -> Gave {
+    let Some((_, after)) = line.split_once(FOR_HIM) else {
+        return Gave::Unsaid;
+    };
+    let after = after.trim_start();
+    let told = quoted(after).unwrap_or_else(|| to_the_stop(after));
+    let words = told.trim().trim_end_matches('.').trim_end();
+    if nothing(words) {
+        Gave::Nothing
+    } else {
+        Gave::Words(words.to_owned())
+    }
 }
 
 /// Whether `words` say a landing gave him nothing: none at all, or words
-/// that open with none, nothing, no or n/a, whatever marks they stand in.
+/// whose first, whatever marks it stands in, is none, nothing, no, not,
+/// nil, n/a, na or nope. A word joined on with a hyphen is another word,
+/// as `no-reply` is, and so is one that opens with a figure.
 fn nothing(words: &str) -> bool {
     let bare = words.trim_start_matches(|c: char| !c.is_alphanumeric());
     let first: String = bare
         .chars()
-        .take_while(|c| c.is_alphabetic() || *c == '/')
+        .take_while(|c| c.is_alphanumeric() || matches!(c, '/' | '-'))
         .collect();
     matches!(
         first.to_lowercase().as_str(),
-        "" | "none" | "nothing" | "no" | "n/a"
+        "" | "none" | "nothing" | "no" | "not" | "nil" | "n/a" | "na" | "nope"
     )
 }
 
@@ -207,11 +277,11 @@ struct Lines {
     at: i64,
     /// Who merged it, by the mesh's note.
     merged: Option<String>,
-    /// Whose a session's own line says it was.
+    /// Whose a line of a session that landed it says it was.
     whose: Option<String>,
-    gave: Option<Option<String>>,
-    /// Who landed it: the senders of the notes that did, who may say in
-    /// passing whose it was and what it gave him.
+    gave: Gave,
+    /// Who landed it: the senders of the notes that did, who alone may
+    /// say in passing whose it was and what it gave him.
     landed_by: Vec<String>,
 }
 
@@ -221,7 +291,7 @@ impl Lines {
             at,
             merged: None,
             whose: None,
-            gave: None,
+            gave: Gave::Unsaid,
             landed_by: Vec::new(),
         }
     }
@@ -229,9 +299,10 @@ impl Lines {
 
 /// The changes landed at `since_ms` or later, each once, oldest first,
 /// from the mesh's `notes` in whatever order they come. A change landed
-/// when the first note to land it was sent. It is the session's that a
-/// session's own line first names, else the one the mesh says merged it.
-/// It gave him what the first of its lines to say so says.
+/// when the first note to land it was sent. It is the session's that the
+/// first line heard of it in a session's own words names, else the one
+/// the mesh says merged it. It gave him what the first of its lines to
+/// say something says.
 #[must_use]
 pub fn landings<'a>(notes: impl IntoIterator<Item = Note<'a>>, since_ms: i64) -> Vec<Landing> {
     let mut notes: Vec<Note<'a>> = notes.into_iter().collect();
@@ -239,12 +310,20 @@ pub fn landings<'a>(notes: impl IntoIterator<Item = Note<'a>>, since_ms: i64) ->
     let mut read: BTreeMap<String, Lines> = BTreeMap::new();
     for note in notes {
         let text = own_words(note.text).trim_start();
-        let signed = text.contains(BY_THE_MESH);
         let each = said(text);
         let announces = each.first().is_some_and(|one| one.opens);
+        // The mesh's note opens with its landing and carries its
+        // signature: a session's own words round a quote of one are its
+        // own.
+        let signed = announces && text.contains(BY_THE_MESH);
         for one in each {
-            let own = one.by == note.from;
-            let lands = if signed { one.opens && own } else { announces };
+            let lands = if signed {
+                one.opens && one.by == note.from
+            } else {
+                // A session's own note lands what isn't landed yet, by a
+                // line that says what it gave him: a recap says neither.
+                announces && !read.contains_key(one.change) && one.gave.said()
+            };
             let kept = if lands {
                 let kept = read
                     .entry(one.change.to_owned())
@@ -253,11 +332,11 @@ pub fn landings<'a>(notes: impl IntoIterator<Item = Note<'a>>, since_ms: i64) ->
                 kept
             } else {
                 // Said in passing: it lands nothing, and speaks of a
-                // landed change only from the session it names or from
-                // whoever landed it.
-                let spoken = read.get_mut(one.change).filter(|kept| {
-                    !signed && (own || kept.landed_by.iter().any(|by| by == note.from))
-                });
+                // landed change only in a session's own words, and only
+                // from one that landed it.
+                let spoken = read
+                    .get_mut(one.change)
+                    .filter(|kept| !signed && kept.landed_by.iter().any(|by| by == note.from));
                 let Some(kept) = spoken else { continue };
                 kept
             };
@@ -266,9 +345,7 @@ pub fn landings<'a>(notes: impl IntoIterator<Item = Note<'a>>, since_ms: i64) ->
             } else {
                 kept.whose.get_or_insert_with(|| one.by.to_owned());
             }
-            if kept.gave.is_none() {
-                kept.gave = one.gave;
-            }
+            kept.gave.hear(one.gave);
         }
     }
     let mut landings: Vec<Landing> = read
@@ -279,7 +356,7 @@ pub fn landings<'a>(notes: impl IntoIterator<Item = Note<'a>>, since_ms: i64) ->
                 at: lines.at,
                 by: lines.whose.or(lines.merged)?,
                 change,
-                gave: lines.gave.flatten(),
+                gave: lines.gave.words(),
             })
         })
         .collect();

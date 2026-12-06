@@ -2,7 +2,7 @@
 //! Joel to see, and each session's run of landings that gave him nothing,
 //! so he can see for himself whether plumbing comes mixed with things he
 //! can work with, as he asked on 6 December. A look: it keeps nothing.
-//! The hour holds the longest run to his rule (hour/measures/to_see.rs),
+//! The hour holds the longest run to his rule (`hour/measures/to_see.rs`),
 //! and this reads the same landings by the same rule.
 
 use jiff::Timestamp;
