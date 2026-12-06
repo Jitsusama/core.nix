@@ -354,6 +354,14 @@ import {
   // The forest last drawn, which the weave keeps while its ties hold, so
   // the map stands still while who talks with whom moves a little.
   let weaveDrawn = { stems: new Map(), roots: [] };
+  // How much of what places a cell the node had said when the forest was
+  // last woven: who talks with whom, and who split from whom (the cells'
+  // forages, which say it). The page watches each apart and draws without
+  // waiting on either, so a reading that is the first to hold one is woven
+  // from no memory and sown afresh (`sow`), as a load that heard it all at
+  // once is: which socket answered first then seats no cell.
+  const saidOf = (now) => (Array.isArray(now.ties) ? 1 : 0) + (Array.isArray(now.foraged) ? 2 : 0);
+  let wovenWith = 0;
   // What a receptor heard, in the node's own counts: how much came in
   // today and this hour, and how much of it was addressed to him.
   const sensedWords = (n) => {
@@ -627,6 +635,8 @@ import {
       // by who made whom alone, and that drawing is no memory for the
       // weave to keep: nothing hung by talk in it.
       const tiesKnown = Array.isArray(now.ties);
+      if (saidOf(now) !== wovenWith) weaveDrawn = { stems: new Map(), roots: [] };
+      wovenWith = saidOf(now);
       weave = weaveOf(sessions, now.made || [], tiesKnown ? now.ties : [], weaveDrawn);
       if (tiesKnown) weaveDrawn = weave;
       const families = familiesOf(weave);
@@ -769,7 +779,7 @@ import {
     // those that only say themselves which cell they split from: the
     // first is the node's knowledge and the second a cell's word.
     const inBook = new Set((now.made || []).filter((x) => !x.split).map((x) => x.cell));
-    return { at: now.at, aside: !BY_QUESTS, weave, madeKnown: inBook.size, splitOnly: new Set((now.made || []).filter((x) => x.split && !inBook.has(x.cell)).map((x) => x.cell)).size, hubs, cells, byAddress, byId, startedBy, splitFrom, foraged, foragesHeard: Array.isArray(now.foraged), shared, machines, builders: now.builders || [], standOf, messages: now.messages || [], messagesHeard: Array.isArray(now.messages), unread: now.unread || null, judged: Array.isArray(now.waits), balance: now.balance || null, ties: Array.isArray(now.ties) ? now.ties : null, fed, repositories };
+    return { at: now.at, aside: !BY_QUESTS, weave, said: saidOf(now), madeKnown: inBook.size, splitOnly: new Set((now.made || []).filter((x) => x.split && !inBook.has(x.cell)).map((x) => x.cell)).size, hubs, cells, byAddress, byId, startedBy, splitFrom, foraged, foragesHeard: Array.isArray(now.foraged), shared, machines, builders: now.builders || [], standOf, messages: now.messages || [], messagesHeard: Array.isArray(now.messages), unread: now.unread || null, judged: Array.isArray(now.waits), balance: now.balance || null, ties: Array.isArray(now.ties) ? now.ties : null, fed, repositories };
   };
 
   // ---- Places that never move. ----
@@ -779,14 +789,18 @@ import {
   // and the layout for as long as nothing that would move it has changed.
   const seeds = new Map();
   // Until the node says who talks with whom, every cell no cell made
-  // stands with the cells alone. The first reading that says it sows
-  // them afresh, so the few really alone stand where they would have had
-  // it been said at once, and their ground is no wider than they need.
-  let talkSown = false;
+  // stands with the cells alone, and a cell that split from another stands
+  // by none until the forages say so. A cell that came to a ground a
+  // reading late would take the seat after the last there, where one
+  // heard at once is seated by its age. So the first reading to say more
+  // of either sows every ground afresh: each cell stands where it would
+  // have had all of it been said at once, and no ground is left wider
+  // than its cells need.
+  let sownWith = 0;
   const sow = (m) => {
-    if (m.aside && m.ties && !talkSown) {
-      talkSown = true;
-      seeds.delete(ALONE.key);
+    if (m.aside && m.said !== sownWith) {
+      sownWith = m.said;
+      seeds.clear();
     }
     sowSeeds(seeds, m);
   };
