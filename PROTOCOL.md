@@ -170,7 +170,67 @@ presence put for its session, which a park read as it stands does,
 and that presence is written over its file. A
 machine of one account keeps both folders writable by that account
 alone: closed there, a file its own sessions write over a copy isn't
-read. `messages/` and `leases/` are not closed so.
+read.
+
+`leases/` is closed the same way where another account may write in
+it or in the mesh's root, its copies kept in `leases-own/` beside
+the claims and let go once it is found the account's alone again:
+a holding is written as a presence is there, its copy put in place
+first and then the plain file of one name in `leases/` as before,
+and is let go as a presence is. Where the node's account keeps a
+copy of a name the copy alone is read, whatever stands in `leases/`
+under the name since, so a holding another account wrote over, gave
+another name or took away reads as it was written until that
+account's next word of the session. A file no copy is kept of is a
+holding only where
+it is the node's account's own, a plain file of one name, and says
+what a holding does: its `session` is the one its name is of, its
+`leases` are a list, and it says nothing more but the `machine`
+it was carried from. One of the node's account's that says anything
+else is none from the first. Another account's is never read for
+what it says; but it may be a session's own, written by a harness
+that doesn't say its leases to the node, and reading that session as
+holding none would have its lane told idle. So for ten minutes from
+a store's opening each such file reads as the session its name says
+holding one heavy lease, its subject `background command not known`
+and its `until` the end of those ten minutes: that session is told
+idle by no node, no orphan's end passes it and no easing carries it,
+and nothing of it crosses a link. Past ten minutes it reads as none,
+so a file laid there keeps no session at work for good. Ten minutes
+is how long a harness lets a run's lease stand unrenewed, and one
+that says its leases says its whole list on each connection it opens,
+trying again five seconds after one closes and sixty after one is
+refused. Each file read as no holding is named once in the log by
+each store, the first sixty-four of them, and refuses the node
+nothing: what the node keeps under the name is written over it,
+and a session's word that it holds nothing takes it away, written
+over first where it is another account's. A folder laid under a
+session's name is no file: no write takes its place, as in
+`presence/`, so that session's holding is not written while it
+stands, and what is read of it is its copy as last written, or none.
+
+What that leaves open stands until the allowance for an end from
+before this rule goes. An account that may write in `leases/` can
+write a holding of the node's account's that no copy is kept of in
+place where its mode lets it, as a worker machine's files do; can
+move there, under its session's name, a presence from before this rule
+that says only its `session` and `leases`; and can put back under its
+own name a holding the node's account wrote and has since let go:
+each reads as the node's word. An end from before this rule reads
+and writes `leases/` alone, so a holding it writes over or lets go
+under a name this account keeps a copy of reads here as the copy until
+this account's next word of the session. So does the copy of a
+session that ended while its node was down: it is read until this
+account next lets that session's holding go, and taking its file out
+of `leases/` no longer does. A session whose harness only
+writes its own file reads as holding none on such a machine from ten
+minutes after its node starts; and a hand's holding, which the hand's
+own process lays, is none there until its session says the hand's
+leases within its own list, so a hand's change leases cross no link
+from such a machine until then. Where the account's own folder can't
+be had, every session reads as holding none and no holding is written,
+until it can; the log says so once, as one of the sixty-four lines it
+says of that folder. `messages/` is not closed so.
 
 The mesh moves a message out of the top of `messages/` once it is six
 hours old, into `messages/<YYYY-MM-DD>/`, the UTC day its id says it
@@ -632,7 +692,39 @@ The lines are:
    It goes where a session of the worker's is that peer, or says it
    is reached by that address while no presence names it, and until
    this rule it went to every worker at once, known nowhere as a
-   group. `#peer` alone, every peer's, is judged as any group. The
+   group. `#peer` alone, every peer's, is judged as any group.
+   One more goes whoever it is sent to: a word a session of this
+   machine's own said, where this machine declares itself a worker,
+   goes to each machine a person works at that it links, as that
+   machine's node last said of itself over the link (`attended`, in
+   its `Machine`), and to none it sends to as a worker: one it
+   reached as a worker by its way in, or one that declares itself
+   a worker or has yet to say its machine, whatever else it says
+   of itself. What an end declares and whether a person works at
+   it are that end's own words, trusted as far as the key that
+   let its link in, as its word that it is no worker already is.
+   Rooms that link each other say a word
+   for a session of the room beside over their own link, and every
+   other end was kept from it as one it can't use, so a question
+   one room's session put to another's lay at no machine a person
+   reads. The word still reaches its peer by the rooms' own link,
+   with that machine in reach or not; this copy waits for a link
+   to it as any message does, and goes at the first after while
+   the reach holds. The other end's `Machine` comes after its
+   `Have`, so what an opening held back of this machine's own is
+   judged again by its file as that word first comes, with what
+   the last link kept as held back and what a keep set aside past
+   the hour, and again where this machine says later that it is a
+   worker. The machine a person works at
+   keeps it as any word of that worker's and sends it on where it
+   can be used, to the room its peer lives on among them where
+   that room's `Have` didn't name it, since it can't know the
+   rooms' own link carried it: that room keeps the one copy it
+   has, whichever came first, and says nothing of the other. A
+   word this machine keeps marked as heard over a link is never
+   sent so, being its sender's. An end that says no person works at it, or has
+   yet to say, or runs a build too old to, is sent as before, and
+   a lasting machine sends as before. The
    rest are
    held back, and judged again each minute and
    when a presence there arrives that is a session's first or moves
@@ -1227,7 +1319,9 @@ The lines are:
     an end its record names another against: that one's word is
     taken as unsaid, so what it tells is kept as any machine's
     beside it is, with no `maker` field, by which nothing
-    arrives, and is not let go as its link next opens. Each end
+    arrives. It tells as the end that made a machine does all the
+    same, only as what it tells changes, so what was kept of it is
+    let go as its link next opens too. Each end
     sends only its own node's: one it was told it never passes on, and
     none is taken as an order. A carry told with a `maker` field,
     whatever it is set to, is refused with all told beside it, and
@@ -3393,8 +3487,9 @@ first over a link no such key let in is not kept and made no machine
 either, and the log says so as its link opens: a provider's way in
 must let the maker in by a key pinned to its name for its word to be
 kept: that line says it is kept from its next link once such a key
-lets it in or the record names it, since the record is read once, as
-a link opens. Where the record already names it, such an end is the
+lets it in or the record names it, since the record raises no link
+that stands: it is read again while one does only to end it, as
+below. Where the record already names it, such an end is the
 maker as it was before the first word asked a key, its name as good
 as the way in that let it say so; so a record an older build wrote is
 as good as the first word then was, and is checked against the
@@ -3406,10 +3501,12 @@ an older build wrote, is none kept: the first end a key proved to say
 `releases` after is kept in its place, and until one does nothing is
 answered or asked by the record. That first is whichever such end
 dials first once the machine is up, and two that
-write over such a record in the same instant may each be kept until
-their links end, the record keeping the later; so the log's line says
-the record was found to name none, and a wrong name there is mended by
-removing `made-by` with the node stopped. So this stays open: a
+write over such a record in the same instant may each be kept as
+their links open, the record keeping the later and the other's link
+ending within a minute, as below; so the log's line says the record
+was found to name none, and a wrong name there is mended by writing
+the maker's name in its place with the node stopped, as a machine's
+making does, below. So this stays open: a
 machine beside this one, let in by its own pinned key, that says
 `releases` before the maker has dialled a machine whose record names
 none is kept as the maker; and where the maker's way in is let in by
@@ -3430,8 +3527,17 @@ carries are kept, whose carry this machine's link says `proven`
 to its own node (The Socket, below) and whose starts and runs it
 says `made` to it (A Link, frames 8 and 15), and it speaks against
 an end that says `releases` where it names another machine: that
-end's word is taken as unsaid from the link's opening, and the log
-says so. It is weighed by what
+end's word is taken as unsaid
+from the link's opening, and the log says so, and how a record that
+names the wrong machine is mended: by writing its maker's name there
+with the node stopped, which that link is weighed by when it next
+opens. Over a link the other end dialled that line is the answering
+end's, so it is the dialling machine's log that says it, behind the
+link's name, and it names the machine whose record it is. A record
+that names a machine names another than any end whose own name no
+machine is kept by, so it speaks against that end too; where it
+names none, such an end's word stands as where the record can't be
+read. It is weighed by what
 it declares: a worker as any room beside this one, asked nothing by
 it, told no more of this machine's sessions than a room beside it
 is and carried no quest as the maker is; a lasting machine as any
@@ -3441,12 +3547,15 @@ node that shares no quests and so keeps none, the hello's word
 stands as it did: what a worker shares from a link's opening goes by
 the hello of the end that dialled, as above. So an end let in by no
 pinned key that says `releases` to a machine whose record names none
-is shared with as the machine that made it is for as long as that
-link stands, whatever the record comes to name meanwhile, since the
-record is read once, as a link opens. And one let in by its own
+is shared with as the machine that made it is until the record
+comes to name another machine: a link whose `releases` stood reads
+the record again each minute, and ends where it has come to name
+another, so the next one opens weighed by it. A record that can't
+be read then, or names none, ends no link. And one let in by its own
 pinned key that says it first is written as the record, as above:
 from then it is the machine that truly made this one that the record
-speaks against, at every link, with no handover told it and no more
+speaks against, at every link and within a minute on one that stood
+by its word alone, with no handover told it and no more
 shared with it than what it declares earns, until a hand mends the
 record. The same holds of a record a hand wrote with another name
 than the maker's hello says. That is what the gap above costs since
@@ -3988,12 +4097,21 @@ it comes to be kept took nothing, and refuses nothing.
 What is kept so of a quest is held to 8,192 files and one gibibyte.
 As a line says files kept, the oldest `<when>` goes, whole, until the
 rest is within both, and the log says each that went; nothing else
-sweeps it. The one just made never goes, nor one made within the hour
-before it, since a sweep heard as several words is kept as several:
-within that hour what is kept is held to no size. A file kept is
-brought back by
-moving it to its place: it is this machine's write then, newer than
-the deletion, and is shared again.
+sweeps it. The one just made never goes, nor one made after it. One
+made within the hour before it stays past that size, since a sweep
+heard as several words is kept as several, and goes only once all
+older has gone and what is left, every lot counted, is past four
+times it, 32,768 files or four gibibytes, the oldest of the hour
+first, each whole, and the log says each with both sizes. So a file
+cut and written again each second keeps no more of a quest than
+that, but for the lot just made and those made after it where they
+alone are more; and of a sweep past it only the last words are
+kept. A lot made after counts so for as long as it reads as made
+after, as one stamped by a clock since set back does until that
+clock passes it. A lot that can't be taken away is left and counted
+still, which the log says, and the rest are held all the same. A
+file kept is brought back by moving it to its place: it is this
+machine's write then, newer than the deletion, and is shared again.
 
 Of a deletion forgotten, the ledger keeps the file's key and every
 version it was last known at, joined, as `forgotten`. A copy offered
@@ -8817,11 +8935,13 @@ nothing: cores a machine's own standing work keeps busy never come
 free, and nothing here waits or asks again, so an asker bounds its own
 wait. Whatever started the command reads it as any other 75: a run
 around it asks its own command again of the next machine, and a
-holder parks it. A machine that misses for anything besides, one out
-of reach, one whose room is unheard or says no runs in hand, one whose
-cores taken can't be counted, as while a run there said none, and one
-that work may use fewer cores of in all than asked make no such
-refusal, however many there are. Only a refusal that opens with the
+holder parks it. A room heard lately that says its runs in hand but
+can't count the cores they take, as while a run there said none,
+counts as one that lacks them free: what takes its cores is runs that
+end. A machine that misses for anything besides, one out of reach,
+one whose room is unheard or says no runs in hand, and one that work
+may use fewer cores of in all than asked make no such refusal,
+however many there are. Only a refusal that opens with the
 words is read by them: a node from before them never says them, and a
 machine that refuses a run handed to it says so as that run's failure,
 which ends 255 whatever its words. A run whose first asking no node
@@ -9552,7 +9672,10 @@ left. A holding another machine carried here under the session's id
 gives way to what the session says here, and is not taken away for
 an empty list; a hand's holding, which names the session it is a hand
 of, and one naming another session are neither written over nor taken
-away, and a hand's is not said so yet. At most 256 leases are said,
+away, and a hand's is not said so yet. Where `leases/` is closed
+([The Store](#the-store)), a file there that reads as no holding
+stands for none of these: it is written over, and taken away for an
+empty list. At most 256 leases are said,
 each an object of at most 4096 bytes as the node writes it, with no
 space between its parts, and 65536 bytes in all; a list past that is
 refused whole with `{"Err": "why"}` and what was kept stands. So is

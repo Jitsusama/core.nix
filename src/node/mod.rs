@@ -8938,12 +8938,14 @@ impl<S: Store> Shared<S> {
             }
             let unkept = inner.kits.hear(&machines, now);
             // A run is no start kept, so it fills no room.
+            // Judged by the clock the loads were read by, which what is
+            // said of a refusal is read by too ([`taken_now`]).
             let decide = if run {
-                placement::decide_run
+                placement::decide_run_as_of
             } else {
-                placement::decide_newest
+                placement::decide_newest_as_of
             };
-            let decision = decide(work, &machines, &loads, &refused, &inner.kits);
+            let decision = decide(work, &machines, &loads, &refused, &inner.kits, now);
             let counted = counts
                 .counted(&decision.placement, &self.machine)
                 .inspect(|machine| inner.starts.placed(machine, now))
@@ -17265,28 +17267,26 @@ struct Nowhere {
 }
 
 /// [`CORES_TAKEN_NOW`] where `misses` say so of one of `machines`, those
-/// judged, as of `now`, this node's clock as their placing began, and
-/// otherwise nothing: where one missed for cores alone and has as many
-/// in all, of those work there may use, as were asked. A machine in
-/// reach lacks cores free only where its room, heard lately, says runs
-/// in hand whose cores can be counted, and one away that has fewer in
-/// all misses for being away besides. So every reason of a miss is
-/// read: one away, one unheard, one that can't count its cores taken
-/// and one that misses for anything else never count, since no cores
-/// freed would mend them or nothing says they come free. Placing reads
-/// its own clock a moment after `now`, so a room dated ahead of this
-/// node's clock by all but the whole it is heard within may lose the
-/// words, and none gains them.
+/// judged, as of `now`, the clock they were judged by, and
+/// otherwise nothing: where one missed for cores alone, lacking them
+/// free or unable to say, and may have them free at a later asking
+/// ([`placement::cores_free_later`]): it has as many in all, of those
+/// work there may use, as were asked, and its room, heard lately, says
+/// its runs in hand, counted or not. One away that has fewer in all
+/// misses for being away besides. So every reason of a miss is read:
+/// one away, one unheard, one whose room says no runs in hand and one
+/// that misses for anything else never count, since no cores freed
+/// would mend them or nothing says they come free.
 fn taken_now(misses: &[Miss], machines: &[facts::Machine], now: jiff::Timestamp) -> &'static str {
-    let has = |name: &str, asked: u32| {
+    let later = |name: &str, asked: u32| {
         let said = machines.iter().find(|one| one.name == name);
-        let taken = said.and_then(|one| placement::cores_taken(one, now));
-        taken.is_some_and(|(cores, _)| asked <= cores)
+        said.is_some_and(|one| placement::cores_free_later(one, asked, now))
     };
     let for_cores_alone = |miss: &Miss| {
-        let cores = |why: &placement::Because| {
-            matches!(why, placement::Because::Lacks(Need::Cores(asked))
-                if has(&miss.machine, asked.get()))
+        let cores = |why: &placement::Because| match why {
+            placement::Because::Lacks(Need::Cores(asked))
+            | placement::Because::Unknown(Need::Cores(asked)) => later(&miss.machine, asked.get()),
+            _ => false,
         };
         !miss.because.is_empty() && miss.because.iter().all(cores)
     };
@@ -42534,10 +42534,13 @@ exec sleep 30 >/dev/null 2>&1
     }
 
     /// What a run needing `needs`, which none of `realm` takes, is told
-    /// first: [`CORES_TAKEN_NOW`] or nothing.
+    /// first: [`CORES_TAKEN_NOW`] or nothing. Judged as a run and read
+    /// by one clock, as its node does.
     fn told_first(realm: &[facts::Machine], needs: Vec<Need>) -> &'static str {
         let now = jiff::Timestamp::now();
-        match placement::place(&work(needs), realm, &placement::Loads::new()) {
+        let (loads, weights) = (placement::Loads::new(), placement::Weights::for_a_run());
+        let decided = placement::decide_as(&work(needs), realm, &loads, &[], now, &weights);
+        match decided.placement {
             Placement::Placed { machine, .. } => panic!("{machine} takes it"),
             Placement::Pending { misses } | Placement::Refused { misses } => {
                 taken_now(&misses, realm, now)
@@ -42596,37 +42599,86 @@ exec sleep 30 >/dev/null 2>&1
         );
     }
 
-    // Our council's round: what placement says of a machine that can't
-    // say its cores free is no word that they are only taken now.
+    /// `machine` with a run waiting in its room that said no cores, so
+    /// the cores taken there can't be counted.
+    fn with_a_run_that_said_no_cores(mut machine: facts::Machine) -> facts::Machine {
+        let room = machine.room.as_mut().expect("a room");
+        let in_hand = room.in_hand.as_mut().expect("its runs in hand");
+        in_hand.waiting = 1;
+        in_hand.waiting_cores = Some(room::Cores { said: 0, unsaid: 1 });
+        machine
+    }
+
+    // Our council's rounds: a machine out of reach, and one whose room
+    // says no runs in hand, say nothing of cores that come free,
+    // whatever can or can't be counted of them.
     #[test]
-    fn a_machine_that_cant_say_its_cores_free_tells_no_run_to_ask_again() {
-        let osprey = two_taken_of("osprey", 8);
+    fn a_room_away_or_with_no_runs_in_hand_tells_no_run_to_ask_again() {
+        let osprey = with_a_run_that_said_no_cores(two_taken_of("osprey", 8));
         assert_eq!(
             told_first(std::slice::from_ref(&osprey), vec![cores_free(7)]),
-            CORES_TAKEN_NOW
+            CORES_TAKEN_NOW,
+            "in reach and heard, its runs in hand end, counted or not"
         );
-        let mut away = osprey.clone();
+        let mut away = osprey;
         away.state = Readiness::Unreachable;
         assert_eq!(
             told_first(&[away], vec![cores_free(7)]),
             "",
             "one out of reach misses for that, whatever its room last said of its cores"
         );
-        let unsaid = placement::tests::machine("osprey", "linux", 32, &["basin"]);
+        let mut unsaid = two_taken_of("osprey", 8);
+        unsaid.room.as_mut().expect("a room").in_hand = None;
         assert_eq!(
             told_first(&[unsaid], vec![cores_free(7)]),
             "",
-            "nor is one that says no runs in hand known to have them later"
+            "nor is one heard that says no runs in hand known to have them later"
         );
-        let mut uncounted = osprey;
-        let room = uncounted.room.as_mut().expect("a room");
-        let in_hand = room.in_hand.as_mut().expect("its runs in hand");
-        in_hand.waiting = 1;
-        in_hand.waiting_cores = Some(room::Cores { said: 0, unsaid: 1 });
+    }
+
+    // KP0L6A dd2d2378: cores a room heard lately can't count are taken
+    // by runs that end all the same, so its miss tells a run to ask
+    // again as a counted one's does.
+    #[test]
+    fn a_room_that_cant_count_its_cores_taken_tells_a_run_to_ask_again() {
+        use placement::Because;
+        let uncounted = [with_a_run_that_said_no_cores(two_taken_of("osprey", 8))];
         assert_eq!(
-            told_first(&[uncounted], vec![cores_free(7)]),
+            told_first(&uncounted, vec![cores_free(7)]),
+            CORES_TAKEN_NOW,
+            "a run that said no cores waits there, and ends"
+        );
+        assert_eq!(
+            told_first(&uncounted, vec![cores_free(9)]),
             "",
-            "nor one a run that said no cores waits on, whose cores taken nobody can count"
+            "it has eight in all, whatever is taken of them"
+        );
+        let unknown = |because: Vec<Because>, now: jiff::Timestamp| {
+            let miss = Miss {
+                machine: "osprey".to_owned(),
+                because,
+            };
+            taken_now(&[miss], &uncounted, now)
+        };
+        let now = jiff::Timestamp::now();
+        let seven = || Because::Unknown(cores_free(7));
+        assert_eq!(unknown(vec![seven()], now), CORES_TAKEN_NOW);
+        assert_eq!(
+            unknown(vec![seven(), Because::Lacks(cores_free(7))], now),
+            CORES_TAKEN_NOW,
+            "each reason is of its cores"
+        );
+        let basin = Because::Unknown(Need::Reach("basin".to_owned()));
+        assert_eq!(
+            unknown(vec![seven(), basin], now),
+            "",
+            "what else it can't say is no matter of its cores"
+        );
+        let late = now + placement::ROOM_HEARD_WITHIN + jiff::SignedDuration::from_mins(1);
+        assert_eq!(
+            unknown(vec![seven()], late),
+            "",
+            "unheard by the moment asked of, nothing says they come free"
         );
     }
 
@@ -42650,8 +42702,9 @@ exec sleep 30 >/dev/null 2>&1
             "",
             "one away that lacks them too misses for more than cores"
         );
+        let basin = Because::Unknown(Need::Reach("basin".to_owned()));
         assert_eq!(
-            told("osprey", vec![seven(), Because::Unknown(cores_free(7))]),
+            told("osprey", vec![seven(), basin]),
             "",
             "every reason is read, not the first"
         );
@@ -42665,9 +42718,10 @@ exec sleep 30 >/dev/null 2>&1
             "",
             "nor is a machine that wasn't judged known to have them in all"
         );
-        // Our council's second round: a miss for cores alone of a
-        // machine whose cores taken can't be read as of then is no
-        // word that they come free, whatever it has in all.
+        // Our council's rounds: a miss for cores alone of a machine
+        // whose room says no runs in hand, or was last heard too long
+        // before, is no word that they come free, whatever it has in
+        // all.
         let now = jiff::Timestamp::now();
         let lacking = |machine: facts::Machine, now: jiff::Timestamp| {
             let miss = Miss {
@@ -42680,12 +42734,6 @@ exec sleep 30 >/dev/null 2>&1
         let mut unsaid = osprey.clone();
         unsaid.room.as_mut().expect("a room").in_hand = None;
         assert_eq!(lacking(unsaid, now), "", "its room says no runs in hand");
-        let mut uncounted = osprey.clone();
-        let room = uncounted.room.as_mut().expect("a room");
-        let in_hand = room.in_hand.as_mut().expect("its runs in hand");
-        in_hand.waiting = 1;
-        in_hand.waiting_cores = Some(room::Cores { said: 0, unsaid: 1 });
-        assert_eq!(lacking(uncounted, now), "", "a run there said no cores");
         let late = now + placement::ROOM_HEARD_WITHIN + jiff::SignedDuration::from_mins(1);
         assert_eq!(
             lacking(osprey, late),
