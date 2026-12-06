@@ -1931,8 +1931,8 @@ The lines are:
     keeps, or as `{"hands"}` over the `Carry` connection, for one the
     other machine dialled. A worker's end drops one, since only its
     maker hands.
-21. `{"Take": {"ask", "from", "kind", "path"}}`: take the signed build
-    at the store path `path` on the other end's machine, `kind`
+21. `{"Take": {"ask", "from", "kind", "path", "passed"?}}`: take the
+    signed build at the store path `path` on the other end's machine, `kind`
     `mycelium` or `harness`, as a `"Take"` request says it, answered by
     `Started`, its reply `{"Taken": taken}`. `from` is the machine whose
     node was asked it by its own client, or which passes on a build it
@@ -1944,7 +1944,14 @@ The lines are:
     own dial of a line of its SSH file proves it too, for the machine
     that line's far end first said it is: of two rooms only one dials,
     and the room that dialled is passed a build over the line it
-    dialled, which proves a place and no name. A sibling proved either
+    dialled, which proves a place and no name. A line proves less than a
+    key, and the end it proves gains this much: it has the room fetch a
+    path its nix's caches serve before nix is asked who signed it, one
+    take at a time, which a take from the machine that made the room
+    waits behind; and a build the room's own key signed, no older than
+    its floor, goes on trial there, which holds off every other take
+    until the trial ends. Nothing that key didn't sign runs. A sibling
+    proved either
     way is taken a build of `mycelium` alone, which the node holds to
     its own key and floor whoever asked, and only where the take says
     `passed`, which a node says, as `true`, of a build its own health
@@ -1956,7 +1963,11 @@ The lines are:
     node older than that word says it of none`. Its `harness` is
     refused, as no room passes one on, and a sibling nothing proved is
     refused every take and told which proof it lacked. Each take an end
-    refuses a sibling is said in its node's log with why. `passed` is
+    refuses a sibling is said with why in the log of the node that
+    dialled their link: the refusing room's own where it dialled, and
+    the asking room's where that room did, since the end a machine
+    dialled says its lines to that machine's dial, which says them on in
+    its own log. `passed` is
     heard of a sibling alone, and of any other end changes nothing; an
     end older than the word passes over it, and takes a keyed sibling's
     take whether or not it is said. That a sibling is a room is its own
@@ -6865,8 +6876,10 @@ start}`, `{"Steer": {"address", "steer", "checked"}}`, `{"Hypha":
 {"quest", "document", "by"}}` for a quest asked of that machine,
 `{"Senses": {"source", "units", "after"}}` for what a room asks that
 machine to tell it of a source, `{"Run": run}` for a command to run
-there, or
-`"Update"`, and the link writes back `{"ask", "reply"}` with the other end's reply.
+there, `{"Take": {"kind", "path", "passed"?}}` for a build that machine
+is asked to take, `passed` being `true` where the node proved the build
+and passes it on, or `"Update"`, and the link writes back `{"ask",
+"reply"}` with the other end's reply.
 The link writes `{"hands": hands}` too, the last lend the other end
 handed it, as it connects and each time it is handed another, which
 the node takes as `Hands` from that machine (Borrowing a Lend); a
@@ -9593,7 +9606,11 @@ its maker run. The node keeps a machine as a worker of its own only once
 its own dial of it is let in, since the node started, so until then this
 refusal holds nothing: a build such a worker passes on in that time is
 taken as a room's is, held to this node's own key and floor and proved
-by its own health as every build is.
+by its own health as every build is. That time is the worker's to
+stretch: the mark is laid by this node's dial of it, which a worker can
+leave unanswered while it dials in itself. So the refusal holds a
+worker's stale link, and not a worker that means to pass a build, which
+this node's key, floor and health alone hold.
 
 A `path` is taken only where it is spelled as a store path is: a
 folder and, below it, one name, which is 32 letters of nix's hash, a
@@ -9942,11 +9959,13 @@ to the room that dialled it alike: a take crosses a link from either
 end, and the end a room dialled is handed it by its node on the `Carry`
 connection (The Socket). A room whose link here is older than a carried
 take is asked none: the passing node answers for it that its link is too
-old to carry a take, and its log says that as the room's ask ends. Such
-a link is the mycelium its room's configuration installed, which its way
-in runs, and not the build its node took: so it carries a take only once
-that room is made from a configuration that holds a build that does,
-whatever its node takes since.
+old to carry a take, and its log says that as the room's ask ends. That
+link runs on the passing machine, where the room's dial started it: it
+is the mycelium the passing machine's own configuration installed, which
+its way in runs, and not the build its node took. So it carries a take
+only once the passing machine is made from a configuration that holds a
+build that does, whatever its node takes since, and remaking the room
+named changes nothing.
 
 A node told that its own health proved a build it took, so that its
 take ended `took`, asks the rooms beside it to take the same build, as
@@ -10032,8 +10051,13 @@ place of its closing line it says once `take passed on no further:
 mycelium at PATH, which this node proved: its node stopped before the
 passing was over, so a room it had yet to ask is asked by no node, until
 one is asked to take the build`. A node asked to stop takes clients
-until what it lends has drained, a minute at most, and passes on until
-then. Once it starts again it asks no more: what it proved is kept
+until what it lends has drained: what its lend file lends, for as long
+as its `--lends-drain-within` says, a minute unless it says another, and
+then what it was handed to lend, a minute at most. It passes on until
+then, so a room may still be asked two minutes after the stop was, or
+later where that flag is raised; and a node its service manager kills
+first says neither its closing line nor this one. Once it starts again
+it asks no more: what it proved is kept
 nowhere but in the node that proved it.
 
 Who passed a build on decides nothing where it is heard, but for a build

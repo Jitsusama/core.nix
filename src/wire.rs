@@ -283,8 +283,9 @@ pub enum Request {
     /// names a key or a cache: the machine's own nix fetches the path and
     /// says whether a key it trusts signed it. Another machine is asked
     /// only through a link that reaches it directly, whichever end
-    /// dialled it, and takes it only over a link whose key proved
-    /// which machine asked.
+    /// dialled it, and takes it only where something proved which
+    /// machine asked: the key its link came in by, or between two
+    /// rooms this node's own dial of a line of its SSH file.
     Take {
         /// The machine to take it.
         machine: String,

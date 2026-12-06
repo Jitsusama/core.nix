@@ -5088,8 +5088,11 @@ impl<S: Store> End<S> {
             )
         };
         // Said here as a take handed on is, in words of this build's
-        // own, so a room's log holds each build a room beside it
-        // asked it to take and was refused.
+        // own, so the log this end's lines reach holds each build a
+        // room beside it asked it to take and was refused: the room's
+        // own where its node dialled the link, and the asking room's
+        // where that room dialled, whose dial says this end's lines
+        // on (our council 000130, F3).
         if let Frame::Take { path, .. } = take {
             let path = path.clone();
             let take = crate::take::Take { kind, path };
@@ -8672,8 +8675,10 @@ impl<S: Store> End<S> {
         use crate::take::told::handed;
         let answering = self.answering.clone();
         let between = (self.other.as_str(), self.here.as_str());
-        // A sibling passes on a build of mycelium alone, which this
-        // says for itself, whatever weighed the end before it.
+        // A sibling a line alone proved passes on a build of mycelium
+        // alone, which this says for itself. A keyed sibling's harness
+        // is held only by what weighs the end before this is reached
+        // ([`Self::build_refused`]; our council 000130, F14).
         let sibling = self.hears_a_proven_sibling();
         let sibling_passes = sibling && take.kind == crate::take::Kind::Mycelium;
         let refused = if let Err(why) = crate::take::spelled(&take.path) {
