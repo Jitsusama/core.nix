@@ -8917,12 +8917,14 @@ impl<S: Store> Shared<S> {
             }
             let unkept = inner.kits.hear(&machines, now);
             // A run is no start kept, so it fills no room.
+            // Judged by the clock the loads were read by, which what is
+            // said of a refusal is read by too ([`taken_now`]).
             let decide = if run {
-                placement::decide_run
+                placement::decide_run_as_of
             } else {
-                placement::decide_newest
+                placement::decide_newest_as_of
             };
-            let decision = decide(work, &machines, &loads, &refused, &inner.kits);
+            let decision = decide(work, &machines, &loads, &refused, &inner.kits, now);
             let counted = counts
                 .counted(&decision.placement, &self.machine)
                 .inspect(|machine| inner.starts.placed(machine, now))
@@ -16926,7 +16928,7 @@ struct Nowhere {
 }
 
 /// [`CORES_TAKEN_NOW`] where `misses` say so of one of `machines`, those
-/// judged, as of `now`, this node's clock as their placing began, and
+/// judged, as of `now`, the clock they were judged by, and
 /// otherwise nothing: where one missed for cores alone, lacking them
 /// free or unable to say, and may have them free at a later asking
 /// ([`placement::cores_free_later`]): it has as many in all, of those
@@ -16935,10 +16937,7 @@ struct Nowhere {
 /// misses for being away besides. So every reason of a miss is read:
 /// one away, one unheard, one whose room says no runs in hand and one
 /// that misses for anything else never count, since no cores freed
-/// would mend them or nothing says they come free. Placing reads
-/// its own clock a moment after `now`, so a room dated ahead of this
-/// node's clock by all but the whole it is heard within may lose the
-/// words, and none gains them.
+/// would mend them or nothing says they come free.
 fn taken_now(misses: &[Miss], machines: &[facts::Machine], now: jiff::Timestamp) -> &'static str {
     let later = |name: &str, asked: u32| {
         let said = machines.iter().find(|one| one.name == name);

@@ -1277,61 +1277,60 @@ pub fn decide_newest(
     refused: &[Miss],
     kits: &Kits,
 ) -> Decision {
-    decide_weighing(work, machines, loads, (refused, kits), &Weights::STARTING)
+    decide_newest_as_of(work, machines, loads, refused, kits, jiff::Timestamp::now())
 }
 
-/// As [`decide_newest`], for a run: it goes to the machine with the most
-/// room and fills none ([`Weights::for_a_run`]), which its decision's
-/// weights say by keeping to nothing.
+/// As [`decide_newest`], judged as of `now`, the clock of whoever
+/// asks: a node hands the one it read its machines' loads by, and
+/// reads what it says of a refusal by the same.
 #[must_use]
-pub fn decide_run(
+pub fn decide_newest_as_of(
     work: &Work,
     machines: &[Machine],
     loads: &Loads,
     refused: &[Miss],
     kits: &Kits,
+    now: jiff::Timestamp,
 ) -> Decision {
     decide_weighing(
         work,
         machines,
         loads,
         (refused, kits),
+        now,
+        &Weights::STARTING,
+    )
+}
+
+/// As [`decide_newest_as_of`], for a run: it goes to the machine with
+/// the most room and fills none ([`Weights::for_a_run`]), which its
+/// decision's weights say by keeping to nothing.
+#[must_use]
+pub fn decide_run_as_of(
+    work: &Work,
+    machines: &[Machine],
+    loads: &Loads,
+    refused: &[Miss],
+    kits: &Kits,
+    now: jiff::Timestamp,
+) -> Decision {
+    decide_weighing(
+        work,
+        machines,
+        loads,
+        (refused, kits),
+        now,
         &Weights::for_a_run(),
     )
 }
 
-/// As [`decide_run`], judged as of `now`.
-#[cfg(test)]
-fn decide_run_as_of(
-    work: &Work,
-    machines: &[Machine],
-    loads: &Loads,
-    refused: &[Miss],
-    kits: &Kits,
-    _now: jiff::Timestamp,
-) -> Decision {
-    decide_run(work, machines, loads, refused, kits)
-}
-
-/// As [`decide_newest`], judged as of `now`.
-#[cfg(test)]
-fn decide_newest_as_of(
-    work: &Work,
-    machines: &[Machine],
-    loads: &Loads,
-    refused: &[Miss],
-    kits: &Kits,
-    _now: jiff::Timestamp,
-) -> Decision {
-    decide_newest(work, machines, loads, refused, kits)
-}
-
-/// Decides now, by a draw of its own, weighed by `weights`.
+/// Decides as of `now`, by a draw of its own, weighed by `weights`.
 fn decide_weighing(
     work: &Work,
     machines: &[Machine],
     loads: &Loads,
     refused: (&[Miss], &Kits),
+    now: jiff::Timestamp,
     weights: &Weights,
 ) -> Decision {
     let mut draw = |many: usize| {
@@ -1340,7 +1339,6 @@ fn decide_weighing(
         let draw = RandomState::new().hash_one(());
         usize::try_from(draw % u64::try_from(many.max(1)).unwrap_or(1)).unwrap_or(0)
     };
-    let now = jiff::Timestamp::now();
     decide_at(work, machines, loads, refused, now, &mut draw, weights)
 }
 
@@ -4766,7 +4764,8 @@ pub(crate) mod tests {
             Some("tern"),
             "a start fills the tightest room"
         );
-        let run = decide_run(&work, &realm, &Loads::new(), &[], &Kits::default());
+        let now = jiff::Timestamp::now();
+        let run = decide_run_as_of(&work, &realm, &Loads::new(), &[], &Kits::default(), now);
         assert_eq!(
             (placed(&run.placement), run.weights.keeps),
             (Some("wren"), None),
