@@ -173,11 +173,18 @@ fn grouped(line: &str) -> String {
 
 /// The planted Slack, but listing the group's direct message lettered
 /// as a channel is, `C7`, among its channels, with a message waiting
-/// in it said after the mention in a channel: what Slack's own word
-/// for the conversation says is a group's direct message all the same.
+/// on the person in it said after the mention in a channel: what
+/// Slack's own word for the conversation says is a group's direct
+/// message all the same.
 fn misfiled(line: &str) -> String {
     let said = planted(line);
-    if line.contains("client.counts") {
+    if line.contains("conversations.history?channel=C7") {
+        concat!(
+            r#"{"ok": true, "messages": [{"ts": "DIRECT_AT", "user": "U7","#,
+            r#""text": "<@U0> marmalade lantern"}]}"#
+        )
+        .replace("DIRECT_AT", DIRECT_AT)
+    } else if line.contains("client.counts") {
         said.replace(
             r#""channels": ["#,
             &concat!(
