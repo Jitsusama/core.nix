@@ -47,17 +47,23 @@ async fn carried_to(
 }
 
 /// Skiff's node in `folder`, asked by its own process and opening
-/// [`TERN`] to every cell, with a link it keeps in that process to
-/// wren, run as the node runs one it dialled, and wren told as a
-/// room: the node, and wren's end running, which stopped ends the
-/// link.
-async fn keeping_wren(folder: &Path) -> (Shared<Memory>, JoinHandle<()>) {
+/// [`TERN`] to every cell, and the store it keeps machines in.
+fn opening_tern(folder: &Path) -> (Shared<Memory>, Memory) {
     let store = Memory::default();
     let processes = Processes::Folder("/nowhere/proc".into());
     let mut skiff = holding_skiff(folder, store.clone(), None, processes);
     skiff.client = i32::try_from(std::process::id()).ok();
     let table = json!({"open": [TERN]});
     skiff.sensing.tray.opened(&opening(folder, &table));
+    (skiff, store)
+}
+
+/// Skiff's node in `folder` ([`opening_tern`]), with a link it keeps
+/// in its own process to wren, run as the node runs one it dialled,
+/// and wren told as a room: the node, and wren's end running, which
+/// stopped ends the link.
+async fn keeping_wren(folder: &Path) -> (Shared<Memory>, JoinHandle<()>) {
+    let (skiff, store) = opening_tern(folder);
     let wren = reaching_basin("wren", false, true);
     let far = linked_to_one_answering((&skiff, &store), folder, wren, Vec::new()).await;
     told_to(&skiff, "wren", &[TERN], 0);
@@ -169,18 +175,18 @@ async fn a_room_stays_answered_though_a_client_took_its_links_asks_and_hung_up()
 }
 
 #[tokio::test]
-async fn a_room_two_links_of_the_node_reached_stays_answered_as_one_of_them_goes() {
+async fn a_room_of_two_links_is_answered_as_the_newer_goes_and_refused_once_both_went() {
     let dir = tempfile::tempdir().expect("a folder");
     let (skiff, far) = keeping_wren(dir.path()).await;
     // A second link the node keeps to wren, as one opened anew beside
     // one yet to end: it goes as another takes the node's asks.
-    let second = skiff.asks.taking_a_run("wren");
+    let newer = skiff.asks.taking_a_run("wren");
 
     let (client, carrying) = carried_to(&skiff, "wren").await;
-    let gone = tokio::time::timeout(PATIENCE, second).await;
+    let gone = tokio::time::timeout(PATIENCE, newer).await;
     assert!(
-        gone.expect("the second link goes in time").is_err(),
-        "the second link went, having taken no run"
+        gone.expect("the newer link goes in time").is_err(),
+        "the newer link went, having taken no run"
     );
     hung_up(client, carrying).await;
 
@@ -188,15 +194,53 @@ async fn a_room_two_links_of_the_node_reached_stays_answered_as_one_of_them_goes
     assert!(
         matches!(told, Ok(Response::RoomSensed { .. })),
         "each link the node keeps to wren is counted, so wren is answered while the \
-         first stands, though the second went and nothing carries the node's asks of \
+         older stands, though the newer went and nothing carries the node's asks of \
          wren: {told:?}"
     );
 
-    // Wren's end stops, so the first link ends too and none is left.
+    // Wren's end stops, so the older link ends too and none is left.
     far.abort();
     let why = wren_refused(&skiff).await.expect(
-        "the count comes down as each link ends, so once the first ended too wren is \
+        "the count comes down as each link ends, so once the older ended too wren is \
          refused, though two links of the node's reached it at once",
+    );
+    assert!(
+        why.contains(NO_LINK),
+        "as a machine no link of its own reaches: {why}"
+    );
+}
+
+#[tokio::test]
+async fn a_room_of_two_links_is_answered_as_the_older_goes_and_refused_once_both_went() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let (skiff, store) = opening_tern(dir.path());
+    // A link the node keeps to wren, then one opened anew beside it,
+    // run as the node runs one: the older goes as the newer takes the
+    // node's asks.
+    let older = skiff.asks.taking_a_run("wren");
+    let wren = reaching_basin("wren", false, true);
+    let far = linked_to_one_answering((&skiff, &store), dir.path(), wren, Vec::new()).await;
+    let gone = tokio::time::timeout(PATIENCE, older).await;
+    assert!(
+        gone.expect("the older link goes in time").is_err(),
+        "the older link went, having taken no run"
+    );
+    let (client, carrying) = carried_to(&skiff, "wren").await;
+    hung_up(client, carrying).await;
+
+    let told = asks_as(&skiff, "wren", "changes", &[TERN], 0);
+    assert!(
+        matches!(told, Ok(Response::RoomSensed { .. })),
+        "a link's count is its own and not the first's to hold, so wren is answered \
+         while the newer stands, though the older went and nothing carries the node's \
+         asks of wren: {told:?}"
+    );
+
+    // Wren's end stops, so the newer link ends too and none is left.
+    far.abort();
+    let why = wren_refused(&skiff).await.expect(
+        "once the newer ended too wren is refused, though two links of the node's \
+         reached it at once",
     );
     assert!(
         why.contains(NO_LINK),

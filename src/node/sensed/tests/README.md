@@ -9,8 +9,9 @@ a module of `tests.rs` that shares its helpers:
   keeps reaches, run here as the node runs one, is refused once
   that link ended, though a carried link still reaches it; stays
   answered though a client of the node's socket took the node's
-  asks of it and hung up; and stays answered while one of two
-  links the node keeps to it stands.
+  asks of it and hung up; and, where two links the node keeps
+  reached it, stays answered as the newer goes, and as the older
+  does, and is refused once both went.
 - `named.rs`: a session told only by the name its process gives. It
   reads the senses of the session it names that every cell may: none
   taken until the node has read its table, then those of a unit open
