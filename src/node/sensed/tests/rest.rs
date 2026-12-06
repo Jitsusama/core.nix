@@ -124,3 +124,121 @@ fn a_receptors_saying_holds_a_rested_time_to_now_as_a_gathering_does() {
         .expect("lines of changes");
     assert!(resting(&dir, &tray).is_empty(), "and goes a day on");
 }
+
+/// The count each unit resting in `dir` last moved at, once `tray` is
+/// put to rest.
+fn moved_at(dir: &tempfile::TempDir, tray: &Tray) -> BTreeMap<String, u64> {
+    tray.rest().expect("it rests");
+    let rested = fs::read(dir.path().join("receptors/sensed.json")).expect("read");
+    let rested: Value = serde_json::from_slice(&rested).expect("an object");
+    let counts = rested["moved"]
+        .as_object()
+        .expect("the count each unit moved at rests beside what it holds");
+    let counts = counts.iter();
+    counts
+        .map(|(unit, count)| (unit.clone(), count.as_u64().expect("a count")))
+        .collect()
+}
+
+/// Each of `counts` by the change of tern it is of.
+fn of_tern(counts: &[(u32, u64)]) -> BTreeMap<String, u64> {
+    let counts = counts.iter();
+    counts
+        .map(|(number, count)| (format!("{TERN}/{number}"), *count))
+        .collect()
+}
+
+#[test]
+fn a_held_unit_takes_the_nodes_count_each_time_it_moves_whoever_is_told() {
+    let (dir, tray, _) = taken_up(&json!({"seq": 0, "units": []}));
+    // A sense of what failed takes no word of a draft, so no record
+    // moves as these do.
+    let failed = cell("AAAAAA", &[&format!("{TERN} on=failed")]);
+    tray.stand(&cells(&[("aaaaaa", failed.clone())]), 1_000);
+    assert_eq!(tray.seq(), 1, "its one record");
+    found(&tray, &[line(12, json!({"draft": "no"}))], 2);
+    found(&tray, &[line(13, json!({"draft": "no"}))], 3);
+    assert_eq!(
+        (moved_at(&dir, &tray), tray.seq()),
+        (of_tern(&[(12, 2), (13, 3)]), 3),
+        "each takes the count as it is first read, though no record took it"
+    );
+    found(&tray, &[line(13, json!({"draft": "no"}))], 4);
+    assert_eq!(
+        (moved_at(&dir, &tray), tray.seq()),
+        (of_tern(&[(12, 2), (13, 3)]), 3),
+        "one said again as it stood moved at the count it had"
+    );
+    found(&tray, &[line(12, json!({"draft": "yes"}))], 5);
+    assert_eq!(
+        (moved_at(&dir, &tray), tray.seq()),
+        (of_tern(&[(12, 4), (13, 3)]), 4),
+        "and one that moves again takes the count anew"
+    );
+    // A record that takes the move is numbered by the count, and the
+    // unit moved at that same count, not one past it.
+    let whole = ("bbbbbb", cell("BBBBBB", &[TERN]));
+    tray.stand(&cells(&[("aaaaaa", failed), whole]), 6_000);
+    found(&tray, &[line(13, json!({"draft": "yes"}))], 7);
+    let told = tray.of("bbbbbb", "BBBBBB", 5, Proof::Alone);
+    assert_eq!(
+        told[0]["seq"],
+        json!(6),
+        "the record moved at six: {told:?}"
+    );
+    assert_eq!(
+        (moved_at(&dir, &tray), tray.seq()),
+        (of_tern(&[(12, 4), (13, 6)]), 6),
+        "and so did the unit"
+    );
+}
+
+#[test]
+fn the_count_a_unit_moved_at_is_taken_up_again_with_what_it_holds() {
+    let (dir, tray, _) = taken_up(&json!({"seq": 0, "units": []}));
+    tray.stand(&one(&[&format!("{TERN} on=failed")]), 1_000);
+    found(&tray, &[line(12, json!({"draft": "no"}))], 2);
+    found(&tray, &[line(13, json!({"draft": "no"}))], 3);
+    assert_eq!(moved_at(&dir, &tray), of_tern(&[(12, 2), (13, 3)]));
+    let (again, why) = Tray::at(Some(&dir.path().join("receptors")));
+    assert_eq!((why, again.seq()), (None, 3), "it counts on from three");
+    again.stand(&one(&[&format!("{TERN} on=failed")]), 4_000);
+    found(&again, &[line(13, json!({"draft": "yes"}))], 5);
+    assert_eq!(
+        (moved_at(&dir, &again), again.seq()),
+        (of_tern(&[(12, 2), (13, 5)]), 5),
+        "one that hasn't moved since is still at the count it moved at before the node \
+         started again, and one that has is past every count said before"
+    );
+}
+
+#[test]
+fn a_unit_resting_with_no_count_of_its_own_takes_a_new_one() {
+    let units = [12, 13, 14, 15, 16].map(|number| rested(number, 1_000));
+    // Two at one count, one past the node's, one at none, one that
+    // says none and one of a unit not held: only the first is a count
+    // of a unit's own.
+    let mut counts = serde_json::Map::new();
+    for (number, count) in [(12, 4), (13, 4), (14, 10), (15, 0), (17, 5)] {
+        counts.insert(format!("{TERN}/{number}"), json!(count));
+    }
+    let (dir, tray, why) = taken_up(&json!({"seq": 9, "units": units, "moved": counts}));
+    assert_eq!(why, None, "the file is a tray's, whatever its counts say");
+    assert_eq!(
+        (moved_at(&dir, &tray), tray.seq()),
+        (
+            of_tern(&[(12, 4), (13, 10), (14, 11), (15, 12), (16, 13)]),
+            13
+        ),
+        "each other takes the next count, so no two share one, none is past the node's, \
+         and a unit that isn't held has none"
+    );
+    // One that rested before any count did reads the same way.
+    let units = [rested(12, 1_000), rested(13, 1_000)];
+    let (dir, tray, _) = taken_up(&json!({"seq": 9, "units": units}));
+    assert_eq!(
+        (moved_at(&dir, &tray), tray.seq()),
+        (of_tern(&[(12, 10), (13, 11)]), 11),
+        "a file from before units were counted"
+    );
+}
