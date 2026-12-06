@@ -47,7 +47,8 @@
 //! A check runs only where its owner is said to be outside every sandbox.
 //!
 //! It wakes only for a change: a to-do file, a sign-in, the system
-//! profile, a file a to-do waits on, a journal line, a check falling
+//! profile, a file a to-do waits on (but one in the looks' folder
+//! itself, heard for the shell alone), a journal line, a check falling
 //! due, a check's run ending, or a look waiting going to History by the
 //! clock. A device has no event here, so while a to-do waits on one the
 //! devices are read each ten seconds. A to-do found done stays done,
@@ -86,7 +87,7 @@ use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use daemon_serve::serve::{self, Shared};
-use inotify::{EventMask, Inotify, WatchDescriptor, WatchMask, Watches};
+use inotify::{Inotify, WatchDescriptor, WatchMask, Watches};
 use serde_json::json;
 use terminal_kit::{Exit, Failure, Help};
 
@@ -316,8 +317,9 @@ impl Daemon {
     /// folder it was put on, whatever becomes of its name: one moved
     /// aside or removed, and made again, is another folder, and the
     /// watch kept for the name gives way to the one on what is there
-    /// now. The move or the removal is itself heard, so a tick comes to
-    /// ask. A folder that can't be watched now keeps the watch it had.
+    /// now. The move is itself heard, and a removal by the watch the
+    /// kernel lets go with it, so a tick comes to ask. A folder that
+    /// can't be watched now keeps the watch it had.
     fn watch_toward(&mut self, path: &Path) -> Option<PathBuf> {
         let mask = WatchMask::CREATE
             | WatchMask::MOVED_TO
@@ -326,7 +328,6 @@ impl Daemon {
             | WatchMask::MOVED_FROM
             | WatchMask::ATTRIB
             | WatchMask::MOVE_SELF
-            | WatchMask::DELETE_SELF
             | WatchMask::MASK_ADD;
         let mut at = path.parent();
         while let Some(folder) = at {
@@ -720,12 +721,10 @@ fn hear(
             // wrote, so its own writes are never ahead of this.
             let quiet = quiet.lock().unwrap_or_else(PoisonError::into_inner).clone();
             for event in events {
-                // A watch let go, by the daemon or with its folder, says
-                // so: nothing changed by it, and what removed a folder
-                // was heard as that.
-                if event.mask.contains(EventMask::IGNORED) {
-                    continue;
-                }
+                // A watch let go says so, with no name, and is heard as
+                // any change: for a folder every to-do needs it is the
+                // one word that the folder went, and for one the daemon
+                // let go itself it costs a tick that finds nothing new.
                 let its_own = quiet.iter().any(|unheard| {
                     unheard.watch == event.wd
                         && event
@@ -736,16 +735,19 @@ fn hear(
                     continue;
                 }
                 // A folder watched for one file alone, as Joel's word's,
-                // is heard only of that file, so the daemon's own
-                // verdicts beside it never wake it.
+                // tells the shell of that file only. Any other name in
+                // it is heard as in a folder a to-do waits in, which it
+                // may be: the verdicts are written beside his word.
                 let for_the_shell = told.iter().find(|t| t.watch == event.wd);
                 if signals.contains(&event.wd) {
                     signal = true;
                 } else if let Some(told) = for_the_shell {
-                    said |= told
-                        .only
-                        .as_deref()
-                        .is_none_or(|only| event.name == Some(only));
+                    let whole = told.only.as_deref();
+                    if whole.is_none_or(|only| event.name == Some(only)) {
+                        said = true;
+                    } else {
+                        changed = true;
+                    }
                 } else {
                     changed = true;
                 }
