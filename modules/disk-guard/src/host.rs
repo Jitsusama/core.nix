@@ -674,12 +674,18 @@ impl Reclaimer for Reclaim<'_> {
             Action::Build { target, .. } => {
                 reclaim::build(&root, root_path, target, candidate, self.scan)
             }
-            Action::Entry { .. } | Action::LiveEntry { .. }
+            // Taken, it would be taken from every machine sharing it too.
+            Action::Scratch { .. } | Action::Workspace { .. }
+                if action.shared_now(&candidate.path) =>
+            {
+                Outcome::Kept("shared through mycelium since it was surveyed".to_owned())
+            }
+            Action::Entry { .. } | Action::Scratch { .. } | Action::LiveEntry { .. }
                 if self.opened_since(&candidate.path, action.surveyed_write()) =>
             {
                 Outcome::Kept("opened or run since it was surveyed".to_owned())
             }
-            Action::Entry { .. } | Action::LiveEntry { .. } => {
+            Action::Entry { .. } | Action::Scratch { .. } | Action::LiveEntry { .. } => {
                 let written = action.surveyed_write();
                 reclaim::live_entry(
                     &root,

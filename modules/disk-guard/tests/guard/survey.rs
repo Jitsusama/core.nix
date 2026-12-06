@@ -6,6 +6,7 @@ use disk_guard::config::Config;
 use disk_guard::logs::{KEEP, LIMIT};
 use disk_guard::plan::Class;
 use disk_guard::replaced::Uses;
+use disk_guard::shared::Ledgers;
 use disk_guard::sizes::Sizes;
 use disk_guard::snapshots::Boot;
 use disk_guard::survey::{Action, Offer, World, survey};
@@ -549,7 +550,11 @@ fn orphaned_snapshots_and_finished_workspaces_are_offered() {
     assert_eq!(
         done.action,
         Action::Workspace {
-            root: workspaces.clone()
+            root: workspaces.clone(),
+            ledgers: Ledgers {
+                folders: Vec::new(),
+                quest: "QEST-20200101-ABCDEF".to_owned(),
+            },
         }
     );
 }
