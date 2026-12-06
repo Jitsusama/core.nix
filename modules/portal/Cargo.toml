@@ -1,0 +1,38 @@
+# portal: one terminal window into the mycelium: a cell's own terminal the
+# full width, one line under it saying how things stand, and a finder
+# floating over it (src/main.rs says how).
+[package]
+name = "portal"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+# The cell's screen: the terminal a joined cell draws on, held here so the
+# portal owns every character it shows, with the pseudo-terminal its join
+# runs on.
+alacritty_terminal = "0.26"
+# The window's own terminal: raw keys, its size, and each character drawn
+# in place, as the guide's screen is; and what a cell copies handed to
+# the terminal's clipboard.
+crossterm = { version = "0.29", features = ["osc52"] }
+# The watch of the node's cells, held mended as each change comes.
+daemon-serve = { path = "../daemon-serve" }
+# The poller the cell's screen registers its pseudo-terminal with, named
+# to stand between the two (src/pty.rs): the version alacritty's takes.
+polling = "3"
+serde_json = "1.0"
+# The signals that end the window, heard so the terminal is given back.
+signal-hook = "0.3"
+# A key as the cell's own keyboard modes spell it, so what's typed into
+# the portal reaches the cell as its own terminal would send it.
+terminput = "0.5"
+terminput-crossterm = "0.4"
+# The shape every command of ours takes: its flags, help, errors and exits.
+terminal-kit = { path = "../terminal-kit" }
+unicode-width = "0.2"
+
+[dev-dependencies]
+# How long a timed step may take on a host as busy as the one testing.
+test-pace = { path = "../test-pace" }

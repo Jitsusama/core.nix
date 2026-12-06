@@ -52,7 +52,9 @@
 # import block, then by 18 on 5 December for sense-reader's and
 # changes-github's package.nix: each cuts its source from the modules
 # folder with its tests, in the eight lines every crate cut so opens with,
-# and core has no builder the crates share to say them once.
+# and core has no builder the crates share to say them once, then by 1
+# that day for portal's package.nix, whose 14 such lines took the 13 main
+# stood under its figure and one more.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -67,7 +69,7 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 10778;
+    duplicated-lines = 10779;
     suppressions = 564;
     vm-test-lines = 45994;
   };
