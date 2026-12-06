@@ -29,6 +29,9 @@
 //!   holds another update-to-main, it starts that one in its place, in the
 //!   same process. A config it can't read it waits out, looking again
 //!   every half minute, since a switch writes a newer one's config first.
+//! - `update-to-main clear --system PATH [--config FILE] [--held SECONDS]`:
+//!   whether the follower's switch to PATH may go now (`busy::clear`):
+//!   0 when it may, 75 with why when it would wait.
 //! - `update-to-main job FOLDER`: a job the daemon starts in an account's
 //!   login session on a Mac, running the command written in FOLDER
 //!   (src/session.rs). Root reads how the command ended from the folder;
@@ -48,7 +51,7 @@ use update_to_main::config::Config;
 use update_to_main::follow::{self, Answer, Follower, Look};
 use update_to_main::follows::Followed;
 use update_to_main::line::Line;
-use update_to_main::{ask, serve, session};
+use update_to_main::{ask, busy, serve, session};
 
 /// Where the daemon listens unless the config says otherwise, so an asker
 /// needn't be told.
@@ -158,6 +161,15 @@ fn help() -> Help {
                 ),
         )
         .subcommand(
+            Help::new("clear", "whether the follower's switch may go now")
+                .example("update-to-main clear --system PATH", "before its copy")
+                .option("--system PATH", "the system that would switch")
+                .option("--config FILE", "the system's, unless given")
+                .option("--held SECONDS", "how long it has waited, 0")
+                .exit(Exit::TryAgain, "the switch would wait; said why")
+                .exit(Exit::Config, "its config couldn't be read"),
+        )
+        .subcommand(
             Help::new("job", "runs a command in a Mac's login session")
                 .example("update-to-main job FOLDER", "as launchd starts it")
                 .argument("<folder>", "the command, and where it ends")
@@ -222,6 +234,10 @@ fn run(args: &[String]) -> Result<(), Failure> {
             let (config, every) = follow_args(rest).ok_or_else(|| unasked("follow"))?;
             followed(&config, Duration::from_secs(every))
         }
+        ["clear", rest @ ..] => {
+            let (config, system, held) = clear_args(rest).ok_or_else(|| unasked("clear"))?;
+            cleared(&config, &system, Duration::from_secs(held))
+        }
         ["job", folder] => match session::job(Path::new(folder)) {
             0 => Ok(()),
             status => Err(Failure::new(
@@ -266,6 +282,33 @@ fn follow_args(mut rest: &[&str]) -> Option<(PathBuf, u64)> {
             ["--every", seconds, more @ ..] => (every, rest) = (seconds.parse().ok()?, more),
             _ => return None,
         }
+    }
+}
+
+/// The config, the system and the seconds held that `clear` names, from
+/// the words after it; the system must be named.
+fn clear_args(mut rest: &[&str]) -> Option<(PathBuf, PathBuf, u64)> {
+    let (mut config, mut system, mut held) = (PathBuf::from(CONFIG), None, 0);
+    loop {
+        match rest {
+            [] => return Some((config, system?, held)),
+            ["--config", file, more @ ..] => (config, rest) = (PathBuf::from(file), more),
+            ["--system", path, more @ ..] => (system, rest) = (Some(PathBuf::from(path)), more),
+            ["--held", seconds, more @ ..] => (held, rest) = (seconds.parse().ok()?, more),
+            _ => return None,
+        }
+    }
+}
+
+/// Says whether a switch to `system` the follower asked for may go now
+/// (`busy::clear`), having waited `held`: done when it may, and not now,
+/// with why, when it would wait.
+fn cleared(file: &Path, system: &Path, held: Duration) -> Result<(), Failure> {
+    let config = Config::read(file)
+        .map_err(|e| Failure::new(Exit::Config, "its config couldn't be read").because(e))?;
+    match busy::clear(&config.refuse_while, system, held) {
+        None => Ok(()),
+        Some(why) => Err(Failure::new(Exit::TryAgain, "the switch would wait").because(why)),
     }
 }
 
