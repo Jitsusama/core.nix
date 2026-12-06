@@ -7815,7 +7815,35 @@ the node's account, or a start naming no folder is refused so there.
 The answer is the `machine`, the `held`
 id, the `folder` it began in, and `attach`, the words that join it from
 a terminal on the asking machine, to be run as given. It comes the
-moment its holder holds, so it never says how the program fares. The
+moment its holder holds, so it never says how the program fares. A
+start a node made on its own machine whose hold fails within a
+minute of that is said on that node's log, once: `hold <id> <how> at
+once, as it was started` inside three seconds, and `hold <id> <how>,
+<n>s after it was started` after them. `<how>` is how its program
+ended, as its outcome keeps it (A Held Session); where its holder
+kept none it is `kept no outcome, as its holder exited <code>`, or
+`was killed by signal <n>`, or `ended, how it did unread` where the
+node couldn't wait on it, which says nothing of whether its program
+had begun; one kept that won't read is `kept an outcome that won't
+read` before the same words. One ended as asked, or well, is not
+said. A start another machine's node answered is looked for by the
+node that asked it there, where it starts a session of the realm's
+agent that no carry brings and that resumes none: where that node
+sees no session of that hold on that machine, busy or idle, within
+the 120 seconds a sprout waits, or 300 where the start carries a
+zone, it says once on its own log `the start on <machine> held as
+<id>, asked for <quest>, was answered as started and this node has
+seen no session of it there <n>s on; it ended nothing of it`, the
+quest left out where the start was no cell's or its quest reads as
+no quest's id. It ends nothing: the hold is that machine's, whose
+own log says how it ended, its session may be present there unseen
+where the link fell meanwhile, and `mycelium attach <id> --on
+<machine>` joins it or says the same. The arrival of a quest's own
+trees and a program that is no agent's show no session, a carried
+session is said by its carry, and one resumed waits its turn, so
+none of those is looked for. Both lines are owed by a node that
+stays up: one stopped meanwhile says neither of the starts it made
+or asked before. The
 node looks every three seconds, for a minute and a half, at a start
 it made that resumes no session, and says `hold <id> parked within
 <n>s of its start` on its log, once, where the hold's record says its
