@@ -40955,8 +40955,11 @@ exec sleep 30 >/dev/null 2>&1
         let dir = tempfile::tempdir().expect("a temporary folder");
         let rooms = [("wren", made::PERSON), ("osprey", made::PERSON)];
         let shared = made_for(dir.path(), &rooms);
-        for (room, _) in rooms {
-            let said = saying_two_of_eight(room);
+        // Wren has by far the more memory free, so but for the count
+        // every run goes there, and no draw between the two decides.
+        for (room, free_gb) in [("wren", 60_u64), ("osprey", 8)] {
+            let mut said = saying_two_of_eight(room);
+            said.room.as_mut().expect("a room").memory_available = free_gb << 30;
             shared.store.put_machine(&said).expect("kept");
         }
         let person = Admits::Asker(made::PERSON.to_owned());
@@ -40976,18 +40979,20 @@ exec sleep 30 >/dev/null 2>&1
             let loads = shared.lock().starts.loads(&machines, [], at);
             (machine, loads["wren"].cores, loads["osprey"].cores)
         };
-        let (first, ..) = placed();
-        let (second, wren, osprey) = placed();
         assert_eq!(
-            (wren, osprey, first == second),
-            (4, 4, false),
-            "the second goes to the room the first left its cores free in"
+            placed(),
+            ("wren".to_owned(), 4, 0),
+            "the first goes to the roomier of the two"
         );
-        let (third, wren, osprey) = placed();
         assert_eq!(
-            (wren + osprey, rooms.iter().any(|(room, _)| *room == third)),
-            (12, true),
-            "and a third, with neither free of those counted, is still sent to one"
+            placed(),
+            ("osprey".to_owned(), 4, 4),
+            "the second to the room the first left its cores free in, roomier or not"
+        );
+        assert_eq!(
+            placed(),
+            ("wren".to_owned(), 8, 4),
+            "and a third, with neither free of those counted, to the roomier all the same"
         );
     }
 
@@ -41040,9 +41045,13 @@ exec sleep 30 >/dev/null 2>&1
             run.work.needs.push(one.clone());
             run
         };
+        // Read as of before any run here was placed, so that no room
+        // said since, as this machine's is at every reading, shows a run
+        // and only its ending lets its count go.
+        let before = jiff::Timestamp::now();
         let counted = |machine: &str| {
-            let (machines, now) = (tern.machines(), jiff::Timestamp::now());
-            tern.lock().starts.loads(&machines, [], now)[machine].cores
+            let machines = tern.machines();
+            tern.lock().starts.loads(&machines, [], before)[machine].cores
         };
         // Its count is let go by the task that hands on what it says.
         let uncounted = async |machine: &str| {
